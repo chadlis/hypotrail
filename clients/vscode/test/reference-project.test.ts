@@ -13,6 +13,7 @@ const sentinel = "synthetic-reference-private-marker";
 function shell(options: {
   replace?: boolean; rebuildControls?: boolean; updateAfterReady?: boolean;
   review?: "defaultMode" | "navAlways"; stale?: boolean; staleStep?: boolean;
+  reviewNavigation?: "missing" | "prehighlighted" | "replacedTarget";
 } = {}): string {
   const screens = [
     { n: 1, step: "data", kind: "step" },
@@ -25,7 +26,8 @@ function shell(options: {
   const selected = `<!doctype html><body class="vscode-dark"><main id="app" class="z a" data-view="extra" data-block="body"> lead
 <section data-question="metric" data-anchor="now" data-frame="chart" data-now-step="${options.review ? "data" : "split"}"> one <b>${options.updateAfterReady ? "intermediate" : "inside"}</b> two\t</section>
 <svg data-chart="curve"><clipPath> svg own </clipPath></svg>
-<article data-anchor="path:split" class="${options.review ? "ht-highlight" : ""}"><div class="sc-rv">review</div></article> tail </main>`;
+<article data-anchor="path:split" class="${options.reviewNavigation === "prehighlighted" ? "ht-highlight" : ""}"><div class="sc-rv">review</div></article> tail </main>`;
+  const navigation = options.reviewNavigation ?? (options.review ? "native" : "missing");
   return `<!doctype html><meta charset="utf-8">
 <script id="d-main" type="application/json">${JSON.stringify({ screens })}</script>
 <div class="seg steps"><button aria-pressed="true">Data</button><button aria-pressed="false">Split</button><button aria-pressed="false">Annex</button></div>
@@ -43,8 +45,25 @@ buttons[1].onclick = () => {
     const frame = ${options.replace ? 'document.createElement("iframe")' : "previous"};
     if (frame !== previous) previous.replaceWith(frame);
     frame.addEventListener("load", () => setTimeout(() => {
-      frame.contentDocument.querySelector("article")?.classList.remove("ht-highlight");
-      ${options.updateAfterReady ? 'setTimeout(() => { frame.contentDocument.querySelector("b").textContent = "inside"; }, 70);' : ""}
+      const navigation = ${JSON.stringify(navigation)};
+      if (navigation === "missing") return;
+      const original = frame.contentDocument.querySelector("article");
+      let target = original;
+      if (navigation !== "prehighlighted") {
+        target = original.cloneNode(true);
+        original.replaceWith(target);
+        target.classList.add("ht-highlight");
+      }
+      setTimeout(() => {
+        if (navigation === "replacedTarget") {
+          const replacement = target.cloneNode(true);
+          replacement.classList.remove("ht-highlight");
+          target.replaceWith(replacement);
+        } else {
+          target.classList.remove("ht-highlight");
+        }
+        ${options.updateAfterReady ? 'setTimeout(() => { frame.contentDocument.querySelector("b").textContent = "inside"; }, 70);' : ""}
+      }, 180);
     }, 150), { once: true });
     frame.srcdoc = ${JSON.stringify(options.staleStep ? initial : selected)};
   }, 180);
@@ -106,6 +125,15 @@ test("reference projection refuses a recreated iframe showing the previous Now s
   assert.deepEqual([result.status, result.stdout, result.stderr], [1, "REFERENCE_SCREEN_NOT_READY\n", ""]);
   assert.equal(fs.existsSync(output), false);
 });
+
+for (const reviewNavigation of ["missing", "prehighlighted", "replacedTarget"] as const) {
+  test(`reference projection requires navigation on the selected review target (${reviewNavigation})`, (t) => {
+    if (!hasChrome(t, "reference projection")) return;
+    const { result, output } = run(t, shell({ replace: true, review: "navAlways", reviewNavigation }));
+    assert.deepEqual([result.status, result.stdout, result.stderr], [1, "REFERENCE_SCREEN_NOT_READY\n", ""]);
+    assert.equal(fs.existsSync(output), false);
+  });
+}
 
 test("reference projection checks the full pin before starting Chrome", (t) => {
   const { result, output } = run(t, shell(), { sha: "0".repeat(64), withoutChrome: true });

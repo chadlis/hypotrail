@@ -94,19 +94,45 @@ function projectSelected({ identityAttributes, settleMs }) {
       (changed && current === frame && doc === before) || !current?.isConnected ||
       doc?.readyState !== "complete" || !doc.body?.classList.contains("vscode-dark") ||
       !app?.isConnected || !now) return null;
-  if (review) {
-    const target = app.querySelector(`[data-anchor="path:${step}"]`);
-    if (!target?.querySelector(".sc-rv") || target.classList.contains("ht-highlight")) return null;
-  } else if (now.getAttribute("data-now-step") !== step) {
+  if (!review && now.getAttribute("data-now-step") !== step) {
     return null;
   }
-  if (selection.app !== app) {
+  const currentTarget = () => {
+    const target = app.querySelector(`[data-anchor="path:${step}"]`);
+    if (selection.target !== target) {
+      selection.target = target;
+      selection.highlighted = false;
+    }
+    return target;
+  };
+  if (selection.current !== current || selection.document !== doc || selection.app !== app) {
     selection.observer?.disconnect();
+    selection.current = current;
+    selection.document = doc;
     selection.app = app;
+    selection.target = null;
+    selection.highlighted = false;
     selection.lastMutation = performance.now();
-    selection.observer = new MutationObserver(() => { selection.lastMutation = performance.now(); });
-    selection.observer.observe(app, { subtree: true, childList: true, attributes: true, characterData: true });
+    selection.observer = new MutationObserver((records) => {
+      selection.lastMutation = performance.now();
+      if (!review) return;
+      const target = currentTarget();
+      // The native navigation can replace the Path card before adding the highlight.
+      // Its class mutation must belong to the card now attached to the selected app.
+      if (target?.classList.contains("ht-highlight") && records.some((record) =>
+        record.target === target && record.attributeName === "class" &&
+        !(record.oldValue ?? "").split(/\s+/).includes("ht-highlight"))) {
+        selection.highlighted = true;
+      }
+    });
+    selection.observer.observe(app, {
+      subtree: true, childList: true, attributes: true, characterData: true, attributeOldValue: review,
+    });
     return null;
+  }
+  if (review) {
+    const target = currentTarget();
+    if (!selection.highlighted || !target?.querySelector(".sc-rv") || target.classList.contains("ht-highlight")) return null;
   }
   if (performance.now() - selection.lastMutation < settleMs) return null;
   selection.observer.disconnect();
