@@ -11,6 +11,8 @@ _MANIFEST_BYTES = 1024 * 1024
 _ARTIFACT_BYTES = 32 * 1024 * 1024
 _HEAD_SHA = re.compile(r"[0-9a-f]{40}")
 _REFERENCE_SHA = re.compile(r"[0-9a-f]{64}")
+_TAG_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_.:-]*")
+_DATA_NAME = re.compile(r"data-[a-z0-9_.:-]+")
 _ELEMENT_KEYS = {"tag", "classes", "data", "values", "text"}
 _IDENTITY_ATTRIBUTES = {"data-anchor", "data-block", "data-chart", "data-question", "data-frame"}
 
@@ -101,14 +103,19 @@ def _string_list(value) -> bool:
 def _is_element(element) -> bool:
     if not isinstance(element, dict) or element.keys() != _ELEMENT_KEYS:
         return False
+    tag = element["tag"]
+    data = element["data"]
+    if not isinstance(tag, str) or not _TAG_NAME.fullmatch(tag) or not _string_list(data):
+        return False
+    names = set(data)
+    if len(data) != len(names) or not all(_DATA_NAME.fullmatch(name) for name in names):
+        return False
     attributes = element["values"]
     return (
-        isinstance(element["tag"], str)
-        and isinstance(element["text"], str)
+        isinstance(element["text"], str)
         and _string_list(element["classes"])
-        and _string_list(element["data"])
         and isinstance(attributes, dict)
-        and attributes.keys() <= _IDENTITY_ATTRIBUTES
+        and attributes.keys() == _IDENTITY_ATTRIBUTES & names
         and all(isinstance(value, str) for value in attributes.values())
     )
 
@@ -123,7 +130,7 @@ def _projection(path: Path, *, candidate: bool) -> dict:
         raise Refusal(verdict)
     scenarios = value["scenarios"]
     if not isinstance(scenarios, dict) or any(
-        not isinstance(elements, list) or not all(_is_element(element) for element in elements)
+        not isinstance(elements, list) or not elements or not all(_is_element(element) for element in elements)
         for elements in scenarios.values()
     ):
         raise Refusal(verdict)

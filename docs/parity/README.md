@@ -46,10 +46,11 @@ The trusted manifest supplies the exact lowercase 40-hex `candidate_sha`,
 `french_sha256`, `english_sha256` and a nonempty list of unique
 `scenario_ids`. Each reference file must match its independent SHA-256 pin.
 The trusted expected projection supplies `scenarios`, a mapping from each
-declared ID to an ordered list of `tag/classes/data/values/text` records.
-The candidate supplies the same mapping and its `candidate_sha`. The
-`values` mapping holds the projected identity attributes `data-anchor`,
-`data-block`, `data-chart`, `data-question` and `data-frame` when present.
+declared ID to a nonempty ordered list of `tag/classes/data/values/text`
+records. The candidate supplies the same mapping and its `candidate_sha`.
+Each record has a valid tag and lists unique `data-*` names in `data`.
+The `values` mapping holds exactly the listed identity attributes
+`data-anchor`, `data-block`, `data-chart`, `data-question` and `data-frame`.
 
 The comparator accepts UTF-8 JSON up to 1 MiB for the manifest and 32 MiB
 per projection or reference file. It reports `PARITY_MATCH` with the

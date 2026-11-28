@@ -198,6 +198,45 @@ def test_projected_dom_requires_the_t01_element_shape(bundle, artifact, key, val
     assert_refused(run(bundle), f"{artifact.upper()}_INVALID", status=2)
 
 
+def test_matching_required_scenarios_with_empty_element_arrays_are_refused(bundle):
+    for artifact in ("expected", "candidate"):
+        edit_json(bundle[artifact], lambda payload: payload["scenarios"].update(current=[]))
+    assert_refused(run(bundle), "EXPECTED_INVALID", status=2)
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("tag", ""),
+        ("tag", "  "),
+        ("tag", "<section>"),
+        ("tag", "bad tag"),
+        ("data", ["data-anchor", "data-block", "data-block"]),
+        ("data", ["data-anchor", "data-block", "data-"]),
+        ("data", ["data-anchor", "data-block", "title"]),
+        ("data", ["data-anchor", "data-block", f"data-\t{SENTINEL}"]),
+        ("values", {"data-anchor": "now"}),
+        ("values", {"data-anchor": "now", "data-block": "picture", "data-chart": SENTINEL}),
+    ],
+)
+def test_matching_malformed_tags_or_data_attributes_are_refused(bundle, key, value):
+    for artifact in ("expected", "candidate"):
+        edit_json(bundle[artifact], lambda payload: payload["scenarios"]["current"][0].update({key: value}))
+    assert_refused(run(bundle), "EXPECTED_INVALID", status=2)
+
+
+def test_untracked_data_attributes_need_no_identity_value(bundle):
+    def mutate(payload):
+        record = payload["scenarios"]["current"][0]
+        record["data"].append("data-display")
+        record["classes"].append("sc-card")
+
+    for artifact in ("expected", "candidate"):
+        edit_json(bundle[artifact], mutate)
+    result = run(bundle)
+    assert (result.returncode, result.stdout, result.stderr) == (0, "PARITY_MATCH 2\n", "")
+
+
 def test_nested_duplicate_dom_keys_are_refused(bundle):
     path = bundle["candidate"]
     raw = path.read_text(encoding="utf-8")
