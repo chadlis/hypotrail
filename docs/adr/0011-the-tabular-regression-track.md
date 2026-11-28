@@ -18,8 +18,8 @@ the prediction moment, the target column and unit, column roles and availability
 statements, the brief, and the closed alternatives for error metrics, uncertain
 columns and variant kinds. Its paired bootstrap declares a seed, replicate
 count and level. The pinned legacy defaults are 20261017, 2000 and 0.95.
-`final_test.opened_in_walk` declares the opt-in governed by OD-2. This schema
-does not authorize opening a Partition.
+`final_test.opened_in_walk` declares the opt-in. Opening the final-test
+Partition remains subject to OD-2 and the existing evaluator boundary.
 
 The public `memberships` declaration holds the private assignment's SHA-256,
 the two Partition counts and the development fold count. The assignment stays
@@ -32,8 +32,8 @@ information.
 
 ## Open acceptance
 
-The public source has opt-in byte verification under D-313 and #377. T11
-still requires the exact private assignment, its production pin and the
-reference comparison. The draft validates only synthetic declarations and
-assignments. It adds no production Workload and exposes no Study entry point.
-The CI access in #365 is required for the private reference proof.
+The public source has opt-in byte verification under D-313 and #377. The
+draft validates synthetic declarations and assignments. T11 still requires
+the exact private assignment, the production Workload with its pin and the
+reference comparison. The private reference proof requires CI access under
+#365. Study entry points follow in T12.
