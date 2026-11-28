@@ -75,6 +75,8 @@ node scripts/parity/project_reference.cjs --reference FILE --sha256 SHA256 \
 The helper checks the full pin before launching Chromium. It uses the
 reference's native controls and default dark view for one non-Annex screen.
 After selection it waits for the current iframe and its settled panel DOM.
+It checks the Now step for the current view or the matching Path card for a
+native review.
 The output is an ordered JSON array of T01 element records from `#app` and
 its descendants. Text comes from each element's direct text nodes and
 preserves whitespace. Stdout gives `REFERENCE_PROJECTED` and the element

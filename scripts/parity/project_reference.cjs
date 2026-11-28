@@ -89,13 +89,16 @@ function projectSelected({ identityAttributes, settleMs }) {
   const current = document.querySelector("#screen iframe");
   const doc = current?.contentDocument;
   const app = doc?.getElementById("app");
+  const now = app?.querySelector('[data-anchor="now"]');
   if (!button?.isConnected || pressed.length !== 1 || pressed[0] !== button ||
       (changed && current === frame && doc === before) || !current?.isConnected ||
       doc?.readyState !== "complete" || !doc.body?.classList.contains("vscode-dark") ||
-      !app?.isConnected || !app.querySelector('[data-anchor="now"]')) return null;
+      !app?.isConnected || !now) return null;
   if (review) {
     const target = app.querySelector(`[data-anchor="path:${step}"]`);
     if (!target?.querySelector(".sc-rv") || target.classList.contains("ht-highlight")) return null;
+  } else if (now.getAttribute("data-now-step") !== step) {
+    return null;
   }
   if (selection.app !== app) {
     selection.observer?.disconnect();
