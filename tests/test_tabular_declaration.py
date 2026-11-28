@@ -1,6 +1,7 @@
 import hashlib
 import json
 from importlib import resources
+from pathlib import Path
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -10,6 +11,7 @@ from hypotrail.ml.tabular.memberships import validate_memberships
 
 HEADER = b"row_id,partition,fold\n"
 VALID = HEADER + b"mock-a,dev,1\nmock-b,dev,2\nmock-c,dev,1\nmock-d,public_check,\n"
+AUTO_MPG = Path(__file__).resolve().parents[1] / "examples" / "auto_mpg"
 
 
 def pin(raw=VALID, *, dev=3, public_check=1, folds=2):
@@ -70,6 +72,72 @@ def test_synthetic_declaration_and_its_separate_assignment_validate(schema, decl
     schema.validate(declaration)
     assert declaration["data_source"]["sha256"] != declaration["memberships"]["sha256"]
     assert validate_memberships(VALID, declaration["memberships"]) is None
+
+
+@pytest.fixture
+def auto_mpg():
+    return json.loads((AUTO_MPG / "workload.json").read_text(encoding="utf-8"))
+
+
+def test_auto_mpg_public_workload_validates_with_separate_source_and_assignment_pins(schema, auto_mpg):
+    schema.validate(auto_mpg)
+    lock = json.loads((AUTO_MPG / "uci-data-sources.lock.json").read_text(encoding="utf-8"))
+    source, = lock["sources"]
+    assert auto_mpg["data_source"] == {
+        "dataset_id": source["dataset_id"], "sha256": source["sha256"], "row_id": "source_line",
+    }
+    assert auto_mpg["memberships"] == {
+        "sha256": "ec223971ce4043073db7900e49666d76aa42b2769b5177ad55ab6c07afcf1db9",
+        "dev": 318, "public_check": 80, "folds": 5,
+    }
+    assert auto_mpg["data_source"]["sha256"] != auto_mpg["memberships"]["sha256"]
+    assert auto_mpg["final_test"] == {"opened_in_walk": True}
+
+
+def test_auto_mpg_public_metadata_preserves_the_legacy_case_and_closed_choices(auto_mpg):
+    assert auto_mpg["target_column"] == "mpg"
+    assert auto_mpg["target_unit"] == "mpg"
+    assert auto_mpg["prediction_moment"] == "When technical characteristics are fixed, before measuring fuel efficiency"
+    columns = auto_mpg["columns"]
+    assert {name: (field["type"], field["role"]) for name, field in columns.items()} == {
+        "mpg": ("numeric", "target"),
+        "cylinders": ("integer", "feature"),
+        "displacement": ("numeric", "feature"),
+        "horsepower": ("numeric", "feature"),
+        "weight": ("numeric", "feature"),
+        "acceleration": ("numeric", "feature"),
+        "model_year": ("integer", "time"),
+        "origin": ("category", "feature"),
+        "car_name": ("string", "group_id"),
+    }
+    assert columns["mpg"]["availability"] == {
+        "value": "not_available", "status": "scenario_assumption",
+        "source": "Teaching scenario assumption; not established by the dataset documentation",
+    }
+    assert columns["acceleration"]["availability"] == {
+        "value": "unknown", "status": "unknown", "source": "Availability at prediction time is not documented",
+    }
+    assert all(
+        columns[name]["availability"] == {
+            "value": "available_at_prediction", "status": "scenario_assumption",
+            "source": "Teaching scenario assumption; the dataset documentation does not establish availability at prediction time",
+        }
+        for name in columns.keys() - {"mpg", "acceleration"}
+    )
+    brief = auto_mpg["brief"]
+    assert brief["source"]["fictitious"] is True
+    assert "{current_method_error}" in brief["problem"] and "{target_error}" in brief["objective"]
+    assert brief["current_method_error"] == {"value": 4.5, "unit": "mpg", "measure": "mae"}
+    assert brief["target_error"] == {"value": 3.5, "unit": "mpg", "measure": "mae"}
+    assert auto_mpg["error_metrics"] == ["mae", "rmse"]
+    assert auto_mpg["uncertain_columns"] == ["acceleration"]
+    assert auto_mpg["variant_kinds"] == [
+        "ridge_nested_cv", "ridge_stronger", "ridge_weaker",
+        "drop_group:Engine", "drop_group:Body and performance", "drop_group:Model", "ebm", "hgb",
+    ]
+    assert auto_mpg["resampling"] == {
+        "method": "paired_bootstrap", "seed": 20261017, "replicates": 2000, "level": 0.95,
+    }
 
 
 @pytest.mark.parametrize(

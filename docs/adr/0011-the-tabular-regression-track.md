@@ -22,18 +22,22 @@ count and level. The pinned legacy defaults are 20261017, 2000 and 0.95.
 Partition remains subject to OD-2 and the existing evaluator boundary.
 
 The public `memberships` declaration holds the private assignment's SHA-256,
-the two Partition counts and the development fold count. The assignment stays
-beside the private reference under D-312. Its digest is separate from the
-source dataset's digest. An assignment uses `row_id,partition,fold` with one
-row per identifier. `dev` requires a fold in the declared range, every
-development fold must appear, and `public_check` requires an empty fold. The
-validator checks the digest before parsing any records and returns no row
-information.
+the two Partition counts and the development fold count. D-312 requires
+private storage for the assignment. Its digest is separate from the source
+dataset's digest. An assignment uses `row_id,partition,fold` with one row per
+identifier. `dev` requires a fold in the declared range, every development
+fold must appear, and `public_check` requires an empty fold. The validator
+checks the digest before parsing any records and returns no row information.
+
+The independently reviewed D-319 proof used the pre-final reference metadata
+and development-only objects. It derived the complement from the declared
+source-line universe and matched its canonical digest to the reference
+final-assignment digest. That proof established the private assignment pin
+and the counts in the public Auto MPG Workload.
 
 ## Open acceptance
 
 The public source has opt-in byte verification under D-313 and #377. The
-draft validates synthetic declarations and assignments. T11 still requires
-the exact private assignment, the production Workload with its pin and the
-reference comparison. The private reference proof requires CI access under
-#365. Study entry points follow in T12.
+tests validate the public declaration and use synthetic rows to test
+assignment refusals. T11 remains a draft pending the hosted reference proof
+and CI access under #365. Study entry points follow in T12.
