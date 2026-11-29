@@ -220,9 +220,8 @@ def pause(step_view: Mapping, revision: str, context: PauseContext) -> dict:
         kind = availability
     elif "restatement" in context:
         kind = "decision"
-        reopened = step_view["list"][current["n"] - 1]["reopened"]
         closed = _ADOPTION_QUESTION
-        if reopened and context.get("value_unchanged"):
+        if context.get("value_unchanged") and step_view["list"][current["n"] - 1]["reopened"]:
             closed = context["reconfirm_question"]
         restatement = context["restatement"]
         suffix = f"\n\n{closed}"

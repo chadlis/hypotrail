@@ -1171,9 +1171,12 @@ def _journey(args) -> int:
             stage="study",
             details={"command": "journey", "study_domain": spec["domain"]},
         )
-    if error := journey.argument_error(args.step, args.value):
+    if error := journey.argument_error(args.step, args.value, part=args.part):
         args.journey_parser.error(error)
-    read = journey.read(args.study, spec, workload, part=args.part, since=args.since, language=args.lang)
+    read = journey.read(
+        args.study, spec, workload, part=args.part, since=args.since, language=args.lang,
+        step=args.step, value=args.value,
+    )
     _emit({"ok": True, **read}, args.json, read["steps"]["recap"])
     return EXIT_OK
 

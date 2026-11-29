@@ -14,6 +14,7 @@ from .exploration_records import target_looks
 
 _CONTENT = Path(__file__).with_suffix("")
 _DISCOVER_DATA = "discover_data"
+_SUCCESS_CRITERION = "success_criterion"
 _CRITERION_SHARES = (0.05, 0.1, 0.2)
 
 
@@ -60,8 +61,12 @@ def _data_card(step: Mapping, card: Mapping, declaration: Mapping, data_copy: Ma
     }
 
 
-def argument_error(step: str, value: str | None) -> str | None:
-    """Explain which selector the first step cannot serve."""
+def argument_error(step: str, value: str | None, *, part: str) -> str | None:
+    """Explain which explicit review or current-step selector is unavailable."""
+    if step == _SUCCESS_CRITERION and part == "pause":
+        if value is not None and value not in {str(share) for share in _CRITERION_SHARES}:
+            return "That value is unavailable for the success criterion"
+        return None
     if step not in ("current", _DISCOVER_DATA):
         return "That step is unavailable in this journey"
     if value is not None:
@@ -71,6 +76,7 @@ def argument_error(step: str, value: str | None) -> str | None:
 
 def read(
     study: Path, spec: Mapping, workload: Mapping, *, part: str, since: int | None, language: str,
+    step: str = "current", value: str | None = None,
 ) -> dict:
     """Read the first step from the frozen declaration and the Study's Write journal."""
     sequence, journal = write_journal.since(study, 0 if since is None else since, include_previous=True)
@@ -88,11 +94,20 @@ def read(
         "decision": True,
         "depends_on": [],
     }]
-    steps = guide.steps({"decisions": decisions.history(study)}, order, [moment], {_DISCOVER_DATA: {"complete": True, "results": []}})
+    history = decisions.history(study)
+    steps = guide.steps({"decisions": history}, order, [moment], {_DISCOVER_DATA: {"complete": True, "results": []}})
     card_copy = _catalog("step_cards")["steps"][_DISCOVER_DATA]
     glossary = _catalog("glossary")["terms"] if part in ("pause", "glossary", "all") else {}
     pause = None
-    if part in ("pause", "all"):
+    if step == _SUCCESS_CRITERION:
+        _, applied = guide.step_decisions(history)
+        spoken = applied.get("error_metric")
+        measure = error_measure(declaration, spoken["option_id"] if spoken is not None else None)
+        review = {**steps, "current": {"step": step, "n": 6}, "total": len(content["engine"])}
+        frame = guide.pause(review, spec["revision"], _criterion_context(declaration, measure, value))
+        pause = guide.enrich(frame, {}, lambda *_: None)
+        pause["evidence"] = []
+    elif part in ("pause", "all"):
         term = glossary["development_rows"]
         explanation = content["steps"][_DISCOVER_DATA]
         frame = guide.pause(steps, spec["revision"], {"question": copy["pickers"]["questions"]["data_card"]})
@@ -1022,14 +1037,37 @@ def _criterion_id(value: _CriterionValue) -> str:
 
 
 def criterion_choices(workload: Mapping, adopted_measure: str | None = None) -> list[guide.Choice]:
-    """Give each closed criterion value an ID that names its measure and minimum."""
+    """Offer the approved picker IDs separately from the persisted criterion identity."""
     return [
         {
-            "id": _criterion_id(choice["value"]), "label": choice["text"],
+            "id": str(choice["value"]["min_share"]), "label": choice["text"],
             "value": choice["value"], "recommended": choice["value"]["min_share"] == 0.1,
         }
         for choice in criterion_options(workload, adopted_measure)
     ]
+
+
+def _criterion_context(workload: Mapping, measure: str, selected: str | None) -> guide.PauseContext:
+    copy = _catalog("texts")["python"]
+    if selected is None:
+        return {
+            "question": copy["pickers"]["questions"][_SUCCESS_CRITERION],
+            "choice_options": criterion_choices(workload, measure),
+        }
+    value = next(choice["value"] for choice in criterion_options(workload, measure) if str(choice["value"]["min_share"]) == selected)
+    # Restatement templates from the approved English twin's default and twenty-percent pauses.
+    metric = copy["criterion"][f"{measure}_term"].split(" (", 1)[0].lower()
+    minimum = round(100 * value["min_share"])
+    default = value["min_share"] == 0.1
+    if default:
+        words = f"You call the model useful if its out-of-fold {metric} is at least {minimum}% below that of the mean baseline"
+    else:
+        words = f"Require at least a {minimum}% reduction in {metric}"
+    bar = value.get("business_max_error")
+    if bar is not None:
+        prefix = ", with the business bar of the brief, an error of at most" if default else " and at most"
+        words += f'{prefix} {fmt_number(bar, "f1")} {workload["target_unit"]}'
+    return {"restatement": f"{words}."}
 
 
 def applied_criterion(workload: Mapping, step_view: Mapping) -> _CriterionValue | None:

@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
-from _study_helpers import EXAMPLES
+from _study_helpers import EXAMPLES, run_json
 from test_tabular_comparison import assess, command, compare
 from test_tabular_init import initialize, tabular_inputs
 from test_tabular_run import development_study, execute
@@ -256,7 +256,12 @@ def test_applied_criterion_reopens_only_model_choice_and_conclusion(development_
     assert [option["label"] for option in options] == [
         item["text"] for item in captured["before_proposal"]["criterion_options"]["candidates"]
     ]
-    assert [option["id"] for option in options if option["recommended"]] == ["mae_reduction:0.1"]
+    chat = json.loads((_REFERENCE / "06-success_criterion.chat.json").read_bytes())
+    picker, = (entry for entry in chat if entry.get("kind") == "choice")
+    assert [
+        {"id": option["id"], "label": option["label"], "rec": option["recommended"]}
+        for option in options
+    ] == picker["options"]
 
     names = (
         "discover_data", "prediction_time", "feature_availability", "split", "error_metric",
@@ -321,6 +326,37 @@ def test_changing_measure_requires_a_matching_criterion_decision():
     step_view["list"][1]["decision"] = {"option_id": "rmse_reduction:0.3"}
     with pytest.raises(ValueError, match="declared success criterion"):
         applied_criterion(workload, step_view)
+
+
+def test_native_criterion_choice_and_selected_proposals_match_the_approved_reference(development_study):
+    study, _ = development_study
+    status = command("status", "--study", study)
+    approved_chat = json.loads((_REFERENCE / "06-success_criterion.chat.json").read_bytes())
+    picker, = (entry for entry in approved_chat if entry.get("kind") == "choice")
+    selector = ("journey", "--study", study, "--part", "pause", "--step", "success_criterion")
+    pause = command(*selector)["pause"]
+    assert pause["kind"] == "choice" and pause["question"] == picker["question"]
+    assert [
+        {"id": option["id"], "label": option["label"], "rec": option["recommended"]}
+        for option in pause["options"]
+    ] == picker["options"]
+    assert pause["position"]["n"] == 6
+
+    for selected, capture in (("0.1", "06-success_criterion-pause"), ("0.2", "06-success_criterion-pause.20-percent")):
+        expected = json.loads((_REFERENCE / f"{capture}.json").read_bytes())["summary"]["next_action"]["pause"]
+        proposal = command(*selector, "--value", selected)["pause"]
+        assert proposal["kind"] == expected["kind"] and proposal["question"] == expected["question"]
+        assert [option["id"] for option in proposal["options"]] == expected["options"]
+        assert {option["id"]: option["label"] for option in proposal["options"]} == expected["option_labels"]
+        assert [option["id"] for option in proposal["options"] if option["recommended"]] == [expected["recommended_option"]]
+
+    code, refused, _ = run_json(
+        "journey", "answer", "--study", study, "--pause", "success_criterion", "--option", "adopt",
+        "--value", "0.2", "--channel", "chat_choice", "--request-id", "synthetic-noncurrent-choice",
+        "--read-sequence", status["write_sequence"],
+    )
+    assert code != 0 and refused["error"]["code"] == "PAUSE_NOT_WAITING"
+    assert command("status", "--study", study) == status
 
 
 def test_criterion_reads_both_measures_from_a_native_development_comparison(development_study, monkeypatch):
