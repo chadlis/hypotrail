@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -380,6 +381,13 @@ def build_parser() -> argparse.ArgumentParser:
     journey_answer.add_argument("--request-id", nargs="?", metavar="ID")
     journey_answer.add_argument("--json", action="store_true", help="print one JSON object")
     journey_answer.set_defaults(handler=_journey_answer)
+
+    journey_advance = journey_commands.add_parser("advance", help="run the journey's planned commands up to the next pause")
+    journey_advance.add_argument("--study", required=True, type=Path, metavar="DIR")
+    _add_read_sequence(journey_advance, required=True)
+    journey_advance.add_argument("--request-id", required=True, metavar="ID")
+    journey_advance.add_argument("--json", action="store_true", help="print one JSON object")
+    journey_advance.set_defaults(handler=_journey_advance)
 
     lesson = commands.add_parser(
         "lesson",
@@ -1174,6 +1182,228 @@ def _journey_answer(args) -> int:
         args.json, card,
     )
     return EXIT_OK
+
+
+_ADVANCE_COMMAND_OPTIONS = {
+    ("run", "ml"): {"--config", "--partition", "--request-id", "--retry-of"},
+    ("run", "agent"): {"--mode", "--config", "--request-id", "--retry-of"},
+    ("assess",): {"--observations", "--scorer", "--references"},
+    ("compare",): {"--control", "--candidate", "--factor"},
+}
+_ADVANCE_LIVE_OPTIONS = (
+    "--partition", "--repeats", "--model", "--cases", "--episode-cost-limit-usd", "--price-list",
+)
+
+
+def _advance_refusal(code, message):
+    return InvalidInputError(code, message, stage="journey")
+
+
+def _advance_view(study):
+    from hypotrail.core import study as layout
+    from hypotrail.ml.tabular import journey
+
+    spec = layout.read_spec(study)
+    evaluator.refuse_protected(spec, stage="journey")
+    workload = layout.tabular_workload_ref(spec)
+    if workload is None:
+        raise _advance_refusal("NO_JOURNEY", "This Study's Track does not serve a journey.")
+    return journey.read(study, spec, workload, part="pause", since=None, language="en")
+
+
+def _advance_options(plan):
+    if not isinstance(plan, dict):
+        raise _advance_refusal("ARGUMENTS_NOT_VALID", "A planned command requires a command and its arguments.")
+    command = plan.get("command")
+    if command == "import":
+        raise _advance_refusal("IMPORT_REFUSED", "A person starts an Import directly.")
+    if command not in ("run", "assess", "compare"):
+        raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")
+    arguments = plan.get("arguments")
+    if not isinstance(arguments, list) or any(not isinstance(argument, str) for argument in arguments):
+        raise _advance_refusal("ARGUMENTS_NOT_VALID", "A planned command requires a list of argument strings.")
+    normalized = [re.sub(r"[\s_-]", "", argument).lower() for argument in arguments]
+    agent = command == "run" and arguments[:1] == ["agent"]
+    if any("llmlive" in argument for argument in normalized):
+        raise _advance_refusal("LIVE_MODE_REFUSED", "The journey cannot start a live Attempt.")
+    if agent:
+        allowed = _ADVANCE_COMMAND_OPTIONS["run", "agent"]
+        for index, argument in enumerate(arguments[1:], 1):
+            name, equals, value = argument.partition("=")
+            mode = value if equals else next(iter(arguments[index + 1:index + 2]), "")
+            if (
+                name == "--mode" and mode != "scripted_fixture"
+                or name.startswith("-") and name not in allowed
+                and any(option.startswith(name.strip().lower()) for option in _ADVANCE_LIVE_OPTIONS)
+            ):
+                raise _advance_refusal("LIVE_MODE_REFUSED", "The journey cannot start a live Attempt.")
+    if any("publiccheck" in argument for argument in normalized):
+        raise _advance_refusal("PUBLIC_CHECK_REFUSED", "The journey cannot read this Partition.")
+    prefix = (command, *arguments[:1]) if command == "run" else (command,)
+    if command == "run" and prefix not in _ADVANCE_COMMAND_OPTIONS:
+        raise _advance_refusal("ARGUMENTS_NOT_VALID", "A planned run requires the ml or agent Track.")
+    arguments = arguments[1:] if command == "run" else arguments
+    options = []
+    words = iter(arguments)
+    for argument in words:
+        name, equals, value = argument.partition("=")
+        if not name.startswith("-"):
+            raise _advance_refusal("ARGUMENTS_NOT_VALID", "A planned option requires a name.")
+        if name not in _ADVANCE_COMMAND_OPTIONS[prefix]:
+            raise _advance_refusal("OPTION_NOT_ALLOWED", "The journey cannot pass that option to this command.")
+        if not equals:
+            value = next(words, None)
+            if value is None or value.startswith("--"):
+                raise _advance_refusal("ARGUMENTS_NOT_VALID", "A planned option requires a value.")
+        options.append((name, value))
+    values = dict(options)
+    if len(values) != len(options):
+        raise _advance_refusal("OPTION_REPEATED", "A planned option is repeated.")
+    partition = re.sub(r"[\s_-]", "", values.get("--partition", "")).lower()
+    if partition == "heldout":
+        raise evaluator.refusal("journey")
+    return prefix, values
+
+
+def _advance_child(arguments):
+    try:
+        result = subprocess.run(
+            [sys.executable, "-m", "hypotrail", *arguments], capture_output=True, timeout=120, check=False,
+            env={**os.environ, "HYPOTRAIL_RUN_TOOL": "1"},
+        )
+        reply = json.loads(result.stdout)
+        if isinstance(reply, dict) and (
+            result.returncode == 0 and reply.get("ok") is True
+            or result.returncode != 0 and isinstance(reply.get("error"), dict)
+        ):
+            return result.returncode, reply
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    message = "The command gave no usable answer. Read the Study again."
+    error = HypotrailError("INFRASTRUCTURE_FAILURE", message, stage="infrastructure")
+    return error.exit_code, {"ok": False, "error": error.to_dict()}
+
+
+def _advance_sequence(study, sequence, prefix, values, reply):
+    from hypotrail.core import write_journal
+
+    if reply.get("replayed") is True:
+        return sequence
+    _, entries = write_journal.since(study, sequence)
+    label = " ".join(prefix)
+    request_id = values.get("--request-id")
+    if len(entries) >= 2:
+        begin, end = entries[:2]
+        kind = {"run": "attempt", "assess": "assessment", "compare": "comparison"}[prefix[0]]
+        record = reply.get(kind)
+        expected = {"kind": kind, "id": record.get(f"{kind}_id")} if isinstance(record, dict) else None
+        observation = reply.get("observation_set_id")
+        written = end.get("written", [])
+        if (
+            begin["phase"] == "begin" and end["phase"] == "end"
+            and begin["command"] == end["command"] == label
+            and begin["request_id"] == end["request_id"] == request_id
+            and end["outcome"] == "completed"
+            and expected and expected["id"] and expected in written
+            and (observation is None or {"kind": "observation_set", "id": observation} in written)
+        ):
+            return sequence + 2
+    raise HypotrailError("INFRASTRUCTURE_FAILURE", "The command's write could not be verified. Read the Study again.", stage="infrastructure")
+
+
+def _journey_advance(args) -> int:
+    view = _advance_view(args.study)
+    pause = view.get("pause") or {}
+    current = (view.get("steps") or {}).get("current") or {}
+    work = (pause.get("then") if pause else current.get("work")) or {}
+    planned = work.get("commands", [])
+    if pause.get("kind") in ("decision", "choice") or not planned:
+        raise _advance_refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered.")
+    if not args.request_id.strip():
+        raise _advance_refusal("ARGUMENTS_NOT_VALID", "Give a request ID for the advance.")
+    text = work["text"]
+    progress = text if isinstance(text, str) else "".join(segment["text"] for segment in text)
+    lines = progress.splitlines()
+    if len(lines) == 1:
+        lines *= len(planned)
+    if len(lines) != len(planned):
+        raise HypotrailError(
+            "INFRASTRUCTURE_FAILURE", "The planned commands have no matching progress lines. Read the Study again.",
+            stage="infrastructure",
+        )
+    sequence, previous = args.read_sequence, {}
+    ran, details = [], []
+    not_run = list(planned)
+    error, exit_code = None, EXIT_OK
+    refused = None
+    for index, plan in enumerate(planned):
+        started = False
+        try:
+            prefix, values = _advance_options(plan)
+            command = prefix[0]
+            if command == "run":
+                values.setdefault("--request-id", f"{args.request_id}-{index + 1}")
+            if command == "assess" and "attempt" in previous:
+                observation = previous.get("observation_set_id")
+                if not observation:
+                    raise HypotrailError(
+                        "INFRASTRUCTURE_FAILURE", "The preceding Attempt printed no Observation set. Read the Study again.",
+                        stage="infrastructure",
+                    )
+                values["--observations"] = observation
+            if command == "compare" and "assessment" in previous:
+                missing = {"--control", "--candidate"} - values.keys()
+                if len(missing) == 1:
+                    values[missing.pop()] = previous["assessment"]["assessment_id"]
+            arguments = [
+                *prefix, f"--study={args.study}", *(f"{name}={value}" for name, value in values.items()),
+                f"--read-sequence={sequence}", "--json",
+            ]
+            exit_code, reply = _advance_child(arguments)
+            started = True
+            not_run = planned[index + 1:]
+            if exit_code:
+                error = reply["error"]
+                refused = {"command": command, "started": started}
+                break
+            sequence = _advance_sequence(args.study, sequence, prefix, values, reply)
+            previous = reply
+            ran.append({"command": command, "line": lines[index]})
+            if command == "run":
+                observation = reply.get("observation_set_id") or "none"
+                details.append(f"Configuration {values.get('--config')} · request {values['--request-id']} · Observation set {observation}")
+        except HypotrailError as refusal:
+            error, exit_code = refusal.to_dict(), refusal.exit_code
+            refused = {"command": plan.get("command") if isinstance(plan, dict) else None, "started": started}
+            break
+        try:
+            view = _advance_view(args.study)
+        except (HypotrailError, OSError) as failure:
+            refresh_error = coded_error(failure)
+            error, exit_code = refresh_error.to_dict(), refresh_error.exit_code
+            break
+        next_pause = view.get("pause") or {}
+        if next_pause and any(next_pause.get(key) != pause.get(key) for key in ("id", "kind", "question")):
+            break
+    if refused:
+        try:
+            view = _advance_view(args.study)
+        except (HypotrailError, OSError):
+            pass  # Keep the last verified view and the original refusal.
+    pause = view.get("pause")
+    payload = {
+        "ok": error is None, "ran": ran, "not_run": not_run, "pause": pause,
+        "write_sequence": sequence, "panel_line": (pause or {}).get("panel_line"),
+        "details_line": "\n".join(details) or None,
+    }
+    if error:
+        payload["error"] = error
+        payload["refused"] = refused
+    lines = [item["line"] for item in ran]
+    if error:
+        lines.append(error["message"])
+    _emit(payload, args.json, "\n".join(lines))
+    return exit_code
 
 
 def _lesson_track(domain: str):

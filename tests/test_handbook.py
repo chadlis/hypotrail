@@ -4183,7 +4183,7 @@ def test_the_commands_the_parser_defines_equal_the_rows_of_the_commands_index_an
     # #88 I: a command added to the parser without its handbook row fails; so does a row whose chapter does not describe it.
     rows = attrs_of(page, "commands-index", "data-command")
     assert sorted(rows) == sorted(parser_commands())
-    assert len(parser_commands()) == 22
+    assert len(parser_commands()) == 23
     assert rows["decide"]["data-chapter"] == "decisions"  # #109 Tightened H: the new chapter describes it
     assert rows["deviation"]["data-chapter"] == "decisions"
     assert rows["figures"]["data-chapter"] == "decisions"
@@ -4204,6 +4204,15 @@ def test_the_journey_answer_table_lists_exactly_the_parser_flags_and_semantic_re
     assert required | optional == flags
     # The handler checks required values after Study and Track validation.
     assert not any(action.required for action in answer._actions)
+
+
+def test_the_journey_advance_table_matches_the_required_and_optional_parser_flags(page):
+    advance = _command_parser(["journey", "advance"])
+    row = attrs_of(page, "journey-advance-command", "data-command")["journey advance"]
+    required = {flag for action in advance._actions if action.required for flag in action.option_strings}
+    optional = {flag for action in advance._actions if not action.required for flag in action.option_strings} - {"-h", "--help"}
+    assert words(row["data-required"]) == required == {"--study", "--read-sequence", "--request-id"}
+    assert words(row["data-optional"]) == optional == {"--json"}
 
 
 RECORD_TABLES = {  # each record definition of the contract schema: where the handbook lists its fields
