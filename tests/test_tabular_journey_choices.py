@@ -477,25 +477,33 @@ def test_criterion_answer_returns_the_full_recorded_card_without_snapshot_writes
     assert command("status", "--study", study) == before
 
 
-@pytest.fixture(params=("preprocessing", "model_variant"))
+@pytest.fixture(params=("preprocessing", "preprocessing_draft", "model_variant"))
 def available_evidence_proposal(request):
-    step = request.param
+    draft = request.param == "preprocessing_draft"
+    step = "preprocessing" if draft else request.param
     if step == "preprocessing":
-        study, _ = request.getfixturevalue("development_study")
+        study, export = request.getfixturevalue("development_study")
+        if draft:
+            _skew_development(export, request.getfixturevalue("monkeypatch"))
         _structural_exploration(study, "quality")
         _structural_exploration(study, "distribution", column="horsepower")
         selected = ("--value", "default")
     else:
         study, *_ = request.getfixturevalue("assessed_study")
         selected = ()
-    reviewed = command("journey", "--study", study, "--part", "pause", "--step", step, *selected)
-    return step, study, reviewed
+    read = ("journey", "--study", study, "--part", "pause", "--step", step)
+    reviewed = command(*read, *selected)
+    current = command(*read) if draft else reviewed
+    if draft:
+        assert current["pause"]["value"]["id"] == "draft"
+        assert reviewed["pause"]["value"]["id"] == "default"
+    return step, study, current, reviewed
 
 
 def test_direct_typed_decision_binds_to_the_current_verified_proposal(available_evidence_proposal, monkeypatch):
     from hypotrail.ml.tabular import journey
 
-    step, study, reviewed = available_evidence_proposal
+    step, study, _, reviewed = available_evidence_proposal
     pause = reviewed["pause"]
     before = command("status", "--study", study)
     native_read = journey.read
@@ -615,14 +623,14 @@ def test_current_tuned_only_picker_cannot_use_its_label_as_a_proposal(assessed_s
     assert command("status", "--study", study) == before
 
 
-def test_typed_chat_receipt_preserves_words_and_replays_without_reading_the_selected_proposal(available_evidence_proposal, monkeypatch):
+def test_chat_receipt_preserves_words_and_replays_without_reading_the_selected_proposal(available_evidence_proposal, monkeypatch):
     from hypotrail.ml.tabular import journey
 
-    step, study, reviewed = available_evidence_proposal
+    step, study, current, reviewed = available_evidence_proposal
     pause = reviewed["pause"]
     native_read = journey.read
     before_chat = command("status", "--study", study)
-    captured = {**reviewed, "steps": {"list": [{"step": step, "name": "Synthetic step"}]}}
+    captured = {**current, "steps": {"list": [{"step": step, "name": "Synthetic step"}]}}
     record = None
 
     def capture_only(_study, *, prepare_answer, **_):
@@ -645,17 +653,24 @@ def test_typed_chat_receipt_preserves_words_and_replays_without_reading_the_sele
 
     monkeypatch.setattr(journey, "read", read_chat)
     monkeypatch.setattr(decisions, "decide", capture_only)
-    words = "caps" if step == "preprocessing" else "unpenalised"
     chat = (
         "journey", "answer", "--study", study, "--pause", step, "--option", "adopt",
-        "--channel", "chat_relayed", "--words", words, "--read-sequence", before_chat["write_sequence"],
+        "--read-sequence", before_chat["write_sequence"],
         "--request-id", "synthetic-captured-step",
     )
+    if current["pause"]["value"]["id"] == pause["value"]["id"]:
+        words = "caps" if step == "preprocessing" else "unpenalised"
+        chat += ("--channel", "chat_relayed", "--words", words)
+        basis, mode = "restated", "typed"
+    else:
+        words = pause["options"][0]["label"]
+        chat += ("--channel", "chat_choice", "--value", "default")
+        basis, mode = "endorsed", "picked"
     receipt = command(*chat)
     assert receipt["decision"]["words"]["texts"] == [words]
     assert receipt["recorded"] == (
-        f'Recorded · Synthetic step · {pause["options"][0]["description"]} · your words: "{words}" · restated · guided · '
-        'typed in the chat, relayed, not authenticated'
+        f'Recorded · Synthetic step · {pause["options"][0]["description"]} · your words: "{words}" · {basis} · guided · '
+        f'{mode} in the chat, relayed, not authenticated'
     )
 
     def no_selected_reread(*args, **kwargs):
