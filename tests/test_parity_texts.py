@@ -1937,6 +1937,49 @@ def test_development_evidence_ports_cv_and_variant_wording_for_regression():
         program["read_panel_copy"](program["Source"](path, changed))
 
 
+def test_panel_variant_cards_keep_the_regression_changes_and_family_words():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    variants = catalog["data"]["panel"]["evidence"]["variants"]
+
+    from hypotrail.ml.tabular.journey import panel_variant_card_description
+
+    card = variants["card"]["changes"]
+    assert card["parameters"] == ["kind", "strength", "group", "name"]
+    words = card["variants"]
+    assert words[panel_variant_card_description("regularisation", "weak")] == (
+        "The candidate with less regularisation: a weaker penalty on its coefficients."
+    )
+    assert words[panel_variant_card_description("regularisation", "strong")] == (
+        "The candidate with more regularisation: a stronger penalty on its coefficients."
+    )
+    assert words[panel_variant_card_description("drop_group", None)].format(group="Mass") == (
+        'The candidate without the group of variables "Mass".'
+    )
+    assert words[panel_variant_card_description("tuned", None)] == (
+        "The candidate with its penalty chosen inside each fold by an inner cross-validation "
+        "(nested cross-validation)."
+    )
+    assert words[panel_variant_card_description("family", None)].format(name="Explainable boosting") == (
+        "Another model family: Explainable boosting."
+    )
+    assert words[panel_variant_card_description(None, None)] == "The variant changes one thing in the candidate."
+    assert variants["families"]["flag"]["nonlinearity"]["template"] == "A curved shape in {feature} ({p})"
+    assert variants["family"]["shapeTitle"]["template"] == "Shape of {term}: score added along its values"
+    assert "budgetLegacy" not in variants and "budgetWhy" not in variants
+    assert "C" not in variants["card"]["tuningParams"]
+
+
+def test_panel_variant_cards_refuse_an_unmapped_kind_condition():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "clients/vscode-companion/media/copy/evidence.js",
+        b"HT.copy.evidence = {variants: {card: {changes: (kind, strength, group, name) => "
+        b"kind === 'another_kind' ? 'Unreviewed case' : 'Fallback'}}};",
+    )
+    with pytest.raises(ValueError, match="Unmapped variant card kind condition"):
+        program["read_panel_copy"](source)
+
+
 def test_diagnostics_copy_keeps_shared_text_and_regression_readings_without_scoring():
     program = runpy.run_path(str(SCRIPT))
     source = program["Source"](

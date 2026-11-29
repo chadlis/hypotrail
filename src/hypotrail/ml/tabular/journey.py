@@ -90,6 +90,13 @@ def development_variant_description(kind: str | None, strength: str | None) -> s
     return "without_group" if kind == "drop_group" else "other"
 
 
+def panel_variant_card_description(kind: str | None, strength: str | None) -> str:
+    """Select the wording for the change explained on the variant card."""
+    if kind == "tuned" or kind == "family":
+        return kind
+    return development_variant_description(kind, strength)
+
+
 def sample_note_fields(sample_rows_in_words: str, discover_step: int) -> dict[str, str | int]:
     """Bind the displayed sample count and the position of its journey step."""
     return {"sample_rows_in_words": sample_rows_in_words, "discover_step": discover_step}

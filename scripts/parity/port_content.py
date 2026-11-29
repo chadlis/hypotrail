@@ -299,7 +299,7 @@ _EVIDENCE_COPY = {
     "finalModels", "finalCriterion", "criterionStatus", "interval", "to", "close",
     "developmentTitle", "scheme", "schemeWhy", "grouped", "sharedGroups",
     "spreadTitle", "spreadColumns", "spreadWhy", "measures", "variantTitle",
-    "variantKind", "variantDifference", "variantModels", "variantSentence",
+    "variantKind", "variantDifference", "variantModels", "variantSentence", "variants",
     "diagnosticsTitle", "diagnosticsLead", "diagnosticsWhere", "diag",
 }
 _DECISIONS_COPY = {
@@ -378,6 +378,7 @@ _PANEL_EXCLUSIONS = {
         "purposeWords": {"validation_policy_selection", "out_of_fold_policy_selection"},
         "scheme": {"kfold_stratified"},
         "measures": {"roc_auc", "average_precision"},
+        "variants": {"budgetLegacy", "budgetWhy"},
     },
     "decisions": {
         "slotWords": {"policy.evaluation"},
@@ -409,6 +410,7 @@ _PANEL_SUBSECTIONS = {
     },
     ("evidence", "diag", "rows"): {"out_of_fold", "final_test"},
     ("evidence", "diag", "segments"): {"small"},
+    ("evidence", "variants", "card", "tuningParams"): {"alpha", "interactions", "max_depth", "other"},
     ("figures", "whatif"): {"calm", "open"},
     ("figures", "diagrams"): {"partition", "folds", "pipeline", "oneSe", "ledger"},
     ("figures", "diagrams", "partition", "methods"): {"quantile_stratified"},
@@ -463,6 +465,10 @@ _COMPOUND_PANEL_TEMPLATES = {
     ),
     ("evidence", "variantKind"): (
         ("kind", "strength", "group"), ("===", "strength", ("string", "weak")),
+        ("weaker_penalty", "stronger_penalty"),
+    ),
+    ("evidence", "variants", "card", "changes", "regularisation"): (
+        ("kind", "strength", "group", "name"), ("===", "strength", ("string", "weak")),
         ("weaker_penalty", "stronger_penalty"),
     ),
     ("evidence", "variantDifference"): (
@@ -941,6 +947,28 @@ def read_development_variant_kind(node: dict) -> dict:
     return result
 
 
+def read_variant_card_changes(path: tuple[str, ...], node: dict) -> dict:
+    """Read each legacy variant card description after checking its condition."""
+    parameters = ["kind", "strength", "group", "name"]
+    if node["kind"] != "function" or node["parameters"] != parameters:
+        raise ValueError("Unmapped variant card parameters.")
+
+    def choose(expression: dict, kind: str) -> tuple[dict, dict]:
+        expression = _ungroup(expression)
+        expected = ("===", "kind", ("string", kind))
+        if expression["kind"] != "conditional" or _condition(expression["condition"], "variant card") != expected:
+            raise ValueError("Unmapped variant card kind condition.")
+        return expression["yes"], expression["no"]
+
+    regularised, remaining = choose(node["body"], "regularisation")
+    description = read_compound_panel_template((*path, "regularisation"), {**node, "body": regularised})
+    for kind, key in (("drop_group", "without_group"), ("tuned", "tuned"), ("family", "family")):
+        choice, remaining = choose(remaining, kind)
+        description["variants"][key] = _panel_template_text(choice, parameters)
+    description["variants"]["other"] = _panel_template_text(remaining, parameters)
+    return description
+
+
 def read_regression_variant_heading(path: tuple[str, ...], node: dict) -> dict:
     """Select the heading for a regression comparison, whose rule is null."""
     template = read_compound_panel_template(path, node)["variants"]["without_rule"]
@@ -970,6 +998,8 @@ def read_panel_copy(source: Source) -> dict:
             return read_lesson_interval_conclusion(node)
         if qualified == ("evidence", "beforeItem", "choice"):
             return read_final_test_choice(node)
+        if qualified == ("evidence", "variants", "card", "changes"):
+            return read_variant_card_changes(qualified, node)
         if qualified == ("evidence", "variantKind"):
             return read_development_variant_kind(node)
         if qualified in (("evidence", "variantDifference"), ("evidence", "variantModels")):

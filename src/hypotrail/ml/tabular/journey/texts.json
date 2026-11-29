@@ -3639,6 +3639,288 @@
             },
             "noTransform": "No target transform: the predictions are on the scale of the target, so no retransformation is needed."
           }
+        },
+        "variants": {
+          "eyebrow": {
+            "template": "Variants · {folds} folds · {metric}",
+            "parameters": [
+              "folds",
+              "metric"
+            ]
+          },
+          "eyebrowNoFolds": "Variants · trial budget",
+          "title": "Which configuration to keep, and is another trial worth it?",
+          "budgetChip": {
+            "template": "{used} of {max} variants used",
+            "parameters": [
+              "used",
+              "max"
+            ]
+          },
+          "budgetLine": {
+            "template": "Trial budget: {used} of {max} variants used, {remaining} left.",
+            "parameters": [
+              "used",
+              "max",
+              "remaining"
+            ]
+          },
+          "meansTitle": {
+            "template": "Mean {metric} per configuration, ± one standard error over the folds",
+            "parameters": [
+              "metric"
+            ]
+          },
+          "differenceTitle": {
+            "template": "Paired difference with the candidate ({metric}), ± one standard error",
+            "parameters": [
+              "metric"
+            ]
+          },
+          "foldsTitle": "Fold by fold",
+          "fold": {
+            "template": "Fold {k}",
+            "parameters": [
+              "k"
+            ]
+          },
+          "columns": {
+            "configuration": "Configuration",
+            "mean": "Mean ± SE",
+            "difference": "Difference ± SE"
+          },
+          "kept": "kept",
+          "best": "best mean",
+          "candidate": "candidate",
+          "pick": {
+            "template": "The one-standard-error rule keeps {name}.",
+            "parameters": [
+              "name"
+            ]
+          },
+          "pickIsBest": "It also has the best mean.",
+          "pickNotBest": {
+            "template": "The best mean is {best}, but the gap is within one standard error, so the simpler one is kept.",
+            "parameters": [
+              "best"
+            ]
+          },
+          "optimism": "Selection optimism: about ",
+          "optimismOf": {
+            "template": " of {metric} owed to having chosen among these configurations.",
+            "parameters": [
+              "metric"
+            ]
+          },
+          "adviceStop": "Stop here",
+          "adviceGo": "Room for one more trial",
+          "noEvaluation": "The fold-by-fold comparison appears once the evaluation compares the variants fitted.",
+          "question": "Its question: ",
+          "questionsTitle": "The question each variant answers",
+          "sources": "Methods",
+          "configs": {
+            "regularisation": {
+              "strong": "Stronger penalty",
+              "weak": "Weaker penalty"
+            },
+            "drop_group": {
+              "template": "Without {group}",
+              "parameters": [
+                "group"
+              ]
+            },
+            "tuned": "Tuned penalty",
+            "family": {
+              "ebm": "Explainable boosting",
+              "hgb": "Gradient boosting",
+              "linear": "Linear model"
+            },
+            "variant": "Variant"
+          },
+          "families": {
+            "eyebrow": "Model families · shortlist",
+            "title": "Is there evidence for a non-linear model family?",
+            "chips": {
+              "stay_linear": "Stay linear",
+              "compare_nonlinear": "A non-linear family may be compared",
+              "run_diagnostics": "Waiting for the diagnostics",
+              "rerun_diagnostics": "Diagnostics to run again"
+            },
+            "noEvidence": "No evidence for a non-linear family yet: the checks of the linear model flag nothing.",
+            "notChecked": "No evidence for a non-linear family yet: the checks run with the diagnostics of the linear model.",
+            "flagsTitle": "What the checks of the linear model flag",
+            "flag": {
+              "nonlinearity": {
+                "template": "A curved shape in {feature} ({p})",
+                "parameters": [
+                  "feature",
+                  "p"
+                ]
+              },
+              "interaction": {
+                "template": "A calibration slope that differs across {feature} ({p})",
+                "parameters": [
+                  "feature",
+                  "p"
+                ]
+              },
+              "calibration_slope": {
+                "template": "An overall calibration slope of {slope}, outside {low} to {high}",
+                "parameters": [
+                  "slope",
+                  "low",
+                  "high"
+                ]
+              },
+              "other": {
+                "template": "A pattern in {feature}",
+                "parameters": [
+                  "feature"
+                ]
+              }
+            },
+            "checked": {
+              "template": "Checked: a curved shape in {features}, an interaction across {segments}, and the overall calibration slope.",
+              "parameters": [
+                "features",
+                "segments"
+              ]
+            },
+            "nothing": "none",
+            "catalogueTitle": "The catalogue",
+            "names": {
+              "linear": "Linear model",
+              "ebm": "Explainable boosting (EBM)",
+              "hgb": "Gradient boosting"
+            },
+            "kinds": {
+              "glass_box": "glass box",
+              "black_box": "black box"
+            },
+            "status": {
+              "default": "default",
+              "shortlisted": "on the shortlist",
+              "motivated": "motivated by a flag",
+              "notListed": "not on the shortlist",
+              "excluded": "excluded: the case requires an interpretable model"
+            },
+            "dataContingent": "A family proposed now is a data-contingent trial: it is chosen after seeing these checks, and the report says so.",
+            "why": "A flag is evidence that another family might follow the data more closely, not proof. The linear model stays the default; a non-linear family is compared as one variant, inside the budget."
+          },
+          "card": {
+            "titles": {
+              "regularisation": "What does this penalty change in the model?",
+              "drop_group": "What does the model lose without this group?",
+              "tuned": "Which penalty does each fold choose, and with what result?",
+              "other": "What does this variant change?"
+            },
+            "changes": {
+              "parameters": [
+                "kind",
+                "strength",
+                "group",
+                "name"
+              ],
+              "variants": {
+                "weaker_penalty": "The candidate with less regularisation: a weaker penalty on its coefficients.",
+                "stronger_penalty": "The candidate with more regularisation: a stronger penalty on its coefficients.",
+                "without_group": "The candidate without the group of variables \"{group}\".",
+                "tuned": "The candidate with its penalty chosen inside each fold by an inner cross-validation (nested cross-validation).",
+                "family": "Another model family: {name}.",
+                "other": "The variant changes one thing in the candidate."
+              }
+            },
+            "cvTitle": {
+              "template": "{metric} over the {folds} folds, beside the candidate",
+              "parameters": [
+                "metric",
+                "folds"
+              ]
+            },
+            "differenceLead": "Against the candidate, the paired difference is ",
+            "withinNoise": "which stays within the noise between folds: the two could be equally good.",
+            "beyondNoise": "which goes beyond the noise between folds.",
+            "tuningParams": {
+              "alpha": "of the penalty strength",
+              "interactions": "of the number of interaction terms",
+              "max_depth": "of the depth of each tree",
+              "other": "of the tuned setting"
+            },
+            "tuningTitle": {
+              "template": "Value {words} chosen in each outer fold",
+              "parameters": [
+                "words"
+              ]
+            },
+            "tuningColumns": {
+              "fold": "Fold",
+              "value": "Chosen value"
+            },
+            "tuningAll": "Chosen on all development rows: ",
+            "noDiagnostics": "Diagnostics not yet run for this variant: its coefficients appear once the assistant runs them in the chat."
+          },
+          "family": {
+            "eyebrow": {
+              "template": "{slot} · {name}",
+              "parameters": [
+                "slot",
+                "name"
+              ]
+            },
+            "ebmTitle": "Which terms carry the explainable boosting model, and with what shape?",
+            "hgbTitle": "Which columns does the boosting model rely on?",
+            "importance": {
+              "template": "Importance of each term ({shown} of {total})",
+              "parameters": [
+                "shown",
+                "total"
+              ]
+            },
+            "interaction": {
+              "template": "{a} × {b}",
+              "parameters": [
+                "a",
+                "b"
+              ]
+            },
+            "shapeTitle": {
+              "template": "Shape of {term}: score added along its values",
+              "parameters": [
+                "term"
+              ]
+            },
+            "shapeX": "value",
+            "shapeY": "score",
+            "moreShapes": "Shapes of the next terms",
+            "nominal": {
+              "template": "Score added by each value of {term}",
+              "parameters": [
+                "term"
+              ]
+            },
+            "permutation": {
+              "template": "Drop in {metric} when a column is shuffled ({shown} of {total} columns)",
+              "parameters": [
+                "metric",
+                "shown",
+                "total"
+              ]
+            },
+            "repeats": {
+              "template": "{r} shuffles per column, on the rows each fold's model did not see.",
+              "parameters": [
+                "r"
+              ]
+            },
+            "columns": {
+              "term": "Term",
+              "importance": "Importance",
+              "value": "Value",
+              "score": "Score",
+              "from": "From",
+              "to": "To"
+            }
+          }
         }
       },
       "decisions": {
