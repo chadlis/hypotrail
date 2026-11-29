@@ -396,7 +396,7 @@ def read(
                         start = 0 if training_execution else structural_completed or 0
                         steps["current"]["work"] = _structural_work(copy["structural_work"], start)
     current = steps["current"]
-    look_count = target_looks(study, journal)
+    look_count = None
     cards_copy = _catalog("step_cards")["steps"]
     card_copy = cards_copy[_DISCOVER_DATA]
     glossary = _catalog("glossary")["terms"] if part in ("pause", "glossary", "all") else {}
@@ -494,7 +494,7 @@ def read(
                 criterion_measure, content["steps"][_SUCCESS_CRITERION], glossary[_SUCCESS_CRITERION],
             )
         elif current["step"] == _PREPARATION and structural_evidence is not None:
-            context, templates = _preparation_pause(study, spec, declaration, structural_evidence, None, look_count=look_count)
+            context, templates = _preparation_pause(study, spec, declaration, structural_evidence, None, include_digest=True)
             if "restatement" in context:
                 term = glossary["data_contingent_decision"]
                 preparation = content["steps"][_PREPARATION]
@@ -503,6 +503,10 @@ def read(
                     f'**{term["term"]}**: {term["definition"]}',
                     *(preparation[key] for key in ("context", "method", "interpretation", "consequence")),
                 ]
+                if digest := templates.get("digest"):
+                    look_count = target_looks(study, journal)
+                    if look_count == 0:
+                        digest.append(copy["guide"]["decision_summary"]["preparation_without_target_look"])
         elif current["step"] == _TRAIN_EDA and len(training_results) == len(TRAIN_EXPLORATIONS):
             approved = copy["training_work"]
             explanation = content["steps"][_TRAIN_EDA]
@@ -543,7 +547,7 @@ def read(
         "cards": {"schema_version": "step-cards/1", "current": current["n"] if current else None, "total": steps["total"], "steps": cards},
         "todo": [],
         "since": changes if part in ("path", "all") else [],
-        "ledger": {"target_looks": look_count, "lines": []},
+        "ledger": {"target_looks": target_looks(study, journal) if look_count is None else look_count, "lines": []},
         "deliverables": [],
         "pills": {
             "defensible": {"state": "pending", "points": []},
@@ -595,7 +599,7 @@ def _preparation_review(
 
 
 def _preparation_pause(
-    study, spec, workload, evidence, selected, *, look_count: int | None = None,
+    study, spec, workload, evidence, selected, *, include_digest: bool = False,
 ) -> tuple[guide.PauseContext, guide.PauseTemplates]:
     from .study import SAMPLING_ROLE
 
@@ -617,16 +621,13 @@ def _preparation_pause(
         return {"availability": "blocked"}, {}
     cited_ids = [quality[0], *(identifier for identifier, _ in distributions.values())]
     templates: guide.PauseTemplates = {"value": {"id": decision_id, "words": proposal}}
-    if look_count is not None and decision_id == "draft":
+    if include_digest and decision_id == "draft":
         summary = copy["guide"]["decision_summary"]
-        digest = [
+        templates["digest"] = [
             summary["preprocessing"].format(training_population=summary["training_folds"]),
             copy["guide"]["recommendation"].format(**guide_recommendation_fields(draft)),
             copy["preparation"]["pipeline"].format(inactive=0, active=1),
         ]
-        if look_count == 0:
-            digest.append(summary["preparation_without_target_look"])
-        templates["digest"] = digest
     return {"restatement": proposal, "cited_ids": cited_ids}, templates
 
 

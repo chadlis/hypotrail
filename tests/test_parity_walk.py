@@ -17,6 +17,7 @@ from test_tabular_split_pause import _advance, _authorize_split, _split_inputs
 
 from hypotrail import cli
 from hypotrail.core import decisions, explorations, lock, study_write, write_journal
+from hypotrail.core.errors import IntegrityError
 from hypotrail.ml.tabular import journey
 
 
@@ -101,6 +102,7 @@ def _adopt_drafted_preparation(tmp_path, monkeypatch, **export_options):
     assert write_journal.entries(study) == entries
     pause = preparation["pause"]
     assert pause == advanced["pause"] and pause["value"]["id"] == "draft"
+    assert preparation["ledger"]["target_looks"] == 0
     chat = json.loads(REFERENCE.with_name("08-preprocessing.chat.json").read_bytes())
     proposal, = (part["text"] for part in chat[1]["parts"] if part["k"] == "eng")
     explain = "\n\n".join(part["text"] for part in chat[2]["explain"] if part["k"] == "eng")
@@ -156,6 +158,24 @@ def test_native_preparation_digest_does_not_claim_no_prior_target_look(tmp_path,
     assert "".join(segment["text"] for segment in read["pause"]["digest"]) == (
         chat[0]["parts"][1]["text"].split(" Look at the target:")[0]
     )
+    assert write_journal.entries(study) == before
+
+
+def test_variant_verifies_its_evidence_before_scanning_historical_looks(tmp_path, inputs, monkeypatch):
+    study = tmp_path / "study"
+    initialize(inputs, study)
+    before = write_journal.entries(study)
+
+    def invalid_variant(*_args):
+        raise IntegrityError("ARTIFACT_INTEGRITY", "Synthetic variant evidence is invalid.", stage="artifact")
+
+    def unexpected_looks(*_args):
+        pytest.fail("The variant refusal must precede the historical look scan")
+
+    monkeypatch.setattr(journey, "_variant_review", invalid_variant)
+    monkeypatch.setattr(journey, "target_looks", unexpected_looks)
+    code, refusal, _ = run_json("journey", "--study", study, "--part", "pause", "--step", "model_variant")
+    assert code != 0 and refusal["error"]["code"] == "ARTIFACT_INTEGRITY"
     assert write_journal.entries(study) == before
 
 
