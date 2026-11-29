@@ -81,6 +81,9 @@ def test_current_default_feature_pause_matches_the_approved_read_and_fits(at_fea
     proposal, = (part["text"] for turn in transcript for part in turn.get("parts", [])
                  if part.get("text", "").startswith("Proposal on the "))
     assert pause["proposal"] == [{"text": proposal}]
+    picker, = (turn for turn in transcript if turn.get("kind") == "decision")
+    paragraphs = [part["text"] for part in picker["explain"] if part["k"] == "eng"]
+    assert "".join(segment["text"] for segment in pause["explain"]) == "\n\n".join(paragraphs)
     assert pause["cited_ids"] == [spec["revision"]]
     assert len(output.encode("utf-8")) <= 6000
 
@@ -95,6 +98,22 @@ def test_current_default_feature_pause_matches_the_approved_read_and_fits(at_fea
         assert len(complete["list"]) == complete["total"] == 14
         assert reached == {**complete, "list": complete["list"][:3]}
     assert write_journal.entries(study) == entries
+
+
+def test_feature_explanation_uses_the_fallback_for_a_different_declared_source(tmp_path, inputs):
+    _, workload, _ = inputs
+    altered = json.loads(workload.read_bytes())
+    altered["data_source"]["dataset_id"] = "synthetic-different-dataset"
+    workload.write_text(json.dumps(altered), encoding="utf-8")
+    study = tmp_path / "study"
+    _continue_from_data_card(study, inputs)
+    code, recorded, err = run_json(*_prediction_time_arguments(study, _read(study)))
+    assert code == 0 and err == "" and recorded["decision"]["author"] == "proxy"
+    before = write_journal.entries(study)
+    explanation = "".join(segment["text"] for segment in _read(study)["pause"]["explain"])
+    assert "The case describes one row as: not stated by the case." in explanation
+    assert "A vehicle model for a model year" not in explanation
+    assert write_journal.entries(study) == before
 
 
 def test_step_two_receipt_keeps_its_name_when_the_current_pause_is_step_three(at_features, monkeypatch):

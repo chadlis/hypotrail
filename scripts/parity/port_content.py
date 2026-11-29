@@ -3118,6 +3118,18 @@ def _approved_split_work() -> dict[str, str]:
     return {"progress": progress, "panel": panel}
 
 
+def _approved_feature_observation_unit() -> str:
+    chat = _approved_capture("03-feature_availability.chat.json",
+                             "f5720835761604c39b3f9e5d4cd622bd962f257c55978950bd845882de27102f")
+    picker, = (turn for turn in chat if turn.get("kind") == "decision")
+    prefix = "The case describes one row as: "
+    context, = (part["text"] for part in picker["explain"] if part["text"].startswith(prefix))
+    unit, separator, _ = context.removeprefix(prefix).partition(". For each variable")
+    if not separator or not unit:
+        raise ValueError("The approved feature explanation must state its observation unit.")
+    return unit
+
+
 def _approved_structural_work() -> dict[str, str]:
     chat = _approved_capture("07-structural_eda.chat.json", "df80880ae2346b6e08305771232c2bae1289f783643abf93d1d6c520a89d84e0")
     turn, = chat
@@ -3252,6 +3264,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "feature_and_measure_proposals": {
                     "feature_availability": feature_capture["pause"]["proposal_text"],
                     "feature_availability_digest": feature_capture["junior_digest"],
+                    "feature_observation_unit": _approved_feature_observation_unit(),
                     "error_metric": _proposal_slot(
                         metric_file, metric_digest,
                         "mean absolute error (MAE)", "measure",

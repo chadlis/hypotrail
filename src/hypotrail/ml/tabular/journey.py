@@ -20,6 +20,10 @@ _CONTENT = Path(__file__).with_suffix("")
 _DISCOVER_DATA = "discover_data"
 _PREDICTION_TIME = "prediction_time"
 _AUTO_MPG_PREDICTION_MOMENT = "When technical characteristics are fixed, before measuring fuel efficiency"
+_AUTO_MPG_DATA_SOURCE = {
+    "dataset_id": "uci-auto-mpg-v1", "row_id": "source_line",
+    "sha256": "48b830e11feee5572525f8f1691ddb9d38d3d7b7063edcd8fca672c2a5e17d8d",
+}
 _FEATURE_AVAILABILITY = "feature_availability"
 _SPLIT = "split"
 _ERROR_METRIC = "error_metric"
@@ -456,9 +460,18 @@ def read(
         elif current["step"] == _FEATURE_AVAILABILITY:
             context, templates = _feature_review(spec, declaration)
             if "restatement" in context:
-                templates["digest"] = [copy["feature_and_measure_proposals"]["feature_availability_digest"]]
+                approved = copy["feature_and_measure_proposals"]
+                templates["digest"] = [approved["feature_availability_digest"]]
                 templates["proposal"] = _guided_proposal(_FEATURE_AVAILABILITY, context["restatement"], copy)
                 templates["then"] = {"text": cards_copy[_FEATURE_AVAILABILITY]["next"]["en"], "commands": []}
+                term = glossary[_FEATURE_AVAILABILITY]
+                explanation = content["steps"][_FEATURE_AVAILABILITY]
+                templates["explain"] = [
+                    f'**{term["term"]}**: {term["definition"]}',
+                    *(explanation[key] for key in ("context", "method", "interpretation", "consequence")),
+                ]
+                if declaration["data_source"] == _AUTO_MPG_DATA_SOURCE:
+                    facts = {"observation_unit": approved["feature_observation_unit"]}
         elif current["step"] == _SPLIT and _approved_split(spec, declaration):
             approved = copy["split_pause"]
             context = {"restatement": approved["restatement"]}
