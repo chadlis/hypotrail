@@ -63,7 +63,10 @@ def test_init_freezes_the_workload_and_assignment_and_status_has_only_the_initia
     assert (study / "study.json").read_bytes() == canonical.dumps(spec)
     assert study.stat().st_mode & 0o777 == 0o700
     refs = {entry["ref"]["role"]: entry["ref"] for entry in spec["artifacts"]}
-    assert set(refs) == {"memberships", "tabular_workload", "tabular_sampling"}
+    assert set(refs) == {"memberships", "tabular_workload", "tabular_sampling", "tabular_feature_availability"}
+    assert canonical.loads(artifacts.read_verified(study, refs["tabular_feature_availability"])) == {
+        "available": 5, "unavailable": 0, "uncertain": 1, "doubtful_columns": ["acceleration"],
+    }
     assert canonical.loads(artifacts.read_verified(study, refs["tabular_sampling"]))["created_at"].endswith("+00:00")
     declared = json.loads(inputs[1].read_bytes())
     inputs[1].unlink()

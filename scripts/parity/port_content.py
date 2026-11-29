@@ -3262,7 +3262,6 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "criterion": read_criterion_copy(sources[f"{_ENGINE}/criterion.py"]),
                 "feature_and_measure_proposals": {
                     "feature_availability": feature_capture["pause"]["proposal_text"],
-                    "feature_availability_digest": feature_capture["junior_digest"],
                     "feature_observation_unit": _approved_feature_observation_unit(),
                     "error_metric": _proposal_slot(
                         metric_file, metric_digest,

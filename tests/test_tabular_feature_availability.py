@@ -7,7 +7,10 @@ from _study_helpers import ROOT, run_cli, run_json
 from test_tabular_init import inputs, members_ref
 from test_tabular_prediction_time import _continue_from_data_card, _prediction_time_arguments
 
-from hypotrail.core import decisions, lock, write_journal
+from hypotrail.core import artifacts, canonical, decisions, lock, write_journal
+from hypotrail.core.errors import EXIT_INTEGRITY_REFUSED
+from hypotrail.core.study import tabular_workload_ref
+from hypotrail.ml.tabular import journey
 
 
 REFERENCE = ROOT / "tests/fixtures/parity/reference-en/03-feature_availability-pause.json"
@@ -76,11 +79,20 @@ def test_current_default_feature_pause_matches_the_approved_read_and_fits(at_fea
     ]
     assert pause["value"]["id"] == "keep:[]"
     assert "".join(segment["text"] for segment in pause["value"]["words"]) == old_pause["proposal_text"]
-    assert "".join(segment["text"] for segment in pause["digest"]) == expected["junior_digest"]
     transcript = json.loads(REFERENCE.with_name("03-feature_availability.chat.json").read_bytes())
     proposal, = (part["text"] for turn in transcript for part in turn.get("parts", [])
                  if part.get("text", "").startswith("Proposal on the "))
     assert pause["proposal"] == [{"text": proposal}]
+    assert proposal == expected["junior_digest"]
+    evidence, = [part["text"] for part in transcript[0]["parts"][1:] if part["k"] == "eng"]
+    assert "".join(segment["text"] for segment in pause["digest"]) == evidence
+    source, = (entry for entry in spec["artifacts"] if entry["ref"]["role"] == "tabular_feature_availability")
+    counts = canonical.loads(artifacts.read_verified(study, source["ref"]))
+    assert counts == {"available": 5, "unavailable": 0, "uncertain": 1, "doubtful_columns": ["acceleration"]}
+    assert [segment for segment in pause["digest"] if "record_id" in segment] == [
+        {"text": str(counts[key]), "value": counts[key], "path": key, "record_id": source["artifact_id"], "format": "int"}
+        for key in ("available", "unavailable", "uncertain")
+    ]
     picker, = (turn for turn in transcript if turn.get("kind") == "decision")
     paragraphs = [part["text"] for part in picker["explain"] if part["k"] == "eng"]
     assert "".join(segment["text"] for segment in pause["explain"]) == "\n\n".join(paragraphs)
@@ -98,6 +110,41 @@ def test_current_default_feature_pause_matches_the_approved_read_and_fits(at_fea
         assert len(complete["list"]) == complete["total"] == 14
         assert reached == {**complete, "list": complete["list"][:3]}
     assert write_journal.entries(study) == entries
+
+
+def test_availability_counts_cover_undocumented_features_outside_the_choice_list(tmp_path, inputs):
+    _, workload, _ = inputs
+    altered = json.loads(workload.read_bytes())
+    altered["columns"]["undocumented"] = altered["columns"]["acceleration"]
+    assert "undocumented" not in altered["uncertain_columns"]
+    workload.write_text(json.dumps(altered), encoding="utf-8")
+    study = tmp_path / "study"
+    _continue_from_data_card(study, inputs)
+    second = _read(study)
+    code, recorded, err = run_json(*_prediction_time_arguments(study, second))
+    assert code == 0 and err == "", recorded
+    pause = _read(study)["pause"]
+    assert pause["value"]["id"] == "keep:[]"
+    evidence = "".join(segment["text"] for segment in pause["digest"])
+    assert evidence.endswith("From the case: 5 columns available, 0 not available, 2 doubtful. Doubtful: acceleration, undocumented.")
+
+
+def test_feature_counts_are_unavailable_without_a_source_and_refuse_a_corrupt_one(at_features):
+    study, spec = at_features
+    role = "tabular_feature_availability"
+    legacy = {**spec, "artifacts": [entry for entry in spec["artifacts"] if entry["ref"]["role"] != role]}
+    result = journey.read(study, legacy, tabular_workload_ref(legacy), part="pause", since=None, language="en")
+    digest = result["pause"]["digest"]
+    assert "Not executed yet." in "".join(segment["text"] for segment in digest)
+    assert all("record_id" not in segment for segment in digest)
+
+    record, = (entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == role)
+    (study / record["path"]).write_text("{}", encoding="utf-8")
+    before = write_journal.entries(study)
+    code, response, err = run_json("journey", "--study", study, "--part", "pause")
+    assert code == EXIT_INTEGRITY_REFUSED and response["error"]["code"] == "ARTIFACT_INTEGRITY"
+    assert err.startswith("ARTIFACT_INTEGRITY")
+    assert write_journal.entries(study) == before
 
 
 def test_feature_explanation_uses_the_fallback_for_a_different_declared_source(tmp_path, inputs):

@@ -8,12 +8,14 @@ from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
 from ...core import artifacts, canonical, decisions, explorations, journey as guide, write_journal
-from ...core.cite import CitedSegment, CitedValue, Segment, Unavailable, fmt_number, parse_path
+from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fmt_number, parse_path
+from ...core.errors import IntegrityError
 from ..partitions import DEV, PUBLIC_CHECK
 from .development import PIN_ENV
 from .exploration_records import (
     TRAIN_EXPLORATIONS, current_split, journal_before_training, preparation_evidence, target_looks, training_progress,
 )
+from .study import FEATURE_AVAILABILITY_ROLE, feature_availability_snapshot
 
 
 _CONTENT = Path(__file__).with_suffix("")
@@ -463,7 +465,7 @@ def read(
             context, templates = _feature_review(spec, declaration)
             if "restatement" in context:
                 approved = copy["feature_and_measure_proposals"]
-                templates["digest"] = [approved["feature_availability_digest"]]
+                templates["digest"], values = _feature_digest(study, spec, declaration, copy["guide"])
                 templates["proposal"] = _guided_proposal(_FEATURE_AVAILABILITY, context["restatement"], copy)
                 templates["then"] = {"text": cards_copy[_FEATURE_AVAILABILITY]["next"]["en"], "commands": []}
                 term = glossary[_FEATURE_AVAILABILITY]
@@ -594,6 +596,28 @@ def _feature_review(spec, workload) -> tuple[guide.PauseContext, guide.PauseTemp
         return {"availability": "blocked"}, {}
     proposal = _catalog("texts")["python"]["feature_and_measure_proposals"][_FEATURE_AVAILABILITY]
     return {"restatement": proposal}, {"value": {"id": feature_choice_id(workload, ()), "words": proposal}}
+
+
+def _feature_digest(study, spec, declaration, guide_copy) -> tuple[list[str], dict[str, NamedValue]]:
+    expected = feature_availability_snapshot(declaration)
+    counts = next((entry for entry in spec["artifacts"] if entry["ref"]["role"] == FEATURE_AVAILABILITY_ROLE), None)
+    values: dict[str, NamedValue] = {"doubtful_columns": ", ".join(expected["doubtful_columns"][:8])}
+    if counts is not None:
+        if artifacts.read_verified(study, counts["ref"]) != canonical.dumps(expected):
+            raise IntegrityError(
+                "ARTIFACT_INTEGRITY", "The feature availability counts differ from the frozen Workload.",
+                stage="artifact",
+            )
+        values.update({
+            key: CitedValue(expected[key], key, counts["artifact_id"], "int")
+            for key in ("available", "unavailable", "uncertain")
+        })
+    summary = guide_copy["decision_summary"]
+    recommendation = guide_copy["recommendation"].format(reason=guide_copy["recommendation_reasons"][_FEATURE_AVAILABILITY])
+    return [
+        summary[_FEATURE_AVAILABILITY], recommendation, summary["availability_counts"],
+        summary["doubtful_columns"],
+    ], values
 
 
 def _measure_review(workload, selected) -> tuple[guide.PauseContext, guide.PauseTemplates]:

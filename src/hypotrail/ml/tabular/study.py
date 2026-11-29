@@ -1,5 +1,6 @@
 """Freeze the declared Workload and its private membership assignment at init."""
 
+from collections import Counter
 import os
 from pathlib import Path
 import stat
@@ -14,6 +15,22 @@ from hypotrail.ml.tabular.memberships import validate_memberships
 
 
 SAMPLING_ROLE = "tabular_sampling"
+FEATURE_AVAILABILITY_ROLE = "tabular_feature_availability"
+
+
+def feature_availability_snapshot(declared: dict) -> dict:
+    """Summarize declared feature timings without reading any Observations."""
+    timings = {
+        name: column["availability"]["value"] for name, column in declared["columns"].items()
+        if column["role"] == "feature" and name != declared["target_column"]
+    }
+    counts = Counter(timings.values())
+    return {
+        "available": counts["available_at_prediction"],
+        "unavailable": counts["not_available"],
+        "uncertain": counts["unknown"] + counts["uncertain"],
+        "doubtful_columns": sorted(name for name, value in timings.items() if value in ("unknown", "uncertain")),
+    }
 
 
 def _outside_git(path: Path) -> Path:
@@ -122,6 +139,11 @@ def init_study(workload: str, study: Path, examples: Path, memberships_file: Pat
             revisions.artifact_entry(
                 study, "sampling", None, "artifacts/sampling.json", canonical.dumps(sampling),
                 media_type="application/json", role=SAMPLING_ROLE,
+            ),
+            revisions.artifact_entry(
+                study, "feature-availability", None, "artifacts/feature-availability.json",
+                canonical.dumps(feature_availability_snapshot(declared)),
+                media_type="application/json", role=FEATURE_AVAILABILITY_ROLE,
             ),
         ]
         spec["revision"] = canonical.digest({key: value for key, value in spec.items() if key not in ("revision", "study_id")})
