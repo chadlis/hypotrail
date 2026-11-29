@@ -1,6 +1,8 @@
 import hashlib
 import json
 import re
+import shutil
+from pathlib import Path
 
 import pytest
 from _study_helpers import EXAMPLES, run_cli, run_json
@@ -90,6 +92,37 @@ def test_the_journey_panel_reads_a_synthetic_study_through_the_real_cli(tmp_path
     assert reply == {
         "text": "journey/1",
         "calls": [["journey", f"--study={study}", "--part=pause", "--json"]],
+    }
+
+
+def test_a_bike_study_uses_the_same_legacy_document_through_the_real_bridge(tmp_path, monkeypatch):
+    from test_journey_advance import synthetic_workload
+    from test_run_tool_end_to_end import the_tool
+
+    from hypotrail import cli
+
+    # The child processes resolve their default Workloads beside this isolated
+    # package. Give them a Bike declaration with only invented train and dev rows.
+    source = tmp_path / "src"
+    shutil.copytree(Path(cli.__file__).parent, source / "hypotrail", ignore=shutil.ignore_patterns("__pycache__", "examples"))
+    monkeypatch.setenv("PYTHONPATH", str(source))
+    examples = tmp_path / "examples"
+    synthetic_workload(examples)
+    (examples / "synthetic").rename(examples / "bike_day")
+
+    study = tmp_path / "bike"
+    code, initialized, err = run_json("init", "--workload", "bike_day", "--examples-dir", examples, "--study", study)
+    assert code == 0 and initialized["study"]["workload"] == "bike_day", (initialized, err)
+
+    reply = the_tool(tmp_path, {}, panel_read="legacy_fallback")
+
+    legacy_reads = [
+        ["status", f"--study={study}", "--since=0", "--json"],
+        *[[command, f"--study={study}", "--json"] for command in ("figures", "profile", "lesson")],
+    ]
+    assert reply == {
+        "text": "LEGACY_DOCUMENT_MATCH",
+        "calls": [["journey", f"--study={study}", "--part=pause", "--json"], *legacy_reads, *legacy_reads],
     }
 
 

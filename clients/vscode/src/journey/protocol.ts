@@ -13,6 +13,7 @@ export type PanelMessage = Record<string, unknown> & { v: 2; type: string };
 // runs the same compiled factory, so an accepted message has one definition in both places.
 export function protocolFactory() {
   const VERSION = 2;
+  const PANEL_SURFACE = "panel";
   const ANCHOR = /^(now|todo:(execution|deliverables|checks|sources|integrity)|path|path:[a-z][a-z0-9_]*(\/[^\u0000-\u001f\u007f]+)?|tools:(data|whatif|notions|deliverables|how))$/;
   const VIEWS = ["summary", "decisions", "eda", "evidence", "whatif", "explain", "check", "session_report", "data", "scenario", "trials", "azureml"];
   const WRITE_OPS = ["W4", "W5", "W7", "W8"];
@@ -58,7 +59,7 @@ export function protocolFactory() {
       init: {
         stage: oneOf("v0", "v1", "v2", "v3"), reviewer: boolean, learningLayer: boolean, chatInsert: boolean,
         task: nullable(oneOf("binary", "regression")), study: optional(text(16, 16, /^[0-9a-f]{16}$/)),
-        language: optional(oneOf("auto", "en")), panelContract: optional(integer(1)),
+        language: optional(oneOf("auto", "en")), panelContract: optional(integer(1)), surface: optional(oneOf(PANEL_SURFACE, "whatif")),
         marimo: optional(nested({ kernel: nullable(text()), notebook: nullable(text()), editable: optional(nullable(text())), workbench: optional(nullable(text())) })),
       },
       snapshot: { revision, currency, model },
@@ -124,6 +125,7 @@ export function protocolFactory() {
 
   return {
     VERSION,
+    PANEL_SURFACE,
     envelope: (type: string, fields: Record<string, unknown> = {}) => ({ ...fields, v: VERSION, type }),
     validateIncoming: (value: unknown) => validate("incoming", value),
     validateOutgoing: (value: unknown) => validate("outgoing", value),

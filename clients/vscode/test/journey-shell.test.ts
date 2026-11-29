@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import contract from "../contract.json";
 import { activate } from "../src/extension";
 import { openPanel } from "../src/panel";
+import { protocol } from "../src/journey/protocol";
 import { cspProblems, keptObject, panelOf, runCommand, settle, success, workspace } from "./panel-harness";
 import { exit, recorder } from "./recorder";
 
@@ -43,8 +44,21 @@ test("the panel command routes a journey-capable Study to one guarded document",
 
   panel.send({ v: 2, type: "ready" });
   assert.deepEqual(panel.updates.map((message) => (message as { type: string }).type), ["init", "snapshot"]);
+  assert.equal((panel.updates[0] as { surface: unknown }).surface, "panel");
   assert.deepEqual((panel.updates[1] as { model: unknown }).model, snapshot);
   assert.equal(panel.documents.length, 1);
+});
+
+test("the protocol keeps the optional init surface from the companion", () => {
+  const init = protocol.envelope("init", {
+    stage: "v0", reviewer: false, learningLayer: true, chatInsert: false, task: "regression", language: "en",
+  });
+  assert.deepEqual(protocol.validateOutgoing(init), init);
+  for (const surface of ["panel", "whatif"]) {
+    const withSurface = { ...init, surface };
+    assert.deepEqual(protocol.validateOutgoing(withSurface), withSurface);
+  }
+  assert.equal(protocol.validateOutgoing({ ...init, surface: "unknown" }), null);
 });
 
 test("a Bike Study routes to the byte-identical legacy document", async (t) => {

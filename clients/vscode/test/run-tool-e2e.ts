@@ -1,5 +1,5 @@
 // The guide's tools driven as Copilot calls them, against the real CLI. The Python tests send the workspace's folder and the input on
-// stdin. The optional tool name defaults to the run tool. The harness can also simulate the person's panel Record control.
+// stdin. The optional tool name defaults to the run tool. The harness can also read the panel or simulate its Record control.
 // The script activates the extension on the vscode stub and returns the response text and the arguments of calls started by the bridge,
 // omitting the common prefix. Every child process is the real one: execFile is only watched.
 import Module = require("node:module");
@@ -21,9 +21,9 @@ loader._resolveFilename = function (this: unknown, request: string, ...rest: unk
 };
 const stub: typeof Stub = require("./vscode-stub");
 const { activate }: typeof Extension = require("../src/extension");
-const { panelOf, runCommand }: typeof PanelHarness = require("./panel-harness");
+const { lastDocument, legacyStudy, panelOf, runCommand }: typeof PanelHarness = require("./panel-harness");
 
-type Given = { folder: string; input: Record<string, unknown>; tool?: "hypotrail_read_study" | "hypotrail_run"; panelRecord?: boolean | "ranking_review"; panelRead?: boolean };
+type Given = { folder: string; input: Record<string, unknown>; tool?: "hypotrail_read_study" | "hypotrail_run"; panelRecord?: boolean | "ranking_review"; panelRead?: boolean | "legacy_fallback" };
 
 async function waitForPanel(panel: Stub.StubPanel, marker: RegExp): Promise<string> {
   const deadline = Date.now() + 120_000;
@@ -63,20 +63,65 @@ async function readJourneyPanel(): Promise<string> {
   return snapshot?.type === "snapshot" ? snapshot.model?.schema_version ?? "" : "";
 }
 
+function withoutDocumentNonce(document: string): string {
+  const nonce = /<script nonce="([a-f0-9]+)">/.exec(document)?.[1];
+  if (nonce === undefined) throw new Error("The legacy document has no nonce.");
+  return document.replaceAll(nonce, "{nonce}");
+}
+
+async function compareLegacyDocuments(readPending: () => boolean): Promise<string> {
+  async function openLegacy(): Promise<string[]> {
+    await runCommand();
+    const panel = panelOf();
+    const deadline = Date.now() + 120_000;
+    while (readPending()) {
+      if (Date.now() >= deadline) throw new Error("The legacy panel reads did not finish.");
+      await setTimeout(20);
+    }
+    const document = lastDocument();
+    if (!document.includes('<main id="study">')) throw new Error("The legacy document did not open.");
+    return [panel.documents[0], document].map(withoutDocumentNonce);
+  }
+
+  const routed = await openLegacy();
+  panelOf().dispose();
+
+  // Select the legacy renderer directly. Its reads still go through the real bridge.
+  activate({ subscriptions: [], extensionPath: "" } as never, legacyStudy);
+  const legacy = await openLegacy();
+  if (legacy.some((document, index) => document !== routed[index])) {
+    throw new Error("The routed legacy document differs from the direct legacy document.");
+  }
+  return "LEGACY_DOCUMENT_MATCH";
+}
+
 async function main(): Promise<void> {
   const given: Given = JSON.parse(fs.readFileSync(0, "utf8"));
   const calls: string[][] = [];
   const real = childProcess.execFile;
+  let readsPending = 0;
   (childProcess as { execFile: unknown }).execFile = (program: string, args: string[], ...rest: unknown[]) => {
     calls.push(args.slice(args.indexOf("hypotrail") + 1));
-    return (real as (...all: unknown[]) => unknown)(program, args, ...rest);
+    const start = real as (...all: unknown[]) => unknown;
+    if (given.panelRead !== "legacy_fallback") return start(program, args, ...rest);
+    const callback = rest.pop() as (...answer: unknown[]) => void;
+    readsPending += 1;
+    return start(program, args, ...rest, (...answer: unknown[]) => {
+      try {
+        callback(...answer);
+      } finally {
+        readsPending -= 1;
+      }
+    });
   };
   stub.reset();
   stub.state.folders = [given.folder];
   activate({ subscriptions: [], extensionPath: "" } as never);
   let text: string;
   try {
-    if (given.panelRead) {
+    if (given.panelRead === "legacy_fallback") {
+      text = await compareLegacyDocuments(() => readsPending > 0);
+    } else if (given.panelRead) {
       text = await readJourneyPanel();
     } else if (given.panelRecord) {
       text = await recordInPanel(given.input.words, given.panelRecord);

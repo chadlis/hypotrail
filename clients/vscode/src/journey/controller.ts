@@ -45,7 +45,7 @@ export function journeyReceiver(
   return (value) => {
     const message = protocol.validateIncoming(value);
     if (message?.type === "ready") {
-      send("init", { stage: "v0", reviewer: false, learningLayer: true, chatInsert: false, task: "regression", language: "en" });
+      send("init", { stage: "v0", reviewer: false, learningLayer: true, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE });
       snapshot();
     } else if (message?.type === "refresh") {
       void refresh();
