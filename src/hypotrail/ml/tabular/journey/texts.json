@@ -3052,6 +3052,7 @@
         "why": "Why?",
         "sourceWord": "Source",
         "legendInterval": "confidence interval",
+        "legendBand": "what chance alone draws",
         "legendSmall": "too few rows to read alone",
         "binFrom": "From",
         "binTo": "To",
@@ -3086,6 +3087,9 @@
         "problemsTitle": "Done, with problems:",
         "notPromotedTitle": "Computed, not used.",
         "recordedWords": "Recorded in your words: ",
+        "done": {
+          "W4": "Ran on training rows."
+        },
         "modalCancel": "Cancel",
         "close": "Close",
         "showValues": "Show values",
@@ -3122,6 +3126,16 @@
             "parameters": [
               "t"
             ]
+          },
+          "concl": {
+            "parameters": [
+              "changed",
+              "n"
+            ],
+            "variants": {
+              "with_changes": "The draft changes {changed}; the other {n} columns keep the fixed preparation, on the same figures.",
+              "without_changes": "No column is changed: the {n} columns keep the fixed preparation, on the same figures."
+            }
           },
           "rows": {
             "template": "{n} development rows, the target not read",
@@ -3364,6 +3378,17 @@
           "conclusion": "The final test establishes how the chosen model did on rows it never saw; it does not establish future performance or a cause."
         },
         "fallbackHeadlines": {
+          "discover_data": {
+            "parameters": [
+              "rows",
+              "dev",
+              "sealed"
+            ],
+            "variants": {
+              "with_rows": "{rows} rows read: {dev} to develop, {sealed} sealed for the final test.",
+              "without_rows": "The data card was read."
+            }
+          },
           "structural_eda": "The structure of the development rows was checked.",
           "train_eda": "The target was explored on the development rows.",
           "models": "The reference and the candidate model were fitted and compared out of fold.",
@@ -4481,6 +4506,24 @@
         "checksTitle": "Checks of the deliverables",
         "checksRunning": "Running the checks...",
         "checksClean": "clean",
+        "checksErrors": {
+          "parameters": [
+            "n"
+          ],
+          "variants": {
+            "one": "{n} error",
+            "several": "{n} errors"
+          }
+        },
+        "checksWarnings": {
+          "parameters": [
+            "n"
+          ],
+          "variants": {
+            "one": "{n} warning",
+            "several": "{n} warnings"
+          }
+        },
         "checksNone": "No finding.",
         "checksFailed": "The checks could not be read.",
         "retry": "Retry",
