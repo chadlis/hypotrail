@@ -204,3 +204,13 @@ def test_applied_variant_selection_refuses_noncanonical_or_out_of_scope_values(o
     }
     with pytest.raises(ValueError, match="declared variants"):
         applied_variants(DECLARATION, [decision])
+
+
+@pytest.mark.parametrize("selection", [
+    {"ridge_nested_cv", "ebm"}, {"ridge_nested_cv": True, "ebm": True}, None, "ebm",
+], ids=["set", "mapping", "none", "string"])
+def test_variant_choice_id_requires_an_ordered_sequence(selection):
+    from hypotrail.ml.tabular.variants import variant_choice_id
+
+    with pytest.raises(ValueError, match="ordered selection"):
+        variant_choice_id(DECLARATION, selection)

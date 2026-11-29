@@ -74,9 +74,10 @@ def draft_variants(
 
 
 def variant_choice_id(declaration: Mapping, selection: Sequence[str]) -> str:
-    """Encode a closed variant selection in the order it will be compared."""
+    """Encode the ordered selection, raising ValueError for an invalid selection."""
     if (
-        isinstance(selection, str) or not 1 <= len(selection) <= MAX_VARIANTS
+        not isinstance(selection, Sequence) or isinstance(selection, str)
+        or not 1 <= len(selection) <= MAX_VARIANTS
         or any(not isinstance(identifier, str) or declared_variant(declaration, identifier) is None
                for identifier in selection)
         or len(set(selection)) != len(selection)
