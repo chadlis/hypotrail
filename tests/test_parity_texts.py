@@ -1,6 +1,7 @@
 """Source provenance for Parity v1 journey content."""
 
 from hashlib import sha256
+import json
 from pathlib import Path
 import runpy
 import subprocess
@@ -520,7 +521,8 @@ def test_audience_copy_keeps_the_regression_words_without_policy_copy():
         b"ACTIVITY_WORDS = {'diag.binary': 'binary', 'diag.regression': 'diagnostics'}\n"
         b"MODEL_WORDS = {'fit.linear': 'the linear model', 'fit.logistic': 'binary'}\n"
         b"VERDICT_WORDS = {'adopt_policy': 'binary', 'inconclusive': 'inconclusive'}\n"
-        b"CV_METHOD_WORDS = {'kfold_stratified': 'binary', 'kfold_quantile': 'target quantiles'}\n",
+        b"CV_METHOD_WORDS = {'kfold_stratified': 'binary', 'kfold_quantile': 'target quantiles',"
+        b" 'temporal_folds': 'folds in time order'}\n",
     )
     assert program["read_audience_copy"](source) == {
         "decision_words": {"model_choice": " a model "},
@@ -528,7 +530,7 @@ def test_audience_copy_keeps_the_regression_words_without_policy_copy():
         "activity_words": {"diag.regression": "diagnostics"},
         "model_words": {"fit.linear": "the linear model"},
         "verdict_words": {"inconclusive": "inconclusive"},
-        "cv_method_words": {"kfold_quantile": "target quantiles"},
+        "cv_method_words": {"kfold_quantile": "target quantiles", "temporal_folds": "folds in time order"},
     }
 
 
@@ -792,3 +794,138 @@ def test_statement_copy_is_bound_to_the_track_and_preserves_the_english_fallback
     changed = program["Source"](source.path, source.content.replace(b"{shown}", b"{another_number}", 1))
     with pytest.raises(ValueError, match="Unmapped journey template"):
         program["read_statement_copy"](changed)
+
+
+def test_release_manifest_reuses_published_dispositions_without_a_second_map():
+    program = runpy.run_path(str(SCRIPT))
+    original = {"sources": [
+        {"path": "first", "sha256": "first digest", "status": "ported", "reason": "English copy."},
+        {"path": "second", "sha256": "second digest", "status": "not in v1", "reason": "French twin."},
+    ]}
+    assert program["manifest_dispositions"](original) == {
+        "first": ("ported", "English copy."),
+        "second": ("not in v1", "French twin."),
+    }
+    with pytest.raises(ValueError, match="Duplicate source disposition"):
+        program["manifest_dispositions"]({"sources": [*original["sources"], original["sources"][0]]})
+
+
+def test_sample_note_preserves_source_and_binds_the_two_measured_values():
+    from hypotrail.ml.tabular.journey import sample_note_fields
+
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "framework/mlkit/study/exposure.py",
+        b'SAMPLE_NOTE = {"en": "These eight rows were shown at step 1, before the split.", "fr": unknown()}\n',
+    )
+    template = program["read_sample_note"](source)
+    assert template == "These {sample_rows_in_words} rows were shown at step {discover_step}, before the split."
+    assert template.format_map(sample_note_fields("eight", 1)) == (
+        "These eight rows were shown at step 1, before the split."
+    )
+    assert template.format_map(sample_note_fields("six", 2)) == "These six rows were shown at step 2, before the split."
+
+
+def test_decision_and_what_if_copy_omit_removed_modes_and_binary_copies():
+    program = runpy.run_path(str(SCRIPT))
+    decisions = program["Source"](
+        "clients/vscode-companion/media/copy/decisions.js",
+        b"HT.copy.decisions = {"
+        b" historyTitle: ' History ', modeNames: {training: 'Training'},"
+        b" artefactNames: {report: 'Report', notebook: 'Notebook'},"
+        b" slotWords: {'policy.evaluation': 'Rule', 'evaluate.regression': 'Models'}"
+        b"};\n",
+    )
+    whatif = program["Source"](
+        "clients/vscode-companion/media/copy/whatif.js",
+        b"HT.copy.whatif = {common: {title: ' What if? '}, regression: {title: 'Models'}, binary: {title: 'Rules'}};\n",
+    )
+    assert program["read_panel_copy"](decisions) == {
+        "historyTitle": " History ",
+        "artefactNames": {"report": "Report"},
+        "slotWords": {"evaluate.regression": "Models"},
+    }
+    assert program["read_panel_copy"](whatif) == {
+        "common": {"title": " What if? "}, "regression": {"title": "Models"},
+    }
+
+
+def test_overview_copy_retains_report_and_regression_labels():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "clients/vscode-companion/media/copy/overview.js",
+        b"HT.copy.overview = {"
+        b" sinceStart: ' Since the start ', deliverable: {report: 'Report', notebook: 'Notebook'},"
+        b" journeyLabels: {conclusion: 'Conclusion', policy: 'Rule'},"
+        b" criterion: {reduction: 'Error reduction', points: 'Rule points'},"
+        b" marimoName: x => x, v0: {note: 'Old tab'}"
+        b"};\n",
+    )
+    assert program["read_panel_copy"](source) == {
+        "sinceStart": " Since the start ",
+        "deliverable": {"report": "Report"},
+        "journeyLabels": {"conclusion": "Conclusion"},
+        "criterion": {"reduction": "Error reduction"},
+    }
+
+
+def test_automatic_mode_keeps_the_review_wording_and_stops_before_the_final_test():
+    from hypotrail.ml.tabular.journey import automatic_programme_fields, automatic_review_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]["automation"]
+    assert copy["stop_before_final"] == "I stopped before the final test, as planned."
+    assert copy["review_restatement"].format_map(automatic_review_fields("Metric", "MAE")) == (
+        "Metric: MAE (value recorded by the automatic mode, not yet in your words)."
+    )
+    assert copy["programme"].format_map(automatic_programme_fields(["split", "fit"])) == (
+        "On the programme: split; fit."
+    )
+
+
+def test_eda_copy_selects_direct_regression_fields_without_running_spreads():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "clients/vscode-companion/media/copy/eda.js",
+        b"HT.copy.eda = {binary: {summaryTerm: 'Binary'}, regression: {"
+        b" ...unknown(), data: unknown(), summaryTerm: ' Target distribution ',"
+        b" byTitle: column => `Target mean by ${column}`"
+        b"}};\n",
+    )
+    assert program["read_panel_copy"](source) == {"regression": {
+        "summaryTerm": " Target distribution ",
+        "byTitle": {"template": "Target mean by {column}", "parameters": ["column"]},
+    }}
+
+
+def test_junior_copy_resolves_only_reviewed_static_bindings():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "clients/vscode-companion/media/copy/junior.js",
+        b"const limitText = {open_holds: ' A condition is open ', workbench_not_tracked: 'Excluded'};\n"
+        b"const groups = {needs: 'needs you'};\n"
+        b"const other = unknown();\n"
+        b"HT.copy.junior = {limitText, groups, other, digestFallback: 'The study changed.'};\n",
+    )
+    assert program["read_panel_copy"](source) == {
+        "limitText": {"open_holds": " A condition is open "},
+        "groups": {"needs": "needs you"},
+        "digestFallback": "The study changed.",
+    }
+
+
+def test_picker_copy_keeps_regression_verdicts_and_binds_the_split_fold_count():
+    from hypotrail.ml.tabular.journey import split_question_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    picker = catalog["data"]["python"]["pickers"]
+    assert picker["verdicts"] == {
+        "adopt_model": "Adopt the chosen model",
+        "keep_baseline": "Keep the reference (predict the mean)",
+        "inconclusive": "Do not conclude (inconclusive)",
+    }
+    action = {"default_value": {"folds": True}, "recommended": {"value": {"folds": 5}}}
+    assert picker["questions"]["split_folds"].format_map(split_question_fields(action)) == (
+        "Do you evaluate with this 5-fold cross-validation?"
+    )
+    assert split_question_fields({"default_value": {"folds": 1}}) == {"folds": None}

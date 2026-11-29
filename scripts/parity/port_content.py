@@ -104,6 +104,17 @@ def source_manifest(sources: list[Source], dispositions: dict, revision: str = L
     return {"source_commit": revision, "sources": entries}
 
 
+def manifest_dispositions(manifest: dict) -> dict[str, tuple[str, str]]:
+    """Read the authored dispositions without trusting the manifest's digests."""
+    dispositions = {}
+    for entry in manifest["sources"]:
+        path = entry["path"]
+        if path in dispositions:
+            raise ValueError(f"Duplicate source disposition for {path}.")
+        dispositions[path] = (entry["status"], entry["reason"])
+    return dispositions
+
+
 def read_english_yaml(source: Source) -> dict | None:
     """Select English YAML fields while retaining their decoded string values."""
     import yaml
@@ -275,6 +286,36 @@ _EVIDENCE_COPY = {
     "edgesCaption", "nodeColumns", "edgeColumns", "ledgerTitle", "ledgerColumns",
     "ledgerEmpty", "purposes", "purposeWords", "partitions",
 }
+_DECISIONS_COPY = {
+    "trialsTitle", "proposedValue", "details", "availability", "evidenceChip", "slotWords",
+    "effectsTitle", "effectsTitleOpening", "effectsLoading", "effectsUpdating", "effectsNothing",
+    "effectsFirst", "kept", "keptFits", "toConfirmAgain", "regenerated", "becomesStale", "refitted",
+    "nothing", "artefactNames", "and", "supersedesOpen", "blockedTitle", "effectsMissing",
+    "historyTitle", "historyCaption", "columns", "basisChannel", "basisChip", "basisHelp",
+    "noReason", "concern", "correction", "atRevision", "superseded", "noHistory",
+    "notAuthenticated", "unconfirmedTitle", "historyError", "retry",
+}
+_OVERVIEW_COPY = {
+    "noDigest", "sinceStart", "thisSession", "sinceTime", "optionBoundary", "optionStart",
+    "showSince", "updating", "keptFits", "showAll", "truncated", "engineRecord", "nothingChanged",
+    "deliverableLabel", "deliverable", "openInBrowser", "openReportName", "openFile", "statusChip",
+    "statusText", "nothingRendered", "working", "regeneratedProblems", "checksTitle", "checksClean",
+    "checksNone", "checksFailed", "retry", "checksRunning", "open", "openFinding", "journeyLabels",
+    "criterion",
+}
+_EDA_REGRESSION_COPY = {
+    "meanIntervalLine", "bandOutside", "bandInside", "targetTitle", "summaryChart",
+    "summaryTerm", "summaryLine", "byTitle", "byChart", "byChartLabel", "measureHead",
+    "extraHead", "overallLine", "hatch", "specialMeasureHead", "nonCausal",
+}
+_JUNIOR_STATIC_BINDINGS = {
+    "limitText": "limitText",
+    "groups": "groups",
+    "GROUP_OF_KIND": "GROUP_OF_KIND",
+    "GROUP_ORDER": "GROUP_ORDER",
+    "nextMove": "nextMove",
+    "finalTest": "finalTestCopy",
+}
 _PANEL_COPY = {
     "stepcard": _STEP_CARD_COPY,
     "page": _PAGE_COPY,
@@ -283,6 +324,11 @@ _PANEL_COPY = {
     "core": _CORE_COPY,
     "figures": _FIGURES_COPY,
     "evidence": _EVIDENCE_COPY,
+    "decisions": _DECISIONS_COPY,
+    "whatif": {"common", "regression"},
+    "overview": _OVERVIEW_COPY,
+    "eda": {"regression"},
+    "junior": {*_JUNIOR_STATIC_BINDINGS, "digestFallback"},
 }
 _PANEL_EXCLUSIONS = {
     "page": {
@@ -310,6 +356,27 @@ _PANEL_EXCLUSIONS = {
         "reference": {"binary"},
         "purposes": {"validation_policy_selection", "out_of_fold_policy_selection"},
         "purposeWords": {"validation_policy_selection", "out_of_fold_policy_selection"},
+    },
+    "decisions": {
+        "slotWords": {"policy.evaluation"},
+        "artefactNames": {"notebook", "editable", "workbench"},
+    },
+    "overview": {
+        "deliverable": {"notebook", "editable", "workbench"},
+        "statusChip": {"edited", "yours"},
+        "statusText": {"edited"},
+        "journeyLabels": {"policy"},
+        "criterion": {"title", "status", "why", "gain", "points", "contradicts"},
+    },
+    "whatif": {
+        "regression": {"ordinal", "extrapolationTerm", "extrapolationRest", "splitLimitsTitle", "splitLimits"},
+    },
+    "junior": {
+        "limitText": {
+            "adopted_rule_not_evaluated", "capacity_exceeds_validation", "capacity_assumed_for_exercise",
+            "workbench_not_tracked", "delayed_labels_excluded",
+        },
+        "finalTest": {"sealed", "sealedNext", "measured"},
     },
 }
 
@@ -385,19 +452,30 @@ def read_panel_copy(source: Source) -> dict:
     catalog = read_english_javascript(source)
     namespace, = [entry["value"] for entry in catalog["exports"] if entry["name"] == name]
     excluded_members = _PANEL_EXCLUSIONS.get(name, {})
+    bindings = {binding["name"]: binding["value"] for binding in catalog["bindings"]}
 
     def convert(node: dict, path: tuple[str, ...], excluded=frozenset()):
         if name == "stepcard" and path in _COMPOUND_STEP_CARD_TEMPLATES:
             return read_compound_stepcard_template(*path, node)
+        if name == "junior" and len(path) == 1 and path[0] in _JUNIOR_STATIC_BINDINGS:
+            reference = _JUNIOR_STATIC_BINDINGS[path[0]]
+            if node["kind"] != "reference" or node["name"] != reference:
+                raise ValueError("Unmapped junior panel source reference.")
+            node = bindings[reference]
         kind = node["kind"]
         if kind == "string":
             return node["value"]
         if kind == "array":
             return [convert(item, (*path, str(index))) for index, item in enumerate(node["items"])]
         if kind == "object":
+            members = node["entries"]
+            if name == "eda" and path == ("regression",):
+                members = [entry for entry in members if entry.get("key") in _EDA_REGRESSION_COPY]
+            if name == "junior" and path == ("nextMove",):
+                members = [entry for entry in members if entry.get("key") == "engineLabel"]
             return {
                 entry["key"]: convert(entry["value"], (*path, entry["key"]))
-                for entry in node["entries"] if entry["key"] not in excluded
+                for entry in members if entry["key"] not in excluded
             }
         if kind == "function" and node["body"]["kind"] == "template":
             parameters = node["parameters"]
@@ -743,6 +821,14 @@ def read_progress_copy(source: Source) -> dict[str, str]:
     return {**dict(zip(("started", "running", "done", "stopped"), states, strict=True)), **steps}
 
 
+def read_sample_note(source: Source) -> str:
+    """Keep the sample ledger prose with its count and discover-step position bound."""
+    note = ast.literal_eval(_english_branch(_assignments(source)["SAMPLE_NOTE"]))
+    if note.count("eight rows") != 1 or note.count("step 1,") != 1:
+        raise ValueError("Unmapped sample ledger wording.")
+    return note.replace("eight rows", "{sample_rows_in_words} rows").replace("step 1,", "step {discover_step},")
+
+
 def read_defensibility_copy(source: Source) -> dict:
     """Read the English defensibility note and checklist labels."""
     return ast.literal_eval(_english_branch(_assignments(source)["DEFENSIBILITY_NOTE"]))
@@ -761,7 +847,7 @@ _AUDIENCE_LABELS = {
                        "policy.evaluation", "diag.binary", "predictor.capture"),
     "model_words": ("fit.logistic",),
     "verdict_words": ("adopt_policy",),
-    "cv_method_words": ("kfold_stratified", "temporal_folds"),
+    "cv_method_words": ("kfold_stratified",),
 }
 _CRITERION_LITERALS = {
     365: "out_of_fold_error",
@@ -835,6 +921,123 @@ def read_statement_copy(source: Source) -> dict[str, str]:
     return result
 
 
+_AUTOMATIC_LITERALS = {
+    (77, 34): "row",
+    (77, 71): "rows",
+    117: "no_column",
+    127: "no_value",
+    138: "mae_name",
+    139: "rmse_name",
+    203: "smallest_out_of_fold_error",
+    206: "selection_fallback",
+    220: "engine_default",
+    242: "out_of_fold",
+    336: "no_rare_category",
+    343: "no_declared_ranges",
+    346: "target_not_read_suffix",
+    353: "target_fallback",
+    372: "no_special_values",
+    496: "no_diagnostic_flags",
+    601: "mode",
+    611: "title",
+    618: "intent",
+    631: "boundary",
+    681: "one_se_rule",
+    710: "final_stays_sealed",
+    725: "next_open_final",
+    731: "next_chat",
+    745: "stop_before_final",
+    747: "summary_prefix",
+    812: "review_header",
+    820: "review_queue_label",
+    825: "json_hint",
+    922: "decision_label",
+    936: "computation_label",
+    952: "result_prefix",
+}
+_AUTOMATIC_TEMPLATES = {
+    162: ("review_restatement", "automatic_review_fields"),
+    334: ("rare_categories", "automatic_named_fields"),
+    376: ("special_values", "automatic_named_fields"),
+    404: ("comparisons", "automatic_listed_fields"),
+    409: ("comparison_advice", "automatic_advice_fields"),
+    623: ("programme", "automatic_programme_fields"),
+    683: ("model_kept", "automatic_model_fields"),
+    689: ("against_reference", "automatic_reference_fields"),
+    720: ("next_review", "automatic_next_review_fields"),
+    730: ("next_message", "automatic_next_fields"),
+    799: ("revision", "automatic_run_context_fields"),
+    801: ("study", "automatic_run_context_fields"),
+}
+_AUTOMATIC_PAIRS = {
+    "STOP_WORDS": "stop_reasons",
+    "AVAILABILITY_REASONS": "availability_reasons",
+    "CRITERION_STATUS": "criterion_status",
+}
+
+
+def read_automation_copy(source: Source) -> dict:
+    """Check the selected legacy passages against the Track's actual bindings."""
+    bindings = _JOURNEY_MODULE.read_bytes()
+    result = {}
+    fields = {}
+    for entry in read_english_python(source):
+        line = entry["line"]
+        expression = entry["english"]
+        literal = _AUTOMATIC_LITERALS.get((line, entry["column"]), _AUTOMATIC_LITERALS.get(line))
+        if literal is not None:
+            if expression["kind"] != "literal":
+                raise ValueError(f"Unmapped automatic mode literal at line {line}.")
+            result[literal] = expression["value"]
+        elif line in _AUTOMATIC_TEMPLATES:
+            key, binding = _AUTOMATIC_TEMPLATES[line]
+            if binding not in fields:
+                fields[binding] = read_binding_fields(bindings, binding)
+            result[key] = named_template(expression, fields[binding])
+
+    expected = set(_AUTOMATIC_LITERALS.values()) | {name for name, _ in _AUTOMATIC_TEMPLATES.values()}
+    if result.keys() != expected:
+        raise ValueError("Missing pinned automatic mode copy.")
+    for declaration, group in _AUTOMATIC_PAIRS.items():
+        result[group] = read_english_pairs(source, declaration)
+    return result
+
+
+_JUNIOR_QUESTIONS = {
+    919: "interrupted_run",
+    923: "hold_condition",
+    928: "data_card",
+    932: "exploration",
+    950: "split",
+    961: "success_criterion",
+    967: "drafted_preparation",
+    974: "default_preparation",
+    979: "error_metric",
+    983: "model_variant",
+    989: "model_choice",
+    993: "final_test",
+    996: "conclusion",
+}
+
+
+def read_junior_pickers(source: Source) -> dict:
+    """Read the regression questions and fixed verdict labels from the old guide."""
+    questions = read_selected_python_literals(source, _JUNIOR_QUESTIONS)
+    split, = [entry["english"] for entry in read_english_python(source) if entry["line"] == 946]
+    fields = read_binding_fields(_JOURNEY_MODULE.read_bytes(), "split_question_fields")
+    questions["split_folds"] = named_template(split, fields)
+    verdicts = read_english_pairs(source, "VERDICT_LABELS")
+    keep = _assignments(source)["REGRESSION_KEEP_LABEL"]
+    return {
+        "questions": questions,
+        "verdicts": {
+            "adopt_model": verdicts["adopt_model"],
+            "keep_baseline": ast.literal_eval(keep.elts[0]),
+            "inconclusive": verdicts["inconclusive"],
+        },
+    }
+
+
 def static_catalogs(sources: list[Source]) -> dict[str, dict]:
     sources = {source.path: source for source in sources}
     catalogs = {kind: static_catalog(sources[f"{_CONTENT}/{kind}.yaml"]) for kind in _STATIC_FILES}
@@ -854,6 +1057,9 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "legacy_zero_copy": read_legacy_zero_copy(sources[f"{_ENGINE}/junior.py"]),
                 "after_study": read_after_study_copy(sources[f"{_ENGINE}/after_study.py"]),
                 "statements": read_statement_copy(sources[f"{_ENGINE}/statements.py"]),
+                "sample_ledger": {"note": read_sample_note(sources[f"{_ENGINE}/exposure.py"])},
+                "automation": read_automation_copy(sources[f"{_ENGINE}/automation_words.py"]),
+                "pickers": read_junior_pickers(sources[f"{_ENGINE}/junior.py"]),
                 "companion": read_companion_copy(sources[f"{_ENGINE}/companion_env.py"]),
                 "progress": read_progress_copy(sources[f"{_ENGINE}/progress.py"]),
                 "defensibility": read_defensibility_copy(sources[f"{_ENGINE}/panel_digest.py"]),
@@ -875,10 +1081,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=main.__doc__, allow_abbrev=False)
     parser.add_argument("--old-hypotrail", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--manifest", nargs=2, type=Path, metavar=("DISPOSITIONS", "FILE"),
-                        help="Read the reviewed JSON disposition map and generate its source manifest.")
+    parser.add_argument("--manifest", type=Path, metavar="FILE",
+                        help="Verify or regenerate the source manifest using its reviewed dispositions.")
+    parser.add_argument("--dispositions", type=Path, metavar="FILE",
+                        help="Read initial reviewed dispositions from this JSON map.")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
+    if args.dispositions and not args.manifest:
+        parser.error("--dispositions requires --manifest.")
 
     old = args.old_hypotrail.resolve()
     output = args.output.resolve()
@@ -892,11 +1102,14 @@ def main() -> int:
         validator.validate(catalog)
     files = {output / f"{kind}.json": catalog for kind, catalog in catalogs.items()}
     if args.manifest:
-        dispositions, destination = args.manifest
-        destination = destination.resolve()
+        destination = args.manifest.resolve()
         if destination in {file.resolve() for file in files}:
             parser.error("The manifest must use a separate output file.")
-        files[destination] = source_manifest(sources, json.loads(dispositions.read_bytes()))
+        if destination.is_relative_to(old):
+            parser.error("The pinned legacy repository is read-only.")
+        dispositions = (json.loads(args.dispositions.read_bytes()) if args.dispositions
+                        else manifest_dispositions(json.loads(destination.read_bytes())))
+        files[destination] = source_manifest(sources, dispositions)
     for destination in files:
         if destination.resolve().is_relative_to(old):
             parser.error("The pinned legacy repository is read-only.")

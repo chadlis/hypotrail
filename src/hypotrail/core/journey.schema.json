@@ -150,7 +150,8 @@
                 "type": "object",
                 "required": [
                   "duplicate_rows", "companion", "progress", "defensibility", "guidance",
-                  "availability", "audience", "criterion", "legacy_zero_copy", "after_study", "statements"
+                  "availability", "audience", "criterion", "legacy_zero_copy", "after_study", "statements",
+                  "sample_ledger", "automation", "pickers"
                 ],
                 "properties": {
                   "legacy_zero_copy": {
@@ -169,7 +170,10 @@
               },
               "panel": {
                 "type": "object",
-                "required": ["stepcard", "page", "learn", "lesson", "core", "figures", "evidence"],
+                "required": [
+                  "stepcard", "page", "learn", "lesson", "core", "figures", "evidence", "decisions", "whatif",
+                  "overview", "eda", "junior"
+                ],
                 "additionalProperties": {"type": "object"}
               }
             }

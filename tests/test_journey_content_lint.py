@@ -34,6 +34,11 @@ def _strings(value, path=()):
         yield path, value
     elif isinstance(value, dict):
         for name, child in value.items():
+            if (path[:1] == ("panel",) and name == "parameters"
+                    and set(value) in ({"parameters", "template"}, {"parameters", "variants"})
+                    and isinstance(child, list)
+                    and all(isinstance(item, str) and re.fullmatch(r"[A-Za-z_]\w*", item) for item in child)):
+                continue
             yield from _strings(child, (*path, name))
     elif isinstance(value, list):
         for index, child in enumerate(value):
@@ -116,3 +121,13 @@ def test_legacy_data_card_count_keeps_the_original_english_grouping():
     assert catalog["discover_with_count"].format(development_rows=count) == ": 1,200 rows."
     assert development_row_count(None) is None
     assert catalog["discover_without_count"] == "."
+
+
+def test_named_parameter_identifiers_are_not_authored_panel_prose():
+    data = {"panel": {"decisions": {"evidenceChip": {
+        "parameters": ["title", "rid8"],
+        "template": "{title} · {rid8}",
+    }}}}
+    assert _violations("texts", data) == []
+    data["panel"]["decisions"]["evidenceChip"]["template"] += " 8"
+    assert _violations("texts", data) == ["panel.decisions.evidenceChip.template"]

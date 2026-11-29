@@ -1,6 +1,6 @@
 """Named text bindings for the tabular Study journey."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 
 def duplicate_counts(out: Mapping[str, int]) -> dict[str, int]:
@@ -48,3 +48,72 @@ def summary_axis_variant(target: str, unit: str) -> str:
 
 def trend_axis_variant(k: str) -> str:
     return "with_bins" if k else "without_bins"
+
+
+def sample_note_fields(sample_rows_in_words: str, discover_step: int) -> dict[str, str | int]:
+    """Bind the displayed sample count and the position of its journey step."""
+    return {"sample_rows_in_words": sample_rows_in_words, "discover_step": discover_step}
+
+
+def automatic_review_fields(what: str, words: str) -> dict[str, str]:
+    """Bind the decision label and recorded value wording."""
+    return {"decision": what, "value": words}
+
+
+def automatic_named_fields(named: str) -> dict[str, str]:
+    """Bind a reviewed phrase naming the findings."""
+    return {"names": named}
+
+
+def automatic_listed_fields(listed: Sequence[str]) -> dict[str, str]:
+    """Bind the ordered descriptions of the compared configurations."""
+    return {"comparisons": "; ".join(listed)}
+
+
+def automatic_advice_fields(advice: str) -> dict[str, str]:
+    """Bind the derived comparison advice."""
+    return {"advice": advice}
+
+
+def automatic_programme_fields(titles: Sequence[str]) -> dict[str, str]:
+    """Bind the ordered titles of the automatic steps."""
+    return {"steps": "; ".join(titles)}
+
+
+def automatic_model_fields(name: str, rule: str) -> dict[str, str]:
+    """Bind the model label and optional rule suffix."""
+    return {"model": name, "rule": rule}
+
+
+def automatic_reference_fields(base: tuple[str, str]) -> dict[str, str]:
+    """Bind the formatted reference figure."""
+    return {"reference_figure": base[1]}
+
+
+def automatic_next_review_fields(first: str) -> dict[str, str]:
+    """Bind the first decision waiting for review."""
+    return {"first_decision": first}
+
+
+def automatic_next_fields(message: str) -> dict[str, str]:
+    """Bind the next action's own wording."""
+    return {"message": message}
+
+
+def automatic_run_context_fields(payload: Mapping[str, object]) -> dict[str, object]:
+    """Bind the recorded revision and selected Study label."""
+    return {"revision": payload.get("revision"), "study": payload.get("study")}
+
+
+def _k_folds(action: Mapping[str, object]) -> int | None:
+    recommended = action.get("recommended")
+    for value in (action.get("default_value"), recommended.get("value") if isinstance(recommended, Mapping) else None):
+        folds = value.get("folds") if isinstance(value, Mapping) else None
+        if isinstance(folds, int) and not isinstance(folds, bool) and folds > 1:
+            return folds
+    return None
+
+
+def split_question_fields(action: Mapping[str, object]) -> dict[str, int | None]:
+    """Bind the fold count in the proposed cross-validation question."""
+    return {"folds": _k_folds(action)}

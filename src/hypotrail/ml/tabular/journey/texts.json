@@ -756,6 +756,97 @@
         "comparison_observed": "Observed paired difference from {reference_model}: {shown}.",
         "criterion_assessment": "Criterion assessment: {status} ({shown})."
       },
+      "sample_ledger": {
+        "note": "These {sample_rows_in_words} rows' target values were shown at step {discover_step}, before the split. They stay counted as seen: with cross-validation they later fall in validation folds; with a holdout split, those in the validation rows were seen before."
+      },
+      "automation": {
+        "row": "row",
+        "rows": "rows",
+        "no_column": "no column",
+        "no_value": "no value",
+        "mae_name": "the mean absolute error (MAE)",
+        "rmse_name": "the root mean squared error (RMSE)",
+        "review_restatement": "{decision}: {value} (value recorded by the automatic mode, not yet in your words).",
+        "smallest_out_of_fold_error": "It has the smallest out-of-fold error on the declared metric.",
+        "selection_fallback": "The model selection gave no pick: the mode keeps the candidate model.",
+        "engine_default": "The engine's default for this decision.",
+        "out_of_fold": "out of fold",
+        "rare_categories": "rare categories in {names}",
+        "no_rare_category": "no rare category",
+        "no_declared_ranges": "no range declared by the case, so no check of extreme values",
+        "target_not_read_suffix": " (the target is not read).",
+        "target_fallback": "the target",
+        "no_special_values": "no special value found.",
+        "special_values": "{names}.",
+        "comparisons": "mean absolute error out of fold: {comparisons}.",
+        "comparison_advice": " Advice: {advice}",
+        "no_diagnostic_flags": "no flag: the checks of the linear model raise nothing.",
+        "mode": "up to the final test",
+        "title": "Automatic mode",
+        "intent": "What I do: I take each decision with the value the engine drafts or recommends, and I run each computation, in the order of the plan.",
+        "programme": "On the programme: {steps}.",
+        "boundary": "Where I stop: before the final test, which stays sealed. You then review each decision: you adopt it in your own words or change it.",
+        "one_se_rule": " (one-standard-error rule)",
+        "model_kept": "Model kept: {model}{rule}",
+        "against_reference": ", against {reference_figure} for the mean baseline",
+        "final_stays_sealed": "The final test stays sealed: no final-test row was read.",
+        "next_review": "Next: review each decision in the chat, starting with {first_decision}; adopt it in your own words or say what you change.",
+        "next_open_final": " Only then do you open the final test yourself.",
+        "next_message": "Next: {message}",
+        "next_chat": "Next: continue in the chat.",
+        "stop_before_final": "I stopped before the final test, as planned.",
+        "summary_prefix": "Summary · ",
+        "revision": " · revision {revision}",
+        "study": "Study: {study}",
+        "review_header": "Recorded by the automatic mode, to review:",
+        "review_queue_label": "Decisions to review",
+        "json_hint": "The full JSON document: add --json.",
+        "decision_label": "Decision",
+        "computation_label": "Computation",
+        "result_prefix": "Result: ",
+        "stop_reasons": {
+          "reached_end": "I stopped where the automatic mode ends, as planned.",
+          "needs_junior": "I stopped: what comes next needs your answer.",
+          "no_automatic_value": "I stopped: the engine has no value to record here; your answer is needed.",
+          "refused": "I stopped: the engine refused a step, and nothing was bypassed.",
+          "not_promoted": "I stopped: a computation did not complete.",
+          "automation_not_set": "Nothing was done: this study has no automatic mode in force.",
+          "limit": "I stopped after the maximum number of steps."
+        },
+        "availability_reasons": {
+          "not_available": "known only after the prediction moment",
+          "uncertain_excluded": "its timing is uncertain"
+        },
+        "criterion_status": {
+          "met": "met",
+          "not_met": "not met",
+          "uncertain": "uncertain",
+          "not_assessed": "not assessed"
+        }
+      },
+      "pickers": {
+        "questions": {
+          "interrupted_run": "May this run be recorded as interrupted?",
+          "hold_condition": "Is the condition you set met now?",
+          "data_card": "The data card is shown. Shall we move on to the prediction moment?",
+          "exploration": "The exploration's charts are shown. Shall we move on to the models?",
+          "split": "Do you evaluate with this cross-validation?",
+          "success_criterion": "Which error (MAE by default, or RMSE), and which minimum reduction of the baseline's error, would make the model worth using?",
+          "drafted_preparation": "Do you keep this preparation, drafted from the quality check, or the default, or change one parameter for a reason you can state?",
+          "default_preparation": "Do you keep the default preparation, or change one parameter for a reason you can state?",
+          "error_metric": "Which error measure do we keep: the mean absolute error (MAE)?",
+          "model_variant": "Which variants, at most three, should be compared with the candidate, and which question does each answer?",
+          "model_choice": "Which model do you choose, given the errors and their intervals?",
+          "final_test": "Do you open the holdout (final test) now, once?",
+          "conclusion": "What do you conclude, for which use, and with which limits?",
+          "split_folds": "Do you evaluate with this {folds}-fold cross-validation?"
+        },
+        "verdicts": {
+          "adopt_model": "Adopt the chosen model",
+          "keep_baseline": "Keep the reference (predict the mean)",
+          "inconclusive": "Do not conclude (inconclusive)"
+        }
+      },
       "companion": {
         "title": "Hypotrail study",
         "anchor_labels": {
@@ -928,7 +1019,8 @@
           "inconclusive": "inconclusive"
         },
         "cv_method_words": {
-          "kfold_quantile": "stratified on target quantiles"
+          "kfold_quantile": "stratified on target quantiles",
+          "temporal_folds": "folds in time order"
         }
       },
       "criterion": {
@@ -2356,6 +2448,455 @@
           "train": "training rows",
           "all": "all rows"
         }
+      },
+      "decisions": {
+        "trialsTitle": "Before you answer: the trial budget and the family shortlist",
+        "proposedValue": "In short: ",
+        "details": "Details",
+        "availability": {
+          "available_at_prediction": "available at prediction time",
+          "uncertain_included": "uncertain, included",
+          "uncertain_excluded": "uncertain, excluded",
+          "not_available": "not available"
+        },
+        "evidenceChip": {
+          "template": "{activity} · result {rid8}…",
+          "parameters": [
+            "activity",
+            "rid8"
+          ]
+        },
+        "slotWords": {
+          "split": "the split",
+          "evaluate.regression": "the model comparison"
+        },
+        "effectsTitle": "If you confirm",
+        "effectsTitleOpening": "If you open it in the chat",
+        "effectsLoading": "Reading what a confirmation would change...",
+        "effectsUpdating": "Updating...",
+        "effectsNothing": "Confirming changes nothing already done.",
+        "effectsFirst": "This is the first decision of the study, so nothing recorded so far is invalidated.",
+        "kept": "Kept",
+        "keptFits": "both models and their predictions, nothing refitted",
+        "toConfirmAgain": "To confirm again",
+        "regenerated": "Regenerated",
+        "becomesStale": "Becomes stale",
+        "refitted": "To compute again",
+        "nothing": "nothing",
+        "artefactNames": {
+          "report": "report"
+        },
+        "and": " and ",
+        "supersedesOpen": "It replaces the proposal that is open now.",
+        "blockedTitle": "If you confirm it in the chat now, the engine will refuse it:",
+        "effectsMissing": "The impact preview is not available.",
+        "historyTitle": "Decision history",
+        "historyCaption": "Confirmations recorded in the study, newest first. The revision and the time are in the hover of each decision.",
+        "columns": [
+          "Decision",
+          "Your words",
+          "How"
+        ],
+        "basisChannel": {
+          "template": "{basisText} · {channel}",
+          "parameters": [
+            "basisText",
+            "channel"
+          ]
+        },
+        "basisChip": {
+          "restated": "restated",
+          "endorsed": "endorsed",
+          "delegated_default": "delegated",
+          "explicit": "your words",
+          "automatic": "automatic, to review"
+        },
+        "basisHelp": {
+          "restated": "Your words repeat what the proposal says: you restated it.",
+          "endorsed": "Your words agree with the proposal without repeating it: you endorsed it.",
+          "delegated_default": "You handed this choice to the assistant's recommended default, in the chat.",
+          "automatic": "The automatic mode chosen at launch recorded the engine's value, without your words. Adopt it or change it in your own words, in the chat.",
+          "explicit": "Recorded in your own words before the guided rule named the kinds of answer."
+        },
+        "noReason": "no reason given",
+        "concern": "Point raised by the agent before you confirmed, kept by you: ",
+        "correction": "Your later correction, in your words: ",
+        "atRevision": {
+          "template": "revision {rev}",
+          "parameters": [
+            "rev"
+          ]
+        },
+        "superseded": "superseded",
+        "noHistory": "No confirmation is recorded yet.",
+        "notAuthenticated": "Recorded words, not an authenticated signature.",
+        "unconfirmedTitle": "Proposals that were not confirmed",
+        "historyError": "The decision history could not be read.",
+        "retry": "Retry"
+      },
+      "whatif": {
+        "common": {
+          "bannerStrong": "Experiment, not adopted.",
+          "bannerRest": " Nothing here changes the study. Computed from saved predictions; no model is refitted.",
+          "reading": "Reading the saved evaluation...",
+          "updating": "Updating...",
+          "loadError": "The What if? data could not be read.",
+          "retry": "Retry",
+          "draftOnly": "What the agent would propose",
+          "readingDraft": "Reading the engine's draft...",
+          "proposeHint": "Copies a question for the chat. The agent proposes it there, and you answer in the chat.",
+          "oneSide": "On these rows the interval stays on one side of zero.",
+          "includesZero": "The interval includes zero: on these rows the difference could be chance.",
+          "bootstrap": {
+            "template": "Paired bootstrap, {replicates} replicates, {level} level.",
+            "parameters": [
+              "replicates",
+              "level"
+            ]
+          }
+        },
+        "regression": {
+          "modelTitle": "Model",
+          "fits": {
+            "fit.linear": "linear model",
+            "fit.baseline": "mean baseline",
+            "fit.variant": "variant model",
+            "fit.variant:2": "second variant model",
+            "fit.variant:3": "third variant model"
+          },
+          "variantFit": "variant model",
+          "families": {
+            "linear": "linear",
+            "ebm": "Explainable Boosting Machine",
+            "hgb": "histogram gradient boosting"
+          },
+          "familyFit": {
+            "template": "{name} ({family})",
+            "parameters": [
+              "name",
+              "family"
+            ]
+          },
+          "errorTitle": {
+            "template": "Error on {description} · {n} validation rows",
+            "parameters": [
+              "description",
+              "n"
+            ]
+          },
+          "validationRows": "the validation rows",
+          "maeTitle": "MAE with its interval",
+          "differenceTitle": "Paired difference of MAE",
+          "differenceRow": {
+            "template": "{candidate} − {reference}",
+            "parameters": [
+              "candidate",
+              "reference"
+            ]
+          },
+          "residualSummary": "Residual summary",
+          "residualTitle": {
+            "template": "Residuals of the {label}, validation rows",
+            "parameters": [
+              "label"
+            ]
+          },
+          "residualCaption": "Residual = observed − predicted; a positive residual means the model predicted too low.",
+          "biasTitle": {
+            "template": "Bias by {column}",
+            "parameters": [
+              "column"
+            ]
+          },
+          "biasChart": {
+            "template": "Mean residual of the {label} by {column}, validation rows",
+            "parameters": [
+              "column",
+              "label"
+            ]
+          },
+          "biasNote": "mean residual = observed − predicted",
+          "allPositive": "Every group is positive: the model predicts these rows too low on average.",
+          "allNegative": "Every group is negative: the model predicts these rows too high on average.",
+          "small": "small",
+          "noEvaluation": "The engine has not compared the models yet. The agent compares them in the chat.",
+          "propose": "Ask the agent to propose this model",
+          "notEvaluated": "The engine has not evaluated this model yet, so the agent cannot propose it yet.",
+          "askProposeQuestion": {
+            "template": "Could you propose adopting the {model} ({slot})? I looked at it in What if?, and I will answer your proposal in the chat.",
+            "parameters": [
+              "model",
+              "slot"
+            ]
+          },
+          "askAbout": {
+            "template": "model {model}",
+            "parameters": [
+              "model"
+            ]
+          }
+        }
+      },
+      "overview": {
+        "criterion": {
+          "reduction": "Reduction of the mean baseline's validation error: ",
+          "interval": " (interval ",
+          "to": " to ",
+          "close": ")"
+        },
+        "journeyLabels": {
+          "discover_data": "Data",
+          "prediction_time": "Moment",
+          "feature_availability": "Variables",
+          "split": "Split",
+          "error_metric": "Measure",
+          "success_criterion": "Criterion",
+          "structural_eda": "Quality",
+          "train_eda": "Explore",
+          "preprocessing": "Preparation",
+          "models": "Models",
+          "model_variant": "Variants",
+          "model_choice": "Choice",
+          "final_test": "Final test",
+          "conclusion": "Conclusion"
+        },
+        "sinceTime": {
+          "template": "Since {time}",
+          "parameters": [
+            "time"
+          ]
+        },
+        "thisSession": "This session",
+        "sinceStart": "Since the start of the study",
+        "keptFits": "Models unchanged, nothing refitted.",
+        "truncated": "Older changes are not listed. Each step of the path has its full history.",
+        "nothingChanged": "Nothing has changed since then.",
+        "noDigest": "The study engine does not list the changes between sessions yet.",
+        "showSince": "Show changes since",
+        "optionBoundary": {
+          "template": "your last session (revision {revision})",
+          "parameters": [
+            "revision"
+          ]
+        },
+        "optionStart": "the start of the study",
+        "showAll": {
+          "template": "Show all {n} changes",
+          "parameters": [
+            "n"
+          ]
+        },
+        "engineRecord": "Details: the engine's record of these changes",
+        "deliverableLabel": {
+          "template": "{label} · {file}",
+          "parameters": [
+            "label",
+            "file"
+          ]
+        },
+        "deliverable": {
+          "report": {
+            "label": "Report",
+            "what": "The evolving HTML report for your manager or a reviewer."
+          }
+        },
+        "statusChip": {
+          "ok": "current",
+          "stale": "out of date",
+          "failed": "failed",
+          "missing": "missing"
+        },
+        "statusText": {
+          "ok": "Up to date.",
+          "stale": "Behind the study: regenerate it before you rely on it.",
+          "failed": "It could not be written.",
+          "missing": "The file is missing."
+        },
+        "open": "Open",
+        "openFile": "Open file",
+        "openInBrowser": "Open in browser",
+        "openReportName": "Open the report in the browser",
+        "nothingRendered": "Nothing rendered yet.",
+        "regeneratedProblems": "Regenerated with problems",
+        "checksTitle": "Checks of the deliverables",
+        "checksRunning": "Running the checks...",
+        "checksClean": "clean",
+        "checksNone": "No finding.",
+        "checksFailed": "The checks could not be read.",
+        "retry": "Retry",
+        "openFinding": {
+          "template": "Open {where}",
+          "parameters": [
+            "where"
+          ]
+        },
+        "updating": "Updating...",
+        "working": "Working..."
+      },
+      "eda": {
+        "regression": {
+          "meanIntervalLine": [
+            "Confidence interval of the mean: ",
+            " to ",
+            "."
+          ],
+          "bandOutside": [
+            "The spread between the group means, ",
+            ", is larger than in every one of the ",
+            " shuffles of the target (at most ",
+            "): more than chance alone usually draws, although about one look in twenty does so by chance."
+          ],
+          "bandInside": [
+            "The spread between the group means, ",
+            ", stays within what the ",
+            " shuffles of the target draw (up to ",
+            "): it cannot be told apart from chance."
+          ],
+          "targetTitle": {
+            "template": "Target · {target}",
+            "parameters": [
+              "target"
+            ]
+          },
+          "summaryChart": {
+            "template": "Distribution of the target {target}, training rows",
+            "parameters": [
+              "target"
+            ]
+          },
+          "summaryTerm": "Target distribution",
+          "summaryLine": [
+            "Median ",
+            " · middle half ",
+            "–",
+            " · range ",
+            "–",
+            " · mean ",
+            " · ",
+            " rows."
+          ],
+          "byTitle": {
+            "template": "Target mean by {column}",
+            "parameters": [
+              "column"
+            ]
+          },
+          "byChart": {
+            "template": "Target mean by {column}, training rows",
+            "parameters": [
+              "column"
+            ]
+          },
+          "byChartLabel": "Target mean by value",
+          "measureHead": "Target mean",
+          "extraHead": "Standard deviation",
+          "overallLine": [
+            "Overall target mean ",
+            " on ",
+            " training rows."
+          ],
+          "hatch": [
+            "A hollow point: fewer than ",
+            " rows; the mean can move a lot with a few rows."
+          ],
+          "specialMeasureHead": "Mean target in these rows",
+          "nonCausal": {
+            "template": "This describes the target in the training sample. It does not say that {column} causes it, nor how future cases will go.",
+            "parameters": [
+              "column"
+            ]
+          }
+        }
+      },
+      "junior": {
+        "finalTest": {
+          "eyebrow": "Final test",
+          "titles": {
+            "sealed": "Final test sealed",
+            "opened": "Final test opened once",
+            "changed": "Final test opened, then the study changed",
+            "interrupted": "The opening of the final test stopped",
+            "absent": "No final test"
+          },
+          "opened": {
+            "template": "Opened once, at revision {rev}, in your words:",
+            "parameters": [
+              "rev"
+            ]
+          },
+          "changed": {
+            "template": "Changed after the opening: {names}. The final test measured what the study held then, not what it holds now; it is not opened again.",
+            "parameters": [
+              "names"
+            ]
+          },
+          "interrupted": "The opening started but no result was recorded. The final test is used up: it is not opened a second time.",
+          "absent": "This study was created before a final test was set aside, so every figure comes from rows the study has already used.",
+          "criterion": "Success criterion on the final test: ",
+          "trials": {
+            "template": "Configurations evaluated: {n}.",
+            "parameters": [
+              "n"
+            ]
+          },
+          "trialsWhy": "Each model or variant tried on the same rows is one more chance for a good figure by luck. The count is a disclosure: the more configurations, the more optimistic the best development figure."
+        },
+        "nextMove": {
+          "engineLabel": "Recorded value"
+        },
+        "limitText": {
+          "unconfirmed_decisions": "Some decisions are not confirmed by you yet.",
+          "open_holds": "A condition you set is still open.",
+          "conclusion_outdated": "The conclusion no longer matches the study; it needs your answer again, in the chat.",
+          "inconclusive_without_choice": "The study is inconclusive and no choice is confirmed.",
+          "interrupted_executions": "A run has an unknown outcome.",
+          "result_integrity": "A stored result failed its integrity check; it is not cited.",
+          "sources_changed": "The case or the data changed since the study started; no result is current.",
+          "stale_results": "Some results are out of date and are not cited.",
+          "code_changed": "The engine code behind some results changed; they are not current.",
+          "uncertain_features_included": "Some variables are used although they may not be known at the prediction moment.",
+          "delegated_decisions": "Some decisions were left to the assistant's default rather than decided by you.",
+          "small_validation_partition": "The validation rows are few, so the figures can move a lot.",
+          "high_cardinality_grouping": "Some rare values were grouped together in a chart.",
+          "grouped_split_unsupported": "Related rows may fall on both sides of the split.",
+          "validation_is_not_independent": "The validation rows were used to choose, so their figures are not independent evidence.",
+          "public_data_already_explored": "The data were published and explored before; its rows are not unseen.",
+          "no_time_or_entity_identifier": "The data lack a time order or an entity identifier, so some checks across time or entities cannot be made; the report says which.",
+          "no_causality": "The study shows associations; it does not measure the effect of an action.",
+          "final_test_sealed": "The final test is still sealed: every figure so far comes from the development rows that helped to choose.",
+          "changed_after_final_test": "Something changed after the final test was opened, so the final test no longer measures what the study now holds.",
+          "final_test_opening_interrupted": "The opening of the final test stopped before its result was recorded; the final test is used up and cannot be opened again.",
+          "verdict_contradicts_criterion": "The conclusion adopts although the success criterion is not met.",
+          "verdict_keeps_baseline_against_criterion": "The conclusion keeps the baseline although the success criterion is met on the final test; say why."
+        },
+        "GROUP_OF_KIND": {
+          "proposed": "needs",
+          "hold_recorded": "needs",
+          "run_failed": "needs",
+          "run_interrupted": "needs",
+          "confirmed": "resolved",
+          "withdrawn": "resolved",
+          "hold_resolved": "resolved",
+          "interruption_acknowledged": "resolved",
+          "result_added": "evaluated",
+          "result_replaced": "evaluated",
+          "other": "other"
+        },
+        "groups": {
+          "needs": "needs you",
+          "resolved": "resolved",
+          "evaluated": "re-evaluated",
+          "deliverables": "deliverables",
+          "other": "other"
+        },
+        "GROUP_ORDER": [
+          "needs",
+          "evaluated",
+          "resolved",
+          "deliverables",
+          "other"
+        ],
+        "digestFallback": "The study changed."
       }
     }
   }
