@@ -45,7 +45,7 @@ Use `uv run python -m hypotrail review import --study DIR --receipt FILE --read-
 
 A Comparison carries an interval on its delta, resampled over the unit its Workload declares: Cases for Chinook, days in circular blocks of 7 for Bike, whole groups of paraphrased Cases for `chinook_prose` ("over N groups"); a Study made before that declaration gets none until `init --new-revision`. An agent Comparison of Imports also lists each setting the two sides declare as `equal`, `different` or `unknown`, without changing its comparability.
 
-An [Auto MPG Study](docs/handbook/handbook.html#tabular-regression-track) starts with a private memberships file outside Git. Keep the Study outside Git as well.
+An [Auto MPG Study](docs/handbook/handbook.html#tabular-regression-track) starts with a private memberships file outside Git. Keep the Study outside Git as well. Read its first journey pause with `python -m hypotrail journey --study DIR --part=pause --json`.
 
 The ranking Track compares two development Assessments of the same Items. A declared evaluator job can also assess and compare the held-out Partition and export its aggregate report. Both paths use the same recall difference, paired entity interval, and counts of usable draws and date omissions.
 

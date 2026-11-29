@@ -358,6 +358,16 @@ def build_parser() -> argparse.ArgumentParser:
     profile.add_argument("--json", action="store_true", help="print one JSON object")
     profile.set_defaults(handler=_profile)
 
+    journey = commands.add_parser("journey", help="read the accompanied journey of a tabular Study")
+    journey.add_argument("--study", required=True, type=Path, metavar="DIR", help="the Study to read")
+    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "all"), default="all")
+    journey.add_argument("--step", default="current", metavar="ID|current")
+    journey.add_argument("--value", metavar="ID")
+    journey.add_argument("--since", type=int, metavar="N")
+    journey.add_argument("--lang", choices=("en",), default="en")
+    journey.add_argument("--json", action="store_true", help="print one JSON object")
+    journey.set_defaults(handler=_journey)
+
     lesson = commands.add_parser(
         "lesson",
         help="show the cards the Study's Track serves, one per kind of step the Study holds a record of: what the step is and how to read it (read only)",
@@ -1053,6 +1063,27 @@ def _profile(args) -> int:
 
     read = profile.profile(args.study, args.examples_dir)
     _emit({"ok": True, **read}, args.json, "\n".join(_profile_lines(read)))
+    return EXIT_OK
+
+
+def _journey(args) -> int:
+    from hypotrail.core import study as layout
+    from hypotrail.ml.tabular import journey
+
+    spec = layout.read_spec(args.study)
+    evaluator.refuse_protected(spec, stage="journey")
+    workload = layout.tabular_workload_ref(spec)
+    if workload is None:
+        raise InvalidInputError(
+            "UNSUPPORTED_CAPABILITY",
+            "`journey` reads the accompanied journey of a tabular Study",
+            stage="study",
+            details={"command": "journey", "study_domain": spec["domain"]},
+        )
+    read = journey.read(
+        args.study, spec, workload, part=args.part, step=args.step, value=args.value, since=args.since, language=args.lang,
+    )
+    _emit({"ok": True, **read}, args.json, read["steps"]["recap"])
     return EXIT_OK
 
 

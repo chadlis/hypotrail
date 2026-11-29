@@ -1009,6 +1009,7 @@ uv run python -m hypotrail lesson --study runs/chinook --json</pre>
 <tr data-command="lesson" data-chapter="temporal-regression-track"><td><code>lesson</code></td><td><a href="#temporal-regression-track">chapter 02</a></td><td>Show the cards that explain the steps a Study shows, served by the Study's Track.</td></tr>
 <tr data-command="status" data-chapter="study-and-attempts"><td><code>status</code></td><td><a href="#study-and-attempts">chapter 04</a></td><td>Show the local state of a Study, with its Write sequence.</td></tr>
 <tr data-command="numbers check" data-chapter="number-check"><td><code>numbers check</code></td><td><a href="#number-check">chapter 21</a></td><td>Trace the numbers in an English draft to recorded values.</td></tr>
+<tr data-command="journey" data-chapter="tabular-regression-track"><td><code>journey</code></td><td><a href="#tabular-regression-track">chapter 22</a></td><td>Read the accompanied journey of a tabular Study.</td></tr>
 <tr data-command="recover" data-chapter="study-and-attempts"><td><code>recover</code></td><td><a href="#study-and-attempts">chapter 04</a></td><td>Record an Attempt left running as interrupted.</td></tr>
 <tr data-command="spike live" data-chapter="feasibility-spike"><td><code>spike live</code></td><td><a href="#feasibility-spike">chapter 01</a></td><td>Run one Configuration of the spike task against a real model, opt-in and paid.</td></tr>
 </tbody></table></div>
@@ -4217,6 +4218,14 @@ uv run python -m hypotrail assess --study runs/bike --observations OBSERVATION_S
 <p>Keep the input assignment and the new Study outside Git. Supply the private CSV when you initialize the Study.</p>
 <pre><code>uv run python -m hypotrail init --workload auto_mpg --memberships-file /path/to/private/assignment.csv --study /path/to/private/study</code></pre>
 <p>Initialization validates and freezes the canonical Workload declaration and memberships. It requires neither the dataset nor References. Use <code>status</code> to inspect the new Study, which starts with zero Attempts and zero Exposures. The existing <code>figures</code> and <code>report</code> commands can read it. Study-level <code>profile</code> and <code>lesson</code> are unsupported for this Track.</p>
+</div>
+
+<p class="sub2">Read the accompanied journey</p>
+<div class="prose">
+<pre><code>uv run python -m hypotrail journey --study /path/to/private/study --part=pause --step=current --lang=en --json</code></pre>
+<p>The tabular Track serves its first step, the data card. The read uses the frozen Workload and the Study's Write journal. It takes no lock, writes nothing and records no Exposure. The pause JSON fits in 6,000 bytes. English (<code>en</code>) is the supported language.</p>
+<p>Choose <code>--part</code> from <code>pause</code>, <code>cards</code>, <code>path</code>, <code>glossary</code>, <code>whatif</code> and <code>all</code>. Use <code>--step=current</code> or <code>--step=discover_data</code>. <code>--since N</code> includes journal entries after Write sequence N. <code>--value ID</code> selects a choice option when one is available. The data card has no choice value.</p>
+<p>Bike and Chinook Studies answer <code>UNSUPPORTED_CAPABILITY</code>. Their kept walks also use the name "journey" in <code>clients/vscode/test/cli/journey/</code>, <code>tests/_journey_states.py</code> and <code>scripts/e2e_journey.py</code>.</p>
 </div>
 
 <table class="tbl" id="tabular-declaration-codes">
