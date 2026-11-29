@@ -174,3 +174,24 @@ def test_figures_serves_a_synthetic_comparison_on_the_tabular_study(tmp_path, in
     assert result["paired_deltas"] == [
         {"row_id": "synthetic-dev-a", "control_abs_error": 3.0, "candidate_abs_error": 2.0, "delta_abs_error": -1.0},
     ]
+
+
+@pytest.mark.parametrize(("command", "arguments", "lookup"), [
+    ("assess", ("--observations", "unused", "--scorer", "regression_mae_v1", "--references", "unused"), "find_observation_set"),
+    ("compare", ("--control", "unused", "--candidate", "unused"), "find_assessment"),
+])
+def test_assessment_and_comparison_writers_refuse_before_looking_up_artifacts(tmp_path, inputs, monkeypatch, command, arguments, lookup):
+    from hypotrail.core import study as layout
+
+    study = tmp_path / "study"
+    initialize(inputs, study)
+
+    def forbidden(*args):
+        pytest.fail("The unsupported writer looked for a record")
+
+    monkeypatch.setattr(layout, lookup, forbidden)
+    code, payload, _ = run_json(command, "--study", study, *arguments)
+    assert code == EXIT_INVALID_INPUT and payload["error"]["code"] == "UNSUPPORTED_CAPABILITY"
+    code, status, _ = run_json("status", "--study", study)
+    assert code == 0 and status["write_sequence"] == 2
+    assert status["attempts"] == status["assessments"] == status["comparisons"] == []

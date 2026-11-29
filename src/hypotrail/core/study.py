@@ -83,7 +83,13 @@ def require_domain(spec: dict, domain: str, command: str) -> None:
             stage="study",
             details={"command": command, "study_domain": spec["domain"], "command_domain": domain},
         )
-    if domain == "regression" and tabular_workload_ref(spec) is not None:
+    if domain == "regression":
+        refuse_tabular(spec, command)
+
+
+def refuse_tabular(spec: dict, command: str) -> None:
+    """Refuse a legacy operation before it can open tabular Study artifacts."""
+    if tabular_workload_ref(spec) is not None:
         raise InvalidInputError(
             "UNSUPPORTED_CAPABILITY",
             f"`{command}` is not available on the tabular regression Track",
