@@ -277,10 +277,16 @@ def read(
         elif current["step"] == _SUCCESS_CRITERION and criterion_measure is not None:
             context, templates = _criterion_pause(declaration, criterion_measure, value)
             if value is None:
-                templates = _criterion_picker_copy(
-                    declaration, criterion_measure, context["choice_options"], copy,
-                    content["steps"][_SUCCESS_CRITERION], glossary[_SUCCESS_CRITERION],
-                )
+                templates = _criterion_picker_copy(declaration, criterion_measure, context["choice_options"], copy)
+            else:
+                guide_copy = copy["guide"]
+                proposal = guide_copy["proposal"].format(**guide_proposal_fields(
+                    _SUCCESS_CRITERION, templates["value"]["words"], copy["audience"],
+                ))
+                templates["proposal"] = f'{proposal} {guide_copy["guided_proposal_tail"]}'
+            templates["explain"] = _criterion_explanation(
+                criterion_measure, content["steps"][_SUCCESS_CRITERION], glossary[_SUCCESS_CRITERION],
+            )
         else:
             context = {"availability": "blocked"}
             templates = {}
@@ -1318,7 +1324,7 @@ def _criterion_pause(
 
 
 def _criterion_picker_copy(
-    workload: Mapping, measure: str, choices: Sequence[guide.Choice], copy: Mapping, step: Mapping, term: Mapping,
+    workload: Mapping, measure: str, choices: Sequence[guide.Choice], copy: Mapping,
 ) -> guide.PauseTemplates:
     guide_copy = copy["guide"]
     reasons = guide_copy["recommendation_reasons"]
@@ -1329,14 +1335,18 @@ def _criterion_picker_copy(
     if bar is not None:
         why += reasons["criterion_business_bar"].format(**criterion_bar_fields(bar))
     digest = [guide_copy["decision_summary"][_SUCCESS_CRITERION], guide_copy["recommendation"].format(reason=why)]
-    explain = [f'**{term["term"]}**: {term["definition"]}', step["context"]]
-    # The captured lead and method explain MAE. A different measure keeps the shared wording.
     if measure == "mae":
         digest.append(copy["criterion"]["lead"].format(**criterion_unit_fields(workload["target_unit"])))
-        explain.append(step["method"])
     digest.extend(choice["label"] for choice in choices)
-    explain.extend((step["interpretation"], step["consequence"]))
-    return {"digest": digest, "recommended": {"value_id": recommended["id"], "why": why}, "explain": explain}
+    return {"digest": digest, "recommended": {"value_id": recommended["id"], "why": why}}
+
+
+def _criterion_explanation(measure: str, step: Mapping, term: Mapping) -> list[str]:
+    explain = [f'**{term["term"]}**: {term["definition"]}', step["context"]]
+    # The captured method explains MAE. Other measures share the remaining text.
+    if measure == "mae":
+        explain.append(step["method"])
+    return [*explain, step["interpretation"], step["consequence"]]
 
 
 def recorded_criterion(study: Path, step_name: str, record: Mapping) -> str:

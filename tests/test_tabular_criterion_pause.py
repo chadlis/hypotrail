@@ -57,6 +57,8 @@ def test_current_criterion_matches_the_first_english_picker(tmp_path, monkeypatc
     study, spec = _reach_criterion(tmp_path, monkeypatch, "mae")
     chat = json.loads((REFERENCE / "06-success_criterion.chat.json").read_bytes())
     picker, = (entry for entry in chat if entry.get("kind") == "choice")
+    selected_picker, = (entry for entry in chat if entry.get("kind") == "decision")
+    expected_explanation = "\n\n".join(part["text"] for part in selected_picker["explain"] if part["k"] == "eng")
     legacy = json.loads((REFERENCE / "06-success_criterion-pause.change.json").read_bytes())["before_proposal"]
 
     def snapshot():
@@ -115,7 +117,12 @@ def test_current_criterion_matches_the_first_english_picker(tmp_path, monkeypatc
             patch.setattr(lock, "is_held", fail_lock)
             native = _select_current(study, share)
         assert native["write_sequence"] == read["write_sequence"] and native["steps"] == read["steps"]
-        assert native["pause"] == {**selected, "position": {**old["position"], "n": 6}}
+        native_pause = native["pause"]
+        assert {**native_pause, "explain": selected["explain"], "proposal": selected["proposal"]} == {
+            **selected, "position": {**old["position"], "n": 6},
+        }
+        assert _text(native_pause["explain"]) == expected_explanation
+        assert _text(native_pause["proposal"]) == previous["summary"]["next_action"]["junior_digest"]
     assert _read(study)["pause"] == pause
     assert snapshot() == before
     assert run_cli("status", "--study", study, "--since", 0, "--json") == status
@@ -183,6 +190,9 @@ def test_native_criterion_binds_the_adopted_measure_and_pauses_at_quality(tmp_pa
         assert "root mean squared error" in proposal["question"]
         assert "mean absolute error" not in _text(pause["digest"]) + _text(pause["explain"])
         assert "business bar" not in proposal["question"] + _text(pause["digest"])
+        assert _text(proposal["value"]["words"]) in _text(proposal["proposal"])
+        assert proposal["explain"] == pause["explain"]
+        assert "mean absolute error" not in _text(proposal["explain"]) + _text(proposal["proposal"])
     other_measure = "rmse" if measure == "mae" else "mae"
     for fields, reason in (
         ({"option-id": "0.1"}, "recordable option"),
