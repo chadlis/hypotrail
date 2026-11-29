@@ -331,6 +331,25 @@ def test_changing_measure_requires_a_matching_criterion_decision():
         applied_criterion(workload, step_view)
 
 
+@pytest.mark.parametrize(("step", "capture", "decision_id"), [
+    ("feature_availability", "03-feature_availability-pause", "keep:[]"),
+    ("error_metric", "05-error_metric-pause", "mae"),
+])
+def test_native_feature_and_metric_default_previews_match_reference(development_study, step, capture, decision_id):
+    study, _ = development_study
+    before = command("status", "--study", study)
+    expected = json.loads((_REFERENCE / f"{capture}.json").read_bytes())["summary"]["next_action"]["pause"]
+    selector = ("journey", "--study", study, "--part", "pause", "--step", step)
+    pause = command(*selector)["pause"]
+    assert pause["kind"] == expected["kind"] and pause["question"] == expected["question"]
+    assert pause["value"]["id"] == decision_id
+    assert [option["id"] for option in pause["options"]] == expected["options"]
+    if step == "error_metric":
+        alternate = command(*selector, "--value", "rmse")["pause"]
+        assert alternate["value"]["id"] == "rmse" and "(RMSE)" in alternate["question"]
+    assert command("status", "--study", study) == before
+
+
 def test_native_criterion_choice_and_selected_proposals_match_the_approved_reference(development_study):
     study, _ = development_study
     status = command("status", "--study", study)

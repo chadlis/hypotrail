@@ -1457,6 +1457,10 @@
         "default_proposal_business": ", with the business bar of the brief, an error of at most {business_bar} {unit}",
         "alternate_proposal": "Require at least a {minimum_percent}% reduction in {metric}{business}.",
         "alternate_proposal_business": " and at most {business_bar} {unit}"
+      },
+      "feature_and_measure_proposals": {
+        "feature_availability": "You keep cylinders, displacement, horsepower, weight and origin, known when the technical characteristics are fixed; you exclude acceleration because its availability at the prediction moment is not documented.",
+        "error_metric": "You measure the error with the {measure}, in {unit}, the unit of the target."
       }
     },
     "panel": {

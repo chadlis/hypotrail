@@ -3165,6 +3165,17 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                     "guide_status": read_guide_status_copy(sources[f"{_ENGINE}/audience.py"]),
                 },
                 "criterion": read_criterion_copy(sources[f"{_ENGINE}/criterion.py"]),
+                "feature_and_measure_proposals": {
+                    "feature_availability": _approved_proposal(
+                        "03-feature_availability-pause.json",
+                        "86efcfa0551f21424c80c5bcd6ae6a6c04c38d8cb127b2848e27991c16a8f2b4",
+                    ),
+                    "error_metric": _proposal_slot(
+                        "05-error_metric-pause.json",
+                        "a1808a8f7f1acb0c0b2f133a2a247649f686ed533e398fe3ed8369cfb7434b20",
+                        "mean absolute error (MAE)", "measure",
+                    ).replace("in mpg,", "in {unit},"),
+                },
             },
             "panel": {name: read_panel_copy(sources[f"{_COPY}/{name}.js"], include_reference_copy=True)
                       for name in _PANEL_COPY},

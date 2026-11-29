@@ -15,10 +15,14 @@ from .exploration_records import target_looks
 
 _CONTENT = Path(__file__).with_suffix("")
 _DISCOVER_DATA = "discover_data"
+_FEATURE_AVAILABILITY = "feature_availability"
+_ERROR_METRIC = "error_metric"
 _SUCCESS_CRITERION = "success_criterion"
 _PREPARATION = "preprocessing"
 _MODEL_VARIANT = "model_variant"
-_REVIEW_POSITIONS = {_SUCCESS_CRITERION: 6, _PREPARATION: 8, _MODEL_VARIANT: 11}
+_REVIEW_POSITIONS = {
+    _FEATURE_AVAILABILITY: 3, _ERROR_METRIC: 5, _SUCCESS_CRITERION: 6, _PREPARATION: 8, _MODEL_VARIANT: 11,
+}
 _CRITERION_SHARES = (0.05, 0.1, 0.2)
 
 
@@ -71,6 +75,10 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
         if value is not None and value not in {str(share) for share in _CRITERION_SHARES}:
             return "That value is unavailable for the success criterion"
         return None
+    if step == _FEATURE_AVAILABILITY and part == "pause" and value is None:
+        return None
+    if step == _ERROR_METRIC and part == "pause" and value in (None, "mae", "rmse"):
+        return None
     if step == _PREPARATION and part == "pause" and value in (None, "draft", "default"):
         return None
     if step == _MODEL_VARIANT and part == "pause" and value is None:
@@ -118,6 +126,10 @@ def read(
             if value is not None:
                 chosen = next(choice for choice in criterion_choices(declaration, measure) if choice["id"] == value)
                 templates["value"] = {"id": criterion_id(chosen["value"]), "words": context["restatement"]}
+        elif step == _FEATURE_AVAILABILITY:
+            context, templates = _feature_review(spec, declaration)
+        elif step == _ERROR_METRIC:
+            context, templates = _measure_review(declaration, value)
         elif step == _PREPARATION:
             context, templates = _preparation_review(study, spec, declaration, history, journal, value)
         else:
@@ -159,6 +171,30 @@ def read(
         "whatif": None,
         "after": None,
     }
+
+
+def _feature_review(spec, workload) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+    kept, uncertain = feature_availability(workload)
+    if (
+        spec["workload"] != "auto_mpg" or set(kept) != {"cylinders", "displacement", "horsepower", "weight", "origin"}
+        or uncertain != ("acceleration",)
+        or workload["prediction_moment"] != "When technical characteristics are fixed, before measuring fuel efficiency"
+    ):
+        return {"availability": "blocked"}, {}
+    proposal = _catalog("texts")["python"]["feature_and_measure_proposals"][_FEATURE_AVAILABILITY]
+    return {"restatement": proposal}, {"value": {"id": feature_choice_id(workload, ()), "words": proposal}}
+
+
+def _measure_review(workload, selected) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+    if selected is not None and selected not in workload["error_metrics"]:
+        return {"availability": "blocked"}, {}
+    measure = error_measure(workload, selected)
+    copy = _catalog("texts")["python"]
+    term = copy["criterion"][f"{measure}_term"]
+    proposal = copy["feature_and_measure_proposals"][_ERROR_METRIC].format(
+        measure=term[0].lower() + term[1:], unit=workload["target_unit"],
+    )
+    return {"restatement": proposal}, {"value": {"id": measure, "words": proposal}}
 
 
 def _preparation_review(study, spec, workload, history, journal, selected) -> tuple[guide.PauseContext, guide.PauseTemplates]:
