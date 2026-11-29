@@ -62,6 +62,15 @@ def check_arguments(command: str, read_sequence, request_id) -> None:
         raise InvalidInputError("REQUEST_ID_EMPTY", "--request-id must not be empty", stage="request", details={})
 
 
+def _has_recorded_request(study, request_id: str) -> bool:
+    """Check the request namespace before the lock. Resolve replay or conflict under the lock."""
+    return (
+        decisions.find_by_request(study, request_id) is not None
+        or layout.find_by_request(study, request_id) is not None
+        or deviations.find_by_request(study, request_id) is not None
+    )
+
+
 class Write:
     """What a writer holds while it works under the writer lock."""
 
@@ -145,13 +154,21 @@ class Write:
 @contextlib.contextmanager
 def locked(
     study, command: str, request_id: str | None = None, *, read_sequence=None, has_attempt: bool = False,
-    evaluator_stage: str | None = None, run_tool: bool = False,
+    evaluator_stage: str | None = None, run_tool: bool = False, check_new_request=None,
 ):
     """Take the Study's writer lock and journal the command's writes; yield the `Write` of the command.
 
     `request_id` is None for a command that has none. `has_attempt` is true for a command that records an Attempt (`run`, `import`).
     Only evaluator commands supply `evaluator_stage`. A new Study binds its scope in `init` before reading any build payload.
+    `check_new_request` validates a new request before locking. A claimed ID proceeds to the writer's locked replay check.
     """
+    if check_new_request is not None and not _has_recorded_request(study, request_id):
+        try:
+            check_new_request()
+        except InvalidInputError:
+            # The request can have been recorded while the caller was validating it.
+            if not _has_recorded_request(study, request_id):
+                raise
     with lock.writer_lock(study):
         if command != INIT:
             spec = layout.read_spec(study)

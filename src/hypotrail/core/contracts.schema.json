@@ -1840,7 +1840,8 @@
                 "panel",
                 "choice",
                 "chat_relayed",
-                "file_relayed"
+                "file_relayed",
+                "chat_choice"
               ]
             },
             "by": {

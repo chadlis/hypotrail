@@ -58,6 +58,7 @@ a later Assessment, and no decision that applies cites it. Each comes with the o
 """
 
 import contextlib
+from functools import partial
 import re
 import uuid
 from pathlib import Path
@@ -74,14 +75,17 @@ AUTHORS = ("human", "proxy")
 IDENTITY_FIELDS = ("question", "option", "author", "source", "cited_ids", "question_id", "option_id", "words")
 SCHEMA_VERSION = "decision/2"
 # who declared where the words come from; `authenticated` is false whatever the channel
-CHANNELS = ("panel", "choice", "chat_relayed", "file_relayed")
+CHANNELS = ("panel", "choice", "chat_relayed", "file_relayed", "chat_choice")
 CHOICE, CHAT_RELAYED, FILE_RELAYED = "choice", "chat_relayed", "file_relayed"
+CHAT_CHOICE = "chat_choice"
 # The levels of a `human` Decision, strongest first (ADR 0006, point 4), derived when the Study is read and never stored; a `proxy` Decision
 # has none. `pr` is when "`source` cites a merged pull request", which is "written in `source` as
 # `https://github.com/<owner>/<repo>/pull/<n>@<40-hex merge commit>`. Hypotrail checks only its form, offline, and never asks the forge."
 # (ADR 0006, points 4 and 5)
 LEVELS = ("pr", "panel", "relayed", "undeclared")
-LEVEL_OF_CHANNEL = {"panel": "panel", "choice": "panel", "chat_relayed": "relayed", "file_relayed": "relayed"}
+LEVEL_OF_CHANNEL = {
+    "panel": "panel", "choice": "panel", "chat_relayed": "relayed", "file_relayed": "relayed", "chat_choice": "relayed",
+}
 PULL_REQUEST_CITATION = re.compile(r"https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/pull/[1-9][0-9]*@[0-9a-f]{40}")
 CITED_ID_NOT_HELD, REVISION_CHANGED, ASSESSMENT_SUPERSEDED = "cited_id_not_held", "revision_changed", "assessment_superseded"
 COMPARED_ASSESSMENT_SUPERSEDED, COMPARED_ASSESSMENT_NOT_HELD = "compared_assessment_superseded", "compared_assessment_not_held"
@@ -364,6 +368,8 @@ def _check_ids(question: str, option: str, question_id, option_id) -> None:
         raise _invalid("--question-id and --option-id are given together")
     if question_id is None:
         return
+    if _is_journey_question(question_id):
+        return
     if question_id == ranking_reviews.QUESTION_ID:
         ranking_reviews.check_choice(question, option, option_id)
         return
@@ -376,6 +382,24 @@ def _check_ids(question: str, option: str, question_id, option_id) -> None:
         raise _invalid(f"--question is the text of {question_id!r}: {PENDING_QUESTION['text']!r}")
     if option != texts[option_id]:
         raise _invalid(f"--option is the text of {option_id!r}: {texts[option_id]!r}")
+
+
+def _is_journey_question(question_id) -> bool:
+    return isinstance(question_id, str) and question_id.startswith("journey:")
+
+
+def _check_journey_reply(study, spec, wanted, journey_pause) -> None:
+    pause = journey_pause(study, spec) if journey_pause is not None else None
+    if pause is None or not pause["id"] or wanted["question_id"] != f"journey:{pause['id']}":
+        raise _invalid("--question-id must name the current journey step")
+    option_id = wanted["option_id"]
+    offered = next((entry for entry in pause["options"] if entry["id"] == option_id), None)
+    if pause["kind"] != "action" or option_id != "continue" or offered is None:
+        raise _invalid("--option-id must name a recordable option of the current journey pause")
+    if wanted["question"] != pause["question"]:
+        raise _invalid("--question must match the text of the current journey question")
+    if wanted["option"] != offered["label"]:
+        raise _invalid("--option must match the label of the current journey option")
 
 
 def decide(
@@ -393,10 +417,12 @@ def decide(
     words: list = (),
     channel: str | None = None,
     by: str | None = None,
+    journey_pause=None,
 ) -> tuple[dict, bool]:
     """Record (or replay) one decision under the Study's writer lock; return the record and whether it was recorded already.
 
     `words` lists `("text", TEXT)` for a `--words` and `("file", PATH)` for a `--words-file`, in the order given.
+    `journey_pause` reads the current pause for a supported Study and returns None for other Tracks.
     """
     study = Path(study)
     study_write.check_arguments(study_write.DECIDE, read_sequence, request_id)
@@ -410,6 +436,9 @@ def decide(
         if not value:
             raise InvalidInputError("DECISION_FIELD_EMPTY", f"the {field} of a decision must not be empty", stage=STAGE, details={"field": field})
     _check_ids(question, option, question_id, option_id)
+    journey_reply = _is_journey_question(question_id)
+    if channel == CHAT_CHOICE and not journey_reply:
+        raise _invalid("--channel chat_choice records a journey reply")
     word_inputs = list(words)
     if evaluator.inside() and (author != "proxy" or not source or word_inputs):
         raise evaluator.refusal(STAGE)
@@ -418,16 +447,23 @@ def decide(
         if spec is not None:
             evaluator.refuse_protected(spec, stage=STAGE)
     recorded_words = _words(word_inputs, author=author, option=option, option_id=option_id, channel=channel, by=by, source=source)
-    layout.read_spec(study)  # a folder that is no Study is refused before a lock file is created in it
+    spec = layout.read_spec(study)  # a folder that is no Study is refused before a lock file is created in it
     wanted = {
         "question": question, "option": option, "author": author, "source": source, "cited_ids": sorted(set(cited_ids)),
         "question_id": question_id, "option_id": option_id, "words": recorded_words,
     }
-    with study_write.locked(study, study_write.DECIDE, request_id, read_sequence=read_sequence, evaluator_stage=STAGE) as write:
-        return _decide_locked(study, write, wanted, request_id, read_sequence)
+    check_new_request = None
+    if journey_reply:
+        evaluator.refuse_protected(spec, stage=STAGE)
+        check_new_request = partial(_check_journey_reply, study, spec, wanted, journey_pause)
+    with study_write.locked(
+        study, study_write.DECIDE, request_id, read_sequence=read_sequence, evaluator_stage=STAGE,
+        check_new_request=check_new_request,
+    ) as write:
+        return _decide_locked(study, write, wanted, request_id, read_sequence, journey_pause)
 
 
-def _decide_locked(study: Path, write, wanted: dict, request_id: str, read_sequence: int) -> tuple[dict, bool]:
+def _decide_locked(study: Path, write, wanted: dict, request_id: str, read_sequence: int, journey_pause) -> tuple[dict, bool]:
     def check_recorded(recorded: dict) -> None:
         differs = [field for field in IDENTITY_FIELDS if recorded.get(field) != wanted[field]]
         if differs:
@@ -445,6 +481,8 @@ def _decide_locked(study: Path, write, wanted: dict, request_id: str, read_seque
             stage=STAGE,
             details={"ids": unknown},
         )
+    if _is_journey_question(wanted["question_id"]):
+        _check_journey_reply(study, spec, wanted, journey_pause)
     if wanted["question_id"] == ranking_reviews.QUESTION_ID:
         ranking_reviews.require_confirmation(study, spec, wanted)
     decision_id = str(uuid.uuid4())
