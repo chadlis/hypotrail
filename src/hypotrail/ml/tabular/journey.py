@@ -1,6 +1,7 @@
 """Named text bindings for the tabular Study journey."""
 
 from collections.abc import Mapping, Sequence
+import json
 from math import isfinite
 
 from ...core.cite import fmt_number
@@ -674,9 +675,73 @@ def handoff_decision_fields(decision_id: str, label: str, status: str) -> dict[s
     return {"decision_id": decision_id, "label": label, "status": " ".join(status.split("_"))}
 
 
+def handoff_decision_label(decision_id: str, labels: Mapping[str, str]) -> str:
+    """Choose the original handoff label for a Decision identifier."""
+    return labels.get(decision_id, decision_id).capitalize()
+
+
+def _handoff_availability_fields(status: str, names: Sequence[str]) -> dict[str, str]:
+    return {"status": " ".join(status.split("_")).capitalize(), "columns": ", ".join(names)}
+
+
+def _handoff_model_value_fields(value: str, model_words: Mapping[str, str]) -> dict[str, str]:
+    return {"model": value, "label": model_words.get(value, value)}
+
+
+def _handoff_verdict_fields(value: Mapping) -> dict[str, object]:
+    return {"verdict": " ".join(str(value.get("verdict", "")).split("_")), "text": value.get("text")}
+
+
+def _handoff_structured_value_fields(value: Mapping | list) -> dict[str, str]:
+    return {"value": json.dumps(value, sort_keys=True, ensure_ascii=False)}
+
+
+def _handoff_plain_value_fields(value: object) -> dict[str, object]:
+    return {"value": value}
+
+
+def handoff_value_lines(decision_id: str, value: object, copy: Mapping) -> list[str]:
+    """Fill the handoff value lines from one recorded Decision value."""
+    if value is None:
+        return []
+    if decision_id == "feature_availability" and isinstance(value, Mapping):
+        groups: dict[str, list[str]] = {}
+        for feature, status in sorted(value.items()):
+            groups.setdefault(str(status), []).append(str(feature))
+        return [copy["availability_value"].format_map(_handoff_availability_fields(status, names))
+                for status, names in sorted(groups.items())]
+    if decision_id == "model_choice" and isinstance(value, str):
+        return [copy["model_value"].format_map(_handoff_model_value_fields(value, copy["model_words"]))]
+    if decision_id == "conclusion" and isinstance(value, Mapping):
+        fields = _handoff_verdict_fields(value)
+        lines = [copy["conclusion_verdict"].format_map(fields)]
+        if isinstance(value.get("text"), str):
+            lines.append(copy["conclusion_text"].format_map(fields))
+        return lines
+    if isinstance(value, (Mapping, list)):
+        return [copy["structured_value"].format_map(_handoff_structured_value_fields(value))]
+    return [copy["plain_value"].format_map(_handoff_plain_value_fields(value))]
+
+
 def handoff_confirmation_fields(conf: Mapping[str, str], basis: str) -> dict[str, str | None]:
-    """Bind the recorded words verbatim, the basis label and the channel."""
-    return {"words": conf.get("user_words"), "basis": basis, "channel": conf["channel"]}
+    """Bind the recorded words and concern verbatim, with basis and channel."""
+    return {"words": conf.get("user_words"), "basis": basis, "channel": conf["channel"],
+            "concern": conf.get("agent_concern")}
+
+
+def _handoff_delegation_fields(conf: Mapping[str, str]) -> dict[str, str]:
+    return {"scope": " ".join(conf["delegation_scope"].split("_"))}
+
+
+def handoff_confirmation_details(conf: Mapping[str, str], basis: str, copy: Mapping[str, str]) -> list[str]:
+    """Fill the basis with optional delegation scope and a retained concern."""
+    if conf.get("delegation_scope"):
+        basis += copy["delegation_scope"].format_map(_handoff_delegation_fields(conf))
+    fields = handoff_confirmation_fields(conf, basis)
+    lines = [copy["decision_basis"].format_map(fields)]
+    if conf.get("agent_concern"):
+        lines.append(copy["agent_concern"].format_map(fields))
+    return lines
 
 
 def handoff_cited_fields(slot: str, text: str, record_id: str) -> dict[str, str]:

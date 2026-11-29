@@ -752,6 +752,25 @@
         "handoff": "What comes next: the handoff pack collects your decisions, the cited results and the limits for a reviewer."
       },
       "handoff": {
+        "decision_labels": {
+          "prediction_time": "prediction moment",
+          "feature_availability": "feature availability",
+          "split": "split",
+          "model_choice": "model choice",
+          "conclusion": "conclusion",
+          "success_criterion": "success criterion",
+          "preprocessing": "preprocessing",
+          "model_variant": "variant",
+          "final_test": "final test",
+          "error_metric": "error measure"
+        },
+        "model_words": {
+          "fit.linear": "the linear model",
+          "fit.baseline": "the mean baseline",
+          "fit.variant": "the variant",
+          "fit.variant:2": "the second variant",
+          "fit.variant:3": "the third variant"
+        },
         "basis_words": {
           "explicit": "the junior's own decision",
           "endorsed": "the junior's own decision (an explicit endorsement)",
@@ -769,10 +788,18 @@
         "cited_results_heading": "## Cited results",
         "limits_heading": "## Not yet defensible",
         "closing_heading": "## Not for production use",
+        "availability_value": "- {status}: {columns}",
+        "model_value": "- Value: {label} (`{model}`)",
+        "conclusion_verdict": "- Verdict: {verdict}",
+        "conclusion_text": "- Text: \"{text}\"",
+        "structured_value": "- Value: `{value}`",
+        "plain_value": "- Value: {value}",
         "decision_title": "### {label} (`{decision_id}`)",
         "decision_status": "- Status: {status}",
         "decision_words": "- The junior's words: \"{words}\"",
+        "delegation_scope": " (scope: {scope})",
         "decision_basis": "- Basis: {basis}",
+        "agent_concern": "- Point raised by the agent, kept by the junior: \"{concern}\"",
         "decision_channel": "- Channel: {channel}",
         "cited_result": "- `{slot}`: {text} (result {record_prefix})",
         "title": "# Handoff pack: {case_id}"
