@@ -146,6 +146,40 @@ def _guide_decision_words(decision: str, audience: Mapping[str, Mapping[str, str
             or " ".join(str(decision).split("_")))
 
 
+def _join_guide_words(words: Sequence[str]) -> str:
+    if len(words) < 2:
+        return "".join(words)
+    return ", ".join(words[:-1]) + " and " + words[-1]
+
+
+def activity_label_fields(
+    spec: Mapping[str, str], base: str, column: str, ordinals: Mapping[str, str],
+) -> dict[str, str | None]:
+    """Bind an activity label and the suffix named by its slot."""
+    return {
+        "label": spec.get("label", base),
+        "ordinal": ordinals.get(column) if base == "fit.variant" else None,
+        "column": column,
+    }
+
+
+def opening_configuration_fields(before: str, now: str) -> dict[str, str]:
+    """Bind the confirmed and currently chosen Configuration names."""
+    return {"confirmed_configuration": before, "current_configuration": now}
+
+
+def opening_result_fields(words: str, why: Sequence[str], sealed: str) -> dict[str, str]:
+    """Bind labels of outdated results, their reasons, and the sealed-state wording."""
+    return {"results": words, "reasons": "; ".join(why), "sealed_notice": sealed}
+
+
+def opening_reconfirmation_fields(
+    again: Sequence[str], audience: Mapping[str, Mapping[str, str]],
+) -> dict[str, str]:
+    """Bind the ordered labels of Decisions that need reconfirmation."""
+    return {"decisions": _join_guide_words([_guide_decision_words(decision, audience) for decision in again])}
+
+
 def automatic_decision_fields(decision: str, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
     """Bind the Decision label shown when an automatic value is recorded."""
     return {"decision": _guide_decision_words(decision, audience)}
@@ -178,6 +212,11 @@ def guide_run_fields(activity: str | None, audience: Mapping[str, Mapping[str, s
 def guide_sealed_count_fields(holdout: int) -> dict[str, str]:
     """Bind the formatted size of the sealed Partition without reading its rows."""
     return {"sealed_rows": f"{holdout:,}"}
+
+
+def data_drawer_partition_fields(final: Mapping[str, int]) -> dict[str, int | None]:
+    """Bind the declared Partition count shown in the data drawer."""
+    return {"sealed_rows": final.get("rows")}
 
 
 def guide_prediction_time_fields(fact: Mapping[str, str]) -> dict[str, str]:
@@ -366,7 +405,7 @@ def _draft_summary(reasons: Sequence[Mapping[str, str]], summary_copy: Mapping[s
     for rule, template in summary_copy.items():
         columns = list(dict.fromkeys(by_rule.get(rule, [])))
         if columns:
-            names = columns[0] if len(columns) == 1 else ", ".join(columns[:-1]) + " and " + columns[-1]
+            names = _join_guide_words(columns)
             parts.append(template.format_map(draft_summary_column_fields(names)))
     return "; ".join(parts)
 

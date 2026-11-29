@@ -1064,6 +1064,78 @@ def read_adoption_copy(source: Source) -> dict[str, str]:
             for key, value in _dictionary_items(messages)}
 
 
+def read_opening_copy(source: Source) -> dict[str, str]:
+    """Read the legacy regression wording for the final-test guard."""
+    text = source.content.decode("utf-8")
+    tree = ast.parse(text, source.path)
+    bindings = _JOURNEY_MODULE.read_bytes()
+    literals = {
+        100: "engine_changed",
+        103: "outdated_inputs",
+        164: "no_final_test",
+        189: "outdated_confirmation",
+        203: "reconfirm_final_test",
+        205: "open_after_refresh",
+    }
+    results = _mapped_binding_fields(bindings, "opening_result_fields", {'NOT_READ["en"]': "sealed"})
+    templates = {
+        108: ("outdated_results", results),
+        194: ("changed_configuration", read_binding_fields(bindings, "opening_configuration_fields")),
+        197: ("refresh_results", results),
+        201: ("reconfirm_decisions", _mapped_binding_fields(bindings, "opening_reconfirmation_fields", {
+            "audience.join([audience.decision_words(d) for d in again])":
+                "_join_guide_words([_guide_decision_words(decision, audience) for decision in again])",
+        })),
+    }
+    copy = {"sealed": ast.literal_eval(_english_branch(_assignments(source)["NOT_READ"]))}
+    for line, key in literals.items():
+        value, = [node for node in ast.walk(tree) if isinstance(node, ast.Constant) and node.lineno == line]
+        copy[key] = ast.literal_eval(value)
+    for line, (key, fields) in templates.items():
+        value, = [node for node in ast.walk(tree) if isinstance(node, ast.JoinedStr) and node.lineno == line]
+        copy[key] = named_template(_english(value, text), fields)
+    return copy
+
+
+def read_activity_label_copy(source: Source) -> dict:
+    """Read the legacy English activity label suffixes that supplement the YAML."""
+    text = source.content.decode("utf-8")
+    tree = ast.parse(text, source.path)
+    activity, = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "activity"]
+    label, = [node for node in ast.walk(activity) if isinstance(node, ast.IfExp) and node.lineno == 402]
+    if not _is_expression(label.test, "ordinal"):
+        raise ValueError("Unmapped activity label branch.")
+    fields = _mapped_binding_fields(_JOURNEY_MODULE.read_bytes(), "activity_label_fields", {
+        "ordinal": 'ordinals.get(column) if base == "fit.variant" else None',
+    })
+    return {
+        "ordinals": ast.literal_eval(_assignments(source)["VARIANT_ORDINALS"]),
+        "variant": named_template(_english(label.body, text), fields),
+        "column": named_template(_english(label.orelse, text), fields),
+    }
+
+
+def read_data_drawer_copy(data: Source, assurance: Source, junior: Source) -> dict[str, str]:
+    """Read the retained data drawer note, group fallback and sealed Partition line."""
+    tree = ast.parse(assurance.content, assurance.path)
+    notice, = [node.body[0].value for node in tree.body
+               if isinstance(node, ast.FunctionDef) and node.name == "protection_notice"]
+    constants = _assignments(data)
+    note = constants["NOTE"]
+    if (not isinstance(note, ast.BinOp) or not isinstance(note.op, ast.Add)
+            or not _is_expression(note.right, "assurance.protection_notice()")
+            or not isinstance(notice, ast.IfExp) or not _is_expression(notice.test, "language == 'fr'")):
+        raise ValueError("Unmapped data drawer protocol note.")
+    partition, = [entry["english"] for entry in read_english_python(junior) if entry["line"] == 507]
+    return {
+        "ungrouped": ast.literal_eval(constants["UNGROUPED"]),
+        "sealed_partition": named_template(partition, read_binding_fields(
+            _JOURNEY_MODULE.read_bytes(), "data_drawer_partition_fields",
+        )),
+        "note": ast.literal_eval(note.left) + ast.literal_eval(notice.orelse),
+    }
+
+
 _AUDIENCE_LABELS = {
     "decision_words": ("policy",),
     "step_words": (),
@@ -1667,6 +1739,11 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "guide": read_guide_copy(sources[f"{_ENGINE}/junior.py"]),
                 "trials": read_trial_copy(sources[f"{_ENGINE}/trials.py"]),
                 "adoption": read_adoption_copy(sources[f"{_ENGINE}/preconditions.py"]),
+                "opening": read_opening_copy(sources[f"{_ENGINE}/opening.py"]),
+                "activity_labels": read_activity_label_copy(sources[f"{_ENGINE}/texts.py"]),
+                "data_drawer": read_data_drawer_copy(
+                    sources[f"{_ENGINE}/cmd_data.py"], sources[f"{_ENGINE}/assurance.py"], sources[f"{_ENGINE}/junior.py"],
+                ),
                 "preparation": read_preparation_copy(sources[f"{_ENGINE}/drafts.py"]),
                 "companion": read_companion_copy(sources[f"{_ENGINE}/companion_env.py"]),
                 "progress": read_progress_copy(sources[f"{_ENGINE}/progress.py"]),

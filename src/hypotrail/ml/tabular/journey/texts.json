@@ -953,6 +953,32 @@
         "open": "You confirmed the final test, but it is not opened yet, and adopting rests on its evaluation. It opens first, then you conclude; you can also keep the baseline or conclude inconclusive now.",
         "evidence": "Adopting rests on the final test's evaluation of the chosen configuration, which is missing or no longer current, and the final test is opened only once. What remains: keep the baseline or conclude inconclusive, saying why."
       },
+      "opening": {
+        "sealed": "No final-test row was read: the final test is still sealed.",
+        "engine_changed": "the engine's code that computed them changed since",
+        "outdated_inputs": "they were computed from results that are no longer current",
+        "no_final_test": "This study has no final test to open.",
+        "outdated_confirmation": "The final test cannot be opened now: what its confirmation rested on is no longer current.",
+        "reconfirm_final_test": "Then confirm the final test again, in your own words, on the configuration the study then chooses.",
+        "open_after_refresh": "Then open the final test.",
+        "outdated_results": "The final test is opened on current results only, and these are not current: {results}. Why: {reasons}. Run them again first, then open the final test. {sealed_notice}",
+        "changed_configuration": "You confirmed it for {confirmed_configuration}, and the study now chooses {current_configuration}.",
+        "refresh_results": "First run again: {results}.",
+        "reconfirm_decisions": "Then confirm again: {decisions}."
+      },
+      "activity_labels": {
+        "ordinals": {
+          "2": "second",
+          "3": "third"
+        },
+        "variant": "{label}, the {ordinal} one",
+        "column": "{label}: {column}"
+      },
+      "data_drawer": {
+        "ungrouped": "Other columns",
+        "sealed_partition": "{sealed_rows} rows are set aside as the final test. This view does not read them; the local source file remains accessible.",
+        "note": "These are development rows only; the final test stays sealed. The card shows what the columns mean and a few rows, never how often the outcome occurs: that is explored after the split, on the rows it leaves for exploration. The test is reserved by the protocol; the local source file remains accessible. Confirmations are agent-reported, not independently authenticated. Cross-study history is not enforced."
+      },
       "preparation": {
         "no_change": "no change",
         "drafted_prefix": "drafted: ",

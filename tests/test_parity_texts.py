@@ -1168,6 +1168,72 @@ def test_automatic_decision_explains_where_the_recorded_value_came_from():
     )
 
 
+def test_data_drawer_keeps_its_sealed_partition_and_protocol_wording():
+    from hypotrail.ml.tabular.journey import data_drawer_partition_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    drawer = catalog["data"]["python"]["data_drawer"]
+    assert drawer["ungrouped"] == "Other columns"
+    assert drawer["sealed_partition"].format_map(data_drawer_partition_fields({"rows": 1200})) == (
+        "1200 rows are set aside as the final test. This view does not read them; the local source file remains accessible."
+    )
+    assert drawer["note"] == (
+        "These are development rows only; the final test stays sealed. The card shows what the columns mean and a "
+        "few rows, never how often the outcome occurs: that is explored after the split, on the rows it leaves for "
+        "exploration. The test is reserved by the protocol; the local source file remains accessible. Confirmations "
+        "are agent-reported, not independently authenticated. Cross-study history is not enforced."
+    )
+
+
+def test_final_test_guard_copy_preserves_the_recovery_steps():
+    from hypotrail.ml.tabular.journey import (
+        opening_configuration_fields,
+        opening_reconfirmation_fields,
+        opening_result_fields,
+    )
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]
+    guard = copy["opening"]
+    fields = opening_result_fields(
+        "the reference model and the linear model", [guard["outdated_inputs"]], guard["sealed"],
+    )
+    assert guard["outdated_results"].format_map(fields) == (
+        "The final test is opened on current results only, and these are not current: "
+        "the reference model and the linear model. Why: they were computed from results that are no longer current. "
+        "Run them again first, then open the final test. No final-test row was read: the final test is still sealed."
+    )
+    assert guard["refresh_results"].format_map(fields) == (
+        "First " "run again: the reference model and the linear model."
+    )
+    assert guard["changed_configuration"].format_map(opening_configuration_fields(
+        "the mean baseline", "the linear model",
+    )) == "You confirmed it for the mean baseline, and the study now chooses the linear model."
+    assert guard["reconfirm_decisions"].format_map(opening_reconfirmation_fields(
+        ["model_choice", "conclusion"], copy["audience"],
+    )) == "Then confirm again: the model choice and the conclusion."
+    assert guard["reconfirm_final_test"] == (
+        "Then confirm the final test again, in your own words, on the configuration the study then chooses."
+    )
+
+
+def test_activity_labels_preserve_legacy_variant_and_column_suffixes():
+    from hypotrail.ml.tabular.journey import activity_label_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    labels = catalog["data"]["python"]["activity_labels"]
+    ordinals = labels["ordinals"]
+    assert labels["variant"].format_map(activity_label_fields(
+        {"label": "Fit the variant"}, "fit.variant", "3", ordinals,
+    )) == "Fit the variant, the third one"
+    assert labels["column"].format_map(activity_label_fields(
+        {"label": "Distribution"}, "eda.distribution", "weight", ordinals,
+    )) == "Distribution: weight"
+    assert labels["column"].format_map(activity_label_fields(
+        {}, "eda.distribution", "weight", ordinals,
+    )) == "eda.distribution: weight"
+
+
 def test_model_picker_preserves_the_variant_label_with_its_own_change():
     from hypotrail.ml.tabular.journey import guide_model_variant_fields
 
