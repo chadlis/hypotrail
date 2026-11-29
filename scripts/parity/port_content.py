@@ -299,9 +299,9 @@ _DECISIONS_COPY = {
     "effectsTitle", "effectsTitleOpening", "effectsLoading", "effectsUpdating", "effectsNothing",
     "effectsFirst", "kept", "keptFits", "toConfirmAgain", "regenerated", "becomesStale", "refitted",
     "nothing", "artefactNames", "and", "supersedesOpen", "blockedTitle", "effectsMissing",
-    "historyTitle", "historyCaption", "columns", "basisChannel", "basisChip", "basisHelp",
-    "noReason", "concern", "correction", "atRevision", "superseded", "noHistory",
-    "notAuthenticated", "unconfirmedTitle", "historyError", "retry",
+    "historyTitle", "historyCaption", "columns", "basis", "basisChannel", "basisChip", "basisHelp",
+    "channelWords", "decisionNames", "noReason", "concern", "correction", "atRevision", "superseded",
+    "supersededAt", "noHistory", "notAuthenticated", "unconfirmedTitle", "proposalStatus", "historyError", "retry",
 }
 _OVERVIEW_COPY = {
     "noDigest", "sinceStart", "thisSession", "sinceTime", "optionBoundary", "optionStart",
@@ -371,6 +371,7 @@ _PANEL_EXCLUSIONS = {
     },
     "decisions": {
         "slotWords": {"policy.evaluation"},
+        "decisionNames": {"policy"},
         "artefactNames": {"notebook", "editable", "workbench"},
     },
     "overview": {
@@ -437,9 +438,14 @@ _COMPOUND_PANEL_TEMPLATES = {
     ("learn", "aboutLine"): (
         ("kind", "id", "label"), "label", ("with_label", "without_label"),
     ),
+    ("decisions", "supersededAt"): (
+        ("rev",), ("||", ("===", "rev", "null"), ("===", "rev", "undefined")),
+        ("without_revision", "with_revision"),
+    ),
 }
 _OPERATORS = {
     "AmpersandAmpersandToken": "&&", "ExclamationEqualsEqualsToken": "!==", "EqualsEqualsEqualsToken": "===",
+    "BarBarToken": "||",
 }
 
 
@@ -457,6 +463,8 @@ def _condition(node, label):
         return "string", node["value"]
     if node["kind"] == "number":
         return "number", node["value"]
+    if node.get("type") == "NullKeyword":
+        return "null"
     if node.get("type") == "BinaryExpression":
         left, operator, right = node["children"]
         name = _OPERATORS.get(operator.get("type"))
@@ -468,7 +476,7 @@ def _condition(node, label):
 def read_compound_panel_template(path, node):
     """Compile the two text variants from one verified conditional AST."""
     parameters, condition, variants = _COMPOUND_PANEL_TEMPLATES[path]
-    label = {"stepcard": "Step Card", "eda": "EDA"}.get(path[0], "panel")
+    label = {"stepcard": "Step Card", "eda": "EDA", "decisions": "Decision history"}.get(path[0], "panel")
     if node["kind"] != "function" or tuple(node["parameters"]) != parameters:
         raise ValueError(f"Unmapped compound {label} template signature.")
 
@@ -709,6 +717,62 @@ def _panel_template_segment(node, parameters, *, regression_metric=False):
     return _panel_template_text(node, parameters, regression_metric=regression_metric)
 
 
+def _decision_history_choice(node: dict, condition: tuple) -> tuple[dict, dict]:
+    node = _ungroup(node)
+    if node["kind"] != "conditional" or _condition(node["condition"], "Decision history") != condition:
+        raise ValueError("Unmapped Decision history condition.")
+    return node["yes"], node["no"]
+
+
+def _decision_history_labels(node: dict, parameter: str, choices: tuple[str, ...]) -> tuple[dict, dict]:
+    labels = {}
+    for choice in choices:
+        option, node = _decision_history_choice(node, ("===", parameter, ("string", choice)))
+        labels[choice] = _panel_template_text(option, [])
+    return labels, node
+
+
+def read_decision_history_copy(key: str, node: dict) -> dict:
+    """Keep the original history labels and separate the display branches."""
+    parameters = {"basis": ["basis", "scope"], "channelWords": ["channel"],
+                  "proposalStatus": ["status", "reason"]}[key]
+    if node["kind"] != "function" or node["parameters"] != parameters:
+        raise ValueError("Unmapped Decision history label parameters.")
+    body = _ungroup(node["body"])
+    if key == "basis":
+        delegated, personal = _decision_history_choice(body, ("===", "basis", ("string", "delegated_default")))
+        scopes, default = _decision_history_labels(delegated, "scope", ("standing", "this_decision"))
+        labels, other = _decision_history_labels(personal, "basis", ("explicit",))
+        if other["kind"] != "reference" or other["name"] != "basis":
+            raise ValueError("Unmapped Decision history basis fallback.")
+        return {"parameters": parameters, "variants": {
+            **scopes, "delegated": _panel_template_text(default, []), **labels, "other": "{basis}",
+        }}
+    if key == "channelWords":
+        labels, other = _decision_history_labels(body, "channel", ("webview", "chat", "choice"))
+        if other["kind"] != "reference" or other["name"] != "channel":
+            raise ValueError("Unmapped Decision history channel fallback.")
+        return {"parameters": parameters, "variants": labels, "fallback": "{channel}"}
+
+    error = "Unmapped Decision history proposal status wording."
+    if body["kind"] != "template" or len(body["parts"]) != 5 or body["parts"][3]["kind"] != "slot":
+        raise ValueError(error)
+    prefix, status, separator, reason, suffix = body["parts"]
+    known, missing = _decision_history_choice(reason["syntax"], ("&&", "reason", ("!==", "reason", "status")))
+    if known.get("type") != "BinaryExpression":
+        raise ValueError(error)
+    lead, operator, words = known["children"]
+    if (operator.get("type") != "PlusToken" or words.get("source") != "String(reason).replace(/_/g, ' ')"
+            or missing["kind"] != "string" or missing["value"]):
+        raise ValueError(error)
+    base = "".join(_panel_template_text(part, parameters) for part in (prefix, status, separator))
+    end = _panel_template_text(suffix, parameters)
+    return {"parameters": ["status", "reason_words"], "variants": {
+        "with_reason": base + _panel_template_text(lead, []) + "{reason_words}" + end,
+        "status_only": base + end,
+    }}
+
+
 def read_lesson_interval_conclusion(node: dict) -> dict:
     """Preserve the cited value segment and the exact side-specific suffix."""
     parameters = ["label", "v", "side"]
@@ -795,6 +859,13 @@ def read_panel_copy(source: Source) -> dict:
 
     def convert(node: dict, path: tuple[str, ...], excluded=frozenset()):
         qualified = (name, *path)
+        if name == "decisions" and len(path) == 1:
+            if path[0] in {"basis", "channelWords", "proposalStatus"}:
+                return read_decision_history_copy(path[0], node)
+            if path[0] == "decisionNames":
+                if node["kind"] != "function" or node["parameters"] != ["task"] or _ungroup(node["body"])["kind"] != "object":
+                    raise ValueError("Unmapped Decision history names.")
+                node = _ungroup(node["body"])
         if qualified == ("lesson", "concl", "zero"):
             return read_lesson_interval_conclusion(node)
         if qualified in _COMPOUND_PANEL_TEMPLATES:

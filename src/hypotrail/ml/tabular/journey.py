@@ -571,3 +571,25 @@ def panel_refused_title_variant(reason: str | None) -> str:
 def panel_about_line_variant(label: str | None) -> str:
     """Include the optional label in the description of an ask target."""
     return "with_label" if label else "without_label"
+
+
+def panel_decision_basis_variant(basis: str, scope: str | None) -> str:
+    """Select the history label for a recorded basis and delegation scope."""
+    if basis == "delegated_default":
+        return scope if scope in ("standing", "this_decision") else "delegated"
+    return "explicit" if basis == "explicit" else "other"
+
+
+def panel_superseded_variant(rev: int | None) -> str:
+    """Select the source hover form when a superseding record is available."""
+    return "without_revision" if rev is None else "with_revision"
+
+
+def panel_proposal_status_variant(status: str, reason: str | None) -> str:
+    """Include a closure reason only when it adds words to the status."""
+    return "with_reason" if reason and reason != status else "status_only"
+
+
+def panel_proposal_status_fields(status: str, reason: str | None) -> dict[str, str]:
+    """Bind a proposal's recorded status and readable closure reason."""
+    return {"status": status, "reason_words": (reason or "").replace("_", " ")}
