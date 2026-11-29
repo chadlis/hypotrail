@@ -108,6 +108,10 @@ def _adopt_drafted_preparation(tmp_path, monkeypatch, **export_options):
     explain = "\n\n".join(part["text"] for part in chat[2]["explain"] if part["k"] == "eng")
     assert "".join(segment["text"] for segment in pause["digest"]) == chat[0]["parts"][1]["text"]
     assert "".join(segment["text"] for segment in pause["proposal"] or ()) == proposal
+    comparison, = (part["text"] for part in chat[0]["parts"] if part.get("text", "").startswith("Comparison option"))
+    assert "".join(segment["text"] for segment in pause["comparison_option"]) == comparison
+    assert all(comparison not in segment["text"] for segment in pause["digest"])
+    assert "comparison_option" not in explicit["pause"]
     assert "".join(segment["text"] for segment in pause["explain"]) == explain
     assert explicit["pause"]["digest"] == [] and explicit["pause"]["proposal"] is None and explicit["pause"]["explain"] == []
     revision = decisions.records(study)[0]["revision"]

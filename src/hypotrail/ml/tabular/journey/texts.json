@@ -1200,6 +1200,7 @@
           "hgb": "tree boosting (the same family as XGBoost and LightGBM)"
         },
         "family_summary": "Boosting here is tree boosting, the same family as XGBoost and LightGBM. A random forest is not offered: a random forest usually does less well than a tuned boosting on tabular data, and a variant of the same kind would spend a trial for little new information.",
+        "comparison_option": "Comparison option · {label}: {why}",
         "signed_log_proposal": "You apply a signed log to {feature} because its distribution is very skewed; you change nothing else: no missing-value indicator, no rare-category grouping, no cap."
       },
       "companion": {

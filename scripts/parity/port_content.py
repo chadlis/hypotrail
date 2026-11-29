@@ -3130,6 +3130,14 @@ def _approved_feature_observation_unit() -> str:
     return unit
 
 
+def _approved_preparation_comparison(preparation: dict) -> str:
+    chat = _approved_capture("08-preprocessing.chat.json", "32b6e2ff266816c18f582428da65e7a6b37955f762844bb44be743a5391964d7")
+    label = preparation["without_transformation"]
+    why = preparation["comparison_reason"]
+    option, = (part["text"] for part in chat[0]["parts"] if part.get("text", "").endswith(f"{label}: {why}"))
+    return option.removesuffix(f"{label}: {why}") + "{label}: {why}"
+
+
 def _approved_structural_work() -> dict[str, str]:
     chat = _approved_capture("07-structural_eda.chat.json", "df80880ae2346b6e08305771232c2bae1289f783643abf93d1d6c520a89d84e0")
     turn, = chat
@@ -3167,6 +3175,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
     )["summary"]["next_action"]
     metric_file = "05-error_metric-pause.json"
     metric_digest = "a1808a8f7f1acb0c0b2f133a2a247649f686ed533e398fe3ed8369cfb7434b20"
+    preparation = read_preparation_copy(sources[f"{_ENGINE}/drafts.py"])
     catalogs = {kind: static_catalog(sources[f"{_CONTENT}/{kind}.yaml"]) for kind in _STATIC_FILES}
     catalogs["lesson"] = lesson_catalog(sources[f"{_CONTENT}/lesson.yaml"], sources[f"{_CONTENT}/report.yaml"])
     catalogs["lesson"]["data"]["engine"] = read_report_engine_copy(
@@ -3215,7 +3224,8 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 ),
                 "data_card_text": read_data_card_text(sources[f"{_ENGINE}/cmd_data.py"], sources[f"{_ENGINE}/junior.py"]),
                 "preparation": {
-                    **read_preparation_copy(sources[f"{_ENGINE}/drafts.py"]),
+                    **preparation,
+                    "comparison_option": _approved_preparation_comparison(preparation),
                     "signed_log_proposal": _proposal_slot(
                         "08-preprocessing-pause.json", "56f628ef9b22c3b38bb435ce01dc926fb22b22b6101be66c8578bd57da0c88de",
                         "horsepower", "feature",

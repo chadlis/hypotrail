@@ -663,6 +663,10 @@ def _preparation_pause(
     cited_ids = [quality[0], *(identifier for identifier, _ in distributions.values())]
     templates: guide.PauseTemplates = {"value": {"id": decision_id, "words": proposal}}
     if include_digest and decision_id == "draft":
+        alternative, = draft["alternatives"]
+        templates["comparison_option"] = copy["preparation"]["comparison_option"].format(
+            label=alternative["label"], why=alternative["why"],
+        )
         summary = copy["guide"]["decision_summary"]
         templates["digest"] = [
             summary["preprocessing"].format(training_population=summary["training_folds"]),

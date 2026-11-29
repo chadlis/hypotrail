@@ -61,6 +61,7 @@ class PauseTemplates(TypedDict, total=False):
     recommended: dict[str, str]
     value: dict[str, str]
     proposal: str
+    comparison_option: str
     explain: list[str]
     change_note: str
     then: ThenTemplate
@@ -337,12 +338,14 @@ def enrich(
     recommended = templates.get("recommended")
     value = templates.get("value")
     then = templates.get("then")
+    comparison_option = templates.get("comparison_option")
     return {
         **frame,
         "digest": _fit_digest([segments(part) for part in templates.get("digest", [])]),
         "recommended": {"value_id": recommended["value_id"], "why": segments(recommended["why"])} if recommended else None,
         "value": {"id": value["id"], "words": segments(value["words"])} if value else None,
         "proposal": optional_segments(templates.get("proposal")),
+        **({"comparison_option": segments(comparison_option)} if comparison_option is not None else {}),
         "explain": _join_parts([segments(part) for part in templates.get("explain", [])], "\n\n"),
         "change_note": optional_segments(templates.get("change_note")),
         "then": {
