@@ -3384,7 +3384,89 @@
           "validation": "validation rows",
           "train": "training rows",
           "all": "all rows"
-        }
+        },
+        "finalTitle": "Final test",
+        "finalLead": {
+          "sealed": "Every figure here comes from the development rows. They were used to choose the model and the rule, so the figures are optimistic. The final test gives the one independent figure; it opens once, by your decision in the chat, after the model and the rule are confirmed.",
+          "opened": "The final test was opened once. Its figure is the study's independent evidence; the development figures below stay optimistic.",
+          "changed": "The final test was opened once, then the study changed. Its figure describes the configuration measured then, not the study as it is now.",
+          "interrupted": "The opening started but no result was recorded. The final test is used up: it is not opened a second time.",
+          "absent": "This study has no final test: it was created before rows were set aside at the start. No figure here is independent evidence."
+        },
+        "sealedRows": {
+          "template": "{n} rows nobody has read",
+          "parameters": [
+            "n"
+          ]
+        },
+        "developmentRows": {
+          "template": "{n} development rows · explored, fitted, compared",
+          "parameters": [
+            "n"
+          ]
+        },
+        "finalRows": {
+          "template": "{n} final-test rows",
+          "parameters": [
+            "n"
+          ]
+        },
+        "openInChat": "Opening it is a chat act: tell the assistant. This panel has no button for it.",
+        "before": "Before it can be opened:",
+        "beforeItem": {
+          "choice": "the model choice confirmed",
+          "model_variant": "the variant compared",
+          "success_criterion": "the success criterion confirmed"
+        },
+        "done": "done",
+        "notYet": "not yet",
+        "openedAt": {
+          "parameters": [
+            "rev",
+            "time"
+          ],
+          "variants": {
+            "with_time": "Opened at revision {rev}, {time}, in your words:",
+            "without_time": "Opened at revision {rev}, in your words:"
+          }
+        },
+        "evaluated": {
+          "template": "It measured {what}, on {n} final-test rows, refitted on {refit} development rows.",
+          "parameters": [
+            "what",
+            "n",
+            "refit"
+          ]
+        },
+        "changedAfter": "Changed after the opening",
+        "trials": {
+          "template": "Configurations evaluated: {n}",
+          "parameters": [
+            "n"
+          ]
+        },
+        "trialsWhy": "Each model or variant tried on the same rows is one more chance to find a good figure by luck. The count is a disclosure: the more configurations, the more optimistic the best development figure.",
+        "finalEvidenceTitle": "Final evidence · measured once",
+        "finalNotYet": "Nothing is measured on the final test yet.",
+        "finalAbsent": "No final test in this study.",
+        "finalStale": "The final evaluation is not current: its figures are not cited.",
+        "finalModels": {
+          "template": "{metric} on the {n} final-test rows",
+          "parameters": [
+            "metric",
+            "n"
+          ]
+        },
+        "finalCriterion": "Success criterion judged on the final test: ",
+        "criterionStatus": {
+          "met": "met",
+          "uncertain": "uncertain",
+          "not_met": "not met",
+          "not_assessed": "not assessed"
+        },
+        "interval": " (interval ",
+        "to": " to ",
+        "close": ")"
       },
       "decisions": {
         "trialsTitle": "Before you answer: the trial budget and the family shortlist",
@@ -4211,6 +4293,16 @@
             "changed": "Final test opened, then the study changed",
             "interrupted": "The opening of the final test stopped",
             "absent": "No final test"
+          },
+          "sealed": {
+            "parameters": [
+              "rows",
+              "method"
+            ],
+            "variants": {
+              "quantile_stratified": "{rows} rows were set aside when the study was created, the same share of each range of the target. Nobody has read them: no chart, fit or evaluation uses them.",
+              "without_method": "{rows} rows were set aside when the study was created. Nobody has read them: no chart, fit or evaluation uses them."
+            }
           },
           "opened": {
             "template": "Opened once, at revision {rev}, in your words:",
