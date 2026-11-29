@@ -25,7 +25,7 @@ def bounded(path):
 
 
 @contextmanager
-def verified_study(source, workload, assignment, export, export_pin):
+def verified_study(source, workload, assignment, export, export_pin, *, nested_cli=False):
     """Initialize an offline Study after verifying the development-only inputs."""
     declaration = json.loads(bounded(workload))
     membership = declaration["memberships"]
@@ -48,19 +48,22 @@ def verified_study(source, workload, assignment, export, export_pin):
         export = scratch / "development.csv"
         export.write_bytes(export_bytes)
         study = scratch / "study"
+        environment = {
+            "HOME": directory, "LANG": "C.UTF-8",
+            "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1",
+            "HYPOTRAIL_TABULAR_DEV_FILE": str(export),
+            "HYPOTRAIL_TABULAR_DEV_SHA256": export_pin,
+        }
+        if nested_cli:
+            # The isolated bootstrap imports directly. Advance's children use python -m.
+            environment.update(PYTHONPATH=str(source), PYTHONSAFEPATH="1", PYTHONNOUSERSITE="1")
 
         def invoke(program, *args):
             with tempfile.TemporaryFile(dir=scratch) as output:
                 subprocess.run(
                     [sys.executable, "-I", "-B", "-c", program, source, str(LIMIT + 1), *args],
                     cwd=scratch, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.DEVNULL,
-                    env={
-                        "HOME": directory, "LANG": "C.UTF-8",
-                        "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1",
-                        "HYPOTRAIL_TABULAR_DEV_FILE": str(export),
-                        "HYPOTRAIL_TABULAR_DEV_SHA256": export_pin,
-                    },
-                    timeout=30, check=True,
+                    env=environment, timeout=30, check=True,
                 )
                 output.seek(0)
                 raw = output.read(LIMIT + 1)
