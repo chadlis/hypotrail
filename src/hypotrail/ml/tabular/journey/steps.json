@@ -1,0 +1,106 @@
+{
+  "schema_version": "journey-content/1",
+  "language": "en",
+  "kind": "steps",
+  "data": {
+    "steps": {
+      "discover_data": {
+        "concept": "development_rows",
+        "context": "The case describes one row as: {{fact:observation_unit|not stated by the case}}. The data card shows the columns grouped with their meaning and availability, and a few development rows.",
+        "method": "Nothing is computed and nothing is decided. The rows shown are development rows, already read for their structure when the study was created; the final test stays sealed.",
+        "interpretation": "Reading the columns before any decision is how you know what each variable describes and when its value becomes known.",
+        "consequence": "The availability decision that follows relies on this reading."
+      },
+      "success_criterion": {
+        "concept": "success_criterion",
+        "context": "The criterion is fixed at the split pause, before any model is fitted, so the result cannot shape it.",
+        "method": "You state the smallest relative reduction of the out-of-fold mean absolute error of the mean baseline that would make the model worth using.",
+        "interpretation": "The conclusion is read against it. A reduction below it, or whose paired interval includes zero, does not support adopting the model.",
+        "consequence": "Changing it later asks for the conclusion again."
+      },
+      "preprocessing": {
+        "concept": "data_contingent_decision",
+        "context": "The exploration of the development rows can motivate how the model prepares the variables; the analyses that motivated it are recorded with it.",
+        "method": "Missing-value indicators, the minimum rows of a category, caps at quantiles, and log transforms are learnt, fold by fold, on the rows each model is fitted on, and applied unchanged to the fold it predicts. The default changes nothing.",
+        "interpretation": "A preparation chosen after looking at the target is stamped data-contingent; the out-of-fold errors may then be slightly optimistic.",
+        "consequence": "Changing it refits the linear model and asks for the model choice and the conclusion again; the exploration is unchanged."
+      },
+      "prediction_time": {
+        "concept": "prediction_time",
+        "context": "In this case the decision is: {{fact:decision|not stated by the case}}. The moment of prediction decides which variables are allowed.",
+        "method": "You state the moment; the agent restates it and records your answer. No data are read.",
+        "interpretation": "Every later step is judged against this moment.",
+        "consequence": "Changing it later makes the availability decision, the model choice, and the conclusion need confirmation again."
+      },
+      "feature_availability": {
+        "concept": "feature_availability",
+        "context": "The case describes one row as: {{fact:observation_unit|not stated by the case}}. For each variable you decide whether it is known at the prediction moment.",
+        "method": "Each candidate variable gets one status. Uncertain variables are either excluded or included and listed as a limit. A time column is not a candidate variable; it orders the rows.",
+        "interpretation": "Variables marked not available, or uncertain and excluded, never enter a model.",
+        "consequence": "A change that alters the set of usable variables refits the linear model and asks for the model choice again."
+      },
+      "split": {
+        "concept": "cross_validation",
+        "context": "The folds are fixed before any exploration of the target. Each development row is predicted once, by a model fitted on the other folds; quantile folds keep the target's spread similar in each fold, and temporal folds follow the time order.",
+        "method": "Folds on target quantiles with a recorded seed, or contiguous blocks in time order when the case declares a time column or an order. The rows read are recorded as exposure.",
+        "interpretation": "{{slot:split:folds|int}} folds over {{slot:split:n_rows|int}} development rows; each row is predicted once, out of fold.",
+        "consequence": "Changing the split refits both models and recomputes the exploration; rows already explored stay exposed."
+      },
+      "structural_eda": {
+        "concept": "target_look",
+        "context": "The quality check reads the development rows without the target, so the preparation decided from it comes before any look at the target.",
+        "method": "Missing cells by column, repeated rows, the categories of each categorical column with their rare ones, and the range of each numeric column against the range the case declares. The rows read are recorded as a structural inspection.",
+        "interpretation": "The drafted preparation cites what this check found; it is not data-contingent while no look at the target came before it.",
+        "consequence": "A preparation proposed after a look at the target is still stamped data-contingent."
+      },
+      "train_eda": {
+        "concept": "target_distribution",
+        "context": "The target is: {{fact:target|not stated by the case}}. Exploration reads the development rows; the final test stays sealed.",
+        "method": "The target summary and the special values are computed on the development rows, with their counts.",
+        "interpretation": "On the development rows the target has a mean of {{slot:eda.target_summary:mean|f2}} and a standard deviation of {{slot:eda.target_summary:sd|f2}}, in the unit of the target. The mean baseline predicts the mean of the rows it is fitted on; a model has to do better to be useful.",
+        "consequence": "A missing-value marker on a numeric variable becomes an indicator and an imputed value in the model, never an ordinary number."
+      },
+      "models": {
+        "concept": "baseline",
+        "context": "A mean baseline and a linear model are fitted fold by fold; each fold is predicted by models fitted on the other folds.",
+        "method": "The out-of-fold predictions of every development row are stored, so comparing and choosing a model never requires a refit.",
+        "interpretation": "Out of fold, the mean baseline has a mean absolute error of {{slot:fit.baseline:validation.mae|f2}} and the linear model of {{slot:fit.linear:validation.mae|f2}}, in the unit of the target.",
+        "consequence": "The model comparison reads these stored predictions."
+      },
+      "conclusion": {
+        "concept": "confirmed_decision",
+        "context": "The conclusion says what can be claimed, for which use, and with which limits.",
+        "method": "You choose a verdict and write the text; keeping the baseline or calling the study inconclusive are valid results.",
+        "interpretation": "The conclusion rests on out-of-fold figures of rows used for the choice, and on the final test once it is opened.",
+        "consequence": "The limits listed under \"What is not yet defensible\" stay attached to it."
+      },
+      "model_choice": {
+        "concept": "mae",
+        "context": "The intended use is: {{fact:intended_use|not stated by the case}}. A model is adopted only when it reduces the error of the mean baseline by more than the variability of these out-of-fold predictions, and its residuals do not show a bias that matters for that use.",
+        "method": "MAE and RMSE are computed in the unit of the target on the stored out-of-fold predictions, with paired bootstrap intervals of each and of the difference with the baseline, and the residuals by period.",
+        "interpretation": "The linear model's MAE minus the baseline's is {{slot:evaluate.regression:deltas.[fit.linear].mae.point|f2}} out of fold, between {{slot:evaluate.regression:deltas.[fit.linear].mae.low|f2}} and {{slot:evaluate.regression:deltas.[fit.linear].mae.high|f2}} on resamples of those rows. Its mean residual (bias) is {{slot:evaluate.regression:models.[fit.linear].mean_residual|f2}}. These rows were used for the choice, so the figures are optimistic and are not a forecast.",
+        "consequence": "Changing the model choice reuses the stored predictions and the evaluation; nothing is refitted."
+      }
+    },
+    "moments": [
+      {
+        "id": "frame",
+        "title": "Frame the change"
+      },
+      {
+        "id": "evidence",
+        "title": "Prepare evidence"
+      },
+      {
+        "id": "compare",
+        "title": "Work and compare"
+      },
+      {
+        "id": "conclude",
+        "title": "Conclude and hand over"
+      }
+    ],
+    "pending": "Not executed yet.",
+    "stale": "Stale, not cited."
+  }
+}

@@ -1,0 +1,228 @@
+{
+  "schema_version": "journey-content/1",
+  "language": "en",
+  "kind": "glossary",
+  "data": {
+    "terms": {
+      "prediction_time": {
+        "term": "Prediction time",
+        "definition": "The moment when the prediction is made and used. Only information known at that moment may enter the model."
+      },
+      "leakage": {
+        "term": "Leakage",
+        "definition": "A variable that carries information from after the prediction time. It makes a model look better on past data than it can be in use. For example, a fuel consumption measured on a road test would reveal a car's fuel efficiency, but it is known only after the measurement the model is meant to anticipate."
+      },
+      "feature_availability": {
+        "term": "Feature availability",
+        "definition": "Whether a variable is known at the prediction time. It is a decision about the use case, not a property the data can prove."
+      },
+      "validation_partition": {
+        "term": "Validation set",
+        "definition": "Rows held apart from model fitting and used to compare models and choose one. Once used to choose, they are no longer independent evidence.",
+        "cited_example": "Here {{slot:split:partitions.validation.n_rows|int}} rows are held apart for validation and {{slot:split:partitions.train.n_rows|int}} rows train the models."
+      },
+      "exposure": {
+        "term": "Data exposure",
+        "definition": "The record of which rows were read, by which activity, and why. Changing the split does not make rows already seen unseen."
+      },
+      "distribution": {
+        "term": "Distribution",
+        "definition": "How the values of one column spread over the rows, read as how often each value occurs or, for a measurement, its range, quartiles, and missing cells. It is read on the development rows; the final test stays unread."
+      },
+      "special_value": {
+        "term": "Special value",
+        "definition": "A code that stands for something other than a measurement, such as \"never\" or \"unknown\". Treating it as an ordinary number distorts a model."
+      },
+      "baseline": {
+        "term": "Baseline",
+        "definition": "The simplest reference model, here the mean of the target over the rows it is fitted on, predicted for every row (each fold gets the mean of the other folds). Keeping the baseline is a valid conclusion.",
+        "cited_example": "Here the mean of the development rows is {{slot:fit.baseline:train_mean|f2}} <unit>; each fold is predicted with the mean of the other folds."
+      },
+      "paired_bootstrap": {
+        "term": "Paired bootstrap",
+        "definition": "Resampling the same out-of-fold predictions for both models at once, so the interval describes their difference rather than each one separately.",
+        "example": "Here the development rows are drawn again with replacement <replicates> times, and each draw measures both models on the same out-of-fold predictions."
+      },
+      "paired_difference": {
+        "term": "Paired difference",
+        "definition": "The difference between two models measured on the same rows, such as the linear model's MAE minus the baseline's. Pairing removes the noise of which rows each model was measured on.",
+        "example": "Here the linear model's MAE minus the baseline's is <delta> <unit>, between <low> and <high> on resamples of the out-of-fold predictions. Below zero means the linear model errs less on these rows; an interval that contains zero does not show that one model is better.",
+        "cited_example": "Here the linear model's MAE minus the baseline's is {{slot:evaluate.regression:deltas.[fit.linear].mae.point|f2}} <unit>, between {{slot:evaluate.regression:deltas.[fit.linear].mae.low|f2}} and {{slot:evaluate.regression:deltas.[fit.linear].mae.high|f2}} on resamples of the out-of-fold predictions."
+      },
+      "confidence_interval": {
+        "term": "Confidence interval",
+        "definition": "A range that shows how much a figure could move if other rows had been drawn. In this study it is a percentile interval of the paired bootstrap, so it describes the variability of these out-of-fold predictions, not a guaranteed range for future rows.",
+        "example": "Here the linear model's MAE ranges from <low> to <high> <unit> on resamples of the <n> development rows predicted out of fold; a wide range means the error is uncertain.",
+        "cited_example": "Here the linear model's MAE ranges from {{slot:evaluate.regression:intervals.[fit.linear].mae.low|f2}} to {{slot:evaluate.regression:intervals.[fit.linear].mae.high|f2}} <unit> on resamples of the out-of-fold predictions."
+      },
+      "percentile_interval": {
+        "term": "Percentile interval",
+        "definition": "The range between two percentiles of the bootstrap replicates. It shows sampling variability on these rows, not the error on future rows."
+      },
+      "selection_on_validation": {
+        "term": "Selection on development evidence",
+        "definition": "Choosing a model by looking at out-of-fold results. The chosen model's out-of-fold error is optimistic for that reason; only the final test, opened once, is independent."
+      },
+      "documented_fact": {
+        "term": "Documented fact",
+        "definition": "A statement backed by the dataset documentation, with its source."
+      },
+      "scenario_assumption": {
+        "term": "Scenario assumption",
+        "definition": "A statement the scenario takes as given without evidence. It can be challenged and is never a decision."
+      },
+      "confirmed_decision": {
+        "term": "Confirmed decision",
+        "definition": "A choice recorded with the user's own words in reply to a restatement. The engine records the words; it cannot verify who typed them."
+      },
+      "proposal": {
+        "term": "Proposal",
+        "definition": "A restated choice waiting for the user's answer. It is not a decision until it is confirmed."
+      },
+      "stale_result": {
+        "term": "Stale result",
+        "definition": "A result computed under decisions that have since changed. It is kept for the record but is not cited."
+      },
+      "overfitting": {
+        "term": "Overfitting",
+        "definition": "A model that fits the noise of its training set as well as its pattern. It looks better on the rows it was fitted on than on new rows. For example, a model that memorises the fuel efficiency of the car names it was fitted on predicts those cars well and later model years badly; the gap between training and validation errors reveals it."
+      },
+      "regularisation": {
+        "term": "Regularisation",
+        "definition": "A penalty on large model weights during fitting. It trades a little fit on the training set for steadier predictions on new rows. For example, with few cars and closely related features such as weight and displacement, a penalty keeps their weights from offsetting each other with large opposite values."
+      },
+      "one_hot_encoding": {
+        "term": "One-hot encoding",
+        "definition": "Turning a category column into one indicator column per category, set for the rows that have that category. A linear model needs it because categories have no order. For example, the origin of a car is coded as a region number; it becomes one indicator per region instead of a number the model would read as a measurement."
+      },
+      "imputation": {
+        "term": "Imputation",
+        "definition": "Filling a missing value with a substitute, such as the median of the training set, before fitting. The substitute is computed on the training set only, and an indicator can record that the value was missing. For example, the cars whose engine power is missing get the median engine power of the training cars, never a figure computed with validation cars."
+      },
+      "standardisation": {
+        "term": "Standardisation",
+        "definition": "Rescaling a numeric column to a mean of zero and a standard deviation of one, with both computed on the training set. It puts features on one scale, so their weights and a penalty treat them alike. For example, weight in pounds and acceleration in seconds are rescaled so that the weight given to a car's weight is not tiny only because pounds are large numbers."
+      },
+      "cross_validation": {
+        "term": "k-fold cross-validation",
+        "definition": "Dividing the development set into k folds; each fold is in turn the validation fold, measured by a model fitted on the other folds, the training folds. Every development row is measured once, so the estimate rests on more rows than one validation set; a choice made with it is still optimistic. For example, with five folds of the cars, each model is fitted five times and its error measured each time on cars it did not see."
+      },
+      "out_of_fold": {
+        "term": "Out-of-fold predictions",
+        "definition": "The prediction for a development row made by the model fitted on the training folds, the folds other than the row's own validation fold, so by a model that never saw that row. Every development row gets one, and the errors and the model choice are read on them; they are development evidence, because the choice is made on them. For example, a car in the third fold is predicted by the model fitted on the other folds' cars."
+      },
+      "fold_spread": {
+        "term": "Fold spread",
+        "definition": "How much a figure moves from one validation fold to another, given as its lowest and highest fold value. It is not a confidence interval, since it describes the folds of this development set, while a confidence interval describes how a figure could move with another sample. A difference between two models smaller than the spread is not a difference this study can see. For example, if the mean error ranges widely across folds, a small gain of the variant over the candidate says little."
+      },
+      "final_test": {
+        "term": "Holdout (final test)",
+        "definition": "Rows set apart and sealed before any look at the data, opened once, after the model is chosen, to measure it on rows that played no part in any choice. It is the study's only independent evidence. For example, the cars sealed at the start are predicted once by the chosen model; any change made after that opening is reported as made after the final test."
+      },
+      "development_rows": {
+        "term": "Development set (development rows)",
+        "definition": "Every row outside the sealed final test, the rows the study may explore, divide into folds, and use to choose. What they show is development evidence, not final evidence. For example, the cars in the development rows feed the exploration, the model fits, and the comparison of models, while the sealed cars stay unread."
+      },
+      "permutation_null_band": {
+        "term": "Permutation null band",
+        "definition": "The range of a chart's figures after shuffling the outcome among the development rows several times with a fixed seed, which breaks any real link between the variable and the outcome. A pattern that stays inside the band is what chance alone draws; one above every shuffle is unlikely to be chance alone."
+      },
+      "target_look": {
+        "term": "Look at the target",
+        "definition": "An analysis that read the variable to predict, such as its distribution or its summary, the special values read with it, or its mean by group. Each one is counted. The more looks, the more a pattern found among them can be chance. For example, the quality check of the columns reads no target and is not a look; the distribution of the variable to predict is one."
+      },
+      "data_contingent_decision": {
+        "term": "Data-contingent decision",
+        "definition": "A decision chosen after looking at the outcome in the data. It is allowed, but it is recorded with the analyses that motivated it, because a choice adapted to the development rows makes the out-of-fold figures slightly optimistic. For example, capping a variable because a chart of the outcome looked odd at its extremes is a data-contingent preparation."
+      },
+      "success_criterion": {
+        "term": "Success criterion",
+        "definition": "The smallest reduction of the baseline's error that would make the model worth adopting, fixed before any model is fitted, so the result cannot move the bar. The conclusion is read against it. For example, deciding before the models that the linear model must make errors at least a tenth smaller than predicting the mean for every car, and keeping the mean when it does not."
+      },
+      "single_feature_signal": {
+        "term": "Single-feature signal",
+        "definition": "How well one variable alone predicts the outcome, measured out of fold on the development rows. A variable that predicts far better than the others raises a question about when its value becomes known, because a value recorded at or after the outcome would leak it. It never decides which variables to keep."
+      },
+      "heteroscedasticity": {
+        "term": "Heteroscedasticity",
+        "definition": "Errors whose size changes with the prediction or across groups instead of staying about the same. The mean error stays a fair summary, but one interval width for every row would be wrong. For example, if a model of fuel efficiency errs more for the cars it predicts most efficient, its errors are heteroscedastic."
+      },
+      "qq_plot": {
+        "term": "Quantile-quantile plot",
+        "definition": "The quantiles of the residuals, rescaled, plotted against the same quantiles of a normal distribution; points on the diagonal mean normal residuals. Normality is a question about the residuals after the fit, never about the raw variables, and it matters for prediction intervals rather than for the mean error. For example, a few cars with very large errors bend the ends of the plot away from the diagonal."
+      },
+      "example_errors": {
+        "term": "Example errors",
+        "definition": "The rows with the largest errors, shown with their values so a person can read what the model saw. They are examples to understand, not a sample to count. For example, the cars the model predicts worst can reveal a group of cars it was not fitted to describe."
+      },
+      "training_set": {
+        "term": "Training set",
+        "definition": "The rows a model is fitted on. Under k-fold cross-validation each model's training set is the training folds, every fold but the one it is measured on. For example, with five folds of the clients, each model learns from four folds of clients."
+      },
+      "fold": {
+        "term": "Fold",
+        "definition": "One of the k parts the development set is divided into for k-fold cross-validation. Each fold is in turn the validation fold, measured by a model fitted on the other folds, the training folds. For example, with five folds the clients of the third fold are scored by a model that learnt from the clients of the four other folds."
+      },
+      "sample": {
+        "term": "Sample",
+        "definition": "A set of rows drawn from the population the study is about; a figure computed on it would move with another sample of the same size. For example, the development set is one sample of the clients, and the holdout another one."
+      },
+      "forward_chaining": {
+        "term": "Forward-chaining cross-validation",
+        "definition": "Cross-validation that follows the order of prediction time. The development rows are cut into consecutive windows; each later window is predicted once by a model fitted only on earlier rows whose target was already known, and the first window, the warm-up, only trains and is never predicted. A choice made with it is still optimistic. For example, the cars of the third window are predicted by a model fitted on the cars of the first two windows, never on later ones."
+      },
+      "random_split": {
+        "term": "Random split",
+        "definition": "A random division of the rows between training and validation, with a recorded seed. It assumes the rows are exchangeable, which a time order or repeated entities can contradict."
+      },
+      "ordinal_split": {
+        "term": "Ordinal (temporal) split",
+        "definition": "A split on an ordered column such as a model year. Rows at or after a cutoff are validation rows and earlier rows train the model, so the validation asks whether a model fitted on the past holds on later periods."
+      },
+      "extrapolation": {
+        "term": "Extrapolation",
+        "definition": "Predicting for values outside the range the model was fitted on, such as later years. A model can be accurate inside its training range and biased outside it."
+      },
+      "group_overlap": {
+        "term": "Group overlap",
+        "definition": "Rows that describe the same entity, such as one name recorded in several years, falling in both partitions. Their validation rows are not independent of the training rows; the study reports how many groups are shared."
+      },
+      "target_distribution": {
+        "term": "Target distribution",
+        "definition": "How the values of the target spread, summarised by the mean, the standard deviation, and the quartiles. Any model is compared with the simplest guess, the mean.",
+        "cited_example": "On this study's development rows the target has a mean of {{slot:eda.target_summary:mean|f2}} <unit> and a standard deviation of {{slot:eda.target_summary:sd|f2}} <unit>."
+      },
+      "linear_regression": {
+        "term": "Linear regression",
+        "definition": "A model that predicts the target as a weighted sum of the features, with weights fitted by least squares on the rows it is fitted on (in each fold, the other folds). Its weights are associations, not effects."
+      },
+      "prediction": {
+        "term": "Prediction",
+        "definition": "The value a model gives for the target of a row, in the unit of the target."
+      },
+      "residual": {
+        "term": "Residual",
+        "definition": "Observed minus predicted value for one row. A positive residual means the model predicted too low."
+      },
+      "bias": {
+        "term": "Bias",
+        "definition": "The mean residual. A bias far from zero means the model is systematically too low or too high, for example on later periods than the ones it was fitted on.",
+        "cited_example": "Here the mean residual of the linear model out of fold is {{slot:evaluate.regression:models.[fit.linear].mean_residual|f2}} <unit>."
+      },
+      "mae": {
+        "term": "Mean absolute error (MAE)",
+        "definition": "The average size of the residuals, in the unit of the target. It reads directly as the typical error of one prediction.",
+        "cited_example": "Here the linear model's out-of-fold MAE is {{slot:evaluate.regression:models.[fit.linear].mae|f2}} <unit>, against {{slot:evaluate.regression:models.[fit.baseline].mae|f2}} <unit> for the mean baseline."
+      },
+      "rmse": {
+        "term": "Root mean squared error (RMSE)",
+        "definition": "The square root of the average squared residual, in the unit of the target. Squaring weighs large errors more, so a gap between RMSE and MAE signals a few large errors.",
+        "cited_example": "Here the linear model's out-of-fold RMSE is {{slot:evaluate.regression:models.[fit.linear].rmse|f2}} <unit>, against {{slot:evaluate.regression:models.[fit.baseline].rmse|f2}} <unit> for the mean baseline."
+      },
+      "smearing": {
+        "term": "Retransformation (smearing)",
+        "definition": "When a model predicts the logarithm of the target, turning its predictions back to the original unit underestimates the mean, and a correction such as Duan's smearing is needed. For example, a model of the log of fuel efficiency would need it; this engine does not transform the target, so it does not apply here."
+      }
+    }
+  }
+}

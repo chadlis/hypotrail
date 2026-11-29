@@ -1,0 +1,1122 @@
+{
+  "schema_version": "journey-content/1",
+  "language": "en",
+  "kind": "step_cards",
+  "data": {
+    "frames": {
+      "none": {
+        "en": "Nothing measured · case metadata, no value"
+      },
+      "structure": {
+        "en": "Structure · development rows ({dev}), without the target"
+      },
+      "development": {
+        "en": "Development evidence · development rows ({dev}) · looks at the target, counted (looks: {looks})"
+      },
+      "final": {
+        "en": "Final evidence · the {sealed} sealed rows, measured once"
+      },
+      "illustration": {
+        "en": "Made-up example · no data of the study, no look"
+      }
+    },
+    "no_chart_pending": {
+      "en": "Not computed yet."
+    },
+    "verdicts": {
+      "over": {
+        "en": "limit exceeded"
+      },
+      "under": {
+        "en": "under the limit"
+      },
+      "met": {
+        "en": "met"
+      },
+      "not_met": {
+        "en": "not met"
+      }
+    },
+    "business": {
+      "met": {
+        "en": "The business bar fixed with it, an error of at most {bar}, is met too: {final}."
+      },
+      "not_met": {
+        "en": "The business bar fixed with it, an error of at most {bar}, is not met: {final}."
+      }
+    },
+    "steps": {
+      "discover_data": {
+        "caption": {
+          "en": "One row = {row_unit}. The columns are grouped as the case groups them."
+        },
+        "more": {
+          "en": "The data card shows the values as written in the file, before any preparation. A question mark or an odd code is read as it stands, then decided later."
+        },
+        "prepares": {
+          "en": "These answers prepare the Prediction moment step, which fixes the columns allowed."
+        },
+        "limit": {
+          "en": "Nothing is measured yet, no model and no performance figure. The only look at the target is the sample, counted."
+        },
+        "next": {
+          "en": "Next: the prediction moment, which fixes the columns the models may use."
+        }
+      },
+      "prediction_time": {
+        "caption": {
+          "en": "To predict is to stand at a moment. Only the columns known before it may serve; the target is measured after."
+        },
+        "more": {
+          "en": "A column known after the moment would be a leak, information the model would not have when it serves. The milestones are a hypothesis of the scenario."
+        },
+        "prepares": {
+          "en": "This answer prepares the Available variables step, the list of allowed columns."
+        },
+        "limit": {
+          "en": "The moment is a hypothesis of the scenario; the data documentation does not establish it."
+        },
+        "next": {
+          "en": "Next: the available variables, column by column, on the same timeline."
+        }
+      },
+      "feature_availability": {
+        "caption": {
+          "en": "Three kinds of columns: those the model will read, those excluded, and those that are not variables."
+        },
+        "more": {
+          "en": "The target is not a variable; an identifier neither, since a name does not carry over to another row. A time column orders the split."
+        },
+        "prepares": {
+          "en": "This answer prepares the Split and the Models, what each model may read."
+        },
+        "limit": {
+          "en": "The availability comes from the scenario, not from a check of the data."
+        },
+        "next": {
+          "en": "Next: the split, which sets rows aside before any look at their outcomes."
+        }
+      },
+      "split": {
+        "caption": {
+          "en": "Set rows aside before any look: {sealed} sealed rows for the end; the {dev} others, cut into blocks, serve to compare."
+        },
+        "more": {
+          "en": "Cross-validation with k folds: the development rows in k blocks; each block is predicted by a model fitted on the others. Here k = {k}."
+        },
+        "prepares": {
+          "en": "These answers prepare every later measure, on which rows each error is computed."
+        },
+        "limit": {
+          "en": "The sealed rows are a protocol the tool and you follow, not a lock."
+        },
+        "next": {
+          "en": "Next: the error measure, chosen before seeing any figure."
+        }
+      },
+      "error_metric": {
+        "caption": {
+          "en": "The error of one prediction is the gap between the observed and the predicted value. It remains to summarise the gaps of every row."
+        },
+        "more": {
+          "en": "The mean absolute error (MAE) is the mean of the gaps, without sign. The root mean squared error (RMSE) is the root of the mean of the squared gaps; a big gap weighs much more in it."
+        },
+        "prepares": {
+          "en": "This answer prepares the Success criterion, the measure it will be fixed on."
+        },
+        "limit": {
+          "en": "The measure does not say which error is acceptable; that is the next step."
+        },
+        "next": {
+          "en": "Next: the success criterion, a bar fixed on this measure before any model."
+        }
+      },
+      "success_criterion": {
+        "caption": {
+          "en": "Fix the bar before seeing a figure: the model must err clearly less than the reference, here at least {min_share} less."
+        },
+        "more": {
+          "en": "The reference (predict the mean) is the most naive model. The criterion says by how much a model must do better to count; it is judged on the final test, against the reference measured on the same rows."
+        },
+        "prepares": {
+          "en": "This answer prepares the Final test and the Conclusion, the bar they will judge."
+        },
+        "limit": {
+          "en": "Reaching the criterion will not say the model is enough for every use; that is a business question."
+        },
+        "next": {
+          "en": "Next: the quality check, column by column, without looking at the target."
+        }
+      },
+      "structural_eda": {
+        "caption": {
+          "en": "Checks per column: empty cells, rare categories, long tails, values out of range. Each has its limit, fixed beforehand."
+        },
+        "more": {
+          "en": "The checks read the columns of the development rows, never the target. A limit crossed triggers a preparation proposal; it changes nothing by itself."
+        },
+        "prepares": {
+          "en": "These answers prepare the Preparation, which columns to transform and why."
+        },
+        "limit": {
+          "en": "A structural check; it does not read the target and says nothing of the models' error."
+        },
+        "next": {
+          "en": "Next: the preparation, with the reason of each change and of each status quo."
+        }
+      },
+      "preprocessing": {
+        "caption": {
+          "en": "A long tail can crush a straight line. The log draws the large values closer; the distribution becomes more symmetric."
+        },
+        "more": {
+          "en": "Each transformation is learnt on the training part of each fold, then applied to the part it predicts; the predicted rows never shape it."
+        },
+        "prepares": {
+          "en": "These answers prepare the Models, the columns as they will read them."
+        },
+        "limit": {
+          "en": "The preparation is learnt on the development rows; the final test receives it as it is."
+        },
+        "next": {
+          "en": "Next: the exploration, the first counted look at the target."
+        }
+      },
+      "train_eda": {
+        "caption": {
+          "en": "Read the target along a variable. The trend follows the overall shape, straight or curved."
+        },
+        "more": {
+          "en": "The mean of the target by band of a column follows the shape without assuming a straight line. If it bends, a straight relation will not be enough."
+        },
+        "prepares": {
+          "en": "These answers prepare the Models, which shape they will have to follow."
+        },
+        "limit": {
+          "en": "Development evidence; these charts choose nothing, and each look at the target is counted."
+        },
+        "next": {
+          "en": "Next: the models, the reference and the linear model first."
+        }
+      },
+      "models": {
+        "caption": {
+          "en": "Two simple models first. The reference always predicts the mean, a flat line; the linear model draws a straight line through the points."
+        },
+        "more": {
+          "en": "The reference is the bar any model must beat. The linear model is simple and readable; its errors show what a more flexible shape would have to correct."
+        },
+        "prepares": {
+          "en": "These answers prepare the Variants, what the linear model misses."
+        },
+        "limit": {
+          "en": "These figures served to compare; they are optimistic, and the final test stays sealed."
+        },
+        "next": {
+          "en": "Next: the variants, under the same evaluation."
+        }
+      },
+      "model_variant": {
+        "caption": {
+          "en": "A straight line can miss a curve. A variant tries a more flexible shape, under the same evaluation."
+        },
+        "more": {
+          "en": "Each variant answers one question and counts in a budget of trials; the more configurations compared on the same folds, the more the best one is flattered."
+        },
+        "prepares": {
+          "en": "These answers prepare the Model choice, the configurations it will weigh."
+        },
+        "limit": {
+          "en": "Development evidence; every configuration compared on the same folds flatters the best one a little."
+        },
+        "next": {
+          "en": "Next: the model choice, with the noise from one fold to the next."
+        }
+      },
+      "model_choice": {
+        "caption": {
+          "en": "The best mean is not the whole story: a simpler configuration within one standard error of the best does as well, within the noise."
+        },
+        "more": {
+          "en": "The one-standard-error rule keeps the simplest configuration whose mean is within one standard error of the best one. It is fixed before the results."
+        },
+        "prepares": {
+          "en": "These answers prepare the Final test, the one configuration it will measure."
+        },
+        "limit": {
+          "en": "These figures served to choose; the chosen one is flattered by the choice itself."
+        },
+        "next": {
+          "en": "Next: the final test, opened once on the chosen configuration."
+        }
+      },
+      "final_test": {
+        "caption": {
+          "en": "The {dev} development rows served to choose; the {sealed} sealed rows are read once."
+        },
+        "more": {
+          "en": "Once opened, every later change is marked as made after the final test. The opening measures the chosen configuration and the reference on the same rows."
+        },
+        "prepares": {
+          "en": "This answer prepares the Conclusion, the independent evidence it rests on."
+        },
+        "limit": {
+          "en": "One opening gives one measure with its interval, not a guarantee on later data."
+        },
+        "next": {
+          "en": "Next: the conclusion, what the study can claim and its limits."
+        }
+      },
+      "conclusion": {
+        "caption": {
+          "en": "Two frames: development figures, used to choose and optimistic; the final test, measured once on rows no choice used."
+        },
+        "more": {
+          "en": "The conclusion is judged against the criterion fixed before any model. Keeping the reference, or not concluding, are valid results."
+        },
+        "prepares": {
+          "en": "These answers prepare your conclusion, for which use and with which limits."
+        },
+        "limit": {
+          "en": "The final test comes from the same period as the development rows; it establishes neither later performance nor a causal effect."
+        },
+        "next": {
+          "en": "Next: present the conclusion, then hand the study over."
+        }
+      }
+    },
+    "questions": {
+      "data.row": {
+        "text": {
+          "en": "What does one row describe, and what do the columns say?"
+        },
+        "reading": {
+          "default": {
+            "see": {
+              "en": "{n_columns} columns describe each row; the sample shows {n_sample} development rows drawn at random, values as written in the file."
+            },
+            "conclude": {
+              "en": "Reading the columns first tells what each one describes and when it is known; the prediction moment rests on this reading."
+            },
+            "cannot": {
+              "en": "A handful of rows says nothing of the whole distribution, and the sample is a look at the target, counted."
+            }
+          }
+        },
+        "how": {
+          "en": "One row per line of the file; the target column is marked."
+        },
+        "trap": {
+          "en": "A file is often sorted; its first rows do not look like the others. The sample is drawn at random for that reason."
+        }
+      },
+      "data.structure": {
+        "text": {
+          "en": "Could a split separate a row from its twin?"
+        },
+        "reading": {
+          "groups": {
+            "see": {
+              "en": "Distinct values of {group_column}: {n_groups}; rows sharing their value with another row: {repeated}; exact duplicates: {duplicates}."
+            },
+            "conclude": {
+              "en": "The same entity comes back from one row to another; a split can put one row in training and its twin in validation, which would flatter the error a little."
+            },
+            "cannot": {
+              "en": "A shared name does not prove a shared entity, and the count does not say by how much the error would be flattered."
+            }
+          },
+          "no_groups": {
+            "see": {
+              "en": "Exact duplicates: {duplicates}; rows identical on every feature: {identical}."
+            },
+            "conclude": {
+              "en": "Without declared groups, each row stands for itself; a split cannot separate twins the case does not name."
+            },
+            "cannot": {
+              "en": "The count does not find rows that differ by a single column."
+            }
+          }
+        },
+        "how": {
+          "en": "Each bar counts rows."
+        },
+        "trap": {
+          "en": "No exact duplicate does not mean no repeated entity; two rows can differ by one column only."
+        }
+      },
+      "moment.when": {
+        "text": {
+          "en": "At which moment is the prediction made, and what is known then?"
+        },
+        "reading": {
+          "timeline": {
+            "see": {
+              "en": "At the proposed moment, known columns: {n_kept}; columns of the question-mark lane: {n_uncertain}. The target is measured only at the last milestone."
+            },
+            "conclude": {
+              "en": "The moment fixes the list of allowed columns; a column known after it would be a leak, information the model would not have when it serves."
+            },
+            "cannot": {
+              "en": "These milestones are a hypothesis of the scenario, not a fact of the data; the timeline does not prove when each column was known."
+            }
+          },
+          "no_timeline": {
+            "see": {
+              "en": "By the case's availability, known columns: {n_kept}; undocumented columns: {n_uncertain}."
+            },
+            "conclude": {
+              "en": "The moment fixes the list of allowed columns; a column known after it would be a leak."
+            },
+            "cannot": {
+              "en": "The case declares the availability; nothing in the data proves it."
+            }
+          }
+        },
+        "how": {
+          "en": "Move the slider; the columns left of the moment are known, those right of it are not yet."
+        },
+        "trap": {
+          "en": "The milestones are evenly spaced for reading; the distances are not durations."
+        }
+      },
+      "variables.kept": {
+        "text": {
+          "en": "Which variables are known at the moment, which are excluded, and why?"
+        },
+        "reading": {
+          "default": {
+            "see": {
+              "en": "Kept columns: {n_kept}; excluded: {n_excluded}; not variables: {n_not_feature}."
+            },
+            "conclude": {
+              "en": "The models will read only the allowed columns. Excluding an uncertain column may cost a little accuracy; including it would rest the model on information perhaps absent at the moment."
+            },
+            "cannot": {
+              "en": "The board does not say how much an excluded column would have helped, nor whether the kept ones are enough."
+            }
+          }
+        },
+        "how": {
+          "en": "Kept: the model reads it; excluded: with its reason; not a variable: the target, an identifier, the order."
+        },
+        "trap": {
+          "en": "The groups come from the case; they say nothing of the importance of a column."
+        }
+      },
+      "split.sealed": {
+        "text": {
+          "en": "Which rows are sealed, and how were they drawn?"
+        },
+        "reading": {
+          "strata": {
+            "see": {
+              "en": "The {sealed} sealed rows were drawn at random within {bins} bands of the target; the {development} others are the development rows."
+            },
+            "conclude": {
+              "en": "The final test covers the whole range of the target; its figure will not come from an easy corner of the data."
+            },
+            "cannot": {
+              "en": "The sealed rows come from the same period as the others and say nothing of later rows. The drawing shows no target value."
+            }
+          },
+          "recorded": {
+            "see": {
+              "en": "The {sealed} sealed rows were drawn when the study was created; the {development} others are the development rows. The draw is recorded, not drawn here."
+            },
+            "conclude": {
+              "en": "No step of the study has read the sealed rows; they stay aside for the final test."
+            },
+            "cannot": {
+              "en": "The record does not show the counts per band of the target."
+            }
+          }
+        },
+        "how": {
+          "en": "One column per band of the target, from the lowest to the highest; sealed rows and development rows stacked."
+        },
+        "trap": {
+          "en": "The bands have no bounds shown, on purpose; showing them would already be a look at the target."
+        }
+      },
+      "split.folds": {
+        "text": {
+          "en": "How will each development row be predicted?"
+        },
+        "reading": {
+          "illustrative": {
+            "see": {
+              "en": "The {dev} development rows in {k} blocks in the order of {order}; the {sealed} sealed rows stay aside."
+            },
+            "conclude": {
+              "en": "Each block is predicted by a model fitted on the other blocks; every development row is predicted once by a model that did not see it."
+            },
+            "cannot": {
+              "en": "The blocks are drawn as equal; their exact sizes are known once the split is computed."
+            }
+          },
+          "ordered": {
+            "see": {
+              "en": "The {dev} development rows in {k} blocks of {min_rows} to {max_rows} rows, in the order of {order}; the {sealed} sealed rows stay aside."
+            },
+            "conclude": {
+              "en": "Each block is predicted by a model fitted on the others, later periods included; the error measured says the stability from one period to another, not a forecast of the future."
+            },
+            "cannot": {
+              "en": "{k} blocks are not {k} independent samples; the gap from one block to another is indicative. The split does not make the rows already looked at unseen."
+            }
+          },
+          "random": {
+            "see": {
+              "en": "The {dev} development rows in {k} blocks of {min_rows} to {max_rows} rows, drawn at random; the {sealed} sealed rows stay aside."
+            },
+            "conclude": {
+              "en": "Each block is predicted by a model fitted on the others; every development row is predicted once by a model that did not see it."
+            },
+            "cannot": {
+              "en": "{k} blocks are not {k} independent samples; the gap from one block to another is indicative."
+            }
+          }
+        },
+        "how": {
+          "en": "One row per round; the validation block is predicted, the training blocks serve to learn. After all the rounds, each row has been predicted once."
+        },
+        "trap": {
+          "en": "A block can cut a period in two when the counts require it."
+        }
+      },
+      "metric.weigh": {
+        "text": {
+          "en": "Does one big miss cost much more than several small ones?"
+        },
+        "reading": {
+          "default": {
+            "see": {
+              "en": "Five made-up errors: {e1}, {e2}, {e3}, {e4} and {e5} {unit}. Their mean is {mae}; the mean of their squares is {mean_square}, its root about {rmse}."
+            },
+            "conclude": {
+              "en": "The big miss is {big} of the {sum} summed gaps, but {big_square} of the {sum_square} summed squares. The measure rests on a business question: does one big miss cost much more than several small ones?"
+            },
+            "cannot": {
+              "en": "The example is made up; it says nothing of the models' errors on these data."
+            }
+          }
+        },
+        "how": {
+          "en": "Left, the gaps and their mean; right, the same gaps squared."
+        },
+        "trap": {
+          "en": "The two panels do not share a vertical scale; compare the written values, not the heights."
+        }
+      },
+      "criterion.bar": {
+        "text": {
+          "en": "How much smaller than the reference's error must the model's be, and what does this bar mean for the business?"
+        },
+        "reading": {
+          "brief": {
+            "see": {
+              "en": "If the reference erred by {reference} {unit}, a criterion of {min_share} would ask for {bound} or less. The current method errs by about {current} (PO figure); the PO aims at {target}."
+            },
+            "conclude": {
+              "en": "The criterion is a statistical minimum; a model can reach it and still err more than the current method. The two bars answer different questions."
+            },
+            "cannot": {
+              "en": "An example; the reference's real error is known at the Models step, and the current method's comes from the PO, not from these data."
+            }
+          },
+          "no_brief": {
+            "see": {
+              "en": "If the reference erred by {reference} {unit}, a criterion of {min_share} would ask for {bound} {unit} or less."
+            },
+            "conclude": {
+              "en": "The criterion is relative to the reference; a model that reaches it does clearly better than predicting the mean."
+            },
+            "cannot": {
+              "en": "These figures are an example; the reference's real error is known only at the Models step."
+            }
+          }
+        },
+        "how": {
+          "en": "Each bar is a mean error; shorter is better. The minimum is the bar fixed here; the last two come from the use-case brief."
+        },
+        "trap": {
+          "en": "A relative share depends on the reference; a share of a weak reference stays a low bar."
+        }
+      },
+      "quality.missing": {
+        "text": {
+          "en": "Which columns have missing cells?"
+        },
+        "reading": {
+          "none": {
+            "see": {
+              "en": "No column has a missing cell in the {n_rows} development rows."
+            },
+            "conclude": {
+              "en": "The preparation has no missing cell to fill."
+            },
+            "cannot": {
+              "en": "The check reads the development rows only; it says nothing of later data."
+            }
+          },
+          "some": {
+            "see": {
+              "en": "Columns with missing cells: {n_columns}; the most affected, {column}, misses {n_missing} of {n_rows} rows ({share})."
+            },
+            "conclude": {
+              "en": "Missing cells are filled by the preparation, learnt on the rows each model is fitted on; a small share weighs little on the error."
+            },
+            "cannot": {
+              "en": "The chart does not say why these values are missing, nor whether they are missing at random."
+            }
+          }
+        },
+        "how": {
+          "en": "One bar per column, the share of empty cells; the line is the limit."
+        },
+        "trap": {
+          "en": "A very short bar is still a problem if the column is read as text."
+        }
+      },
+      "quality.shape": {
+        "text": {
+          "en": "Which columns are skewed or have extreme tails?"
+        },
+        "reading": {
+          "flagged": {
+            "see": {
+              "en": "{column} exceeds the skewness limit, {value} for a limit of {threshold}; other columns under their limits: {n_others}."
+            },
+            "conclude": {
+              "en": "The preparation proposal rests on these verdicts; a column over a limit gets a transformation, the others have no recorded reason to change."
+            },
+            "cannot": {
+              "en": "A limit crossed does not say that a transformation will reduce the error; only the models will measure it."
+            }
+          },
+          "none": {
+            "see": {
+              "en": "The {n_columns} columns stay under their skewness and tail limits."
+            },
+            "conclude": {
+              "en": "No rule asks to transform a column; the preparation has no recorded reason to change one."
+            },
+            "cannot": {
+              "en": "Under the limit does not mean without effect; a transformation could still change the error."
+            }
+          }
+        },
+        "how": {
+          "en": "One line per check; the verdict compares the value with the limit fixed before the check."
+        },
+        "trap": {
+          "en": "Skewness sums up a shape in one number; two columns on either side of the limit look more alike than their verdicts."
+        }
+      },
+      "prep.changed": {
+        "text": {
+          "en": "Which columns get a transformation, and why?"
+        },
+        "reading": {
+          "changed": {
+            "see": {
+              "en": "{column} has a tail of high values, skewness {value} for a limit of {threshold}; the log draws the large values closer."
+            },
+            "conclude": {
+              "en": "The log narrows the large values, which would otherwise weigh much on a straight line; it is learnt on the training part of each fold."
+            },
+            "cannot": {
+              "en": "The histogram does not read the target; it does not say whether the log will reduce the error."
+            }
+          },
+          "none": {
+            "see": {
+              "en": "No column gets a transformation; every check stays under its limit."
+            },
+            "conclude": {
+              "en": "The columns enter the models as they are."
+            },
+            "cannot": {
+              "en": "Under the limit does not mean without effect on the error."
+            }
+          }
+        },
+        "how": {
+          "en": "Left, the column as written; right, its log."
+        },
+        "trap": {
+          "en": "The right axis is in log; a step is a ratio, not a difference."
+        }
+      },
+      "prep.unchanged": {
+        "text": {
+          "en": "Why are the other columns left as they are?"
+        },
+        "reading": {
+          "default": {
+            "see": {
+              "en": "Columns left as they are: {n_unchanged}; each of their checks stays under its limit."
+            },
+            "conclude": {
+              "en": "These columns enter the models as they are; no rule asks to change them, and a change without a recorded reason would be made by eye."
+            },
+            "cannot": {
+              "en": "Under the limit does not mean without effect; a transformation could still change the error."
+            }
+          }
+        },
+        "how": {
+          "en": "One line per column left as it is, with the rule that leaves it."
+        },
+        "trap": {
+          "en": "No change is a decision like any other; it has its reason, here the limit."
+        }
+      },
+      "explore.target": {
+        "text": {
+          "en": "How is the target distributed?"
+        },
+        "reading": {
+          "default": {
+            "see": {
+              "en": "{target} goes from {min} to {max} {unit}, median {median}, over {n} development rows."
+            },
+            "conclude": {
+              "en": "Half of the rows lie between {q25} and {q75} {unit}; the mean, {mean}, is what the reference predicts for every row."
+            },
+            "cannot": {
+              "en": "This chart says nothing of the link between the target and the other columns, nor of rows outside the period of the data."
+            }
+          }
+        },
+        "how": {
+          "en": "Each bar counts the rows in a band of the target; the dashed line marks the median."
+        },
+        "trap": {
+          "en": "The width of the bands changes the shape; a bump can appear or vanish."
+        }
+      },
+      "explore.features": {
+        "text": {
+          "en": "Which variables move with the target, straight or curved?"
+        },
+        "reading": {
+          "outside": {
+            "see": {
+              "en": "Along {column}, the mean of {target} goes from {first_mean} in the lowest band to {last_mean} in the highest."
+            },
+            "conclude": {
+              "en": "The gap between bands is larger than what shuffling the target draws; this column carries a signal. How straight it is, the models will measure."
+            },
+            "cannot": {
+              "en": "A link is not a cause; it describes these rows, not the effect of changing this column for one row."
+            }
+          },
+          "inside": {
+            "see": {
+              "en": "Along {column}, the mean of {target} goes from {first_mean} in the lowest band to {last_mean} in the highest."
+            },
+            "conclude": {
+              "en": "The gap between bands stays within what chance draws by shuffling the target; this chart shows no clear signal."
+            },
+            "cannot": {
+              "en": "No clear signal alone does not mean no use within a model."
+            }
+          }
+        },
+        "how": {
+          "en": "One point per band of the column, the mean of the target with its interval; the grey band is what chance draws."
+        },
+        "trap": {
+          "en": "Bands hide the spread inside each one; a smooth mean can cover very different rows."
+        }
+      },
+      "explore.redundant": {
+        "text": {
+          "en": "Do some variables say the same thing?"
+        },
+        "reading": {
+          "flagged": {
+            "see": {
+              "en": "{n_flagged} pairs of predictors reach {level} or more in absolute value; the strongest, {a} and {b}, reach {value}."
+            },
+            "conclude": {
+              "en": "Strongly linked predictors say nearly the same thing; a prediction can stay good, but their separate coefficients will be unstable and will not read one by one."
+            },
+            "cannot": {
+              "en": "A strong correlation does not say which one matters most, nor whether one is needed."
+            }
+          },
+          "none": {
+            "see": {
+              "en": "No pair of predictors reaches {level} in absolute value."
+            },
+            "conclude": {
+              "en": "The predictors carry distinct information; their coefficients can be read one by one with less risk."
+            },
+            "cannot": {
+              "en": "A correlation sums up a straight trend; two columns linked along a curve can show a modest number."
+            }
+          }
+        },
+        "how": {
+          "en": "Each cell crosses two predictors; the darker, the stronger the link."
+        },
+        "trap": {
+          "en": "A correlation sums up a straight trend; two columns linked along a curve can show a modest number."
+        }
+      },
+      "models.beat": {
+        "text": {
+          "en": "Does the linear model err less than the reference, out of fold?"
+        },
+        "reading": {
+          "beats": {
+            "see": {
+              "en": "Out of fold, the linear model errs by {linear} {unit} ({measure}), the reference by {reference}; the linear model errs less in {n_better} of {k} folds."
+            },
+            "conclude": {
+              "en": "The linear model errs less than predicting the mean, fold after fold; it learns something from the columns. The criterion is judged only on the final test."
+            },
+            "cannot": {
+              "en": "These figures served to compare; they are a little optimistic. They do not say whether a more flexible shape would do better."
+            }
+          },
+          "mixed": {
+            "see": {
+              "en": "Out of fold, the linear model errs by {linear} {unit} ({measure}), the reference by {reference}; the linear model errs less in {n_better} of {k} folds."
+            },
+            "conclude": {
+              "en": "The linear model does not err less than the reference in every fold; what it learns from the columns is fragile."
+            },
+            "cannot": {
+              "en": "These figures served to compare; they do not say whether another shape would do better."
+            }
+          }
+        },
+        "how": {
+          "en": "Small circles, one per fold; disc, the mean."
+        },
+        "trap": {
+          "en": "The folds are not independent; their spread understates the real uncertainty."
+        }
+      },
+      "models.where": {
+        "text": {
+          "en": "Where does the linear model err?"
+        },
+        "reading": {
+          "grows": {
+            "see": {
+              "en": "Over the {n} rows predicted out of fold, the size of the error grows with the prediction: rank correlation {rho} between them."
+            },
+            "conclude": {
+              "en": "The errors are not spread evenly along the prediction; one interval width would be wrong for every row. The Variants step examines this pattern."
+            },
+            "cannot": {
+              "en": "This cloud does not say which column causes the gap, nor whether another model would correct it."
+            }
+          },
+          "even": {
+            "see": {
+              "en": "Over the {n} rows predicted out of fold, the size of the error barely moves with the prediction: rank correlation {rho} between them."
+            },
+            "conclude": {
+              "en": "The errors keep about the same size along the prediction range."
+            },
+            "cannot": {
+              "en": "This cloud does not say which column causes the gaps, nor whether another model would correct them."
+            }
+          }
+        },
+        "how": {
+          "en": "One point per row, predicted across, observed up, on the same scale; on the diagonal the prediction is perfect."
+        },
+        "trap": {
+          "en": "Without the same scale on both axes, the diagonal would not be the perfect prediction and the cloud would look shifted."
+        }
+      },
+      "variants.shape": {
+        "text": {
+          "en": "Do the linear model's errors draw a shape?"
+        },
+        "reading": {
+          "shape": {
+            "see": {
+              "en": "Along {column}, the mean residual by band goes from {low} to {high} {unit}."
+            },
+            "conclude": {
+              "en": "The errors draw a shape along this column, wider than the engine's bound of {bound} {unit}; a straight line misses part of the relation."
+            },
+            "cannot": {
+              "en": "A shape in the residuals says a straight line misses something, not what would fix it."
+            }
+          },
+          "flat": {
+            "see": {
+              "en": "Along {column}, the mean residual by band goes from {low} to {high} {unit}."
+            },
+            "conclude": {
+              "en": "The errors stay within the engine's bound of {bound} {unit} along this column; no clear shape."
+            },
+            "cannot": {
+              "en": "No shape along one column does not mean none along a combination of columns."
+            }
+          }
+        },
+        "how": {
+          "en": "One point per band of the column, the mean residual; above zero the model predicts too low."
+        },
+        "trap": {
+          "en": "A band with few rows can draw a shape by itself."
+        }
+      },
+      "variants.period": {
+        "text": {
+          "en": "Is the error stable from one period to the next?"
+        },
+        "reading": {
+          "drift": {
+            "see": {
+              "en": "The linear model's mean residual goes from {first_bias} {unit} in the first band of {column} to {last_bias} in the last band."
+            },
+            "conclude": {
+              "en": "The model errs in a direction that changes with the periods, beyond the engine's bound of {bound} {unit}; a limit to write in the conclusion."
+            },
+            "cannot": {
+              "en": "With {n_bands} bands, it is a signal, not a proof; nothing says how the model would behave after the last period."
+            }
+          },
+          "stable": {
+            "see": {
+              "en": "The linear model's mean residual goes from {first_bias} {unit} in the first band of {column} to {last_bias} in the last band."
+            },
+            "conclude": {
+              "en": "The direction of the error stays within the engine's bound of {bound} {unit} from one period to the next."
+            },
+            "cannot": {
+              "en": "With {n_bands} bands, stability here says nothing of the periods after the data."
+            }
+          }
+        },
+        "how": {
+          "en": "One bar per period band; to the left the model over-predicts, to the right it under-predicts."
+        },
+        "trap": {
+          "en": "Bands of unequal size weigh unequally; a small band moves more by chance."
+        }
+      },
+      "choice.best": {
+        "text": {
+          "en": "Which configuration errs least, and is the gap larger than the noise?"
+        },
+        "reading": {
+          "beyond": {
+            "see": {
+              "en": "Lowest mean error, {best_name}: {best_mean} {unit}; the linear model: {linear_mean}."
+            },
+            "conclude": {
+              "en": "The gap between the lowest and the linear model is larger than the noise from fold to fold; their paired interval excludes zero."
+            },
+            "cannot": {
+              "en": "These figures served to choose; the lowest mean is flattered by the choice itself, by about {optimism} {unit}."
+            }
+          },
+          "within": {
+            "see": {
+              "en": "Lowest mean error, {best_name}: {best_mean} {unit}; the linear model: {linear_mean}."
+            },
+            "conclude": {
+              "en": "The gap between the lowest and the linear model stays within the noise from fold to fold; their paired interval includes zero."
+            },
+            "cannot": {
+              "en": "These figures served to choose; the lowest mean is flattered by the choice itself, by about {optimism} {unit}."
+            }
+          },
+          "alone": {
+            "see": {
+              "en": "Lowest mean error, {best_name}: {best_mean} {unit}; the linear model: {linear_mean}."
+            },
+            "conclude": {
+              "en": "The linear model has the lowest mean error of the configurations compared."
+            },
+            "cannot": {
+              "en": "These figures served to choose; the lowest mean is flattered by the choice itself."
+            }
+          }
+        },
+        "how": {
+          "en": "One line per configuration; small circles, the folds; disc, the mean."
+        },
+        "trap": {
+          "en": "Means close to each other can hide folds where the order flips."
+        }
+      },
+      "choice.simplest": {
+        "text": {
+          "en": "Which is the simplest configuration within one standard error of the best?"
+        },
+        "reading": {
+          "default": {
+            "see": {
+              "en": "The one-standard-error bound is {bound} {unit}, the lowest mean plus one standard error of {se}; {n_within} configuration(s) sit under it."
+            },
+            "conclude": {
+              "en": "The rule weighs simplicity against a gap smaller than the noise; it was fixed before any result was seen."
+            },
+            "cannot": {
+              "en": "The rule does not say that the simplest configuration is the best for every use; that stays your decision."
+            }
+          }
+        },
+        "how": {
+          "en": "The dashed line is the bound; the configurations left of it are within the noise of the best."
+        },
+        "trap": {
+          "en": "The standard error of a few folds is itself uncertain."
+        }
+      },
+      "final.what": {
+        "text": {
+          "en": "What will the opening measure, and on which rows?"
+        },
+        "reading": {
+          "chosen": {
+            "see": {
+              "en": "The opening measures {model_name} once on the {sealed} sealed rows, against the reference measured on the same rows."
+            },
+            "conclude": {
+              "en": "No step of the study has used these rows; their figure is the study's independent evidence."
+            },
+            "cannot": {
+              "en": "One opening on {sealed} rows gives one measure with its interval, not a guarantee on later data."
+            }
+          },
+          "unchosen": {
+            "see": {
+              "en": "The opening will measure the chosen configuration once on the {sealed} sealed rows, against the reference measured on the same rows."
+            },
+            "conclude": {
+              "en": "No step of the study has used these rows; their figure will be the study's independent evidence."
+            },
+            "cannot": {
+              "en": "One opening gives one measure with its interval, not a guarantee on later data."
+            }
+          }
+        },
+        "how": {
+          "en": "The sealed part is highlighted; the development rows stay grey."
+        },
+        "trap": {
+          "en": "A second opening would no longer be independent evidence."
+        }
+      },
+      "conclusion.beat": {
+        "text": {
+          "en": "Does the model beat the reference on the final test?"
+        },
+        "reading": {
+          "beats": {
+            "see": {
+              "en": "On the final test, {model_name} errs by {final} {unit}, the reference by {final_reference}; in development it erred by {development}."
+            },
+            "conclude": {
+              "en": "The model errs less than the reference on rows no choice used; its advantage seen in development holds on independent rows."
+            },
+            "cannot": {
+              "en": "The final test comes from the same period as the development rows; it says nothing of later ones."
+            }
+          },
+          "loses": {
+            "see": {
+              "en": "On the final test, {model_name} errs by {final} {unit}, the reference by {final_reference}; in development it erred by {development}."
+            },
+            "conclude": {
+              "en": "The model does not err less than the reference on the final test; its advantage in development does not hold on independent rows."
+            },
+            "cannot": {
+              "en": "One final test does not say why the advantage vanished."
+            }
+          }
+        },
+        "how": {
+          "en": "Left, the development figures; right, the final test; one scale, with intervals."
+        },
+        "trap": {
+          "en": "The development figure was used to choose; comparing it with the final one shows the optimism, not a trend."
+        }
+      },
+      "conclusion.criterion": {
+        "text": {
+          "en": "Is your criterion met?"
+        },
+        "reading": {
+          "met_low": {
+            "see": {
+              "en": "Reduction of {gain} [{low} ; {high}] of the reference's error, against a minimum of {min_share}."
+            },
+            "conclude": {
+              "en": "The criterion fixed before any model is met, even at the bottom of the interval."
+            },
+            "cannot": {
+              "en": "Reaching the minimum does not say the model is enough for every use; that is a business question."
+            }
+          },
+          "met_point": {
+            "see": {
+              "en": "Reduction of {gain} [{low} ; {high}] of the reference's error, against a minimum of {min_share}."
+            },
+            "conclude": {
+              "en": "The criterion is met at the point estimate, but the interval reaches below the minimum."
+            },
+            "cannot": {
+              "en": "Reaching the minimum does not say the model is enough for every use; that is a business question."
+            }
+          },
+          "not_met": {
+            "see": {
+              "en": "Reduction of {gain} [{low} ; {high}] of the reference's error, against a minimum of {min_share}."
+            },
+            "conclude": {
+              "en": "The criterion fixed before any model is not met on the final test."
+            },
+            "cannot": {
+              "en": "Missing the minimum does not say the model is useless; it says the bar fixed beforehand is not reached."
+            }
+          }
+        },
+        "how": {
+          "en": "The gauge shows the reduction and its interval against the minimum line."
+        },
+        "trap": {
+          "en": "The interval comes from a bootstrap over the final rows; it does not cover other periods."
+        }
+      },
+      "conclusion.where": {
+        "text": {
+          "en": "Where does it err on the final rows?"
+        },
+        "reading": {
+          "default": {
+            "see": {
+              "en": "On the {n} final rows, the mean residual is {mean_residual} {unit} and the largest absolute error {max_abs}."
+            },
+            "conclude": {
+              "en": "The points sit around the diagonal on the whole range; the errors on the final rows look like those seen in development."
+            },
+            "cannot": {
+              "en": "{n} rows show where the model errs on this sample, not on rows of another period."
+            }
+          }
+        },
+        "how": {
+          "en": "One point per final row, predicted across, observed up, on the same scale."
+        },
+        "trap": {
+          "en": "A few points far from the diagonal can draw the eye more than the bulk of the rows."
+        }
+      }
+    }
+  }
+}
