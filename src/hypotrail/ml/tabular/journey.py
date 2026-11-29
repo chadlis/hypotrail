@@ -916,14 +916,20 @@ def variant_contingency_fields(
 
 
 def feature_availability(
-    workload: Mapping, *, kept_uncertain: Sequence[str] = (),
+    workload: Mapping, *, kept_uncertain: Sequence[str] = (), column_order: Sequence[str] | None = None,
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """Return the kept features and the closed set of uncertain alternatives."""
+    """Return kept features in the verified source order, or the frozen declaration's order."""
     target = workload["target_column"]
+    declared = workload["columns"]
+    order = tuple(declared) if column_order is None else tuple(column_order)
+    if column_order is not None and (
+        isinstance(column_order, str) or len(order) != len(declared)
+        or not all(isinstance(name, str) for name in order) or set(order) != declared.keys()
+    ):
+        raise ValueError("The source order must contain each declared column exactly once.")
     columns = {
-        name: column["availability"]["value"]
-        for name, column in workload["columns"].items()
-        if name != target and column["role"] == "feature"
+        name: declared[name]["availability"]["value"]
+        for name in order if name != target and declared[name]["role"] == "feature"
     }
     uncertain = tuple(
         name for name in workload["uncertain_columns"] if columns.get(name) in ("uncertain", "unknown")
@@ -1026,7 +1032,8 @@ def _structural_values(record: Mapping, analysis: str, column: str | None, basis
 
 def preprocessing_draft(
     workload: Mapping, quality: tuple[str, Mapping],
-    distributions: Mapping[str, tuple[str, Mapping]] | None = None, *, kept_uncertain: Sequence[str] = (),
+    distributions: Mapping[str, tuple[str, Mapping]] | None = None, *,
+    kept_uncertain: Sequence[str] = (), column_order: Sequence[str] | None = None,
 ) -> dict:
     """Compose preparation options from resolved, verified structural results."""
     quality_id, quality_record = quality
@@ -1036,7 +1043,7 @@ def preprocessing_draft(
         name: (result_id, _structural_values(record, "distribution", name, basis))
         for name, (result_id, record) in (distributions or {}).items()
     }
-    keep, _ = feature_availability(workload, kept_uncertain=kept_uncertain)
+    keep, _ = feature_availability(workload, kept_uncertain=kept_uncertain, column_order=column_order)
     numeric = {name for name in keep if workload["columns"][name]["type"] in ("numeric", "integer")}
     copy = _catalog("texts")["python"]["preparation"]
     reasons = []

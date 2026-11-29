@@ -196,3 +196,43 @@ def test_preparation_refuses_inapplicable_or_target_read_results(altered):
     distribution = {**structural_record("distribution", {"numeric": {"skewed": True}}, "weight"), **altered}
     with pytest.raises(ValueError, match="target-free development"):
         preprocessing_draft(auto_mpg(), ("q", quality), {"weight": ("d", distribution)})
+
+
+def test_frozen_choices_use_verified_source_order_and_old_declaration_fallback(tmp_path):
+    from hypotrail.ml.tabular.journey import feature_availability, preprocessing_draft
+
+    inputs = tabular_inputs(tmp_path)
+    study = tmp_path / "study"
+    spec = initialize(inputs, study)["study"]
+    refs = {item["ref"]["role"]: item["ref"] for item in spec["artifacts"]}
+    frozen = canonical.loads(artifacts.read_verified(study, refs["tabular_workload"]))
+    source_order = canonical.loads(artifacts.read_verified(study, refs["tabular_sampling"]))["columns"]
+    quality = structural_record("quality", {})
+    distributions = {
+        name: (name, structural_record("distribution", {"numeric": {"skewed": True}}, name))
+        for name in ("acceleration", "weight")
+    }
+
+    legacy, _ = feature_availability(frozen, kept_uncertain=("acceleration",))
+    assert legacy == ("acceleration", "cylinders", "displacement", "horsepower", "origin", "weight")
+    resolved, _ = feature_availability(frozen, kept_uncertain=("acceleration",), column_order=source_order)
+    assert resolved == ("cylinders", "displacement", "horsepower", "weight", "acceleration", "origin")
+
+    old_draft = preprocessing_draft(frozen, ("q", quality), distributions, kept_uncertain=("acceleration",))
+    draft = preprocessing_draft(
+        frozen, ("q", quality), distributions, kept_uncertain=("acceleration",), column_order=source_order,
+    )
+    assert old_draft["value"]["log_transform"] == ["acceleration", "weight"]
+    assert draft["value"]["log_transform"] == ["weight", "acceleration"]
+    assert [reason["column"] for reason in draft["reasons"]] == ["weight", "acceleration"]
+    assert draft["motivated_by"] == ["q", "weight", "acceleration"]
+
+
+def test_supplied_source_order_must_cover_the_declared_columns_once():
+    from hypotrail.ml.tabular.journey import feature_availability
+
+    workload = auto_mpg()
+    order = tuple(workload["columns"])
+    for invalid in (order[:-1], (*order, order[0]), (*order[:-1], "undeclared")):
+        with pytest.raises(ValueError, match="each declared column exactly once"):
+            feature_availability(workload, column_order=invalid)
