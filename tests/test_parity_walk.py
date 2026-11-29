@@ -19,7 +19,7 @@ from test_tabular_split_pause import _advance, _authorize_split, _split_inputs
 from hypotrail import cli
 from hypotrail.core import decisions, explorations, lock, study_write, write_journal
 from hypotrail.core.errors import IntegrityError
-from hypotrail.ml.tabular import journey
+from hypotrail.ml.tabular import exploration_records, journey
 
 
 def _check_framing_pause(study, name, n, *selectors):
@@ -187,7 +187,40 @@ def test_native_preparation_digest_names_only_verified_aggregate_looks(tmp_path,
             "figures slightly optimistic."
         )
     assert "".join(segment["text"] for segment in read["pause"]["digest"]) == expected
+    if unverified is None:
+        activity_words = journey._guide_activity_words
+        literal = "{synthetic_column}"
+
+        def literal_column(activity, audience):
+            return activity_words(activity, audience).replace("horsepower", literal)
+
+        monkeypatch.setattr(journey, "_guide_activity_words", literal_column)
+        plain = _check_framing_pause(study, "08-preprocessing-pause.json", 8)
+        assert "".join(segment["text"] for segment in plain["pause"]["digest"]) == expected.replace(
+            "(horsepower)", f"({literal})",
+        )
     assert write_journal.entries(study) == before
+
+
+def test_prior_look_names_cannot_substitute_another_journaled_artifact(tmp_path, monkeypatch):
+    study = _walk_native_framing(tmp_path, monkeypatch, target_values=(12, 28, 25, 36, 44))
+    for analysis in ("target_summary", "data_card"):
+        code, receipt, err = run_json(
+            "explore", "--study", study, "--analysis", analysis,
+            "--read-sequence", write_journal.write_sequence(study), "--request-id", f"synthetic-identity-{analysis}",
+        )
+        assert code == 0 and err == "" and receipt["exploration"]["reads_target"] is True
+    stored = write_journal.entries(study)
+    summary_begin, summary_end, sample_begin, sample_end = stored[-4:]
+    record, mark = summary_end["written"]
+    structural = {**summary_end, "written": [record, {**mark, "kind": study_write.EXPLORATION_WITHOUT_TARGET}]}
+    legacy_sample = {**sample_end, "written": sample_end["written"][:1]}
+    projected = [summary_begin, structural, summary_begin, summary_end, sample_begin, legacy_sample]
+
+    look_ids = exploration_records.target_look_ids(study, projected)
+    assert look_ids == {sample_end["written"][0]["id"]}
+    assert exploration_records.named_development_looks(study, projected, look_ids) == ()
+    assert write_journal.entries(study) == stored
 
 
 def test_variant_verifies_its_evidence_before_scanning_historical_looks(tmp_path, inputs, monkeypatch):

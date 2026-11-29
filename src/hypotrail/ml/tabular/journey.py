@@ -13,7 +13,7 @@ from ..partitions import DEV, PUBLIC_CHECK
 from .development import PIN_ENV
 from .exploration_records import (
     TRAIN_EXPLORATIONS, current_split, journal_before_training, named_development_looks, preparation_evidence,
-    target_looks, training_progress,
+    target_look_ids, target_looks, training_progress,
 )
 
 
@@ -526,14 +526,15 @@ def read(
                     *(preparation[key] for key in ("context", "method", "interpretation", "consequence")),
                 ]
                 if digest := templates.get("digest"):
-                    look_count = target_looks(study, journal)
+                    look_ids = target_look_ids(study, journal)
+                    look_count = len(look_ids)
                     if look_count == 0:
                         digest.append(copy["guide"]["decision_summary"]["preparation_without_target_look"])
-                    elif activities := named_development_looks(study, journal, look_count):
+                    elif activities := named_development_looks(study, journal, look_ids):
                         labels = [_guide_activity_words(activity, copy["audience"]) for activity in activities]
                         words = copy["preparation"]
-                        summary = words["target_looks"].format_map(draft_look_fields(look_count, _join_guide_words(labels)))
-                        digest.extend([summary, words["look_explanation"]])
+                        values = {"looks": str(look_count), "activities": _join_guide_words(labels)}
+                        digest.extend([words["target_looks"], words["look_explanation"]])
         elif current["step"] == _TRAIN_EDA and len(training_results) == len(TRAIN_EXPLORATIONS):
             approved = copy["training_work"]
             explanation = content["steps"][_TRAIN_EDA]

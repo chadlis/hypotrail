@@ -171,8 +171,8 @@ def _legacy_look(study: Path, identifier: str) -> bool:
     return analysis == b"data_card"
 
 
-def target_looks(study: Path, entries: Sequence[Mapping]) -> int:
-    """Count distinct target looks from completed exploration Writes in one journal prefix."""
+def target_look_ids(study: Path, entries: Sequence[Mapping]) -> frozenset[str]:
+    """Identify distinct target looks from completed exploration Writes in one journal prefix."""
     observed: dict[str, bool] = {}
     for entry in entries:
         if entry["command"] != study_write.EXPLORE or entry.get("outcome") != write_journal.COMPLETED:
@@ -191,10 +191,15 @@ def target_looks(study: Path, entries: Sequence[Mapping]) -> int:
             else:
                 record_path(identifier)
                 observed[identifier] = identifier in target
-    return sum(observed.values())
+    return frozenset(identifier for identifier, reads_target in observed.items() if reads_target)
 
 
-def named_development_looks(study: Path, entries: Sequence[Mapping], count: int) -> tuple[str, ...]:
+def target_looks(study: Path, entries: Sequence[Mapping]) -> int:
+    """Count distinct target looks from completed exploration Writes in one journal prefix."""
+    return len(target_look_ids(study, entries))
+
+
+def named_development_looks(study: Path, entries: Sequence[Mapping], expected_ids: frozenset[str]) -> tuple[str, ...]:
     """Name the activities only if every counted look is a verified Development aggregate."""
     from .explore import TARGET_ANALYSES
 
@@ -203,7 +208,7 @@ def named_development_looks(study: Path, entries: Sequence[Mapping], count: int)
     }
     activities = {}
     for write in explorations.completed_writes(entries, require_exact_marks=True):
-        if write.reads_target is not True or write.identifier in activities:
+        if write.reads_target is not True or write.identifier not in expected_ids or write.identifier in activities:
             continue
         header = explorations.read_header(study, write, retained_specs, expected_target=True)
         if header is None:
@@ -223,7 +228,7 @@ def named_development_looks(study: Path, entries: Sequence[Mapping], count: int)
         if not isinstance(record.get("values"), dict) or canonical.dumps(record) != evidence.data:
             return ()
         activities[write.identifier] = f"eda.{analysis}:{column}" if column else f"eda.{analysis}"
-    return tuple(sorted(set(activities.values()))) if len(activities) == count else ()
+    return tuple(sorted(set(activities.values()))) if activities.keys() == expected_ids else ()
 
 
 def preparation_evidence(
