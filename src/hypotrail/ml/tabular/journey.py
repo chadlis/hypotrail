@@ -28,6 +28,8 @@ _REVIEW_POSITIONS = {
     _FEATURE_AVAILABILITY: 3, _ERROR_METRIC: 5, _SUCCESS_CRITERION: 6, _PREPARATION: 8, _MODEL_VARIANT: 11,
 }
 _CRITERION_SHARES = (0.05, 0.1, 0.2)
+# Typed value from the approved 04-split-pause.change capture, used only for receipt classification.
+_LEGACY_SPLIT_RECEIPT = {"method": "temporal_folds", "folds": 5, "seed": 20261017}
 
 
 class _CriterionValue(TypedDict):
@@ -94,19 +96,10 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
     return None
 
 
-def prediction_time_choice(pause: Mapping, option_id: str) -> dict | None:
-    """Resolve the declared prediction moment only from its current Decision pause."""
-    return _declared_choice(pause, option_id, _PREDICTION_TIME)
-
-
-def split_choice(pause: Mapping, option_id: str) -> dict | None:
-    """Resolve the declared split only from its current Decision pause."""
-    return _declared_choice(pause, option_id, _SPLIT)
-
-
-def _declared_choice(pause: Mapping, option_id: str, expected_step: str) -> dict | None:
+def declared_choice(pause: Mapping, option_id: str) -> dict | None:
+    """Resolve the declared prediction moment or split from the current Decision pause."""
     if (
-        pause["id"] != expected_step or pause["kind"] != "decision"
+        pause["id"] not in (_PREDICTION_TIME, _SPLIT) or pause["kind"] != "decision"
         or option_id != "declared" or (pause.get("value") or {}).get("id") != option_id
     ):
         return None
@@ -1310,6 +1303,8 @@ def recorded_proposal(study: Path, step_name: str, record: Mapping) -> str:
     step = record["question_id"].removeprefix("journey:")
     if step == _PREDICTION_TIME:
         value = record["question"].rsplit("\n\n", 1)[0]
+    elif step == _SPLIT:
+        value = _LEGACY_SPLIT_RECEIPT
     elif step == _ERROR_METRIC:
         value = {"metric": record["option_id"]}
     else:

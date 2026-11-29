@@ -1191,6 +1191,7 @@ def _journey(args) -> int:
 _TYPED_PROPOSALS = {
     "prediction_time": ("declared",),
     "feature_availability": ('keep:[]',),
+    "split": ("declared",),
     "error_metric": ("mae", "rmse"),
     "preprocessing": ("draft", "default"),
     "model_variant": ('variants:["ridge_nested_cv","ebm"]',),
@@ -1690,10 +1691,10 @@ def _verified_journey_proposal(pause, option_id, read_pause):
     step = pause["id"]
     if pause["kind"] != "decision" or option_id not in _TYPED_PROPOSALS.get(step, ()):
         return None
-    if step == "prediction_time":
+    if step in ("prediction_time", "split"):
         from hypotrail.ml.tabular import journey
 
-        return journey.prediction_time_choice(pause, option_id)
+        return journey.declared_choice(pause, option_id)
     active = (pause.get("value") or {}).get("id")
     alternate = step == "error_metric" or (step == "preprocessing" and active == "draft" and option_id == "default")
     if active not in _TYPED_PROPOSALS[step] or (active != option_id and not alternate):
@@ -1725,15 +1726,12 @@ def _journey_choice(study, spec, pause, option_id):
     from hypotrail.core import study as layout
     from hypotrail.ml.tabular import journey
 
-
     def read_pause(*, step, value):
         return journey.read(
             study, spec, layout.tabular_workload_ref(spec), part="pause", since=None, language="en",
             step=step, value=value,
         )
 
-    if pause["id"] == "split":
-        return journey.split_choice(pause, option_id)
     if pause["id"] == "success_criterion":
         return _criterion_reply(pause, option_id, read_pause, persisted=True)
     return _verified_journey_proposal(pause, option_id, read_pause)

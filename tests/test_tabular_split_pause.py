@@ -125,7 +125,7 @@ def test_unoffered_split_adoption_and_advance_do_not_write(tmp_path, monkeypatch
 
     def capture_only(_study, *, prepare_answer, **_):
         prepare_answer(None)
-        pytest.fail("The Split pause must refuse adoption before preparing a record")
+        pytest.fail("An unknown Split value must be refused before preparing a record")
 
     def fail_child(*_args, **_kwargs):
         pytest.fail("A Split preview must not start a command")
@@ -133,7 +133,7 @@ def test_unoffered_split_adoption_and_advance_do_not_write(tmp_path, monkeypatch
     monkeypatch.setattr(decisions, "decide", capture_only)
     monkeypatch.setattr(cli, "_advance_child", fail_child)
     code, chat, _ = run_json(
-        "journey", "answer", "--study", study, "--pause", "split", "--option", "adopt", "--value", "declared",
+        "journey", "answer", "--study", study, "--pause", "split", "--option", "adopt", "--value", "synthetic-unknown",
         "--channel", "chat_choice", "--request-id", "synthetic-split-answer", "--read-sequence", read["write_sequence"],
     )
     assert code != 0 and chat["error"]["code"] == "OPTION_NOT_OFFERED"
@@ -154,6 +154,70 @@ def _adoption(study, spec, read):
         "--artifact", spec["revision"], "--request-id", "synthetic-split-decide",
         "--read-sequence", read["write_sequence"],
     ]
+
+
+@pytest.mark.parametrize("picked", (True, False))
+def test_split_chat_receipt_and_replay_use_the_pinned_value(tmp_path, monkeypatch, picked):
+    from hypotrail.ml.tabular.journey import _LEGACY_SPLIT_RECEIPT
+
+    study, spec = _reach_split(tmp_path)
+    read = _read(study)
+    old_change = REFERENCE.with_name("04-split-pause.change.json").read_bytes()
+    assert hashlib.sha256(old_change).hexdigest() == "db9098ed2a350a06f8e433ab9b97011820bb14489cfb2e66e8d5932307783158"
+    old_value = json.loads(old_change)["before_proposal"]["default_value"]
+    assert _LEGACY_SPLIT_RECEIPT == old_value
+    approved = json.loads(REFERENCE.with_name("04-split.chat.json").read_bytes())[2]["record"]
+    prior = write_journal.entries(study)
+    actual_decide = decisions.decide
+    record = None
+
+    def capture_only(_study, *, prepare_answer, **_):
+        nonlocal record
+        prepared = prepare_answer(record)
+        if record is not None:
+            assert all(record[key] == value for key, value in prepared.items())
+            return record, True
+        assert prepared["option_id"] == "declared" and prepared["question_id"] == "journey:split"
+        assert prepared["cited_ids"] == [spec["revision"]] and prepared["question"] == read["pause"]["question"]
+        # The real proxy Write exercises the queued refresh without persisting the captured chat Decision.
+        with monkeypatch.context() as proxy:
+            proxy.setattr(decisions, "decide", actual_decide)
+            code, adopted, err = run_json(*_adoption(study, spec, read))
+            assert code == 0 and err == ""
+            assert adopted["decision"]["author"] == "proxy"
+        record = {**prepared, **{
+            key: adopted["decision"][key] for key in ("decision_id", "revision", "write_sequence")
+        }}
+        return record, False
+
+    monkeypatch.setattr(decisions, "decide", capture_only)
+    args = (
+        "journey", "answer", "--study", study, "--pause", "split", "--option", "adopt",
+        "--request-id", "synthetic-split-chat", "--read-sequence", read["write_sequence"],
+    )
+    if picked:
+        args += ("--channel", "chat_choice")
+        words, basis, mode = approved["capturedWords"], approved["basis"], "picked"
+    else:
+        words, basis, mode = f'I adopt seed {old_value["seed"]}.\n', "restated", "typed"
+        args += ("--channel", "chat_relayed", "--value", "declared", "--words", words)
+    code, answer, err = run_json(*args)
+    assert code == 0 and err == ""
+    assert answer["decision"]["words"]["texts"] == [words]
+    assert answer["recorded"] == (
+        f'Recorded · Split · {approved["value"]} · your words: "{words}" · {basis} · guided · '
+        f'{mode} in the chat, relayed, not authenticated'
+    )
+    progress, _ = _split_copy()
+    assert answer["pause"] is None and answer["panel_line"] is None
+    assert answer["then"]["text"] == [{"text": progress}]
+    code, replay, err = run_json(*args)
+    assert code == 0 and err == "" and replay["replayed"]
+    assert replay["recorded"] == answer["recorded"] and replay["then"] == answer["then"]
+    code, conflict, _ = run_json(*args, "--value", "synthetic-other-value")
+    assert code != 0 and conflict["error"]["code"] == "REQUEST_CONFLICT"
+    assert len(write_journal.entries(study)) == len(prior) + 2
+    assert all(decision["author"] == "proxy" for decision in decisions.records(study))
 
 
 def _authorize_split(tmp_path, monkeypatch):
