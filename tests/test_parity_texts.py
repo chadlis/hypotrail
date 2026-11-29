@@ -1715,6 +1715,62 @@ def test_data_drawer_panel_preserves_preview_labels_and_named_segments():
         program["read_panel_copy"](changed)
 
 
+def test_path_headlines_bind_only_available_regression_figures():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]["headlines"]
+
+    from hypotrail.ml.tabular.journey import (
+        path_citable_headline,
+        path_headline_line_fields,
+        path_model_headline_fields,
+        path_quality_headline_fields,
+        path_quoted_decision_fields,
+        path_target_headline_fields,
+    )
+
+    assert "precision" not in copy and "target_rate" not in copy
+    quality = {"n_rows": 1234, "duplicates": {"n_rows": 0}}
+    item = {"current": True, "integrity": "ok", "values": quality, "result_id": "quality-record"}
+    assert path_citable_headline(item) == (quality, "quality-record")
+    assert path_citable_headline({**item, "current": False}) is None
+    assert path_citable_headline({**item, "integrity": "failed"}) is None
+    assert copy["quality"].format_map(path_quality_headline_fields(quality)) == "1,234 development rows checked, 0 duplicated"
+    assert path_quality_headline_fields({"n_rows": 1234}) is None
+    assert path_quality_headline_fields({"n_rows": 1234, "duplicates": {"n_rows": True}}) is None
+    assert copy["target_mean"].format_map(path_target_headline_fields({"mean": 0.0, "unit": "mpg"})) == (
+        "mean target 0 mpg on the explored rows"
+    )
+    assert path_target_headline_fields({"mean": float("nan")}) is None
+    models = {"models": {"fit.linear": {"mae": 1.2}, "fit.baseline": {"mae": 3}}, "unit": "mpg"}
+    comparison = copy["against"].format_map(path_model_headline_fields(models, "fit.linear", copy["error"]))
+    assert comparison == "mean absolute error 1.20 mpg against 3 mpg for the baseline"
+    assert path_model_headline_fields(models, "fit.baseline", copy["error"]) is None
+    assert path_model_headline_fields(models, "unknown", copy["error"]) is None
+    assert copy["line"].format_map(path_headline_line_fields("the linear model", comparison, copy["join"])) == (
+        "The linear model; mean absolute error 1.20 mpg against 3 mpg for the baseline."
+    )
+    assert copy["line"].format_map(path_headline_line_fields("the linear model", None, copy["join"])) == (
+        "The linear model."
+    )
+    assert path_headline_line_fields(None, None, copy["join"]) is None
+    assert copy["quoted_decision"].format_map(path_quoted_decision_fields('Before "dispatch"')) == '“Before "dispatch"”'
+    assert copy["model_changed_after_validation"].endswith("It is recorded, not refused.")
+
+
+def test_guide_options_note_preserves_recommendation_reason_and_neutral_choices():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    notes = catalog["data"]["python"]["guide"]["options_notes"]
+
+    from hypotrail.ml.tabular.journey import guide_recommended_option_note
+
+    assert notes["choice"] == "From the simplest to the most flexible; the order is not a recommendation."
+    assert notes["none"] == "No recommendation."
+    assert guide_recommended_option_note(notes["recommended"], "the linear model", "  It is the declared default.  ") == (
+        "Recommended: the linear model. It is the declared default."
+    )
+    assert guide_recommended_option_note(notes["recommended"], "the linear model", None) == "Recommended: the linear model."
+
+
 def test_seeded_panel_sample_uses_the_original_optional_unit_default():
     from hypotrail.ml.tabular.journey import panel_sample_caption_fields
 
