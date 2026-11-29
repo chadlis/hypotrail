@@ -1517,6 +1517,15 @@ def test_lesson_report_table_and_annex_copy_keep_the_source_boundaries():
     ]
 
 
+def test_lesson_report_retains_grouped_residual_table_labels():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/lesson.json").read_bytes())
+    residuals = catalog["data"]["engine"]["html"]["grouped_residuals"]
+    assert residuals == {
+        "columns": ["Value", "Rows", "Too few rows to read alone"],
+        "small_count": "yes",
+    }
+
+
 def test_report_annex_keeps_labels_before_the_recorded_fields():
     catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/lesson.json").read_bytes())
     annex = catalog["data"]["engine"]["html"]["annex"]

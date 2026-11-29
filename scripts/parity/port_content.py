@@ -2405,6 +2405,12 @@ def read_report_html_copy(source: Source) -> dict:
         "e(_model_name(m))": "model_label",
     })
     residual_model_columns = re.findall(headings, named_template(_english(model_headings, text), fields))
+    grouped_table, = [node for node in ast.walk(residuals) if isinstance(node, ast.JoinedStr)
+                      and any(isinstance(part, ast.Constant) and '<table class="residuals-by"' in part.value
+                              for part in node.values)]
+    small_count = _assigned_expression(ast.walk(residuals), "small")
+    if not isinstance(small_count, ast.IfExp) or not _is_expression(small_count.test, 'group.get("small_count")'):
+        raise ValueError("Unmapped report residual group size branch.")
     annex = list(ast.walk(functions["_annex"]))
     result_meta = _assigned_expression(annex, "meta")
     exposure = _assigned_expression(annex, "exp")
@@ -2418,6 +2424,10 @@ def read_report_html_copy(source: Source) -> dict:
         "facts": {"source_prefix": source_prefix, "note": fact_note, "structure": structure},
         "history": {"title": history_title, "note": history_note, "drift": {"label": drift_label, "body": drift_body}},
         "residual_model_columns": residual_model_columns,
+        "grouped_residuals": {
+            "columns": _report_spans(grouped_table, headings),
+            "small_count": ast.literal_eval(small_count.body),
+        },
         "annex": {
             "partition_prefix": partition_prefix, "fingerprint_prefix": fingerprint_prefix,
             "purposes_prefix": purposes_prefix, "selection_prefix": selection_prefix,
