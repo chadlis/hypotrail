@@ -150,7 +150,9 @@ def _read_header(location: Path, request: str, expected_target: bool) -> bytes |
 def read_header(study: Path, write: ExplorationWrite, specs: Mapping, *, expected_target: bool = False) -> ExplorationHeader | None:
     """Check bounded metadata for the expected development access mark."""
     identifier, request, reads_target = write
-    if identifier is None or (reads_target is True) != expected_target or _EXPLORATION_ID.fullmatch(identifier) is None:
+    if identifier is None or _EXPLORATION_ID.fullmatch(identifier) is None:
+        return None
+    if reads_target is not None and reads_target != expected_target:
         return None
     try:
         location = artifacts.resolve(study, record_path(identifier))
@@ -160,8 +162,11 @@ def read_header(study: Path, write: ExplorationWrite, specs: Mapping, *, expecte
         header = _header_pattern(expected_target).fullmatch(prefix) if prefix is not None else None
         if header is None or header["request"] != canonical.dumps(request):
             return None
-        if reads_target is None and header["analysis"].decode("ascii") not in _LEGACY_STRUCTURAL:
-            return None
+        if reads_target is None:
+            analysis = header["analysis"].decode("ascii")
+            legacy = analysis == "data_card" if expected_target else analysis in _LEGACY_STRUCTURAL
+            if not legacy:
+                return None
         spec = next((spec for revision, spec in specs.items() if canonical.dumps(revision) == header["revision"]), None)
         memberships = [
             canonical.dumps(entry["ref"]["sha256"]) for entry in spec["artifacts"] if entry["ref"]["role"] == "memberships"
