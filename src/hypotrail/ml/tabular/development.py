@@ -22,11 +22,13 @@ class Development:
     population: dict
 
 
-def _read_file() -> tuple[bytes, str]:
+def _read_file(*, expected_digest: str | None = None) -> tuple[bytes, str]:
     origin = os.environ.get("HYPOTRAIL_TABULAR_DEV_FILE")
     pin = os.environ.get("HYPOTRAIL_TABULAR_DEV_SHA256")
     if not origin or not pin:
         raise IntegrityError("DATA_MISSING", "The pinned development export was not supplied.", stage="integrity")
+    if expected_digest is not None and pin != expected_digest:
+        raise IntegrityError("DATA_INTEGRITY", "The development export pin differs from the recorded digest.", stage="integrity")
     file = Path(origin)
     try:
         resolved = file.resolve(strict=True)
@@ -57,13 +59,13 @@ def _value(cell: str, kind: str, *, target: bool) -> float | str | None:
     return cell
 
 
-def read(study: Path, spec: dict, declaration: dict) -> Development:
+def read(study: Path, spec: dict, declaration: dict, *, expected_digest: str | None = None) -> Development:
     """Verify the export's identity and exact development membership before conversion."""
     population = next(entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == "memberships")
     memberships = artifacts.read_verified(study, population)
     assignments = csv.DictReader(io.StringIO(memberships.decode("utf-8"), newline=""))
     expected = {row["row_id"]: row["fold"] for row in assignments if row["partition"] == DEV}
-    raw, digest = _read_file()
+    raw, digest = _read_file(expected_digest=expected_digest)
     columns = declaration["columns"]
     target = declaration["target_column"]
     try:

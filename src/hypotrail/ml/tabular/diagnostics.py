@@ -5,6 +5,7 @@ and the residual grouping of activities.py and eda.py.
 """
 
 import math
+import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -16,6 +17,7 @@ from hypotrail.core import study as layout
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 from hypotrail.ml.tabular import assess, development
+from hypotrail.ml.tabular.configuration import Preparation
 
 
 _NUMERIC = {"numeric", "integer"}
@@ -330,11 +332,13 @@ def _assessment_observation(study, spec, workload, configuration, assessment_id)
         study, spec, assessment["observation_set_id"], stage=_STAGE,
     )
     effective = manifest["effective_config"]
+    recorded_configuration = effective.get("configuration") or {}
     if (
         assessment["study_revision"] != revisions.identity(spec) or assessment["references_ref"] != references
         or manifest["technical_status"] != "completed" or manifest["effective_config_digest"] != canonical.digest(effective)
         or observation["provenance"].get("configuration") != configuration
-        or (effective.get("configuration") or {}).get("id") != configuration
+        or recorded_configuration.get("id") != configuration
+        or (recorded_configuration.get("declared") or {}).get("kind") != configuration
         or (effective.get("protocol") or {}).get("protocol_digest") != spec["protocol_digest"]
         or effective.get("bounds") != {"fit_partition": DEV, "validation": "out_of_fold"}
         or workload not in manifest["input_refs"]
@@ -343,6 +347,25 @@ def _assessment_observation(study, spec, workload, configuration, assessment_id)
             "OBSERVATIONS_INVALID", "The diagnostics require Assessments of the current development Configurations.", stage=_STAGE,
         )
     return observation, effective, references
+
+
+def _recorded_features(declaration: dict, linear_config: dict) -> dict[str, str]:
+    """Check the fitted features and their roles before reading their values."""
+    try:
+        expected = Preparation.from_workload(declaration)
+        preparation = linear_config["configuration"]["declared"]["preparation"]
+        numeric, categorical = preparation["numeric"], preparation["categorical"]
+        if (
+            len(numeric) != len(expected.numeric) or set(numeric) != set(expected.numeric)
+            or len(categorical) != len(expected.categorical) or set(categorical) != set(expected.categorical)
+            or tuple(preparation["log_transform"]) != expected.log_transform
+            or tuple(preparation["missing_indicators"]) != expected.missing_indicators
+        ):
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        raise IntegrityError("DATA_INTEGRITY", "The recorded features differ from the Workload declaration.", stage=_STAGE) from None
+    # Studies without a frozen display order use the feature order recorded by the Attempt.
+    return {name: declaration["columns"][name]["type"] for name in (*categorical, *numeric)}
 
 
 def read_development(
@@ -364,11 +387,13 @@ def read_development(
     )
     if linear_references["sha256"] != baseline_references["sha256"]:
         raise IntegrityError("DATA_INTEGRITY", "The Assessments used different development References.", stage=_STAGE)
+    digest = linear_config["input_digests"].get("dataset")
+    if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None or digest != baseline_config["input_digests"].get("dataset"):
+        raise IntegrityError("DATA_INTEGRITY", "The Assessments require the same recorded development export digest.", stage=_STAGE)
 
     declaration = canonical.loads(artifacts.read_verified(study, workload))
-    data = development.read(study, spec, declaration)
-    if any(config["input_digests"].get("dataset") != data.digest for config in (linear_config, baseline_config)):
-        raise IntegrityError("DATA_INTEGRITY", "The development export differs from the one used to fit the models.", stage=_STAGE)
+    feature_types = _recorded_features(declaration, linear_config)
+    data = development.read(study, spec, declaration, expected_digest=digest)
     ids, observed, predicted = assess.read_development_observations(study, linear, linear_references, stage=_STAGE)
     baseline_ids, _, baseline_predictions = assess.read_development_observations(study, baseline, baseline_references, stage=_STAGE)
     if ids != baseline_ids:
@@ -380,11 +405,6 @@ def read_development(
         raise IntegrityError("DATA_INTEGRITY", "The References differ from the development targets.", stage=_STAGE)
 
     columns = declaration["columns"]
-    preparation = linear_config["configuration"]["declared"]["preparation"]
-    used = set(preparation["numeric"] + preparation["categorical"])
-    feature_types = {name: column["type"] for name, column in columns.items() if name in used and column["role"] == "feature"}
-    if feature_types.keys() != used or target in used:
-        raise IntegrityError("DATA_INTEGRITY", "The recorded features differ from the Workload declaration.", stage=_STAGE)
     periods = [name for name, column in columns.items() if column["role"] == "time"]
     period = periods[0] if len(periods) == 1 else None
     rows = {row_id: {name: row[name] for name in feature_types} for row_id, row in zip(data.ids, data.rows, strict=True)}

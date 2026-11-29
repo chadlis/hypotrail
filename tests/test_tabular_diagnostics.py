@@ -2,6 +2,7 @@
 
 import csv
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -158,10 +159,78 @@ def test_track_read_refuses_a_new_export_pin_after_fitting(assessed_study, monke
     study, export, _, assessments = assessed_study
     export.write_bytes(export.read_bytes().replace(b",synthetic\n", b",different\n"))
     authorize_export(monkeypatch, export)
+    open_file = development.os.open
+
+    def refuse_export(path, *args, **kwargs):
+        assert Path(path) != export, "Opened a repinned development export"
+        return open_file(path, *args, **kwargs)
+
+    monkeypatch.setattr(development.os, "open", refuse_export)
 
     with pytest.raises(IntegrityError) as caught:
         read(study, assessments)
     assert caught.value.code == "DATA_INTEGRITY"
+
+
+def alter_fit(monkeypatch, observation_id, change):
+    find = layout.find_observation_set
+
+    def altered(study, identity):
+        observation, manifest = find(study, identity)
+        if identity == observation_id:
+            effective = manifest["effective_config"]
+            change(effective)
+            manifest["effective_config_digest"] = canonical.digest(effective)
+        return observation, manifest
+
+    monkeypatch.setattr(layout, "find_observation_set", altered)
+
+
+@pytest.mark.parametrize("failure", ("different_pin", "missing_pin", "excluded_feature", "wrong_kind", "missing_feature"))
+def test_track_read_refuses_conflicting_recorded_inputs_before_points(assessed_study, monkeypatch, failure):
+    study, _, _, assessments = assessed_study
+    configuration = "mean_baseline" if failure in ("different_pin", "missing_pin") else "linear"
+
+    def change(effective):
+        if failure == "different_pin":
+            effective["input_digests"]["dataset"] = "b" * 64
+        elif failure == "missing_pin":
+            del effective["input_digests"]["dataset"]
+        else:
+            preparation = effective["configuration"]["declared"]["preparation"]
+            if failure == "excluded_feature":
+                preparation["numeric"].append("acceleration")
+            elif failure == "wrong_kind":
+                preparation["categorical"].append(preparation["numeric"].pop())
+            else:
+                preparation["numeric"].remove("weight")
+
+    alter_fit(monkeypatch, assessments[configuration]["observation_set_id"], change)
+    verified = artifacts.read_verified
+
+    def metadata_only(path, ref):
+        assert ref["role"] in ("assessment", "observation_set", "tabular_workload"), ref["role"]
+        return verified(path, ref)
+
+    monkeypatch.setattr(artifacts, "read_verified", metadata_only)
+    monkeypatch.setattr(development, "read", lambda *_, **__: pytest.fail("Opened the export before checking the recorded inputs"))
+
+    with pytest.raises(IntegrityError) as caught:
+        read(study, assessments)
+    assert caught.value.code == "DATA_INTEGRITY"
+
+
+def test_residuals_keep_the_recorded_numeric_order_when_source_order_is_unavailable(assessed_study, monkeypatch):
+    study, _, _, assessments = assessed_study
+
+    def reordered(effective):
+        effective["configuration"]["declared"]["preparation"]["numeric"].reverse()
+
+    alter_fit(monkeypatch, assessments["linear"]["observation_set_id"], reordered)
+
+    result = read(study, assessments)
+
+    assert [item["column"] for item in result["by_feature"]] == ["origin", "weight", "horsepower", "displacement", "cylinders"]
 
 
 def diagnostics(rows, observed, predictions, features, **options):
