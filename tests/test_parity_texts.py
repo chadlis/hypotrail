@@ -1306,6 +1306,23 @@ def test_lesson_report_keeps_its_own_brief_and_variant_labels():
     assert engine["variant_names"]["fit.variant:2"] == "Second variant"
 
 
+def test_trial_copy_keeps_regression_grid_meanings_and_the_original_budget_explanation():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]
+    assert copy["python"]["trials"]["grid_meanings"] == {
+        "linear": "ridge penalty strength on the standardised features",
+        "ebm": "number of pairwise interaction terms",
+        "hgb": "depth of each tree",
+    }
+    evidence = copy["panel"]["evidence"]
+    assert evidence["legacy_budget_note"] == (
+        "Every variant the study ever confirmed counts, a replaced one too: the more trials on the same rows, "
+        "the more the best one is flattered by chance."
+    )
+    assert "budgetLegacy" not in evidence["variants"]
+    assert "budgetWhy" not in evidence["variants"]
+
+
 def test_trial_bibliography_preserves_legacy_locators_without_catalog_digits():
     program = runpy.run_path(str(SCRIPT))
     source = program["Source"](
@@ -1397,6 +1414,17 @@ def test_guide_recommendation_reasons_bind_the_proposed_options():
     assert "it reads in the unit of the target." in reasons["error_metric"].format_map(
         recommendation_error_unit_fields(None),
     )
+
+
+def test_evidence_features_keeps_the_original_excluded_list_wording():
+    from hypotrail.ml.tabular.journey import evidence_feature_count_fields, evidence_feature_count_variant
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    features = catalog["data"]["panel"]["evidence"]["features"]["variants"]
+    assert features[evidence_feature_count_variant(["year", "weight"])].format_map(
+        evidence_feature_count_fields("5", ["year", "weight"]),
+    ) == "5 · year, weight excluded"
+    assert features[evidence_feature_count_variant([])].format_map(evidence_feature_count_fields("7", [])) == "7"
 
 
 def test_evidence_lineage_copy_keeps_the_original_branches_and_detail_order():

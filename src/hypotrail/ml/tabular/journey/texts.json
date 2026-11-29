@@ -1028,6 +1028,11 @@
           "optimism": "Tibshirani & Tibshirani ({year}), A bias correction for the minimum error rate in cross-validation, Annals of Applied Statistics {volume}({issue}): {first_page}-{last_page}",
           "selection_note": "Development evidence: every configuration is compared on the same out-of-fold predictions of the development rows. The fold standard errors ignore the overlap of the folds' training rows (Bengio & Grandvalet {year}), so they understate the noise: the advice errs towards stopping late, not early. The final test, opened once, is not affected by this choice."
         },
+        "grid_meanings": {
+          "linear": "ridge penalty strength on the standardised features",
+          "ebm": "number of pairwise interaction terms",
+          "hgb": "depth of each tree"
+        },
         "regularisation": {
           "weak": "weaker regularisation",
           "strong": "stronger regularisation"
@@ -3465,6 +3470,16 @@
             "n"
           ]
         },
+        "features": {
+          "parameters": [
+            "count",
+            "excluded_features"
+          ],
+          "variants": {
+            "with_exclusions": "{count} · {excluded_features} excluded",
+            "without_exclusions": "{count}"
+          }
+        },
         "fingerprintMatches": {
           "template": "{modules} · fingerprint matches",
           "parameters": [
@@ -4182,7 +4197,8 @@
               "to": "To"
             }
           }
-        }
+        },
+        "legacy_budget_note": "Every variant the study ever confirmed counts, a replaced one too: the more trials on the same rows, the more the best one is flattered by chance."
       },
       "decisions": {
         "trialsTitle": "Before you answer: the trial budget and the family shortlist",

@@ -300,7 +300,7 @@ _EVIDENCE_COPY = {
     "before", "beforeItem", "done", "notYet", "openedAt", "evaluated", "changedAfter",
     "trials", "trialsWhy", "finalEvidenceTitle", "finalNotYet", "finalAbsent", "finalStale",
     "finalModels", "finalCriterion", "criterionStatus", "interval", "to", "close",
-    "idLine", "fullId", "copyId", "copyFallback", "sourceStatus", "impact", "exposure", "intervalTitle",
+    "idLine", "fullId", "copyId", "copyFallback", "sourceStatus", "impact", "exposure", "intervalTitle", "features",
     "developmentTitle", "scheme", "schemeWhy", "grouped", "sharedGroups",
     "spreadTitle", "spreadColumns", "spreadWhy", "measures", "variantTitle",
     "variantKind", "variantDifference", "variantModels", "variantSentence", "variants",
@@ -974,6 +974,34 @@ def read_evidence_exposure(node: dict) -> dict[str, str]:
     return {"separator": match[1]}
 
 
+def read_evidence_features(node: dict) -> dict:
+    """Check the original list condition and the exact feature-label composition."""
+    error = "Unmapped evidence feature count."
+    if node["kind"] != "function" or node["parameters"] != ["count", "excluded"]:
+        raise ValueError(error)
+    body = _ungroup(node["body"])
+    if body["kind"] != "conditional" or body["condition"].get("source") != "excluded.length":
+        raise ValueError(error)
+    selected = _ungroup(body["yes"])
+    if selected["kind"] != "template":
+        raise ValueError(error)
+    fields = read_binding_fields(_JOURNEY_MODULE.read_bytes(), "evidence_feature_count_fields")
+    excluded = fields[ast.dump(ast.parse('\", \".join(excluded)', mode="eval").body)]
+    parts = [
+        {**part, "syntax": {"kind": "reference", "name": excluded}}
+        if part.get("expression") == "excluded.join(', ')" else part
+        for part in selected["parts"]
+    ]
+    parameters = ["count", excluded]
+    with_exclusions = _panel_template_text({**selected, "parts": parts}, parameters)
+    without_exclusions = _panel_template_text(body["no"], parameters)
+    if with_exclusions.count("{" + excluded + "}") != 1 or without_exclusions != "{count}":
+        raise ValueError(error)
+    return {"parameters": parameters, "variants": {
+        "with_exclusions": with_exclusions, "without_exclusions": without_exclusions,
+    }}
+
+
 def read_development_variant_kind(node: dict) -> dict:
     """Retain the old penalty, dropped-group, and fallback sentences."""
     error = "Unmapped development evidence variant kind."
@@ -1037,6 +1065,8 @@ def read_panel_copy(source: Source) -> dict:
         qualified = (name, *path)
         if qualified == ("evidence", "exposure"):
             return read_evidence_exposure(node)
+        if qualified == ("evidence", "features"):
+            return read_evidence_features(node)
         if name == "decisions" and len(path) == 1:
             if path[0] in {"basis", "channelWords", "proposalStatus"}:
                 return read_decision_history_copy(path[0], node)
@@ -1105,10 +1135,16 @@ def read_panel_copy(source: Source) -> dict:
             return {"template": _panel_template_text(body, parameters), "parameters": parameters}
         raise ValueError("Unmapped panel template syntax.")
 
-    return {
+    copy = {
         entry["key"]: convert(entry["value"], (entry["key"],), excluded_members.get(entry["key"], ()))
         for entry in namespace["entries"] if entry.get("key") in _PANEL_COPY[name]
     }
+    if name == "evidence" and "variants" in copy:
+        variants, = [entry["value"] for entry in namespace["entries"] if entry.get("key") == "variants"]
+        for entry in variants["entries"]:
+            if entry.get("key") == "budgetWhy":
+                copy["legacy_budget_note"] = convert(entry["value"], ("legacy_budget_note",))
+    return copy
 
 
 _STATIC_FILES = ("glossary", "learn", "step_cards", "steps")
@@ -2304,6 +2340,8 @@ def read_trial_copy(source: Source) -> dict:
     return {
         "family": ast.literal_eval(_english_branch(constants["FAMILY_WORDS"])),
         "bibliography": read_trial_bibliography(source),
+        "grid_meanings": {family: grid["meaning"] for (family, task), grid in ast.literal_eval(constants["GRIDS"]).items()
+                          if task == "regression"},
         "regularisation": ast.literal_eval(_english_branch(regularisation)),
         "drop_group": named_template(_english(templates["drop_group"].body, text), bindings),
         "tuned": ast.literal_eval(templates["tuned"].body),

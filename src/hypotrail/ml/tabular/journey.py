@@ -136,6 +136,15 @@ def evidence_interval_title_variant(level: str | None) -> str:
     return "with_level" if level else "without_level"
 
 
+def evidence_feature_count_variant(excluded: Sequence[str]) -> str:
+    return "with_exclusions" if excluded else "without_exclusions"
+
+
+def evidence_feature_count_fields(count: str, excluded: Sequence[str]) -> dict[str, str]:
+    """Bind the formatted feature count and the ordered excluded columns."""
+    return {"count": count, "excluded_features": ", ".join(excluded)}
+
+
 def evidence_exposure_text(purpose: str, partition: str, rows: str, separator: str) -> str:
     """Join the available exposure labels in the display order."""
     return separator.join(filter(None, (purpose, partition, rows)))
