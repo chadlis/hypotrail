@@ -193,6 +193,7 @@ jobs:
         run: |
           set -euo pipefail
           scratch="$RUNNER_TEMP/parity-inputs"
+          workload="$GITHUB_WORKSPACE/candidate/examples/auto_mpg/workload.json"
           pin=$(python -I -c 'import json,sys; print(json.load(sys.stdin)["sha256"])' <trusted/scripts/parity/t13_development_pin.json)
           [[ "$pin" =~ ^[0-9a-f]{64}$ ]]
           fixed_args=(/candidate/src /inputs/workload.json /inputs/assignment.csv /inputs/development.csv "$pin")
@@ -220,8 +221,8 @@ jobs:
               expected=T17_PREVIEWS_PASS
               ;;
             tabular-framing)
-              for input in framing_oracle t11_assignment t13_development; do
-                if [[ ! -f "$scratch/$input" || -L "$scratch/$input" ]]; then
+              for input in "$scratch/framing_oracle" "$scratch/t11_assignment" "$scratch/t13_development" "$workload"; do
+                if [[ ! -f "$input" || -L "$input" ]]; then
                   printf '%s\n' 'TABULAR_DEVELOPMENT_REFUSED'
                   exit 1
                 fi
@@ -242,7 +243,7 @@ jobs:
                 --user "$(id -u):$(id -g)" --env HOME=/tmp \
                 --mount "type=bind,source=$GITHUB_WORKSPACE/trusted/scripts/parity,target=/trusted/scripts/parity,readonly" \
                 --mount "type=bind,source=$GITHUB_WORKSPACE/candidate/src,target=/candidate/src,readonly" \
-                --mount "type=bind,source=$GITHUB_WORKSPACE/candidate/examples/auto_mpg/workload.json,target=/inputs/workload.json,readonly" \
+                --mount "type=bind,source=$workload,target=/inputs/workload.json,readonly" \
                 --mount "type=bind,source=$scratch/t11_assignment,target=/inputs/assignment.csv,readonly" \
                 --mount "type=bind,source=$scratch/t13_development,target=/inputs/development.csv,readonly" \
                 "${oracle_mount[@]}" \

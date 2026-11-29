@@ -44,6 +44,8 @@ def test_dormant_framing_stage_preserves_the_protected_input_boundary():
     ("missing-framing_oracle", (1, "TABULAR_DEVELOPMENT_REFUSED\n")),
     ("missing-t11_assignment", (1, "TABULAR_DEVELOPMENT_REFUSED\n")),
     ("missing-t13_development", (1, "TABULAR_DEVELOPMENT_REFUSED\n")),
+    ("missing-workload", (1, "TABULAR_DEVELOPMENT_REFUSED\n")),
+    ("symlink-workload", (1, "TABULAR_DEVELOPMENT_REFUSED\n")),
     ("accepted", (1, "TABULAR_DEVELOPMENT_REFUSED\n")),
     ("leak", (1, "TABULAR_DEVELOPMENT_REFUSED\n")),
 ])
@@ -59,6 +61,14 @@ def test_real_shell_routes_framing_with_readonly_mounts_and_fixed_verdicts(tmp_p
     for name in ("framing_oracle", "t11_assignment", "t13_development"):
         if control != f"missing-{name}":
             (scratch / name).write_bytes(b"synthetic input")
+    workload = tmp_path / "candidate/examples/auto_mpg/workload.json"
+    workload.parent.mkdir(parents=True)
+    if control == "symlink-workload":
+        target = tmp_path / "synthetic-workload.json"
+        target.write_text("{}")
+        workload.symlink_to(target)
+    elif control != "missing-workload":
+        workload.write_text("{}")
     docker = tmp_path / "docker"
     docker.write_text('''#!/usr/bin/env python3
 import json
@@ -92,7 +102,7 @@ raise SystemExit(1)
              "RUNNER_TEMP": str(tmp_path), "GITHUB_WORKSPACE": str(tmp_path)},
     )
     assert (result.returncode, result.stdout, result.stderr) == (*expected, "")
-    if control.startswith("missing-"):
+    if control.startswith(("missing-", "symlink-")):
         assert not trace.exists()
         return
     invocations = [json.loads(line) for line in trace.read_text().splitlines()]
