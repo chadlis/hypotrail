@@ -8,7 +8,7 @@ from typing import NotRequired, TypedDict
 
 from ...core import artifacts, canonical, decisions, journey as guide, write_journal
 from ...core.cite import CitedSegment, Segment, fmt_number
-from ..partitions import PUBLIC_CHECK
+from ..partitions import DEV, PUBLIC_CHECK
 
 
 _CONTENT = Path(__file__).with_suffix("")
@@ -1001,6 +1001,129 @@ def criterion_metric_fields(name: str) -> dict[str, str]:
 def criterion_unit_fields(unit: str | None) -> dict[str, str]:
     """Bind the unit of the target in the default criterion explanation."""
     return {"unit": unit or "the unit of the target"}
+
+
+_STRUCTURAL_BASIS = ("study_revision", "membership_sha256", "development_sha256")
+_CAP_QUANTILES = (0.005, 0.995)
+_MISSING_MIN_SHARE = 0.05
+_RARE_MIN_SHARE = 0.01
+_RARE_MIN_DISTINCT = 20
+_EXTREME_TAIL_RATIO = 3
+_SKEW_LOG_MIN = 1.0
+
+
+def _structural_values(record: Mapping, analysis: str, column: str | None, basis: tuple) -> Mapping:
+    values = record["values"]
+    if (
+        record["analysis"] != analysis or record["column"] != column
+        or record["partition"] != DEV or values["partition"] != DEV
+        or record["reads_target"] is not False or values.get("target_read", False) is not False
+        or tuple(record[key] for key in _STRUCTURAL_BASIS) != basis
+    ):
+        raise ValueError("Preparation requires target-free development results from the same Study and input.")
+    return values
+
+
+def preprocessing_draft(
+    workload: Mapping, quality: tuple[str, Mapping],
+    distributions: Mapping[str, tuple[str, Mapping]] | None = None, *, kept_uncertain: Sequence[str] = (),
+) -> dict:
+    """Compose preparation options from resolved, verified structural results."""
+    quality_id, quality_record = quality
+    basis = tuple(quality_record[key] for key in _STRUCTURAL_BASIS)
+    profile = _structural_values(quality_record, "quality", None, basis)
+    by_column = {
+        name: (result_id, _structural_values(record, "distribution", name, basis))
+        for name, (result_id, record) in (distributions or {}).items()
+    }
+    keep, _ = feature_availability(workload, kept_uncertain=kept_uncertain)
+    numeric = {name for name in keep if workload["columns"][name]["type"] in ("numeric", "integer")}
+    copy = _catalog("texts")["python"]["preparation"]
+    reasons = []
+
+    def reason(parameter, column, rule, path, template, fields, *, result_id=quality_id):
+        reasons.append({
+            "parameter": parameter, "column": column, "rule": rule,
+            "evidence": {"result_id": result_id, "path": path}, "text": copy[template].format_map(fields),
+        })
+
+    count = profile["n_rows"]
+    rare = {}
+    for index, item in enumerate(profile.get("cardinality", ())):
+        name = item["column"]
+        rare_rows = sum(row["n_rows"] for row in item["rare"])
+        threshold = item["rare_rows"]
+        if (
+            name in keep and count and item["n_distinct"] >= _RARE_MIN_DISTINCT
+            and threshold > 0 and rare_rows / count >= _RARE_MIN_SHARE
+        ):
+            rare[name] = threshold
+            reason("rare_category_min_rows", name, "rare_categories", f"cardinality.{index}.rare",
+                   "rare_categories", draft_group_fields(name, item, threshold))
+
+    missing = {}
+    for index, item in enumerate(profile.get("missing", ())):
+        name, cells = item["column"], item["n_missing"]
+        if name in keep and count and cells / count >= _MISSING_MIN_SHARE:
+            missing[name] = "indicator"
+            reason("missing", name, "missing_indicator", f"missing.{index}.n_missing",
+                   "missing_indicator", draft_imputation_fields(name, cells, count))
+
+    ranges = profile.get("ranges", ())
+    caps = {}
+    for index, item in enumerate(ranges):
+        name = item["column"]
+        if name not in numeric:
+            continue
+        above, below = item.get("n_above"), item.get("n_below")
+        top, q99 = item.get("max"), (item.get("quantiles") or {}).get("0.99")
+        if above or below:
+            caps[name] = list(_CAP_QUANTILES)
+            path = "n_above" if above else "n_below"
+            reason("caps", name, "cap_declared_range", f"ranges.{index}.{path}",
+                   "outside_range", draft_range_cap_fields(name, *_CAP_QUANTILES))
+        elif top is not None and q99 is not None and q99 > 0 and top > _EXTREME_TAIL_RATIO * q99:
+            caps[name] = list(_CAP_QUANTILES)
+            reason("caps", name, "cap_extreme_tail", f"ranges.{index}.max",
+                   "extreme_tail", draft_tail_cap_fields(name, top, q99, 0.99, *_CAP_QUANTILES))
+
+    logs = []
+    for index, item in enumerate(ranges):
+        name, skew = item["column"], item.get("skewness")
+        if name in numeric and name not in caps and skew is not None and skew >= _SKEW_LOG_MIN:
+            logs.append(name)
+            reason("log_transform", name, "signed_log", f"ranges.{index}.skewness",
+                   "strong_skew", draft_column_fields(name))
+    motivated = [quality_id]
+    for name in keep:
+        if name not in numeric or name in logs or name not in by_column:
+            continue
+        result_id, distribution = by_column[name]
+        motivated.append(result_id)
+        if (distribution.get("numeric") or {}).get("skewed") is True:
+            logs.append(name)
+            reason("log_transform", name, "signed_log", "numeric.skewed",
+                   "skewed_distribution", draft_column_fields(name), result_id=result_id)
+
+    motivated = list(dict.fromkeys(motivated))
+    return {
+        "value": {
+            "rare_category_min_rows": rare or 0, "missing": missing or "none", "caps": caps,
+            "log_transform": logs, "motivated_by": motivated.copy(),
+        },
+        "reasons": reasons, "drafted": bool(reasons), "motivated_by": motivated.copy(),
+        "why": (
+            copy["prepared_recommendation"].format_map(draft_summary_fields({"reasons": reasons}, copy["summary"]))
+            if reasons else copy["unchanged_reason"]
+        ),
+        "alternatives": [{
+            "label": copy["without_transformation"], "why": copy["comparison_reason"],
+            "value": {
+                "rare_category_min_rows": 0, "missing": "none", "caps": {}, "log_transform": [],
+                "motivated_by": motivated,
+            },
+        }],
+    }
 
 
 def draft_range_cap_fields(column: str, lower: float, upper: float) -> dict[str, str | float]:

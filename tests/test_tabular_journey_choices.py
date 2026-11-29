@@ -115,3 +115,84 @@ def test_choices_read_frozen_metadata_without_memberships_or_a_development_expor
         {"metric": "rmse_reduction", "min_share": share, "business_max_error": 9.25}
         for share in (0.05, 0.1, 0.2)
     ]
+
+
+def structural_record(analysis, values, column=None):
+    return {
+        "analysis": analysis, "column": column, "partition": "dev", "reads_target": False,
+        "study_revision": "revision", "membership_sha256": "membership", "development_sha256": "export",
+        "values": {"partition": "dev", "n_rows": 100, **values},
+    }
+
+
+def test_preparation_drafts_the_pinned_rules_from_target_free_results():
+    from hypotrail.ml.tabular.journey import preprocessing_draft
+
+    quality = structural_record("quality", {
+        "cardinality": [{"column": "origin", "n_distinct": 20, "rare_rows": 30, "rare": [{"n_rows": 1}]}],
+        "missing": [{"column": "weight", "n_missing": 5}, {"column": "acceleration", "n_missing": 80}],
+        "ranges": [
+            {"column": "displacement", "n_below": 1, "n_above": 0, "skewness": 2},
+            {"column": "cylinders", "max": 31, "quantiles": {"0.99": 10}, "skewness": 3},
+            {"column": "horsepower", "skewness": 1},
+        ],
+    })
+    distribution = structural_record("distribution", {"numeric": {"skewed": True}}, "weight")
+    report = preprocessing_draft(auto_mpg(), ("quality-id", quality), {"weight": ("weight-id", distribution)})
+    assert report["drafted"] is True
+    assert report["value"] == {
+        "rare_category_min_rows": {"origin": 30}, "missing": {"weight": "indicator"},
+        "caps": {"displacement": [0.005, 0.995], "cylinders": [0.005, 0.995]},
+        "log_transform": ["horsepower", "weight"], "motivated_by": ["quality-id", "weight-id"],
+    }
+    assert [
+        (reason["rule"], reason["column"], reason["evidence"]) for reason in report["reasons"]
+    ] == [
+        ("rare_categories", "origin", {"result_id": "quality-id", "path": "cardinality.0.rare"}),
+        ("missing_indicator", "weight", {"result_id": "quality-id", "path": "missing.0.n_missing"}),
+        ("cap_declared_range", "displacement", {"result_id": "quality-id", "path": "ranges.0.n_below"}),
+        ("cap_extreme_tail", "cylinders", {"result_id": "quality-id", "path": "ranges.1.max"}),
+        ("signed_log", "horsepower", {"result_id": "quality-id", "path": "ranges.2.skewness"}),
+        ("signed_log", "weight", {"result_id": "weight-id", "path": "numeric.skewed"}),
+    ]
+    assert report["reasons"][4]["text"] == (
+        "The distribution of horsepower is strongly skewed (a long tail of large values): "
+        "a signed log brings its scale closer to the others."
+    )
+    assert report["alternatives"] == [{
+        "label": "Without transformation",
+        "why": "Nothing is added, to compare: the model keeps only the fixed preparation.",
+        "value": {
+            "rare_category_min_rows": 0, "missing": "none", "caps": {}, "log_transform": [],
+            "motivated_by": ["quality-id", "weight-id"],
+        },
+    }]
+
+
+def test_preparation_keeps_the_default_when_no_rule_fires():
+    from hypotrail.ml.tabular.journey import preprocessing_draft
+
+    quality = structural_record("quality", {
+        "missing": [{"column": "weight", "n_missing": 4}],
+        "cardinality": [{"column": "origin", "n_distinct": 19, "rare_rows": 30, "rare": [{"n_rows": 20}]}],
+        "ranges": [{"column": "cylinders", "max": 30, "quantiles": {"0.99": 10}, "skewness": 0.99}],
+    })
+    distribution = structural_record("distribution", {"numeric": {"skewed": False}}, "cylinders")
+    report = preprocessing_draft(auto_mpg(), ("q", quality), {"cylinders": ("d", distribution)})
+    assert report["drafted"] is False
+    assert report["reasons"] == []
+    assert report["value"] == report["alternatives"][0]["value"]
+    assert report["motivated_by"] == ["q", "d"]
+
+
+@pytest.mark.parametrize("altered", [
+    {"reads_target": True}, {"partition": "public_check"}, {"analysis": "special_values"},
+    {"study_revision": "stale"}, {"membership_sha256": "different_membership"}, {"development_sha256": "different_export"},
+])
+def test_preparation_refuses_inapplicable_or_target_read_results(altered):
+    from hypotrail.ml.tabular.journey import preprocessing_draft
+
+    quality = structural_record("quality", {})
+    distribution = {**structural_record("distribution", {"numeric": {"skewed": True}}, "weight"), **altered}
+    with pytest.raises(ValueError, match="target-free development"):
+        preprocessing_draft(auto_mpg(), ("q", quality), {"weight": ("d", distribution)})
