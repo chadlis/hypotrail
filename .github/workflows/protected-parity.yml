@@ -180,6 +180,12 @@ jobs:
           umask 077
           python -I trusted/scripts/parity/verify_tabular_choices.py \
             trusted/tests/fixtures/parity/reference-en "$RUNNER_TEMP/parity-inputs/preview_oracle"
+      - name: Stage the pinned public development framing oracle
+        if: steps.component.outputs.profile == 'tabular-framing'
+        run: |
+          umask 077
+          python -I trusted/scripts/parity/run_hosted_tabular_framing.py stage \
+            trusted/tests/fixtures/parity/reference-en "$RUNNER_TEMP/parity-inputs/framing_oracle"
       - name: Replay the development Configurations in the offline worker
         if: startsWith(steps.component.outputs.profile, 'tabular-')
         env:
@@ -187,6 +193,7 @@ jobs:
         run: |
           set -euo pipefail
           scratch="$RUNNER_TEMP/parity-inputs"
+          workload="$GITHUB_WORKSPACE/candidate/examples/auto_mpg/workload.json"
           pin=$(python -I -c 'import json,sys; print(json.load(sys.stdin)["sha256"])' <trusted/scripts/parity/t13_development_pin.json)
           [[ "$pin" =~ ^[0-9a-f]{64}$ ]]
           fixed_args=(/candidate/src /inputs/workload.json /inputs/assignment.csv /inputs/development.csv "$pin")
@@ -213,28 +220,51 @@ jobs:
               oracle_mount=(--mount "type=bind,source=$scratch/preview_oracle,target=/inputs/preview-oracle.json,readonly")
               expected=T17_PREVIEWS_PASS
               ;;
+            tabular-framing)
+              for input in "$scratch/framing_oracle" "$scratch/t11_assignment" "$scratch/t13_development" "$workload"; do
+                if [[ ! -f "$input" || -L "$input" ]]; then
+                  printf '%s\n' 'TABULAR_DEVELOPMENT_REFUSED'
+                  exit 1
+                fi
+              done
+              command=(/trusted/scripts/parity/run_hosted_tabular_framing.py replay "${fixed_args[@]}" /inputs/framing-oracle.json)
+              oracle_mount=(--mount "type=bind,source=$scratch/framing_oracle,target=/inputs/framing-oracle.json,readonly")
+              expected=T19_FRAMING_PASS
+              ;;
             *) exit 1 ;;
           esac
           worker="parity-development-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           trap 'docker rm -f "$worker" >/dev/null 2>&1 || true' EXIT
-          if verdict=$(timeout --kill-after=10s 180s docker run --rm --init --name "$worker" \
+          run_worker() {
+            timeout --kill-after=10s 180s docker run --rm --init --name "$worker" \
                 --read-only --network none --cap-drop ALL --security-opt no-new-privileges \
                 --log-driver none --pids-limit 64 --memory 2g \
                 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777 \
                 --user "$(id -u):$(id -g)" --env HOME=/tmp \
                 --mount "type=bind,source=$GITHUB_WORKSPACE/trusted/scripts/parity,target=/trusted/scripts/parity,readonly" \
                 --mount "type=bind,source=$GITHUB_WORKSPACE/candidate/src,target=/candidate/src,readonly" \
-                --mount "type=bind,source=$GITHUB_WORKSPACE/candidate/examples/auto_mpg/workload.json,target=/inputs/workload.json,readonly" \
+                --mount "type=bind,source=$workload,target=/inputs/workload.json,readonly" \
                 --mount "type=bind,source=$scratch/t11_assignment,target=/inputs/assignment.csv,readonly" \
                 --mount "type=bind,source=$scratch/t13_development,target=/inputs/development.csv,readonly" \
                 "${oracle_mount[@]}" \
                 --mount "type=bind,source=$RUNNER_TEMP/parity-candidate-runtime/lib/python3.13/site-packages,target=/usr/local/lib/python3.13/site-packages,readonly" \
-                hypotrail-parity-worker python -I "${command[@]}" 2>/dev/null) &&
-                [[ "$verdict" = "$expected" ]]; then
-            printf '%s\n' "$verdict"
-          else
+                hypotrail-parity-worker python -I "$@"
+          }
+          if ! verdict=$(run_worker "${command[@]}" 2>/dev/null) || [[ "$verdict" != "$expected" ]]; then
             printf '%s\n' 'TABULAR_DEVELOPMENT_REFUSED'
             exit 1
+          fi
+          if [[ "$PROFILE" = tabular-framing ]]; then
+            command[1]=probe
+            status=0
+            control=$(run_worker "${command[@]}" 2>&1) || status=$?
+            if [[ "$status" != 1 || "$control" != T19_FRAMING_MISMATCH ]]; then
+              printf '%s\n' 'TABULAR_DEVELOPMENT_REFUSED'
+              exit 1
+            fi
+            printf '%s\n' "$verdict" 'T19_FRAMING_MISMATCH_DETECTED'
+          else
+            printf '%s\n' "$verdict"
           fi
       - name: Replay the component without credentials or network
         if: ${{ !startsWith(steps.component.outputs.profile, 'tabular-') }}
