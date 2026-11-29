@@ -1705,6 +1705,40 @@ def test_handoff_keeps_the_original_summary_and_binds_recorded_words_and_evidenc
     assert copy["closing"].endswith("recorded words rather than signatures, and the limits listed above still apply.")
 
 
+def test_handoff_values_preserve_legacy_labels_and_optional_attribution():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]["handoff"]
+    assert copy["decision_labels"]["model_variant"] == "variant"
+    assert "policy" not in copy["decision_labels"]
+
+    from hypotrail.ml.tabular.journey import (
+        handoff_confirmation_details,
+        handoff_decision_label,
+        handoff_value_lines,
+    )
+
+    assert handoff_decision_label("error_metric", copy["decision_labels"]) == "Error measure"
+    assert handoff_decision_label("OTHER_ID", copy["decision_labels"]) == "Other_id"
+    assert handoff_value_lines("feature_availability", {
+        "width": "not_available", "depth": "available_at_prediction", "height": "available_at_prediction",
+    }, copy) == ["- Available at prediction: depth, height", "- Not available: width"]
+    assert handoff_value_lines("model_choice", "fit.variant:2", copy) == ["- Value: the second variant (`fit.variant:2`)"]
+    assert handoff_value_lines("model_choice", "unknown", copy) == ["- Value: unknown (`unknown`)"]
+    assert handoff_value_lines("conclusion", {"verdict": "keep_baseline", "text": "  Keep it.  "}, copy) == [
+        "- Verdict: keep baseline", '- Text: "  Keep it.  "',
+    ]
+    assert handoff_value_lines("conclusion", {"verdict": "inconclusive"}, copy) == ["- Verdict: inconclusive"]
+    assert handoff_value_lines("split", {"z": "é", "a": 2}, copy) == ['- Value: `{"a": 2, "z": "é"}`']
+    assert handoff_value_lines("prediction_time", "At inspection", copy) == ["- Value: At inspection"]
+    assert handoff_value_lines("prediction_time", None, copy) == []
+    confirmation = {"delegation_scope": "this_decision", "agent_concern": '  It says "later".  ', "channel": "chat"}
+    assert handoff_confirmation_details(confirmation, "delegated", copy) == [
+        "- Basis: delegated (scope: this decision)",
+        '- Point raised by the agent, kept by the junior: "  It says "later".  "',
+    ]
+    assert handoff_confirmation_details({"channel": "chat"}, "explicit", copy) == ["- Basis: explicit"]
+
+
 def test_data_drawer_panel_preserves_preview_labels_and_named_segments():
     program = runpy.run_path(str(SCRIPT))
     source = program["Source"](

@@ -1371,7 +1371,7 @@ def read_after_study_copy(source: Source) -> dict[str, str]:
     return {"handoff": ast.literal_eval(_assigned_expression(function.body, "head"))}
 
 
-def read_handoff_copy(source: Source) -> dict:
+def read_handoff_copy(source: Source, view: Source) -> dict:
     """Read the retained English wording of the handoff summary."""
     text = source.content.decode("utf-8")
     tree = ast.parse(text, source.path)
@@ -1385,12 +1385,26 @@ def read_handoff_copy(source: Source) -> dict:
     })
     confirmation = _mapped_binding_fields(bindings, "handoff_confirmation_fields", {
         'conf["user_words"]': 'conf.get("user_words")',
+        'conf["agent_concern"]': 'conf.get("agent_concern")',
+    })
+    verdict = _mapped_binding_fields(bindings, "_handoff_verdict_fields", {
+        'value["text"]': 'value.get("text")',
     })
     templates = {
+        232: ("availability_value", read_binding_fields(bindings, "_handoff_availability_fields")),
+        235: ("model_value", _mapped_binding_fields(bindings, "_handoff_model_value_fields", {
+            "view_model.MODEL_CHOICE_WORDS.get(value, value)": "model_words.get(value, value)",
+        })),
+        237: ("conclusion_verdict", verdict),
+        239: ("conclusion_text", verdict),
+        242: ("structured_value", read_binding_fields(bindings, "_handoff_structured_value_fields")),
+        243: ("plain_value", read_binding_fields(bindings, "_handoff_plain_value_fields")),
         261: ("decision_title", decision),
         263: ("decision_status", decision),
         268: ("decision_words", confirmation),
+        273: ("delegation_scope", read_binding_fields(bindings, "_handoff_delegation_fields")),
         274: ("decision_basis", confirmation),
+        276: ("agent_concern", confirmation),
         278: ("decision_channel", confirmation),
         343: ("cited_result", _mapped_binding_fields(bindings, "handoff_cited_fields", {
             "rid[:RID]": f"record_id[:{prefix_length}]",
@@ -1409,7 +1423,11 @@ def read_handoff_copy(source: Source) -> dict:
         551: "limits_heading",
         571: "closing_heading",
     }
+    view_constants = _assignments(view)
+    decision_labels = ast.literal_eval(view_constants["DECISION_LABELS"])
     copy = {
+        "decision_labels": {key: value for key, value in decision_labels.items() if key != "policy"},
+        "model_words": ast.literal_eval(view_constants["MODEL_CHOICE_WORDS"]),
         "basis_words": {key.attr.lower(): ast.literal_eval(value)
                         for key, value in _dictionary_items(constants["BASIS_WORDS"])},
         "not_authenticated": ast.literal_eval(constants["NOT_AUTHENTICATED"]),
@@ -2380,7 +2398,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "duplicate_rows": read_duplicate_texts(sources[f"{_ENGINE}/junior.py"]),
                 "legacy_zero_copy": read_legacy_zero_copy(sources[f"{_ENGINE}/junior.py"]),
                 "after_study": read_after_study_copy(sources[f"{_ENGINE}/after_study.py"]),
-                "handoff": read_handoff_copy(sources[f"{_ENGINE}/cmd_export.py"]),
+                "handoff": read_handoff_copy(sources[f"{_ENGINE}/cmd_export.py"], sources[f"{_ENGINE}/view.py"]),
                 "statements": read_statement_copy(sources[f"{_ENGINE}/statements.py"]),
                 "sample_ledger": {"note": read_sample_note(sources[f"{_ENGINE}/exposure.py"])},
                 "automation": read_automation_copy(
