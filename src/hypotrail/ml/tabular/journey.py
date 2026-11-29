@@ -28,6 +28,7 @@ _REVIEW_POSITIONS = {
     _FEATURE_AVAILABILITY: 3, _ERROR_METRIC: 5, _SUCCESS_CRITERION: 6, _PREPARATION: 8, _MODEL_VARIANT: 11,
 }
 _CRITERION_SHARES = (0.05, 0.1, 0.2)
+_CRITERION_PICKER_IDS = tuple(str(share) for share in _CRITERION_SHARES)
 # Typed value from the approved 04-split-pause.change capture, used only for receipt classification.
 _LEGACY_SPLIT_RECEIPT = {"method": "temporal_folds", "folds": 5, "seed": 20261017}
 
@@ -78,8 +79,10 @@ def _data_card(step: Mapping, card: Mapping, declaration: Mapping, data_copy: Ma
 def argument_error(step: str, value: str | None, *, part: str) -> str | None:
     """Explain which explicit review or current-step selector is unavailable."""
     if step == _SUCCESS_CRITERION and part == "pause":
-        if value is not None and value not in {str(share) for share in _CRITERION_SHARES}:
+        if value is not None and value not in _CRITERION_PICKER_IDS:
             return "That value is unavailable for the success criterion"
+        return None
+    if step == "current" and part == "pause" and value in _CRITERION_PICKER_IDS:
         return None
     if step == _FEATURE_AVAILABILITY and part == "pause" and value is None:
         return None
@@ -226,11 +229,7 @@ def read(
             _, applied = guide.step_decisions(measure_history)
             spoken = applied.get(_ERROR_METRIC)
             measure = error_measure(declaration, spoken["option_id"] if spoken is not None else None)
-            context = _criterion_context(declaration, measure, value)
-            templates: guide.PauseTemplates = {}
-            if value is not None:
-                chosen = next(choice for choice in criterion_choices(declaration, measure) if choice["id"] == value)
-                templates["value"] = {"id": criterion_id(chosen["value"]), "words": context["restatement"]}
+            context, templates = _criterion_pause(declaration, measure, value)
         elif step == _FEATURE_AVAILABILITY:
             context, templates = _feature_review(spec, declaration)
         elif step == _ERROR_METRIC:
@@ -276,11 +275,12 @@ def read(
             context, templates = _measure_review(declaration, None)
             templates["digest"] = [copy["feature_and_measure_proposals"]["error_metric_digest"]]
         elif current["step"] == _SUCCESS_CRITERION and criterion_measure is not None:
-            context = _criterion_context(declaration, criterion_measure, None)
-            templates = _criterion_picker_copy(
-                declaration, criterion_measure, context["choice_options"], copy,
-                content["steps"][_SUCCESS_CRITERION], glossary[_SUCCESS_CRITERION],
-            )
+            context, templates = _criterion_pause(declaration, criterion_measure, value)
+            if value is None:
+                templates = _criterion_picker_copy(
+                    declaration, criterion_measure, context["choice_options"], copy,
+                    content["steps"][_SUCCESS_CRITERION], glossary[_SUCCESS_CRITERION],
+                )
         else:
             context = {"availability": "blocked"}
             templates = {}
@@ -1294,13 +1294,15 @@ def criterion_choices(workload: Mapping, adopted_measure: str | None = None) -> 
     ]
 
 
-def _criterion_context(workload: Mapping, measure: str, selected: str | None) -> guide.PauseContext:
+def _criterion_pause(
+    workload: Mapping, measure: str, selected: str | None,
+) -> tuple[guide.PauseContext, guide.PauseTemplates]:
     copy = _catalog("texts")["python"]
     if selected is None:
         return {
             "question": copy["pickers"]["questions"][_SUCCESS_CRITERION],
             "choice_options": criterion_choices(workload, measure),
-        }
+        }, {}
     value = next(choice["value"] for choice in criterion_options(workload, measure) if str(choice["value"]["min_share"]) == selected)
     words = copy["criterion"]
     metric = words[f"{measure}_term"].split(" (", 1)[0].lower()
@@ -1309,9 +1311,10 @@ def _criterion_context(workload: Mapping, measure: str, selected: str | None) ->
     business = "" if bar is None else words[f"{proposal}_business"].format(
         business_bar=fmt_number(bar, "f1"), unit=workload["target_unit"],
     )
-    return {"restatement": words[proposal].format(
+    restatement = words[proposal].format(
         metric=metric, minimum_percent=round(100 * value["min_share"]), business=business,
-    )}
+    )
+    return {"restatement": restatement}, {"value": {"id": criterion_id(value), "words": restatement}}
 
 
 def _criterion_picker_copy(

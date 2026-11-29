@@ -9,6 +9,7 @@ from test_tabular_feature_availability import _read
 from test_tabular_split_pause import _advance
 
 from hypotrail.core import decisions, lock, write_journal
+from hypotrail.ml.tabular import journey
 
 
 REFERENCE = ROOT / "tests/fixtures/parity/reference-en"
@@ -25,6 +26,13 @@ def _reach_criterion(tmp_path, monkeypatch, measure):
 
 def _selected(study, share):
     return _read(study, "pause", "--step", "success_criterion", "--value", share)
+
+
+def _select_current(study, share):
+    code, raw, err = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", share, "--json")
+    assert code == 0 and err == "", raw
+    assert len(raw.encode("utf-8")) <= 6000
+    return json.loads(raw)
 
 
 def _criterion_arguments(study, proposal, **overrides):
@@ -102,8 +110,36 @@ def test_current_criterion_matches_the_first_english_picker(tmp_path, monkeypatc
             for option in old["options"]
         ]
         assert selected["value"] == {"id": f"mae_reduction:{share}", "words": [{"text": old["proposal_text"]}]}
+        with monkeypatch.context() as patch:
+            patch.setattr(lock, "writer_lock", fail_lock)
+            patch.setattr(lock, "is_held", fail_lock)
+            native = _select_current(study, share)
+        assert native["write_sequence"] == read["write_sequence"] and native["steps"] == read["steps"]
+        assert native["pause"] == {**selected, "position": {**old["position"], "n": 6}}
+    assert _read(study)["pause"] == pause
     assert snapshot() == before
     assert run_cli("status", "--study", study, "--since", 0, "--json") == status
+
+
+def test_current_choice_selector_preserves_preflight_and_standalone_review(tmp_path, monkeypatch):
+    study, _ = _reach_error_metric(tmp_path, monkeypatch)
+    before = write_journal.entries(study)
+    early = run_cli("journey", "--study", study, "--part", "pause", "--step", "success_criterion", "--value", "0.2", "--json")
+
+    def unexpected_read(*_args, **_kwargs):
+        pytest.fail("This argument or standalone selection must refuse or resolve before that read")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(journey, "read", unexpected_read)
+        for part, value in (("pause", "undeclared"), ("pause", "0.10"), ("cards", "0.1")):
+            code, refusal, _ = run_json("journey", "--study", study, "--part", part, "--step", "current", "--value", value)
+            assert code != 0 and refusal["error"]["code"] == "INVALID_ARGUMENTS"
+    with monkeypatch.context() as patch:
+        patch.setattr(journey, "current_split", unexpected_read)
+        assert run_cli("journey", "--study", study, "--part", "pause", "--step", "success_criterion", "--value", "0.2", "--json") == early
+    code, refusal, _ = run_json("journey", "--study", study, "--part", "pause", "--step", "current", "--value", "0.1")
+    assert code != 0 and refusal["error"]["code"] == "INVALID_ARGUMENTS"
+    assert write_journal.entries(study) == before
 
 
 def test_error_measure_chat_replay_refreshes_native_criterion_without_writing(tmp_path, monkeypatch):
@@ -139,8 +175,10 @@ def test_native_criterion_binds_the_adopted_measure_and_pauses_at_quality(tmp_pa
         {"metric": f"{measure}_reduction", "min_share": share, **({"business_max_error": 4.5} if measure == "mae" else {})}
         for share in (0.05, 0.1, 0.2)
     ]
-    selected = _selected(study, "0.1")
+    selected = _select_current(study, "0.1")
     proposal = selected["pause"]
+    assert proposal["value"]["id"] == f"{measure}_reduction:0.1"
+    assert proposal["position"]["completed"] == 5
     if measure == "rmse":
         assert "root mean squared error" in proposal["question"]
         assert "mean absolute error" not in _text(pause["digest"]) + _text(pause["explain"])
@@ -177,6 +215,8 @@ def test_native_criterion_binds_the_adopted_measure_and_pauses_at_quality(tmp_pa
     assert following["steps"]["list"][5]["decision"]["decision_id"] == record["decision_id"]
     assert following["steps"]["current"] == {"step": "structural_eda", "n": 7}
     assert following["pause"]["kind"] == "blocked" and following["pause"]["then"] is None
+    code, refusal, _ = run_json("journey", "--study", study, "--part", "pause", "--step", "current", "--value", "0.1")
+    assert code != 0 and refusal["error"]["code"] == "INVALID_ARGUMENTS"
     code, refusal, _ = _advance(study, following["write_sequence"], "synthetic-unwired-quality-advance")
     assert code != 0 and refusal["error"]["code"] == "NOTHING_TO_ADVANCE"
 

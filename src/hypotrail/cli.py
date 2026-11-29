@@ -1177,12 +1177,15 @@ def _journey(args) -> int:
         args.study, spec, workload, part=args.part, since=args.since, language=args.lang,
         step=args.step, value=args.value,
     )
+    pause = read["pause"] or {}
+    if args.step == "current" and args.value is not None and (pause.get("id"), pause.get("kind")) != ("success_criterion", "decision"):
+        args.journey_parser.error("The data card has no choice value")
     payload = {"ok": True, **read}
     if args.json and args.part == "pause" and args.step == "current" and read["steps"]["total"] > 1:
         steps = read["steps"]
         current = (steps["current"] or {}).get("step")
-        pause_kind = (read["pause"] or {}).get("kind")
-        if (current, pause_kind) == ("success_criterion", "choice"):
+        pause_kind = pause.get("kind")
+        if current == "success_criterion" and pause_kind in ("choice", "decision"):
             # Leave room for the full choice explanation within the chat read's byte limit.
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == current]}
         elif current == "feature_availability" or (current, pause_kind) == ("error_metric", "decision"):
