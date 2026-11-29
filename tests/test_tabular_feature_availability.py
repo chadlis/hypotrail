@@ -76,11 +76,19 @@ def test_current_default_feature_pause_matches_the_approved_read_and_fits(at_fea
     ]
     assert pause["value"]["id"] == "keep:[]"
     assert "".join(segment["text"] for segment in pause["value"]["words"]) == old_pause["proposal_text"]
-    assert "".join(segment["text"] for segment in pause["digest"]) == expected["junior_digest"]
     transcript = json.loads(REFERENCE.with_name("03-feature_availability.chat.json").read_bytes())
     proposal, = (part["text"] for turn in transcript for part in turn.get("parts", [])
                  if part.get("text", "").startswith("Proposal on the "))
     assert pause["proposal"] == [{"text": proposal}]
+    assert proposal == expected["junior_digest"]
+    evidence, = [part["text"] for part in transcript[0]["parts"][1:] if part["k"] == "eng"]
+    assert "".join(segment["text"] for segment in pause["digest"]) == evidence
+    workload_id = next(entry["artifact_id"] for entry in spec["artifacts"]
+                       if entry["ref"]["role"] == "tabular_workload")
+    assert [segment for segment in pause["digest"] if "record_id" in segment] == [
+        {"text": str(value), "value": value, "path": "columns", "record_id": workload_id, "format": "int"}
+        for value in (5, 0, 1)
+    ]
     picker, = (turn for turn in transcript if turn.get("kind") == "decision")
     paragraphs = [part["text"] for part in picker["explain"] if part["k"] == "eng"]
     assert "".join(segment["text"] for segment in pause["explain"]) == "\n\n".join(paragraphs)

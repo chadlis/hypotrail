@@ -1528,10 +1528,8 @@
       },
       "feature_and_measure_proposals": {
         "feature_availability": "You keep cylinders, displacement, horsepower, weight and origin, known when the technical characteristics are fixed; you exclude acceleration because its availability at the prediction moment is not documented.",
-        "feature_availability_digest": "Proposal on the feature availability: \"You keep cylinders, displacement, horsepower, weight and origin, known when the technical characteristics are fixed; you exclude acceleration because its availability at the prediction moment is not documented.\" If it suits you, say that you adopt it; otherwise say what you change.",
         "feature_observation_unit": "A vehicle model for a model year",
-        "error_metric": "You measure the error with the {measure}, in {unit}, the unit of the target.",
-        "error_metric_digest": "Proposal on the error measure: \"You measure the error with the mean absolute error (MAE), in mpg, the unit of the target.\" If it suits you, say that you adopt it; otherwise say what you change."
+        "error_metric": "You measure the error with the {measure}, in {unit}, the unit of the target."
       }
     },
     "panel": {

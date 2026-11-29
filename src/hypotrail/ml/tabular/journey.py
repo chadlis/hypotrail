@@ -463,7 +463,27 @@ def read(
             context, templates = _feature_review(spec, declaration)
             if "restatement" in context:
                 approved = copy["feature_and_measure_proposals"]
-                templates["digest"] = [approved["feature_availability_digest"]]
+                guide_copy = copy["guide"]
+                summary = guide_copy["decision_summary"]
+                recommendation = guide_copy["recommendation"].format(
+                    reason=guide_copy["recommendation_reasons"][_FEATURE_AVAILABILITY],
+                )
+                _, uncertain = feature_availability(declaration)
+                feature_draft = {
+                    name: "uncertain_excluded" if name in uncertain else column["availability"]["value"]
+                    for name, column in declaration["columns"].items() if column["role"] == "feature"
+                }
+                fields = guide_availability_fields(feature_draft)
+                workload_id = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
+                values = {
+                    name: CitedValue(fields[name], "columns", workload_id, "int")
+                    for name in ("available", "unavailable", "uncertain")
+                }
+                values["doubtful_columns"] = fields["doubtful_columns"]
+                templates["digest"] = [
+                    summary[_FEATURE_AVAILABILITY], recommendation, summary["availability_counts"],
+                    summary["doubtful_columns"],
+                ]
                 templates["proposal"] = _guided_proposal(_FEATURE_AVAILABILITY, context["restatement"], copy)
                 templates["then"] = {"text": cards_copy[_FEATURE_AVAILABILITY]["next"]["en"], "commands": []}
                 term = glossary[_FEATURE_AVAILABILITY]
@@ -503,7 +523,9 @@ def read(
             }
         elif current["step"] == _ERROR_METRIC and _approved_error_metric(declaration):
             context, templates = _measure_review(declaration, None)
-            templates["digest"] = [copy["feature_and_measure_proposals"]["error_metric_digest"]]
+            guide_copy = copy["guide"]
+            reason = guide_copy["recommendation_reasons"][_ERROR_METRIC].format(unit=declaration["target_unit"])
+            templates["digest"] = [guide_copy["recommendation"].format(reason=reason)]
             templates["proposal"] = _guided_proposal(_ERROR_METRIC, context["restatement"], copy)
         elif current["step"] == _SUCCESS_CRITERION and criterion_measure is not None:
             context, templates = _criterion_pause(declaration, criterion_measure, value)
