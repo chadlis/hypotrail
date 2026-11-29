@@ -111,7 +111,9 @@ def declared_choice(pause: Mapping, option_id: str) -> dict | None:
     }
 
 
-def _steps_after_data_card(status: Mapping, content: Mapping, copy: Mapping, *, split_result: str | None = None) -> dict:
+def _steps_after_data_card(
+    status: Mapping, content: Mapping, copy: Mapping, *, split_result: str | None = None, criterion_ready: bool = False,
+) -> dict:
     order = [
         {
             **entry,
@@ -128,6 +130,8 @@ def _steps_after_data_card(status: Mapping, content: Mapping, copy: Mapping, *, 
     if split_result is not None:
         completion[_SPLIT] = {"complete": True, "results": [split_result]}
         completion[_ERROR_METRIC] = {"complete": True, "results": []}
+    if criterion_ready:
+        completion[_SUCCESS_CRITERION] = {"complete": True, "results": []}
     return guide.steps(status, order, content["moments"], completion)
 
 
@@ -174,6 +178,7 @@ def read(
         context, templates = _preparation_review(study, spec, declaration, journal, value)
     first_decisions = decisions.history(study, question_id=f"journey:{_DISCOVER_DATA}")
     steps = guide.steps({"decisions": first_decisions}, order, [moment], {_DISCOVER_DATA: {"complete": True, "results": []}})
+    criterion_measure = None
     if step == "current" and steps["current"] is None:
         prediction_decisions = decisions.history(study, question_id=f"journey:{_PREDICTION_TIME}")
         framing_decisions = [*first_decisions, *prediction_decisions]
@@ -190,8 +195,20 @@ def read(
                 pin = os.environ.get(PIN_ENV)
                 result = current_split(study, spec, declaration, journal, development_sha256=pin) if pin else None
                 if result is not None and _approved_error_metric(declaration):
-                    framing_decisions.extend(decisions.history(study, question_id=f"journey:{_ERROR_METRIC}"))
-                steps = _steps_after_data_card({"decisions": framing_decisions}, content, copy["companion"], split_result=result)
+                    measure_history = decisions.history(study, question_id=f"journey:{_ERROR_METRIC}")
+                    framing_decisions.extend(measure_history)
+                    latest, applicable = guide.step_decisions(measure_history)
+                    adopted_measure = applicable.get(_ERROR_METRIC)
+                    if (
+                        adopted_measure is not None and adopted_measure is latest[_ERROR_METRIC]
+                        and adopted_measure["option_id"] in declaration["error_metrics"]
+                    ):
+                        criterion_measure = adopted_measure["option_id"]
+                        framing_decisions.extend(decisions.history(study, question_id=f"journey:{_SUCCESS_CRITERION}"))
+                steps = _steps_after_data_card(
+                    {"decisions": framing_decisions}, content, copy["companion"],
+                    split_result=result, criterion_ready=criterion_measure is not None,
+                )
                 if result is None:
                     steps["current"]["work"] = _split_work(copy["split_work"])
                 else:
@@ -258,6 +275,12 @@ def read(
         elif current["step"] == _ERROR_METRIC and _approved_error_metric(declaration):
             context, templates = _measure_review(declaration, None)
             templates["digest"] = [copy["feature_and_measure_proposals"]["error_metric_digest"]]
+        elif current["step"] == _SUCCESS_CRITERION and criterion_measure is not None:
+            context = _criterion_context(declaration, criterion_measure, None)
+            templates = _criterion_picker_copy(
+                declaration, criterion_measure, context["choice_options"], copy,
+                content["steps"][_SUCCESS_CRITERION], glossary[_SUCCESS_CRITERION],
+            )
         else:
             context = {"availability": "blocked"}
             templates = {}
@@ -1289,6 +1312,28 @@ def _criterion_context(workload: Mapping, measure: str, selected: str | None) ->
     return {"restatement": words[proposal].format(
         metric=metric, minimum_percent=round(100 * value["min_share"]), business=business,
     )}
+
+
+def _criterion_picker_copy(
+    workload: Mapping, measure: str, choices: Sequence[guide.Choice], copy: Mapping, step: Mapping, term: Mapping,
+) -> guide.PauseTemplates:
+    guide_copy = copy["guide"]
+    reasons = guide_copy["recommendation_reasons"]
+    recommended = next(choice for choice in choices if choice["recommended"])
+    value = recommended["value"]
+    why = reasons["criterion_minimum"].format(**recommendation_minimum_fields(value))
+    bar = value.get("business_max_error")
+    if bar is not None:
+        why += reasons["criterion_business_bar"].format(**criterion_bar_fields(bar))
+    digest = [guide_copy["decision_summary"][_SUCCESS_CRITERION], guide_copy["recommendation"].format(reason=why)]
+    explain = [f'**{term["term"]}**: {term["definition"]}', step["context"]]
+    # The captured lead and method explain MAE. A different measure keeps the shared wording.
+    if measure == "mae":
+        digest.append(copy["criterion"]["lead"].format(**criterion_unit_fields(workload["target_unit"])))
+        explain.append(step["method"])
+    digest.extend(choice["label"] for choice in choices)
+    explain.extend((step["interpretation"], step["consequence"]))
+    return {"digest": digest, "recommended": {"value_id": recommended["id"], "why": why}, "explain": explain}
 
 
 def recorded_criterion(study: Path, step_name: str, record: Mapping) -> str:

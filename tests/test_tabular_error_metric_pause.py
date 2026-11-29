@@ -119,10 +119,11 @@ def test_current_error_metric_adopts_only_the_exact_proposal(tmp_path, monkeypat
     after = write_journal.entries(study)
     assert after[:len(before)] == before and len(after) == len(before) + 2
     following = _read(study)
-    assert following["steps"]["list"][4]["state"] == "done"
-    assert following["steps"]["list"][4]["decision"]["option_id"] == measure
+    completed = _read(study, "path")["steps"]["list"][4]
+    assert completed["state"] == "done"
+    assert completed["decision"]["option_id"] == measure
     assert following["steps"]["current"] == {"step": "success_criterion", "n": 6}
-    assert following["pause"]["kind"] == "blocked"
+    assert following["pause"]["kind"] == "choice"
 
     code, replay, err = run_json(*arguments)
     assert code == 0 and err == "" and replay["replayed"]
