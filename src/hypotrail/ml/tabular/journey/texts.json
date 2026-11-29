@@ -5116,7 +5116,321 @@
           "deliverables",
           "other"
         ],
-        "digestFallback": "The study changed."
+        "digestFallback": "The study changed.",
+        "decisionName": {
+          "prediction_time": "the prediction moment",
+          "feature_availability": "the variables you may use",
+          "split": "the split",
+          "model_choice": "the model choice",
+          "error_metric": "the error measure",
+          "success_criterion": "the success criterion",
+          "preprocessing": "the data preparation",
+          "model_variant": "the variant to compare",
+          "final_test": "the opening of the final test",
+          "conclusion": "the conclusion"
+        },
+        "changedName": {
+          "split": "the split",
+          "evaluate.regression": "the model comparison",
+          "fit.baseline": "the baseline",
+          "fit.linear": "the linear model",
+          "fit.variant": "the variant"
+        },
+        "modelName": {
+          "known": {
+            "fit.linear": "the linear model",
+            "fit.variant": "the variant",
+            "fit.variant:2": "the second variant",
+            "fit.variant:3": "the third variant"
+          },
+          "baseline": "the reference (predict the mean)",
+          "variant": {
+            "template": "the {description} variant",
+            "parameters": [
+              "description"
+            ]
+          },
+          "fallback": {
+            "template": "the {model} model",
+            "parameters": [
+              "model"
+            ]
+          },
+          "short": {
+            "ridge": "ridge",
+            "ebm": "EBM",
+            "hgb": "boosting",
+            "weaker": "less penalised",
+            "stronger": "more penalised",
+            "without_group": {
+              "template": "without {group}",
+              "parameters": [
+                "group"
+              ]
+            },
+            "label": {
+              "template": "{description} variant",
+              "parameters": [
+                "description"
+              ]
+            }
+          }
+        },
+        "limitFallback": {
+          "template": "{label}.",
+          "parameters": [
+            "label"
+          ]
+        },
+        "digestText": {
+          "activities": {
+            "split": "The split",
+            "eda.target_summary": "The target summary",
+            "eda.special_values": "The special-value check",
+            "eda.mean_by": "A target mean by group",
+            "eda.distribution": "A distribution",
+            "fit.baseline": "The baseline model",
+            "fit.linear": "The linear model",
+            "evaluate.regression": "The model comparison",
+            "eda.quality": "The data quality check",
+            "eda.single_feature_signal": "The single-feature signal check",
+            "eda.correlation": "The correlation matrix"
+          },
+          "activity_fallback": "A result",
+          "proposed": {
+            "template": "{decision} was proposed.",
+            "parameters": [
+              "decision"
+            ]
+          },
+          "confirmed": {
+            "template": "You confirmed {decision} in your own words.",
+            "parameters": [
+              "decision"
+            ]
+          },
+          "delegated": {
+            "template": "{decision} was left to the assistant's default.",
+            "parameters": [
+              "decision"
+            ]
+          },
+          "withdrawn": {
+            "template": "The proposal on {decision} was withdrawn.",
+            "parameters": [
+              "decision"
+            ]
+          },
+          "hold_quote": {
+            "template": " \"{words}\"",
+            "parameters": [
+              "words"
+            ]
+          },
+          "hold_recorded": {
+            "template": "You put {decision} on hold:{condition}.",
+            "parameters": [
+              "decision",
+              "condition"
+            ]
+          },
+          "hold_default": " a condition of yours",
+          "hold_resolved": {
+            "template": "Your condition on {decision} was resolved.",
+            "parameters": [
+              "decision"
+            ]
+          },
+          "hold_resolved_words": {
+            "template": "Your condition on {decision},{hold_words}, was resolved in your words: \"{resolution_words}\".",
+            "parameters": [
+              "decision",
+              "hold_words",
+              "resolution_words"
+            ]
+          },
+          "column_suffix": {
+            "template": " of {column}",
+            "parameters": [
+              "column"
+            ]
+          },
+          "interruption_acknowledged": "You acknowledged a run whose outcome is unknown.",
+          "result_added": {
+            "template": "{activity}{column_suffix} was computed.",
+            "parameters": [
+              "activity",
+              "column_suffix"
+            ]
+          },
+          "result_replaced": {
+            "template": "{activity}{column_suffix} was computed again.",
+            "parameters": [
+              "activity",
+              "column_suffix"
+            ]
+          },
+          "run_failed": {
+            "template": "{activity}{column_suffix} failed; nothing was stored.",
+            "parameters": [
+              "activity",
+              "column_suffix"
+            ]
+          },
+          "run_interrupted": {
+            "template": "{activity}{column_suffix} stopped before it finished.",
+            "parameters": [
+              "activity",
+              "column_suffix"
+            ]
+          }
+        },
+        "value": {
+          "feature_availability": {
+            "available": {
+              "template": "{count} available",
+              "parameters": [
+                "count"
+              ]
+            },
+            "uncertain_kept": {
+              "template": "{count} uncertain, kept ({columns})",
+              "parameters": [
+                "count",
+                "columns"
+              ]
+            },
+            "uncertain_excluded": {
+              "template": "{count} uncertain, left out ({columns})",
+              "parameters": [
+                "count",
+                "columns"
+              ]
+            },
+            "excluded": {
+              "template": "{count} excluded{suffix}",
+              "parameters": [
+                "count",
+                "suffix"
+              ]
+            },
+            "excluded_columns": {
+              "template": " ({columns})",
+              "parameters": [
+                "columns"
+              ]
+            },
+            "separator": " · "
+          },
+          "division": {
+            "folds": {
+              "template": "Cross-validation in {folds} folds: every row is predicted once by a model that did not see it",
+              "parameters": [
+                "folds"
+              ]
+            }
+          },
+          "measure": {
+            "mae": "The mean absolute error (MAE)",
+            "rmse": "The root mean squared error (RMSE)"
+          },
+          "criterion": {
+            "template": "Adopt only if the validation error is at least {percent}% below the reference (predict the mean)",
+            "parameters": [
+              "percent"
+            ]
+          },
+          "preprocessing": {
+            "indicator": "an indicator column of missing values",
+            "no_indicator": "no indicator column of missing values",
+            "indicator_columns": {
+              "template": "an indicator column of missing values ({columns})",
+              "parameters": [
+                "columns"
+              ]
+            },
+            "rare_categories": {
+              "template": "categories of {column} under {minimum} rows grouped",
+              "parameters": [
+                "column",
+                "minimum"
+              ]
+            },
+            "rare_categories_default": {
+              "template": "categories under {minimum} rows grouped",
+              "parameters": [
+                "minimum"
+              ]
+            },
+            "capped": {
+              "template": "extreme values capped ({columns})",
+              "parameters": [
+                "columns"
+              ]
+            },
+            "no_capping": "no capping",
+            "log_scaled": {
+              "template": "log scale for {columns}",
+              "parameters": [
+                "columns"
+              ]
+            },
+            "no_log_scale": "no log scale",
+            "data_contingent": {
+              "template": "{preparation} (chosen after looking at the outcome)",
+              "parameters": [
+                "preparation"
+              ]
+            },
+            "separator": ", "
+          },
+          "variant": {
+            "families": {
+              "ebm": "an Explainable Boosting Machine",
+              "hgb": "gradient boosting"
+            },
+            "weaker": "a less regularised variant",
+            "stronger": "a more regularised variant",
+            "tuned": "the penalty tuned by nested cross-validation",
+            "without_group": {
+              "template": "the model without the group \"{group}\"",
+              "parameters": [
+                "group"
+              ]
+            },
+            "compare": {
+              "template": "Compare with {variant}",
+              "parameters": [
+                "variant"
+              ]
+            },
+            "joined": {
+              "template": "{earlier} and {last}",
+              "parameters": [
+                "earlier",
+                "last"
+              ]
+            }
+          },
+          "final_test": {
+            "template": "Open the final test once for {model}",
+            "parameters": [
+              "model"
+            ]
+          },
+          "model_choice": {
+            "template": "adopt {model}",
+            "parameters": [
+              "model"
+            ]
+          },
+          "conclusion": {
+            "adopt_model": "Adopt the chosen model",
+            "keep_baseline": "Keep the current practice",
+            "inconclusive": "Inconclusive"
+          },
+          "conclusion_separator": ": "
+        }
       }
     }
   }
