@@ -3112,6 +3112,12 @@ def _approved_pause_copy(filename: str, digest: str) -> dict[str, str]:
     return {"restatement": action["pause"]["proposal_text"], "digest": action["junior_digest"]}
 
 
+def _approved_split_work() -> dict[str, str]:
+    chat = _approved_capture("04-split.chat.json", "740f59feecf710da9c1f9fdb553204237c66a59b4fe82672ccec76f5a7d133f6")
+    progress, panel = (part["text"] for part in chat[-1]["parts"] if part["k"] == "eng")
+    return {"progress": progress, "panel": panel}
+
+
 def static_catalogs(sources: list[Source]) -> dict[str, dict]:
     sources = {source.path: source for source in sources}
     feature_capture = _approved_capture(
@@ -3189,6 +3195,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                     "04-split-pause.json",
                     "7bcaf6752ee32f881a6eb69195fd87e3b3cf5fb276695e9824bbc97ad5ae7075",
                 ),
+                "split_work": _approved_split_work(),
                 "guidance": read_english_pairs(sources[f"{_ENGINE}/guidance.py"], "OPTION_LABELS"),
                 # Parity v1 §4.2 specifies the receipt around the old engine's value and basis.
                 "recorded_decision": {

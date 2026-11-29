@@ -1346,6 +1346,10 @@
         "restatement": "You evaluate with a five-fold cross-validation on the development rows, in contiguous blocks ordered by model year; the final test stays sealed.",
         "digest": "Proposal on the split: \"You evaluate with a five-fold cross-validation on the development rows, in contiguous blocks ordered by model year; the final test stays sealed.\" If it suits you, say that you adopt it; otherwise say what you change."
       },
+      "split_work": {
+        "progress": "Next: the split, run without asking you. How is the development set divided into folds for k-fold cross-validation, before any exploration of the target? Each fold is in turn the validation fold, predicted by a model fitted on the other folds, the training folds.",
+        "panel": "> 🧭 **Panel** · the path, Split → the split"
+      },
       "guidance": {
         "adopt": "I adopt this decision",
         "change": "Change something",

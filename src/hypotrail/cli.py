@@ -1242,6 +1242,8 @@ def _journey_answer(args) -> int:
         option_id = args.option
         if recorded is None:
             pause = read_pause()["pause"]
+            if pause is None:
+                raise InvalidInputError("PAUSE_NOT_WAITING", "This pause is no longer waiting. Read the Study again.", stage="journey")
             selection = None
             if pause["id"] == args.pause and args.option == "adopt":
                 if pause["id"] in _TYPED_PROPOSALS:
@@ -1281,8 +1283,10 @@ def _journey_answer(args) -> int:
         card = journey.recorded_proposal(args.study, step_name, record)
     else:
         card = guide.recorded_action(step_name, record)
-    then = pause["then"]
-    panel_line = pause["panel_line"]
+    if pause is None:
+        then, panel_line = (view["steps"]["current"] or {}).get("work"), None
+    else:
+        then, panel_line = pause["then"], pause["panel_line"]
     _emit(
         {"ok": True, "recorded": card, "decision": record, "replayed": replayed,
          "write_sequence": view["write_sequence"], "pause": pause,
@@ -1505,9 +1509,15 @@ def _journey_advance(args) -> int:
         except (HypotrailError, OSError):
             pass  # Keep the last verified view and the original refusal.
     pause = view.get("pause")
+    panel_line = (pause or {}).get("panel_line")
+    if panel_line is None and ran and not not_run and error is None:
+        finished = (view.get("steps") or {}).get("list", [])
+        panel_line = next((
+            row.get("panel_line") for row in finished if row["step"] == current.get("step") and row["state"] == "done"
+        ), None)
     payload = {
         "ok": error is None, "ran": ran, "not_run": not_run, "pause": pause,
-        "write_sequence": sequence, "panel_line": (pause or {}).get("panel_line"),
+        "write_sequence": sequence, "panel_line": panel_line,
         "details_line": "\n".join(details) or None,
     }
     if error:
@@ -1722,6 +1732,8 @@ def _journey_choice(study, spec, pause, option_id):
             step=step, value=value,
         )
 
+    if pause["id"] == "split":
+        return journey.split_choice(pause, option_id)
     if pause["id"] == "success_criterion":
         return _criterion_reply(pause, option_id, read_pause, persisted=True)
     return _verified_journey_proposal(pause, option_id, read_pause)

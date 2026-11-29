@@ -6,7 +6,7 @@ from pathlib import Path
 from hypotrail.core import artifacts, evaluator, explorations, revisions, study_write, write_journal
 from hypotrail.core.errors import IntegrityError
 from hypotrail.core.explorations import record_path
-from hypotrail.ml.partitions import DEV
+from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 
 
 _LEGACY_ANALYSES = {b"data_card", b"split", b"quality", b"distribution", b"correlation"}
@@ -97,4 +97,41 @@ def preparation_evidence(
         required.remove(purpose)
         if not required:
             return selected[quality], {name: selected["distribution", name] for name in distribution_columns}
+    return None
+
+
+def current_split(
+    study: Path, spec: Mapping, declaration: Mapping, entries: Sequence[Mapping], *, development_sha256: str,
+) -> str | None:
+    """Resolve an authenticated target-free split of the active Development partition."""
+    evaluator.refuse_protected(spec, stage="artifact")
+    problem = IntegrityError("ARTIFACT_INTEGRITY", "The current split evidence could not be verified.", stage="artifact")
+    retained_specs = {kept["revision"]: kept for kept in revisions.revision_specs(study)}
+    membership = declaration["memberships"]
+    for write in reversed(tuple(explorations.completed_writes(entries))):
+        if write.identifier is None:
+            raise problem
+        if write.reads_target is not False:
+            continue
+        header = explorations.read_header(study, write, retained_specs)
+        if header is None:
+            raise problem
+        metadata = header.metadata
+        wanted = metadata["study_revision"] == spec["revision"] and metadata["analysis"] == "split"
+        if wanted and (metadata["development_sha256"] != development_sha256 or metadata["column"] is not None):
+            raise problem
+        evidence = explorations.verify_body(header)
+        if evidence is None:
+            raise problem
+        if not wanted:
+            continue
+        record = explorations.structural_record(evidence)
+        values = record["values"] if record is not None else {}
+        facts = {
+            "order_column": declaration["split_order_column"],
+            "n_rows": membership[DEV], "folds": membership["folds"], "public_check_rows": membership[PUBLIC_CHECK],
+        }
+        if metadata["rows_read"] != membership[DEV] or any(values.get(key) != expected for key, expected in facts.items()):
+            raise problem
+        return write.identifier
     return None

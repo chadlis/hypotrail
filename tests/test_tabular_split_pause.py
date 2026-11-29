@@ -1,5 +1,6 @@
 """Read the approved Split pause after synthetic proxy framing Decisions."""
 
+import csv
 import hashlib
 import json
 
@@ -8,9 +9,10 @@ from _study_helpers import ROOT, run_cli, run_json
 from test_tabular_feature_availability import _feature_arguments, _read
 from test_tabular_init import members_ref, tabular_inputs
 from test_tabular_prediction_time import _continue_from_data_card, _prediction_time_arguments
+from test_tabular_run import authorize_export
 
 from hypotrail import cli
-from hypotrail.core import decisions, lock, write_journal
+from hypotrail.core import decisions, explorations, lock, write_journal
 
 
 REFERENCE = ROOT / "tests/fixtures/parity/reference-en/04-split-pause.json"
@@ -107,7 +109,7 @@ def test_split_read_remains_blocked_for_an_unmatched_frozen_declaration(tmp_path
     assert write_journal.entries(study) == before
 
 
-def test_split_adoption_and_advance_do_not_write(tmp_path, monkeypatch):
+def test_unoffered_split_adoption_and_advance_do_not_write(tmp_path, monkeypatch):
     study, spec = _reach_split(tmp_path)
     read = _read(study)
     pause = read["pause"]
@@ -115,7 +117,7 @@ def test_split_adoption_and_advance_do_not_write(tmp_path, monkeypatch):
     before = write_journal.entries(study)
     code, direct, _ = run_json(
         "decide", "--study", study, "--author", "proxy", "--source", "Synthetic test fixture",
-        "--question-id", "journey:split", "--option-id", "declared", "--question", pause["question"],
+        "--question-id", "journey:split", "--option-id", "adopt", "--question", pause["question"],
         "--option", "I adopt this decision", "--artifact", spec["revision"],
         "--request-id", "synthetic-split-decide", "--read-sequence", read["write_sequence"],
     )
@@ -141,3 +143,181 @@ def test_split_adoption_and_advance_do_not_write(tmp_path, monkeypatch):
     )
     assert code != 0 and advance["error"]["code"] == "NOTHING_TO_ADVANCE"
     assert write_journal.entries(study) == before
+
+
+def _adoption(study, spec, read):
+    pause = read["pause"]
+    return [
+        "decide", "--study", study, "--author", "proxy", "--source", "Synthetic test fixture",
+        "--question-id", "journey:split", "--option-id", "declared", "--question", pause["question"],
+        "--option", next(option["label"] for option in pause["options"] if option["id"] == "adopt"),
+        "--artifact", spec["revision"], "--request-id", "synthetic-split-decide",
+        "--read-sequence", read["write_sequence"],
+    ]
+
+
+def _authorize_split(tmp_path, monkeypatch):
+    declaration = json.loads((tmp_path / "inputs/examples/auto_mpg/workload.json").read_bytes())
+    export = tmp_path / "development.csv"
+    with export.open("w", encoding="utf-8", newline="") as target:
+        writer = csv.DictWriter(target, ["row_id", "fold", *declaration["columns"]], lineterminator="\n")
+        writer.writeheader()
+        for fold in range(1, 6):
+            writer.writerow({
+                "row_id": f"synthetic-development-{fold}", "fold": fold, "mpg": "synthetic-target-must-not-be-decoded",
+                "cylinders": fold, "displacement": 100, "horsepower": 50, "weight": 2100, "acceleration": 20,
+                "model_year": 70 + fold, "origin": "1", "car_name": "synthetic",
+            })
+    authorize_export(monkeypatch, export)
+
+
+def _split_copy():
+    capture = json.loads(REFERENCE.with_name("04-split.chat.json").read_bytes())
+    return [part["text"] for part in capture[-1]["parts"] if part["k"] == "eng"]
+
+
+def _advance(study, sequence, request="synthetic-split-advance"):
+    return run_json("journey", "advance", "--study", study, "--request-id", request, "--read-sequence", sequence)
+
+
+def _explore(study, sequence):
+    code, result, err = run_json(
+        "explore", "--study", study, "--analysis", "split", "--request-id", "synthetic-earlier-split",
+        "--read-sequence", sequence,
+    )
+    assert code == 0 and err == "", result
+    return result["exploration"]["exploration_id"]
+
+
+def test_current_split_adoption_advances_real_target_free_work(tmp_path, monkeypatch):
+    study, spec = _reach_split(tmp_path)
+    _authorize_split(tmp_path, monkeypatch)
+    before = _read(study)
+    prior = write_journal.entries(study)
+    arguments = _adoption(study, spec, before)
+    for field, value, reason in (
+        ("--artifact", decisions.records(study)[0]["decision_id"], "current journey proposal"),
+        ("--question", "Synthetic wrong question", "text of the current journey question"),
+        ("--option", "Synthetic wrong option", "label of the current journey option"),
+        ("--read-sequence", before["write_sequence"] - 1, "STUDY_CHANGED"),
+    ):
+        invalid = arguments.copy()
+        invalid[invalid.index(field) + 1] = value
+        code, refusal, _ = run_json(*invalid)
+        assert code != 0 and (reason == refusal["error"]["code"] or reason in refusal["error"]["message"]), refusal
+    assert write_journal.entries(study) == prior
+
+    code, recorded, err = run_json(*arguments)
+    assert code == 0 and err == "", recorded
+    assert recorded["decision"]["author"] == "proxy" and not recorded["replayed"]
+    assert recorded["decision"]["cited_ids"] == [spec["revision"]]
+    assert recorded["decision"]["question_id"] == "journey:split"
+    assert recorded["decision"]["option_id"] == "declared"
+    after_decision = write_journal.entries(study)
+    assert after_decision[:len(prior)] == prior and len(after_decision) == len(prior) + 2
+
+    progress, panel = _split_copy()
+    command = {"command": "explore", "arguments": ["--analysis=split"]}
+    queued = _read(study)
+    assert queued["pause"] is None
+    assert queued["steps"]["current"] == {
+        "step": "split", "n": 4,
+        "work": {"text": [{"text": progress}], "commands": [command]},
+    }
+    assert queued["steps"]["list"][3]["state"] == "current"
+    assert queued["steps"]["list"][3]["results"] == []
+    assert "panel_line" not in queued["steps"]["list"][3]
+    assert _read(study, "path")["steps"] == queued["steps"]
+    _assert_refreshed_answer_replay(study, queued, command, progress, monkeypatch)
+    code, refused, _ = _advance(study, before["write_sequence"], "synthetic-stale-advance")
+    assert code != 0 and refused["error"]["code"] == "STUDY_CHANGED", refused
+    assert refused["ran"] == [] and refused["panel_line"] is None
+    assert write_journal.entries(study) == after_decision
+
+    code, advanced, err = _advance(study, queued["write_sequence"])
+    assert code == 0 and err == "", advanced
+    assert advanced["ran"] == [{"command": "explore", "line": progress}]
+    assert advanced["panel_line"] == [{"text": panel}]
+    assert advanced["not_run"] == [] and advanced["details_line"] is None
+    assert advanced["write_sequence"] == queued["write_sequence"] + 2
+    assert advanced["pause"]["kind"] == "blocked" and advanced["pause"]["id"] == "error_metric"
+    assert advanced["pause"]["panel_line"] is None
+    after_split = write_journal.entries(study)
+    assert after_split[:len(after_decision)] == after_decision
+    begin, end = after_split[len(after_decision):]
+    assert begin["command"] == end["command"] == "explore"
+    assert begin["request_id"] == end["request_id"] == "synthetic-split-advance-1"
+    assert end["outcome"] == write_journal.COMPLETED
+    identifier = end["written"][0]["id"]
+    assert end["written"] == [
+        {"kind": "exploration", "id": identifier}, {"kind": "exploration_without_target", "id": identifier},
+    ]
+    completed = _read(study)
+    assert completed["steps"]["current"] == {"step": "error_metric", "n": 5}
+    assert completed["steps"]["list"][3]["state"] == "done"
+    assert completed["steps"]["list"][3]["results"] == [identifier]
+    assert completed["steps"]["list"][3]["panel_line"] == [{"text": panel}]
+    assert completed["ledger"]["target_looks"] == 0
+    code, replay, _ = run_json(*arguments)
+    assert code == 0 and replay["replayed"], replay
+    code, refusal, _ = _advance(study, completed["write_sequence"])
+    assert code != 0 and refusal["error"]["code"] == "NOTHING_TO_ADVANCE"
+    off_current = arguments.copy()
+    off_current[off_current.index("--request-id") + 1] = "synthetic-off-current-split"
+    off_current[off_current.index("--read-sequence") + 1] = completed["write_sequence"]
+    code, refusal, _ = run_json(*off_current)
+    assert code != 0 and "current journey step" in refusal["error"]["message"], refusal
+    assert write_journal.entries(study) == after_split
+
+
+def _assert_refreshed_answer_replay(study, queued, command, progress, monkeypatch):
+    prior = next(record for record in decisions.records(study) if record["question_id"] == "journey:feature_availability")
+
+    def capture_replay(_study, *, prepare_answer, **_):
+        return {**prior, **prepare_answer(prior)}, True
+
+    with monkeypatch.context() as patch:
+        patch.setattr(decisions, "decide", capture_replay)
+        code, reply, err = run_json(
+            "journey", "answer", "--study", study, "--pause", "feature_availability", "--option", "adopt",
+            "--value", prior["option_id"], "--channel", "chat_choice", "--request-id", "synthetic-feature-replay",
+            "--read-sequence", queued["write_sequence"],
+        )
+    assert code == 0 and err == "" and reply["replayed"], reply
+    assert reply["pause"] is None and reply["panel_line"] is None
+    assert reply["then"] == {"text": [{"text": progress}], "commands": [command]}
+    assert reply["recorded"].startswith("Recorded · ")
+
+
+@pytest.mark.parametrize("damage", (None, "pin", "body", "target"))
+def test_earlier_current_split_evidence_must_verify(tmp_path, monkeypatch, damage):
+    study, spec = _reach_split(tmp_path)
+    _authorize_split(tmp_path, monkeypatch)
+    read = _read(study)
+    identifier = _explore(study, read["write_sequence"])
+    before = _read(study)
+    assert before["pause"]["id"] == "split" and before["pause"]["kind"] == "decision"
+    code, recorded, err = run_json(*_adoption(study, spec, before))
+    assert code == 0 and err == "", recorded
+    entries = write_journal.entries(study)
+    location = study / explorations.record_path(identifier)
+    if damage == "pin":
+        monkeypatch.setenv("HYPOTRAIL_TABULAR_DEV_SHA256", "0" * 64)
+    elif damage == "body":
+        location.write_bytes(location.read_bytes().replace(b'"n_rows":5', b'"n_rows":6'))
+    elif damage == "target":
+        location.write_bytes(location.read_bytes().replace(b'"reads_target":false', b'"reads_target":true'))
+
+    if damage in ("pin", "target"):
+        def refuse_body(_header):
+            pytest.fail("An exploration with a different pin or target access must stop before opening its body")
+        monkeypatch.setattr(explorations, "verify_body", refuse_body)
+
+    code, output, err = run_json("journey", "--study", study, "--part", "pause")
+    if damage is None:
+        assert code == 0 and err == "", output
+        assert output["pause"]["kind"] == "blocked" and output["pause"]["id"] == "error_metric"
+        assert output["steps"]["list"][3]["results"] == [identifier]
+    else:
+        assert code != 0 and output["error"]["code"] == "ARTIFACT_INTEGRITY", output
+    assert write_journal.entries(study) == entries

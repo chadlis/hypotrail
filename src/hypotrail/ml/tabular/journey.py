@@ -10,7 +10,8 @@ from typing import Literal, NotRequired, TypedDict
 from ...core import artifacts, canonical, decisions, journey as guide, write_journal
 from ...core.cite import CitedSegment, Segment, fmt_number
 from ..partitions import DEV, PUBLIC_CHECK
-from .exploration_records import target_looks
+from .development import PIN_ENV
+from .exploration_records import current_split, target_looks
 
 
 _CONTENT = Path(__file__).with_suffix("")
@@ -95,8 +96,17 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
 
 def prediction_time_choice(pause: Mapping, option_id: str) -> dict | None:
     """Resolve the declared prediction moment only from its current Decision pause."""
+    return _declared_choice(pause, option_id, _PREDICTION_TIME)
+
+
+def split_choice(pause: Mapping, option_id: str) -> dict | None:
+    """Resolve the declared split only from its current Decision pause."""
+    return _declared_choice(pause, option_id, _SPLIT)
+
+
+def _declared_choice(pause: Mapping, option_id: str, expected_step: str) -> dict | None:
     if (
-        pause["id"] != _PREDICTION_TIME or pause["kind"] != "decision"
+        pause["id"] != expected_step or pause["kind"] != "decision"
         or option_id != "declared" or (pause.get("value") or {}).get("id") != option_id
     ):
         return None
@@ -108,7 +118,7 @@ def prediction_time_choice(pause: Mapping, option_id: str) -> dict | None:
     }
 
 
-def _steps_after_data_card(status: Mapping, content: Mapping, copy: Mapping) -> dict:
+def _steps_after_data_card(status: Mapping, content: Mapping, copy: Mapping, *, split_result: str | None = None) -> dict:
     order = [
         {
             **entry,
@@ -122,7 +132,23 @@ def _steps_after_data_card(status: Mapping, content: Mapping, copy: Mapping) -> 
         entry["step"]: {"complete": entry["step"] in (_DISCOVER_DATA, _PREDICTION_TIME, _FEATURE_AVAILABILITY), "results": []}
         for entry in order
     }
+    if split_result is not None:
+        completion[_SPLIT] = {"complete": True, "results": [split_result]}
     return guide.steps(status, order, content["moments"], completion)
+
+
+def _approved_split(spec: Mapping, declaration: Mapping) -> bool:
+    return (
+        spec["workload"] == "auto_mpg" and declaration["memberships"]["folds"] == 5
+        and declaration.get("split_order_column") == "model_year"
+    )
+
+
+def _split_work(copy: Mapping) -> dict:
+    return {
+        "text": [{"text": copy["progress"]}],
+        "commands": [{"command": "explore", "arguments": ["--analysis=split"]}],
+    }
 
 
 def read(
@@ -157,6 +183,20 @@ def read(
         if _PREDICTION_TIME in applicable:
             framing_decisions.extend(decisions.history(study, question_id=f"journey:{_FEATURE_AVAILABILITY}"))
         steps = _steps_after_data_card({"decisions": framing_decisions}, content, copy["companion"])
+        if steps["current"]["step"] == _SPLIT and _approved_split(spec, declaration):
+            split_decisions = decisions.history(study, question_id=f"journey:{_SPLIT}")
+            framing_decisions.extend(split_decisions)
+            latest, applicable = guide.step_decisions(split_decisions)
+            adopted = applicable.get(_SPLIT)
+            if adopted is not None and adopted is latest[_SPLIT] and adopted["option_id"] == "declared":
+                pin = os.environ.get(PIN_ENV)
+                result = current_split(study, spec, declaration, journal, development_sha256=pin) if pin else None
+                steps = _steps_after_data_card({"decisions": framing_decisions}, content, copy["companion"], split_result=result)
+                if result is None:
+                    steps["current"]["work"] = _split_work(copy["split_work"])
+                else:
+                    split = next(row for row in steps["list"] if row["step"] == _SPLIT)
+                    split["panel_line"] = [{"text": copy["split_work"]["panel"]}]
     current = steps["current"]
     cards_copy = _catalog("step_cards")["steps"]
     card_copy = cards_copy[_DISCOVER_DATA]
@@ -183,7 +223,7 @@ def read(
         frame = guide.pause(review, spec["revision"], context)
         pause = guide.enrich(frame, templates, lambda *_: None)
         pause["evidence"] = []
-    elif part in ("pause", "all"):
+    elif part in ("pause", "all") and (current is None or "work" not in current):
         if current is None or current["step"] == _DISCOVER_DATA:
             term = glossary["development_rows"]
             explanation = content["steps"][_DISCOVER_DATA]
@@ -208,10 +248,7 @@ def read(
             if "restatement" in context:
                 templates["digest"] = [copy["feature_and_measure_proposals"]["feature_availability_digest"]]
                 templates["then"] = {"text": cards_copy[_FEATURE_AVAILABILITY]["next"]["en"], "commands": []}
-        elif (
-            current["step"] == _SPLIT and spec["workload"] == "auto_mpg"
-            and declaration["memberships"]["folds"] == 5 and declaration.get("split_order_column") == "model_year"
-        ):
+        elif current["step"] == _SPLIT and _approved_split(spec, declaration):
             approved = copy["split_pause"]
             context = {"restatement": approved["restatement"]}
             templates = {
@@ -274,7 +311,6 @@ def _measure_review(workload, selected) -> tuple[guide.PauseContext, guide.Pause
 
 
 def _preparation_review(study, spec, workload, journal, selected) -> tuple[guide.PauseContext, guide.PauseTemplates]:
-    from .development import PIN_ENV
     from .exploration_records import preparation_evidence
     from .study import SAMPLING_ROLE
 
