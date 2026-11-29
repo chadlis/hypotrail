@@ -561,6 +561,22 @@ def card_group_fields(g: Mapping[str, int | str]) -> dict[str, int | str | None]
     return {"column": g["column"], "groups": g.get("groups"), "rows": g.get("rows_in_repeated_groups")}
 
 
+def card_target_fields(target: Mapping[str, str], labels: Mapping[str, str]) -> dict[str, str]:
+    """Bind the regression target and its declared description."""
+    return {
+        "target_label": labels["target"], "unit_label": labels["in"], "column": target["column"],
+        "unit": target["unit"], "description": target["description"],
+    }
+
+
+def card_variable_fields(v: Mapping[str, str]) -> dict[str, str]:
+    """Bind a variable from the declared card dictionary."""
+    return {
+        "name": v["name"], "type": v["type"], "role": v["role"],
+        "unit_suffix": f', {v["unit"]}' if v["unit"] else "", "description": v["description"],
+    }
+
+
 def guide_prediction_time_fields(fact: Mapping[str, str]) -> dict[str, str]:
     """Bind the prediction time stated by the Workload."""
     return {"prediction_time": fact["value"]}

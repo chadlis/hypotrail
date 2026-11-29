@@ -1120,6 +1120,8 @@
           "withheld": "{n} development rows drawn at random, seed {seed}, without their target: the split was confirmed before this study recorded a look at them, so they are not shown with their target:",
           "row": "row"
         },
+        "target": "{target_label}: {column} ({unit_label} {unit}): {description}",
+        "variable": "- {name} ({type}{unit_suffix}, {role}): {description}",
         "identical_features": "{rows} development rows are identical to another row on every column that describes them (their target may differ): split apart, a row is predicted from its twin.",
         "declared_group": "{column}: {groups} distinct values; {rows} rows share their value with another row, so the folds can put a group on both sides."
       },

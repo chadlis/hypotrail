@@ -1638,8 +1638,24 @@ def read_data_card_text(data: Source, junior: Source) -> dict:
     passages = {entry["line"]: entry["english"] for entry in read_english_python(junior)
                 if entry["line"] in (537, 548)}
     bindings = _JOURNEY_MODULE.read_bytes()
+    tree = ast.parse(data.content, data.path)
+    text, = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "text"]
+    colon = _assigned_expression(text.body, "colon")
+    if not isinstance(colon, ast.IfExp) or not _is_expression(colon.test, "junior"):
+        raise ValueError("Unmapped full data card separator.")
+    english_separator = ast.literal_eval(colon.orelse)
+    separator = {ast.dump(ast.Name(id="colon", ctx=ast.Load())): "separator"}
+    target = _mapped_binding_fields(bindings, "card_target_fields", {
+        'w["target"]': 'labels["target"]', 'w["in"]': 'labels["in"]', 't["column"]': 'target["column"]',
+        't["unit"]': 'target["unit"]', "description": 'target["description"]',
+    }) | separator
+    variable = _mapped_binding_fields(bindings, "card_variable_fields", {
+        "unit_text": 'f\', {v["unit"]}\' if v["unit"] else ""', "shown": 'v["description"]',
+    }) | separator
+    description = _read_pinned_passages(data, {}, {449: ("target", target), 459: ("variable", variable)})
     return {
         "labels": ast.literal_eval(labels),
+        **{name: template.replace("{separator}", english_separator) for name, template in description.items()},
         "identical_features": named_template(passages[537], _mapped_binding_fields(bindings, "card_twins_fields", {
             "twins": 'duplicates.get("identical_feature_rows")',
         })),

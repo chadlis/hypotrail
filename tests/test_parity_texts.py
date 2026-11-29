@@ -2251,6 +2251,17 @@ def test_full_data_card_keeps_the_structural_warnings_and_group_counts():
     )) == "production year: 12 distinct values; 295 rows share their value with another row, so the folds can put a group on both sides."
 
 
+def test_full_data_card_keeps_target_and_variable_description_layout():
+    from hypotrail.ml.tabular.journey import card_target_fields, card_variable_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    card = catalog["data"]["python"]["data_card_text"]
+    target = {"column": "mpg", "unit": "mpg", "description": "Fuel economy"}
+    assert card["target"].format_map(card_target_fields(target, card["labels"])) == "Target: mpg (in mpg): Fuel economy"
+    fields = {"name": "weight", "type": "number", "unit": "lb", "role": "feature", "description": "Vehicle weight"}
+    assert card["variable"].format_map(card_variable_fields(fields)) == "- weight (number, lb, feature): Vehicle weight"
+
+
 def test_automatic_model_explanation_preserves_the_two_distinct_model_names():
     from hypotrail.ml.tabular.journey import automatic_comparison_fields, automatic_one_se_fields, automatic_one_se_variant
 
