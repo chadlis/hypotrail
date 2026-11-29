@@ -1638,3 +1638,84 @@ def test_seeded_panel_sample_uses_the_original_optional_unit_default():
     assert caption.format_map(panel_sample_caption_fields("8", "318", "observations")) == (
         "Preview · 8 observations drawn at random among the 318 development rows"
     )
+
+
+def test_final_evidence_copy_preserves_the_regression_preparation_and_result_words():
+    from hypotrail.ml.tabular.journey import final_evidence_opened_variant
+
+    program = runpy.run_path(str(SCRIPT))
+    path = "clients/vscode-companion/media/copy/evidence.js"
+    blob = (
+        b"HT.copy.evidence = {"
+        b"finalLead: {sealed: ' Shared wording ', opened: 'The final test was opened once.'},"
+        b"before: 'Before it can be opened:', beforeItem: {"
+        b"choice: task => (task === 'regression' ? 'the model choice confirmed' : 'the decision rule confirmed'),"
+        b"model_variant: 'the variant compared', success_criterion: 'the success criterion confirmed'},"
+        b"openInChat: 'Opening it is a chat act:', openInChatTraining: 'Training only', "
+        b"openedAt: (rev, time) => `Opened at revision ${rev}${time ? `, ${time}` : ''}, in your words:`,"
+        b"evaluated: (what, n, refit) => `It measured ${what}, on ${n} final-test rows, refitted on ${refit} development rows.`,"
+        b"finalEvidenceTitle: 'Final evidence \xc2\xb7 measured once', "
+        b"finalModels: (metric, n) => `${metric} on the ${n} final-test rows`,"
+        b"finalCriterion: 'Success criterion judged on the final test: ',"
+        b"criterionStatus: {met: 'met', uncertain: 'uncertain'}, points: ' points'"
+        b"};\n"
+    )
+
+    copy = program["read_panel_copy"](program["Source"](path, blob))
+    assert copy["finalLead"] == {"sealed": " Shared wording ", "opened": "The final test was opened once."}
+    assert copy["beforeItem"] == {
+        "choice": "the model choice confirmed",
+        "model_variant": "the variant compared",
+        "success_criterion": "the success criterion confirmed",
+    }
+    assert "openInChatTraining" not in copy and "points" not in copy
+    assert copy["openedAt"]["parameters"] == ["rev", "time"]
+    opened_at = copy["openedAt"]["variants"]
+    assert opened_at[final_evidence_opened_variant(None)].format(rev=5) == "Opened at revision 5, in your words:"
+    assert opened_at[final_evidence_opened_variant("")].format(rev=5) == "Opened at revision 5, in your words:"
+    assert opened_at[final_evidence_opened_variant("Today")].format(rev=5, time="Today") == (
+        "Opened at revision 5, Today, in your words:"
+    )
+    assert copy["evaluated"]["template"].format(what="the linear model", n=4, refit=5) == (
+        "It measured the linear model, on 4 final-test rows, refitted on 5 development rows."
+    )
+    assert copy["finalModels"]["template"] == "{metric} on the {n} final-test rows"
+    assert copy["finalCriterion"] == "Success criterion judged on the final test: "
+    assert copy["criterionStatus"] == {"met": "met", "uncertain": "uncertain"}
+
+    changed = blob.replace(b"task === 'regression'", b"task !== 'regression'")
+    with pytest.raises(ValueError, match="Unmapped final-test choice"):
+        program["read_panel_copy"](program["Source"](path, changed))
+
+
+def test_sealed_final_test_keeps_the_recorded_method_and_absence_branches():
+    from hypotrail.ml.tabular.journey import sealed_final_test_variant
+
+    program = runpy.run_path(str(SCRIPT))
+    path = "clients/vscode-companion/media/copy/junior.js"
+    blob = (
+        b"const METHOD = {stratified: 'Scoring copy', temporal: 'Alternative',"
+        b"quantile_stratified: 'the same share of each range of the target'}; "
+        b"const finalTestCopy = {"
+        b"sealed: (rows, method) => `${rows} rows were set aside when the study was created${METHOD[method] "
+        b"? `, ${METHOD[method]}` : ''}. Nobody has read them: no chart, fit or evaluation uses them.`,"
+        b"sealedNext: 'Existing mixed wording not used here'}; "
+        b"HT.copy.junior = {finalTest: finalTestCopy};\n"
+    )
+
+    copy = program["read_panel_copy"](program["Source"](path, blob))["finalTest"]
+    assert "sealedNext" not in copy
+    assert copy["sealed"]["parameters"] == ["rows", "method"]
+    sealed = copy["sealed"]["variants"]
+    assert sealed[sealed_final_test_variant("quantile_stratified")].format(rows=5) == (
+        "5 rows were set aside when the study was created, the same share of each range of the target. "
+        "Nobody has read them: no chart, fit or evaluation uses them."
+    )
+    assert sealed[sealed_final_test_variant(None)].format(rows=5) == (
+        "5 rows were set aside when the study was created. Nobody has read them: no chart, fit or evaluation uses them."
+    )
+    assert set(sealed) == {"quantile_stratified", "without_method"}
+
+    changed = blob.replace(b"${METHOD[method]}`", b"${OTHERMETHOD[method]}`")
+    with pytest.raises(ValueError, match="Unmapped compound sealed final test"):
+        program["read_panel_copy"](program["Source"](path, changed))

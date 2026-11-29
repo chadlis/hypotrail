@@ -63,6 +63,16 @@ def lesson_interval_conclusion_variant(low: int | float | None, high: int | floa
     return "below" if high < 0 else "across"
 
 
+def final_evidence_opened_variant(time: str | None) -> str:
+    """Select the opening line according to the displayed time."""
+    return "with_time" if time else "without_time"
+
+
+def sealed_final_test_variant(method: str | None) -> str:
+    """Name the quantile method when the recorded metadata supplies it."""
+    return "quantile_stratified" if method == "quantile_stratified" else "without_method"
+
+
 def sample_note_fields(sample_rows_in_words: str, discover_step: int) -> dict[str, str | int]:
     """Bind the displayed sample count and the position of its journey step."""
     return {"sample_rows_in_words": sample_rows_in_words, "discover_step": discover_step}

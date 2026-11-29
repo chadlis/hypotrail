@@ -288,6 +288,10 @@ _EVIDENCE_COPY = {
     "status", "yourDecision", "noImpact", "showTable", "hideTable", "nodesCaption",
     "edgesCaption", "nodeColumns", "edgeColumns", "ledgerTitle", "ledgerColumns",
     "ledgerEmpty", "purposes", "purposeWords", "partitions",
+    "finalTitle", "finalLead", "sealedRows", "developmentRows", "finalRows", "openInChat",
+    "before", "beforeItem", "done", "notYet", "openedAt", "evaluated", "changedAfter",
+    "trials", "trialsWhy", "finalEvidenceTitle", "finalNotYet", "finalAbsent", "finalStale",
+    "finalModels", "finalCriterion", "criterionStatus", "interval", "to", "close",
 }
 _DECISIONS_COPY = {
     "trialsTitle", "proposedValue", "details", "availability", "evidenceChip", "slotWords",
@@ -382,7 +386,7 @@ _PANEL_EXCLUSIONS = {
             "adopted_rule_not_evaluated", "capacity_exceeds_validation", "capacity_assumed_for_exercise",
             "workbench_not_tracked", "delayed_labels_excluded",
         },
-        "finalTest": {"sealed", "sealedNext", "measured"},
+        "finalTest": {"sealedNext", "measured"},
     },
 }
 
@@ -405,6 +409,13 @@ _COMPOUND_PANEL_TEMPLATES = {
         ("activity", "column"), ("===", "activity", ("string", "eda.distribution")),
         ("distribution", "mean_by"),
     ),
+    ("evidence", "openedAt"): (
+        ("rev", "time"), "time", ("with_time", "without_time"),
+    ),
+    ("junior", "finalTest", "sealed"): (
+        ("rows", "method"), ("lookup", "METHOD", "method"),
+        ("quantile_stratified", "without_method"),
+    ),
 }
 _OPERATORS = {
     "AmpersandAmpersandToken": "&&", "ExclamationEqualsEqualsToken": "!==", "EqualsEqualsEqualsToken": "===",
@@ -423,6 +434,9 @@ def _condition(node, label):
         return node["name"]
     if node["kind"] == "string":
         return "string", node["value"]
+    if node.get("type") == "ElementAccessExpression":
+        target, index = node["children"]
+        return "lookup", _condition(target, label), _condition(index, label)
     if node.get("type") == "BinaryExpression":
         left, operator, right = node["children"]
         name = _OPERATORS.get(operator.get("type"))
@@ -431,10 +445,11 @@ def _condition(node, label):
     raise ValueError(f"Unmapped compound {label} condition.")
 
 
-def read_compound_panel_template(path, node):
+def read_compound_panel_template(path, node, *, method_words=None):
     """Compile the two text variants from one verified conditional AST."""
     parameters, condition, variants = _COMPOUND_PANEL_TEMPLATES[path]
-    label = "Step Card" if path[0] == "stepcard" else "EDA"
+    label = {"stepcard": "Step Card", "eda": "EDA", "evidence": "final evidence",
+             "junior": "sealed final test"}[path[0]]
     if node["kind"] != "function" or tuple(node["parameters"]) != parameters:
         raise ValueError(f"Unmapped compound {label} template signature.")
 
@@ -449,7 +464,12 @@ def read_compound_panel_template(path, node):
             return "".join(text(part, branch, conditional_allowed=conditional_allowed)
                            for part in node["parts"])
         if kind == "slot":
-            return text(node["syntax"], branch, conditional_allowed=conditional_allowed)
+            syntax = node["syntax"]
+            if (method_words is not None and syntax.get("type") == "ElementAccessExpression"
+                    and _condition(syntax, label) == condition):
+                lookups.append(1)
+                return method_words.replace("{", "{{").replace("}", "}}")
+            return text(syntax, branch, conditional_allowed=conditional_allowed)
         if kind == "conditional" and conditional_allowed and _condition(node["condition"], label) == condition:
             visited.append(1)
             return text(node[branch], branch, conditional_allowed=False)
@@ -458,9 +478,12 @@ def read_compound_panel_template(path, node):
     outputs = {}
     for branch, variant in zip(("yes", "no"), variants, strict=True):
         visited = []
+        lookups = []
         outputs[variant] = text(node["body"], branch)
         if len(visited) != 1:
             raise ValueError(f"Unmapped compound {label} conditional branch.")
+        if len(lookups) != (method_words is not None and branch == "yes"):
+            raise ValueError(f"Unmapped compound {label} text lookup.")
     return {"parameters": list(parameters), "variants": outputs}
 
 
@@ -742,6 +765,30 @@ def read_seeded_panel_caption(node: dict) -> dict:
     }
 
 
+def read_final_test_choice(node: dict) -> str:
+    """Select the legacy prerequisite used when the task is regression."""
+    if node["kind"] != "function" or node["parameters"] != ["task"]:
+        raise ValueError("Unmapped final-test choice parameters.")
+    body = _ungroup(node["body"])
+    if (body["kind"] != "conditional"
+            or _condition(body["condition"], "final-test choice") != ("===", "task", ("string", "regression"))
+            or body["yes"]["kind"] != "string" or body["no"]["kind"] != "string"):
+        raise ValueError("Unmapped final-test choice condition.")
+    return body["yes"]["value"]
+
+
+def read_sealed_final_test(node: dict, methods: dict) -> dict:
+    """Resolve the retained quantile method from the pinned copy, without evaluating JavaScript."""
+    if methods["kind"] != "object":
+        raise ValueError("Unmapped sealed final-test method copy.")
+    values = [entry["value"] for entry in methods["entries"] if entry.get("key") == "quantile_stratified"]
+    if len(values) != 1 or values[0]["kind"] != "string" or not values[0]["value"]:
+        raise ValueError("Unmapped sealed final-test quantile method.")
+    return read_compound_panel_template(
+        ("junior", "finalTest", "sealed"), node, method_words=values[0]["value"],
+    )
+
+
 def read_panel_copy(source: Source) -> dict:
     """Port the selected panel copy and templates driven by plain parameters."""
     name = PurePosixPath(source.path).stem
@@ -754,6 +801,10 @@ def read_panel_copy(source: Source) -> dict:
         qualified = (name, *path)
         if qualified == ("lesson", "concl", "zero"):
             return read_lesson_interval_conclusion(node)
+        if qualified == ("evidence", "beforeItem", "choice"):
+            return read_final_test_choice(node)
+        if qualified == ("junior", "finalTest", "sealed"):
+            return read_sealed_final_test(node, bindings["METHOD"])
         if qualified in _COMPOUND_PANEL_TEMPLATES:
             return read_compound_panel_template(qualified, node)
         if qualified == ("page", "sample", "caption"):
