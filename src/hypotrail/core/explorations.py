@@ -28,6 +28,13 @@ class ExplorationWrite(NamedTuple):
     reads_target: bool | None
 
 
+class ExplorationHeader(NamedTuple):
+    metadata: dict
+    location: Path
+    prefix: bytes
+    digest: str
+
+
 class VerifiedExploration(NamedTuple):
     metadata: dict
     data: bytes
@@ -140,8 +147,8 @@ def _read_header(location: Path, request: str) -> bytes | None:
             return None
 
 
-def verified_header(study: Path, write: ExplorationWrite, specs: Mapping) -> VerifiedExploration | None:
-    """Verify bytes and their journal-bound metadata before materializing any values."""
+def read_header(study: Path, write: ExplorationWrite, specs: Mapping) -> ExplorationHeader | None:
+    """Check the bounded, journal-bound metadata before opening the body."""
     identifier, request, reads_target = write
     if identifier is None or reads_target is True or _EXPLORATION_ID.fullmatch(identifier) is None:
         return None
@@ -161,9 +168,6 @@ def verified_header(study: Path, write: ExplorationWrite, specs: Mapping) -> Ver
         ] if spec is not None else []
         if memberships != [header["membership"]]:
             return None
-        data = location.read_bytes()
-        if not data.startswith(prefix) or canonical.sha256_hex(data) != identifier.removeprefix("exploration-"):
-            return None
         metadata_bytes = prefix.removesuffix(_VALUES) + b"}"
         metadata = canonical.loads(metadata_bytes)
         if not isinstance(metadata, dict) or metadata.keys() != _FIELDS:
@@ -174,9 +178,22 @@ def verified_header(study: Path, write: ExplorationWrite, specs: Mapping) -> Ver
             or not (isinstance(digest, str) and _DIGEST.fullmatch(digest) or digest is None and metadata["analysis"] == "split")
         ):
             return None
-        return VerifiedExploration(metadata, data)
+        return ExplorationHeader(metadata, location, prefix, identifier.removeprefix("exploration-"))
     except (OSError, RuntimeError, IntegrityError, InvalidInputError):
         return None
+
+
+def verify_body(header: ExplorationHeader) -> VerifiedExploration | None:
+    """Authenticate the eligible artifact and confirm its metadata did not change."""
+    try:
+        if header.location.resolve() != header.location or not header.location.is_file():
+            return None
+        data = header.location.read_bytes()
+    except (OSError, RuntimeError):
+        return None
+    if not data.startswith(header.prefix) or canonical.sha256_hex(data) != header.digest:
+        return None
+    return VerifiedExploration(header.metadata, data)
 
 
 def structural_record(evidence: VerifiedExploration) -> dict | None:
@@ -207,8 +224,11 @@ def citations(
         if identifier not in requested:
             continue
         if identifier not in seen:
-            evidence = verified_header(study, write, by_revision)
-            if evidence is not None and (record := structural_record(evidence)) is not None:
+            header = read_header(study, write, by_revision)
+            if (
+                header is not None and (evidence := verify_body(header)) is not None
+                and (record := structural_record(evidence)) is not None
+            ):
                 found[identifier] = record
             seen.add(identifier)
         else:

@@ -73,20 +73,23 @@ def preparation_evidence(
     for write in reversed(tuple(explorations.completed_writes(entries))):
         if write.reads_target is True:
             continue
-        evidence = explorations.verified_header(study, write, retained_specs)
+        header = explorations.read_header(study, write, retained_specs)
+        if header is None:
+            raise problem
+        metadata = header.metadata
+        current = metadata["study_revision"] == spec["revision"]
+        analysis, column = metadata["analysis"], metadata["column"]
+        purpose = analysis, column
+        if current and ((analysis == "quality" and column is not None) or (analysis == "distribution" and not column)):
+            raise problem
+        wanted = current and purpose in required
+        if wanted and metadata["development_sha256"] != development_sha256:
+            raise problem
+        evidence = explorations.verify_body(header)
         if evidence is None:
             raise problem
-        metadata = evidence.metadata
-        if metadata["study_revision"] != spec["revision"]:
+        if not wanted:
             continue
-        analysis, column = metadata["analysis"], metadata["column"]
-        if (analysis == "quality" and column is not None) or (analysis == "distribution" and not column):
-            raise problem
-        purpose = analysis, column
-        if purpose not in required:
-            continue
-        if metadata["development_sha256"] != development_sha256:
-            raise problem
         record = explorations.structural_record(evidence)
         if record is None or record["values"].get("partition") != DEV or record["values"].get("target_read", False) is not False:
             raise problem
