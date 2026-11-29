@@ -1260,9 +1260,6 @@
         "best_regression": {
           "en": "{model} errs by {mae_model} on average, against {mae_base} for the reference (predict the mean)"
         },
-        "best_binary": {
-          "en": "{model} ranks the rows with an AUC of {auc}"
-        },
         "phrase_none": {
           "en": "\"The study estimates {target}. No model figure is recorded yet.\""
         }
@@ -2485,28 +2482,6 @@
             "en": "Every figure here was used to choose."
           }
         },
-        "policy": {
-          "title": {
-            "en": "The rules compared"
-          },
-          "why": {
-            "en": "A rule turns scores into actions; the table compares, at each rule, what the model finds against the baseline, with intervals."
-          },
-          "read": [
-            {
-              "en": "Read the precision of the model and of the baseline at each rule."
-            },
-            {
-              "en": "Then the paired gain, with its interval."
-            }
-          ],
-          "conclude": {
-            "en": "At the rule of the criterion, the model's precision is {precision} against {base_precision} for the baseline."
-          },
-          "attention": {
-            "en": "The rule was chosen on these rows: its figures are optimistic."
-          }
-        },
         "selection": {
           "title": {
             "en": "Positive rows found at each rule"
@@ -3050,13 +3025,6 @@
         "capacity_exceeds_validation": "Selecting every row says nothing about how well the model ranks; choose a capacity below the validation rows.",
         "high_cardinality_grouping": "Run the exploration again with a larger --max-groups to see more groups.",
         "grouped_split_unsupported": "The split result shows how many group values the folds share."
-      },
-      "notebook": {
-        "banner_current": "Generated at this revision. Numbers are frozen by result id.",
-        "banner_stale": "The study has moved on since this notebook was generated. Render again before relying on it.",
-        "read_only": "Read-only. Adapt study_editable.py or write separate experiments in workbench.py; this file is regenerated and its edits are archived.",
-        "source_label": "Activity source (displayed, not executed)",
-        "source_changed": "The module changed after this result was computed; the code shown is not what ran."
       },
       "verdict_card": {
         "not_concluded": "Not concluded yet.",

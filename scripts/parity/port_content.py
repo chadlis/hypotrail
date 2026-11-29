@@ -215,6 +215,8 @@ def read_english_javascript(source: Source) -> dict:
     catalog = json.loads(result.stdout)
     if catalog["file"] != source.path or catalog["sha256"] != source.digest:
         raise ValueError("The panel copy parser returned a different source identity.")
+    if any(issue["kind"] == "parse-error" for issue in catalog["issues"]):
+        raise ValueError(f"Invalid pinned JavaScript in {source.path}.")
     return catalog
 
 
@@ -240,7 +242,7 @@ _LEARN_COPY = {
     "hideConcept", "hideCards", "showCards", "cardsHidden", "noCards", "exampleNeeded",
     "predictTag", "predictionsTitle", "yourAnswer", "revealTitle", "revealLater", "keptLocal",
     "resetAnswers", "noPredictions", "ask", "askTitle", "askAbout", "askQuestion",
-    "askHint", "askCopy", "askInsert", "handoffTitle", "handoffIntro", "exportButton",
+    "askHint", "askCopy", "handoffTitle", "handoffIntro", "exportButton",
     "exportFolder", "exportFiles", "exportFile", "exportOut", "exportIncomplete",
     "exportStaleReport", "openFolder", "afterStudyTitle", "reviewerLine",
 }
@@ -343,13 +345,23 @@ def lesson_catalog(lesson_source: Source, report_source: Source) -> dict:
     report_base = {name: value for name, value in report.items() if name not in {"schema", "regression", "cross_validation"}}
     report_regression = {name: value for name, value in report["regression"].items() if name != "cross_validation"}
     report_cv = _overlay(_overlay(report_base, report_regression), report["cross_validation"])
+    lesson_copy = _overlay(lesson_base, lesson["regression"])
+    report_copy = _overlay(report_cv, report["regression"].get("cross_validation", {}))
+    for catalog, section, field in (
+        (lesson_copy, "summary", "best_binary"),
+        (lesson_copy, "figures", "policy"),
+        (report_copy, "sections", "workbench"),
+    ):
+        if section in catalog:
+            catalog[section] = {name: value for name, value in catalog[section].items() if name != field}
+    report_copy.pop("notebook", None)
     return {
         "schema_version": "journey-content/1",
         "language": "en",
         "kind": "lesson",
         "data": {
-            "lesson": _overlay(lesson_base, lesson["regression"]),
-            "report": _overlay(report_cv, report["regression"].get("cross_validation", {})),
+            "lesson": lesson_copy,
+            "report": report_copy,
         },
     }
 
@@ -487,10 +499,23 @@ def select_content(filename: str, source: dict) -> dict:
 
 
 _DUPLICATE_PASSAGES = {515: "none", 518: "grouped", 525: "ungrouped"}
-_DUPLICATE_FIELDS = {
-    ast.dump(ast.parse(expression, mode="eval").body): field
-    for expression, field in (('out["n_rows"]', "rows"), ('out["n_groups"]', "groups"))
-}
+_JOURNEY_MODULE = Path(__file__).resolve().parents[2] / "src/hypotrail/ml/tabular/journey.py"
+
+
+def read_binding_fields(source: bytes, name: str) -> dict[str, str]:
+    """Use the Track binding's executable expressions as the template's named fields."""
+    functions = (node for node in ast.parse(source).body if isinstance(node, ast.FunctionDef))
+    binding, = [node for node in functions if node.name == name]
+    statements = binding.body[1:] if ast.get_docstring(binding) is not None else binding.body
+    if len(statements) != 1 or not isinstance(statements[0], ast.Return):
+        raise ValueError(f"Unmapped journey binding {name}.")
+    result = statements[0].value
+    if not isinstance(result, ast.Dict) or any(key is None for key in result.keys):
+        raise ValueError(f"Unmapped journey binding {name}.")
+    fields = [(ast.dump(value), ast.literal_eval(key)) for key, value in _dictionary_items(result)]
+    if len(dict(fields)) != len(fields) or len({field for _, field in fields}) != len(fields):
+        raise ValueError(f"Ambiguous journey binding {name}.")
+    return dict(fields)
 
 
 def named_template(node: dict, fields: dict[str, str]) -> str:
@@ -510,6 +535,7 @@ def named_template(node: dict, fields: dict[str, str]) -> str:
 
 
 def read_duplicate_texts(source: Source) -> dict[str, str]:
+    fields = read_binding_fields(_JOURNEY_MODULE.read_bytes(), "duplicate_counts")
     passages = {
         entry["line"]: entry["english"] for entry in read_english_python(source)
         if entry["line"] in _DUPLICATE_PASSAGES
@@ -517,7 +543,7 @@ def read_duplicate_texts(source: Source) -> dict[str, str]:
     if passages.keys() != _DUPLICATE_PASSAGES.keys():
         raise ValueError("The pinned duplicate-row copy is incomplete.")
     return {
-        name: node["value"] if node["kind"] == "literal" else named_template(node, _DUPLICATE_FIELDS)
+        name: node["value"] if node["kind"] == "literal" else named_template(node, fields)
         for line, name in _DUPLICATE_PASSAGES.items()
         for node in (passages[line],)
     }

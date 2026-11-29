@@ -5,12 +5,12 @@ from pathlib import Path
 import re
 
 import pytest
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, ValidationError
 
 
 _ROOT = Path(__file__).resolve().parents[1] / "src" / "hypotrail"
 _CONTENT = _ROOT / "ml" / "tabular" / "journey"
-_CATALOGS = tuple(sorted(_CONTENT.glob("*.json")))
+_CATALOGS = ("glossary", "learn", "lesson", "step_cards", "steps", "texts")
 _SLOT = re.compile(
     r"\{\{(?:(?:fact|slot|r):[^{}]+|[a-zA-Z_]\w*)\}\}"
     r"|(?<!\{)\{[a-zA-Z_]\w*(?:![ars])?(?::[^{}]+)?\}(?!\})"
@@ -18,8 +18,9 @@ _SLOT = re.compile(
 _DIGIT = re.compile(r"[0-9]")
 _OPEN_CARD_OPTIONS = re.compile(r"\b(?:MAE|RMSE|EBM|ridge|Explainable Boosting)\b", re.IGNORECASE)
 _DIRECTIVE = re.compile(
-    r"(?:^\s*|[.!?]\s+|\b(?:we|you)\s+(?:should|could|must)\s+)"
-    r"(?:try|choose|keep|retain|select|recommend|adopt)\b", re.IGNORECASE,
+    r"\b(?:recommend|recommends|recommended|recommending)\b"
+    r"|(?:^\s*|[.!?,:]\s+|\b(?:we|you)\s+(?:should|could|must)\s+)"
+    r"(?:try|choose|keep|retain|select|adopt)\b", re.IGNORECASE,
 )
 
 
@@ -34,11 +35,12 @@ def _strings(value, path=()):
             yield from _strings(child, (*path, str(index)))
 
 
-@pytest.mark.parametrize("path", _CATALOGS, ids=lambda path: path.stem)
-def test_journey_content_conforms_to_its_schema_without_authored_digits(path):
+@pytest.mark.parametrize("kind", _CATALOGS)
+def test_journey_content_conforms_to_its_schema_without_authored_digits(kind):
     schema = json.loads((_ROOT / "core" / "journey.schema.json").read_bytes())
-    content = json.loads(path.read_bytes())
+    content = json.loads((_CONTENT / f"{kind}.json").read_bytes())
     Draft202012Validator(schema).validate(content)
+    assert content["kind"] == kind
     violations = [
         ".".join(location)
         for location, text in _strings(content["data"])
@@ -60,3 +62,20 @@ def test_conclusions_do_not_direct_a_choice():
         (question_id, mode) for question_id, mode, conclusion in readings
         if _OPEN_CARD_OPTIONS.search(conclusion) or _DIRECTIVE.search(conclusion)
     ] == []
+
+
+@pytest.mark.parametrize("wording", [
+    "We recommend the current configuration.",
+    "On this evidence, retain the current configuration.",
+])
+def test_conclusion_directives_cover_recommendations_after_a_lead_in(wording):
+    assert _DIRECTIVE.search(wording)
+    assert not _DIRECTIVE.search("The errors keep about the same size.")
+
+
+def test_prediction_prose_requires_a_string():
+    schema = json.loads((_ROOT / "core" / "journey.schema.json").read_bytes())
+    content = json.loads((_CONTENT / "learn.json").read_bytes())
+    content["data"]["predictions"][0]["reveal"] = 832
+    with pytest.raises(ValidationError):
+        Draft202012Validator(schema).validate(content)

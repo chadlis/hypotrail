@@ -1725,7 +1725,6 @@
         "askQuestion": "Your question (optional)",
         "askHint": "The text names what you are asking about and your question. It is copied for you to paste; nothing is sent.",
         "askCopy": "Copy for the chat",
-        "askInsert": "Insert into the chat",
         "handoffTitle": "Hand the study over",
         "handoffIntro": "A handoff pack is a folder for a reviewer: a summary, the cited results, and the report when it is current. It changes nothing in the study.",
         "exportButton": "Export a handoff pack",

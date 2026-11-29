@@ -207,18 +207,28 @@ def test_lesson_and_its_supporting_report_keep_the_legacy_overlay_order():
         "framework/mlkit/study/content/lesson.yaml",
         b"ui: {title: {en: Shared, fr: Partage}, subtitle: Shared}\n"
         b"regression: {ui: {title: {en: '  Regression  '}}}\n"
+        b"summary: {best_binary: Binary, intro: Shared}\n"
+        b"figures: {policy: Binary, observed: Shared}\n"
         b"binary: {ui: {title: {en: Binary}}}\n",
     )
     report = program["Source"](
         "framework/mlkit/study/content/report.yaml",
         b"summary: {title: Base, body: Base}\n"
+        b"notebook: {title: Excluded}\nsections: {workbench: Excluded, rows: Shared}\n"
         b"cross_validation: {summary: {title: CV, foot: CV}}\n"
         b"regression:\n  summary: {title: Regression, body: '  Regression  '}\n"
         b"  cross_validation: {summary: {title: '  Regression CV  '}}\n",
     )
     assert program["lesson_catalog"](lesson, report)["data"] == {
-        "lesson": {"ui": {"title": {"en": "  Regression  "}, "subtitle": "Shared"}},
-        "report": {"summary": {"title": "  Regression CV  ", "body": "  Regression  ", "foot": "CV"}},
+        "lesson": {
+            "ui": {"title": {"en": "  Regression  "}, "subtitle": "Shared"},
+            "summary": {"intro": "Shared"},
+            "figures": {"observed": "Shared"},
+        },
+        "report": {
+            "summary": {"title": "  Regression CV  ", "body": "  Regression  ", "foot": "CV"},
+            "sections": {"rows": "Shared"},
+        },
     }
 
 
@@ -537,7 +547,7 @@ def test_panel_page_and_learning_copy_omit_out_of_scope_ui():
         "clients/vscode-companion/media/copy/learn.js",
         b"HT.copy.learn = {"
         b" layerTitle: 'Concepts', cardStep: name => `Step: ${name}`,"
-        b" sessionLogOff: 'Out', exportPlanInChat: 'Out', exportButton: 'Export'"
+        b" sessionLogOff: 'Out', exportPlanInChat: 'Out', askInsert: 'Out', exportButton: 'Export'"
         b"};\n",
     )
     assert program["read_panel_copy"](page) == {
@@ -616,3 +626,28 @@ def test_panel_chart_copy_keeps_accessible_labels_and_simple_bindings():
         "summary": {"q25": "low quartile"},
         "brief": {"source": "Use-case brief"},
     }
+
+
+def test_panel_copy_does_not_treat_parser_recovery_as_pinned_source():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "clients/vscode-companion/media/copy/stepcard.js",
+        b"HT.copy.stepcard = {more: 'Read more'\n",
+    )
+    with pytest.raises(ValueError, match="Invalid pinned JavaScript"):
+        program["read_panel_copy"](source)
+
+
+def test_port_verifies_the_actual_binding_source_instead_of_duplicated_expressions():
+    import ast
+
+    program = runpy.run_path(str(SCRIPT))
+    binding = b'def duplicate_counts(out):\n    return {"rows": out["n_rows"], "groups": out["n_groups"]}\n'
+    fields = program["read_binding_fields"](binding, "duplicate_counts")
+    expected = {
+        ast.dump(ast.parse('out["n_rows"]', mode="eval").body): "rows",
+        ast.dump(ast.parse('out["n_groups"]', mode="eval").body): "groups",
+    }
+    assert fields == expected
+    with pytest.raises(ValueError, match="Ambiguous journey binding"):
+        program["read_binding_fields"](binding.replace(b'"n_rows"', b'"n_groups"'), "duplicate_counts")
