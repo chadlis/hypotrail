@@ -538,12 +538,16 @@ def _decide_locked(
     if recorded is not None:
         return recorded, True
     spec = layout.read_spec(study)  # read under the lock, after the stale check
+    held = held_ids(study)
     wanted = wanted(None) if prepared else wanted
     journey_reply = not prepared and _is_journey_question(wanted["question_id"])
     if journey_reply and journey_before_citations:
         _check_journey_reply(study, spec, wanted, journey_pause, journey_choice)
-    held = held_ids(study, requested=wanted["cited_ids"])
-    unknown = sorted(set(wanted["cited_ids"]) - held)
+    missing = set(wanted["cited_ids"]) - held
+    cited_explorations = {identifier for identifier in missing if identifier.startswith("exploration-")}
+    if cited_explorations:
+        missing.difference_update(explorations.citations(study, cited_explorations, revisions.revision_specs(study)))
+    unknown = sorted(missing)
     if unknown:
         raise InvalidInputError(
             "CITED_ID_NOT_FOUND",
