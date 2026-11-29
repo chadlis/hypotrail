@@ -90,6 +90,20 @@ def read_sources(root: Path, revision: str = LEGACY_COMMIT) -> list[Source]:
     return sources
 
 
+def source_manifest(sources: list[Source], dispositions: dict, revision: str = LEGACY_COMMIT) -> dict:
+    """Bind the reviewed release dispositions to each pinned source's bytes."""
+    paths = {source.path for source in sources}
+    if paths != dispositions.keys():
+        raise ValueError("Every pinned source must have one disposition.")
+    entries = []
+    for source in sorted(sources, key=lambda entry: entry.path):
+        status, reason = dispositions[source.path]
+        if status not in {"ported", "not in v1"} or not isinstance(reason, str) or not reason.strip():
+            raise ValueError(f"Unresolved release disposition for {source.path}.")
+        entries.append({"path": source.path, "sha256": source.digest, "status": status, "reason": reason})
+    return {"source_commit": revision, "sources": entries}
+
+
 def read_english_yaml(source: Source) -> dict | None:
     """Select English YAML fields while retaining their decoded string values."""
     import yaml
@@ -246,20 +260,92 @@ def lesson_catalog(lesson_source: Source, report_source: Source) -> dict:
     }
 
 
-def static_catalogs(old: Path) -> dict[str, dict]:
-    sources = {source.path: source for source in read_sources(old)}
+_STEP_FIELDS = {"title", "question", "expected_output", "completion"}
+_REGRESSION_STEP_CONSTANTS = {
+    "discover_data": "DISCOVER_STEP",
+    "preprocessing": "PREPROCESSING_STEP",
+    "error_metric": "ERROR_METRIC_STEP",
+    "structural_eda": "STRUCTURAL_EDA_STEP",
+    "model_variant": "VARIANT_STEP",
+    "final_test": "FINAL_TEST_STEP",
+}
+
+
+def _literal_step_fields(fields) -> dict[str, str]:
+    return {name: ast.literal_eval(value) for name, value in fields if name in _STEP_FIELDS}
+
+
+def _dictionary_items(node: ast.Dict):
+    return ((key, value) for key, value in zip(node.keys, node.values, strict=True) if key is not None)
+
+
+def _step_fields(node: ast.Dict) -> dict[str, str]:
+    return _literal_step_fields((ast.literal_eval(key), value) for key, value in _dictionary_items(node))
+
+
+def _cv_step_fields(node: ast.Dict) -> dict[str, dict[str, str]]:
+    return {ast.literal_eval(key): _step_fields(value) for key, value in _dictionary_items(node)}
+
+
+def read_engine_step_texts(source: Source) -> dict[str, dict[str, str]]:
+    """Extract the text fields selected by the structural-first regression CV plan."""
+    tree = ast.parse(source.content, source.path)
+    declarations = {
+        statement.targets[0].id: statement.value
+        for statement in tree.body
+        if isinstance(statement, ast.Assign) and len(statement.targets) == 1
+        and isinstance(statement.targets[0], ast.Name)
+    }
+    steps = {}
+    for step in declarations["REGRESSION_STEPS"].elts:
+        if isinstance(step, ast.Subscript) and isinstance(step.value, ast.Name) and step.value.id == "STEPS":
+            step = declarations["STEPS"].elts[ast.literal_eval(step.slice)]
+        members = {ast.literal_eval(key): value for key, value in _dictionary_items(step)}
+        steps[ast.literal_eval(members["id"])] = _literal_step_fields(members.items())
+    for step_id, declaration in _REGRESSION_STEP_CONSTANTS.items():
+        steps[step_id] = _step_fields(declarations[declaration])
+    success = declarations["REGRESSION_SUCCESS_STEP"]
+    steps["success_criterion"] = {
+        **_step_fields(declarations[success.args[0].id]),
+        **_literal_step_fields((keyword.arg, keyword.value) for keyword in success.keywords),
+    }
+    final_test = declarations["B1_REGRESSION_STEPS"].args[0].elt.body
+    steps["final_test"].update(_literal_step_fields((kw.arg, kw.value) for kw in final_test.keywords))
+
+    # The regression CV mapping expands the shared CV mapping, replacing entire entries.
+    cv = _cv_step_fields(declarations["CV_STEP_TEXTS"])
+    cv.update(_cv_step_fields(declarations["REGRESSION_CV_STEP_TEXTS"]))
+    for step_id, fields in cv.items():
+        steps[step_id].update(fields)
+
+    for key, value in _dictionary_items(declarations["STRUCTURAL_TRAIN_EDA_TEXTS"]):
+        task, use_cv = key.elts
+        if task.id == "REGRESSION" and ast.literal_eval(use_cv) is True:
+            steps["train_eda"].update(_step_fields(value))
+            break
+    else:
+        raise ValueError("The pinned regression target exploration text could not be found.")
+    steps["preprocessing"]["question"] = ast.literal_eval(declarations["STRUCTURAL_PREPROCESSING_QUESTION"])
+    return dict(sorted(steps.items()))
+
+
+def static_catalogs(sources: list[Source]) -> dict[str, dict]:
+    sources = {source.path: source for source in sources}
     catalogs = {kind: static_catalog(sources[f"{_CONTENT}/{kind}.yaml"]) for kind in _STATIC_FILES}
     catalogs["lesson"] = lesson_catalog(sources[f"{_CONTENT}/lesson.yaml"], sources[f"{_CONTENT}/report.yaml"])
+    catalogs["steps"]["data"]["engine"] = read_engine_step_texts(sources[f"{_ENGINE}/state.py"])
     return catalogs
 
 
 def main() -> int:
-    """Regenerate or check the currently implemented static T06 catalogs."""
+    """Regenerate or check the static T06 catalogs and their source manifest."""
     from jsonschema import Draft202012Validator
 
     parser = argparse.ArgumentParser(description=main.__doc__, allow_abbrev=False)
     parser.add_argument("--old-hypotrail", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--manifest", nargs=2, type=Path, metavar=("DISPOSITIONS", "FILE"),
+                        help="Read the reviewed JSON disposition map and generate its source manifest.")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
 
@@ -269,20 +355,24 @@ def main() -> int:
         parser.error("The pinned legacy repository is read-only.")
     schema = Path(__file__).resolve().parents[2] / "src/hypotrail/core/journey.schema.json"
     validator = Draft202012Validator(json.loads(schema.read_bytes()))
-    catalogs = static_catalogs(old)
+    sources = read_sources(old)
+    catalogs = static_catalogs(sources)
     for catalog in catalogs.values():
         validator.validate(catalog)
-    if not args.check:
-        output.mkdir(parents=True, exist_ok=True)
-    for kind, catalog in catalogs.items():
-        destination = output / f"{kind}.json"
+    files = {output / f"{kind}.json": catalog for kind, catalog in catalogs.items()}
+    if args.manifest:
+        dispositions, destination = args.manifest
+        files[destination.resolve()] = source_manifest(sources, json.loads(dispositions.read_bytes()))
+    for destination in files:
         if destination.resolve().is_relative_to(old):
             parser.error("The pinned legacy repository is read-only.")
+    for destination, catalog in files.items():
         encoded = (json.dumps(catalog, ensure_ascii=False, indent=2) + "\n").encode()
         if args.check:
             if not destination.is_file() or destination.read_bytes() != encoded:
-                parser.error(f"Generated {kind}.json differs from the pinned source port.")
+                parser.error(f"Generated {destination.name} differs from the pinned source port.")
         else:
+            destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(encoded)
     return 0
 

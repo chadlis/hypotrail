@@ -220,3 +220,61 @@ def test_lesson_and_its_supporting_report_keep_the_legacy_overlay_order():
         "lesson": {"ui": {"title": {"en": "  Regression  "}, "subtitle": "Shared"}},
         "report": {"summary": {"title": "  Regression CV  ", "body": "  Regression  ", "foot": "CV"}},
     }
+
+
+def test_engine_step_texts_read_the_pinned_regression_branches_without_importing():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "framework/mlkit/study/state.py",
+        b"raise RuntimeError('legacy state must never execute')\n"
+        b"STEPS = ({'id': 'split', 'title': ' Split ', 'question': 'Old split', 'pause': 2},)\n"
+        b"REGRESSION_STEPS = (STEPS[0], {'id': 'models', 'title': ' Fit ', 'question': 'Old fit'},"
+        b" {'id': 'train_eda', 'title': 'Old title'}, {'id': 'preprocessing', 'title': 'Prepare'})\n"
+        b"DISCOVER_STEP = {'title': ' Discover '}\n"
+        b"SUCCESS_STEP = {'title': ' Set a criterion ', 'question': 'Binary'}\n"
+        b"REGRESSION_SUCCESS_STEP = dict(SUCCESS_STEP, question=' Regression ')\n"
+        b"PREPROCESSING_STEP = {'title': ' Prepare '}\n"
+        b"ERROR_METRIC_STEP = {'title': ' Choose how to measure '}\n"
+        b"STRUCTURAL_EDA_STEP = {'title': ' Check the data '}\n"
+        b"VARIANT_STEP = {'title': ' Define variants '}\n"
+        b"FINAL_TEST_STEP = {'title': ' Open once ', 'question': 'Binary'}\n"
+        b"CV_STEP_TEXTS = {'split': {'question': ' Shared CV '}, 'models': {'question': 'Binary CV'}}\n"
+        b"REGRESSION_CV_STEP_TEXTS = {**CV_STEP_TEXTS, 'models': {'question': ' Regression CV '}}\n"
+        b"STRUCTURAL_TRAIN_EDA_TEXTS = {(BINARY, True): {'title': 'Binary'},"
+        b" (REGRESSION, True): {'title': 'Regression CV target'}}\n"
+        b"STRUCTURAL_PREPROCESSING_QUESTION = ' Structure first '\n"
+        b"B1_REGRESSION_STEPS = tuple(dict(s, question=' Regression final ')"
+        b" if s['id'] == FINAL_TEST else s for s in unavailable)\n",
+    )
+    steps = program["read_engine_step_texts"](source)
+    assert steps["split"] == {"title": " Split ", "question": " Shared CV "}
+    assert steps["models"] == {"title": " Fit ", "question": " Regression CV "}
+    assert steps["train_eda"] == {"title": "Regression CV target"}
+    assert steps["preprocessing"] == {"title": " Prepare ", "question": " Structure first "}
+    assert steps["success_criterion"] == {"title": " Set a criterion ", "question": " Regression "}
+    assert steps["final_test"] == {"title": " Open once ", "question": " Regression final "}
+    assert steps["error_metric"] == {"title": " Choose how to measure "}
+
+
+def test_manifest_checks_all_reviewed_dispositions_and_binds_them_to_source_bytes(source_tree):
+    root, revision, _ = source_tree
+    program = runpy.run_path(str(SCRIPT))
+    sources = program["read_sources"](root, revision)
+    dispositions = {source.path: ("ported", "English fixture copy.") for source in sources}
+    dispositions["framework/mlkit/study/content/steps_fr.yaml"] = ("not in v1", "French twin.")
+    manifest = program["source_manifest"](sources, dispositions, revision)
+    assert manifest == {
+        "source_commit": revision,
+        "sources": [
+            {
+                "path": source.path, "sha256": source.digest,
+                "status": dispositions[source.path][0], "reason": dispositions[source.path][1],
+            }
+            for source in sources
+        ],
+    }
+    with pytest.raises(ValueError, match="Every pinned source"):
+        program["source_manifest"](sources, {}, revision)
+    incomplete = {**dispositions, sources[0].path: ("pending", "No selection yet.")}
+    with pytest.raises(ValueError, match="Unresolved release disposition"):
+        program["source_manifest"](sources, incomplete, revision)

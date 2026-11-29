@@ -71,10 +71,26 @@
       "then": {
         "properties": {
           "data": {
-            "required": ["steps", "moments", "pending", "stale"],
+            "required": ["steps", "moments", "pending", "stale", "engine"],
             "additionalProperties": false,
             "properties": {
               "steps": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "object"}},
+              "engine": {
+                "type": "object",
+                "minProperties": 14,
+                "maxProperties": 14,
+                "additionalProperties": {
+                  "type": "object",
+                  "required": ["title", "question", "expected_output", "completion"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {"type": "string"},
+                    "question": {"type": "string"},
+                    "expected_output": {"type": "string"},
+                    "completion": {"type": "string"}
+                  }
+                }
+              },
               "moments": {
                 "type": "array",
                 "minItems": 1,
