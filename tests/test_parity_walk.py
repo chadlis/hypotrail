@@ -27,7 +27,9 @@ def test_step_one_matches_the_kept_english_pause_and_records_its_continue_label(
 
     code, after, err = run_json("journey", "--study", folder, "--part", "pause")
     assert code == 0 and err == ""
-    step, = after["steps"]["list"]
+    assert after["steps"]["total"] == 14
+    assert after["steps"]["current"] == {"step": "prediction_time", "n": 2}
+    step = after["steps"]["list"][0]
     assert step["step"] == current["id"] and step["state"] == "done"
     assert step["decision"]["decision_id"] == answered["decision"]["decision_id"]
     assert step["decision"]["level"] == "relayed"

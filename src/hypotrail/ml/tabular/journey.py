@@ -15,6 +15,8 @@ from .exploration_records import target_looks
 
 _CONTENT = Path(__file__).with_suffix("")
 _DISCOVER_DATA = "discover_data"
+_PREDICTION_TIME = "prediction_time"
+_AUTO_MPG_PREDICTION_MOMENT = "When technical characteristics are fixed, before measuring fuel efficiency"
 _FEATURE_AVAILABILITY = "feature_availability"
 _ERROR_METRIC = "error_metric"
 _SUCCESS_CRITERION = "success_criterion"
@@ -90,11 +92,43 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
     return None
 
 
+def prediction_time_choice(pause: Mapping, option_id: str) -> dict | None:
+    """Resolve the declared prediction moment only from its current Decision pause."""
+    if (
+        pause["id"] != _PREDICTION_TIME or pause["kind"] != "decision"
+        or option_id != "declared" or (pause.get("value") or {}).get("id") != option_id
+    ):
+        return None
+    adopt = next((option for option in pause["options"] if option["id"] == "adopt"), None)
+    if adopt is None:
+        return None
+    return {
+        "question": pause["question"], "option": adopt["label"], "cited_ids": pause["cited_ids"], "option_id": option_id,
+    }
+
+
+def _steps_after_data_card(status: Mapping, content: Mapping, copy: Mapping) -> dict:
+    order = [
+        {
+            **entry,
+            "name": copy["step_names"][entry["step"]],
+            "short": copy["step_labels"][entry["step"]],
+            "title": content["engine"][entry["step"]]["title"],
+        }
+        for entry in json.loads((_CONTENT / "step_order.json").read_bytes())
+    ]
+    completion = {
+        entry["step"]: {"complete": entry["step"] in (_DISCOVER_DATA, _PREDICTION_TIME), "results": []}
+        for entry in order
+    }
+    return guide.steps(status, order, content["moments"], completion)
+
+
 def read(
     study: Path, spec: Mapping, workload: Mapping, *, part: str, since: int | None, language: str,
     step: str = "current", value: str | None = None,
 ) -> dict:
-    """Read the first step from the frozen declaration and the Study's Write journal."""
+    """Read the framing pause from the frozen declaration and the Study's Write journal."""
     sequence, journal = write_journal.since(study, 0 if since is None else since, include_previous=True)
     changes = [] if since is None else journal[since:]
     declaration = canonical.loads(artifacts.read_verified(study, workload))
@@ -115,7 +149,12 @@ def read(
         context, templates = _preparation_review(study, spec, declaration, journal, value)
     first_decisions = decisions.history(study, question_id=f"journey:{_DISCOVER_DATA}")
     steps = guide.steps({"decisions": first_decisions}, order, [moment], {_DISCOVER_DATA: {"complete": True, "results": []}})
-    card_copy = _catalog("step_cards")["steps"][_DISCOVER_DATA]
+    if step == "current" and steps["current"] is None:
+        prediction_decisions = decisions.history(study, question_id=f"journey:{_PREDICTION_TIME}")
+        steps = _steps_after_data_card({"decisions": [*first_decisions, *prediction_decisions]}, content, copy["companion"])
+    current = steps["current"]
+    cards_copy = _catalog("step_cards")["steps"]
+    card_copy = cards_copy[_DISCOVER_DATA]
     glossary = _catalog("glossary")["terms"] if part in ("pause", "glossary", "all") else {}
     pause = None
     if step in _REVIEW_POSITIONS:
@@ -140,18 +179,33 @@ def read(
         pause = guide.enrich(frame, templates, lambda *_: None)
         pause["evidence"] = []
     elif part in ("pause", "all"):
-        term = glossary["development_rows"]
-        explanation = content["steps"][_DISCOVER_DATA]
-        frame = guide.pause(steps, spec["revision"], {"question": copy["pickers"]["questions"]["data_card"]})
-        pause = guide.enrich(frame, {
-            "explain": [term["term"], term["definition"], *(explanation[key] for key in ("context", "method", "interpretation"))],
-            "then": {"text": card_copy["next"]["en"], "commands": []},
-        }, lambda *_: None)
+        if current is None or current["step"] == _DISCOVER_DATA:
+            term = glossary["development_rows"]
+            explanation = content["steps"][_DISCOVER_DATA]
+            context = {"question": copy["pickers"]["questions"]["data_card"]}
+            templates = {
+                "explain": [term["term"], term["definition"], *(explanation[key] for key in ("context", "method", "interpretation"))],
+                "then": {"text": card_copy["next"]["en"], "commands": []},
+            }
+        elif (
+            current["step"] == _PREDICTION_TIME and spec["workload"] == "auto_mpg"
+            and declaration["prediction_moment"] == _AUTO_MPG_PREDICTION_MOMENT
+        ):
+            approved = copy["prediction_time_pause"]
+            context = {"restatement": approved["restatement"]}
+            templates = {
+                "digest": [approved["digest"]],
+                "value": {"id": "declared", "words": approved["restatement"]},
+                "then": {"text": cards_copy[_PREDICTION_TIME]["next"]["en"], "commands": []},
+            }
+        else:
+            context = {"availability": "blocked"}
+            templates = {}
+        pause = guide.enrich(guide.pause(steps, spec["revision"], context), templates, lambda *_: None)
         pause["evidence"] = []
     cards = []
     if part in ("cards", "all"):
         cards.append(_data_card(steps["list"][0], card_copy, declaration, copy["data_card_text"]))
-    current = steps["current"]
     return {
         "schema_version": "journey/1",
         "language": language,

@@ -3107,6 +3107,13 @@ def read_report_engine_copy(narrative: Source, trials: Source, html: Source) -> 
     }
 
 
+def _prediction_time_copy() -> dict[str, str]:
+    action = _approved_capture(
+        "02-prediction_time-pause.json", "4580d2d6d5b4365e9683aa56a1c1bb1b0fd78ecacf65b35a068a399306c64e7a",
+    )["summary"]["next_action"]
+    return {"restatement": action["pause"]["proposal_text"], "digest": action["junior_digest"]}
+
+
 def static_catalogs(sources: list[Source]) -> dict[str, dict]:
     sources = {source.path: source for source in sources}
     catalogs = {kind: static_catalog(sources[f"{_CONTENT}/{kind}.yaml"]) for kind in _STATIC_FILES}
@@ -3173,6 +3180,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                     "limits": read_state_limits(sources[f"{_ENGINE}/state.py"]),
                 },
                 "headlines": read_path_headlines(sources[f"{_ENGINE}/junior.py"], sources[f"{_ENGINE}/panel_digest.py"]),
+                "prediction_time_pause": _prediction_time_copy(),
                 "guidance": read_english_pairs(sources[f"{_ENGINE}/guidance.py"], "OPTION_LABELS"),
                 # Parity v1 §4.2 specifies the receipt around the old engine's value and basis.
                 "recorded_decision": {

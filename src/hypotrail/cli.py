@@ -1177,7 +1177,11 @@ def _journey(args) -> int:
         args.study, spec, workload, part=args.part, since=args.since, language=args.lang,
         step=args.step, value=args.value,
     )
-    _emit({"ok": True, **read}, args.json, read["steps"]["recap"])
+    payload = {"ok": True, **read}
+    if args.json and args.part == "pause" and args.step == "current" and read["steps"]["total"] > 1:
+        print(json.dumps(payload, separators=(",", ":")))
+    else:
+        _emit(payload, args.json, read["steps"]["recap"])
     return EXIT_OK
 
 
@@ -1695,6 +1699,9 @@ def _verified_journey_proposal(pause, option_id, read_pause):
 def _journey_choice(study, spec, pause, option_id):
     from hypotrail.core import study as layout
     from hypotrail.ml.tabular import journey
+
+    if pause["id"] == "prediction_time":
+        return journey.prediction_time_choice(pause, option_id)
 
     def read_pause(*, step, value):
         return journey.read(
