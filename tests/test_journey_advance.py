@@ -836,6 +836,37 @@ def test_training_advance_reports_an_unexpected_replay_as_a_stale_read(
     assert sum(item["kind"] == "target_look" for entry in journal for item in entry.get("written", [])) == raced_slot + 1
 
 
+def test_training_advance_reports_initial_staleness_from_its_captured_journal(target_analysis_study, monkeypatch):
+    study, _ = target_analysis_study
+    read_sequence = write_journal.write_sequence(study)
+    preparation = _record_synthetic_choice(study, "preprocessing", "default")
+    captured = write_journal.entries(study)
+    real_since = write_journal.since
+
+    def append_after_snapshot(folder, sequence, **options):
+        snapshot = real_since(folder, sequence, **options)
+        with lock.writer_lock(study), write_journal.writing(study, study_write.COMPARE) as writer:
+            writer.begin()
+            writer.wrote("comparison", "synthetic-later-preflight-comparison")
+        return snapshot
+
+    def no_child(_arguments):
+        pytest.fail("The stale plan must not start a child")
+
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: {**train_view(folder, finish=False), "training_preparation": preparation})
+    monkeypatch.setattr(cli, "_advance_child", no_child)
+    monkeypatch.setattr(write_journal, "since", append_after_snapshot)
+    code, reply, _ = advance(study, sequence=read_sequence)
+
+    assert code == 6 and reply["error"]["code"] == "STUDY_CHANGED"
+    assert reply["error"]["details"] == {
+        "read_sequence": read_sequence, "write_sequence": len(captured), "writes_since": captured[read_sequence:],
+    }
+    journal = write_journal.entries(study)
+    assert journal[:len(captured)] == captured
+    assert len(journal) == len(captured) + 2
+
+
 @pytest.mark.parametrize("damage", ["pin", "analysis", "gap", "marker", "extra", "body"])
 def test_training_advance_refuses_ineligible_or_damaged_prefix(target_analysis_study, monkeypatch, damage):
     study, _ = target_analysis_study

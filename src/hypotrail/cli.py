@@ -1502,7 +1502,7 @@ def _journey_advance(args) -> int:
         spec = layout.read_spec(args.study)
         sequence, journal = write_journal.since(args.study, args.read_sequence, include_previous=True)
         if sequence != args.read_sequence:
-            write_journal.require_current(args.study, args.read_sequence)
+            raise write_journal.study_changed(args.read_sequence, sequence, journal[args.read_sequence:])
         child_requests, completed = training_progress(
             args.study, spec, journal, preparation, development_sha256=os.environ.get(PIN_ENV),
         )
