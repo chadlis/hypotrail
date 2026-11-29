@@ -33,6 +33,7 @@
     "cylinders": {
       "type": "integer",
       "role": "feature",
+      "group": "Engine",
       "availability": {
         "value": "available_at_prediction",
         "status": "scenario_assumption",
@@ -42,6 +43,7 @@
     "displacement": {
       "type": "numeric",
       "role": "feature",
+      "group": "Engine",
       "availability": {
         "value": "available_at_prediction",
         "status": "scenario_assumption",
@@ -51,6 +53,7 @@
     "horsepower": {
       "type": "numeric",
       "role": "feature",
+      "group": "Engine",
       "availability": {
         "value": "available_at_prediction",
         "status": "scenario_assumption",
@@ -60,6 +63,7 @@
     "weight": {
       "type": "numeric",
       "role": "feature",
+      "group": "Body and performance",
       "availability": {
         "value": "available_at_prediction",
         "status": "scenario_assumption",
@@ -69,6 +73,7 @@
     "acceleration": {
       "type": "numeric",
       "role": "feature",
+      "group": "Body and performance",
       "availability": {
         "value": "unknown",
         "status": "unknown",
@@ -87,6 +92,7 @@
     "origin": {
       "type": "category",
       "role": "feature",
+      "group": "Model",
       "availability": {
         "value": "available_at_prediction",
         "status": "scenario_assumption",

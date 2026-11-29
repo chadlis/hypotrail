@@ -8,13 +8,15 @@ from pathlib import Path
 
 import numpy as np
 
-from hypotrail.core import artifacts, attempts, canonical, environment, evaluator, exposure, study_write
+from hypotrail.core import artifacts, attempts, canonical, environment, evaluator, exposure, revisions, study_write
 from hypotrail.core import study as layout
 from hypotrail.core.errors import InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 from hypotrail.ml.study import MODE
-from hypotrail.ml.tabular import development
-from hypotrail.ml.tabular.configuration import Preparation
+from hypotrail.ml.tabular import development, variants
+from hypotrail.ml.tabular.configuration import (
+    INNER_FOLDS, INNER_SEED, RIDGE_ALPHA, RIDGE_GRID, Preparation, choose_ridge,
+)
 
 
 def _csv(columns, rows) -> bytes:
@@ -44,7 +46,9 @@ def run_locked(
             "PARTITION_NOT_DECLARED", "This writer accepts only the development Partition.",
             stage="metrics", details={"partition": partition},
         )
-    if config_id not in ("mean_baseline", "linear"):
+    declaration = canonical.loads(artifacts.read_verified(study, workload_ref))
+    variant = variants.declared_linear_variant(declaration, config_id)
+    if config_id not in ("mean_baseline", "linear") and variant is None:
         raise InvalidInputError(
             "CONFIGURATION_NOT_DECLARED", "The Workload has no such Configuration.",
             stage="configuration", details={"config_id": config_id},
@@ -55,9 +59,12 @@ def run_locked(
             stage="request", details={"retry_of": retry_of},
         )
 
-    declaration = canonical.loads(artifacts.read_verified(study, workload_ref))
+    declared = variant or {"kind": config_id}
     try:
-        preparation = Preparation.from_workload(declaration) if config_id == "linear" else None
+        preparation = (
+            None if config_id == "mean_baseline"
+            else Preparation.from_workload(declaration, dropped_group=declared.get("group"))
+        )
     except ValueError as error:
         raise InvalidInputError("WORKLOAD_DECLARATION_INVALID", str(error), stage="config") from None
     data = development.read(study, spec, declaration)
@@ -70,7 +77,7 @@ def run_locked(
         "partition": DEV,
         "configuration": {
             "id": config_id,
-            "declared": {"kind": config_id, **({"preparation": asdict(preparation)} if preparation else {})},
+            "declared": {**declared, **({"preparation": asdict(preparation)} if preparation else {})},
         },
         "protocol": {"protocol_id": spec["protocol_id"], "protocol_digest": spec["protocol_digest"]},
         "input_digests": {
@@ -81,13 +88,19 @@ def run_locked(
         "effective_parameters": None,
         "bounds": {"fit_partition": DEV, "validation": "out_of_fold"},
     }
+    if variant is not None:
+        effective_config["study_revision"] = revisions.identity(spec)
     code_environment = environment.code_environment()
     recorded = attempts.replayed(study, write, request_id, effective_config, code_environment)
     if recorded is not None:
         return recorded, True
+    if variant is not None:
+        manifests = (layout.read_manifest(study, attempt_id) for attempt_id in layout.attempt_ids(study))
+        variants.require_variant_slot(spec, manifests, config_id)
 
     def produce(recording: attempts.Recording) -> attempts.Produced:
-        predictions = predict_development(data.rows, targets, data.folds, config_id, preparation)
+        model = "linear" if declared["kind"] == "drop_group" else config_id
+        predictions, parameters = _fit_development(data.rows, targets, data.folds, model, preparation)
         pairs = tuple(zip(data.ids, predictions, strict=True))
         raw = _csv(("row_id", "y_pred_raw", "y_pred"), ((row_id, value, value) for row_id, value in pairs))
         normalized = _csv(
@@ -102,7 +115,8 @@ def run_locked(
             population_ref=data.population, raw_refs=[predictions_ref],
             provenance={"produced_by": "hypotrail", "configuration": config_id, "partition": DEV}, unknown_fields=[],
         )
-        return attempts.Produced(inputs=[references_ref], outputs=[predictions_ref], effective_config=effective_config)
+        completed = {**effective_config, "effective_parameters": parameters}
+        return attempts.Produced(inputs=[references_ref], outputs=[predictions_ref], effective_config=completed)
 
     terminal = attempts.record(
         study, write, request_id=request_id, operation="execute", mode=MODE,
@@ -121,6 +135,17 @@ def predict_development(
     preparation: Preparation | None = None,
 ) -> tuple[float, ...]:
     """Predict each row with a model fitted on the other folds, in the original order."""
+    predictions, _ = _fit_development(rows, targets, folds, configuration, preparation)
+    return predictions
+
+
+def _fit_development(
+    rows: Sequence[Mapping[str, float | str | None]],
+    targets: Sequence[float],
+    folds: Sequence[int],
+    configuration: str,
+    preparation: Preparation | None,
+) -> tuple[tuple[float, ...], dict | None]:
     observed = np.asarray(targets, dtype=float)
     membership = np.asarray(folds)
     if observed.shape != (len(rows),) or membership.shape != observed.shape:
@@ -132,17 +157,31 @@ def predict_development(
         raise ValueError("Development predictions require at least two valid folds.")
 
     predictions = np.empty_like(observed)
+    parameters = None
     if configuration == "mean_baseline":
         for fold in fold_ids:
             validation = membership == fold
             predictions[validation] = observed[~validation].mean()
-    elif configuration == "linear" and preparation is not None:
+    elif (configuration == "linear" or configuration in variants.RIDGE_VARIANTS) and preparation is not None:
         inputs = preparation.inputs(rows)
+        alpha = RIDGE_ALPHA.get(configuration)
+        choices = []
         for fold in fold_ids:
             validation = membership == fold
-            training = ~validation
-            model = preparation.pipeline().fit(inputs[training], observed[training])
+            train, train_targets = inputs[~validation], observed[~validation]
+            if configuration == "ridge_nested_cv":
+                choice = choose_ridge(preparation, train, train_targets)
+                choices.append({"fold": int(fold), **choice})
+                alpha = choice["value"]
+            model = preparation.pipeline(alpha).fit(train, train_targets)
             predictions[validation] = model.predict(inputs[validation])
+        if choices:
+            parameters = {"tuning": {
+                "parameter": "alpha", "values": RIDGE_GRID, "inner_folds": INNER_FOLDS,
+                "seed": INNER_SEED, "metric": "mae", "per_fold": choices,
+            }}
+        elif alpha is not None:
+            parameters = {"alpha": alpha}
     else:
         raise ValueError("Unknown development Configuration or missing linear preparation.")
-    return tuple(predictions.tolist())
+    return tuple(predictions.tolist()), parameters

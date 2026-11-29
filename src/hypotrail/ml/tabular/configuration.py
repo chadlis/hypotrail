@@ -6,9 +6,16 @@ from dataclasses import dataclass
 import numpy as np
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
-from sklearn.linear_model import LinearRegression
+from sklearn.linear_model import LinearRegression, Ridge
+from sklearn.model_selection import KFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+
+RIDGE_ALPHA = {"ridge_stronger": 10.0, "ridge_weaker": 1.0}
+RIDGE_GRID = (100.0, 10.0, 1.0, 0.1, 0.01)
+INNER_FOLDS = 3
+INNER_SEED = 20261020
 
 
 @dataclass(frozen=True)
@@ -29,7 +36,7 @@ class Preparation:
             raise ValueError("Missing indicators require distinct numeric feature columns.")
 
     @classmethod
-    def from_workload(cls, workload: Mapping) -> "Preparation":
+    def from_workload(cls, workload: Mapping, *, dropped_group: str | None = None) -> "Preparation":
         """Prepare the declared features available at prediction time."""
         columns = workload["columns"]
         target = columns.get(workload["target_column"])
@@ -40,11 +47,18 @@ class Preparation:
             for name, column in columns.items()
             if column["role"] == "feature" and column["availability"]["value"] == "available_at_prediction"
         }
+        removed = set()
+        if dropped_group is not None:
+            removed = {name for name in features if columns[name].get("group") == dropped_group}
+            if not removed or len(removed) == len(features):
+                raise ValueError("The group must remove at least one available feature and leave another.")
+            features = {name: kind for name, kind in features.items() if name not in removed}
+        preparation = workload.get("preparation", {})
         return cls(
             numeric=tuple(name for name, kind in features.items() if kind in ("integer", "numeric")),
             categorical=tuple(name for name, kind in features.items() if kind in ("category", "string")),
-            log_transform=tuple(workload.get("preparation", {}).get("log_transform", ())),
-            missing_indicators=tuple(workload.get("preparation", {}).get("missing_indicators", ())),
+            log_transform=tuple(name for name in preparation.get("log_transform", ()) if name not in removed),
+            missing_indicators=tuple(name for name in preparation.get("missing_indicators", ()) if name not in removed),
         )
 
     def inputs(self, rows: Sequence[Mapping[str, float | str | None]]) -> np.ndarray:
@@ -65,7 +79,7 @@ class Preparation:
             inputs[:, index] = [np.nan if row[column] is None else str(row[column]) for row in rows]
         return inputs
 
-    def pipeline(self) -> Pipeline:
+    def pipeline(self, alpha: float | None = None) -> Pipeline:
         numeric = Pipeline([
             ("impute", SimpleImputer(strategy="median", keep_empty_features=True)),
             ("scale", StandardScaler()),
@@ -79,4 +93,22 @@ class Preparation:
             ("numeric", numeric, list(range(numeric_count))),
             ("categorical", categorical, list(range(numeric_count, numeric_count + len(self.categorical)))),
         ])
-        return Pipeline([("prepare", prepare), ("model", LinearRegression())])
+        estimator = LinearRegression() if alpha is None else Ridge(alpha=alpha)
+        return Pipeline([("prepare", prepare), ("model", estimator)])
+
+
+def choose_ridge(preparation: Preparation, inputs: np.ndarray, targets: np.ndarray) -> dict:
+    """Select the penalty on the outer training rows in the export's source order."""
+    splits = list(KFold(n_splits=INNER_FOLDS, shuffle=True, random_state=INNER_SEED).split(inputs))
+    best, best_error = RIDGE_GRID[0], float("inf")
+    scores = []
+    for alpha in RIDGE_GRID:
+        errors = []
+        for train, validation in splits:
+            pipeline = preparation.pipeline(alpha).fit(inputs[train], targets[train])
+            errors.append(float(np.mean(np.abs(targets[validation] - pipeline.predict(inputs[validation])))))
+        mean = sum(errors) / len(errors)
+        scores.append({"value": alpha, "mean": mean})
+        if mean < best_error - 1e-12:
+            best, best_error = alpha, mean
+    return {"value": best, "inner_scores": scores}
