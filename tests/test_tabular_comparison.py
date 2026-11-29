@@ -1,0 +1,147 @@
+import csv
+import json
+import math
+
+import numpy as np
+import pytest
+from _study_helpers import run_json
+from test_tabular_run import authorize_export, development_study, execute
+
+from hypotrail.core import artifacts, canonical, study as layout
+
+
+def command(*args):
+    code, payload, err = run_json(*args)
+    assert code == 0, (payload, err)
+    return payload
+
+
+def assess(study, configuration):
+    sequence = command("status", "--study", study)["write_sequence"]
+    code, run, err = execute(study, configuration, sequence=sequence)
+    assert code == 0, (run, err)
+    assessment = command(
+        "assess", "--study", study, "--observations", run["observation_set_id"],
+        "--scorer", "regression_mae_v1", "--references", "tabular_dev", "--read-sequence", sequence + 2,
+    )["assessment"]
+    return run["attempt"], assessment
+
+
+def compare(study, control, candidate, sequence):
+    return "compare", "--study", study, "--control", control["assessment_id"], "--candidate", candidate["assessment_id"], "--read-sequence", sequence
+
+
+def observations(study, attempt):
+    folder = study / layout.ATTEMPTS_DIR / attempt["attempt_id"]
+    with (folder / "references.csv").open(newline="") as source:
+        refs = list(csv.DictReader(source))
+    with (folder / "predictions.csv").open(newline="") as source:
+        preds = list(csv.DictReader(source))
+    assert [row["row_id"] for row in refs] == [row["row_id"] for row in preds]
+    return np.array([float(ref["y_true"]) - float(pred["y_pred"]) for ref, pred in zip(refs, preds, strict=True)])
+
+
+def metric_intervals(control, candidate):
+    seed, count = 20261017, 2000
+    draws = np.random.default_rng(seed).integers(len(control), size=(count, len(control)))
+
+    def errors(residual):
+        return np.column_stack((np.abs(residual[draws]).mean(axis=1), np.sqrt((residual[draws] ** 2).mean(axis=1))))
+
+    left, right = errors(control), errors(candidate)
+    return np.percentile(left, [2.5, 97.5], axis=0), np.percentile(right, [2.5, 97.5], axis=0), np.percentile(right - left, [2.5, 97.5], axis=0)
+
+
+def test_cli_compares_three_matched_tabular_assessments_and_reads_selection(development_study, monkeypatch):
+    study, export = development_study
+    # A nonlinear synthetic target makes the pinned finite resample sensitive to row order.
+    with export.open(newline="") as source:
+        rows = list(csv.DictReader(source))
+    for row, target in zip(rows, [19, 4, 12, 3, 9, 1], strict=True):
+        row["mpg"] = target
+    with export.open("w", newline="") as target:
+        writer = csv.DictWriter(target, rows[0].keys())
+        writer.writeheader()
+        writer.writerows(rows)
+    authorize_export(monkeypatch, export)
+    configurations = ("mean_baseline", "linear", "ridge_stronger", "ridge_weaker")
+    assessments = {config: assess(study, config) for config in configurations}
+    monkeypatch.delenv("HYPOTRAIL_TABULAR_DEV_FILE")
+    monkeypatch.delenv("HYPOTRAIL_TABULAR_DEV_SHA256")
+
+    before = command("status", "--study", study)["write_sequence"]
+    baseline, control = assessments["mean_baseline"]
+    comparison_ids = []
+    for i, name in enumerate(configurations[1:]):
+        attempt, candidate = assessments[name]
+        record = command(*compare(study, control, candidate, before + 2 * i))["comparison"]
+        assert record["schema_version"] == "comparison/1"
+        assert record["roles"] == {"control_assessment_id": control["assessment_id"], "candidate_assessment_id": candidate["assessment_id"]}
+        assert record["coverage"]["paired"] == 6
+        comparison_ids.append(record["comparison_id"])
+        tabular = record["tabular"]
+        assert (tabular["method"], tabular["seed"], tabular["replicates"], tabular["level"]) == (
+            "paired percentile bootstrap over validation rows", 20261017, 2000, 0.95,
+        )
+        assert record["delta"]["unit"] == "mpg"
+        left, right = observations(study, baseline), observations(study, attempt)
+        left_ci, right_ci, paired_ci = metric_intervals(left, right)
+        for j, metric in enumerate(("mae", "rmse")):
+            for role, interval in (("control", left_ci), ("candidate", right_ci)):
+                assert [tabular["models"][role]["intervals"][metric][bound] for bound in ("low", "high")] == pytest.approx(interval[:, j])
+            difference = tabular["differences"][metric]
+            assert [difference["low"], difference["high"]] == pytest.approx(paired_ci[:, j])
+        assert tabular["models"]["candidate"]["mean_residual"] == pytest.approx(right.mean())
+        assert tabular["relative_reductions"]["mae"]["point"] == pytest.approx((np.abs(left).mean() - np.abs(right).mean()) / np.abs(left).mean())
+        assert "synthetic-final" not in json.dumps(record)
+
+    after = command("status", "--study", study, "--since", before)
+    assert after["write_sequence"] == before + 6
+    assert [entry["command"] for entry in after["writes_since"]] == ["compare"] * 6
+    assert after["exposures"]["recorded_in_this_study"] == 0
+    figures = command("figures", "--study", study)
+    assert {entry["comparison_id"] for entry in figures["comparisons"]} == set(comparison_ids)
+
+    from hypotrail.ml.tabular.comparison import selection
+
+    derived = selection(study, comparison_ids)
+    assert set(derived["configurations"]) == set(configurations[1:])
+    assert set(derived["differences"]) == set(configurations[2:])
+    assert derived["one_se"]["pick"] in configurations[1:]
+    best = derived["one_se"]["best"]
+    rows = derived["configurations"][best]
+    assert derived["one_se"]["bound"] == pytest.approx(
+        np.abs(observations(study, assessments[best][0])).mean()
+        + np.std([row["mae"] for row in rows], ddof=1) / math.sqrt(2)
+    )
+    assert command("status", "--study", study)["write_sequence"] == after["write_sequence"]
+
+
+@pytest.mark.parametrize(("alteration", "refusal"), [
+    ("partition", "PUBLIC_CHECK_REFUSED"), ("dataset", "DATA_INTEGRITY"),
+])
+def test_tabular_compare_refuses_stale_and_conflicting_metadata_before_point_reads(development_study, monkeypatch, alteration, refusal):
+    study, _ = development_study
+    _, control = assess(study, "mean_baseline")
+    attempt, candidate = assess(study, "linear")
+    current = command("status", "--study", study)["write_sequence"]
+    manifest_path = study / layout.attempt_manifest_path(attempt["attempt_id"])
+    manifest = json.loads(manifest_path.read_bytes())
+    if alteration == "partition":
+        manifest["effective_config"]["partition"] = "public_check"
+    else:
+        manifest["effective_config"]["input_digests"]["dataset"] = "f" * 64
+    manifest_path.write_bytes(canonical.dumps(manifest))
+    read_verified = artifacts.read_verified
+
+    def only_metadata(study, ref):
+        assert ref["role"] not in ("references", "observations", "predictions", "per_item")
+        return read_verified(study, ref)
+
+    monkeypatch.setattr(artifacts, "read_verified", only_metadata)
+    code, stale, _ = run_json(*compare(study, control, candidate, current - 1))
+    assert code and stale["error"]["code"] == "STUDY_CHANGED"
+    code, refused, _ = run_json(*compare(study, control, candidate, current))
+    assert code and refused["error"]["code"] == refusal
+    assert command("status", "--study", study)["write_sequence"] == current
+    assert not layout.comparison_records(study)

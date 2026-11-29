@@ -211,7 +211,11 @@ SKIPPED_CALLS = {
         "layout.read_spec": SPEC_READ,
         "scorers.get": "the command line picks this module only for a registered agentic Scorer" + ROUTED_BY_THE_COMMAND_LINE_ASSESS,
     }),
-    "compare Assessment": ("_side", {}),
+    "compare Assessment": ("_side", {
+        "layout.read_spec": SPEC_READ,
+        "layout.tabular_workload_ref": "it selects the adapter from already validated Study metadata",
+        "tabular_compare": "the adapter branch is unreachable on the Bike Study used by this probe",
+    }),
     "recover Attempt": ("layout.attempt_ids", {}),
     "report examples": ("exposure.record", {
         "gather.load": "it reads again the records the page read and verified before the lock",

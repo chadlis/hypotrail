@@ -37,6 +37,8 @@ uv run python -m hypotrail status --study runs/bike --json                 # the
 
 `assess` takes two ids that the commands before it print: `OBSERVATION_SET_ID` is the Observation set ID that `run ml`, `import ml`, `run agent` and `import agent` print at the end of their line, after `Observation set`, and under `observation_set_id` with `--json`; `REFERENCES_ID` is the References ID that, for Bike and Chinook, `init` and `init --new-revision` print at the end of theirs, after `references_id`, and under `references_id` with `--json`.
 
+The same `compare` command compares two tabular Assessments on development folds. [Tabular regression Track](docs/handbook/handbook.html#tabular-regression-track)
+
 Every command that writes to an existing Study takes `--read-sequence N`, the write sequence its author read (`write_sequence` of `status --json`). A new write made on an older sequence is refused with `STUDY_CHANGED`. `decide` and `review import` require the flag. `init` that creates a Study takes none. `report` compares it when its page records an Exposure or the evaluator reads a protected ranking Study. `status --study runs/bike --since N --json` gives the same object as `status --json` plus `writes_since`, the write-journal entries after write sequence N. A value above the Study's is refused with `WRITE_SEQUENCE_AHEAD`. The contract between a client and the CLI is [ADR 0004](docs/adr/0004-panel-cli-contract.md).
 
 Use `uv run python -m hypotrail review import --study DIR --receipt FILE --read-sequence N --json` to keep the evaluator's aggregate receipt in an ordinary ranking Study. Each evaluator Decision has one immutable receipt in the Study. The owner can then use "Record" in the panel to confirm the displayed proxy verdict in their own words.
