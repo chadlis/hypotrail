@@ -1,0 +1,14 @@
+<!-- chapter: id=tabular-regression-track; kicker=Data; title=Tabular regression Track; accent=teal -->
+<p class="lead">The Auto MPG Workload declares a tabular regression Protocol with five folds in the development Partition and a separate final-test Partition named <code>public_check</code>. The Track is a draft. Study entry points follow in T12.</p>
+
+<p class="sub2">The Workload declaration</p>
+<div class="prose">
+<p>The <a href="../../examples/auto_mpg/workload.json">public declaration</a> records the source digest and Item identity rule, target and unit, prediction moment, column roles and availability sources, and the fictitious brief. It declares alternatives for the error measure, uncertain columns and Configuration kinds, and pins the seed, replicate count and level for paired bootstrap resampling.</p>
+<p>Each development fold is evaluated using a fit on the other development folds. The private assignment is pinned by its own SHA-256 and by the counts of 318 development Items, 80 final-test Items and five folds. The validator checks the digest before parsing the assignment and refuses duplicate Items, invalid Partition roles or folds, and count mismatches without reporting Item identities.</p>
+</div>
+
+<p class="sub2">Source verification and Study access</p>
+<div class="prose">
+<p>The public UCI source has a separate digest. The <a href="#data-fetch">opt-in source verification</a> checks the downloaded file outside Git by SHA-256 and byte size and verifies the committed attribution notice. It reads no assignment.</p>
+<p>The declaration's <code>final_test.opened_in_walk</code> flag records the Workload's opt-in. Opening the final-test Partition remains subject to OD-2 and the evaluator boundary. T11 acceptance still requires hosted CI to retrieve and verify the private assignment under #365. See <a href="../adr/0011-the-tabular-regression-track.md">the proposed ADR 0011</a>.</p>
+</div>

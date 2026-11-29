@@ -1,0 +1,165 @@
+{
+  "schema_version": "tabular-regression-workload/1",
+  "track": "tabular_regression",
+  "domain": "regression",
+  "data_source": {
+    "dataset_id": "uci-auto-mpg-v1",
+    "sha256": "48b830e11feee5572525f8f1691ddb9d38d3d7b7063edcd8fca672c2a5e17d8d",
+    "row_id": "source_line"
+  },
+  "memberships": {
+    "sha256": "ec223971ce4043073db7900e49666d76aa42b2769b5177ad55ab6c07afcf1db9",
+    "dev": 318,
+    "public_check": 80,
+    "folds": 5
+  },
+  "target_column": "mpg",
+  "target_unit": "mpg",
+  "prediction_moment": "When technical characteristics are fixed, before measuring fuel efficiency",
+  "columns": {
+    "mpg": {
+      "type": "numeric",
+      "role": "target",
+      "availability": {
+        "value": "not_available",
+        "status": "scenario_assumption",
+        "source": "Teaching scenario assumption; not established by the dataset documentation"
+      }
+    },
+    "cylinders": {
+      "type": "integer",
+      "role": "feature",
+      "availability": {
+        "value": "available_at_prediction",
+        "status": "scenario_assumption",
+        "source": "Teaching scenario assumption; the dataset documentation does not establish availability at prediction time"
+      }
+    },
+    "displacement": {
+      "type": "numeric",
+      "role": "feature",
+      "availability": {
+        "value": "available_at_prediction",
+        "status": "scenario_assumption",
+        "source": "Teaching scenario assumption; the dataset documentation does not establish availability at prediction time"
+      }
+    },
+    "horsepower": {
+      "type": "numeric",
+      "role": "feature",
+      "availability": {
+        "value": "available_at_prediction",
+        "status": "scenario_assumption",
+        "source": "Teaching scenario assumption; the dataset documentation does not establish availability at prediction time"
+      }
+    },
+    "weight": {
+      "type": "numeric",
+      "role": "feature",
+      "availability": {
+        "value": "available_at_prediction",
+        "status": "scenario_assumption",
+        "source": "Teaching scenario assumption; the dataset documentation does not establish availability at prediction time"
+      }
+    },
+    "acceleration": {
+      "type": "numeric",
+      "role": "feature",
+      "availability": {
+        "value": "unknown",
+        "status": "unknown",
+        "source": "Availability at prediction time is not documented"
+      }
+    },
+    "model_year": {
+      "type": "integer",
+      "role": "time",
+      "availability": {
+        "value": "available_at_prediction",
+        "status": "scenario_assumption",
+        "source": "Teaching scenario assumption; the dataset documentation does not establish availability at prediction time"
+      }
+    },
+    "origin": {
+      "type": "category",
+      "role": "feature",
+      "availability": {
+        "value": "available_at_prediction",
+        "status": "scenario_assumption",
+        "source": "Teaching scenario assumption; the dataset documentation does not establish availability at prediction time"
+      }
+    },
+    "car_name": {
+      "type": "string",
+      "role": "group_id",
+      "availability": {
+        "value": "available_at_prediction",
+        "status": "scenario_assumption",
+        "source": "Teaching scenario assumption; the dataset documentation does not establish availability at prediction time"
+      }
+    }
+  },
+  "brief": {
+    "source": {
+      "fictitious": true,
+      "text": "Use-case brief · Confluence, space \"Vehicle product\" · written by the PO · fictitious scenario for the simulation (only the provenance of the data is real)"
+    },
+    "problem": "The Design team must announce the fuel efficiency of a new model as soon as its technical sheet is approved, about six months before the road tests. Today an engineer estimates it by hand by comparing with a similar model; mean gap observed, about {current_method_error}.",
+    "decision": "Which prototypes to send first to the fuel-efficiency tests (about twenty tests a year), and which provisional figure to show in the first product sheets.",
+    "objective": "Estimate the fuel efficiency from the technical sheet alone, clearly better than the manual estimate (aim at a mean gap of about {target_error}), with a range.",
+    "production": "A prediction service called by the design tool for each new technical sheet; the estimate and its range are read by an engineer before any use; the model is retrained every year with the new tests.",
+    "data_provenance": {
+      "real": "Real: the \"Auto MPG\" dataset of the UCI Machine Learning Repository (from StatLib, Carnegie Mellon; used by Quinlan in 1993): 398 car models sold in the United States from 1970 to 1982, one row per model and model year.",
+      "scenario": "In the scenario: it serves as history until the extract of the internal test warehouse arrives. The data are public and already much explored: no row is truly \"never seen\"."
+    },
+    "users_and_cost_of_error": {
+      "users": "Users: the design engineers and the product manager.",
+      "cost": "Cost of an error: announcing a fuel use that is too low exposes to a public correction; an estimate that is too high can wrongly drop a prototype from the tests. The PO notes that large errors on a flagship model are especially awkward: a point to discuss when choosing the error measure."
+    },
+    "out_of_scope_and_risks": {
+      "out_of_scope": "Out of scope: the official homologation (it stays measured on the road); explaining the causes of fuel use.",
+      "risks": "Risks: recent cars differ from older ones (the model can drift); the data stop in 1982."
+    },
+    "links": {
+      "prediction_moment": "The prediction moment will be the approval of the technical sheet (step 2).",
+      "error_measure": "The error measure will have to reflect this cost (step 5).",
+      "conclusion": "The conclusion will say whether the estimate does better than the current method."
+    },
+    "current_method_error": {
+      "value": 4.5,
+      "unit": "mpg",
+      "measure": "mae"
+    },
+    "target_error": {
+      "value": 3.5,
+      "unit": "mpg",
+      "measure": "mae"
+    }
+  },
+  "error_metrics": [
+    "mae",
+    "rmse"
+  ],
+  "uncertain_columns": [
+    "acceleration"
+  ],
+  "variant_kinds": [
+    "ridge_nested_cv",
+    "ridge_stronger",
+    "ridge_weaker",
+    "drop_group:Engine",
+    "drop_group:Body and performance",
+    "drop_group:Model",
+    "ebm",
+    "hgb"
+  ],
+  "resampling": {
+    "method": "paired_bootstrap",
+    "seed": 20261017,
+    "replicates": 2000,
+    "level": 0.95
+  },
+  "final_test": {
+    "opened_in_walk": true
+  }
+}

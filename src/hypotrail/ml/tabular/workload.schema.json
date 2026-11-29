@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/chadlis/hypotrail/src/hypotrail/ml/tabular/workload.schema.json",
+  "title": "workload.json of the tabular regression Track",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "track", "domain", "data_source", "memberships", "target_column", "target_unit",
+    "prediction_moment", "columns", "brief", "error_metrics", "uncertain_columns", "variant_kinds",
+    "resampling", "final_test"
+  ],
+  "properties": {
+    "schema_version": {"const": "tabular-regression-workload/1"},
+    "track": {"const": "tabular_regression"},
+    "domain": {"const": "regression"},
+    "data_source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dataset_id", "sha256", "row_id"],
+      "properties": {
+        "dataset_id": {"$ref": "#/$defs/text"},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "row_id": {"const": "source_line"}
+      }
+    },
+    "memberships": {
+      "description": "Digest and aggregate counts of the private assignment, with no path or identifiers.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256", "dev", "public_check", "folds"],
+      "properties": {
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "dev": {"type": "integer", "minimum": 2},
+        "public_check": {"type": "integer", "minimum": 1},
+        "folds": {"type": "integer", "minimum": 2}
+      }
+    },
+    "target_column": {"$ref": "#/$defs/text"},
+    "target_unit": {"$ref": "#/$defs/text"},
+    "prediction_moment": {"$ref": "#/$defs/text"},
+    "columns": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"$ref": "#/$defs/text"},
+      "additionalProperties": {"$ref": "#/$defs/column"}
+    },
+    "brief": {"$ref": "#/$defs/brief"},
+    "error_metrics": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/error_metric"}
+    },
+    "uncertain_columns": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/text"}
+    },
+    "variant_kinds": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "anyOf": [
+          {"enum": ["ridge_nested_cv", "ridge_stronger", "ridge_weaker", "ebm", "hgb"]},
+          {"type": "string", "pattern": "^drop_group:.+$"}
+        ]
+      }
+    },
+    "resampling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "seed", "replicates", "level"],
+      "properties": {
+        "method": {"const": "paired_bootstrap"},
+        "seed": {"type": "integer", "minimum": 0},
+        "replicates": {"type": "integer", "minimum": 1},
+        "level": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}
+      }
+    },
+    "final_test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["opened_in_walk"],
+      "properties": {"opened_in_walk": {"type": "boolean"}}
+    }
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "sha256": {"type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[0-9a-f]{64}$"},
+    "error_metric": {"enum": ["mae", "rmse"]},
+    "column": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "role", "availability"],
+      "properties": {
+        "type": {"enum": ["numeric", "integer", "category", "string"]},
+        "role": {"enum": ["feature", "target", "identifier", "group_id", "time"]},
+        "availability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "status", "source"],
+          "properties": {
+            "value": {"enum": ["available_at_prediction", "not_available", "uncertain", "unknown"]},
+            "status": {"enum": ["documented_fact", "scenario_assumption", "observed", "unknown"]},
+            "source": {"$ref": "#/$defs/text"}
+          }
+        }
+      }
+    },
+    "brief_error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "unit", "measure"],
+      "properties": {
+        "value": {"type": "number", "minimum": 0},
+        "unit": {"$ref": "#/$defs/text"},
+        "measure": {"$ref": "#/$defs/error_metric"}
+      }
+    },
+    "brief": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source", "problem", "decision", "objective", "production", "data_provenance", "users_and_cost_of_error",
+        "out_of_scope_and_risks", "links", "current_method_error", "target_error"
+      ],
+      "properties": {
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["fictitious", "text"],
+          "properties": {"fictitious": {"type": "boolean"}, "text": {"$ref": "#/$defs/text"}}
+        },
+        "problem": {"$ref": "#/$defs/text"},
+        "decision": {"$ref": "#/$defs/text"},
+        "objective": {"$ref": "#/$defs/text"},
+        "production": {"$ref": "#/$defs/text"},
+        "data_provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["real", "scenario"],
+          "properties": {"real": {"$ref": "#/$defs/text"}, "scenario": {"$ref": "#/$defs/text"}}
+        },
+        "users_and_cost_of_error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["users", "cost"],
+          "properties": {"users": {"$ref": "#/$defs/text"}, "cost": {"$ref": "#/$defs/text"}}
+        },
+        "out_of_scope_and_risks": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["out_of_scope", "risks"],
+          "properties": {"out_of_scope": {"$ref": "#/$defs/text"}, "risks": {"$ref": "#/$defs/text"}}
+        },
+        "links": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["prediction_moment", "error_measure", "conclusion"],
+          "properties": {
+            "prediction_moment": {"$ref": "#/$defs/text"},
+            "error_measure": {"$ref": "#/$defs/text"},
+            "conclusion": {"$ref": "#/$defs/text"}
+          }
+        },
+        "current_method_error": {"$ref": "#/$defs/brief_error"},
+        "target_error": {"$ref": "#/$defs/brief_error"}
+      }
+    }
+  }
+}
