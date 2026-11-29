@@ -192,8 +192,7 @@ jobs:
               ;;
             tabular-ebm|tabular-diagnostics)
               command=(/trusted/scripts/parity/run_hosted_tabular_downstream.py "$PROFILE" "${fixed_args[@]}")
-              oracle_mount=()
-          case "$PROFILE" in
+              case "$PROFILE" in
                 tabular-ebm) expected=T15B_EBM_PASS ;;
                 tabular-diagnostics) expected=T15C_FLAGS_PASS ;;
               esac
@@ -233,7 +232,6 @@ jobs:
         run: |
           set -euo pipefail
           scratch="$RUNNER_TEMP/parity-inputs"
-          oracle_mount=()
           case "$PROFILE" in
             projector|cli-discover)
               python -I - "$scratch" <<'PY'

@@ -53,9 +53,9 @@ def _id(value):
 def _decimal(actual, expected, *, percent=False):
     _require(_number(actual) and _number(expected))
     if percent:
-        _require(round(100 * actual, 1) == round(100 * expected, 1))
+        _require(f"{100 * actual:.1f}" == f"{100 * expected:.1f}")
     else:
-        _require(round(actual, 2) == round(expected, 2))
+        _require(f"{actual:.2f}" == f"{expected:.2f}")
 
 
 def _keys(pairs):
@@ -90,6 +90,41 @@ def _reductions(delta, baseline):
     _require(_number(baseline) and baseline > 0)
     _require(all(_number(delta[key]) for key in ("point", "low", "high")))
     return {"point": -delta["point"] / baseline, "low": -delta["high"] / baseline, "high": -delta["low"] / baseline}
+
+
+def _numbers(record, keys):
+    result = {key: record[key] for key in keys}
+    _require(all(_number(value) for value in result.values()))
+    return result
+
+
+def _selection_aggregate(selection):
+    entries = []
+    for entry in selection["configurations"]:
+        slot, per_fold, difference = (entry[key] for key in ("slot", "per_fold", "difference"))
+        _require(slot in SLOT_MODELS and slot != "fit.baseline")
+        _require(isinstance(per_fold, list) and len(per_fold) == selection["folds"] and all(map(_number, per_fold)))
+        if slot == "fit.linear":
+            _require(difference is None)
+        else:
+            _require(difference["against"] == "fit.linear" and type(difference["within_fold_noise"]) is bool)
+            difference = {
+                **_numbers(difference, ("mean", "sd", "se", "low", "high")),
+                "against": difference["against"],
+                "within_fold_noise": difference["within_fold_noise"],
+            }
+        entries.append({"slot": slot, "per_fold": per_fold, "difference": difference})
+    _require(len(entries) == 3 and {entry["slot"] for entry in entries} == set(SLOT_MODELS) - {"fit.baseline"})
+    one_se = selection["one_se"]
+    return {
+        **{key: selection[key] for key in ("available", "metric", "folds")},
+        "configurations": entries,
+        "one_se": {
+            **_numbers(one_se, ("bound", "se_of_best")),
+            "pick": one_se["pick"],
+            "best": one_se["best"],
+        },
+    }
 
 
 def historical_oracle(raw_state, raw_entry):
@@ -128,7 +163,19 @@ def historical_oracle(raw_state, raw_entry):
     _require(selection["available"] is True and selection["metric"] == "mae" and selection["folds"] == 5)
     _require(selection["one_se"]["pick"] == "fit.linear" and selection["one_se"]["best"] == "fit.variant:2")
     _decimal(selection["one_se"]["bound"], 4.01)
-    return {key: values[key] for key in ("models", "intervals", "deltas", "bootstrap", "model_selection")}
+    return {
+        "models": {slot: _numbers(values["models"][slot], (*METRICS, "mean_residual")) for slot in slots},
+        "intervals": {
+            slot: {metric: _numbers(values["intervals"][slot][metric], ("low", "high")) for metric in METRICS}
+            for slot in slots
+        },
+        "deltas": {
+            slot: {metric: _numbers(values["deltas"][slot][metric], ("point", "low", "high")) for metric in METRICS}
+            for slot in slots[1:]
+        },
+        "bootstrap": BOOTSTRAP,
+        "model_selection": _selection_aggregate(selection),
+    }
 
 
 def assessed_configurations(command, study, *, rows):

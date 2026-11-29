@@ -111,6 +111,12 @@ class TestComparisons(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_script(oracle, responses, selection)
 
+    def test_respects_the_historical_signed_display_precision(self):
+        oracle, responses, selection = fixture()
+        responses[8]["comparison"]["tabular"]["models"]["candidate"]["mean_residual"] = -0.00001
+        with self.assertRaises(ValueError):
+            self.run_script(oracle, responses, selection)
+
     def test_rejects_fold_or_selection_drift(self):
         oracle, responses, selection = fixture()
         selection["differences"]["ridge_nested_cv"]["low"] -= 0.02
@@ -143,6 +149,11 @@ class TestHistoricalAggregate(unittest.TestCase):
                                                      "low": -baseline * TWIN_LINEAR_REDUCTION["high"],
                                                      "high": -baseline * TWIN_LINEAR_REDUCTION["low"]}
         oracle["model_selection"]["folds"] = 5
+        for configuration in oracle["model_selection"]["configurations"]:
+            configuration["per_fold"].extend([4.2, 4.1, 3.9])
+        oracle["model_selection"]["advice"] = "Synthetic metadata outside the oracle"
+        oracle["model_selection"]["configurations"][0]["words"] = "Synthetic candidate notes"
+        oracle["models"]["fit.linear"]["description"] = "Synthetic text outside the model points"
         results = {slot: f"synthetic-{slot}" for slot in NAMES.values()}
         oracle.update(reference="fit.baseline", candidate="fit.linear", evaluation="out_of_fold", n=318,
                       unit="mpg", predictions=results)
@@ -177,6 +188,9 @@ class TestHistoricalAggregate(unittest.TestCase):
         result = self.load(state, entry)
         self.assertEqual(set(result), {"models", "intervals", "deltas", "bootstrap", "model_selection"})
         self.assertEqual(result["model_selection"]["one_se"]["pick"], "fit.linear")
+        self.assertNotIn("advice", result["model_selection"])
+        self.assertNotIn("words", result["model_selection"]["configurations"][0])
+        self.assertNotIn("description", result["models"]["fit.linear"])
 
     def test_refuses_tampering_wrong_partition_and_reference_anchor_drift(self):
         state, entry = self.registry()
