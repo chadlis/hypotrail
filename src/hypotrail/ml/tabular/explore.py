@@ -4,7 +4,6 @@ import math
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from hashlib import sha256
 from itertools import combinations
 
 import numpy as np
@@ -12,6 +11,7 @@ from scipy.cluster.hierarchy import leaves_list, linkage
 from scipy.spatial.distance import squareform
 from scipy.stats import rankdata, skew
 
+from hypotrail.core.canonical import sha256_hex
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 
 
@@ -46,7 +46,7 @@ class DevelopmentView:
 def sample_seed(workload_id: str, created: str, dataset_sha256: str) -> str:
     """Derive the old step-1 sample seed from the Workload and recorded Study stamp."""
     value = "\n".join(("hypotrail.sample/1", workload_id, created, dataset_sha256))
-    return sha256(value.encode()).hexdigest()[:16]
+    return sha256_hex(value.encode())[:16]
 
 
 def _source_line(key: str) -> tuple[int, int | str]:
@@ -66,7 +66,7 @@ def _plain(value: Cell) -> Cell:
 
 
 def _sample(source: DevelopmentView, columns: tuple[str, ...], seed: str) -> dict:
-    ranked = sorted(source.ids, key=lambda key: (sha256(f"{seed}\n{key}".encode()).hexdigest(), key))
+    ranked = sorted(source.ids, key=lambda key: (sha256_hex(f"{seed}\n{key}".encode()), key))
     ids = tuple(sorted(ranked[:SAMPLE_ROWS], key=_source_line))
     rows = _project(source, ids, columns)
     return {
