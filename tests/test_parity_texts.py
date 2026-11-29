@@ -2208,3 +2208,61 @@ def test_diagnostics_copy_keeps_shared_text_and_regression_readings_without_scor
         "mae": "Mean absolute error ",
         "byFeature": {"template": "Mean residual by {column}", "parameters": ["column"]},
     }
+
+
+def test_automatic_computation_text_reads_counts_from_the_result_fields():
+    from hypotrail.ml.tabular.journey import (
+        automatic_fold_range_fields,
+        automatic_missing_fields,
+        automatic_outside_fields,
+        automatic_quality_row_fields,
+        automatic_sealed_count_fields,
+        automatic_split_count_fields,
+    )
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]["automation"]
+    sealed = copy["sealed_count"].format_map(automatic_sealed_count_fields({"rows": 1_025}))
+    each = copy["fold_range"].format_map(automatic_fold_range_fields(924, 1_010))
+    assert copy["fold_summary"].format_map(automatic_split_count_fields(
+        3, copy["fold_kinds"]["kfold_quantile"], each, 2_925, sealed,
+    )) == (
+        "3 folds stratified on target quantiles, 924 to 1,010 rows each, on 2,925 development rows"
+        "; the final test stays sealed (1,025 rows)."
+    )
+    assert copy["missing_cells"].format_map(automatic_missing_fields(3, 1_221, ["A", "B"], copy)) == (
+        "3 of 1,221 rows with a missing value (A and B)"
+    )
+    assert copy["no_missing_cells"].format_map(automatic_quality_row_fields(1, copy)) == "no missing value in 1 row"
+    assert copy["repeated_rows"].format_map(automatic_quality_row_fields(2, copy)) == "2 rows repeated"
+    assert copy["outside_ranges"].format_map(automatic_outside_fields(1_016)) == (
+        "1,016 values outside the declared ranges"
+    )
+
+
+def test_automatic_text_counts_the_diagnostics_and_recorded_actions():
+    from hypotrail.ml.tabular.journey import (
+        automatic_diagnostic_fields,
+        automatic_refusal_fields,
+        automatic_review_queue_fields,
+        automatic_run_count_fields,
+    )
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]["automation"]
+    audience = catalog["data"]["python"]["audience"]
+    assert copy["diagnostic_result"].format_map(automatic_diagnostic_fields(
+        [{"check": "bias"}], ["Bias"], copy,
+    )) == "1 flag: Bias. A flag is a hint that another model family may follow the data more closely, not a proof."
+    assert copy["diagnostic_result"].format_map(automatic_diagnostic_fields(
+        [{"check": "bias"}, {"check": "variance"}], ["Bias", "Variance"], copy,
+    )).startswith("2 flags: Bias; Variance.")
+    assert copy["refused_at"].format_map(automatic_refusal_fields("fixture_step", audience)) == "Refused at: fixture step."
+    queue = [{"decision_id": "first_fixture_step"}, {"decision_id": "second_fixture_step"}]
+    assert copy["review_queue"].format_map(automatic_review_queue_fields(queue, audience)) == (
+        "Decisions to review (2): first fixture step and second fixture step."
+    )
+    steps = [{"kind": "run"}, {"kind": "await_user_words"}, {"kind": "unrelated"}, {"kind": "run"}]
+    assert copy["run_counts"].format_map(automatic_run_count_fields(steps)) == (
+        "This run: 1 decisions recorded, 2 computations."
+    )

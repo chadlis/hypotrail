@@ -1789,6 +1789,8 @@ _AUTOMATIC_LITERALS = {
     353: "target_fallback",
     372: "no_special_values",
     496: "no_diagnostic_flags",
+    507: "flag",
+    508: "flags",
     601: "mode",
     611: "title",
     618: "intent",
@@ -1820,10 +1822,52 @@ _AUTOMATIC_TEMPLATES = {
     799: ("revision", "automatic_run_context_fields"),
     801: ("study", "automatic_run_context_fields"),
 }
+_AUTOMATIC_COUNT_TEMPLATES = {
+    286: ("sealed_count", "automatic_sealed_count_fields", {
+        '_int(final["rows"], lang)': 'fmt_number(final["rows"], "int")',
+    }),
+    293: ("fold_range", "automatic_fold_range_fields", {
+        "_int(low, lang)": 'fmt_number(low, "int")',
+        "_int(high, lang)": 'fmt_number(high, "int")',
+    }),
+    296: ("fold_summary", "automatic_split_count_fields", {
+        "_int(folds, lang)": 'fmt_number(folds, "int")',
+        "_int(total, lang)": 'fmt_number(total, "int")',
+    }),
+    320: ("missing_cells", "automatic_missing_fields", {
+        "_int(with_missing, lang)": 'fmt_number(with_missing, "int")',
+        "_rows(n, lang)": "_automatic_rows(n, copy)",
+        "audience.join(missing_cols, lang)": "_join_guide_words(missing_cols)",
+    }),
+    325: ("no_missing_cells", "automatic_quality_row_fields", {
+        "_rows(n, lang)": "_automatic_rows(count, copy)",
+    }),
+    329: ("repeated_rows", "automatic_quality_row_fields", {
+        "_rows(dup, lang)": "_automatic_rows(count, copy)",
+    }),
+    340: ("outside_ranges", "automatic_outside_fields", {
+        "_int(outside, lang)": 'fmt_number(outside, "int")',
+    }),
+    509: ("diagnostic_result", "automatic_diagnostic_fields", {
+        "count": "_automatic_flag_count(flags, copy)",
+    }),
+    753: ("refused_at", "automatic_refusal_fields", {
+        "audience.decision_words(stopped, lang)": "_guide_decision_words(stopped, audience)",
+    }),
+    761: ("review_queue", "automatic_review_queue_fields", {
+        "_int(len(queue), lang)": 'fmt_number(len(queue), "int")',
+        "names": '_join_guide_words([_guide_decision_words(item.get("decision_id"), audience) for item in queue])',
+    }),
+    806: ("run_counts", "automatic_run_count_fields", {
+        "_int(decisions, lang)": 'fmt_number(sum(step.get("kind") == "await_user_words" for step in steps), "int")',
+        "_int(runs, lang)": 'fmt_number(sum(step.get("kind") == "run" for step in steps), "int")',
+    }),
+}
 _AUTOMATIC_PAIRS = {
     "STOP_WORDS": "stop_reasons",
     "AVAILABILITY_REASONS": "availability_reasons",
     "CRITERION_STATUS": "criterion_status",
+    "FLAG_WORDS": "diagnostic_flags",
 }
 
 
@@ -1845,12 +1889,20 @@ def read_automation_copy(source: Source, decision_source: Source) -> dict:
             if binding not in fields:
                 fields[binding] = read_binding_fields(bindings, binding)
             result[key] = named_template(expression, fields[binding])
+        elif line in _AUTOMATIC_COUNT_TEMPLATES:
+            key, binding, expressions = _AUTOMATIC_COUNT_TEMPLATES[line]
+            result[key] = named_template(expression, _mapped_binding_fields(bindings, binding, expressions))
 
-    expected = set(_AUTOMATIC_LITERALS.values()) | {name for name, _ in _AUTOMATIC_TEMPLATES.values()}
+    expected = (
+        set(_AUTOMATIC_LITERALS.values())
+        | {name for name, _ in _AUTOMATIC_TEMPLATES.values()}
+        | {name for name, _, _ in _AUTOMATIC_COUNT_TEMPLATES.values()}
+    )
     if result.keys() != expected:
         raise ValueError("Missing pinned automatic mode copy.")
     for declaration, group in _AUTOMATIC_PAIRS.items():
         result[group] = read_english_pairs(source, declaration)
+    result["fold_kinds"] = {"kfold_quantile": read_english_pairs(source, "FOLD_WORDS")["kfold_quantile"]}
     restatement, = [entry["english"] for entry in read_english_python(decision_source) if entry["line"] == 196]
     result["decision"] = {
         "restatement": named_template(restatement, _mapped_binding_fields(bindings, "automatic_decision_fields", {

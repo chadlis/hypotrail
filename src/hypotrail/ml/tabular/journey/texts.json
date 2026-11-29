@@ -824,8 +824,15 @@
         "selection_fallback": "The model selection gave no pick: the mode keeps the candidate model.",
         "engine_default": "The engine's default for this decision.",
         "out_of_fold": "out of fold",
+        "sealed_count": "; the final test stays sealed ({sealed_rows} rows)",
+        "fold_range": "{low_rows} to {high_rows}",
+        "fold_summary": "{folds} folds{method_suffix}, {rows_per_fold} rows each, on {development_rows} development rows{sealed_suffix}.",
+        "missing_cells": "{missing_rows} of {rows} with a missing value ({columns})",
+        "no_missing_cells": "no missing value in {rows}",
+        "repeated_rows": "{rows} repeated",
         "rare_categories": "rare categories in {names}",
         "no_rare_category": "no rare category",
+        "outside_ranges": "{outside} values outside the declared ranges",
         "no_declared_ranges": "no range declared by the case, so no check of extreme values",
         "target_not_read_suffix": " (the target is not read).",
         "target_fallback": "the target",
@@ -834,6 +841,9 @@
         "comparisons": "mean absolute error out of fold: {comparisons}.",
         "comparison_advice": " Advice: {advice}",
         "no_diagnostic_flags": "no flag: the checks of the linear model raise nothing.",
+        "flag": "flag",
+        "flags": "flags",
+        "diagnostic_result": "{count}: {details}. A flag is a hint that another model family may follow the data more closely, not a proof.",
         "mode": "up to the final test",
         "title": "Automatic mode",
         "intent": "What I do: I take each decision with the value the engine drafts or recommends, and I run each computation, in the order of the plan.",
@@ -849,8 +859,11 @@
         "next_chat": "Next: continue in the chat.",
         "stop_before_final": "I stopped before the final test, as planned.",
         "summary_prefix": "Summary · ",
+        "refused_at": "Refused at: {decision}.",
+        "review_queue": "Decisions to review ({count}): {decisions}.",
         "revision": " · revision {revision}",
         "study": "Study: {study}",
+        "run_counts": "This run: {decisions} decisions recorded, {computations} computations.",
         "review_header": "Recorded by the automatic mode, to review:",
         "review_queue_label": "Decisions to review",
         "json_hint": "The full JSON document: add --json.",
@@ -875,6 +888,14 @@
           "not_met": "not met",
           "uncertain": "uncertain",
           "not_assessed": "not assessed"
+        },
+        "diagnostic_flags": {
+          "nonlinearity": "a shape the linear model does not follow",
+          "interaction": "a slope that differs across groups",
+          "calibration_slope": "predictions too spread or too narrow"
+        },
+        "fold_kinds": {
+          "kfold_quantile": "stratified on target quantiles"
         },
         "decision": {
           "restatement": "Automatic decision on {decision}: the engine's value, recorded by the automatic mode chosen at launch, to review in your own words at the end.",
