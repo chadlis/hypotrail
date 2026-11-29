@@ -387,7 +387,7 @@ def actual_writers_plan(references, scorer):
     ]
 
 
-def test_journey_advance_dispatches_real_run_and_assess(actual_writers_study, monkeypatch):
+def test_journey_advance_records_an_attempt_then_an_assessment(actual_writers_study, monkeypatch):
     study, references = actual_writers_study
     commands = actual_writers_plan(references, "regression_mae_v1")
     monkeypatch.setattr(cli, "_advance_view", lambda folder: plan_view(folder, commands))

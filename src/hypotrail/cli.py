@@ -1225,7 +1225,7 @@ def _advance_options(plan):
     normalized = [re.sub(r"[\s_-]", "", argument).lower() for argument in arguments]
     agent = command == "run" and arguments[:1] == ["agent"]
     if any("llmlive" in argument for argument in normalized):
-        raise _advance_refusal("LIVE_MODE_REFUSED", "The journey cannot start a live run.")
+        raise _advance_refusal("LIVE_MODE_REFUSED", "The journey cannot start a live Attempt.")
     if agent:
         allowed = _ADVANCE_COMMAND_OPTIONS["run", "agent"]
         for index, argument in enumerate(arguments[1:], 1):
@@ -1236,7 +1236,7 @@ def _advance_options(plan):
                 or name.startswith("-") and name not in allowed
                 and any(option.startswith(name.strip().lower()) for option in _ADVANCE_LIVE_OPTIONS)
             ):
-                raise _advance_refusal("LIVE_MODE_REFUSED", "The journey cannot start a live run.")
+                raise _advance_refusal("LIVE_MODE_REFUSED", "The journey cannot start a live Attempt.")
     if any("publiccheck" in argument for argument in normalized):
         raise _advance_refusal("PUBLIC_CHECK_REFUSED", "The journey cannot read this Partition.")
     prefix = (command, *arguments[:1]) if command == "run" else (command,)
