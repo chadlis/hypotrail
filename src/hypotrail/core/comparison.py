@@ -133,6 +133,7 @@ def _side(study: Path, role: str, assessment_id: str, *, study_spec: dict | None
     if study_spec is None:
         study_spec = layout.read_spec(study)
     evaluator.require_study(study_spec, stage=STAGE, run_tool=run_tool)
+    layout.refuse_tabular(study_spec, study_write.COMPARE)
     assessment = layout.find_assessment(study, assessment_id)
     if assessment is None:
         raise _not_found(

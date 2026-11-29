@@ -130,6 +130,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="directory holding the Workloads (default: the source checkout's examples/ when it holds a Workload; any other install gives this flag)",
     )
     init.add_argument("--build-dir", type=Path, metavar="DIR", help="private build outside Git, required for a ranking Study")
+    init.add_argument(
+        "--memberships-file", type=Path, metavar="FILE",
+        help="private memberships file outside Git, required for a tabular regression Study",
+    )
     init.add_argument("--partition", choices=(DEV, evaluator.HELD_OUT), help="ranking Study Partition (default: dev; held_out requires the declared evaluator)")
     _add_read_sequence(init)
     init.add_argument("--json", action="store_true", help="print one JSON object")
@@ -559,12 +563,14 @@ def _data_fetch(args) -> int:
 
 
 def _init(args) -> int:
-    from hypotrail.core import data
+    from hypotrail.core import data, study_write
     from hypotrail.core.study import declared_track
 
     if (args.partition == evaluator.HELD_OUT) != evaluator.inside() or (args.partition is not None and args.new_revision):
         raise evaluator.refusal("study")
     if args.new_revision:
+        if args.memberships_file is not None:
+            raise study_write.invalid_arguments("--memberships-file applies only when creating a tabular Study.", study_write.INIT)
         return _new_revision(args)
     if args.read_sequence is not None:
         raise InvalidInputError(
@@ -591,6 +597,18 @@ def _init(args) -> int:
         if track != "ranking":
             raise InvalidInputError("RANKING_BUILD_UNSUPPORTED", "--build-dir is for ranking Workloads", stage="config")
         build["build_dir"] = args.build_dir
+    if track == "tabular_regression":
+        from hypotrail.ml.tabular import study as tabular
+
+        spec = tabular.init_study(args.workload, args.study, examples, args.memberships_file)
+        human = (
+            f"Study created in {args.study}: Workload {spec['workload']}, "
+            f"protocol {spec['protocol_digest'][:12]}..., study_id {spec['study_id']}"
+        )
+        _emit({"ok": True, "study": spec}, args.json, human)
+        return EXIT_OK
+    if args.memberships_file is not None:
+        raise study_write.invalid_arguments("--memberships-file is for tabular regression Workloads.", study_write.INIT)
     if track == "tool_using_agent":
         from hypotrail.agentic import study
     else:
@@ -630,7 +648,10 @@ def _new_revision(args) -> int:
             stage="config",
             details={"command": "hypotrail init", "workload": args.workload},
         )
-    domain = layout.read_spec(args.study)["domain"]
+    previous = layout.read_spec(args.study)
+    domain = previous["domain"]
+    if layout.tabular_workload_ref(previous) is not None:
+        layout.require_domain(previous, "regression", "init --new-revision")
     build = {}
     if args.build_dir is not None:
         if domain != "ranking":
@@ -1087,7 +1108,7 @@ def _lesson(args) -> int:
     spec = layout.read_spec(args.study)
     evaluator.refuse_protected(spec, stage="lesson")
     domain = spec["domain"]
-    track = _lesson_track(domain)
+    track = None if layout.tabular_workload_ref(spec) is not None else _lesson_track(domain)
     if track is None:
         raise InvalidInputError(
             "UNSUPPORTED_CAPABILITY",

@@ -48,6 +48,7 @@ SCRATCH_DIR = ".scratch"
 ASSESSMENTS_DIR = "assessments"
 COMPARISONS_DIR = "comparisons"
 MANIFEST_NAME = "attempt.json"
+TABULAR_WORKLOAD_ROLE = "tabular_workload"
 OBSERVATION_SET_ROLE = "observation_set"  # the role of the ref that an Attempt's manifest keeps to its Observation set record
 
 _MEDIA_TYPES = {".csv": "text/csv", ".json": "application/json", ".md": "text/markdown", ".txt": "text/plain"}
@@ -67,6 +68,11 @@ def declared_track(workload_dir: Path):
     return declaration.get("track") if isinstance(declaration, dict) else None
 
 
+def tabular_workload_ref(spec: dict) -> dict | None:
+    """The frozen Workload declaration that distinguishes tabular and temporal regression."""
+    return next((entry["ref"] for entry in spec.get("artifacts", ()) if entry["ref"]["role"] == TABULAR_WORKLOAD_ROLE), None)
+
+
 def require_domain(spec: dict, domain: str, command: str) -> None:
     """Require an ordinary Study whose Track the command supports."""
     evaluator.refuse_protected(spec, stage="study")
@@ -76,6 +82,19 @@ def require_domain(spec: dict, domain: str, command: str) -> None:
             f"`{command}` works on a Study of the {domain!r} domain; this Study is {spec['domain']!r}",
             stage="study",
             details={"command": command, "study_domain": spec["domain"], "command_domain": domain},
+        )
+    if domain == "regression":
+        refuse_tabular(spec, command)
+
+
+def refuse_tabular(spec: dict, command: str) -> None:
+    """Refuse a legacy operation before it can open tabular Study artifacts."""
+    if tabular_workload_ref(spec) is not None:
+        raise InvalidInputError(
+            "UNSUPPORTED_CAPABILITY",
+            f"`{command}` is not available on the tabular regression Track",
+            stage="study",
+            details={"command": command, "study_track": "tabular_regression"},
         )
 
 

@@ -1,6 +1,6 @@
 # Tabular regression uses declared development folds and a private final-test assignment
 
-Status: proposed. T11 remains incomplete.
+Status: proposed.
 
 ## Context
 
@@ -35,9 +35,14 @@ source-line universe and matched its canonical digest to the reference
 final-assignment digest. That proof established the private assignment pin
 and the counts in the public Auto MPG Workload.
 
-## Open acceptance
+## Verification and Study initialization
 
 The public source has opt-in byte verification under D-313 and #377. The
 tests validate the public declaration and use synthetic rows to test
-assignment refusals. T11 remains a draft pending the hosted reference proof
-and CI access under #365. Study entry points follow in T12.
+assignment refusals. Hosted CI verified the exact private assignment for T11
+(#379).
+
+T12 validates and freezes the canonical Workload declaration and the private
+memberships in the Study. Both the input assignment and the Study stay
+outside Git. Initialization requires neither the dataset nor References.
+The Study starts with zero Attempts and zero Exposures.

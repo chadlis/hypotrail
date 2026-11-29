@@ -12,7 +12,7 @@ The [acceptance grid](docs/handbook/handbook.html#acceptance-grid) tracks accept
 
 Needs [uv](https://docs.astral.sh/uv/) and Python 3.13.
 
-The supported install is a checkout with `uv sync`: the commands below find the Workloads in its `examples/`. No Workload is packaged in the wheel, so any other install passes `--examples-dir` with the directory (a checkout's `examples/` or a copy); without it, such an install is refused before anything is written. A checkout already holds the verified data. A copy that lacks a data file acquires it with `data fetch` (below): the file comes from its lock's URL, is checked against the lock, and a file that is already there is left or refused, never replaced (to acquire it again, remove it first).
+The supported install is a checkout with `uv sync`: the commands below find the Workloads in its `examples/`. No Workload is packaged in the wheel, so any other install passes `--examples-dir` with the directory (a checkout's `examples/` or a copy); without it, such an install is refused before anything is written. A checkout already holds the verified Bike and Chinook data. A copy that lacks a data file acquires it with `data fetch` (below): the file comes from its lock's URL, is checked against the lock, and a file that is already there is left or refused, never replaced (to acquire it again, remove it first).
 
 ```
 uv sync --locked --all-extras                 # the core (Python plus jsonschema) needs no extra: uv sync --locked
@@ -35,7 +35,7 @@ uv run python -m hypotrail init --study runs/chinook --new-revision    # after a
 uv run python -m hypotrail status --study runs/bike --json                 # the freeze record, the Exposure journal, the check_informed marks, the write sequence, and the decisions with whether each still applies
 ```
 
-`assess` takes two ids that the commands before it print: `OBSERVATION_SET_ID` is the Observation set ID that `run ml`, `import ml`, `run agent` and `import agent` print at the end of their line, after `Observation set`, and under `observation_set_id` with `--json`; `REFERENCES_ID` is the References ID that `init` and `init --new-revision` print at the end of theirs, after `references_id`, and under `references_id` with `--json`.
+`assess` takes two ids that the commands before it print: `OBSERVATION_SET_ID` is the Observation set ID that `run ml`, `import ml`, `run agent` and `import agent` print at the end of their line, after `Observation set`, and under `observation_set_id` with `--json`; `REFERENCES_ID` is the References ID that, for Bike and Chinook, `init` and `init --new-revision` print at the end of theirs, after `references_id`, and under `references_id` with `--json`.
 
 Every command that writes to an existing Study takes `--read-sequence N`, the write sequence its author read (`write_sequence` of `status --json`). A new write made on an older sequence is refused with `STUDY_CHANGED`. `decide` and `review import` require the flag. `init` that creates a Study takes none. `report` compares it when its page records an Exposure or the evaluator reads a protected ranking Study. `status --study runs/bike --since N --json` gives the same object as `status --json` plus `writes_since`, the write-journal entries after write sequence N. A value above the Study's is refused with `WRITE_SEQUENCE_AHEAD`. The contract between a client and the CLI is [ADR 0004](docs/adr/0004-panel-cli-contract.md).
 
@@ -44,6 +44,8 @@ Use `uv run python -m hypotrail review import --study DIR --receipt FILE --read-
 `decide` records one decision in a Study and requires `--read-sequence`: `decide --study runs/bike --question TEXT --option TEXT --author human --artifact ASSESSMENT_ID --request-id decide-a --read-sequence N` (`--author human|proxy`, `--artifact` repeatable, `--source TEXT` optional; `--question-id` and `--option-id` name the pending decision answered, and `--words-file FILE` or `--words TEXT`, with `--channel` and `--by`, record a human's own words whole on the Decision). It is not part of the path above: that path is the one walked for T24.
 
 A Comparison carries an interval on its delta, resampled over the unit its Workload declares: Cases for Chinook, days in circular blocks of 7 for Bike, whole groups of paraphrased Cases for `chinook_prose` ("over N groups"); a Study made before that declaration gets none until `init --new-revision`. An agent Comparison of Imports also lists each setting the two sides declare as `equal`, `different` or `unknown`, without changing its comparability.
+
+An [Auto MPG Study](docs/handbook/handbook.html#tabular-regression-track) starts with a private memberships file outside Git. Keep the Study outside Git as well.
 
 The ranking Track compares two development Assessments of the same Items. A declared evaluator job can also assess and compare the held-out Partition and export its aggregate report. Both paths use the same recall difference, paired entity interval, and counts of usable draws and date omissions.
 

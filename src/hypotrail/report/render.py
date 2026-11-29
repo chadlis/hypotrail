@@ -128,7 +128,7 @@ def _data(model) -> list:
     rows = [[ref["role"], ref["path"], ref["sha256"], ref["size_bytes"]] for ref in spec["dataset_refs"]]
     notices = sorted({a["licence_notice"] for a in model["attempts"] if a["licence_notice"]})
     return [
-        paragraph("The dataset is a copy the Study keeps, referenced by its SHA-256."),
+        paragraph("The Study keeps the frozen Workload declaration." if "partition_counts" in model else "The dataset is a copy the Study keeps, referenced by its SHA-256."),
         table("data-files", ["Role", "Path", "SHA-256", "Bytes"], rows, numeric=(3,)),
         paragraph(
             "The licence notice and the attribution of the dataset stay with the Workload, not in the Study: this report shows no notice text."
@@ -146,7 +146,9 @@ def _protocol(model) -> list:
             [["Protocol", spec["protocol_id"]], ["Protocol digest", spec["protocol_digest"]], ["Revision", spec["revision"]], ["Previous revision", spec.get("previous_revision") or "none"]],
         ),
         sub("Partitions"),
-        table("partitions", ["Partition", "Items", "First date", "Last date"], gather.partitions(model), numeric=(1,)),
+        table("partitions", ["Partition", "Items"], model["partition_counts"], numeric=(1,))
+        if "partition_counts" in model
+        else table("partitions", ["Partition", "Items", "First date", "Last date"], gather.partitions(model), numeric=(1,)),
     ]
 
 
@@ -342,7 +344,7 @@ def _origin(model, links) -> list:
 
     headers = ["Path", "SHA-256", "Bytes", "Role"]
     spec = model["spec"]
-    out = [sub("Study artifacts"), table("study-artifacts", headers, rows_of([*spec["dataset_refs"], *(e["ref"] for e in spec["artifacts"])]), numeric=(2,))]
+    out = [sub("Study artifacts"), table("study-artifacts", headers, rows_of(gather.report_study_refs(spec)), numeric=(2,))]
     for index, a in enumerate(model["attempts"]):
         m = a["manifest"]
         refs = list(m.get("output_refs", []))

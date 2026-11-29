@@ -147,6 +147,7 @@ def assess(
 def _assess_locked(study: Path, write, observation_set_id: str, scorer_id: str, references_id: str, examples_dir, notes: list, run_tool: bool) -> dict:
     spec = layout.read_spec(study)
     scorer = scorers.get(scorer_id)
+    layout.refuse_tabular(spec, study_write.ASSESS)
     if spec["domain"] == scorers.RANKING:
         return ranking_assess.assess_locked(study, write, spec, observation_set_id, scorer, references_id)
 

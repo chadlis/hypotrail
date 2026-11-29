@@ -951,7 +951,7 @@ uv run python -m hypotrail lesson --study runs/chinook --json</pre>
 <p>A ranking Study defaults to <code>dev</code>. Only the declared evaluator can create a separate ranking Study for <code>held_out</code>, outside a Git worktree. It calls <code>hypotrail --evaluator init --partition held_out</code> and verifies the build while holding the Study lock. Hypotrail requires <code>GITHUB_ACTIONS=true</code> and a <code>GITHUB_WORKFLOW_REF</code> matching <code>GITHUB_REPOSITORY</code> and <code>.github/workflows/evaluator.yml@refs/heads/main</code>. The kit and GitHub control admission to the protected job. Ordinary CLI and client entry points refuse the protected Study before reading its records.</p>
 </div>
 <div class="tblwrap"><table class="tbl" id="study-commands"><thead><tr><th>Command</th><th>Required flags</th><th>Optional flags</th></tr></thead><tbody>
-<tr data-command="init" data-required="--study" data-optional="--workload --new-revision --examples-dir --build-dir --partition --read-sequence --json"><td><code>init</code></td><td><code>--study DIR</code></td><td><code>--workload NAME</code> (to create a Study; not with <code>--new-revision</code>), <code>--new-revision</code> (to add a revision), <code>--examples-dir DIR</code>, <code>--build-dir DIR</code> (ranking only), <code>--partition dev|held_out</code> (new ranking Study only, with <code>held_out</code> restricted to the declared evaluator), <code>--read-sequence N</code> (with <code>--new-revision</code> only), <code>--json</code></td></tr>
+<tr data-command="init" data-required="--study" data-optional="--workload --new-revision --examples-dir --build-dir --partition --memberships-file --read-sequence --json"><td><code>init</code></td><td><code>--study DIR</code></td><td><code>--workload NAME</code> (to create a Study; not with <code>--new-revision</code>), <code>--new-revision</code> (to add a revision), <code>--examples-dir DIR</code>, <code>--build-dir DIR</code> (ranking only), <code>--partition dev|held_out</code> (new ranking Study only, with <code>held_out</code> restricted to the declared evaluator), <code>--memberships-file FILE</code> (required when creating a tabular regression Study), <code>--read-sequence N</code> (with <code>--new-revision</code> only), <code>--json</code></td></tr>
 <tr data-command="run ml" data-required="--study --config --partition --request-id" data-optional="--retry-of --examples-dir --read-sequence --json"><td><code>run ml</code></td><td><code>--study DIR</code>, <code>--config NAME</code>, <code>--partition NAME</code>, <code>--request-id ID</code></td><td><code>--retry-of ATTEMPT_ID</code>, <code>--examples-dir DIR</code>, <code>--read-sequence N</code>, <code>--json</code></td></tr>
 <tr data-command="run agent" data-required="--study --mode --config --request-id" data-optional="--partition --repeats --model --cases --episode-cost-limit-usd --price-list --retry-of --examples-dir --read-sequence --json"><td><code>run agent</code></td><td><code>--study DIR</code>, <code>--mode scripted_fixture|llm_live</code>, <code>--config NAME</code>, <code>--request-id ID</code></td><td><code>--partition NAME</code>, <code>--repeats N</code>, <code>--model MODEL</code>, <code>--cases CASE_ID</code>, and <code>--episode-cost-limit-usd USD</code> with <code>--price-list FILE</code> (<code>llm_live</code> only; <a href="#run-agent">chapter 13</a>), <code>--retry-of ATTEMPT_ID</code>, <code>--examples-dir DIR</code>, <code>--read-sequence N</code>, <code>--json</code></td></tr>
 <tr data-command="import ml" data-required="--study --source --mapping --population --request-id" data-optional="--examples-dir --read-sequence --json"><td><code>import ml</code></td><td><code>--study DIR</code>, <code>--source CSV</code>, <code>--mapping MAPPING</code>, <code>--population FILE</code>, <code>--request-id ID</code></td><td><code>--examples-dir DIR</code>, <code>--read-sequence N</code>, <code>--json</code></td></tr>
@@ -4198,7 +4198,7 @@ uv run python -m hypotrail assess --study runs/bike --observations OBSERVATION_S
 </div>
 </section>
 <section id="tabular-regression-track" style="--ac:var(--teal)"><div class="sh"><div class="n">22</div><div><p class="k">Data</p><h2>Tabular regression Track</h2></div></div>
-<p class="lead">The Auto MPG Workload declares a tabular regression Protocol with five folds in the development Partition and a separate final-test Partition named <code>public_check</code>. The Track is a draft. Study entry points follow in T12.</p>
+<p class="lead">The Auto MPG Workload declares a tabular regression Protocol with five folds in the development Partition and a separate final-test Partition named <code>public_check</code>.</p>
 
 <p class="sub2">The Workload declaration</p>
 <div class="prose">
@@ -4209,8 +4209,21 @@ uv run python -m hypotrail assess --study runs/bike --observations OBSERVATION_S
 <p class="sub2">Source verification and Study access</p>
 <div class="prose">
 <p>The public UCI source has a separate digest. The <a href="#data-fetch">opt-in source verification</a> checks the downloaded file outside Git by SHA-256 and byte size and verifies the committed attribution notice. It reads no assignment.</p>
-<p>The declaration's <code>final_test.opened_in_walk</code> flag records the Workload's opt-in. Opening the final-test Partition remains subject to OD-2 and the evaluator boundary. T11 acceptance still requires hosted CI to retrieve and verify the private assignment under #365. See <a href="../adr/0011-the-tabular-regression-track.md">the proposed ADR 0011</a>.</p>
+<p>The declaration's <code>final_test.opened_in_walk</code> flag records the Workload's opt-in. Opening the final-test Partition remains subject to OD-2 and the evaluator boundary. Hosted CI verified the exact private assignment for T11 (#379). See <a href="../adr/0011-the-tabular-regression-track.md">the proposed ADR 0011</a>.</p>
 </div>
+
+<p class="sub2">Create an Auto MPG Study</p>
+<div class="prose">
+<p>Keep the input assignment and the new Study outside Git. Supply the private CSV when you initialize the Study.</p>
+<pre><code>uv run python -m hypotrail init --workload auto_mpg --memberships-file /path/to/private/assignment.csv --study /path/to/private/study</code></pre>
+<p>Initialization validates and freezes the canonical Workload declaration and memberships. It requires neither the dataset nor References. Use <code>status</code> to inspect the new Study, which starts with zero Attempts and zero Exposures. The existing <code>figures</code> and <code>report</code> commands can read it. Study-level <code>profile</code> and <code>lesson</code> are unsupported for this Track.</p>
+</div>
+
+<table class="tbl" id="tabular-declaration-codes">
+<thead><tr><th>Code</th><th>When</th><th>Exit</th><th>Stage</th><th>Details</th></tr></thead>
+<tbody>
+<tr data-code="WORKLOAD_DECLARATION_INVALID" data-exit="2" data-stage="config" data-details=""><td><code>WORKLOAD_DECLARATION_INVALID</code></td><td>The tabular Workload declaration fails validation during Study creation.</td><td>2</td><td><code>config</code></td><td>None</td></tr>
+</tbody></table>
 </section>
 <footer><span>Hypotrail &middot; handbook</span><div class="pj"><span>ADRs in docs/adr</span><span>Vocabulary in GLOSSARY.md</span></div></footer>
 </div>

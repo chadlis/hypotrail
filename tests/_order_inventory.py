@@ -4,8 +4,9 @@
 """
 
 # The function of `LOCKED_PATHS` that the call of a row of `CHECKS_BEFORE_THE_LOCK` or of `UNDER_THE_LOCK` enters, and no other one:
-# `init`, `init --new-revision` and `assess` have one for each Track, and a row of one of them gives the same code on both.
+# `init`, `init --new-revision` and `assess` have one for each Track, and the probes identify the implementation each call reaches.
 ML_INIT = "hypotrail.ml.study:init_study"
+TABULAR_INIT = "hypotrail.ml.tabular.study:init_study"
 AGENT_INIT = "hypotrail.agentic.study:init_study"
 ML_REVISION = "hypotrail.ml.study:new_revision"
 AGENT_REVISION = "hypotrail.agentic.study:new_revision"
@@ -135,6 +136,7 @@ LOCK_HELD_ENTERS_NONE = {
 # `then`: the function the locked function calls after `require_current`, whose calls are the ones that follow it.
 LOCKED_PATHS = {
     ML_INIT: {"writer": "init", "reads_sequence": False, "lock_held": "init", "after": None},
+    TABULAR_INIT: {"writer": "init", "reads_sequence": False, "lock_held": "init tabular", "after": None},
     AGENT_INIT: {"writer": "init", "reads_sequence": False, "lock_held": "init agent", "after": None},
     ML_REVISION: {
         "writer": "init --new-revision", "reads_sequence": True, "lock_held": "init --new-revision", "after": "init --new-revision examples",
