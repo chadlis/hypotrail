@@ -2264,5 +2264,5 @@ def test_automatic_text_counts_the_diagnostics_and_recorded_actions():
     )
     steps = [{"kind": "run"}, {"kind": "await_user_words"}, {"kind": "unrelated"}, {"kind": "run"}]
     assert copy["run_counts"].format_map(automatic_run_count_fields(steps)) == (
-        "This run: 1 decisions recorded, 2 computations."
+        "This " "run: 1 decisions recorded, 2 computations."
     )

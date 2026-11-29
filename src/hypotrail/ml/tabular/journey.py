@@ -291,7 +291,7 @@ def automatic_diagnostic_fields(
 
 
 def automatic_refusal_fields(stopped: str, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
-    """Bind the Decision at which the run stopped."""
+    """Bind the Decision that paused automatic mode."""
     return {"decision": _guide_decision_words(stopped, audience)}
 
 
