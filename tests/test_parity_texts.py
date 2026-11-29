@@ -1293,6 +1293,26 @@ def test_lesson_report_keeps_its_own_brief_and_variant_labels():
     assert engine["variant_names"]["fit.variant:2"] == "Second variant"
 
 
+def test_trial_bibliography_preserves_legacy_locators_without_catalog_digits():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "framework/mlkit/study/trials.py",
+        ("ONE_SE_SOURCE = 'Source (2009), 2nd ed., §7.10'\n"
+         "OPTIMISM_SOURCE = 'Source (2009), Annals of Applied Statistics 3(2): 822-829'\n"
+         "SELECTION_NOTE = 'This limitation (Bengio & Grandvalet 2004) remains.'\n").encode(),
+    )
+    templates = program["read_trial_bibliography"](source)
+    assert templates["one_se"].format(year=2009, edition=2, chapter=7, section=10) == "Source (2009), 2nd ed., §7.10"
+    assert templates["optimism"].format(year=2009, volume=3, issue=2, first_page=822, last_page=829) == (
+        "Source (2009), Annals of Applied Statistics 3(2): 822-829"
+    )
+    assert templates["selection_note"].format(year=2004) == "This limitation (Bengio & Grandvalet 2004) remains."
+    assert not any(character.isascii() and character.isdigit() for template in templates.values() for character in template)
+    changed = program["Source"](source.path, source.content.replace(b"limitation", b"8 limits"))
+    with pytest.raises(ValueError, match="Unmapped trial bibliography"):
+        program["read_trial_bibliography"](changed)
+
+
 def test_draft_copy_keeps_the_exploration_and_family_explanations():
     from hypotrail.ml.tabular.journey import draft_exploration_fields, draft_interaction_fields
 

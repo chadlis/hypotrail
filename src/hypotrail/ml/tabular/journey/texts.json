@@ -996,6 +996,11 @@
           "ebm": "an Explainable Boosting Machine",
           "hgb": "histogram gradient boosting"
         },
+        "bibliography": {
+          "one_se": "Hastie, Tibshirani & Friedman ({year}), The Elements of Statistical Learning, {edition}nd ed., §{chapter}.{section} (the one-standard-error rule)",
+          "optimism": "Tibshirani & Tibshirani ({year}), A bias correction for the minimum error rate in cross-validation, Annals of Applied Statistics {volume}({issue}): {first_page}-{last_page}",
+          "selection_note": "Development evidence: every configuration is compared on the same out-of-fold predictions of the development rows. The fold standard errors ignore the overlap of the folds' training rows (Bengio & Grandvalet {year}), so they understate the noise: the advice errs towards stopping late, not early. The final test, opened once, is not affected by this choice."
+        },
         "regularisation": {
           "weak": "weaker regularisation",
           "strong": "stronger regularisation"

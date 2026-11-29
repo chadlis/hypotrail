@@ -2077,6 +2077,31 @@ def read_criterion_copy(source: Source) -> dict[str, str]:
     }
 
 
+def read_trial_bibliography(source: Source) -> dict[str, str]:
+    """Retain source prose and bind the distinct bibliographic locators by name."""
+    constants = _assignments(source)
+    entries = {
+        "one_se": ("ONE_SE_SOURCE", r"\((?P<year>[0-9]{4})\).*? (?P<edition>[0-9]+)nd ed\., §(?P<chapter>[0-9]+)\.(?P<section>[0-9]+)"),
+        "optimism": ("OPTIMISM_SOURCE", r"\((?P<year>[0-9]{4})\).*? Annals of Applied Statistics "
+                     r"(?P<volume>[0-9]+)\((?P<issue>[0-9]+)\): (?P<first_page>[0-9]+)-(?P<last_page>[0-9]+)"),
+        "selection_note": ("SELECTION_NOTE", r"\(Bengio & Grandvalet (?P<year>[0-9]{4})\)"),
+    }
+    output = {}
+    for name, (constant, locator) in entries.items():
+        literal = ast.literal_eval(constants[constant])
+        match = re.search(locator, literal)
+        if match is None:
+            raise ValueError(f"Unmapped trial bibliography for {name}.")
+        template = literal
+        for key in reversed(match.groupdict()):
+            first, last = match.span(key)
+            template = template[:first] + "{" + key + "}" + template[last:]
+        if re.search(r"[0-9]", template) or template.format_map(match.groupdict()) != literal:
+            raise ValueError(f"Unmapped trial bibliography for {name}.")
+        output[name] = template
+    return output
+
+
 def read_trial_copy(source: Source) -> dict:
     """Select the regression variant labels and comparison advice."""
     text = source.content.decode("utf-8")
@@ -2101,6 +2126,7 @@ def read_trial_copy(source: Source) -> dict:
     constants = _assignments(source)
     return {
         "family": ast.literal_eval(_english_branch(constants["FAMILY_WORDS"])),
+        "bibliography": read_trial_bibliography(source),
         "regularisation": ast.literal_eval(_english_branch(regularisation)),
         "drop_group": named_template(_english(templates["drop_group"].body, text), bindings),
         "tuned": ast.literal_eval(templates["tuned"].body),
