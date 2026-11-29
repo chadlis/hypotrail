@@ -2158,6 +2158,42 @@ _AUTOMATIC_PAIRS = {
 }
 
 
+def _automatic_availability_copy(source: Source, english: list[dict], bindings: bytes) -> dict[str, str]:
+    text = source.content.decode("utf-8")
+    function, = [node for node in ast.parse(text, source.path).body
+                 if isinstance(node, ast.FunctionDef) and node.name == "_availability_words"]
+    excluded, = [node for node in function.body
+                 if isinstance(node, ast.If) and _is_expression(node.test, "excluded")]
+    named = _assigned_expression(excluded.body, "named")
+    if not isinstance(named, ast.ListComp):
+        raise ValueError("Unmapped automatic availability exclusions.")
+    tail, = [node.value for node in function.body if isinstance(node, ast.Return)]
+    if not isinstance(tail, ast.BoolOp) or not isinstance(tail.op, ast.Or):
+        raise ValueError("Unmapped automatic availability fallback.")
+    joined = tail.values[0]
+    if not (isinstance(joined, ast.Call) and isinstance(joined.func, ast.Attribute)
+            and joined.func.attr == "join" and len(joined.args) == 1
+            and _is_expression(joined.args[0], "parts")):
+        raise ValueError("Unmapped automatic availability join.")
+    separator = joined.func.value
+    if not isinstance(separator, ast.IfExp) or not _is_expression(separator.test, "lang == FR"):
+        raise ValueError("Unmapped automatic availability language branch.")
+    passages = {entry["line"]: entry["english"] for entry in english if entry["line"] in (111, 115)}
+    fields = _mapped_binding_fields(bindings, "automatic_availability_fields", {
+        "audience.join(kept, lang)": "_join_guide_words(kept)",
+        "audience.join(named, lang)": "_join_guide_words(named)",
+    })
+    reason = _mapped_binding_fields(bindings, "automatic_availability_reason_fields", {
+        "AVAILABILITY_REASONS.get(s, (s, s))[lang == FR]": "reasons.get(s, s)",
+    })
+    return {
+        "kept": named_template(passages[111], fields),
+        "excluded": named_template(passages[115], fields),
+        "reason": named_template(_english(named.elt, text), reason),
+        "separator": ast.literal_eval(separator.orelse),
+    }
+
+
 def read_automation_copy(source: Source, decision_source: Source) -> dict:
     """Check the selected legacy passages against the Track's actual bindings."""
     bindings = _JOURNEY_MODULE.read_bytes()
@@ -2204,6 +2240,7 @@ def read_automation_copy(source: Source, decision_source: Source) -> dict:
     for declaration, group in _AUTOMATIC_PAIRS.items():
         result[group] = read_english_pairs(source, declaration)
     result["fold_kinds"] = {"kfold_quantile": read_english_pairs(source, "FOLD_WORDS")["kfold_quantile"]}
+    result["availability"] = _automatic_availability_copy(source, english, bindings)
     restatement, = [entry["english"] for entry in read_english_python(decision_source) if entry["line"] == 196]
     result["decision"] = {
         "restatement": named_template(restatement, _mapped_binding_fields(bindings, "automatic_decision_fields", {

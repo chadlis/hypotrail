@@ -2609,3 +2609,23 @@ def test_page_keeps_the_review_recovery_and_end_labels():
                          " say in the chat, in your own words, that you know its outcome is unknown.",
         "after": "And after",
     }
+
+
+def test_automatic_review_preserves_recorded_availability_wording():
+    from hypotrail.ml.tabular.journey import (
+        automatic_availability_fields,
+        automatic_availability_reason_fields,
+    )
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]["automation"]
+    wording = copy["availability"]
+    reasons = copy["availability_reasons"]
+    excluded = [
+        wording["reason"].format_map(automatic_availability_reason_fields("Late", "not_available", reasons)),
+        wording["reason"].format_map(automatic_availability_reason_fields("Other", "new_status", reasons)),
+    ]
+    fields = automatic_availability_fields(["Alpha", "Beta"], excluded)
+    assert wording["separator"].join(wording[key].format_map(fields) for key in ("kept", "excluded")) == (
+        "keep Alpha and Beta; exclude Late (known only after the prediction moment) and Other (new_status)"
+    )
