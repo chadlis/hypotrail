@@ -93,7 +93,8 @@ def _fsync_dir(path: Path) -> None:
         os.close(fd)
 
 
-def _ref(relative, data: bytes, media_type, role) -> dict:
+def ref_of_bytes(relative, data: bytes, *, media_type: str, role: str) -> dict:
+    """Describe bytes at their planned Study path before publishing them."""
     return {
         "path": PurePosixPath(str(relative)).as_posix(),
         "sha256": canonical.sha256_hex(data),
@@ -152,7 +153,7 @@ def publish_bytes(study, relative, data: bytes, *, media_type: str, role: str) -
         target.parent.mkdir(parents=True, exist_ok=True)
         resolve(study, relative)  # the directories just created are checked again
         _write_atomically(target, data)
-    return _ref(relative, data, media_type, role)
+    return ref_of_bytes(relative, data, media_type=media_type, role=role)
 
 
 def replace_bytes(study, relative, data: bytes) -> None:
@@ -193,4 +194,4 @@ def read_verified(study, ref: dict) -> bytes:
 
 def ref_of_existing(study, relative, *, media_type: str, role: str) -> dict:
     """The ArtifactRef of a file already inside the Study, from its bytes."""
-    return _ref(relative, resolve(study, relative).read_bytes(), media_type, role)
+    return ref_of_bytes(relative, resolve(study, relative).read_bytes(), media_type=media_type, role=role)
