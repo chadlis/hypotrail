@@ -98,7 +98,7 @@ def test_exploration_citations_do_not_open_a_record_in_a_protected_scope(develop
 
 @pytest.mark.parametrize("fault", (
     "no_end", "request", "digest", "symlink", "outside_symlink", "target", "legacy_target", "membership", "malformed_id",
-    "values_first",
+    "values_first", "missing_development_digest", "changed_body",
 ))
 def test_invalid_exploration_citations_do_not_start_a_decision(development_study, monkeypatch, fault):
     study, _ = development_study
@@ -108,6 +108,7 @@ def test_invalid_exploration_citations_do_not_start_a_decision(development_study
     end_path = study / write_journal.JOURNAL_DIR / f"{sequence:06d}.json"
     path = study / receipt["artifact"]["path"]
     legacy_header = None
+    unverified_bytes = None
 
     if fault == "no_end":
         end_path.unlink()
@@ -117,7 +118,13 @@ def test_invalid_exploration_citations_do_not_start_a_decision(development_study
         end["request_id"] = "wrong-request"
         end_path.write_bytes(canonical.dumps(end))
     elif fault == "digest":
-        path.write_bytes(b"deliberately invalid synthetic JSON")
+        unverified_bytes = b"deliberately invalid synthetic JSON"
+        path.write_bytes(unverified_bytes)
+    elif fault == "changed_body":
+        record = canonical.loads(path.read_bytes())
+        record["values"]["synthetic_change"] = True
+        unverified_bytes = canonical.dumps(record)
+        path.write_bytes(unverified_bytes)
     elif fault in ("symlink", "outside_symlink"):
         copy = (path.parent if fault == "symlink" else study.parent) / "synthetic-copy.json"
         path.rename(copy)
@@ -129,12 +136,16 @@ def test_invalid_exploration_citations_do_not_start_a_decision(development_study
         prefix, separator, _ = path.read_bytes().partition(b',"values":')
         assert separator
         legacy_header = prefix + separator
-    elif fault == "membership":
+    elif fault in ("membership", "missing_development_digest"):
         record = canonical.loads(path.read_bytes())
-        record["membership_sha256"] = "0" * 64
+        if fault == "membership":
+            record["membership_sha256"] = "0" * 64
+        else:
+            record["development_sha256"] = None
         data = canonical.dumps(record)
         changed = f"exploration-{canonical.sha256_hex(data)}"
-        (path.parent / f"{changed}.json").write_bytes(data)
+        path = path.parent / f"{changed}.json"
+        path.write_bytes(data)
         end = canonical.loads(end_path.read_bytes())
         for item in end["written"]:
             item["id"] = changed
@@ -153,12 +164,13 @@ def test_invalid_exploration_citations_do_not_start_a_decision(development_study
     def read_bytes(candidate):
         if candidate == path and fault in (
             "no_end", "request", "symlink", "outside_symlink", "target", "legacy_target", "malformed_id", "values_first",
+            "missing_development_digest",
         ):
-            pytest.fail("Unattested, target-reading or redirected evidence must not be opened.")
+            pytest.fail("Ineligible exploration evidence must not reach a full body read.")
         return original_read(candidate)
 
     def loads(raw):
-        if raw == b"deliberately invalid synthetic JSON":
+        if unverified_bytes is not None and raw == unverified_bytes:
             pytest.fail("Unverified exploration bytes must not be parsed.")
         return original_load(raw)
 
@@ -245,6 +257,14 @@ def test_preparation_does_not_fall_back_if_newer_evidence_cannot_be_verified(dev
         location.unlink()
     elif fault == "corrupt_structural":
         location.write_bytes(b"unverified newer structural evidence")
+    original_read = Path.read_bytes
+
+    def read_bytes(path):
+        if path == location and fault == "different_source":
+            pytest.fail("A current record with another development pin must not open its body.")
+        return original_read(path)
+
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
     with pytest.raises(IntegrityError, match="current preparation evidence"):
         preparation_evidence(
             study, layout.read_spec(study), write_journal.entries(study),
