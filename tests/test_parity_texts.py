@@ -424,7 +424,7 @@ def test_panel_step_card_copy_selects_the_english_literals_and_named_parameters(
         b"  anotherLanguage: {fr: 'French'}, brief: {pending: 'Excluded PDF intake'}"
         b"};\n",
     )
-    assert program["read_panel_step_card_copy"](source) == {
+    assert program["read_panel_copy"](source) == {
         "nowHeading": {"template": "  Now {i}/{n}  ", "parameters": ["i", "n"]},
         "blocks": {"picture": "  Picture  ", "answer": "Look"},
         "cited": {"template": "record {n}", "parameters": ["n"]},
@@ -438,7 +438,7 @@ def test_panel_step_card_copy_refuses_an_unbound_template_expression():
         b"HT.copy.stepcard = {nowHeading: n => `Now ${unknown(n)}`};\n",
     )
     with pytest.raises(ValueError, match="Unmapped panel template"):
-        program["read_panel_step_card_copy"](source)
+        program["read_panel_copy"](source)
 
 
 def test_companion_copy_retains_names_and_the_exact_panel_line_prefix():
@@ -486,4 +486,69 @@ def test_computation_copy_preserves_words_and_leaves_notebook_progress_out():
         "stopped": "stopped after",
         "fold": "fold",
         "grid": "grid value",
+    }
+
+
+def test_guidance_copy_keeps_the_first_member_of_each_bilingual_option():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "framework/mlkit/study/guidance.py",
+        b"OPTION_LABELS = {'adopt': (' I adopt this decision ', load_french()),"
+        b" 'change': ('Change something', 'Modifier')}\n",
+    )
+    assert program["read_guidance_copy"](source) == {
+        "adopt": " I adopt this decision ", "change": "Change something",
+    }
+
+
+def test_audience_copy_keeps_the_regression_words_without_policy_copy():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "framework/mlkit/study/audience.py",
+        b"DECISION_WORDS = {'policy': 'a rule', 'model_choice': ' a model '}\n"
+        b"STEP_WORDS = {'models': 'the model fits'}\n"
+        b"ACTIVITY_WORDS = {'diag.binary': 'binary', 'diag.regression': 'diagnostics'}\n"
+        b"MODEL_WORDS = {'fit.linear': 'the linear model', 'fit.logistic': 'binary'}\n"
+        b"VERDICT_WORDS = {'adopt_policy': 'binary', 'inconclusive': 'inconclusive'}\n"
+        b"CV_METHOD_WORDS = {'kfold_stratified': 'binary', 'kfold_quantile': 'target quantiles'}\n",
+    )
+    assert program["read_audience_copy"](source) == {
+        "decision_words": {"model_choice": " a model "},
+        "step_words": {"models": "the model fits"},
+        "activity_words": {"diag.regression": "diagnostics"},
+        "model_words": {"fit.linear": "the linear model"},
+        "verdict_words": {"inconclusive": "inconclusive"},
+        "cv_method_words": {"kfold_quantile": "target quantiles"},
+    }
+
+
+def test_panel_page_and_learning_copy_omit_out_of_scope_ui():
+    program = runpy.run_path(str(SCRIPT))
+    page = program["Source"](
+        "clients/vscode-companion/media/copy/page.js",
+        b"HT.copy.page = {"
+        b" languageNames: {en: 'English', fr: 'French'},"
+        b" contents: {data_card: 'The data card', answer_rules: 'Removed'},"
+        b" tasks: {regression: 'Regression', binary: 'Scoring'},"
+        b" since: 'Since your last visit', now: name => `Now ${name}`"
+        b"};\n",
+    )
+    learn = program["Source"](
+        "clients/vscode-companion/media/copy/learn.js",
+        b"HT.copy.learn = {"
+        b" layerTitle: 'Concepts', cardStep: name => `Step: ${name}`,"
+        b" sessionLogOff: 'Out', exportPlanInChat: 'Out', exportButton: 'Export'"
+        b"};\n",
+    )
+    assert program["read_panel_copy"](page) == {
+        "languageNames": {"en": "English"},
+        "contents": {"data_card": "The data card"},
+        "tasks": {"regression": "Regression"},
+        "since": "Since your last visit",
+        "now": {"template": "Now {name}", "parameters": ["name"]},
+    }
+    assert program["read_panel_copy"](learn) == {
+        "layerTitle": "Concepts",
+        "cardStep": {"template": "Step: {name}", "parameters": ["name"]},
+        "exportButton": "Export",
     }

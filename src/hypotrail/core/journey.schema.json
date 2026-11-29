@@ -138,12 +138,12 @@
               },
               "python": {
                 "type": "object",
-                "required": ["duplicate_rows", "companion", "progress"],
+                "required": ["duplicate_rows", "companion", "progress", "guidance", "audience"],
                 "additionalProperties": {"type": "object"}
               },
               "panel": {
                 "type": "object",
-                "required": ["stepcard"],
+                "required": ["stepcard", "page", "learn"],
                 "additionalProperties": {"type": "object"}
               }
             }

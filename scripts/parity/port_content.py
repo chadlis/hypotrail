@@ -208,19 +208,47 @@ _STEP_CARD_COPY = {
     "notComputed", "failed", "unavailable", "reading", "frames", "pause", "budget",
     "budgetTitle", "decided", "who", "noDecision", "inProgress", "waitsYou", "marks",
 }
+_PAGE_COPY = {
+    "title", "anchors", "contents", "todoKinds", "drawers", "reading", "theme", "more",
+    "language", "languageNames", "refreshLine", "ageNow", "ageSeconds", "ageMinutes",
+    "switchStudy", "howItWorks", "tasks", "seal", "defensible", "reviewer", "activities",
+    "todo", "run", "sources", "integrity", "checks", "details", "since", "fromPanel",
+    "now", "nowReview", "claim", "waitsFor", "toAnswer", "path", "tools",
+}
+_LEARN_COPY = {
+    "title", "layerTitle", "layerIntro", "layerIntroTerm", "layerIntroEnd", "layerReading",
+    "layerError", "retry", "cardLabel", "cardStep", "cardMissing", "showConcept",
+    "hideConcept", "hideCards", "showCards", "cardsHidden", "noCards", "exampleNeeded",
+    "predictTag", "predictionsTitle", "yourAnswer", "revealTitle", "revealLater", "keptLocal",
+    "resetAnswers", "noPredictions", "ask", "askTitle", "askAbout", "askQuestion",
+    "askHint", "askCopy", "askInsert", "handoffTitle", "handoffIntro", "exportButton",
+    "exportFolder", "exportFiles", "exportFile", "exportOut", "exportIncomplete",
+    "exportStaleReport", "openFolder", "afterStudyTitle", "reviewerLine",
+}
+_PANEL_COPY = {"stepcard": _STEP_CARD_COPY, "page": _PAGE_COPY, "learn": _LEARN_COPY}
+_PAGE_EXCLUSIONS = {
+    "languageNames": {"fr"},
+    "contents": {"answer_rules"},
+    "tasks": {"binary"},
+    "activities": {"fit.logistic", "policy.evaluation"},
+}
 
 
-def read_panel_step_card_copy(source: Source) -> dict:
-    """Port the approved card chrome and the templates driven by plain parameters."""
+def read_panel_copy(source: Source) -> dict:
+    """Port the selected panel copy and templates driven by plain parameters."""
+    name = PurePosixPath(source.path).stem
     catalog = read_english_javascript(source)
-    namespace, = [entry["value"] for entry in catalog["exports"] if entry["name"] == "stepcard"]
+    namespace, = [entry["value"] for entry in catalog["exports"] if entry["name"] == name]
 
-    def convert(node: dict):
+    def convert(node: dict, excluded=frozenset()):
         kind = node["kind"]
         if kind == "string":
             return node["value"]
         if kind == "object":
-            return {entry["key"]: convert(entry["value"]) for entry in node["entries"]}
+            return {
+                entry["key"]: convert(entry["value"])
+                for entry in node["entries"] if entry["key"] not in excluded
+            }
         if kind == "function" and node["body"]["kind"] == "template":
             parameters = node["parameters"]
             parts = []
@@ -235,8 +263,8 @@ def read_panel_step_card_copy(source: Source) -> dict:
         raise ValueError("Unmapped panel template syntax.")
 
     return {
-        entry["key"]: convert(entry["value"])
-        for entry in namespace["entries"] if entry.get("key") in _STEP_CARD_COPY
+        entry["key"]: convert(entry["value"], _PAGE_EXCLUSIONS.get(entry["key"], ()) if name == "page" else ())
+        for entry in namespace["entries"] if entry.get("key") in _PANEL_COPY[name]
     }
 
 
@@ -509,6 +537,32 @@ def read_progress_copy(source: Source) -> dict[str, str]:
     return {**dict(zip(("started", "running", "done", "stopped"), states, strict=True)), **steps}
 
 
+def read_guidance_copy(source: Source) -> dict[str, str]:
+    """Select the original English labels for the fixed picker options."""
+    labels = _assignments(source)["OPTION_LABELS"]
+    return {ast.literal_eval(key): ast.literal_eval(pair.elts[0]) for key, pair in _dictionary_items(labels)}
+
+
+_AUDIENCE_LABELS = {
+    "decision_words": ("policy",),
+    "step_words": (),
+    "activity_words": ("eda.target_rate", "eda.rate_by", "fit.logistic", "policy.evaluate",
+                       "policy.evaluation", "diag.binary", "predictor.capture"),
+    "model_words": ("fit.logistic",),
+    "verdict_words": ("adopt_policy",),
+    "cv_method_words": ("kfold_stratified", "temporal_folds"),
+}
+
+
+def read_audience_copy(source: Source) -> dict[str, dict[str, str]]:
+    """Select the legacy audience labels that describe the tabular regression journey."""
+    constants = _assignments(source)
+    return {
+        name: {key: text for key, text in ast.literal_eval(constants[name.upper()]).items() if key not in excluded}
+        for name, excluded in _AUDIENCE_LABELS.items()
+    }
+
+
 def static_catalogs(sources: list[Source]) -> dict[str, dict]:
     sources = {source.path: source for source in sources}
     catalogs = {kind: static_catalog(sources[f"{_CONTENT}/{kind}.yaml"]) for kind in _STATIC_FILES}
@@ -527,8 +581,10 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "duplicate_rows": read_duplicate_texts(sources[f"{_ENGINE}/junior.py"]),
                 "companion": read_companion_copy(sources[f"{_ENGINE}/companion_env.py"]),
                 "progress": read_progress_copy(sources[f"{_ENGINE}/progress.py"]),
+                "guidance": read_guidance_copy(sources[f"{_ENGINE}/guidance.py"]),
+                "audience": read_audience_copy(sources[f"{_ENGINE}/audience.py"]),
             },
-            "panel": {"stepcard": read_panel_step_card_copy(sources[f"{_COPY}/stepcard.js"])},
+            "panel": {name: read_panel_copy(sources[f"{_COPY}/{name}.js"]) for name in _PANEL_COPY},
         },
     }
     return catalogs

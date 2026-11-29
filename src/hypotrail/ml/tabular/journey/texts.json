@@ -840,6 +840,61 @@
         "grid": "grid value",
         "penalty": "penalty",
         "replicate": "bootstrap replicate"
+      },
+      "guidance": {
+        "adopt": "I adopt this decision",
+        "change": "Change something",
+        "explain": "Explain first",
+        "continue": "Let's continue"
+      },
+      "audience": {
+        "decision_words": {
+          "prediction_time": "the prediction moment",
+          "feature_availability": "the feature availability",
+          "split": "the split",
+          "model_choice": "the model choice",
+          "conclusion": "the conclusion",
+          "success_criterion": "the success criterion",
+          "preprocessing": "the preparation of the variables",
+          "model_variant": "the variant to compare",
+          "final_test": "the opening of the final test",
+          "error_metric": "the error measure"
+        },
+        "step_words": {
+          "train_eda": "the exploration of the data",
+          "models": "the model fits",
+          "discover_data": "the discovery of the data"
+        },
+        "activity_words": {
+          "split": "the split",
+          "eda.target_summary": "the target summary",
+          "eda.special_values": "the special-value check",
+          "eda.mean_by": "a target mean by group",
+          "eda.distribution": "the distribution of a column",
+          "eda.quality": "the data quality check",
+          "eda.single_feature_signal": "the single-feature signal check",
+          "fit.baseline": "the baseline model",
+          "fit.linear": "the linear model",
+          "evaluate.regression": "the model comparison",
+          "fit.variant": "the variant model",
+          "final_test.evaluation": "the final test evaluation",
+          "diag.regression": "the development diagnostics"
+        },
+        "model_words": {
+          "fit.linear": "the linear model",
+          "fit.baseline": "the mean baseline",
+          "fit.variant": "the variant",
+          "fit.variant:2": "the second variant",
+          "fit.variant:3": "the third variant"
+        },
+        "verdict_words": {
+          "adopt_model": "adopt the chosen model",
+          "keep_baseline": "keep the baseline",
+          "inconclusive": "inconclusive"
+        },
+        "cv_method_words": {
+          "kfold_quantile": "stratified on target quantiles"
+        }
       }
     },
     "panel": {
@@ -919,6 +974,311 @@
           "current": "current:",
           "later": "upcoming:"
         }
+      },
+      "page": {
+        "title": "Hypotrail study",
+        "anchors": {
+          "now": "Now",
+          "todo": "To handle",
+          "path": "the path",
+          "tools": "Tools"
+        },
+        "contents": {
+          "data_card": "the data card",
+          "question": "the question waiting for you",
+          "review": "the decision to review",
+          "reopened": "the decision to confirm again",
+          "choice": "the options to choose from",
+          "hold": "your condition on hold",
+          "running": "the step being computed",
+          "blocked": "what the step waits for",
+          "done": "what the study can claim"
+        },
+        "todoKinds": {
+          "execution": "the interrupted run",
+          "deliverables": "the deliverables out of date",
+          "checks": "the checks of the deliverables",
+          "sources": "the changed sources",
+          "integrity": "a result that failed its integrity check"
+        },
+        "drawers": {
+          "data": "The data",
+          "whatif": "What if? (without deciding)",
+          "notions": "My notions",
+          "deliverables": "Deliverables"
+        },
+        "reading": "Reading the study...",
+        "theme": {
+          "label": {
+            "template": "Panel theme: {t} (change)",
+            "parameters": [
+              "t"
+            ]
+          },
+          "states": {
+            "auto": "follows VS Code",
+            "dark": "dark",
+            "light": "light"
+          },
+          "hover": "Theme of this panel only",
+          "highContrast": "High Contrast theme in use: the editor's colours are kept",
+          "group": "Panel theme",
+          "options": {
+            "auto": "Auto",
+            "dark": "Dark",
+            "light": "Light"
+          }
+        },
+        "more": "More options",
+        "language": "Language",
+        "languageNames": {
+          "en": "English"
+        },
+        "refreshLine": {
+          "template": "Refresh · read {age}, revision {revision}",
+          "parameters": [
+            "age",
+            "revision"
+          ]
+        },
+        "ageNow": "just now",
+        "ageSeconds": {
+          "template": "{s} s ago",
+          "parameters": [
+            "s"
+          ]
+        },
+        "ageMinutes": {
+          "template": "{m} min ago",
+          "parameters": [
+            "m"
+          ]
+        },
+        "switchStudy": {
+          "template": "Change study: {name} ▾",
+          "parameters": [
+            "name"
+          ]
+        },
+        "howItWorks": "How this panel works",
+        "tasks": {
+          "regression": "Regression"
+        },
+        "seal": {
+          "sealed": "Final test sealed",
+          "sealedHover": {
+            "template": "{rows} rows set aside at creation; no chart or computation reads them.",
+            "parameters": [
+              "rows"
+            ]
+          },
+          "opened": "Final test opened · once",
+          "openedHover": {
+            "template": "Opened once, {when}; every figure computed after it is marked \"after the final test\".",
+            "parameters": [
+              "when"
+            ]
+          },
+          "changed": "Final test opened · changed after",
+          "changedHover": {
+            "template": "Opened once; changed after the opening: {what}.",
+            "parameters": [
+              "what"
+            ]
+          },
+          "absent": "No final test",
+          "absentHover": "This study was created before a final test was set aside: every figure comes from rows the study has used.",
+          "demo": " · demonstration"
+        },
+        "defensible": {
+          "meaning": "Defensible means the study can stand behind its conclusion before a reviewer: every decision taken in your words, the model chosen by you, the final test opened once, the conclusion written, and no stale number.",
+          "notAlarm": "Not an alarm: the list of what the study must gather by the end. It turns coral only when something is wrong (a decision to confirm again, a stale number, an automatic decision to review).",
+          "doneWord": "done: ",
+          "todoWord": "to do: ",
+          "pending": {
+            "template": "Defensible at the end · {n} points",
+            "parameters": [
+              "n"
+            ]
+          },
+          "warn": {
+            "template": "Not yet defensible · {n} points",
+            "parameters": [
+              "n"
+            ]
+          },
+          "limits": {
+            "template": "Defensible · {n} limits",
+            "parameters": [
+              "n"
+            ]
+          },
+          "fallback": {
+            "template": "What you cannot claim yet · {n}",
+            "parameters": [
+              "n"
+            ]
+          },
+          "headings": {
+            "pending": "What the study will need",
+            "warn": "What keeps the study from being defended",
+            "limits": "Defensible, with these limits",
+            "fallback": "What you cannot claim yet"
+          },
+          "severity": {
+            "blocking": "blocking",
+            "caveat": "caveat",
+            "not_final": "not final",
+            "context": "context"
+          }
+        },
+        "reviewer": "Reviewer, read-only",
+        "activities": {
+          "split": "The split",
+          "fit.baseline": "The fit of the baseline",
+          "fit.linear": "The fit of the linear model",
+          "fit.variant": "The fit of the variants",
+          "evaluate.regression": "The evaluation of the models",
+          "final_test.evaluation": "The final test",
+          "diag.final_test": "The diagnostics on the final test",
+          "eda": "The chart",
+          "diag": "The diagnostics",
+          "other": "The computation"
+        },
+        "todo": {
+          "template": "To handle ({n})",
+          "parameters": [
+            "n"
+          ]
+        },
+        "run": {
+          "interrupted": {
+            "template": "Interrupted run · {step}",
+            "parameters": [
+              "step"
+            ]
+          },
+          "body": {
+            "template": "{activity} stopped before it finished; its outcome is unknown. Say so in the chat, in your own words: this panel records nothing.",
+            "parameters": [
+              "activity"
+            ]
+          },
+          "late": {
+            "template": "Late result · {step}",
+            "parameters": [
+              "step"
+            ]
+          },
+          "lateBody": {
+            "template": "{activity}: a result was computed for a state that no longer holds; it is stored, not used.",
+            "parameters": [
+              "activity"
+            ]
+          },
+          "question": {
+            "template": "{activity} was interrupted; what should we do?",
+            "parameters": [
+              "activity"
+            ]
+          }
+        },
+        "sources": "The data or the case changed",
+        "integrity": "A result failed its integrity check",
+        "checks": "Checks of the deliverables",
+        "details": "Details",
+        "since": "Since your last visit",
+        "fromPanel": "requested from this panel",
+        "now": {
+          "template": "Now · {title}",
+          "parameters": [
+            "title"
+          ]
+        },
+        "nowReview": "Now · Review the automatic decisions",
+        "claim": "What the study can claim",
+        "waitsFor": "The chat waits for",
+        "toAnswer": "To answer, look at",
+        "path": "The path",
+        "tools": "Tools"
+      },
+      "learn": {
+        "title": "Learn & hand off",
+        "layerTitle": "Concepts of this study",
+        "layerIntro": "The term first, then what it means in this study. A card or a prediction is not a ",
+        "layerIntroTerm": "decision",
+        "layerIntroEnd": ".",
+        "layerReading": "Reading the concepts...",
+        "layerError": "The concepts could not be read.",
+        "retry": "Retry",
+        "cardLabel": "Concept card, not a decision",
+        "cardStep": {
+          "template": "Step: {title}",
+          "parameters": [
+            "title"
+          ]
+        },
+        "cardMissing": "This text appears once the results it cites are current.",
+        "showConcept": {
+          "template": "Show the concept: {term}",
+          "parameters": [
+            "term"
+          ]
+        },
+        "hideConcept": "Collapse",
+        "hideCards": "Hide concept cards",
+        "showCards": "Show concept cards",
+        "cardsHidden": "Concept cards are hidden. They stay hidden on this computer until you show them again.",
+        "noCards": "No step waits for you now, so no concept card is shown.",
+        "exampleNeeded": "The example of this study appears once the results it cites are current.",
+        "predictTag": "Optional · before you look",
+        "predictionsTitle": "Predict before you look",
+        "yourAnswer": {
+          "template": "Your answer: {label}",
+          "parameters": [
+            "label"
+          ]
+        },
+        "revealTitle": "What the study shows",
+        "revealLater": "The answer appears once the engine has computed it.",
+        "keptLocal": "Kept on this computer only. Never written to the study.",
+        "resetAnswers": "Reset my answers for this study",
+        "noPredictions": "No question is open for the steps reached so far.",
+        "ask": "Ask the agent about this",
+        "askTitle": "Ask the agent",
+        "askAbout": "About",
+        "askQuestion": "Your question (optional)",
+        "askHint": "The text names what you are asking about and your question. It is copied for you to paste; nothing is sent.",
+        "askCopy": "Copy for the chat",
+        "askInsert": "Insert into the chat",
+        "handoffTitle": "Hand the study over",
+        "handoffIntro": "A handoff pack is a folder for a reviewer: a summary, the cited results, and the report when it is current. It changes nothing in the study.",
+        "exportButton": "Export a handoff pack",
+        "exportFolder": "You choose a parent folder; the pack goes in a new folder named after the revision.",
+        "exportFiles": "Files written:",
+        "exportFile": {
+          "template": "{file} · {bytes} bytes",
+          "parameters": [
+            "file",
+            "bytes"
+          ]
+        },
+        "exportOut": {
+          "template": "Folder: {out}",
+          "parameters": [
+            "out"
+          ]
+        },
+        "exportIncomplete": {
+          "template": "The pack is incomplete: {words}.",
+          "parameters": [
+            "words"
+          ]
+        },
+        "exportStaleReport": "The report was not current, so it is not in the pack. Regenerate it in Deliverables and export again if you need it.",
+        "openFolder": "Open folder",
+        "afterStudyTitle": "After the study",
+        "reviewerLine": "A reviewer can open this study read-only with \"Hypotrail: open the study panel (reviewer, read-only)\"."
       }
     }
   }
