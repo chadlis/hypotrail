@@ -751,6 +751,32 @@
       "after_study": {
         "handoff": "What comes next: the handoff pack collects your decisions, the cited results and the limits for a reviewer."
       },
+      "handoff": {
+        "basis_words": {
+          "explicit": "the junior's own decision",
+          "endorsed": "the junior's own decision (an explicit endorsement)",
+          "restated": "the junior's own decision (restated in their words)",
+          "delegated_default": "delegated by the junior to the assistant's recommended default",
+          "automatic": "recorded by the automatic mode chosen at launch, not yet reviewed by the junior"
+        },
+        "not_authenticated": "Recorded words, not an authenticated signature.",
+        "closing": "This pack records a study made for learning and review. It does not authorise production use: the validation rows were used to choose, the decisions are recorded words rather than signatures, and the limits listed above still apply.",
+        "no_reason": "- No reason given",
+        "reconfirm": "- To confirm again before it is relied on.",
+        "no_current_result": "- No current result yet.",
+        "goal_heading": "## Goal",
+        "decisions_heading": "## Decisions",
+        "cited_results_heading": "## Cited results",
+        "limits_heading": "## Not yet defensible",
+        "closing_heading": "## Not for production use",
+        "decision_title": "### {label} (`{decision_id}`)",
+        "decision_status": "- Status: {status}",
+        "decision_words": "- The junior's words: \"{words}\"",
+        "decision_basis": "- Basis: {basis}",
+        "decision_channel": "- Channel: {channel}",
+        "cited_result": "- `{slot}`: {text} (result {record_prefix})",
+        "title": "# Handoff pack: {case_id}"
+      },
       "statements": {
         "metric_observed": "Observed {metric} on {population}: {shown}.",
         "comparison_observed": "Observed paired difference from {reference_model}: {shown}.",

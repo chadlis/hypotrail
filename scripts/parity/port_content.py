@@ -994,6 +994,60 @@ def read_after_study_copy(source: Source) -> dict[str, str]:
     return {"handoff": ast.literal_eval(_assigned_expression(function.body, "head"))}
 
 
+def read_handoff_copy(source: Source) -> dict:
+    """Read the retained English wording of the handoff summary."""
+    text = source.content.decode("utf-8")
+    tree = ast.parse(text, source.path)
+    bindings = _JOURNEY_MODULE.read_bytes()
+    constants = _assignments(source)
+    prefix_length = ast.literal_eval(constants["RID"])
+    decision = _mapped_binding_fields(bindings, "handoff_decision_fields", {
+        "d": "decision_id",
+        "_label(d)": "label",
+        '" ".join(dec["status"].split("_"))': '" ".join(status.split("_"))',
+    })
+    confirmation = _mapped_binding_fields(bindings, "handoff_confirmation_fields", {
+        'conf["user_words"]': 'conf.get("user_words")',
+    })
+    templates = {
+        261: ("decision_title", decision),
+        263: ("decision_status", decision),
+        268: ("decision_words", confirmation),
+        274: ("decision_basis", confirmation),
+        278: ("decision_channel", confirmation),
+        343: ("cited_result", _mapped_binding_fields(bindings, "handoff_cited_fields", {
+            "rid[:RID]": f"record_id[:{prefix_length}]",
+        })),
+        541: ("title", _mapped_binding_fields(bindings, "handoff_title_fields", {
+            'view["case"].get("id", "study")': 'case.get("id", "study")',
+        })),
+    }
+    literals = {
+        270: "no_reason",
+        281: "reconfirm",
+        346: "no_current_result",
+        545: "goal_heading",
+        546: "decisions_heading",
+        547: "cited_results_heading",
+        551: "limits_heading",
+        571: "closing_heading",
+    }
+    copy = {
+        "basis_words": {key.attr.lower(): ast.literal_eval(value)
+                        for key, value in _dictionary_items(constants["BASIS_WORDS"])},
+        "not_authenticated": ast.literal_eval(constants["NOT_AUTHENTICATED"]),
+        "closing": ast.literal_eval(constants["CLOSING"]),
+    }
+    for line, key in literals.items():
+        value, = [node for node in ast.walk(tree) if isinstance(node, ast.Constant)
+                  and node.lineno == line and isinstance(node.value, str) and node.value]
+        copy[key] = ast.literal_eval(value)
+    for line, (key, fields) in templates.items():
+        value, = [node for node in ast.walk(tree) if isinstance(node, ast.JoinedStr) and node.lineno == line]
+        copy[key] = named_template(_english(value, text), fields)
+    return copy
+
+
 def _english_branch(node: ast.Dict) -> ast.expr:
     branch, = [value for key, value in _dictionary_items(node) if ast.literal_eval(key) == "en"]
     return branch
@@ -1730,6 +1784,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "duplicate_rows": read_duplicate_texts(sources[f"{_ENGINE}/junior.py"]),
                 "legacy_zero_copy": read_legacy_zero_copy(sources[f"{_ENGINE}/junior.py"]),
                 "after_study": read_after_study_copy(sources[f"{_ENGINE}/after_study.py"]),
+                "handoff": read_handoff_copy(sources[f"{_ENGINE}/cmd_export.py"]),
                 "statements": read_statement_copy(sources[f"{_ENGINE}/statements.py"]),
                 "sample_ledger": {"note": read_sample_note(sources[f"{_ENGINE}/exposure.py"])},
                 "automation": read_automation_copy(

@@ -1438,3 +1438,37 @@ def test_preparation_and_variant_advice_use_recorded_look_counts_and_diagnostic_
         "the shape of weight?"
     )
     assert copy["look_explanation"].startswith("A look at the target is an analysis")
+
+
+def test_handoff_keeps_the_original_summary_and_binds_recorded_words_and_evidence():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]["handoff"]
+
+    from hypotrail.ml.tabular.journey import (
+        handoff_cited_fields,
+        handoff_confirmation_fields,
+        handoff_decision_fields,
+        handoff_title_fields,
+    )
+
+    assert copy["title"].format_map(handoff_title_fields({"id": "Example"})) == "# Handoff pack: Example"
+    assert copy["title"].format_map(handoff_title_fields({})) == "# Handoff pack: study"
+    assert copy["decisions_heading"] == "## Decisions"
+    assert copy["cited_results_heading"] == "## Cited results"
+    assert copy["limits_heading"] == "## Not yet defensible"
+    assert copy["decision_title"].format_map(handoff_decision_fields("model_choice", "Model choice", "confirmed")) == (
+        "### Model choice (`model_choice`)"
+    )
+    assert copy["decision_status"].format_map(handoff_decision_fields("model_choice", "Model choice", "reconfirm_required")) == (
+        "- Status: reconfirm required"
+    )
+    confirmation = {"user_words": '  Keep the "reference".  ', "channel": "chat_choice"}
+    fields = handoff_confirmation_fields(confirmation, copy["basis_words"]["endorsed"])
+    assert copy["decision_words"].format_map(fields) == '- The junior\'s words: "  Keep the "reference".  "'
+    assert copy["decision_basis"].format_map(fields) == "- Basis: the junior's own decision (an explicit endorsement)"
+    assert copy["decision_channel"].format_map(fields) == "- Channel: chat_choice"
+    assert copy["not_authenticated"] == "Recorded words, not an authenticated signature."
+    assert copy["cited_result"].format_map(handoff_cited_fields(
+        "evaluate.regression", "error on development rows", "abcdef1234",
+    )) == "- `evaluate.regression`: error on development rows (result abcdef12)"
+    assert copy["closing"].endswith("recorded words rather than signatures, and the limits listed above still apply.")

@@ -440,3 +440,23 @@ def draft_signal_fields(signal: str) -> dict[str, str]:
 def draft_variant_name_fields(words: str) -> dict[str, str]:
     """Bind the displayed variant label at the start of its explanation."""
     return {"variant": words[:1].upper() + words[1:]}
+
+
+def handoff_title_fields(case: Mapping[str, str]) -> dict[str, str]:
+    """Bind the identifier shown in the handoff title."""
+    return {"case_id": case.get("id", "study")}
+
+
+def handoff_decision_fields(decision_id: str, label: str, status: str) -> dict[str, str]:
+    """Bind the decision label, identifier and status from the Study."""
+    return {"decision_id": decision_id, "label": label, "status": " ".join(status.split("_"))}
+
+
+def handoff_confirmation_fields(conf: Mapping[str, str], basis: str) -> dict[str, str | None]:
+    """Bind the recorded words verbatim, the basis label and the channel."""
+    return {"words": conf.get("user_words"), "basis": basis, "channel": conf["channel"]}
+
+
+def handoff_cited_fields(slot: str, text: str, record_id: str) -> dict[str, str]:
+    """Bind the evidence heading and displayed prefix of its record identifier."""
+    return {"slot": slot, "text": text, "record_prefix": record_id[:8]}
