@@ -614,7 +614,7 @@ def test_current_tuned_only_picker_allows_its_named_option(assessed_study, monke
     assert command(*arguments)["replayed"]
 
 
-def test_typed_chat_receipt_preserves_words_and_replays_without_new_evidence(available_evidence_proposal, monkeypatch):
+def test_typed_chat_receipt_preserves_words_and_replays_without_reading_the_selected_proposal(available_evidence_proposal, monkeypatch):
     from hypotrail.ml.tabular import journey
 
     step, study, reviewed = available_evidence_proposal
@@ -633,7 +633,10 @@ def test_typed_chat_receipt_preserves_words_and_replays_without_new_evidence(ava
         assert prepared["option_id"] == pause["value"]["id"]
         assert prepared["question"] == pause["question"]
         assert prepared["cited_ids"] == sorted(pause["cited_ids"])
-        record = {**prepared, "decision_id": "synthetic-captured", "revision": layout.read_spec(study)["revision"]}
+        record = {
+            **prepared, "decision_id": "synthetic-captured", "revision": layout.read_spec(study)["revision"],
+            "write_sequence": before_chat["write_sequence"] + 1,
+        }
         return record, False
 
     def read_chat(*args, **kwargs):

@@ -1209,7 +1209,7 @@ def recorded_evidence_proposal(study: Path, step_name: str, record: Mapping) -> 
             **value, "rare_category_min_rows": 0,
             "data_contingent": looks_before > 0, "target_looks_before": looks_before,
         }
-    elif step == _VARIANTS and record["option_id"] == 'variants:["ridge_nested_cv"]':
+    elif step == _MODEL_VARIANT and record["option_id"] == 'variants:["ridge_nested_cv"]':
         value = {"variants": value["variants"][:1]}
     return guide.recorded_decision(step_name, record, value, copy)
 
