@@ -457,6 +457,7 @@ def read(
             context, templates = _feature_review(spec, declaration)
             if "restatement" in context:
                 templates["digest"] = [copy["feature_and_measure_proposals"]["feature_availability_digest"]]
+                templates["proposal"] = _guided_proposal(_FEATURE_AVAILABILITY, context["restatement"], copy)
                 templates["then"] = {"text": cards_copy[_FEATURE_AVAILABILITY]["next"]["en"], "commands": []}
         elif current["step"] == _SPLIT and _approved_split(spec, declaration):
             approved = copy["split_pause"]
@@ -468,16 +469,13 @@ def read(
         elif current["step"] == _ERROR_METRIC and _approved_error_metric(declaration):
             context, templates = _measure_review(declaration, None)
             templates["digest"] = [copy["feature_and_measure_proposals"]["error_metric_digest"]]
+            templates["proposal"] = _guided_proposal(_ERROR_METRIC, context["restatement"], copy)
         elif current["step"] == _SUCCESS_CRITERION and criterion_measure is not None:
             context, templates = _criterion_pause(declaration, criterion_measure, value)
             if value is None:
                 templates = _criterion_picker_copy(declaration, criterion_measure, context["choice_options"], copy)
             else:
-                guide_copy = copy["guide"]
-                proposal = guide_copy["proposal"].format(**guide_proposal_fields(
-                    _SUCCESS_CRITERION, templates["value"]["words"], copy["audience"],
-                ))
-                templates["proposal"] = f'{proposal} {guide_copy["guided_proposal_tail"]}'
+                templates["proposal"] = _guided_proposal(_SUCCESS_CRITERION, templates["value"]["words"], copy)
             templates["explain"] = _criterion_explanation(
                 criterion_measure, content["steps"][_SUCCESS_CRITERION], glossary[_SUCCESS_CRITERION],
             )
@@ -1170,6 +1168,12 @@ def remedy_prompt_fields(goal_words: str, words: str, lead: str, out: Mapping[st
 def guide_proposal_fields(decision: str, label: str, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
     """Bind the Decision and its recorded restatement to the proposal wording."""
     return {"decision": _guide_decision_words(decision, audience), "restatement": label}
+
+
+def _guided_proposal(decision: str, restatement: str, copy: Mapping) -> str:
+    guide_copy = copy["guide"]
+    proposal = guide_copy["proposal"].format(**guide_proposal_fields(decision, restatement, copy["audience"]))
+    return f'{proposal} {guide_copy["guided_proposal_tail"]}'
 
 
 def guide_recommendation_fields(rec: Mapping[str, str]) -> dict[str, str]:

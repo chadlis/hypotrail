@@ -77,6 +77,10 @@ def test_current_default_feature_pause_matches_the_approved_read_and_fits(at_fea
     assert pause["value"]["id"] == "keep:[]"
     assert "".join(segment["text"] for segment in pause["value"]["words"]) == old_pause["proposal_text"]
     assert "".join(segment["text"] for segment in pause["digest"]) == expected["junior_digest"]
+    transcript = json.loads(REFERENCE.with_name("03-feature_availability.chat.json").read_bytes())
+    proposal, = (part["text"] for turn in transcript for part in turn.get("parts", [])
+                 if part.get("text", "").startswith("Proposal on the "))
+    assert pause["proposal"] == [{"text": proposal}]
     assert pause["cited_ids"] == [spec["revision"]]
     assert len(output.encode("utf-8")) <= 6000
 
