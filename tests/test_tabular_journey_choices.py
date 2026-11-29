@@ -580,7 +580,7 @@ def test_current_drafted_preparation_allows_the_verified_default_comparison(deve
     assert command(*arguments)["replayed"]
 
 
-def test_current_tuned_only_picker_allows_its_named_option(assessed_study, monkeypatch):
+def test_current_tuned_only_picker_cannot_use_its_label_as_a_proposal(assessed_study, monkeypatch):
     from hypotrail.ml.tabular import journey
 
     study, *_ = assessed_study
@@ -593,25 +593,26 @@ def test_current_tuned_only_picker_allows_its_named_option(assessed_study, monke
     assert proposed["pause"]["kind"] == "choice"
     offered, = proposed["pause"]["options"]
     assert offered["label"] == "penalty chosen by nested cross-validation"
-    selected = command(*selector, "--value", offered["id"])["pause"]
-    assert selected["value"]["id"] == offered["id"]
-    assert selected["question"] == offered["label"] + "\n\nDo you adopt this decision?"
+    code, _, _ = run_json(*selector, "--value", offered["id"])
+    assert code != 0
     native_read = journey.read
 
     def read(*args, **kwargs):
         return proposed if kwargs.get("step", "current") == "current" else native_read(*args, **kwargs)
 
     monkeypatch.setattr(journey, "read", read)
+    before = command("status", "--study", study)
     arguments = (
         "decide", "--study", study, "--author", "proxy", "--source", "Synthetic test fixture",
         "--question-id", "journey:model_variant", "--option-id", offered["id"],
-        "--question", selected["question"], "--option", selected["options"][0]["label"],
+        "--question", offered["label"] + "\n\nDo you adopt this decision?", "--option", "I adopt this decision",
         "--read-sequence", proposed["write_sequence"], "--request-id", "synthetic-current-tuned-option",
-        *(arg for cited in selected["cited_ids"] for arg in ("--artifact", cited)),
+        *(arg for cited in proposed["pause"]["cited_ids"] for arg in ("--artifact", cited)),
     )
-    accepted = command(*arguments)
-    assert accepted["decision"]["option_id"] == offered["id"]
-    assert command(*arguments)["replayed"]
+    code, denied, _ = run_json(*arguments)
+    assert code == 2 and denied["error"]["code"] == "INVALID_ARGUMENTS"
+    assert "--option-id must name a recordable option" in denied["error"]["message"]
+    assert command("status", "--study", study) == before
 
 
 def test_typed_chat_receipt_preserves_words_and_replays_without_reading_the_selected_proposal(available_evidence_proposal, monkeypatch):

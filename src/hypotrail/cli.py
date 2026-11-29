@@ -1649,7 +1649,7 @@ def _replayed_journey_option(args, recorded):
             return None
         if args.pause == "preprocessing":
             return option_id if option_id in ("draft", "default") else None
-        return option_id if option_id in ('variants:["ridge_nested_cv"]', 'variants:["ridge_nested_cv","ebm"]') else None
+        return option_id if option_id == 'variants:["ridge_nested_cv","ebm"]' else None
     if args.value is None:
         return args.option
     if args.pause != "success_criterion" or args.option != "adopt":
@@ -1660,28 +1660,21 @@ def _replayed_journey_option(args, recorded):
 
 def _verified_journey_proposal(pause, option_id, read_pause):
     step = pause["id"]
-    if step not in _EVIDENCE_PROPOSAL_STEPS:
+    if step not in _EVIDENCE_PROPOSAL_STEPS or pause["kind"] != "decision":
         return None
-    if step == "model_variant" and pause["kind"] == "choice":
-        if not any(choice["id"] == option_id for choice in pause["choice_options"]):
-            return None
+    active = (pause.get("value") or {}).get("id")
+    compare_default = step == "preprocessing" and active == "draft" and option_id == "default"
+    if active is None or (active != option_id and not compare_default):
+        return None
+    proposal = read_pause(step=step, value=active if step == "preprocessing" else None)["pause"]
+    if (
+        proposal["kind"] != "decision" or proposal["question"] != pause["question"]
+        or (proposal.get("value") or {}).get("id") != active
+        or set(proposal["cited_ids"]) != set(pause["cited_ids"])
+    ):
+        return None
+    if compare_default:
         proposal = read_pause(step=step, value=option_id)["pause"]
-    elif pause["kind"] == "decision":
-        active = (pause.get("value") or {}).get("id")
-        compare_default = step == "preprocessing" and active == "draft" and option_id == "default"
-        if active is None or (active != option_id and not compare_default):
-            return None
-        proposal = read_pause(step=step, value=active if step == "preprocessing" else None)["pause"]
-        if (
-            proposal["kind"] != "decision" or proposal["question"] != pause["question"]
-            or (proposal.get("value") or {}).get("id") != active
-            or set(proposal["cited_ids"]) != set(pause["cited_ids"])
-        ):
-            return None
-        if compare_default:
-            proposal = read_pause(step=step, value=option_id)["pause"]
-    else:
-        return None
     adopt = next((option for option in proposal["options"] if option["id"] == "adopt"), None)
     if (
         proposal["id"] != step or proposal["kind"] != "decision" or adopt is None

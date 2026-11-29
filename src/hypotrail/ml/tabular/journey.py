@@ -81,7 +81,7 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
         return None
     if step == _PREPARATION and part == "pause" and value in (None, "draft", "default"):
         return None
-    if step == _MODEL_VARIANT and part == "pause" and value in (None, 'variants:["ridge_nested_cv"]'):
+    if step == _MODEL_VARIANT and part == "pause" and value is None:
         return None
     if step not in ("current", _DISCOVER_DATA):
         return "That step is unavailable in this journey"
@@ -135,7 +135,7 @@ def read(
         elif step == _ERROR_METRIC:
             context, templates = _measure_review(declaration, value)
         elif step == _MODEL_VARIANT:
-            context, templates = _variant_review(study, spec, declaration, value)
+            context, templates = _variant_review(study, spec, declaration)
         frame = guide.pause(review, spec["revision"], context)
         pause = guide.enrich(frame, templates, lambda *_: None)
         pause["evidence"] = []
@@ -231,7 +231,7 @@ def _preparation_review(study, spec, workload, journal, selected) -> tuple[guide
     return {"restatement": proposal, "cited_ids": cited_ids}, {"value": {"id": decision_id, "words": proposal}}
 
 
-def _variant_review(study, spec, workload, selected) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+def _variant_review(study, spec, workload) -> tuple[guide.PauseContext, guide.PauseTemplates]:
     from .variants import read_selection, variant_choice_id
 
     read = read_selection(study, spec, workload)
@@ -242,17 +242,14 @@ def _variant_review(study, spec, workload, selected) -> tuple[guide.PauseContext
     identifier = variant_choice_id(workload, draft)
     features = read["nonlinear_features"]
     cited_ids = list(read["cited_ids"])
-    if draft == ("ridge_nested_cv", "ebm") and features and selected is None:
+    if draft == ("ridge_nested_cv", "ebm") and features:
         last = copy["trials"]["last_separator"]
         names = last.join((", ".join(features[:-1]), features[-1])) if len(features) > 1 else features[0]
         proposal = copy["trials"]["tuned_ebm_proposal"].format(features=names)
         return {"restatement": proposal, "cited_ids": cited_ids}, {"value": {"id": identifier, "words": proposal}}
-    if draft != ("ridge_nested_cv",) or selected not in (None, identifier):
+    if draft != ("ridge_nested_cv",):
         return {"availability": "blocked"}, {}
-    label = copy["trials"]["tuned"]
-    if selected == identifier:
-        return {"restatement": label, "cited_ids": cited_ids}, {"value": {"id": identifier, "words": label}}
-    option = {"id": identifier, "label": label, "value": draft, "recommended": True}
+    option = {"id": identifier, "label": copy["trials"]["tuned"], "value": draft, "recommended": True}
     return {"question": copy["pickers"]["questions"][_MODEL_VARIANT], "choice_options": [option], "cited_ids": cited_ids}, {}
 
 
@@ -1209,8 +1206,6 @@ def recorded_evidence_proposal(study: Path, step_name: str, record: Mapping) -> 
             **value, "rare_category_min_rows": 0,
             "data_contingent": looks_before > 0, "target_looks_before": looks_before,
         }
-    elif step == _MODEL_VARIANT and record["option_id"] == 'variants:["ridge_nested_cv"]':
-        value = {"variants": value["variants"][:1]}
     return guide.recorded_decision(step_name, record, value, copy)
 
 
