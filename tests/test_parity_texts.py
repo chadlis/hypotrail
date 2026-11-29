@@ -1579,3 +1579,62 @@ def test_handoff_keeps_the_original_summary_and_binds_recorded_words_and_evidenc
         "evaluate.regression", "error on development rows", "abcdef1234",
     )) == "- `evaluate.regression`: error on development rows (result abcdef12)"
     assert copy["closing"].endswith("recorded words rather than signatures, and the limits listed above still apply.")
+
+
+def test_data_drawer_panel_preserves_preview_labels_and_named_segments():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "clients/vscode-companion/media/copy/page.js",
+        b"HT.copy.page = {"
+        b" dataCard: ' The data card ', frame: {structural: 'Structural reading',"
+        b" sample: ', plus a preview of eight rows, target included (counted as a look) - no model'},"
+        b" facts: {rows: n => ['Unreviewed', n], columns: (n, target) => [n, ` columns; to predict: ${target}`]},"
+        b" sample: {caption: (n, total, unit) => `Preview - ${n} ${unit || 'rows'} drawn among ${total}`,"
+        b" region: ' Regional description ', target: target => `${target} to predict`,"
+        b" firstRows: n => `Unseeded fallback ${n}`, look: 'Mixed notebook promise',"
+        b" lookLabel: 'A look at the target, counted:', rowKey: 'row'},"
+        b" specialFold: (n, value) => `The ${n} rows with \"${value}\"`,"
+        b" whySample: [' First sentence ', 'Second sentence'],"
+        b" chartsInPath: 'The charts are filed under their steps in the path:',"
+        b" howIntro: ['Mixed stages and notebook promises']"
+        b"};\n",
+    )
+    assert program["read_panel_copy"](source) == {
+        "dataCard": " The data card ",
+        "frame": {
+            "structural": "Structural reading",
+            "sample": {
+                "parameters": ["sample_rows_in_words"],
+                "template": ", plus a preview of {sample_rows_in_words} rows, target included (counted as a look) - no model",
+            },
+        },
+        "facts": {
+            "columns": {"parameters": ["n", "target"], "segments": [{"parameter": "n"}, " columns; to predict: {target}"]},
+        },
+        "sample": {
+            "caption": {"parameters": ["n", "total", "unit"], "template": "Preview - {n} {unit} drawn among {total}"},
+            "region": " Regional description ",
+            "target": {"parameters": ["target"], "template": "{target} to predict"},
+            "lookLabel": "A look at the target, counted:",
+            "rowKey": "row",
+        },
+        "specialFold": {"parameters": ["n", "value"], "template": 'The {n} rows with "{value}"'},
+        "whySample": [" First sentence ", "Second sentence"],
+        "chartsInPath": "The charts are filed under their steps in the path:",
+    }
+    changed = program["Source"](source.path, source.content.replace(b"|| 'rows'", b"|| 'items'"))
+    with pytest.raises(ValueError, match="Unmapped Data drawer sample caption"):
+        program["read_panel_copy"](changed)
+
+
+def test_seeded_panel_sample_uses_the_original_optional_unit_default():
+    from hypotrail.ml.tabular.journey import panel_sample_caption_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    caption = catalog["data"]["panel"]["page"]["sample"]["caption"]["template"]
+    assert caption.format_map(panel_sample_caption_fields("8", "318", None)) == (
+        "Preview · 8 rows drawn at random among the 318 development rows"
+    )
+    assert caption.format_map(panel_sample_caption_fields("8", "318", "observations")) == (
+        "Preview · 8 observations drawn at random among the 318 development rows"
+    )

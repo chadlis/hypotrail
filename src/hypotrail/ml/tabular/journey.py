@@ -541,3 +541,8 @@ def handoff_confirmation_fields(conf: Mapping[str, str], basis: str) -> dict[str
 def handoff_cited_fields(slot: str, text: str, record_id: str) -> dict[str, str]:
     """Bind the evidence heading and displayed prefix of its record identifier."""
     return {"slot": slot, "text": text, "record_prefix": record_id[:8]}
+
+
+def panel_sample_caption_fields(n: str, total: str, unit: str | None) -> dict[str, str]:
+    """Bind the displayed preview and development counts and the optional row unit."""
+    return {"n": n, "total": total, "unit": unit or "rows"}

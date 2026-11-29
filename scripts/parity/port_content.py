@@ -246,6 +246,9 @@ _PAGE_COPY = {
     "switchStudy", "howItWorks", "tasks", "seal", "defensible", "reviewer", "activities",
     "todo", "run", "sources", "integrity", "checks", "details", "since", "fromPanel",
     "now", "nowReview", "claim", "waitsFor", "toAnswer", "path", "tools",
+    "dataCard", "frame", "facts", "sample", "anomaly", "columnsFold", "specialFold", "specialRegion",
+    "specialNote", "specialTruncated", "whySampleFold", "whySample", "dataDrawerAtStep1",
+    "chartsInPath", "seeInPathLink", "anotherChartLater", "anotherChartFiled",
 }
 _LEARN_COPY = {
     "title", "layerTitle", "layerIntro", "layerIntroTerm", "layerIntroEnd", "layerReading",
@@ -336,6 +339,9 @@ _PANEL_EXCLUSIONS = {
         "contents": {"answer_rules"},
         "tasks": {"binary"},
         "activities": {"fit.logistic", "policy.evaluation"},
+        "frame": {"training", "development", "final", "sandbox", "afterFinal"},
+        "facts": {"rows"},
+        "sample": {"firstRows", "look"},
     },
     "stepcard": {
         "brief": {"pending", "fromPdf", "pages"},
@@ -703,6 +709,39 @@ def read_lesson_interval_conclusion(node: dict) -> dict:
     }
 
 
+def read_seeded_panel_caption(node: dict) -> dict:
+    """Port the seeded preview caption and verify its original row-unit fallback."""
+    parameters = ["n", "total", "unit"]
+    if node["kind"] != "function" or node["parameters"] != parameters:
+        raise ValueError("Unmapped Data drawer sample caption parameters.")
+    template = _ungroup(node["body"])
+    if template["kind"] != "template":
+        raise ValueError("Unmapped Data drawer sample caption body.")
+    parts = []
+    fallbacks = 0
+    for part in template["parts"]:
+        expression = part.get("syntax", {})
+        if expression.get("type") == "BinaryExpression":
+            left, operator, right = expression["children"]
+            if (not _eda_reference(left, "unit") or operator.get("type") != "BarBarToken"
+                    or not _eda_string(right, "rows")):
+                raise ValueError("Unmapped Data drawer sample caption fallback.")
+            part = {**part, "syntax": left}
+            fallbacks += 1
+        parts.append(part)
+    fields = read_binding_fields(_JOURNEY_MODULE.read_bytes(), "panel_sample_caption_fields")
+    expected = {
+        ast.dump(ast.parse(expression, mode="eval").body): name
+        for expression, name in (("n", "n"), ("total", "total"), ("unit or 'rows'", "unit"))
+    }
+    if fallbacks != 1 or fields != expected:
+        raise ValueError("Unmapped Data drawer sample caption binding.")
+    return {
+        "parameters": parameters,
+        "template": _panel_template_text({**template, "parts": parts}, parameters),
+    }
+
+
 def read_panel_copy(source: Source) -> dict:
     """Port the selected panel copy and templates driven by plain parameters."""
     name = PurePosixPath(source.path).stem
@@ -717,6 +756,15 @@ def read_panel_copy(source: Source) -> dict:
             return read_lesson_interval_conclusion(node)
         if qualified in _COMPOUND_PANEL_TEMPLATES:
             return read_compound_panel_template(qualified, node)
+        if qualified == ("page", "sample", "caption"):
+            return read_seeded_panel_caption(node)
+        if qualified == ("page", "frame", "sample"):
+            if node["kind"] != "string" or node["value"].count("eight rows") != 1:
+                raise ValueError("Unmapped Data drawer sample frame count.")
+            return {
+                "parameters": ["sample_rows_in_words"],
+                "template": node["value"].replace("eight rows", "{sample_rows_in_words} rows"),
+            }
         if name == "junior" and len(path) == 1 and path[0] in _JUNIOR_STATIC_BINDINGS:
             reference = _JUNIOR_STATIC_BINDINGS[path[0]]
             if node["kind"] != "reference" or node["name"] != reference:
