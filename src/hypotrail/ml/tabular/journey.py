@@ -3,8 +3,105 @@
 from collections.abc import Mapping, Sequence
 import json
 from math import isfinite
+from pathlib import Path
 
+from ...core import artifacts, canonical, journey as guide, write_journal
 from ...core.cite import CitedSegment, Segment, fmt_number
+from ..partitions import PUBLIC_CHECK
+
+
+_CONTENT = Path(__file__).with_suffix("")
+_DISCOVER_DATA = "discover_data"
+
+
+def _catalog(kind: str) -> dict:
+    return json.loads((_CONTENT / f"{kind}.json").read_bytes())["data"]
+
+
+def _data_card(step: Mapping, card: Mapping, declaration: Mapping, data_copy: Mapping) -> dict:
+    return {
+        **{key: step[key] for key in ("step", "n", "name", "short", "moment", "state", "decision")},
+        "picture": {
+            "kind": "row_card",
+            "caption": card["caption"]["en"].format(row_unit=data_copy["labels"]["not_stated"]),
+            "more": card["more"]["en"],
+            "illustrative": False,
+            "data": {"columns": declaration["columns"], "target": declaration["target_column"]},
+        },
+        "prepares": card["prepares"]["en"],
+        "questions": [],
+        "no_chart": None,
+        "limit": card["limit"]["en"],
+        "next": card["next"]["en"],
+    }
+
+
+def argument_error(step: str, value: str | None) -> str | None:
+    """Explain which selector the first step cannot serve."""
+    if step not in ("current", _DISCOVER_DATA):
+        return "That step is unavailable in this journey"
+    if value is not None:
+        return "The data card has no choice value"
+    return None
+
+
+def read(
+    study: Path, spec: Mapping, workload: Mapping, *, part: str, since: int | None, language: str,
+) -> dict:
+    """Read the first step from the frozen declaration and the Study's Write journal."""
+    sequence, changes = (
+        (write_journal.write_sequence(study), []) if since is None else write_journal.since(study, since)
+    )
+    declaration = canonical.loads(artifacts.read_verified(study, workload))
+    content = _catalog("steps")
+    copy = _catalog("texts")["python"]
+    moment = content["moments"][0]
+    order = [{
+        "step": _DISCOVER_DATA,
+        "name": copy["companion"]["step_names"][_DISCOVER_DATA],
+        "short": copy["companion"]["step_labels"][_DISCOVER_DATA],
+        "title": content["engine"][_DISCOVER_DATA]["title"],
+        "moment": moment["id"],
+        "decision": False,
+        "depends_on": [],
+    }]
+    steps = guide.steps({"decisions": []}, order, [moment], {_DISCOVER_DATA: {"complete": False, "results": []}})
+    card_copy = _catalog("step_cards")["steps"][_DISCOVER_DATA]
+    glossary = _catalog("glossary")["terms"] if part in ("pause", "glossary", "all") else {}
+    pause = None
+    if part in ("pause", "all"):
+        term = glossary["development_rows"]
+        explanation = content["steps"][_DISCOVER_DATA]
+        frame = guide.pause(steps, spec["revision"], {"question": copy["pickers"]["questions"]["data_card"]})
+        pause = guide.enrich(frame, {
+            "explain": [term["term"], term["definition"], *(explanation[key] for key in ("context", "method", "interpretation"))],
+            "then": {"text": card_copy["next"]["en"], "commands": []},
+        }, lambda *_: None)
+        pause["evidence"] = []
+    cards = []
+    if part in ("cards", "all"):
+        cards.append(_data_card(steps["list"][0], card_copy, declaration, copy["data_card_text"]))
+    return {
+        "schema_version": "journey/1",
+        "language": language,
+        "write_sequence": sequence,
+        "steps": steps,
+        "pause": pause,
+        "cards": {"schema_version": "step-cards/1", "current": 1, "total": steps["total"], "steps": cards},
+        "todo": [],
+        "since": changes if part in ("path", "all") else [],
+        "ledger": {"target_looks": 0, "lines": []},
+        "deliverables": [],
+        "pills": {
+            "defensible": {"state": "pending", "points": []},
+            "mode": "guided",
+            "final_test": {"state": "sealed", "rows": declaration["memberships"][PUBLIC_CHECK], "exposures": 0},
+        },
+        "glossary": glossary if part in ("glossary", "all") else {},
+        "predictions": [],
+        "whatif": None,
+        "after": None,
+    }
 
 
 def duplicate_counts(out: Mapping[str, int]) -> dict[str, int]:

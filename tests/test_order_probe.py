@@ -321,6 +321,7 @@ LEAF_COMMANDS = {
     "numbers check": NON_WRITER,
     "figures": NON_WRITER,
     "profile": NON_WRITER,
+    "journey": NON_WRITER,
     "lesson": NON_WRITER,
     "decide": WRITER,
     "deviation": WRITER,
