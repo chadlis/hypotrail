@@ -129,14 +129,14 @@ def test_tabular_study_uses_existing_reads_without_opening_or_linking_private_me
     assert re.search(r">public_check</td>.*?>1</td>", table, re.S)
 
 
-def test_legacy_regression_writer_refuses_tabular_before_opening_artifacts(tmp_path, inputs):
+def test_tabular_attempt_refuses_an_unknown_configuration_before_opening_artifacts(tmp_path, inputs):
     study = tmp_path / "study"
     spec = initialize(inputs, study)["study"]
     (study / members_ref(spec)["path"]).unlink()
     code, payload, _ = run_json(
         "run", "ml", "--study", study, "--config", "unused", "--partition", "dev", "--request-id", "synthetic"
     )
-    assert code == EXIT_INVALID_INPUT and payload["error"]["code"] == "UNSUPPORTED_CAPABILITY"
+    assert code == EXIT_INVALID_INPUT and payload["error"]["code"] == "CONFIGURATION_NOT_DECLARED"
     code, status, _ = run_json("status", "--study", study)
     assert code == 0 and status["write_sequence"] == 2 and status["attempts"] == []
 
@@ -176,11 +176,11 @@ def test_figures_serves_a_synthetic_comparison_on_the_tabular_study(tmp_path, in
     ]
 
 
-@pytest.mark.parametrize(("command", "arguments", "lookup"), [
-    ("assess", ("--observations", "unused", "--scorer", "regression_mae_v1", "--references", "unused"), "find_observation_set"),
-    ("compare", ("--control", "unused", "--candidate", "unused"), "find_assessment"),
+@pytest.mark.parametrize(("command", "arguments", "lookup", "refusal"), [
+    ("assess", ("--observations", "unused", "--scorer", "regression_mae_v1", "--references", "unused"), "find_observation_set", "REFERENCES_NOT_FOUND"),
+    ("compare", ("--control", "unused", "--candidate", "unused"), "find_assessment", "UNSUPPORTED_CAPABILITY"),
 ])
-def test_assessment_and_comparison_writers_refuse_before_looking_up_artifacts(tmp_path, inputs, monkeypatch, command, arguments, lookup):
+def test_assessment_and_comparison_writers_refuse_before_looking_up_artifacts(tmp_path, inputs, monkeypatch, command, arguments, lookup, refusal):
     from hypotrail.core import study as layout
 
     study = tmp_path / "study"
@@ -191,7 +191,7 @@ def test_assessment_and_comparison_writers_refuse_before_looking_up_artifacts(tm
 
     monkeypatch.setattr(layout, lookup, forbidden)
     code, payload, _ = run_json(command, "--study", study, *arguments)
-    assert code == EXIT_INVALID_INPUT and payload["error"]["code"] == "UNSUPPORTED_CAPABILITY"
+    assert code == EXIT_INVALID_INPUT and payload["error"]["code"] == refusal
     code, status, _ = run_json("status", "--study", study)
     assert code == 0 and status["write_sequence"] == 2
     assert status["attempts"] == status["assessments"] == status["comparisons"] == []

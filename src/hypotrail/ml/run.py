@@ -92,6 +92,10 @@ def _run_locked(
 ) -> tuple[dict, bool]:
     """Run (or replay) one request; return the Attempt manifest and whether it was recorded already."""
     spec = layout.read_spec(study)
+    if (workload_ref := layout.tabular_workload_ref(spec)) is not None:
+        from hypotrail.ml.tabular.run import run_locked as run_tabular
+
+        return run_tabular(study, write, spec, workload_ref, config_id, partition, request_id, retry_of=retry_of)
     layout.require_domain(spec, DOMAIN, COMMAND)
     examples = data.resolve_examples_dir(examples_dir)
     workload = spec["workload"]
