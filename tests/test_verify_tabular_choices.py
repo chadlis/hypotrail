@@ -15,7 +15,7 @@ REFERENCE = ROOT / "tests" / "fixtures" / "parity" / "reference-en"
 def test_approved_preview_projection_keeps_only_the_required_pause_fields():
     load = runpy.run_path(str(SCRIPT))["load_expected"]
     expected = load(REFERENCE)
-    assert set(expected) == {"criterion-default", "criterion-20-percent", "preparation", "variants"}
+    assert set(expected) == {"features", "measure", "criterion-default", "criterion-20-percent", "preparation", "variants"}
     assert all(set(pause) == {"step", "kind", "question", "options"} for pause in expected.values())
     assert "20%" in expected["criterion-20-percent"]["question"]
 
@@ -53,3 +53,72 @@ def test_selected_preview_checks_exact_text_options_identity_and_kept_sequence(f
     else:
         with pytest.raises(ValueError, match="Protected choice preview verification failed"):
             program["check_preview"](response, expected, **arguments)
+
+
+@pytest.mark.parametrize("changed_status", (False, True))
+def test_replay_runs_only_development_writers_and_keeps_preview_state(monkeypatch, changed_status):
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
+    program = runpy.run_path(str(SCRIPT))
+    expected = program["load_expected"](REFERENCE)
+    sequence = 2
+    status_reads = 0
+    read_keys = {
+        ("feature_availability", None): ("features", "keep:[]", []),
+        ("error_metric", None): ("measure", "mae", []),
+        ("success_criterion", "0.1"): ("criterion-default", "mae_reduction:0.1", []),
+        ("success_criterion", "0.2"): ("criterion-20-percent", "mae_reduction:0.2", []),
+        ("preprocessing", None): ("preparation", "draft", ["synthetic-quality", "synthetic-distribution"]),
+        ("model_variant", None): ("variants", 'variants:["ridge_nested_cv","ebm"]',
+                                  ["synthetic-assessment-mean_baseline", "synthetic-assessment-linear"]),
+    }
+
+    def command(*args):
+        nonlocal sequence, status_reads
+        assert "public_check" not in args and "held_out" not in args
+
+        def option(name):
+            return args[args.index(name) + 1] if name in args else None
+
+        if args[0] == "status":
+            status_reads += 1
+            return {"study": {"revision": "synthetic-revision"},
+                    "write_sequence": sequence + (2 if changed_status and status_reads == 2 else 0),
+                    "exposures": {"recorded_in_this_study": 0}, "decisions": []}
+        if args[0] == "journey":
+            name, value, citations = read_keys.pop((option("--step"), option("--value")))
+            return {"write_sequence": sequence, "pause": {
+                **expected[name], "id": expected[name]["step"], "value": {"id": value},
+                "cited_ids": ["synthetic-revision", *citations],
+            }}
+        assert option("--read-sequence") == str(sequence)
+        sequence += 2
+        if args[0] == "run":
+            name = option("--config")
+            assert option("--partition") == "dev"
+            return {"ok": True, "replayed": False, "observation_set_id": name, "attempt": {
+                "effective_config": {"partition": "dev", "configuration": {"id": name}},
+                "item_counts": {"produced": 9, "failed": 0, "missing": 0},
+            }}
+        if args[0] == "assess":
+            name = option("--observations")
+            return {"ok": True, "assessment": {
+                "assessment_id": f"synthetic-assessment-{name}", "observation_set_id": name, "counts": {"scored": 9},
+                "metrics": [{"id": metric, "unit": "mpg", "status": "scored", "denominator": 9, "value": 1.0}
+                            for metric in ("mae", "rmse", "mean_residual")],
+            }}
+        assert args[0] == "explore"
+        purpose = option("--analysis")
+        column = option("--column")
+        assert (purpose, column) in {("quality", None), ("distribution", "horsepower")}
+        return {"ok": True, "exploration": {
+            "analysis": purpose, "column": column, "exploration_id": f"synthetic-{purpose}",
+            "rows_read": 9, "reads_target": False,
+        }}
+
+    if changed_status:
+        with pytest.raises(ValueError, match="Protected choice preview verification failed"):
+            program["replay_previews"](command, "synthetic-study", rows=9, unit="mpg", expected=expected)
+    else:
+        assert program["replay_previews"](command, "synthetic-study", rows=9, unit="mpg",
+                                           expected=expected) == "T17_PREVIEWS_PASS"
+    assert not read_keys and sequence == 14

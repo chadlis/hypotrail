@@ -5,6 +5,14 @@ import json
 
 
 CAPTURES = {
+    "features": (
+        "03-feature_availability-pause.json",
+        "86efcfa0551f21424c80c5bcd6ae6a6c04c38d8cb127b2848e27991c16a8f2b4",
+    ),
+    "measure": (
+        "05-error_metric-pause.json",
+        "a1808a8f7f1acb0c0b2f133a2a247649f686ed533e398fe3ed8369cfb7434b20",
+    ),
     "criterion-default": (
         "06-success_criterion-pause.json",
         "223145c63890d6574a9de1dea40ec718cbe384b93ad2d6017d5a28420f8218f9",
@@ -64,3 +72,59 @@ def check_preview(response, expected, *, value_id, cited_ids, sequence):
         )
     except (KeyError, TypeError):
         raise ValueError("Protected choice preview verification failed") from None
+
+
+def replay_previews(command, study, *, rows, unit, expected):
+    """Replay native development writers and verify the selected read-only pauses."""
+    from verify_tabular_development import replay_development
+
+    _require(expected.keys() == CAPTURES.keys())
+    assessments = []
+
+    def record(*args):
+        result = command(*args)
+        if args[0] == "assess":
+            assessments.append(result["assessment"]["assessment_id"])
+        return result
+
+    replay_development(record, study, rows=rows, unit=unit)
+    explorations = []
+    for sequence, (analysis, column) in enumerate((("quality", None), ("distribution", "horsepower")), 5):
+        arguments = () if column is None else ("--column", column)
+        reply = command(
+            "explore", "--study", study, "--analysis", analysis, *arguments,
+            "--request-id", f"parity-previews-{analysis}", "--read-sequence", str(sequence * 2),
+        )
+        receipt = reply["exploration"]
+        _require(
+            reply["ok"] is True and receipt["analysis"] == analysis and receipt["column"] == column
+            and receipt["rows_read"] == rows and receipt["reads_target"] is False
+        )
+        explorations.append(receipt["exploration_id"])
+
+    identifiers = (*assessments, *explorations)
+    _require(len(identifiers) == 4 and all(isinstance(item, str) and item for item in identifiers)
+             and len(set(identifiers)) == len(identifiers))
+    before = command("status", "--study", study)
+    revision = before["study"]["revision"]
+    sequence = before["write_sequence"]
+    _require(isinstance(revision, str) and bool(revision) and sequence == 14
+             and before["exposures"]["recorded_in_this_study"] == 0 and before["decisions"] == [])
+
+    for name, selection, value_id, evidence in (
+        ("features", None, "keep:[]", []),
+        ("measure", None, "mae", []),
+        ("criterion-default", "0.1", "mae_reduction:0.1", []),
+        ("criterion-20-percent", "0.2", "mae_reduction:0.2", []),
+        ("preparation", None, "draft", explorations),
+        ("variants", None, 'variants:["ridge_nested_cv","ebm"]', assessments),
+    ):
+        pause = expected[name]
+        arguments = () if selection is None else ("--value", selection)
+        response = command(
+            "journey", "--study", study, "--part", "pause", "--step", pause["step"], *arguments,
+        )
+        check_preview(response, pause, value_id=value_id, cited_ids=[revision, *evidence], sequence=sequence)
+
+    _require(command("status", "--study", study) == before)
+    return "T17_PREVIEWS_PASS"
