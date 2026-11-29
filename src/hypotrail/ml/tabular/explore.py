@@ -401,19 +401,17 @@ def _receipt(identifier: str, record: dict, ref: dict) -> dict:
 def _replay(study: Path, identifier: str, request_id: str, identity: dict) -> dict:
     problem = IntegrityError("ARTIFACT_INTEGRITY", "The recorded exploration could not be verified.", stage="artifact")
     entries = write_journal.entries(study)
-    matches = [write for write in explorations.completed_writes(entries) if write.request == request_id]
+    matches = [write for write in explorations.completed_writes(entries, require_exact_marks=True) if write.request == request_id]
     if len(matches) != 1 or matches[0].identifier != identifier:
         raise problem
     write, = matches
     if write.reads_target is not None:
-        mark = study_write.TARGET_LOOK if write.reads_target else study_write.EXPLORATION_WITHOUT_TARGET
-        expected = [{"kind": study_write.EXPLORATION, "id": identifier}, {"kind": mark, "id": identifier}]
-        completed = [
-            entry["written"] for entry in entries
+        completed = sum(
+            1 for entry in entries
             if entry["command"] == study_write.EXPLORE and entry["request_id"] == request_id
             and entry.get("outcome") == write_journal.COMPLETED
-        ]
-        if completed != [expected]:
+        )
+        if completed != 1:
             raise problem
     specs = {spec["revision"]: spec for spec in revisions.revision_specs(study)}
     header = explorations.read_header(study, write, specs, expected_target=write.reads_target is True)
