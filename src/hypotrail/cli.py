@@ -1237,7 +1237,7 @@ def _journey_answer(args) -> int:
                 option_id = selection["option_id"]
         else:
             if args.value is not None:
-                option_id = recorded["option_id"]
+                option_id = recorded.get("option_id")
                 if (
                     question_id != "journey:success_criterion" or args.option != "adopt"
                     or not re.fullmatch(r"(?:mae|rmse)_reduction:(?:0\.05|0\.1|0\.2)", option_id or "")

@@ -562,6 +562,14 @@ def test_legacy_untyped_decision_does_not_prevent_native_choice_reads_or_fit(dev
     assert decisions.history(study, question_id="journey:discover_data") == []
     selector = ("journey", "--study", study, "--part", "pause", "--step", "success_criterion", "--value", "0.2")
     assert command(*selector)["pause"]["value"]["id"] == "mae_reduction:0.2"
+    before = command("status", "--study", study)
+    code, reply, _ = run_json(
+        "journey", "answer", "--study", study, "--pause", "success_criterion", "--option", "adopt",
+        "--value", "0.2", "--channel", "chat_choice", "--request-id", record["request_id"],
+        "--read-sequence", before["write_sequence"],
+    )
+    assert code != 0 and reply["error"]["code"] == "REQUEST_CONFLICT"
+    assert command("status", "--study", study) == before
     code, output, error = execute(study)
     assert code == 0, (output, error)
 
