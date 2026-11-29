@@ -2439,3 +2439,37 @@ def test_panel_chart_findings_and_data_headline_keep_both_original_branches():
             "without_rows": "The data card was read.",
         },
     }
+
+
+def test_page_keeps_the_review_recovery_and_end_labels():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "clients/vscode-companion/media/copy/page.js",
+        b"HT.copy.page = {"
+        b" reviewCard: 'Automatic decision \xc2\xb7 to review',"
+        b" notByYou: 'Chosen by the automatic mode, not by you.',"
+        b" valueLine: 'Value: ', toJudge: 'To judge: ',"
+        b" reopenedCard: 'Why we come back to it', setAside: 'Your answer was set aside',"
+        b" holdCard: 'On hold in your words',"
+        b" holdNote: 'Nothing on hold is confirmed until you resolve it, in the chat.',"
+        b" executionCard: 'First, the interrupted run',"
+        b" executionBody: 'A run stopped before it finished. It is listed under To handle;"
+        b" say in the chat, in your own words, that you know its outcome is unknown.',"
+        b" after: 'And after', exportPlanInChat: 'Azure ML export',"
+        b" deliverablesBody: (from, now) => `The study is at revision ${now}.`"
+        b"};",
+    )
+    assert program["read_panel_copy"](source) == {
+        "reviewCard": "Automatic decision · to review",
+        "notByYou": "Chosen by the automatic mode, not by you.",
+        "valueLine": "Value: ",
+        "toJudge": "To judge: ",
+        "reopenedCard": "Why we come back to it",
+        "setAside": "Your answer was set aside",
+        "holdCard": "On hold in your words",
+        "holdNote": "Nothing on hold is confirmed until you resolve it, in the chat.",
+        "executionCard": "First, the interrupted run",
+        "executionBody": "A run stopped before it finished. It is listed under To handle;"
+                         " say in the chat, in your own words, that you know its outcome is unknown.",
+        "after": "And after",
+    }
