@@ -40,6 +40,8 @@ FREEZE = "freeze"
 EXPOSURE = "exposure"
 RANKING_REVIEW = "ranking_review"
 EXPLORATION = "exploration"
+TARGET_LOOK = "target_look"
+EXPLORATION_WITHOUT_TARGET = "exploration_without_target"
 EXPLORATIONS_DIR = "explorations"
 
 

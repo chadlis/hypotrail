@@ -2,7 +2,6 @@
 
 import math
 import os
-import re
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -16,7 +15,8 @@ from hypotrail.core import study as layout
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 from hypotrail.ml.profile import LEVEL, associate, clustering_order
-from hypotrail.ml.tabular import development
+from hypotrail.ml.tabular import development, target_exploration
+from hypotrail.ml.tabular.exploration_records import record_path
 from hypotrail.ml.tabular.study import SAMPLING_ROLE, split_order_column
 
 
@@ -24,10 +24,12 @@ Cell = float | int | str | None
 Projection = Callable[[tuple[str, ...], tuple[str, ...]], Sequence[Mapping[str, Cell]]]
 NUMERIC_TYPES = ("numeric", "integer")
 SAMPLE_ROWS = 8
-MIN_GROUP_ROWS = 30
-MAX_GROUPS = 20
-OTHER_GROUP = "(other values)"
-ANALYSES = ("data_card", "split", "quality", "distribution", "correlation")
+MIN_GROUP_ROWS = target_exploration.MIN_GROUP_ROWS
+MAX_GROUPS = target_exploration.MAX_GROUPS
+OTHER_GROUP = target_exploration.OTHER_GROUP
+TARGET_ANALYSES = ("target_summary", "special_values", "mean_by")
+COLUMN_ANALYSES = ("distribution", "mean_by")
+ANALYSES = ("data_card", "split", "quality", "distribution", "correlation", *TARGET_ANALYSES)
 MEDIA_TYPE = "application/json"
 
 
@@ -221,7 +223,7 @@ def _distribution(name: str, column: Mapping, values: Sequence[Cell]) -> dict:
     ordinary = [value for value in values if value is not None]
     numeric = column["type"] in NUMERIC_TYPES
     summary, groups, n_groups, other, warnings = None, None, None, None, []
-    if numeric and len(set(ordinary)) > 12:
+    if numeric and len(set(ordinary)) > target_exploration.MAX_DISTINCT_BEFORE_BINNING:
         kind = "numeric"
         summary = _numeric_distribution(ordinary, total)
     else:
@@ -234,7 +236,9 @@ def _distribution(name: str, column: Mapping, values: Sequence[Cell]) -> dict:
             )
     missing = total - len(ordinary)
     marker = column.get("special_missing")
-    specials = [] if marker is None else [{**marker, "n_rows": missing, "share": _share(missing, total)}]
+    specials = [] if marker is None else [{
+        "value": marker["value"], "meaning": marker["meaning"], "n_rows": missing, "share": _share(missing, total),
+    }]
     return {
         "partition": DEV, "column": name, "role": column["role"], "type": column["type"], "kind": kind,
         "n_rows": total, "n_missing": missing if marker is None else 0, "special_values": specials, "numeric": summary,
@@ -305,14 +309,43 @@ def _split(declaration: Mapping, source: DevelopmentView) -> dict:
     return {"values": values, "rows_read": len(times), "reads_target": False}
 
 
+def _is_feature_or_time(declaration: Mapping, column: str | None) -> bool:
+    return column != declaration["target_column"] and declaration["columns"].get(column, {}).get("role") in ("feature", "time")
+
+
+def _target_values(analysis: str, declaration: Mapping, source: DevelopmentView, column: str | None) -> dict:
+    target, unit, columns = declaration["target_column"], declaration["target_unit"], declaration["columns"]
+    markers = {}
+    extras = ()
+    if analysis == "special_values":
+        markers = {name: fields["special_missing"] for name, fields in columns.items()
+                   if name != target and fields["role"] == "feature" and "special_missing" in fields}
+        extras = tuple(markers)
+    elif analysis == "mean_by":
+        extras = (column,)
+    rows = _project(source, source.ids, (target, *extras))
+    values = np.array([row[0] for row in rows], dtype=float)
+    if analysis == "target_summary":
+        result = target_exploration.target_summary(target, unit, values)
+    elif analysis == "special_values":
+        result = target_exploration.special_values(target, unit, values, markers, [row[1:] for row in rows])
+    else:
+        result = target_exploration.mean_by(target, unit, values, column, columns[column], [row[1] for row in rows])
+    return {"values": result, "rows_read": len(rows), "reads_target": True}
+
+
 def compute(
     analysis: str, declaration: Mapping, source: DevelopmentView, *, column: str | None = None, seed: str | None = None,
 ) -> dict:
     """Return values, count of projected rows, and whether the projection included the target."""
-    if column is not None and analysis != "distribution":
-        raise ValueError("Only distribution takes a column.")
+    if column is not None and analysis not in COLUMN_ANALYSES:
+        raise ValueError("Only distribution and mean_by take a column.")
     if analysis == "split":
         return _split(declaration, source)
+    if analysis in COLUMN_ANALYSES and not _is_feature_or_time(declaration, column):
+        raise ValueError("The analysis requires a feature or time column.")
+    if analysis in TARGET_ANALYSES:
+        return _target_values(analysis, declaration, source, column)
 
     columns = declaration["columns"]
     target = declaration["target_column"]
@@ -326,8 +359,6 @@ def compute(
         rows = _project(source, source.ids, structural)
         values = _quality(columns, structural, rows)
     elif analysis == "distribution":
-        if column not in structural or columns[column]["role"] not in ("feature", "time"):
-            raise ValueError("Distribution requires a feature or time column.")
         rows = _project(source, source.ids, (column,))
         values = _distribution(column, columns[column], [row[0] for row in rows])
     elif analysis == "correlation":
@@ -353,14 +384,8 @@ def _receipt(identifier: str, record: dict, ref: dict) -> dict:
     }
 
 
-def _exploration_path(identifier: str) -> str:
-    if re.fullmatch(r"exploration-[0-9a-f]{64}", identifier) is None:
-        raise IntegrityError("ARTIFACT_INTEGRITY", "The journal names an invalid exploration ID.", stage="artifact")
-    return f"{study_write.EXPLORATIONS_DIR}/{identifier}.json"
-
-
 def _replay(study: Path, identifier: str, request_id: str, identity: dict) -> dict:
-    path = _exploration_path(identifier)
+    path = record_path(identifier)
     if not artifacts.resolve(study, path).is_file():
         raise IntegrityError("ARTIFACT_INTEGRITY", "The recorded exploration is missing.", stage="artifact")
     ref = artifacts.ref_of_existing(study, path, media_type=MEDIA_TYPE, role=study_write.EXPLORATION)
@@ -387,10 +412,9 @@ def _explore_locked(study: Path, write: study_write.Write, analysis: str, column
         return recorded, True
 
     declaration = canonical.loads(artifacts.read_verified(study, workload_ref))
-    if analysis == "distribution":
-        metadata = declaration["columns"].get(column, {})
-        if column == declaration["target_column"] or metadata.get("role") not in ("feature", "time"):
-            raise study_write.invalid_arguments("Distribution requires a feature or time column.", study_write.EXPLORE)
+    if analysis in COLUMN_ANALYSES and not _is_feature_or_time(declaration, column):
+        message = "Distribution requires a feature or time column." if analysis == "distribution" else "Target means require a feature or time column."
+        raise study_write.invalid_arguments(message, study_write.EXPLORE)
     digest, seed = None, None
     if analysis == "split" and split_order_column(declaration) is None:
         expected, population = development.assignments(study, spec)
@@ -411,8 +435,12 @@ def _explore_locked(study: Path, write: study_write.Write, analysis: str, column
     }
     identifier = f"exploration-{canonical.digest(record)}"
     write.begin()
-    ref = artifacts.publish_record(study, _exploration_path(identifier), record, role=study_write.EXPLORATION)
+    ref = artifacts.publish_record(study, record_path(identifier), record, role=study_write.EXPLORATION)
     write.wrote(study_write.EXPLORATION, identifier)
+    if record["reads_target"]:
+        write.wrote(study_write.TARGET_LOOK, identifier)
+    else:
+        write.wrote(study_write.EXPLORATION_WITHOUT_TARGET, identifier)
     return _receipt(identifier, record, ref), False
 
 
@@ -423,8 +451,8 @@ def explore(study: Path, analysis: str, column: str | None, *, read_sequence: in
         raise study_write.invalid_arguments("Give --read-sequence for an exploration.", study_write.EXPLORE)
     if analysis not in ANALYSES:
         raise study_write.invalid_arguments("Give a declared exploration analysis.", study_write.EXPLORE)
-    if (column is not None) != (analysis == "distribution"):
-        raise study_write.invalid_arguments("Give --column for distribution only.", study_write.EXPLORE)
+    if (column is not None) != (analysis in COLUMN_ANALYSES):
+        raise study_write.invalid_arguments("Give --column for distribution or mean_by only.", study_write.EXPLORE)
     layout.read_spec(study)
     with study_write.locked(study, study_write.EXPLORE, request_id, read_sequence=read_sequence) as write:
         return _explore_locked(study, write, analysis, column, request_id)
