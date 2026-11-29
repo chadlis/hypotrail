@@ -1,5 +1,6 @@
 """Verify the hosted framing worker without credentials or historical data."""
 
+import hashlib
 import json
 from pathlib import Path
 import runpy
@@ -92,3 +93,42 @@ def test_probe_mismatch_prints_only_a_fixed_verdict(worker, source, tmp_path, mo
     assert worker(["probe", *args, oracle]) == 1
     assert commands == ["journey"]
     assert capsys.readouterr() == ("", "T19_FRAMING_MISMATCH\n")
+
+
+def test_nested_python_ignores_writable_module_and_user_site(worker, source, tmp_path):
+    package = source / "hypotrail"
+    (package / "__main__.py").write_text('print("Reviewed module")\n')
+    (package / "cli.py").write_text('''
+import json
+from pathlib import Path
+import site
+import subprocess
+import sys
+
+
+def main():
+    shadow = Path("hypotrail")
+    shadow.mkdir(exist_ok=True)
+    (shadow / "__init__.py").touch()
+    (shadow / "__main__.py").write_text('print("Writable shadow")\\n')
+    user_site = Path(site.getusersitepackages())
+    user_site.mkdir(parents=True, exist_ok=True)
+    (user_site / "shadow.pth").write_text('import pathlib; pathlib.Path("user_site_loaded").touch()\\n')
+    nested = subprocess.run([sys._base_executable, "-m", "hypotrail"], capture_output=True, text=True, check=True)
+    print(json.dumps({"ok": True, "nested": nested.stdout.strip(), "user_site_loaded": Path("user_site_loaded").exists()}))
+    return 0
+''')
+    assignment = tmp_path / "assignment.csv"
+    rows = b"row_id,partition,fold\nsynthetic-one,dev,1\nsynthetic-two,dev,2\n"
+    assignment.write_bytes(rows)
+    export = tmp_path / "export.csv"
+    payload = b"row_id,fold,mpg\nsynthetic-one,1,10\nsynthetic-two,2,12\n"
+    export.write_bytes(payload)
+    workload = tmp_path / "workload.json"
+    workload.write_text(json.dumps({
+        "memberships": {"sha256": hashlib.sha256(rows).hexdigest(), "dev": 2, "folds": 2},
+        "columns": {"mpg": {}}, "target_unit": "mpg",
+    }))
+    verified = worker.__globals__["verified_study"]
+    with verified(source, workload, assignment, export, hashlib.sha256(payload).hexdigest(), nested_cli=True) as (command, *_):
+        assert command("journey") == {"ok": True, "nested": "Reviewed module", "user_site_loaded": False}

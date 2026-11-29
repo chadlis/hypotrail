@@ -56,7 +56,7 @@ def verified_study(source, workload, assignment, export, export_pin, *, nested_c
         }
         if nested_cli:
             # The isolated bootstrap imports directly. Advance's children use python -m.
-            environment["PYTHONPATH"] = str(source)
+            environment.update(PYTHONPATH=str(source), PYTHONSAFEPATH="1", PYTHONNOUSERSITE="1")
 
         def invoke(program, *args):
             with tempfile.TemporaryFile(dir=scratch) as output:
