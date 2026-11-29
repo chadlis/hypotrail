@@ -128,7 +128,7 @@
       "then": {
         "properties": {
           "data": {
-            "required": ["yaml", "python"],
+            "required": ["yaml", "python", "panel"],
             "additionalProperties": false,
             "properties": {
               "yaml": {
@@ -143,6 +143,11 @@
                   "type": "object",
                   "additionalProperties": {"type": "string"}
                 }
+              },
+              "panel": {
+                "type": "object",
+                "required": ["stepcard"],
+                "additionalProperties": {"type": "object"}
               }
             }
           }

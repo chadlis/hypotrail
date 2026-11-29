@@ -202,6 +202,44 @@ def read_english_javascript(source: Source) -> dict:
     return catalog
 
 
+_STEP_CARD_COPY = {
+    "nowHeading", "blocks", "more", "waits", "see", "conclude", "cannot", "cited",
+    "citedNone", "how", "trap", "others", "showChart", "noChart", "stale", "pending",
+    "notComputed", "failed", "unavailable", "reading", "frames", "pause", "budget",
+    "budgetTitle", "decided", "who", "noDecision", "inProgress", "waitsYou", "marks",
+}
+
+
+def read_panel_step_card_copy(source: Source) -> dict:
+    """Port the approved card chrome and the templates driven by plain parameters."""
+    catalog = read_english_javascript(source)
+    namespace, = [entry["value"] for entry in catalog["exports"] if entry["name"] == "stepcard"]
+
+    def convert(node: dict):
+        kind = node["kind"]
+        if kind == "string":
+            return node["value"]
+        if kind == "object":
+            return {entry["key"]: convert(entry["value"]) for entry in node["entries"]}
+        if kind == "function" and node["body"]["kind"] == "template":
+            parameters = node["parameters"]
+            parts = []
+            for part in node["body"]["parts"]:
+                if part["kind"] == "text":
+                    parts.append(part["value"].replace("{", "{{").replace("}", "}}"))
+                elif part.get("expression") in parameters and part["syntax"]["kind"] == "reference":
+                    parts.append("{" + part["expression"] + "}")
+                else:
+                    raise ValueError("Unmapped panel template expression.")
+            return {"template": "".join(parts), "parameters": parameters}
+        raise ValueError("Unmapped panel template syntax.")
+
+    return {
+        entry["key"]: convert(entry["value"])
+        for entry in namespace["entries"] if entry.get("key") in _STEP_CARD_COPY
+    }
+
+
 _STATIC_FILES = ("glossary", "learn", "step_cards", "steps")
 
 
@@ -438,6 +476,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 for name in _SELECTORS
             },
             "python": {"duplicate_rows": read_duplicate_texts(sources[f"{_ENGINE}/junior.py"])},
+            "panel": {"stepcard": read_panel_step_card_copy(sources[f"{_COPY}/stepcard.js"])},
         },
     }
     return catalogs

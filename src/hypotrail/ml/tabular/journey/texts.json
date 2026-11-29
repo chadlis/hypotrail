@@ -742,6 +742,85 @@
         "grouped": "{rows} development rows form {groups} groups of identical rows. Each group is treated as one entity: its rows always stay together on one side of every split.",
         "ungrouped": "{rows} development rows form {groups} groups of identical rows."
       }
+    },
+    "panel": {
+      "stepcard": {
+        "nowHeading": {
+          "template": "Now · Step {i}/{n}",
+          "parameters": [
+            "i",
+            "n"
+          ]
+        },
+        "blocks": {
+          "brief": "The use case",
+          "picture": "The step in one picture",
+          "establish": "What the step must establish",
+          "answer": "To answer, look",
+          "limit": "What it does not say · Next"
+        },
+        "more": "Read more",
+        "waits": "The chat waits for",
+        "see": "What we see",
+        "conclude": "What we conclude",
+        "cannot": "What we cannot conclude",
+        "cited": {
+          "template": "numbers cited from the registered result · revision {rev}",
+          "parameters": [
+            "rev"
+          ]
+        },
+        "citedNone": "made-up example: no number of the study",
+        "how": "How to read it",
+        "trap": "Watch out",
+        "others": {
+          "template": "Other charts ({n})",
+          "parameters": [
+            "n"
+          ]
+        },
+        "showChart": "See the chart",
+        "noChart": "No chart for this point.",
+        "stale": "Stale: no longer matches the study",
+        "pending": "Computing, started from the chat. The result will show here; nothing to answer now.",
+        "notComputed": "Not computed yet.",
+        "failed": "This result did not pass its integrity check: it is not drawn.",
+        "unavailable": "Chart not available in this version.",
+        "reading": "Reading the registered values...",
+        "frames": {
+          "none": "○ No data read",
+          "structure": "◇ Structure, without the target",
+          "development": "◐ Development evidence",
+          "final": "● Final evidence",
+          "illustration": "✎ Illustration"
+        },
+        "pause": {
+          "title": "Pause · the exploration is read before the models.",
+          "body": "The plan stops here: no model is fitted yet. Read the charts, then answer in the chat."
+        },
+        "budget": {
+          "template": "{u} of {m} used",
+          "parameters": [
+            "u",
+            "m"
+          ]
+        },
+        "budgetTitle": "Variant budget:",
+        "decided": "Decided:",
+        "who": {
+          "you": "your words",
+          "automatic": "automatic: not your words, to review",
+          "delegated": "delegated"
+        },
+        "noDecision": "Nothing to decide at this step.",
+        "inProgress": "in progress, see Now",
+        "waitsYou": "waits for you",
+        "marks": {
+          "done": "done:",
+          "current": "current:",
+          "later": "upcoming:"
+        }
+      }
     }
   }
 }

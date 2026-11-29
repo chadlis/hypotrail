@@ -411,3 +411,31 @@ def test_named_template_rejects_an_unmapped_expression():
             "conversion": None,
             "format": None,
         }, {})
+
+
+def test_panel_step_card_copy_selects_the_english_literals_and_named_parameters():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "clients/vscode-companion/media/copy/stepcard.js",
+        b"HT.copy.stepcard = {"
+        b"  nowHeading: (i, n) => `  Now ${i}/${n}  `,"
+        b"  blocks: {picture: '  Picture  ', answer: 'Look'},"
+        b"  cited: n => `record ${n}`,"
+        b"  anotherLanguage: {fr: 'French'}, brief: {pending: 'Excluded PDF intake'}"
+        b"};\n",
+    )
+    assert program["read_panel_step_card_copy"](source) == {
+        "nowHeading": {"template": "  Now {i}/{n}  ", "parameters": ["i", "n"]},
+        "blocks": {"picture": "  Picture  ", "answer": "Look"},
+        "cited": {"template": "record {n}", "parameters": ["n"]},
+    }
+
+
+def test_panel_step_card_copy_refuses_an_unbound_template_expression():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "clients/vscode-companion/media/copy/stepcard.js",
+        b"HT.copy.stepcard = {nowHeading: n => `Now ${unknown(n)}`};\n",
+    )
+    with pytest.raises(ValueError, match="Unmapped panel template"):
+        program["read_panel_step_card_copy"](source)
