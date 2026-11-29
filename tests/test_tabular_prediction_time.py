@@ -19,7 +19,7 @@ def _continue_from_data_card(folder, inputs):
     code, first, err = run_json("journey", "--study", folder, "--part", "pause")
     assert code == 0 and err == ""
     assert first["steps"]["current"] == {"step": "discover_data", "n": 1}
-    assert first["steps"]["total"] == 1
+    assert first["steps"]["total"] == 14
     pause = first["pause"]
     code, response, err = run_json(
         "decide", "--study", folder, "--author", "proxy", "--source", "Synthetic test fixture",

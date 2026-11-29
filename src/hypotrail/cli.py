@@ -1185,7 +1185,7 @@ def _journey(args) -> int:
         if (current, pause_kind) == ("success_criterion", "choice"):
             # Leave room for the full choice explanation within the chat read's byte limit.
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == current]}
-        elif current == "feature_availability" or (current, pause_kind) == ("error_metric", "decision"):
+        elif current in {"discover_data", "feature_availability"} or (current, pause_kind) == ("error_metric", "decision"):
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["state"] != "upcoming"]}
         print(json.dumps(payload, separators=(",", ":")))
     else:

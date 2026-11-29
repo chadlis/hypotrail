@@ -179,7 +179,9 @@ def read(
     first_decisions = decisions.history(study, question_id=f"journey:{_DISCOVER_DATA}")
     steps = guide.steps({"decisions": first_decisions}, order, [moment], {_DISCOVER_DATA: {"complete": True, "results": []}})
     criterion_measure = None
-    if step == "current" and steps["current"] is None:
+    if step == "current" and steps["current"] is not None:
+        steps = _steps_after_data_card({"decisions": first_decisions}, content, copy["companion"])
+    elif step == "current":
         prediction_decisions = decisions.history(study, question_id=f"journey:{_PREDICTION_TIME}")
         framing_decisions = [*first_decisions, *prediction_decisions]
         _, applicable = guide.step_decisions(prediction_decisions)
