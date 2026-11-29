@@ -194,6 +194,38 @@ def target_looks(study: Path, entries: Sequence[Mapping]) -> int:
     return sum(observed.values())
 
 
+def named_development_looks(study: Path, entries: Sequence[Mapping], count: int) -> tuple[str, ...]:
+    """Name the activities only if every counted look is a verified Development aggregate."""
+    from .explore import TARGET_ANALYSES
+
+    retained_specs = {
+        spec["revision"]: spec for spec in revisions.revision_specs(study) if not evaluator.is_protected(spec)
+    }
+    activities = {}
+    for write in explorations.completed_writes(entries, require_exact_marks=True):
+        if write.reads_target is not True or write.identifier in activities:
+            continue
+        header = explorations.read_header(study, write, retained_specs, expected_target=True)
+        if header is None:
+            return ()
+        analysis, column = header.metadata["analysis"], header.metadata["column"]
+        # A data card can include sampled rows. Do not open its body to name a look.
+        expected_column = bool(column) if analysis == "mean_by" else column is None
+        if analysis not in TARGET_ANALYSES or not expected_column:
+            return ()
+        evidence = explorations.verify_body(header)
+        if evidence is None:
+            return ()
+        try:
+            record = canonical.loads(evidence.data)
+        except InvalidInputError:
+            return ()
+        if not isinstance(record.get("values"), dict) or canonical.dumps(record) != evidence.data:
+            return ()
+        activities[write.identifier] = f"eda.{analysis}:{column}" if column else f"eda.{analysis}"
+    return tuple(sorted(set(activities.values()))) if len(activities) == count else ()
+
+
 def preparation_evidence(
     study: Path, spec: dict, entries: Sequence[Mapping], *, development_sha256: str,
     distribution_columns: Sequence[str], marked_only: bool = False, allow_partial: bool = False,

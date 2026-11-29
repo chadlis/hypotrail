@@ -12,7 +12,8 @@ from ...core.cite import CitedSegment, CitedValue, Segment, Unavailable, fmt_num
 from ..partitions import DEV, PUBLIC_CHECK
 from .development import PIN_ENV
 from .exploration_records import (
-    TRAIN_EXPLORATIONS, current_split, journal_before_training, preparation_evidence, target_looks, training_progress,
+    TRAIN_EXPLORATIONS, current_split, journal_before_training, named_development_looks, preparation_evidence,
+    target_looks, training_progress,
 )
 
 
@@ -528,6 +529,11 @@ def read(
                     look_count = target_looks(study, journal)
                     if look_count == 0:
                         digest.append(copy["guide"]["decision_summary"]["preparation_without_target_look"])
+                    elif activities := named_development_looks(study, journal, look_count):
+                        labels = [_guide_activity_words(activity, copy["audience"]) for activity in activities]
+                        words = copy["preparation"]
+                        summary = words["target_looks"].format_map(draft_look_fields(look_count, _join_guide_words(labels)))
+                        digest.extend([summary, words["look_explanation"]])
         elif current["step"] == _TRAIN_EDA and len(training_results) == len(TRAIN_EXPLORATIONS):
             approved = copy["training_work"]
             explanation = content["steps"][_TRAIN_EDA]

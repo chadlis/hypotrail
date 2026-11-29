@@ -13,6 +13,7 @@ from test_journey_answer import answer_arguments
 from test_journey_read import REFERENCE
 from test_tabular_criterion_pause import _criterion_arguments, _reach_criterion, _select_current
 from test_tabular_init import initialize, inputs
+from test_tabular_run import authorize_export
 from test_tabular_split_pause import _advance, _authorize_split, _split_inputs
 
 from hypotrail import cli
@@ -140,24 +141,52 @@ def test_native_preparation_matches_the_approved_draft_pause(tmp_path, monkeypat
     assert following["pause"] is None
 
 
-def test_native_preparation_digest_does_not_claim_no_prior_target_look(tmp_path, monkeypatch):
+@pytest.mark.parametrize("unverified", [None, "body", "sample"])
+def test_native_preparation_digest_names_only_verified_aggregate_looks(tmp_path, monkeypatch, unverified):
     study = _walk_native_framing(
         tmp_path, monkeypatch, horsepower=(10, 12, 11, 11, 100), target_values=(12, 28, 25, 36, 44),
     )
     code, advanced, err = _advance(study, write_journal.write_sequence(study), "synthetic-quality-before-look")
     assert code == 0 and err == "" and advanced["pause"]["id"] == "preprocessing"
-    code, looked, err = run_json(
-        "explore", "--study", study, "--analysis", "target_summary",
-        "--read-sequence", advanced["write_sequence"], "--request-id", "synthetic-prior-target-look",
-    )
-    assert code == 0 and err == "" and looked["exploration"]["reads_target"] is True
+    analyses = [("target_summary", ()), ("mean_by", ("--column", "horsepower")), ("target_summary", ())]
+    if unverified == "sample":
+        analyses.append(("data_card", ()))
+    historical_export = tmp_path / "historical.csv"
+    historical_export.write_bytes((tmp_path / "development.csv").read_bytes().replace(b",synthetic\n", b",historical\n"))
+    for index, (analysis, args) in enumerate(analyses):
+        with monkeypatch.context() as source:
+            if analysis == "mean_by":
+                authorize_export(source, historical_export)
+            code, looked, err = run_json(
+                "explore", "--study", study, "--analysis", analysis, *args,
+                "--read-sequence", write_journal.write_sequence(study), "--request-id", f"synthetic-prior-target-look-{index}",
+            )
+        assert code == 0 and err == "" and looked["exploration"]["reads_target"] is True
+    if unverified == "body":
+        last = write_journal.entries(study)[-1]["written"][0]["id"]
+        record = study / explorations.record_path(last)
+        record.write_bytes(record.read_bytes() + b" ")
+    if unverified == "sample":
+        verify = explorations.verify_body
+
+        def refuse_sample(header):
+            assert header.metadata["analysis"] != "data_card"
+            return verify(header)
+
+        monkeypatch.setattr(explorations, "verify_body", refuse_sample)
     before = write_journal.entries(study)
     read = _check_framing_pause(study, "08-preprocessing-pause.json", 8)
-    assert read["ledger"]["target_looks"] == 1
+    assert read["ledger"]["target_looks"] == len(analyses)
     chat = json.loads(REFERENCE.with_name("08-preprocessing.chat.json").read_bytes())
-    assert "".join(segment["text"] for segment in read["pause"]["digest"]) == (
-        chat[0]["parts"][1]["text"].split(" Look at the target:")[0]
-    )
+    expected = chat[0]["parts"][1]["text"].split(" Look at the target:")[0]
+    if unverified is None:
+        expected += (
+            " This preparation is proposed after 3 look(s) at the target (a target mean by group (horsepower) "
+            "and the target summary). A look at the target is an analysis that read the variable to predict. "
+            "This is not a mistake: it is recorded because a choice guided by the target can make the development "
+            "figures slightly optimistic."
+        )
+    assert "".join(segment["text"] for segment in read["pause"]["digest"]) == expected
     assert write_journal.entries(study) == before
 
 
