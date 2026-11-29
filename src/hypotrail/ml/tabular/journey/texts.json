@@ -897,6 +897,19 @@
         "guided_proposal_tail": "If it suits you, say that you adopt it; otherwise say what you change.",
         "proposal": "Proposal on {decision}: \"{restatement}\"",
         "recommendation": "Recommended: {reason}",
+        "recommendation_reasons": {
+          "prediction_time": "The case states this moment; confirm it fits how the score will be used.",
+          "feature_availability": "The case's statement for each column, with every doubtful or undocumented column excluded: a doubt about the timing is a leakage risk.",
+          "split": "k-fold cross-validation uses every development row once as validation, so the estimate rests on more rows than one validation set.",
+          "preparation": "The default changes nothing (no missing-value indicator column, missing cells still imputed; no grouping, no cap, no transform), so the results stay comparable and nothing is tuned on the outcome.",
+          "model_variant": "The penalty chosen by nested cross-validation is the simplest check that the candidate is not fitting noise; it counts as one trial of the budget of three.",
+          "final_test": "This is the configuration you chose; the holdout (final test) measures it once.",
+          "criterion_metric_choice": " The metric is the mean absolute error (MAE): every error weighs the same and it reads in the unit of the target. Choose the RMSE instead if one big miss is much worse than several small ones.",
+          "split_folds": " Here {folds} folds.",
+          "error_metric": "The MAE: every error weighs the same, and it reads in {unit}. The RMSE is the alternative: one big miss weighs much more; choose it if one big miss costs much more than several small ones.",
+          "criterion_minimum": "The middle option, {minimum}% less error than the reference (predict the mean): a moderate bar chosen by convention, not from the costs of this case. Keep it, or name the minimum your team needs.",
+          "criterion_business_bar": " The business bar is the current method's error, {business_bar} from the use-case brief: both levels are fixed now and judged on the final test."
+        },
         "scheduled_activity": "Next: {activity}, run without asking you{on}.",
         "data_card": {
           "sealed": "The holdout (final test), {sealed_rows} rows, stays sealed and is opened once at the end.",
@@ -1240,6 +1253,15 @@
           "2": "the second variant model",
           "3": "the third variant model",
           "fallback": "an analysis"
+        },
+        "guide_status": {
+          "requires_step": "This step waits for an earlier step.",
+          "read_exploration": "The exploration's charts are shown and no model is fitted yet. Read them, then say whether we move on to the models.",
+          "done": "Every step of the plan is done. Before relying on the conclusion, read the limits the report lists.",
+          "conclusion_outdated": "The conclusion was confirmed before a decision it summarizes changed, so its text may no longer describe the study; you will be asked to confirm it again.",
+          "await_words": "A proposal on {decision} is waiting for your answer. Read its restatement and say whether you adopt it, or what you would change.",
+          "resolve_hold": "You put {decision} on hold, in your words: \"{condition}\". Is that condition met now? Your answer, in your own words, lifts the hold or keeps it; while it is on hold, nothing it covers is confirmed.",
+          "requires_decisions": "This step waits for earlier steps: {required_decisions}."
         }
       },
       "criterion": {
@@ -3222,6 +3244,16 @@
         "loadError": "The evidence could not be read.",
         "showList": "Show the list of results",
         "retry": "Retry",
+        "idLine": {
+          "parameters": [
+            "rid8",
+            "current"
+          ],
+          "variants": {
+            "current": "{rid8}… · current",
+            "stale": "{rid8}… · stale"
+          }
+        },
         "fullId": "Full id",
         "copyId": "Select the id",
         "copyFallback": "The id is highlighted: copy it with the keyboard.",
@@ -3252,6 +3284,9 @@
             "changed"
           ]
         },
+        "exposure": {
+          "separator": " · "
+        },
         "showInReport": "Show in report",
         "notInReport": "This result is not cited in the current report",
         "askAgent": "Ask the agent about this",
@@ -3278,6 +3313,16 @@
             "replicates",
             "level"
           ]
+        },
+        "intervalTitle": {
+          "parameters": [
+            "metric",
+            "level"
+          ],
+          "variants": {
+            "with_level": "{metric} with its interval ({level})",
+            "without_level": "{metric} with its interval"
+          }
         },
         "differenceTitle": {
           "template": "{metric} difference: {candidate} minus {reference}",
@@ -3332,7 +3377,29 @@
           "not_rendered": "not rendered",
           "failed": "failed"
         },
+        "sourceStatus": {
+          "parameters": [
+            "label",
+            "matches"
+          ],
+          "variants": {
+            "current": "{label} · sha ok",
+            "stale": "{label} · changed since recorded"
+          }
+        },
         "yourDecision": "your decision",
+        "impact": {
+          "parameters": [
+            "title",
+            "change",
+            "stale",
+            "kept"
+          ],
+          "variants": {
+            "with_kept": "Changing {title} ({change}) would make {stale} stale; {kept} would stay current.",
+            "without_kept": "Changing {title} ({change}) would make {stale} stale."
+          }
+        },
         "noImpact": "No recorded change of a decision would make this result stale.",
         "showTable": "Show as a table",
         "hideTable": "Hide the table",

@@ -297,6 +297,7 @@ _EVIDENCE_COPY = {
     "before", "beforeItem", "done", "notYet", "openedAt", "evaluated", "changedAfter",
     "trials", "trialsWhy", "finalEvidenceTitle", "finalNotYet", "finalAbsent", "finalStale",
     "finalModels", "finalCriterion", "criterionStatus", "interval", "to", "close",
+    "idLine", "fullId", "copyId", "copyFallback", "sourceStatus", "impact", "exposure", "intervalTitle",
 }
 _DECISIONS_COPY = {
     "trialsTitle", "proposedValue", "details", "availability", "evidenceChip", "slotWords",
@@ -448,6 +449,18 @@ _COMPOUND_PANEL_TEMPLATES = {
     ),
     ("evidence", "openedAt"): (
         ("rev", "time"), "time", ("with_time", "without_time"),
+    ),
+    ("evidence", "idLine"): (
+        ("rid8", "current"), "current", ("current", "stale"),
+    ),
+    ("evidence", "sourceStatus"): (
+        ("label", "matches"), "matches", ("current", "stale"),
+    ),
+    ("evidence", "impact"): (
+        ("title", "change", "stale", "kept"), "kept", ("with_kept", "without_kept"),
+    ),
+    ("evidence", "intervalTitle"): (
+        ("metric", "level"), "level", ("with_level", "without_level"),
     ),
     ("junior", "finalTest", "sealed"): (
         ("rows", "method"), ("lookup", "METHOD", "method"),
@@ -898,6 +911,18 @@ def read_sealed_final_test(node: dict, methods: dict) -> dict:
     )
 
 
+def read_evidence_exposure(node: dict) -> dict[str, str]:
+    """Check the old exposure field order and separator against its Track binding."""
+    parameters = ["purpose", "partition", "rows"]
+    if node["kind"] != "function" or node["parameters"] != parameters:
+        raise ValueError("Unmapped evidence exposure fields.")
+    body = _ungroup(node["body"])
+    match = re.fullmatch(r"\[purpose, partition, rows\]\.filter\(Boolean\)\.join\('([^']+)'\)", body.get("source", ""))
+    if body.get("type") != "CallExpression" or match is None:
+        raise ValueError("Unmapped evidence exposure layout.")
+    return {"separator": match[1]}
+
+
 def read_panel_copy(source: Source) -> dict:
     """Port the selected panel copy and templates driven by plain parameters."""
     name = PurePosixPath(source.path).stem
@@ -908,6 +933,8 @@ def read_panel_copy(source: Source) -> dict:
 
     def convert(node: dict, path: tuple[str, ...], excluded=frozenset()):
         qualified = (name, *path)
+        if qualified == ("evidence", "exposure"):
+            return read_evidence_exposure(node)
         if name == "decisions" and len(path) == 1:
             if path[0] in {"basis", "channelWords", "proposalStatus"}:
                 return read_decision_history_copy(path[0], node)
@@ -1532,6 +1559,28 @@ def read_audience_copy(source: Source) -> dict[str, dict[str, str]]:
     }
 
 
+def read_guide_status_copy(source: Source) -> dict[str, str]:
+    """Read the retained wait, hold, and completion wording of the English guide."""
+    bindings = _JOURNEY_MODULE.read_bytes()
+    hold = _mapped_binding_fields(bindings, "guide_hold_fields", {
+        'decision_words(action.get("decision"))': '_guide_decision_words(action.get("decision"), audience)',
+        "said": 'str(action.get("user_words") or "").strip()',
+    })
+    required = _mapped_binding_fields(bindings, "guide_requires_fields", {
+        "needed": '_join_guide_words([_guide_decision_words(decision, audience) for decision in action.get("requires") or []])',
+    })
+    return _read_pinned_passages(source, {
+        350: "requires_step",
+        367: "read_exploration",
+        380: "done",
+        419: "conclusion_outdated",
+    }, {
+        328: ("await_words", hold),
+        340: ("resolve_hold", hold),
+        349: ("requires_decisions", required),
+    })
+
+
 def read_activity_variant_copy(source: Source) -> dict[str, str]:
     """Read the English special activity labels and unknown-activity fallback."""
     tree = ast.parse(source.content, source.path)
@@ -1789,6 +1838,27 @@ def read_decision_summaries(source: Source, bindings: bytes) -> dict[str, str]:
     }
 
 
+def read_recommendation_copy(source: Source, english: list[dict], bindings: bytes) -> dict[str, str]:
+    """Read the default regression recommendation reasons and their bound facts."""
+    passages = {entry["line"]: entry["english"] for entry in english if entry["line"] in (702, 723, 829, 839)}
+    return {
+        **read_selected_python_literals(source, {
+            673: "prediction_time", 691: "feature_availability", 697: "split", 706: "preparation",
+            715: "model_variant", 732: "final_test", 847: "criterion_metric_choice",
+        }),
+        "split_folds": named_template(passages[702], read_binding_fields(bindings, "recommendation_fold_fields")),
+        "error_metric": named_template(passages[723], _mapped_binding_fields(bindings, "recommendation_error_unit_fields", {
+            '_unit_of(state) or "the unit of the target"': 'unit or "the unit of the target"',
+        })),
+        "criterion_minimum": named_template(passages[829], _mapped_binding_fields(bindings, "recommendation_minimum_fields", {
+            "pct": 'round(100 * float(value["min_share"]))',
+        })),
+        "criterion_business_bar": named_template(passages[839], _mapped_binding_fields(bindings, "criterion_bar_fields", {
+            'format_value(bar, "f1", "en")': 'fmt_number(bar, "f1")',
+        })),
+    }
+
+
 def read_guide_copy(source: Source) -> dict:
     """Read the plan recap, guided proposal, and run follow-up wording."""
     assignments = _assignments(source)
@@ -1813,6 +1883,7 @@ def read_guide_copy(source: Source) -> dict:
             "audience.decision_words(decision)": "_guide_decision_words(decision, audience)",
         })),
         "recommendation": named_template(passages[1267], read_binding_fields(bindings, "guide_recommendation_fields")),
+        "recommendation_reasons": read_recommendation_copy(source, english, bindings),
         "scheduled_activity": named_template(passages[1302], _mapped_binding_fields(bindings, "guide_run_fields", {
             "audience.activity_words(activity)": "_guide_activity_words(activity, audience)",
             "on": "''",
@@ -2202,6 +2273,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "audience": {
                     **read_audience_copy(sources[f"{_ENGINE}/audience.py"]),
                     "activity_variants": read_activity_variant_copy(sources[f"{_ENGINE}/audience.py"]),
+                    "guide_status": read_guide_status_copy(sources[f"{_ENGINE}/audience.py"]),
                 },
                 "criterion": read_criterion_copy(sources[f"{_ENGINE}/criterion.py"]),
             },

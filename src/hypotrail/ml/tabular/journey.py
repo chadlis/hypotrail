@@ -63,6 +63,23 @@ def page_since_count_variant(n: int) -> str:
     return "one" if n == 1 and not isinstance(n, bool) else "several"
 
 
+def evidence_currency_variant(current: bool) -> str:
+    return "current" if current else "stale"
+
+
+def evidence_impact_variant(kept: str) -> str:
+    return "with_kept" if kept else "without_kept"
+
+
+def evidence_interval_title_variant(level: str | None) -> str:
+    return "with_level" if level else "without_level"
+
+
+def evidence_exposure_text(purpose: str, partition: str, rows: str, separator: str) -> str:
+    """Join the available exposure labels in the display order."""
+    return separator.join(filter(None, (purpose, partition, rows)))
+
+
 def lesson_interval_conclusion_variant(low: int | float | None, high: int | float | None) -> str:
     """Select the chart's interval wording from its recorded bounds."""
     if not all(type(bound) in (int, float) and (not isinstance(bound, float) or isfinite(bound))
@@ -183,6 +200,21 @@ def _join_guide_words(words: Sequence[str]) -> str:
     return ", ".join(words[:-1]) + " and " + words[-1]
 
 
+def guide_requires_fields(action: Mapping[str, Sequence[str]], audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the labels of Decisions still required for the current step."""
+    return {"required_decisions": _join_guide_words([
+        _guide_decision_words(decision, audience) for decision in action.get("requires") or []
+    ])}
+
+
+def guide_hold_fields(action: Mapping[str, str], audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the pending Decision and display wording of its recorded hold condition."""
+    return {
+        "decision": _guide_decision_words(action.get("decision"), audience),
+        "condition": str(action.get("user_words") or "").strip(),
+    }
+
+
 def activity_label_fields(
     spec: Mapping[str, str], base: str, column: str, ordinals: Mapping[str, str],
 ) -> dict[str, str | None]:
@@ -274,6 +306,21 @@ def guide_proposal_fields(decision: str, label: str, audience: Mapping[str, Mapp
 def guide_recommendation_fields(rec: Mapping[str, str]) -> dict[str, str]:
     """Bind the reason for the Track's recommendation."""
     return {"reason": rec["why"]}
+
+
+def recommendation_fold_fields(value: Mapping[str, int]) -> dict[str, int]:
+    """Bind the recorded fold count in the proposed split."""
+    return {"folds": value["folds"]}
+
+
+def recommendation_error_unit_fields(unit: str | None) -> dict[str, str]:
+    """Bind the Workload unit used to explain the error measure."""
+    return {"unit": unit or "the unit of the target"}
+
+
+def recommendation_minimum_fields(value: Mapping[str, float | str]) -> dict[str, int]:
+    """Present the proposed relative minimum as a whole percentage."""
+    return {"minimum": round(100 * float(value["min_share"]))}
 
 
 def guide_run_fields(activity: str | None, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:

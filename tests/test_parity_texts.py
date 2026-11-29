@@ -1293,6 +1293,58 @@ def test_lesson_report_keeps_its_own_brief_and_variant_labels():
     assert engine["variant_names"]["fit.variant:2"] == "Second variant"
 
 
+def test_guide_status_copy_keeps_required_decisions_and_the_completion_limits():
+    from hypotrail.ml.tabular.journey import guide_hold_fields, guide_requires_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]
+    status = copy["audience"]["guide_status"]
+    assert status["done"] == (
+        "Every step of the plan is done. Before relying on the conclusion, read the limits the report lists."
+    )
+    assert status["requires_decisions"].format_map(guide_requires_fields(
+        {"requires": ["model_choice", "conclusion"]}, copy["audience"],
+    )) == "This step waits for earlier steps: the model choice and the conclusion."
+    assert status["resolve_hold"].format_map(guide_hold_fields(
+        {"decision": "model_choice", "user_words": "  Check the diagnostics first.  "}, copy["audience"],
+    )).startswith('You put the model choice on hold, in your words: "Check the diagnostics first."')
+
+
+def test_guide_recommendation_reasons_bind_the_proposed_options():
+    from hypotrail.ml.tabular.journey import (
+        recommendation_error_unit_fields,
+        recommendation_fold_fields,
+        recommendation_minimum_fields,
+    )
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    reasons = catalog["data"]["python"]["guide"]["recommendation_reasons"]
+    assert reasons["split_folds"].format_map(recommendation_fold_fields({"folds": 5})) == " Here 5 folds."
+    assert reasons["criterion_minimum"].format_map(recommendation_minimum_fields({"min_share": "0.20"})) == (
+        "The middle option, 20% less error than the reference (predict the mean): a moderate bar chosen by convention, "
+        "not from the costs of this case. Keep it, or name the minimum your team needs."
+    )
+    assert "it reads in mpg." in reasons["error_metric"].format_map(recommendation_error_unit_fields("mpg"))
+    assert "it reads in the unit of the target." in reasons["error_metric"].format_map(
+        recommendation_error_unit_fields(None),
+    )
+
+
+def test_evidence_lineage_copy_keeps_the_original_branches_and_detail_order():
+    from hypotrail.ml.tabular.journey import evidence_currency_variant, evidence_exposure_text
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["panel"]["evidence"]
+    assert copy["idLine"]["variants"][evidence_currency_variant(False)].format(rid8="abcdabcd") == "abcdabcd… · stale"
+    assert copy["sourceStatus"]["variants"][evidence_currency_variant(True)].format(label="Workload") == "Workload · sha ok"
+    assert copy["impact"]["variants"]["with_kept"].format(
+        title="criterion", change="minimum", stale="comparison", kept="linear model",
+    ) == "Changing criterion (minimum) would make comparison stale; linear model would stay current."
+    assert evidence_exposure_text("Assessed", "development", "", copy["exposure"]["separator"]) == (
+        "Assessed · development"
+    )
+
+
 def test_page_progress_and_clipboard_keep_their_original_copy():
     from hypotrail.ml.tabular.journey import page_progress_variant, page_since_count_variant
 
