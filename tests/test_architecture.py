@@ -296,6 +296,12 @@ THIRD_PARTY = {
 }
 
 
+# D-285 admits the EBM from interpret-core for the tabular Track only. The same module uses scikit-learn's
+# existing locked threadpoolctl dependency to preserve the pinned fit and prediction thread limit.
+EXACT_THIRD_PARTY = {
+    "hypotrail.ml.tabular.families": {"interpret.glassbox.ExplainableBoostingRegressor", "threadpoolctl.threadpool_limits"},
+}
+
 def third_party_problems(trees: dict) -> list:
     problems = []
     for module, targets in imports(trees).items():
@@ -305,7 +311,8 @@ def third_party_problems(trees: dict) -> list:
             continue
         if module == "hypotrail.ml.profile":
             allowed = allowed | {"scipy"}
-        for top in sorted({target.split(".")[0] for target in targets} - set(sys.stdlib_module_names) - {PACKAGE}):
+        other_targets = targets - EXACT_THIRD_PARTY.get(module, set())
+        for top in sorted({target.split(".")[0] for target in other_targets} - set(sys.stdlib_module_names) - {PACKAGE}):
             if top not in allowed:
                 problems.append(f"{module} imports {top}")
     return problems
@@ -384,6 +391,23 @@ def test_a_third_party_import_outside_the_list_of_its_package_is_found_through_a
         "hypotrail.core.d imports numpy",
         "hypotrail.ml.m imports inspect_ai",
         "hypotrail.new is in no package of the list",
+    ]
+
+
+def test_the_model_family_imports_admit_only_the_exact_symbols_in_the_families_module(tmp_path):
+    families = "hypotrail/ml/tabular/families.py"
+    allowed = "from interpret.glassbox import ExplainableBoostingRegressor\nfrom threadpoolctl import threadpool_limits\n"
+    root = plant(tmp_path, {families: allowed})
+    assert third_party_problems(parse_all(root)) == []
+    plant(root, {
+        families: allowed + "import interpret\nfrom threadpoolctl import threadpool_info\n",
+        "hypotrail/ml/tabular/other.py": allowed,
+    })
+    assert third_party_problems(parse_all(root)) == [
+        "hypotrail.ml.tabular.families imports interpret",
+        "hypotrail.ml.tabular.families imports threadpoolctl",
+        "hypotrail.ml.tabular.other imports interpret",
+        "hypotrail.ml.tabular.other imports threadpoolctl",
     ]
 
 

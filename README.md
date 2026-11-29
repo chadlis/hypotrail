@@ -10,7 +10,7 @@ The [acceptance grid](docs/handbook/handbook.html#acceptance-grid) tracks T01–
 
 ## Install
 
-Needs [uv](https://docs.astral.sh/uv/) and Python 3.13.
+Needs [uv](https://docs.astral.sh/uv/) and Python 3.13. The `ml` extra includes the pinned `interpret-core==0.7.3` estimator for the tabular Track.
 
 The supported install is a checkout with `uv sync`: the commands below find the Workloads in its `examples/`. No Workload is packaged in the wheel, so any other install passes `--examples-dir` with the directory (a checkout's `examples/` or a copy); without it, such an install is refused before anything is written. A checkout already holds the verified Bike and Chinook data. A copy that lacks a data file acquires it with `data fetch` (below): the file comes from its lock's URL, is checked against the lock, and a file that is already there is left or refused, never replaced (to acquire it again, remove it first).
 
@@ -50,6 +50,8 @@ A Comparison carries an interval on its delta, resampled over the unit its Workl
 An [Auto MPG Study](docs/handbook/handbook.html#tabular-regression-track) starts with a private memberships file outside Git. Keep the Study outside Git as well. Read its first journey pause with `python -m hypotrail journey --study DIR --part=pause --json`. Use `journey answer` to record a reply using the pause's ID, option and Write sequence. Use `journey advance` to run the Study's planned work between pauses. Run `explore --study DIR --analysis split --request-id ID --read-sequence N` with the pinned development export to record the development fold counts and year ranges.
 
 In the protected development proof, `run ml` records out-of-fold predictions for the mean baseline and linear Configurations. `assess` reports MAE, RMSE and mean residual in the target unit.
+
+`explore --analysis target_summary` records a look at the development target. `journey --json` reports the recorded look count.
 
 The ranking Track compares two development Assessments of the same Items. A declared evaluator job can also assess and compare the held-out Partition and export its aggregate report. Both paths use the same recall difference, paired entity interval, and counts of usable draws and date omissions.
 

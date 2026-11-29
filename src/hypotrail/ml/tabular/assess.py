@@ -52,6 +52,19 @@ def development_sources(spec: dict, observation: dict, manifest: dict, *, stage=
     return references, population
 
 
+def development_observation_record(study: Path, spec: dict, observation_set_id: str, *, stage: str) -> tuple[dict, dict, dict]:
+    """Look up and verify development Observation provenance before opening point data."""
+    found = layout.find_observation_set(study, observation_set_id)
+    if found is None:
+        raise InvalidInputError(
+            "OBSERVATION_SET_NOT_FOUND", "The Study keeps no Observation set with that ID.", stage=stage,
+            details={"observation_set_id": observation_set_id},
+        )
+    observation, manifest = found
+    references, _ = development_sources(spec, observation, manifest, stage=stage)
+    return observation, manifest, references
+
+
 def development_values(study: Path, observation: dict, references: dict, expected: Sequence[str], *, stage=STAGE) -> tuple[dict, dict]:
     """Read the verified predictions and targets in the Reference artifact's row order."""
     for ref in observation["raw_refs"]:
@@ -76,6 +89,13 @@ def development_values(study: Path, observation: dict, references: dict, expecte
     return observed, predicted
 
 
+def read_development_observations(study: Path, observation: dict, references: dict, *, stage: str) -> tuple[list, list, list]:
+    """Read aligned IDs, targets and predictions in canonical Assessment order."""
+    expected = layout.expected_row_ids(study, observation["population_ref"], DEV)
+    observed, predicted = development_values(study, observation, references, expected, stage=stage)
+    return expected, [observed[row_id] for row_id in expected], [predicted[row_id] for row_id in expected]
+
+
 def assess_locked(
     study: Path, write: study_write.Write, spec: dict, observation_set_id: str, scorer: scorers.Scorer, references_id: str,
 ) -> dict:
@@ -91,19 +111,9 @@ def assess_locked(
             "UNSUPPORTED_CAPABILITY", "The tabular Track requires a regression Scorer.", stage=STAGE,
             details={"scorer": scorer.id, "scorer_domain": scorer.domain, "observation_set_domain": scorers.REGRESSION},
         )
-    found = layout.find_observation_set(study, observation_set_id)
-    if found is None:
-        raise InvalidInputError(
-            "OBSERVATION_SET_NOT_FOUND", "The Study keeps no Observation set with that ID.", stage=STAGE,
-            details={"observation_set_id": observation_set_id},
-        )
-    observation, manifest = found
-    references, population = development_sources(spec, observation, manifest)
-    expected = layout.expected_row_ids(study, population, DEV)
-    observed, predicted = development_values(study, observation, references, expected)
+    observation, manifest, references = development_observation_record(study, spec, observation_set_id, stage=STAGE)
+    expected, values, predictions = read_development_observations(study, observation, references, stage=STAGE)
     try:
-        values = [observed[row_id] for row_id in expected]
-        predictions = [predicted[row_id] for row_id in expected]
         results = regression_metrics(values, predictions)
     except (OverflowError, ValueError):
         raise _invalid_observations() from None

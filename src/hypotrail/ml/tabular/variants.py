@@ -1,4 +1,4 @@
-"""Select declared linear variants and account for variants recorded by a Study."""
+"""Select declared variants and account for variants recorded by a Study."""
 
 from collections.abc import Iterable, Mapping
 
@@ -17,11 +17,11 @@ def _drop_group(configuration_id: str) -> str | None:
     return group if kind == "drop_group" and group else None
 
 
-def declared_linear_variant(declaration: Mapping, configuration_id: str) -> dict | None:
-    """The numerical variant specification admitted by this Workload's linear catalogue."""
+def declared_variant(declaration: Mapping, configuration_id: str) -> dict | None:
+    """The numerical variant specification admitted by the Workload."""
     if configuration_id not in declaration["variant_kinds"]:
         return None
-    if configuration_id in RIDGE_VARIANTS:
+    if configuration_id in RIDGE_VARIANTS or configuration_id in MODEL_FAMILIES:
         return {"kind": configuration_id}
     group = _drop_group(configuration_id)
     return {"kind": "drop_group", "group": group} if group is not None else None

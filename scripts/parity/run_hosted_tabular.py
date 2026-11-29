@@ -1,5 +1,6 @@
 """Replay T13 in an offline worker with previously staged and pinned inputs."""
 
+from contextlib import contextmanager
 import json
 from pathlib import Path
 import subprocess
@@ -23,7 +24,9 @@ def bounded(path):
     return data
 
 
-def replay(source, workload, assignment, export, export_pin, expected):
+@contextmanager
+def verified_study(source, workload, assignment, export, export_pin):
+    """Initialize an offline Study after verifying the development-only inputs."""
     declaration = json.loads(bounded(workload))
     membership = declaration["memberships"]
     assignment_bytes, export_bytes = bounded(assignment), bounded(export)
@@ -46,10 +49,10 @@ def replay(source, workload, assignment, export, export_pin, expected):
         export.write_bytes(export_bytes)
         study = scratch / "study"
 
-        def command(*args):
+        def invoke(program, *args):
             with tempfile.TemporaryFile(dir=scratch) as output:
                 subprocess.run(
-                    [sys.executable, "-I", "-B", "-c", BOOTSTRAP, source, str(LIMIT + 1), *args, "--json"],
+                    [sys.executable, "-I", "-B", "-c", program, source, str(LIMIT + 1), *args],
                     cwd=scratch, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.DEVNULL,
                     env={
                         "HOME": directory, "LANG": "C.UTF-8",
@@ -65,11 +68,19 @@ def replay(source, workload, assignment, export, export_pin, expected):
                 raise ValueError("Unexpected hosted candidate output size")
             return json.loads(raw)
 
+        def command(*args):
+            return invoke(BOOTSTRAP, *args, "--json")
+
         initialized = command("init", "--workload", "auto_mpg", "--examples-dir", examples,
                               "--study", study, "--memberships-file", assignment)
         if initialized["ok"] is not True:
             raise ValueError("Candidate Study was not initialized")
-        summary = replay_development(command, study, rows=counts["development_rows"], unit=declaration["target_unit"])
+        yield command, invoke, study, counts, declaration["target_unit"]
+
+
+def replay(source, workload, assignment, export, export_pin, expected):
+    with verified_study(source, workload, assignment, export, export_pin) as (command, _, study, counts, unit):
+        summary = replay_development(command, study, rows=counts["development_rows"], unit=unit)
         return match_reference(summary, expected)
 
 
