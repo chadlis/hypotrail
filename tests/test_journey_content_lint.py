@@ -24,14 +24,16 @@ _LEGACY_FIXED_COPY = {
 _OPEN_CARD_OPTIONS = re.compile(r"\b(?:MAE|RMSE|EBM|ridge|Explainable Boosting)\b", re.IGNORECASE)
 _DIRECTIVE = re.compile(
     r"\b(?:recommend|recommends|recommended|recommending)\b"
-    r"|(?:^\s*|[.!?,:]\s+|\b(?:we|you)\s+(?:should|could|must)\s+)"
+    r"|(?:^\s*|[.!?,:]\s+|\b(?:we|you)\s+(?:should|could|must)\s+|\bit is best to\s+)"
     r"(?:try|choose|keep|retain|select|adopt)\b", re.IGNORECASE,
 )
 
 
-def _strings(value, path=()):
+def _text_and_numbers(value, path=()):
     if isinstance(value, str):
         yield path, value
+    elif type(value) in (int, float):
+        yield path, str(value)
     elif isinstance(value, dict):
         if (path[:1] == ("panel",) and path[-2:-1] == ("segments",)
                 and value.keys() == {"parameter"} and isinstance(value["parameter"], str)
@@ -43,16 +45,21 @@ def _strings(value, path=()):
                     and isinstance(child, list)
                     and all(isinstance(item, str) and re.fullmatch(r"[A-Za-z_]\w*", item) for item in child)):
                 continue
-            yield from _strings(child, (*path, name))
+            yield from _text_and_numbers(child, (*path, name))
     elif isinstance(value, list):
         for index, child in enumerate(value):
-            yield from _strings(child, (*path, str(index)))
+            yield from _text_and_numbers(child, (*path, str(index)))
+
+
+def test_numeric_json_scalars_cannot_replace_catalog_prose():
+    data = {"panel": {"stepcard": {"nowHeading": 832}}}
+    assert _violations("texts", data) == ["panel.stepcard.nowHeading"]
 
 
 def _violations(kind, data):
     return [
         ".".join(location)
-        for location, text in _strings(data)
+        for location, text in _text_and_numbers(data)
         if not (location[:2] in (("yaml", "activities"), ("yaml", "drafts"))
                 and location[-1] in {"fmt", "path"})
         if not (kind == "texts" and _LEGACY_FIXED_COPY.get(location) == text)
@@ -85,6 +92,7 @@ def test_conclusions_do_not_direct_a_choice():
 @pytest.mark.parametrize("wording", [
     "We recommend the current configuration.",
     "On this evidence, retain the current configuration.",
+    "It is best to choose the first variant.",
 ])
 def test_conclusion_directives_cover_recommendations_after_a_lead_in(wording):
     assert _DIRECTIVE.search(wording)

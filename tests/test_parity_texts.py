@@ -1466,6 +1466,34 @@ def test_guide_recommendation_reasons_bind_the_proposed_options():
     )
 
 
+def test_panel_keeps_the_regression_path_questions_for_the_guide():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    questions = catalog["data"]["panel"]["page"]["askQuestions"]
+    assert questions["discover_data"] == "What should I look at first in these data?"
+    assert questions["model_choice"] == "How do I choose between these configurations?"
+    assert questions["review"]["template"].format(name="the criterion") == "What does the criterion change in my study?"
+    assert questions["done"] == "Help me summarise the conclusion in three sentences"
+    assert questions["fallback"]["template"].format(title="MAE") == 'What does "MAE" mean for my study?'
+    assert "policy" not in questions
+
+
+def test_panel_keeps_waiting_and_end_summary_wording():
+    from hypotrail.ml.tabular.journey import page_journey_variant
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    page = catalog["data"]["panel"]["page"]
+    assert page["waiting"]["template"].format(title="Model choice") == "Waiting · Model choice"
+    assert page["deliverablesBodyUnknown"] == "They no longer match the study."
+    assert page["conclusion"]["template"].format(basis="in your words") == "Conclusion · in your words"
+    variants = page["journey"]["variants"]
+    assert variants[page_journey_variant(None, None)].format(steps=14, own=10) == (
+        "Your path: 14 steps, 10 decisions in your words."
+    )
+    assert variants[page_journey_variant(2, 1)].format(steps=14, own=10, looks=2) == (
+        "Your path: 14 steps, 10 decisions in your words, 2 looks at the target, the final test opened once."
+    )
+
+
 def test_panel_catalog_preserves_mixed_legacy_phrases_for_reference_comparison():
     catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
     panel = catalog["data"]["panel"]
@@ -2505,16 +2533,18 @@ def test_guide_data_card_and_structure_limits_keep_the_original_distinctions():
 
 
 def test_guide_reconfirmation_keeps_the_distinct_changes_and_limits():
-    from hypotrail.ml.tabular.journey import guide_decision_reason_fields, remedy_activity_fields
+    from hypotrail.ml.tabular.journey import guide_decision_reason_fields, guide_reconfirmation_text, remedy_activity_fields
 
     catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
     copy = catalog["data"]["python"]
     audience = copy["audience"]
     reasons = audience["guide_status"]["reconfirmation_reasons"]
-    assert reasons["decision"].format_map(guide_decision_reason_fields(
+    assert guide_reconfirmation_text(reasons["decision"], guide_decision_reason_fields(
         "conclusion", " after review", audience,
-    )) == "the conclusion changed after review"
-    assert reasons["activity"].format_map(remedy_activity_fields("fit.linear", audience)) == "the code of the linear model changed"
+    )) == "The conclusion changed after review"
+    assert guide_reconfirmation_text(
+        reasons["activity"], remedy_activity_fields("fit.linear", audience),
+    ) == "The code of the linear model changed"
     assert copy["defensibility"]["limits"]["no_causality"] == (
         "Associations in observational data do not show that acting on a variable would change the outcome."
     )

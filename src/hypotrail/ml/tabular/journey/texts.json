@@ -2279,6 +2279,7 @@
         "deliverablesOne": {
           "report": "Report out of date"
         },
+        "deliverablesBodyUnknown": "They no longer match the study.",
         "deliverablesFailedOne": {
           "report": "Report generation failed"
         },
@@ -2446,10 +2447,60 @@
         "holdNote": "Nothing on hold is confirmed until you resolve it, in the chat.",
         "executionCard": "First, the interrupted run",
         "executionBody": "A run stopped before it finished. It is listed under To handle; say in the chat, in your own words, that you know its outcome is unknown.",
+        "conclusion": {
+          "template": "Conclusion · {basis}",
+          "parameters": [
+            "basis"
+          ]
+        },
         "devColumn": "Development (used to choose)",
         "finalColumn": "Final test (read once)",
+        "journey": {
+          "parameters": [
+            "steps",
+            "own",
+            "looks",
+            "openings"
+          ],
+          "variants": {
+            "without_looks_without_openings": "Your path: {steps} steps, {own} decisions in your words.",
+            "without_looks_opened_once": "Your path: {steps} steps, {own} decisions in your words, the final test opened once.",
+            "without_looks_not_opened": "Your path: {steps} steps, {own} decisions in your words, the final test not opened.",
+            "with_looks_without_openings": "Your path: {steps} steps, {own} decisions in your words, {looks} looks at the target.",
+            "with_looks_opened_once": "Your path: {steps} steps, {own} decisions in your words, {looks} looks at the target, the final test opened once.",
+            "with_looks_not_opened": "Your path: {steps} steps, {own} decisions in your words, {looks} looks at the target, the final test not opened."
+          }
+        },
         "after": "And after",
+        "effects": "What your answer will change",
+        "effectsReview": "If you change it, the decisions that depend on it and every later figure come back to review, and the figures are computed again.",
+        "effectsReopened": "If you change it, the steps after it are computed again with your new answer, and the decisions that depend on it come back.",
+        "effectsReading": "Reading what a confirmation would change...",
+        "waiting": {
+          "template": "Waiting · {title}",
+          "parameters": [
+            "title"
+          ]
+        },
         "staleBadge": "Stale",
+        "staleBecause": {
+          "template": "Computed before the change: {reasons}.",
+          "parameters": [
+            "reasons"
+          ]
+        },
+        "unknownRun": {
+          "template": "{activity}: the outcome of its last run is unknown.",
+          "parameters": [
+            "activity"
+          ]
+        },
+        "figureQuestion": {
+          "model_choice": "Does the variant err less than the linear model?",
+          "final_test": "How does the chosen model do on the rows set aside?",
+          "model_variant": "Which variants to compare?",
+          "default": "Its figures"
+        },
         "path": "The path",
         "ledger": {
           "label": "Ledger: ",
@@ -2605,6 +2656,35 @@
         "notionsReading": "Reading the notions...",
         "conceptCards": "Concept cards",
         "inYourStudy": "In your study: ",
+        "askQuestions": {
+          "discover_data": "What should I look at first in these data?",
+          "prediction_time": "What does the prediction moment change in my study?",
+          "feature_availability": "How do I know a variable is available at prediction time?",
+          "split": "Why split the data before exploring it?",
+          "error_metric": "When should one big miss count more than several small ones?",
+          "success_criterion": "How do I choose a success criterion before seeing a model?",
+          "structural_eda": "What does the quality check look for?",
+          "preprocessing": "What changed for this preparation, and what depends on it?",
+          "train_eda": "What can I read in the exploration without fooling myself?",
+          "models": "What does the baseline tell me about the models?",
+          "model_variant": "How do I choose the variants to compare?",
+          "model_choice": "How do I choose between these configurations?",
+          "final_test": "What does opening the final test change?",
+          "conclusion": "How do I write a proportionate conclusion?",
+          "review": {
+            "template": "What does {name} change in my study?",
+            "parameters": [
+              "name"
+            ]
+          },
+          "done": "Help me summarise the conclusion in three sentences",
+          "fallback": {
+            "template": "What does \"{title}\" mean for my study?",
+            "parameters": [
+              "title"
+            ]
+          }
+        },
         "legacy_reference": {
           "sample.look": {
             "template": "these {n} values of {target} are seen now, and the study's ledger records it. The draw is fixed: the panel, the report and the notebook show the same rows; drawing others would be one more look.",

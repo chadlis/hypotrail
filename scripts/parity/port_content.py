@@ -241,6 +241,9 @@ _STEP_CARD_COPY = {
     "obsPred", "resid", "bias", "paired", "oneSe", "devFinal", "gauge", "distribution",
 }
 _PAGE_COPY = {
+    "askQuestions",
+    "waiting", "staleBecause", "unknownRun", "figureQuestion", "deliverablesBodyUnknown",
+    "conclusion", "journey", "effects", "effectsReview", "effectsReopened", "effectsReading",
     "title", "anchors", "contents", "todoKinds", "drawers", "reading", "theme", "more",
     "language", "languageNames", "refreshLine", "ageNow", "ageSeconds", "ageMinutes",
     "switchStudy", "howItWorks", "tasks", "seal", "defensible", "reviewer", "activities",
@@ -355,6 +358,8 @@ _PANEL_COPY = {
 }
 _PANEL_EXCLUSIONS = {
     "page": {
+        "askQuestions": {"policy"},
+        "figureQuestion": {"policy"},
         "languageNames": {"fr"},
         "contents": {"answer_rules"},
         "tasks": {"binary"},
@@ -1209,6 +1214,37 @@ def _panel_reference_node(root: dict, path: tuple[str, ...]) -> dict | None:
     return node
 
 
+def read_path_summary_copy(node: dict) -> dict:
+    """Read the optional look count and opening clauses in the old Path recap."""
+    parameters = ["steps", "own", "looks", "openings"]
+    error = "Unmapped panel Path recap."
+    if node["kind"] != "function" or node["parameters"] != parameters:
+        raise ValueError(error)
+    body = _ungroup(node["body"])
+    if body["kind"] != "template":
+        raise ValueError(error)
+    conditional = {index: part["syntax"] for index, part in enumerate(body["parts"])
+                   if part["kind"] == "slot" and part["syntax"]["kind"] == "conditional"}
+    if len(conditional) != 2:
+        raise ValueError(error)
+    (look_index, look), (opening_index, opening) = conditional.items()
+    if (_condition(look["condition"], "panel Path recap") != ("===", "looks", "null")
+            or _condition(opening["condition"], "panel Path recap") != ("===", "openings", "null")
+            or opening["no"]["kind"] != "conditional"
+            or _condition(opening["no"]["condition"], "panel Path recap") != ("===", "openings", ("number", "1"))):
+        raise ValueError(error)
+    look_options = {"without_looks": look["yes"], "with_looks": look["no"]}
+    opening_options = {"without_openings": opening["yes"], "opened_once": opening["no"]["yes"],
+                       "not_opened": opening["no"]["no"]}
+    variants = {}
+    for look_name, look_part in look_options.items():
+        for opening_name, opening_part in opening_options.items():
+            parts = list(body["parts"])
+            parts[look_index], parts[opening_index] = look_part, opening_part
+            variants[f"{look_name}_{opening_name}"] = _panel_template_text({**body, "parts": parts}, parameters)
+    return {"parameters": parameters, "variants": variants}
+
+
 def read_panel_copy(source: Source, *, include_reference_copy: bool = False) -> dict:
     """Port the selected panel copy and templates driven by plain parameters."""
     name = PurePosixPath(source.path).stem
@@ -1219,6 +1255,8 @@ def read_panel_copy(source: Source, *, include_reference_copy: bool = False) -> 
 
     def convert(node: dict, path: tuple[str, ...], excluded=frozenset()):
         qualified = (name, *path)
+        if qualified == ("page", "journey"):
+            return read_path_summary_copy(node)
         if qualified == ("evidence", "exposure"):
             return read_evidence_exposure(node)
         if qualified == ("evidence", "features"):

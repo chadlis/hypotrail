@@ -124,6 +124,13 @@ def page_since_count_variant(n: int) -> str:
     return "one" if n == 1 and not isinstance(n, bool) else "several"
 
 
+def page_journey_variant(looks: int | None, openings: int | None) -> str:
+    """Choose the legacy path summary branches from the recorded counts."""
+    look = "without_looks" if looks is None else "with_looks"
+    opening = "without_openings" if openings is None else "opened_once" if openings == 1 else "not_opened"
+    return f"{look}_{opening}"
+
+
 def evidence_currency_variant(current: bool) -> str:
     return "current" if current else "stale"
 
@@ -452,6 +459,12 @@ def guide_decision_reason_fields(
 ) -> dict[str, str]:
     """Bind the upstream Decision label and the recorded remainder of its reason."""
     return {"decision": _guide_decision_words(decision, audience), "suffix": suffix}
+
+
+def guide_reconfirmation_text(template: str, fields: Mapping[str, str]) -> str:
+    """Apply the original sentence capitalization after binding the reason."""
+    text = template.format_map(fields)
+    return text[:1].upper() + text[1:]
 
 
 def state_uncertain_feature_fields(availability: Mapping[str, str]) -> dict[str, str]:
