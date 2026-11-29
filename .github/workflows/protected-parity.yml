@@ -174,6 +174,12 @@ jobs:
         env:
           PARITY_LEARNING_READ_TOKEN: ${{ secrets.PARITY_LEARNING_READ_TOKEN }}
         run: python -I trusted/scripts/parity/fetch_comparison_oracle.py
+      - name: Stage the pinned public development preview oracle
+        if: steps.component.outputs.profile == 'tabular-previews'
+        run: |
+          umask 077
+          python -I trusted/scripts/parity/verify_tabular_choices.py \
+            trusted/tests/fixtures/parity/reference-en "$RUNNER_TEMP/parity-inputs/preview_oracle"
       - name: Replay the development Configurations in the offline worker
         if: startsWith(steps.component.outputs.profile, 'tabular-')
         env:
@@ -201,6 +207,11 @@ jobs:
               command=(/trusted/scripts/parity/run_hosted_tabular_downstream.py "$PROFILE" "${fixed_args[@]}" /inputs/comparison-oracle.json)
               oracle_mount=(--mount "type=bind,source=$scratch/comparison_oracle,target=/inputs/comparison-oracle.json,readonly")
               expected=T16_COMPARISONS_PASS
+              ;;
+            tabular-previews)
+              command=(/trusted/scripts/parity/run_hosted_tabular_downstream.py "$PROFILE" "${fixed_args[@]}" /inputs/preview-oracle.json)
+              oracle_mount=(--mount "type=bind,source=$scratch/preview_oracle,target=/inputs/preview-oracle.json,readonly")
+              expected=T17_PREVIEWS_PASS
               ;;
             *) exit 1 ;;
           esac
