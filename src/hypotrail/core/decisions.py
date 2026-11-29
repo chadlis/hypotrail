@@ -282,7 +282,10 @@ def latest_applicable(
     study: Path, question_id: str, *, verify_explorations: Callable[[Collection[str]], Collection[str]],
 ) -> tuple[dict | None, dict | None]:
     """Read the latest recorded and applicable Decision for a restricted evidence consumer."""
-    candidates = [record for record in records(study) if record["question_id"] == question_id]
+    candidates = sorted(
+        (record for record in records(study) if record["question_id"] == question_id),
+        key=lambda record: record["write_sequence"],
+    )
     if not candidates:
         return None, None
     shared = _applicability_inputs(study)

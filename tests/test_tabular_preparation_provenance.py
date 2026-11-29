@@ -48,7 +48,10 @@ def test_current_preparation_checks_development_pin_before_opening_cited_bodies(
     assert write_journal.write_sequence(study) == sequence
 
 
-def test_fit_does_not_open_older_citations_when_the_current_adoption_is_applicable(development_study, monkeypatch):
+@pytest.mark.parametrize("storage_order", ("chronological", "reversed"))
+def test_fit_does_not_open_older_citations_when_the_current_adoption_is_applicable(
+    development_study, monkeypatch, storage_order,
+):
     from hypotrail.core import decisions
 
     study, export = development_study
@@ -71,6 +74,9 @@ def test_fit_does_not_open_older_citations_when_the_current_adoption_is_applicab
 
     with monkeypatch.context() as guard:
         guard.setattr(Path, "read_bytes", forbid_old_bodies)
+        if storage_order == "reversed":
+            original_records = decisions.records
+            guard.setattr(decisions, "records", lambda folder: list(reversed(original_records(folder))))
         code, fitted, err = execute(study, sequence=write_journal.write_sequence(study))
     assert code == 0, (fitted, err)
     preparation = fitted["attempt"]["effective_config"]["configuration"]["declared"]["preparation"]["fold_preparation"]
