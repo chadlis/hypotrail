@@ -2,14 +2,17 @@
 
 import json
 
+import pytest
+
 from _study_helpers import run_cli, run_json
 from test_decide_journey import first_pause
 from test_journey_answer import answer_arguments
 from test_journey_read import REFERENCE
+from test_tabular_criterion_pause import _criterion_arguments, _reach_criterion, _select_current
 from test_tabular_init import initialize, inputs
 from test_tabular_split_pause import _advance, _authorize_split, _split_inputs
 
-from hypotrail.core import write_journal
+from hypotrail.core import decisions, explorations, lock, write_journal
 
 
 def _check_framing_pause(study, name, n, *selectors):
@@ -60,8 +63,137 @@ def test_native_framing_walk_matches_first_six_kept_positions(tmp_path, monkeypa
 
     code, following, err = run_json("journey", "--study", study, "--part", "path")
     assert code == 0 and err == ""
-    assert following["steps"]["current"] == {"step": "structural_eda", "n": 7}
+    current = following["steps"]["current"]
+    assert (current["step"], current["n"]) == ("structural_eda", 7)
+    assert [item["arguments"] for item in current["work"]["commands"]] == [
+        ["--analysis=quality"], ["--analysis=distribution", "--column=horsepower"],
+    ]
     assert [step["state"] for step in following["steps"]["list"][:6]] == ["done"] * 6
+
+
+def _queue_structural_work(tmp_path, monkeypatch):
+    study, _ = _reach_criterion(tmp_path, monkeypatch, "mae")
+    selected = _select_current(study, "0.1")
+    code, recorded, err = run_json(*_criterion_arguments(study, selected))
+    assert code == 0 and err == "" and recorded["decision"]["author"] == "proxy"
+    return study
+
+
+def test_native_quality_runs_without_a_picker_and_refreshes_to_preparation(tmp_path, monkeypatch):
+    study = _queue_structural_work(tmp_path, monkeypatch)
+    before = write_journal.entries(study)
+    recorded = decisions.records(study)
+    code, raw, err = run_cli("journey", "--study", study, "--part", "pause", "--json")
+    assert code == 0 and err == "" and len(raw.encode("utf-8")) <= 6000
+    read = json.loads(raw)
+    current = read["steps"]["current"]
+    assert read["pause"] is None and (current["step"], current["n"]) == ("structural_eda", 7)
+    descriptor = _check_framing_pause(study, "07-structural_eda-run.json", 7, "--step", "structural_eda")
+    assert descriptor["write_sequence"] == read["write_sequence"] and descriptor["pause"]["kind"] == "action"
+    code, off_current, _ = run_json("journey", "--study", study, "--part", "pause", "--step", "structural_eda", "--value", "continue")
+    assert code != 0 and off_current["error"]["code"] == "INVALID_ARGUMENTS"
+    chat = json.loads(REFERENCE.with_name("07-structural_eda.chat.json").read_bytes())
+    quality, distribution, panel = (part["text"] for part in chat[0]["parts"] if part["k"] == "eng")
+    assert current["work"] == {
+        "text": [{"text": f"{quality}\n{distribution}"}],
+        "commands": [
+            {"command": "explore", "arguments": ["--analysis=quality"]},
+            {"command": "explore", "arguments": ["--analysis=distribution", "--column=horsepower"]},
+        ],
+    }
+    assert write_journal.entries(study) == before
+
+    def forbidden_writer(*_args, **_kwargs):
+        pytest.fail("The quality descriptor must not permit a Decision")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(lock, "writer_lock", forbidden_writer)
+        code, refused, _ = run_json(*answer_arguments(study, descriptor, option="continue"))
+        assert code != 0 and refused["error"]["code"] == "PAUSE_NOT_WAITING"
+    code, refused, _ = _advance(study, read["write_sequence"] - 1, "synthetic-stale-quality")
+    assert code != 0 and refused["error"]["code"] == "STUDY_CHANGED"
+    assert write_journal.entries(study) == before
+
+    code, advanced, err = _advance(study, read["write_sequence"], "synthetic-native-quality")
+    assert code == 0 and err == "", advanced
+    assert advanced["ran"] == [{"command": "explore", "line": line} for line in (quality, distribution)]
+    assert advanced["not_run"] == [] and advanced["details_line"] is None
+    assert advanced["panel_line"] == [{"text": panel}]
+    assert (advanced["pause"]["id"], advanced["pause"]["kind"]) == ("preprocessing", "decision")
+    ends = write_journal.entries(study)[len(before) + 1::2]
+    for nth, entry in enumerate(ends, 1):
+        mark, access = entry["written"]
+        assert entry["request_id"] == f"synthetic-native-quality-{nth}"
+        assert mark["kind"] == "exploration"
+        assert access == {"kind": "exploration_without_target", "id": mark["id"]}
+    code, next_read, err = run_json("journey", "--study", study, "--part", "path")
+    assert code == 0 and err == "" and next_read["ledger"]["target_looks"] == 0
+    completed = next_read["steps"]["list"][6]
+    assert completed["state"] == "done" and completed["results"] == [entry["written"][0]["id"] for entry in ends]
+    assert decisions.records(study) == recorded
+    committed = write_journal.entries(study)
+    code, refused, _ = _advance(study, advanced["write_sequence"], "synthetic-repeat-quality")
+    assert code != 0 and refused["error"]["code"] == "NOTHING_TO_ADVANCE"
+    assert write_journal.entries(study) == committed
+    code, refused, _ = run_json("journey", "--study", study, "--part", "pause", "--step", "structural_eda")
+    assert code != 0 and refused["error"]["code"] == "INVALID_ARGUMENTS"
+
+    pause = advanced["pause"]
+    adopted = (
+        "decide", "--study", study, "--author", "proxy", "--source", "Synthetic test fixture",
+        "--question-id", "journey:preprocessing", "--option-id", "default", "--question", pause["question"],
+        "--option", pause["options"][0]["label"],
+        "--request-id", "synthetic-native-preparation", "--read-sequence", advanced["write_sequence"],
+        *(arg for identifier in pause["cited_ids"] for arg in ("--artifact", identifier)),
+    )
+    code, refused, _ = run_json(*adopted[:-2])
+    assert code != 0 and "current journey proposal" in refused["error"]["message"]
+    assert write_journal.entries(study) == committed
+    code, preparation, err = run_json(*adopted)
+    assert code == 0 and err == "" and not preparation["replayed"], preparation
+    assert preparation["decision"]["author"] == "proxy" and preparation["decision"]["cited_ids"] == sorted(pause["cited_ids"])
+    code, raw, err = run_cli("journey", "--study", study, "--part", "pause", "--json")
+    assert code == 0 and err == "" and len(raw.encode("utf-8")) <= 6000
+    routed = json.loads(raw)
+    assert code == 0 and (routed["pause"]["id"], routed["pause"]["kind"]) == ("train_eda", "blocked")
+    assert routed["steps"]["list"][7]["decision"]["decision_id"] == preparation["decision"]["decision_id"]
+    code, refused, _ = _advance(study, routed["write_sequence"], "synthetic-unwired-training-eda")
+    assert code != 0 and refused["error"]["code"] == "NOTHING_TO_ADVANCE"
+    code, replay, _ = run_json(*adopted)
+    assert code == 0 and replay["replayed"] and replay["decision"] == preparation["decision"]
+    assert write_journal.write_sequence(study) == len(committed) + 2
+
+
+@pytest.mark.parametrize("damage", ("pin", "body", "analysis"))
+def test_native_quality_uses_only_authentic_current_structural_evidence(tmp_path, monkeypatch, damage):
+    study = _queue_structural_work(tmp_path, monkeypatch)
+    code, response, err = run_json(
+        "explore", "--study", study, "--analysis", "quality", "--request-id", "synthetic-native-quality-first",
+        "--read-sequence", write_journal.write_sequence(study),
+    )
+    assert code == 0 and err == ""
+    exploration = response["exploration"]
+    location = study / explorations.record_path(exploration["exploration_id"])
+    payload = location.read_bytes()
+    if damage == "pin":
+        expected = json.loads(payload)["development_sha256"].encode()
+        location.write_bytes(payload.replace(expected, b"0" * 64, 1))
+        verify_body = explorations.verify_body
+
+        def check_other_bodies_only(header):
+            assert header.location != location, "An ineligible structural artifact reached a full body read"
+            return verify_body(header)
+
+        monkeypatch.setattr(explorations, "verify_body", check_other_bodies_only)
+    elif damage == "body":
+        location.write_bytes(payload + b"\n")
+    else:
+        location.write_bytes(payload.replace(b'"analysis":"quality"', b'"analysis":"correlation"', 1))
+
+    before = write_journal.entries(study)
+    code, refusal, _ = run_json("journey", "--study", study, "--part", "pause")
+    assert code != 0 and refusal["error"]["code"] == "ARTIFACT_INTEGRITY"
+    assert write_journal.entries(study) == before
 
 
 def test_step_one_matches_the_kept_english_pause_and_records_its_continue_label(first_pause):

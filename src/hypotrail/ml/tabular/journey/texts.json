@@ -1350,6 +1350,11 @@
         "progress": "Next: the split, run without asking you. How is the development set divided into folds for k-fold cross-validation, before any exploration of the target? Each fold is in turn the validation fold, predicted by a model fitted on the other folds, the training folds.",
         "panel": "> 🧭 **Panel** · the path, Split → the split"
       },
+      "structural_work": {
+        "quality": "Next: the data quality check, run without asking you. Which columns have missing cells, rare categories, or values outside their possible range? This check reads the development rows without the target, so the preparation decided from it comes before any look at the target.",
+        "distribution": "Next: the distribution of a column (horsepower), run without asking you. Before the preparation is proposed, the distribution of horsepower is read: a column whose values span a wide range may need a log transform. Only that column is read, never the target.",
+        "panel": "> 🧭 **Panel** · the path, Quality → Distribution · horsepower"
+      },
       "guidance": {
         "adopt": "I adopt this decision",
         "change": "Change something",
