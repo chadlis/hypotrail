@@ -18,6 +18,7 @@ _DISCOVER_DATA = "discover_data"
 _PREDICTION_TIME = "prediction_time"
 _AUTO_MPG_PREDICTION_MOMENT = "When technical characteristics are fixed, before measuring fuel efficiency"
 _FEATURE_AVAILABILITY = "feature_availability"
+_SPLIT = "split"
 _ERROR_METRIC = "error_metric"
 _SUCCESS_CRITERION = "success_criterion"
 _PREPARATION = "preprocessing"
@@ -207,6 +208,16 @@ def read(
             if "restatement" in context:
                 templates["digest"] = [copy["feature_and_measure_proposals"]["feature_availability_digest"]]
                 templates["then"] = {"text": cards_copy[_FEATURE_AVAILABILITY]["next"]["en"], "commands": []}
+        elif (
+            current["step"] == _SPLIT and spec["workload"] == "auto_mpg"
+            and declaration["memberships"]["folds"] == 5 and declaration.get("split_order_column") == "model_year"
+        ):
+            approved = copy["split_pause"]
+            context = {"restatement": approved["restatement"]}
+            templates = {
+                "digest": [approved["digest"]],
+                "value": {"id": "declared", "words": approved["restatement"]},
+            }
         else:
             context = {"availability": "blocked"}
             templates = {}
