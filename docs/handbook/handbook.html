@@ -4221,6 +4221,14 @@ uv run python -m hypotrail assess --study runs/bike --observations OBSERVATION_S
 <p>Initialization validates and freezes the canonical Workload declaration and memberships. It requires neither the dataset nor References. Use <code>status</code> to inspect the new Study, which starts with zero Attempts and zero Exposures. The existing <code>figures</code> and <code>report</code> commands can read it. Study-level <code>profile</code> and <code>lesson</code> are unsupported for this Track.</p>
 </div>
 
+<p class="sub2">Fit and assess on development folds</p>
+<div class="prose">
+<p>The protected development proof supplies a pinned, development-only export. <code>run ml</code> accepts <code>mean_baseline</code> and <code>linear</code> with <code>--partition dev</code>. Each prediction uses a fit on the other folds. The linear Configuration uses the available features and the preparation declared by the Workload.</p>
+<pre><code>uv run python -m hypotrail run ml --study DIR --config linear --partition dev --request-id ID --read-sequence N --json
+uv run python -m hypotrail assess --study DIR --observations ID --scorer regression_mae_v1 --references tabular_dev --read-sequence N --json</code></pre>
+<p>Use the Observation set ID printed by <code>run ml</code> and the latest Write sequence. The Assessment reads the frozen development References of the Attempt and records MAE, RMSE and the mean residual in the target unit. These commands record no Exposure and refuse the final-test Partition.</p>
+</div>
+
 <p class="sub2">Read the accompanied journey</p>
 <div class="prose">
 <pre><code>uv run python -m hypotrail journey --study /path/to/private/study --part=pause --step=current --lang=en --json</code></pre>

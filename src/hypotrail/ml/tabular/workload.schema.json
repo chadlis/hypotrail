@@ -38,6 +38,14 @@
     "target_column": {"$ref": "#/$defs/text"},
     "target_unit": {"$ref": "#/$defs/text"},
     "prediction_moment": {"$ref": "#/$defs/text"},
+    "preparation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["log_transform"],
+      "properties": {
+        "log_transform": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/text"}}
+      }
+    },
     "columns": {
       "type": "object",
       "minProperties": 1,

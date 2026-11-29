@@ -24,6 +24,20 @@ class Preparation:
         if not set(self.log_transform) <= set(self.numeric):
             raise ValueError("A log transform requires a numeric feature column.")
 
+    @classmethod
+    def from_workload(cls, workload: Mapping) -> "Preparation":
+        """Prepare the declared features available at prediction time."""
+        features = {
+            name: column["type"]
+            for name, column in workload["columns"].items()
+            if column["role"] == "feature" and column["availability"]["value"] == "available_at_prediction"
+        }
+        return cls(
+            numeric=tuple(name for name, kind in features.items() if kind in ("integer", "numeric")),
+            categorical=tuple(name for name, kind in features.items() if kind in ("category", "string")),
+            log_transform=tuple(workload.get("preparation", {}).get("log_transform", ())),
+        )
+
     def inputs(self, rows: Sequence[Mapping[str, float | str | None]]) -> np.ndarray:
         """Convert normalized cells and apply transforms independent of the training fold."""
         columns = self.numeric + self.categorical
