@@ -2601,9 +2601,23 @@ def read_criterion_copy(source: Source) -> dict[str, str]:
 
 
 
+def _approved_proposal(filename: str, digest: str) -> str:
+    references = Path(__file__).resolve().parents[2] / "tests/fixtures/parity/reference-en"
+    raw = (references / filename).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError(f"The approved English capture changed: {filename}")
+    return json.loads(raw)["summary"]["next_action"]["pause"]["proposal_text"]
+
+
+def _proposal_slot(filename: str, digest: str, captured: str, field: str) -> str:
+    proposal = _approved_proposal(filename, digest)
+    if proposal.count(captured) != 1:
+        raise ValueError(f"Cannot bind the proposal field in {filename}")
+    return proposal.replace(captured, "{" + field + "}")
+
+
 def read_criterion_proposal_copy() -> dict[str, str]:
     """Bind the captured Step 6 restatements from the approved English twin."""
-    references = Path(__file__).resolve().parents[2] / "tests/fixtures/parity/reference-en"
     captures = (
         (
             "default", "06-success_criterion-pause.json",
@@ -2618,10 +2632,7 @@ def read_criterion_proposal_copy() -> dict[str, str]:
     )
     templates = {}
     for name, filename, digest, separator in captures:
-        raw = (references / filename).read_bytes()
-        if hashlib.sha256(raw).hexdigest() != digest:
-            raise ValueError(f"The approved English capture changed: {filename}")
-        proposal = json.loads(raw)["summary"]["next_action"]["pause"]["proposal_text"]
+        proposal = _approved_proposal(filename, digest)
         sentence, found, bar = proposal.removesuffix(".").partition(separator)
         if not (
             proposal.endswith(".") and found
@@ -3105,7 +3116,13 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 ),
                 "pickers": read_junior_pickers(sources[f"{_ENGINE}/junior.py"]),
                 "guide": read_guide_copy(sources[f"{_ENGINE}/junior.py"]),
-                "trials": read_trial_copy(sources[f"{_ENGINE}/trials.py"]),
+                "trials": {
+                    **read_trial_copy(sources[f"{_ENGINE}/trials.py"]),
+                    "tuned_ebm_proposal": _proposal_slot(
+                        "12-model_variant-pause.json", "7ddb7eb9f95bdd85f2c6fa4b219c39736b45023c6042a4fee8cddebcfb50b6e7",
+                        "horsepower and weight", "features",
+                    ),
+                },
                 "adoption": read_adoption_copy(sources[f"{_ENGINE}/preconditions.py"]),
                 "opening": read_opening_copy(sources[f"{_ENGINE}/opening.py"]),
                 "remedy": read_remedy_copy(sources[f"{_ENGINE}/feasibility.py"]),
@@ -3114,7 +3131,13 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                     sources[f"{_ENGINE}/cmd_data.py"], sources[f"{_ENGINE}/assurance.py"], sources[f"{_ENGINE}/junior.py"],
                 ),
                 "data_card_text": read_data_card_text(sources[f"{_ENGINE}/cmd_data.py"], sources[f"{_ENGINE}/junior.py"]),
-                "preparation": read_preparation_copy(sources[f"{_ENGINE}/drafts.py"]),
+                "preparation": {
+                    **read_preparation_copy(sources[f"{_ENGINE}/drafts.py"]),
+                    "signed_log_proposal": _proposal_slot(
+                        "08-preprocessing-pause.json", "56f628ef9b22c3b38bb435ce01dc926fb22b22b6101be66c8578bd57da0c88de",
+                        "horsepower", "feature",
+                    ),
+                },
                 "companion": {
                     **read_companion_copy(sources[f"{_ENGINE}/companion_env.py"]),
                     **read_companion_figures(sources[f"{_ENGINE}/companion_env.py"]),

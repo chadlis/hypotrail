@@ -2801,3 +2801,16 @@ def test_automatic_review_preserves_recorded_availability_wording():
     assert wording["separator"].join(wording[key].format_map(fields) for key in ("kept", "excluded")) == (
         "keep Alpha and Beta; exclude Late (known only after the prediction moment) and Other (new_status)"
     )
+
+
+def test_preparation_and_variant_proposals_reproduce_the_approved_english_pauses():
+    root = SCRIPT.parents[2]
+    catalog = json.loads((root / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())["data"]["python"]
+    references = root / "tests/fixtures/parity/reference-en"
+    for group, template, filename, slots in (
+        ("preparation", "signed_log_proposal", "08-preprocessing-pause.json", {"feature": "horsepower"}),
+        ("trials", "tuned_ebm_proposal", "12-model_variant-pause.json", {"features": "horsepower and weight"}),
+    ):
+        capture = json.loads((references / filename).read_bytes())
+        expected = capture["summary"]["next_action"]["pause"]["proposal_text"]
+        assert catalog[group][template].format_map(slots) == expected
