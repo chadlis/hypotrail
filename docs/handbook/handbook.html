@@ -4240,6 +4240,16 @@ uv run python -m hypotrail assess --study runs/bike --observations OBSERVATION_S
 <tbody>
 <tr data-command="journey answer" data-required="--study --pause --option --channel --read-sequence --request-id" data-optional="--value --words --json"><td><code>journey answer</code></td><td><code>--study DIR --pause ID --option ID --channel C --read-sequence N --request-id ID</code></td><td><code>--value ID</code> for a choice value, <code>--words TEXT</code> once per typed message, <code>--json</code>.</td></tr>
 </tbody></table>
+<table class="tbl" id="journey-answer-refusals">
+<thead><tr><th>Refusal</th><th>When</th></tr></thead>
+<tbody>
+<tr><td><code>STUDY_NOT_FOUND</code></td><td>The Study was omitted or could not be found.</td></tr>
+<tr><td><code>NO_JOURNEY</code></td><td>The Study's Track serves no journey.</td></tr>
+<tr><td><code>ARGUMENTS_NOT_VALID</code></td><td>An answer input is missing or invalid, or the words exceed 16,000 characters.</td></tr>
+<tr><td><code>PAUSE_NOT_WAITING</code></td><td>The current pause has another ID or is running, blocked or complete.</td></tr>
+<tr><td><code>OPTION_RECORDS_NOTHING</code></td><td>The person selected "Change something" or "Explain first".</td></tr>
+<tr><td><code>OPTION_NOT_OFFERED</code></td><td>The current pause does not offer that option or value.</td></tr>
+</tbody></table>
 
 <table class="tbl" id="tabular-declaration-codes">
 <thead><tr><th>Code</th><th>When</th><th>Exit</th><th>Stage</th><th>Details</th></tr></thead>
