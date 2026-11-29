@@ -80,6 +80,24 @@ class ClosureTest(unittest.TestCase):
                     self.verify(pull=number)
                 self.override.clear()
 
+    def test_tabular_preview_admits_only_the_reviewed_candidate(self):
+        ((number, self.files),) = (
+            (number, files) for number, (name, files) in checkout.PROFILES.items() if name == "tabular-previews"
+        )
+        self.assertIn("src/hypotrail/core/decisions.py", self.files)
+        self.assertEqual(len(self.files), 24)
+        self.assertFalse({"pyproject.toml", "uv.lock", "examples/auto_mpg/workload.json"} & self.files.keys())
+        for name in self.files:
+            file = self.candidate / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.touch()
+        self.assertEqual(self.verify(pull=number), "tabular-previews")
+        with self.assertRaises(ValueError):
+            self.verify(pull="77")
+        self.override["hash-object"] = b"changed"
+        with self.assertRaises(ValueError):
+            self.verify(pull=number)
+
     def test_unreviewed_pull_or_invalid_sha_is_refused_before_git(self):
         with patch.object(checkout, "git") as git:
             for head, pull in ((HEAD, "77"), ("wrong", "383")):
