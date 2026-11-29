@@ -1197,14 +1197,19 @@ def recorded_criterion(study: Path, step_name: str, record: Mapping) -> str:
     return guide.recorded_decision(step_name, record, value, _catalog("texts")["python"]["recorded_decision"])
 
 
-def recorded_evidence_proposal(step_name: str, record: Mapping) -> str:
-    """Render an approved evidence-bound reply without reading development evidence on replay."""
+def recorded_evidence_proposal(study: Path, step_name: str, record: Mapping) -> str:
+    """Render the receipt from the adopted text and the ledger at the time of the Decision."""
     copy = _catalog("texts")["python"]["recorded_decision"]
     step = record["question_id"].removeprefix("journey:")
     value = copy["evidence_values"][step]
-    if step == _PREPARATION:
-        value = {**value, "rare_category_min_rows": 0}
-    elif record["option_id"] == 'variants:["ridge_nested_cv"]':
+    if step == _PREPARATION and record["words"]["channel"] != "chat_choice":
+        prior_writes = write_journal.entries(study)[:record["write_sequence"] - 1]
+        looks_before = target_looks(study, prior_writes)
+        value = {
+            **value, "rare_category_min_rows": 0,
+            "data_contingent": looks_before > 0, "target_looks_before": looks_before,
+        }
+    elif step == _VARIANTS and record["option_id"] == 'variants:["ridge_nested_cv"]':
         value = {"variants": value["variants"][:1]}
     return guide.recorded_decision(step_name, record, value, copy)
 
