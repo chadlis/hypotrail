@@ -283,7 +283,7 @@ def latest_applicable(
 ) -> tuple[dict | None, dict | None]:
     """Read the latest recorded and applicable Decision for a restricted evidence consumer."""
     candidates = sorted(
-        (record for record in records(study) if record["question_id"] == question_id),
+        (record for record in records(study) if record.get("question_id") == question_id),
         key=lambda record: record["write_sequence"],
     )
     if not candidates:
@@ -302,7 +302,7 @@ def latest_applicable(
 def history(study, *, question_id: str | None = None) -> list:
     """Describe recorded Decisions and their applicability, optionally for one question."""
     study = Path(study)
-    recorded = [record for record in records(study) if question_id is None or record["question_id"] == question_id]
+    recorded = [record for record in records(study) if question_id is None or record.get("question_id") == question_id]
     if not recorded:
         return []
     requested = {identifier for record in recorded for identifier in record["cited_ids"]}

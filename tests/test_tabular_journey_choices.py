@@ -547,6 +547,25 @@ def _record_synthetic_choice(study, step, option_id, *, evidence=()):
     return record
 
 
+def test_legacy_untyped_decision_does_not_prevent_native_choice_reads_or_fit(development_study):
+    study, _ = development_study
+    revision = layout.read_spec(study)["revision"]
+    identifier = "b14ce8eb-2265-44fd-833f-8e51c23c7e1f"
+    record = {
+        "kind": "decision", "schema_version": "decision/1", "decision_id": identifier,
+        "author": "proxy", "source": "Synthetic legacy fixture", "request_id": "synthetic-legacy-fixture",
+        "question": "What was selected in the fixture?", "option": "Synthetic selection",
+        "cited_ids": [revision], "revision": revision, "read_sequence": 0, "write_sequence": 1,
+    }
+    artifacts.publish_record(study, f"decisions/000001-{identifier}.json", record, role="decision")
+    assert decisions.history(study)[0]["decision_id"] == identifier
+    assert decisions.history(study, question_id="journey:discover_data") == []
+    selector = ("journey", "--study", study, "--part", "pause", "--step", "success_criterion", "--value", "0.2")
+    assert command(*selector)["pause"]["value"]["id"] == "mae_reduction:0.2"
+    code, output, error = execute(study)
+    assert code == 0, (output, error)
+
+
 def test_native_fit_keeps_frozen_preparation_without_an_adopted_decision(development_study):
     study, _ = development_study
     assert decisions.history(study) == []
