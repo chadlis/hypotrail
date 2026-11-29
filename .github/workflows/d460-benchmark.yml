@@ -1,0 +1,116 @@
+name: D-460 file order benchmark
+
+on:
+  push:
+    branches:
+      - codex/d460-ci-file-order-benchmark
+
+permissions:
+  contents: read
+
+env:
+  BENCHMARK_SOURCE: "39831995acafcd7a89f183e136ff87a800a478e1"
+
+jobs:
+  pair:
+    if: github.repository == 'chadlis/hypotrail'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pair: 1
+            first: native
+            second: duration
+          - pair: 2
+            first: duration
+            second: native
+          - pair: 3
+            first: native
+            second: duration
+          - pair: 4
+            first: duration
+            second: native
+          - pair: 5
+            first: native
+            second: duration
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BENCHMARK_SOURCE }}
+          path: first
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BENCHMARK_SOURCE }}
+          path: second
+          persist-credentials: false
+      - name: Verify exact source and experiment commits
+        run: |
+          test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C first rev-parse HEAD)" = "$BENCHMARK_SOURCE"
+          test "$(git -C second rev-parse HEAD)" = "$BENCHMARK_SOURCE"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+          enable-cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install the same locked environment in each source checkout
+        run: |
+          for slot in first second; do
+            uv --directory "$slot" sync --locked --all-extras
+            (cd "$slot/clients/vscode" && npm ci && npm run compile)
+          done
+      - name: Measure both full offline suites
+        env:
+          FIRST_MODE: ${{ matrix.first }}
+          SECOND_MODE: ${{ matrix.second }}
+        run: |
+          result_dir="$RUNNER_TEMP/results"
+          harness="$GITHUB_WORKSPACE/harness/.github/d460/benchmark.py"
+          mkdir -p "$result_dir"
+          for slot in first second; do
+            if [[ "$slot" == first ]]; then mode="$FIRST_MODE"; else mode="$SECOND_MODE"; fi
+            scratch="$RUNNER_TEMP/$slot"
+            mkdir -p "$scratch"/{data,cache,state}
+            echo "Running $mode with the full offline pytest suite"
+            if ! (cd "$slot" &&
+                XDG_DATA_HOME="$scratch/data" XDG_CACHE_HOME="$scratch/cache" XDG_STATE_HOME="$scratch/state" \
+                uv run --locked --all-extras python "$harness" run "$mode" "$result_dir/$slot.json" "$scratch/pytest" \
+                > /dev/null 2>&1); then
+              if [[ -f "$result_dir/$slot.json" ]]; then cat "$result_dir/$slot.json"; fi
+              exit 1
+            fi
+            cat "$result_dir/$slot.json"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pair-${{ matrix.pair }}
+          path: ${{ runner.temp }}/results/*.json
+          if-no-files-found: error
+          retention-days: 3
+
+  compare:
+    needs: pair
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pair-*
+          path: ${{ runner.temp }}/d460-results
+      - name: Report comparable medians from five matched pairs
+        run: |
+          python .github/d460/benchmark.py compare "$BENCHMARK_SOURCE" "$RUNNER_TEMP/d460-results" |
+            tee -a "$GITHUB_STEP_SUMMARY"
