@@ -1055,19 +1055,16 @@ def _criterion_context(workload: Mapping, measure: str, selected: str | None) ->
             "choice_options": criterion_choices(workload, measure),
         }
     value = next(choice["value"] for choice in criterion_options(workload, measure) if str(choice["value"]["min_share"]) == selected)
-    # Restatement templates from the approved English twin's default and twenty-percent pauses.
-    metric = copy["criterion"][f"{measure}_term"].split(" (", 1)[0].lower()
-    minimum = round(100 * value["min_share"])
-    default = value["min_share"] == 0.1
-    if default:
-        words = f"You call the model useful if its out-of-fold {metric} is at least {minimum}% below that of the mean baseline"
-    else:
-        words = f"Require at least a {minimum}% reduction in {metric}"
+    words = copy["criterion"]
+    metric = words[f"{measure}_term"].split(" (", 1)[0].lower()
+    proposal = "default_proposal" if value["min_share"] == 0.1 else "alternate_proposal"
     bar = value.get("business_max_error")
-    if bar is not None:
-        prefix = ", with the business bar of the brief, an error of at most" if default else " and at most"
-        words += f'{prefix} {fmt_number(bar, "f1")} {workload["target_unit"]}'
-    return {"restatement": f"{words}."}
+    business = "" if bar is None else words[f"{proposal}_business"].format(
+        business_bar=fmt_number(bar, "f1"), unit=workload["target_unit"],
+    )
+    return {"restatement": words[proposal].format(
+        metric=metric, minimum_percent=round(100 * value["min_share"]), business=business,
+    )}
 
 
 def applied_criterion(workload: Mapping, step_view: Mapping) -> _CriterionValue | None:
