@@ -29,6 +29,7 @@ The Study scope is checked under the writer lock before replay or the write sequ
 An id is citable when the Study holds a record with that id, of one of these kinds: Attempt, Observation set, Assessment, Comparison, Study artifact,
 revision (by its `revision` value, never its `revision_number`), freeze record, Exposure entry, decision or Declared deviation, a withdrawal included. A `request_id`, the `study_id`, a path
 and a file's content digest (`sha256`, `protocol_digest`) are not citable.
+A target-free exploration is citable by its typed ID when its completed Write and verified record agree.
 
 `status` lists the decisions with whether each still applies (chadlis/hypotrail#110; D-033 on chadlis/hypotrail#75, amended by D-034 on chadlis/hypotrail#75, D-035 on chadlis/hypotrail#75, D-036 on chadlis/hypotrail#75 and D-037 on chadlis/hypotrail#75): `history(study)`.
 Whether a decision applies is computed when the Study is read, from the ids it cites and the records of the Study, and is never stored: no record is written
@@ -58,13 +59,14 @@ a later Assessment, and no decision that applies cites it. Each comes with the o
 """
 
 import contextlib
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from functools import partial
 import re
 import uuid
 from pathlib import Path
 
 from hypotrail.core import artifacts, contracts, deviations, evaluator, exposure, ranking_reviews, requests, revisions, study_write, write_journal  # `deviations` imports this module too: each uses the other only when called
+from hypotrail.core import explorations
 from hypotrail.core import study as layout
 from hypotrail.core.errors import InvalidInputError
 
@@ -131,8 +133,8 @@ def find_by_request(study, request_id: str):
     return next((record for record in records(study) if record["request_id"] == request_id), None)
 
 
-def held_ids(study) -> set:
-    """The ids of the records of the Study that a decision may cite."""
+def held_ids(study, *, requested: Collection[str] = ()) -> set:
+    """The ids a Decision may cite, including verified explorations it requests."""
     study = Path(study)
     found = set(layout.attempt_ids(study))
     for attempt_id in layout.attempt_ids(study):
@@ -145,6 +147,7 @@ def held_ids(study) -> set:
     for spec in specs:
         found.add(spec["revision"])
         found |= {entry["artifact_id"] for entry in spec["artifacts"]}
+    found.update(explorations.citations(study, requested, specs))
     found.update(ranking_reviews.records(study, specs[-1]))
     found |= {record["freeze_id"] for record in exposure.freeze_records(study)}
     found |= {record["entry_id"] for record in exposure.entries(study)}
@@ -272,7 +275,7 @@ def history(study) -> list:
     if not recorded:
         return []
     shared = {
-        "held": held_ids(study),
+        "held": held_ids(study, requested={identifier for record in recorded for identifier in record["cited_ids"]}),
         "revision": layout.read_spec(study)["revision"],
         "assessments": {record["assessment_id"]: record for record in layout.assessment_records(study)},
         "comparisons": {record["comparison_id"]: record for record in layout.comparison_records(study)},
@@ -490,8 +493,8 @@ def _decide_locked(study: Path, write, wanted, request_id: str, read_sequence: i
     if recorded is not None:
         return recorded, True
     spec = layout.read_spec(study)  # read under the lock, after the stale check
-    held = held_ids(study)
     wanted = wanted(None) if prepared else wanted
+    held = held_ids(study, requested=wanted["cited_ids"])
     unknown = sorted(set(wanted["cited_ids"]) - held)
     if unknown:
         raise InvalidInputError(

@@ -1,20 +1,14 @@
 """Project development looks from the Study's completed exploration Writes."""
 
-import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from hypotrail.core import artifacts, study_write, write_journal
 from hypotrail.core.errors import IntegrityError
+from hypotrail.core.explorations import record_path
 
 
 _LEGACY_ANALYSES = {b"data_card", b"split", b"quality", b"distribution", b"correlation"}
-
-
-def record_path(identifier: str) -> str:
-    if re.fullmatch(r"exploration-[0-9a-f]{64}", identifier) is None:
-        raise IntegrityError("ARTIFACT_INTEGRITY", "The journal names an invalid exploration ID.", stage="artifact")
-    return f"{study_write.EXPLORATIONS_DIR}/{identifier}.json"
 
 
 def _legacy_look(study: Path, identifier: str) -> bool:
