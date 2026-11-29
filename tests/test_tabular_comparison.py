@@ -257,6 +257,45 @@ def test_tabular_compare_refuses_invalid_configuration_before_points_or_write(de
     assert code and refused["error"]["code"] == "DATA_INTEGRITY"
 
 
+@pytest.mark.parametrize("change", ("configuration", "status", "workload"))
+def test_compare_and_selection_require_a_current_completed_attempt(development_study, monkeypatch, change):
+    from hypotrail.ml.tabular.comparison import selection
+
+    study, _ = development_study
+    _, control = assess(study, "mean_baseline")
+    attempt, candidate = assess(study, "linear")
+    sequence = command("status", "--study", study)["write_sequence"]
+    comparison_id = command(*compare(study, control, candidate, sequence))["comparison"]["comparison_id"]
+    assert selection(study, [comparison_id])["one_se"]["pick"] == "linear"
+    manifest_path = study / layout.attempt_manifest_path(attempt["attempt_id"])
+    manifest = json.loads(manifest_path.read_bytes())
+    if change == "configuration":
+        manifest["effective_config"]["configuration"]["declared"]["kind"] = "hgb"
+    elif change == "status":
+        manifest["technical_status"] = "failed"
+    else:
+        workload = layout.tabular_workload_ref(layout.read_spec(study))
+        manifest["input_refs"].remove(workload)
+    manifest_path.write_bytes(canonical.dumps(manifest))
+
+    reads = []
+    read_verified = artifacts.read_verified
+
+    def log_points(study, ref):
+        if ref["role"] in ("references", "observations", "predictions", "per_item"):
+            reads.append(ref["role"])
+        return read_verified(study, ref)
+
+    monkeypatch.setattr(artifacts, "read_verified", log_points)
+    code, refusal, _ = run_json(*compare(study, control, candidate, sequence + 2))
+    with pytest.raises(IntegrityError) as selection_error:
+        selection(study, [comparison_id])
+    assert code and refusal["error"]["code"] == selection_error.value.code == "DATA_INTEGRITY"
+    assert not reads
+    assert command("status", "--study", study)["write_sequence"] == sequence + 2
+    assert [record["comparison_id"] for record in layout.comparison_records(study)] == [comparison_id]
+
+
 def test_tabular_compare_validates_the_entire_record_before_starting_the_write(development_study, monkeypatch):
     from hypotrail.ml.tabular import comparison
 

@@ -45,7 +45,10 @@ def _side(study: Path, spec: dict, assessment_id: str) -> dict:
     if (
         assessment["assessment_id"] != assessment_id or assessment["references_ref"] != references
         or assessment.get("study_revision") != revisions.identity(spec) or observation["mode"] != MODE
-        or manifest["operation"] != "execute" or configuration.get("protocol", {}).get("protocol_digest") != spec["protocol_digest"]
+        or manifest["operation"] != "execute" or manifest["technical_status"] != "completed"
+        or manifest["effective_config_digest"] != canonical.digest(configuration)
+        or layout.tabular_workload_ref(spec) not in manifest["input_refs"]
+        or configuration.get("protocol", {}).get("protocol_digest") != spec["protocol_digest"]
         or configuration.get("bounds") != {"fit_partition": DEV, "validation": "out_of_fold"}
         or not isinstance(name, str) or not name or name != observation["provenance"].get("configuration")
         or not isinstance(datasets.get("dataset"), str) or len(datasets["dataset"]) != 64
