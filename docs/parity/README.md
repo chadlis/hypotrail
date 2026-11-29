@@ -60,6 +60,28 @@ producer supplies the projections after applying the reference rules.
 Synthetic subprocess tests cover this comparator. Hosted extraction and the
 exact replay gate are tracked in [#365](https://github.com/chadlis/hypotrail/issues/365).
 
+## Project one pinned reference screen
+
+From a trusted checkout, compile the client browser driver and pass the full
+reference HTML, its SHA-256 and a one-based native screen ordinal. Choose a
+new output file in private scratch storage.
+
+```sh
+npm --prefix clients/vscode run compile
+node scripts/parity/project_reference.cjs --reference FILE --sha256 SHA256 \
+  --screen ORDINAL --output SCRATCH_FILE
+```
+
+The helper checks the full pin before launching Chromium. It uses the
+reference's native controls and default dark view for one non-Annex screen.
+After selection it waits for the current iframe and its settled panel DOM.
+It checks the Now step for the current view. A native review requires the
+matching Path card to receive and clear the native navigation highlight.
+The output is an ordered JSON array of T01 element records from `#app` and
+its descendants. Text comes from each element's direct text nodes and
+preserves whitespace. Stdout gives `REFERENCE_PROJECTED` and the element
+count, or a fixed failure verdict. Hosted replay remains part of #365.
+
 ## Regenerate the legacy CLI fixtures
 
 Use a read-only checkout of the old tool at
