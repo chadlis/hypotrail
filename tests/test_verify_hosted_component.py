@@ -1,4 +1,6 @@
 import importlib.util
+from contextlib import redirect_stdout
+import io
 import subprocess
 import tempfile
 import unittest
@@ -23,6 +25,20 @@ class ReplayTest(unittest.TestCase):
                 self.assertIn(worker.TRUSTED / "scripts/parity/verify_hosted_journey.py", arguments)
                 self.assertIn(worker.INPUTS / "candidate_pause", arguments)
                 self.assertIn("--probe-mismatch", arguments)
+
+    def test_journey_reports_a_real_mismatch_without_input_content(self):
+        with patch.object(worker, "projector"), patch.object(worker, "run", return_value=(
+            subprocess.CompletedProcess([], 1, b"JOURNEY_MISMATCH\n")
+        )), redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(worker.main(["cli-discover", "a" * 40]), 1)
+            self.assertEqual(out.getvalue(), "JOURNEY_MISMATCH\n")
+
+    def test_journey_suppresses_unrecognized_worker_output(self):
+        with patch.object(worker, "projector"), patch.object(worker, "run", return_value=(
+            subprocess.CompletedProcess([], 1, b"synthetic private diagnostic\n")
+        )), redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(worker.main(["cli-discover", "a" * 40]), 1)
+            self.assertEqual(out.getvalue(), "COMPONENT_REFUSED\n")
 
     def test_distinct_reference_and_control(self):
         calls = []

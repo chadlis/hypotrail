@@ -188,7 +188,7 @@ jobs:
           fi
           worker="parity-worker-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           trap 'docker rm -f "$worker" >/dev/null 2>&1 || true' EXIT
-          if ! timeout --kill-after=10s 180s docker run --rm --init --name "$worker" \
+          if verdict=$(timeout --kill-after=10s 180s docker run --rm --init --name "$worker" \
                 --read-only --network none --cap-drop ALL --security-opt no-new-privileges \
                 --log-driver none --pids-limit 256 --memory 4g \
                 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m,mode=1777 \
@@ -196,11 +196,17 @@ jobs:
                 --env HYPOTRAIL_CHROME=/usr/local/bin/parity-chromium \
                 --mount "type=bind,source=$GITHUB_WORKSPACE/trusted,target=/trusted,readonly" \
                 "${mounts[@]}" hypotrail-parity-worker \
-                python -I /trusted/scripts/parity/verify_hosted_component.py "$PROFILE" "$CANDIDATE_SHA" >/dev/null 2>&1; then
-            printf '%s\n' 'COMPONENT_REFUSED'
-            exit 1
+                python -I /trusted/scripts/parity/verify_hosted_component.py "$PROFILE" "$CANDIDATE_SHA" 2>/dev/null) &&
+                [[ "$verdict" = COMPONENT_VERIFIED ]]; then
+            printf '%s\n' 'COMPONENT_VERIFIED'
+            exit 0
           fi
-          printf '%s\n' 'COMPONENT_VERIFIED'
+          case "$PROFILE:$verdict" in
+            cli-discover:JOURNEY_MISMATCH) printf '%s\n' 'JOURNEY_MISMATCH' ;;
+            cli-discover:DOM_MISMATCH) printf '%s\n' 'DOM_MISMATCH' ;;
+            *) printf '%s\n' 'COMPONENT_REFUSED' ;;
+          esac
+          exit 1
       - name: Remove the private runner scratch
         if: always()
         run: rm -rf -- "$RUNNER_TEMP/parity-inputs" "$RUNNER_TEMP/parity-candidate-trusted" "$RUNNER_TEMP/parity-candidate-runtime" "$RUNNER_TEMP/parity-candidate-pause.json"
