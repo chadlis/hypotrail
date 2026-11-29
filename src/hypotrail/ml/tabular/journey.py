@@ -601,6 +601,65 @@ def card_variable_fields(v: Mapping[str, str]) -> dict[str, str]:
     }
 
 
+def _card_english(node: Mapping, fallback: object) -> object:
+    return (node.get("texts") or {}).get("en") or fallback
+
+
+def card_observation_fields(unit: Mapping, labels: Mapping[str, str]) -> dict[str, object]:
+    """Bind the declared observation unit or the legacy fallback wording."""
+    return {"label": labels["one_row"], "observation": _card_english(unit, unit.get("value")) or labels["not_stated"]}
+
+
+def card_development_fields(dev: Mapping[str, int]) -> dict[str, int]:
+    """Bind the development Partition and dictionary sizes."""
+    return {"rows": dev["rows"], "columns": dev["columns"]}
+
+
+def card_dictionary_group_fields(g: Mapping) -> dict[str, object]:
+    """Bind the declared title of a group of variables."""
+    return {"group": _card_english(g, g["group"])}
+
+
+def card_availability_fields(a: Mapping, labels: Mapping[str, str]) -> dict[str, object]:
+    """Bind the Workload's availability statement and its provenance."""
+    return {"label": labels["availability"], "value": a["value"], "status": a["status"],
+            "source": _card_english(a, a["source"])}
+
+
+def card_special_fields(s: Mapping, labels: Mapping[str, str]) -> dict[str, object]:
+    """Bind a declared special value and its measured development count."""
+    return {"label": labels["special"], "value": s["value"], "meaning": _card_english(s, s["meaning"]),
+            "rows": s["n_rows"], "rows_label": labels["rows"]}
+
+
+def card_statistics_fields(v: Mapping) -> dict[str, object]:
+    """Bind the column's recorded development counts and examples."""
+    return {"missing": v["n_missing"], "distinct": v["n_distinct"],
+            "examples": ", ".join(repr(x) for x in v["examples"])}
+
+
+def card_sample_caption_variant(rows: Mapping) -> str:
+    """Select the caption matching the recorded target visibility."""
+    if rows.get("target_shown"):
+        return "first"
+    return "withheld" if (rows.get("exposure") or {}).get("withheld") else "hidden"
+
+
+def card_sample_caption_fields(rows: Mapping) -> dict[str, object]:
+    """Bind the size and seed of the recorded development sample."""
+    return {"n": rows["n_rows"], "seed": rows.get("seed")}
+
+
+def card_sample_header(columns: Sequence[str], row_label: str, separator: str) -> str:
+    """Join the recorded sample columns in display order."""
+    return separator.join([row_label, *columns])
+
+
+def card_sample_row(row: Mapping, columns: Sequence[str], separator: str) -> str:
+    """Format a supplied development sample row in the recorded column order."""
+    return separator.join([row["row_key"], *(str(row["values"][column]) for column in columns)])
+
+
 def guide_prediction_time_fields(fact: Mapping[str, str]) -> dict[str, str]:
     """Bind the prediction time stated by the Workload."""
     return {"prediction_time": fact["value"]}
