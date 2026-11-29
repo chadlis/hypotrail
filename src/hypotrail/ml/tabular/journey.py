@@ -11,7 +11,7 @@ from ...core import artifacts, canonical, decisions, journey as guide, write_jou
 from ...core.cite import CitedSegment, Segment, fmt_number
 from ..partitions import DEV, PUBLIC_CHECK
 from .development import PIN_ENV
-from .exploration_records import current_split, target_looks
+from .exploration_records import current_split, preparation_evidence, target_looks
 
 
 _CONTENT = Path(__file__).with_suffix("")
@@ -22,6 +22,8 @@ _FEATURE_AVAILABILITY = "feature_availability"
 _SPLIT = "split"
 _ERROR_METRIC = "error_metric"
 _SUCCESS_CRITERION = "success_criterion"
+_STRUCTURAL_EDA = "structural_eda"
+_STRUCTURAL_COLUMNS = ("horsepower",)
 _PREPARATION = "preprocessing"
 _MODEL_VARIANT = "model_variant"
 _REVIEW_POSITIONS = {
@@ -91,6 +93,8 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
         return None
     if step == _FEATURE_AVAILABILITY and part == "pause" and value is None:
         return None
+    if step == _STRUCTURAL_EDA and part == "pause" and value is None:
+        return None
     if step == _ERROR_METRIC and part == "pause" and value in (None, "mae", "rmse"):
         return None
     if step == _PREPARATION and part == "pause" and value in (None, "draft", "default"):
@@ -121,6 +125,7 @@ def declared_choice(pause: Mapping, option_id: str) -> dict | None:
 
 def _steps_after_data_card(
     status: Mapping, content: Mapping, copy: Mapping, *, split_result: str | None = None, criterion_ready: bool = False,
+    structural_results: Sequence[str] = (), preparation_ready: bool = False,
 ) -> dict:
     order = [
         {
@@ -140,6 +145,10 @@ def _steps_after_data_card(
         completion[_ERROR_METRIC] = {"complete": True, "results": []}
     if criterion_ready:
         completion[_SUCCESS_CRITERION] = {"complete": True, "results": []}
+    if structural_results:
+        completion[_STRUCTURAL_EDA] = {"complete": True, "results": list(structural_results)}
+    if preparation_ready:
+        completion[_PREPARATION] = {"complete": True, "results": []}
     return guide.steps(status, order, content["moments"], completion)
 
 
@@ -159,6 +168,58 @@ def _split_work(copy: Mapping) -> dict:
         "text": [{"text": copy["progress"]}],
         "commands": [{"command": "explore", "arguments": ["--analysis=split"]}],
     }
+
+
+def _structural_work(copy: Mapping) -> dict:
+    return {
+        "text": [{"text": f'{copy["quality"]}\n{copy["distribution"]}'}],
+        "commands": [
+            {"command": "explore", "arguments": ["--analysis=quality"]},
+            {"command": "explore", "arguments": ["--analysis=distribution", "--column=horsepower"]},
+        ],
+    }
+
+
+def _native_criterion_history(study: Path, declaration: Mapping, sequence: int) -> tuple[list[dict], str | None, tuple[str, ...]]:
+    if not _approved_error_metric(declaration):
+        return [], None, ()
+    measured = [row for row in decisions.history(study, question_id=f"journey:{_ERROR_METRIC}") if row["write_sequence"] <= sequence]
+    latest, applicable = guide.step_decisions(measured)
+    measure = applicable.get(_ERROR_METRIC)
+    if measure is None or measure is not latest[_ERROR_METRIC] or measure["option_id"] not in declaration["error_metrics"]:
+        return measured, None, ()
+    criteria = [row for row in decisions.history(study, question_id=f"journey:{_SUCCESS_CRITERION}") if row["write_sequence"] <= sequence]
+    latest, applicable = guide.step_decisions(criteria)
+    criterion = applicable.get(_SUCCESS_CRITERION)
+    offered = {criterion_id(choice["value"]) for choice in criterion_choices(declaration, measure["option_id"])}
+    if (
+        criterion is not None and criterion is latest[_SUCCESS_CRITERION] and criterion["option_id"] in offered
+        and criterion["write_sequence"] > measure["write_sequence"]
+        and tuple(declaration.get("preparation", {}).get("log_transform", ())) == _STRUCTURAL_COLUMNS
+    ):
+        return [*measured, *criteria], measure["option_id"], _STRUCTURAL_COLUMNS
+    return [*measured, *criteria], measure["option_id"], ()
+
+
+def _applied_preparation(study, spec, declaration, evidence, steps, sequence):
+    quality, distributions = evidence
+    current_ids = {quality[0], *(identifier for identifier, _ in distributions.values())}
+    latest, adopted = decisions.latest_applicable(
+        study, f"journey:{_PREPARATION}", verify_explorations=current_ids.intersection,
+    )
+    if (
+        adopted is None or adopted is not latest or adopted["option_id"] not in ("draft", "default")
+        or adopted["write_sequence"] > sequence
+    ):
+        return None
+    context, _ = _preparation_pause(study, spec, declaration, evidence, adopted["option_id"])
+    offered = guide.pause(steps, spec["revision"], context)
+    if (
+        offered["kind"] == "decision" and adopted["question"] == offered["question"]
+        and adopted["option"] == offered["options"][0]["label"] and set(adopted["cited_ids"]) == set(offered["cited_ids"])
+    ):
+        return {**adopted, "applies": True, "level": decisions.level(adopted)}
+    return None
 
 
 def read(
@@ -187,9 +248,11 @@ def read(
     first_decisions = decisions.history(study, question_id=f"journey:{_DISCOVER_DATA}")
     steps = guide.steps({"decisions": first_decisions}, order, [moment], {_DISCOVER_DATA: {"complete": True, "results": []}})
     criterion_measure = None
-    if step == "current" and steps["current"] is not None:
+    structural_evidence = None
+    native = step in ("current", _STRUCTURAL_EDA)
+    if native and steps["current"] is not None:
         steps = _steps_after_data_card({"decisions": first_decisions}, content, copy["companion"])
-    elif step == "current":
+    elif native:
         prediction_decisions = decisions.history(study, question_id=f"journey:{_PREDICTION_TIME}")
         framing_decisions = [*first_decisions, *prediction_decisions]
         _, applicable = guide.step_decisions(prediction_decisions)
@@ -203,33 +266,56 @@ def read(
             adopted = applicable.get(_SPLIT)
             if adopted is not None and adopted is latest[_SPLIT] and adopted["option_id"] == "declared":
                 pin = os.environ.get(PIN_ENV)
-                result = current_split(study, spec, declaration, journal, development_sha256=pin) if pin else None
-                if result is not None and _approved_error_metric(declaration):
-                    measure_history = decisions.history(study, question_id=f"journey:{_ERROR_METRIC}")
-                    framing_decisions.extend(measure_history)
-                    latest, applicable = guide.step_decisions(measure_history)
-                    adopted_measure = applicable.get(_ERROR_METRIC)
-                    if (
-                        adopted_measure is not None and adopted_measure is latest[_ERROR_METRIC]
-                        and adopted_measure["option_id"] in declaration["error_metrics"]
-                    ):
-                        criterion_measure = adopted_measure["option_id"]
-                        framing_decisions.extend(decisions.history(study, question_id=f"journey:{_SUCCESS_CRITERION}"))
+                criterion_history, observed_measure, preparation_columns = _native_criterion_history(study, declaration, sequence)
+                result = current_split(
+                    study, spec, declaration, journal, development_sha256=pin, preparation_columns=preparation_columns,
+                ) if pin else None
+                if result is not None:
+                    framing_decisions.extend(criterion_history)
+                    criterion_measure = observed_measure
+                structural_results = []
+                if result is not None and preparation_columns:
+                    structural_evidence = preparation_evidence(
+                        study, spec, journal, development_sha256=pin,
+                        distribution_columns=preparation_columns, marked_only=True,
+                    )
+                    if structural_evidence is not None:
+                        quality, distributions = structural_evidence
+                        structural_results = [quality[0], *(identifier for identifier, _ in distributions.values())]
                 steps = _steps_after_data_card(
                     {"decisions": framing_decisions}, content, copy["companion"],
                     split_result=result, criterion_ready=criterion_measure is not None,
+                    structural_results=structural_results,
                 )
                 if result is None:
                     steps["current"]["work"] = _split_work(copy["split_work"])
                 else:
+                    if structural_results:
+                        confirmed = _applied_preparation(study, spec, declaration, structural_evidence, steps, sequence)
+                        if confirmed is not None:
+                            framing_decisions.append(confirmed)
+                            steps = _steps_after_data_card(
+                                {"decisions": framing_decisions}, content, copy["companion"], split_result=result,
+                                criterion_ready=True, structural_results=structural_results, preparation_ready=True,
+                            )
                     split = next(row for row in steps["list"] if row["step"] == _SPLIT)
                     split["panel_line"] = [{"text": copy["split_work"]["panel"]}]
+                    if structural_results:
+                        structural = next(row for row in steps["list"] if row["step"] == _STRUCTURAL_EDA)
+                        structural["panel_line"] = [{"text": copy["structural_work"]["panel"]}]
+                    elif preparation_columns and steps["current"]["step"] == _STRUCTURAL_EDA:
+                        steps["current"]["work"] = _structural_work(copy["structural_work"])
     current = steps["current"]
     cards_copy = _catalog("step_cards")["steps"]
     card_copy = cards_copy[_DISCOVER_DATA]
     glossary = _catalog("glossary")["terms"] if part in ("pause", "glossary", "all") else {}
     pause = None
-    if step in _REVIEW_POSITIONS:
+    if step == _STRUCTURAL_EDA:
+        if current and current["step"] == _STRUCTURAL_EDA and "work" in current:
+            # The historical run has an action descriptor but waits for no answer.
+            context = {"question": content["engine"][_STRUCTURAL_EDA]["question"]}
+            pause = guide.enrich(guide.pause(steps, spec["revision"], context), {}, lambda *_: None)
+    elif step in _REVIEW_POSITIONS:
         review = {**steps, "current": {"step": step, "n": _REVIEW_POSITIONS[step]}, "total": len(content["engine"])}
         if step == _SUCCESS_CRITERION:
             measure_history = decisions.history(study, question_id=f"journey:{_ERROR_METRIC}")
@@ -294,6 +380,8 @@ def read(
             templates["explain"] = _criterion_explanation(
                 criterion_measure, content["steps"][_SUCCESS_CRITERION], glossary[_SUCCESS_CRITERION],
             )
+        elif current["step"] == _PREPARATION and structural_evidence is not None:
+            context, templates = _preparation_pause(study, spec, declaration, structural_evidence, None)
         else:
             context = {"availability": "blocked"}
             templates = {}
@@ -350,9 +438,6 @@ def _measure_review(workload, selected) -> tuple[guide.PauseContext, guide.Pause
 
 
 def _preparation_review(study, spec, workload, journal, selected) -> tuple[guide.PauseContext, guide.PauseTemplates]:
-    from .exploration_records import preparation_evidence
-    from .study import SAMPLING_ROLE
-
     pin = os.environ.get(PIN_ENV)
     distribution_columns = workload.get("preparation", {}).get("log_transform", ())
     evidence = preparation_evidence(
@@ -360,6 +445,12 @@ def _preparation_review(study, spec, workload, journal, selected) -> tuple[guide
     ) if pin else None
     if evidence is None:
         return {"availability": "blocked"}, {}
+    return _preparation_pause(study, spec, workload, evidence, selected)
+
+
+def _preparation_pause(study, spec, workload, evidence, selected) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+    from .study import SAMPLING_ROLE
+
     quality, distributions = evidence
     sample = next((entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == SAMPLING_ROLE), None)
     order = canonical.loads(artifacts.read_verified(study, sample))["columns"] if sample is not None else None

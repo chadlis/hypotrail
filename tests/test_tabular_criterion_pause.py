@@ -223,12 +223,16 @@ def test_native_criterion_binds_the_adopted_measure_and_pauses_at_quality(tmp_pa
     following = json.loads(raw)
     assert following["steps"]["list"][5]["state"] == "done"
     assert following["steps"]["list"][5]["decision"]["decision_id"] == record["decision_id"]
-    assert following["steps"]["current"] == {"step": "structural_eda", "n": 7}
-    assert following["pause"]["kind"] == "blocked" and following["pause"]["then"] is None
+    current = following["steps"]["current"]
+    assert (current["step"], current["n"]) == ("structural_eda", 7)
+    assert following["pause"] is None
+    assert current["work"]["commands"] == [
+        {"command": "explore", "arguments": ["--analysis=quality"]},
+        {"command": "explore", "arguments": ["--analysis=distribution", "--column=horsepower"]},
+    ]
     code, refusal, _ = run_json("journey", "--study", study, "--part", "pause", "--step", "current", "--value", "0.1")
     assert code != 0 and refusal["error"]["code"] == "INVALID_ARGUMENTS"
-    code, refusal, _ = _advance(study, following["write_sequence"], "synthetic-unwired-quality-advance")
-    assert code != 0 and refusal["error"]["code"] == "NOTHING_TO_ADVANCE"
+    assert write_journal.entries(study) == after
 
     code, replay, err = run_json(*args)
     assert code == 0 and err == "" and replay["replayed"] and replay["decision"] == record

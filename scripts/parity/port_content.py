@@ -3118,6 +3118,13 @@ def _approved_split_work() -> dict[str, str]:
     return {"progress": progress, "panel": panel}
 
 
+def _approved_structural_work() -> dict[str, str]:
+    chat = _approved_capture("07-structural_eda.chat.json", "df80880ae2346b6e08305771232c2bae1289f783643abf93d1d6c520a89d84e0")
+    turn, = chat
+    quality, distribution, panel = (part["text"] for part in turn["parts"] if part["k"] == "eng")
+    return {"quality": quality, "distribution": distribution, "panel": panel}
+
+
 def static_catalogs(sources: list[Source]) -> dict[str, dict]:
     sources = {source.path: source for source in sources}
     feature_capture = _approved_capture(
@@ -3199,6 +3206,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                     "7bcaf6752ee32f881a6eb69195fd87e3b3cf5fb276695e9824bbc97ad5ae7075",
                 ),
                 "split_work": _approved_split_work(),
+                "structural_work": _approved_structural_work(),
                 "guidance": read_english_pairs(sources[f"{_ENGINE}/guidance.py"], "OPTION_LABELS"),
                 # Parity v1 §4.2 specifies the receipt around the old engine's value and basis.
                 "recorded_decision": {

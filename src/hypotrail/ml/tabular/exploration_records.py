@@ -61,7 +61,7 @@ def target_looks(study: Path, entries: Sequence[Mapping]) -> int:
 
 def preparation_evidence(
     study: Path, spec: dict, entries: Sequence[Mapping], *, development_sha256: str,
-    distribution_columns: Sequence[str],
+    distribution_columns: Sequence[str], marked_only: bool = False,
 ) -> tuple[tuple[str, dict], dict[str, tuple[str, dict]]] | None:
     """Resolve the current verified target-free analyses in a captured journal prefix."""
     evaluator.refuse_protected(spec, stage="artifact")
@@ -72,6 +72,8 @@ def preparation_evidence(
     selected = {}
     for write in reversed(tuple(explorations.completed_writes(entries))):
         if write.reads_target is True:
+            continue
+        if marked_only and write.identifier is not None and write.reads_target is None:
             continue
         header = explorations.read_header(study, write, retained_specs)
         if header is None:
@@ -102,12 +104,15 @@ def preparation_evidence(
 
 def current_split(
     study: Path, spec: Mapping, declaration: Mapping, entries: Sequence[Mapping], *, development_sha256: str,
+    preparation_columns: Sequence[str] = (),
 ) -> str | None:
     """Resolve an authenticated target-free split of the active Development partition."""
     evaluator.refuse_protected(spec, stage="artifact")
     problem = IntegrityError("ARTIFACT_INTEGRITY", "The current split evidence could not be verified.", stage="artifact")
     retained_specs = {kept["revision"]: kept for kept in revisions.revision_specs(study)}
     membership = declaration["memberships"]
+    # The split search crosses newer structural writes before the preparation read can check them.
+    pending = {("quality", None), *(("distribution", column) for column in preparation_columns)} if preparation_columns else set()
     for write in reversed(tuple(explorations.completed_writes(entries))):
         if write.identifier is None:
             raise problem
@@ -117,12 +122,20 @@ def current_split(
         if header is None:
             raise problem
         metadata = header.metadata
-        wanted = metadata["study_revision"] == spec["revision"] and metadata["analysis"] == "split"
-        if wanted and (metadata["development_sha256"] != development_sha256 or metadata["column"] is not None):
+        current = metadata["study_revision"] == spec["revision"]
+        analysis, column = metadata["analysis"], metadata["column"]
+        wanted = current and analysis == "split"
+        purpose = analysis, column
+        preparing = current and purpose in pending
+        if (wanted or preparing) and metadata["development_sha256"] != development_sha256:
+            raise problem
+        if current and ((wanted or preparation_columns and analysis == "quality") and column is not None):
             raise problem
         evidence = explorations.verify_body(header)
         if evidence is None:
             raise problem
+        if preparing:
+            pending.remove(purpose)
         if not wanted:
             continue
         record = explorations.structural_record(evidence)
