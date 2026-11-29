@@ -1,0 +1,419 @@
+{
+  "source_commit": "4ef4925af0568dbf57ec02ed872a1af2b1f00b14",
+  "sources": [
+    {
+      "path": "clients/vscode-companion/media/copy/core.js",
+      "sha256": "0b17c2cf0c1fe0f03ff2d0317a1594dfb54a9b47fcf07c41412937b8754fd777",
+      "status": "ported",
+      "reason": "English shared panel labels, accessible interval and band legends, notices, and retained W4 computation outcome."
+    },
+    {
+      "path": "clients/vscode-companion/media/copy/decisions.js",
+      "sha256": "baf346e3ca2ed5478167bab3a30d0179406b7e7679e950724ffcde1e50a011de",
+      "status": "ported",
+      "reason": "English retained Decision history and effects, including provenance and proposal state. Removed mode-specific checks and the standalone tab are excluded."
+    },
+    {
+      "path": "clients/vscode-companion/media/copy/eda.js",
+      "sha256": "32a29a15ea66e67db4564f0b6e41eaecf12323d87f4152b451b226a7fbd40266",
+      "status": "ported",
+      "reason": "English regression cross-validation exploration, chart and quality copy. The old Workbench direction is retained as reference text and is outside the active request wording."
+    },
+    {
+      "path": "clients/vscode-companion/media/copy/evidence.js",
+      "sha256": "5d5a0009f7063349fd7f80b964d45f24419453c21ff10ad942c5635de879625a",
+      "status": "ported",
+      "reason": "English retained regression evidence, lineage, diagnostics, variant and final-test copy. The historical lifetime-confirmation budget wording is retained for parity comparison outside the active variant labels."
+    },
+    {
+      "path": "clients/vscode-companion/media/copy/figures.js",
+      "sha256": "79c06652d6291922ef49dadb7b2751690dc2d5e7089cbb07c673630f7cc16682",
+      "status": "ported",
+      "reason": "English report and figure drawer labels, method diagrams, retained chart findings and Path fallback headline. Unused legacy wide-view branches are outside this port."
+    },
+    {
+      "path": "clients/vscode-companion/media/copy/junior.js",
+      "sha256": "82c9fa16b9a466f28a8dafb3e3947895d6d4d2cda639c756b655c8d8491d188e",
+      "status": "ported",
+      "reason": "English retained panel Decision and model names, guide digest, review and approved current-regression alternatives. Legacy scoring and non-CV branches are excluded."
+    },
+    {
+      "path": "clients/vscode-companion/media/copy/learn.js",
+      "sha256": "a98bba277b0894f40325e0dddda860b19b0ede3ce1a8b67779e8ce9310444ff9",
+      "status": "ported",
+      "reason": "English learning layer and lesson card prompts. Legacy chat insertion, Azure and old session-report flows are excluded."
+    },
+    {
+      "path": "clients/vscode-companion/media/copy/lesson.js",
+      "sha256": "25f75ac62b012ec39b5c0ffd98202a6489bf446d6ee54d34e5e176987fcc0df7",
+      "status": "ported",
+      "reason": "English regression lesson readings, labels and cited conclusions. The old shared curve explanation is retained as reference text pending the served Q-Q comparison."
+    },
+    {
+      "path": "clients/vscode-companion/media/copy/overview.js",
+      "sha256": "257ce93615c49b88f82d1a78c00e852d713c37cbbc64e21ca812a8aba53d0ac3",
+      "status": "ported",
+      "reason": "English retained report, provenance, and check status wording, including exact error and warning plurals."
+    },
+    {
+      "path": "clients/vscode-companion/media/copy/page.js",
+      "sha256": "d22b9d68160285cd82c16c9c0c9c2b35011136242970dc85865b66ef7d71ef10",
+      "status": "ported",
+      "reason": "English retained panel, progress, data, report, review and recovery wording. Mixed notebook, stage and old revision phrases are kept for the reference comparison outside active copy."
+    },
+    {
+      "path": "clients/vscode-companion/media/copy/stepcard.js",
+      "sha256": "4a442cf7f8248ea63a033bf1671e4960b8f885b15b98541a965ac828e22d9912",
+      "status": "ported",
+      "reason": "English copy for retained step cards, readings, labelled figures and citation placeholders. Legacy PDF brief fields are excluded."
+    },
+    {
+      "path": "clients/vscode-companion/media/copy/whatif.js",
+      "sha256": "23a727ee005d77078406c7aa11857c2264769f51b3af98b425b874f902d249e3",
+      "status": "ported",
+      "reason": "English regression cross-validation What if drawer copy. Binary, ordinal and legacy train-validation split-only material is excluded."
+    },
+    {
+      "path": "framework/mlkit/study/after_study.py",
+      "sha256": "17cf96ee67ae35a3b38f332efed1495a7985497af20990710b3daddb16e46e70",
+      "status": "ported",
+      "reason": "English handoff lead. Azure-specific continuation is excluded by G-6."
+    },
+    {
+      "path": "framework/mlkit/study/assurance.py",
+      "sha256": "1ba20077fe779ffdb8b60e9df656e5a299dee3dff25aebd261f861392cb4bfc2",
+      "status": "ported",
+      "reason": "The retained cooperative evaluation protocol notice displayed in the English Data drawer."
+    },
+    {
+      "path": "framework/mlkit/study/audience.py",
+      "sha256": "d551f8a8f118ba98575d723d65482bebc6e607de64de38fad83dcde7b9af86ff",
+      "status": "ported",
+      "reason": "The English guide and panel vocabulary, Data card, hold, interruption, recovery, review, and limit messages. Scoring, full demonstration and French variants are excluded."
+    },
+    {
+      "path": "framework/mlkit/study/automation.py",
+      "sha256": "f7d33c4c533cb04f0ac3349ff77da5c74a4ef5713a5f0c20bcdcd712f56f6cf8",
+      "status": "ported",
+      "reason": "Automatic Decision restatement and rationale. The old full demonstration conclusion is outside T42."
+    },
+    {
+      "path": "framework/mlkit/study/automation_words.py",
+      "sha256": "72f029b02102debb1a3a6ffd7cb67cd011a7d556e0ef779abf443975422fcbd5",
+      "status": "ported",
+      "reason": "English automatic defaults, availability review, status, refusal and eligible regression summaries. Full demonstration, automatic opening, binary branches and old standalone progress, report and narrated export are outside v1."
+    },
+    {
+      "path": "framework/mlkit/study/case.py",
+      "sha256": "6d3310d1f7017519d673183532e2305adf1d26c467a5c598ca6169ad3600d093",
+      "status": "not in v1",
+      "reason": "Legacy Case-file validation and a language schema enum. V1 uses the declarative Workload and its facts."
+    },
+    {
+      "path": "framework/mlkit/study/case_brief.py",
+      "sha256": "93b4a558a1e7cf9e60a74d1bab81b896c9174b3a11ff02548f1f21a8f21b8363",
+      "status": "not in v1",
+      "reason": "Legacy bilingual Case brief and PDF drafting validation. V1 reads the declared Workload brief."
+    },
+    {
+      "path": "framework/mlkit/study/case_display.py",
+      "sha256": "b97aea0c8b06267bae49cd9196e62efdb303da18ccc7bf7a2767586dfbf1f884",
+      "status": "ported",
+      "reason": "English availability reasons for the retained variable presentation."
+    },
+    {
+      "path": "framework/mlkit/study/cite.py",
+      "sha256": "ff156d9d8370ee49027332b4572c211bcc9b6fbefc58f54e8bec6ff1d9ff10c0",
+      "status": "ported",
+      "reason": "T04 ported citation grammar and number formatting. T06 preserves the English full citation title for the retained report."
+    },
+    {
+      "path": "framework/mlkit/study/cmd_brief.py",
+      "sha256": "abc519841551535d2ac955a0d315e5888253995830ee8c07d521e53e31703df2",
+      "status": "not in v1",
+      "reason": "Standalone old PDF and brief drafting command, outside the declared Workload journey."
+    },
+    {
+      "path": "framework/mlkit/study/cmd_case.py",
+      "sha256": "b6bdd326357f1001fcc196ee464a4f9e566d4134b040b438d4079b909ea06281",
+      "status": "not in v1",
+      "reason": "Standalone old Case setup command, replaced by the declarative Workload."
+    },
+    {
+      "path": "framework/mlkit/study/cmd_data.py",
+      "sha256": "a25ebd1e61d08667f3f8aa04bb514feca4fa8ce07252f888918a2820c77a733f",
+      "status": "ported",
+      "reason": "English retained development card, dictionary, sample, structural and Partition copy. Legacy no-Partition, binary target and French display branches are excluded."
+    },
+    {
+      "path": "framework/mlkit/study/cmd_evidence.py",
+      "sha256": "b903679a6256c2ceaf99e986fcb4ba47356af8ea4ec46ad8c126d6f400d7d3ef",
+      "status": "not in v1",
+      "reason": "Standalone evidence text formatter. Retained ledger notes and headlines are sourced from exposure.py and evidence.yaml."
+    },
+    {
+      "path": "framework/mlkit/study/cmd_export.py",
+      "sha256": "dd2bfba658df85e4418409e81af6ba6e00067bee8349b247f1ba271024213916",
+      "status": "ported",
+      "reason": "T40 English handoff Decisions, cited results and limits. The old row-inspection ledger and open-item pack sections describe old structures; v1 specifies Exposure and live work separately."
+    },
+    {
+      "path": "framework/mlkit/study/cmd_hook.py",
+      "sha256": "9713d3f6e51c021ec01f07706414219aa9553e7cc0a43122a57c23ba78a58293",
+      "status": "not in v1",
+      "reason": "Legacy agent hook setup and tools outside the VS Code journey."
+    },
+    {
+      "path": "framework/mlkit/study/cmd_prepare.py",
+      "sha256": "c311426d600eecc5c90e843cbc6240f6035b8fdb2043550d6ee140c249683532",
+      "status": "not in v1",
+      "reason": "Standalone pre-seal data preparation command rather than the declared Partition and its journey."
+    },
+    {
+      "path": "framework/mlkit/study/cmd_render.py",
+      "sha256": "46bac4d09b6b98bd9f24c43ac97c837386ae1415d0bc73553bac274986ab9f5b",
+      "status": "not in v1",
+      "reason": "Legacy background HTML and notebook regeneration command. V1's lesson and handoff reports are explicit commands."
+    },
+    {
+      "path": "framework/mlkit/study/companion_env.py",
+      "sha256": "7e1989677837e6afa441596b4a2d8ba0aeab18b536aa3d0dca3e72dd811afeee",
+      "status": "ported",
+      "reason": "English title, step and anchor labels, drawer labels, and panel line templates, including named EDA figures."
+    },
+    {
+      "path": "framework/mlkit/study/content/activities.yaml",
+      "sha256": "e7781669d5a4558be2ee721ca63d509dce9711913a33b5da93fb4c49bf55ec0b",
+      "status": "ported",
+      "reason": "Regression activity and metric labels with the cross-validation replacements and label overlay."
+    },
+    {
+      "path": "framework/mlkit/study/content/concepts.yaml",
+      "sha256": "ab3e223ac1b7b47c928a910e3fe7d2d3b0499edac8b4605a33fec303d64969bb",
+      "status": "not in v1",
+      "reason": "Legacy training-mode concept prompts. The v1 learning layer uses the retained learn, glossary, and lesson sources."
+    },
+    {
+      "path": "framework/mlkit/study/content/digest.yaml",
+      "sha256": "d983c981569d7d980370753b93fad64f36ad11d2b92fbae7bc24d366611f4d65",
+      "status": "ported",
+      "reason": "Shared and regression read, action, Decision, and currency text. Binary rule templates are outside this journey."
+    },
+    {
+      "path": "framework/mlkit/study/content/drafts.yaml",
+      "sha256": "db5313f3d5ed84dc37f3a0fa9fb4cd943b64b07fd0920dbb57f7c14000ef9824",
+      "status": "ported",
+      "reason": "Regression model choice restatements and rationale for cross-validation, with their cited figure templates."
+    },
+    {
+      "path": "framework/mlkit/study/content/evidence.yaml",
+      "sha256": "fdea691710d85f842b9e65e5590327b1106f8805fcd90db96afffd1acb1fe234",
+      "status": "ported",
+      "reason": "Regression evidence headlines, cross-validation overrides, and retained change explanations."
+    },
+    {
+      "path": "framework/mlkit/study/content/glossary.yaml",
+      "sha256": "0d7b9c0a03eb9e37b84c2e5df51c08ac05bbd390a42706c5f3c541a874452f34",
+      "status": "ported",
+      "reason": "English journey glossary with the original regression overlay."
+    },
+    {
+      "path": "framework/mlkit/study/content/learn.yaml",
+      "sha256": "6c869abcc4b494453cf3cf191500815e54e306c02c9ac37793ea6ced23382668",
+      "status": "ported",
+      "reason": "English learning text and both regression prediction prompts."
+    },
+    {
+      "path": "framework/mlkit/study/content/lesson.yaml",
+      "sha256": "9933b8e7202b1b10315c8c141316658a0994804c2f961c591059f22497430f4f",
+      "status": "ported",
+      "reason": "English lesson text and its regression and cross-validation overlays."
+    },
+    {
+      "path": "framework/mlkit/study/content/report.yaml",
+      "sha256": "5dc81954d96e0c90ca910857efc33f5ce3985531a085aa3196e0c4d38d649d53",
+      "status": "ported",
+      "reason": "English report text and its regression and cross-validation overlays. Standalone notebook and Workbench surfaces are outside v1."
+    },
+    {
+      "path": "framework/mlkit/study/content/report_fr.yaml",
+      "sha256": "017ffef0f5c80039f29ab2f977b355c51eba8accd51a8024d8c062eaafea3f2f",
+      "status": "not in v1",
+      "reason": "French report source is outside the English-only port."
+    },
+    {
+      "path": "framework/mlkit/study/content/step_cards.yaml",
+      "sha256": "da94126a0cf279d865887e7b1ab5ea591d9ff14e082e7c2e640115f09c64ee3d",
+      "status": "ported",
+      "reason": "English regression step card frames, questions and chart readings."
+    },
+    {
+      "path": "framework/mlkit/study/content/steps.yaml",
+      "sha256": "7ce76ee0ad06ce1839c3664691f6f14c862192ee3f6358555fe22bf14b9cbeb1",
+      "status": "ported",
+      "reason": "English step headings, phase titles, and retained regression and cross-validation variants."
+    },
+    {
+      "path": "framework/mlkit/study/content/steps_fr.yaml",
+      "sha256": "0aed49eef027a43f9c031f2fa766062d160cce5bac0402419b62ca8d235f3769",
+      "status": "not in v1",
+      "reason": "French step source is outside the English-only port."
+    },
+    {
+      "path": "framework/mlkit/study/criterion.py",
+      "sha256": "0d044894f1ffdae6cd9c025ca1df383fab9c37c640986de0b20902496959e1e5",
+      "status": "ported",
+      "reason": "English regression criterion options, reasons, values, and evaluation-population wording. Binary and single-split evaluation paths are excluded."
+    },
+    {
+      "path": "framework/mlkit/study/drafts.py",
+      "sha256": "76560ec3b193a4ceb4b1365af1b6c69bf1ee1e9ce01a8f74a40046d6d1c6551a",
+      "status": "ported",
+      "reason": "English regression preparation, quality verdict, exploration and variant guidance. The old arbitrary family JSON refusal and its Workbench directions are outside the closed Workload alternatives."
+    },
+    {
+      "path": "framework/mlkit/study/exposure.py",
+      "sha256": "a67169cbd51aa995f0543141fabe73b3db3632012fa0af47dd1e37d21d778236",
+      "status": "ported",
+      "reason": "The original English sample ledger note with the preview size and step position bound separately."
+    },
+    {
+      "path": "framework/mlkit/study/feasibility.py",
+      "sha256": "38984f9e8de1c3ec6eb1fd55619730734a809bde9c935242a5603cf4e5b5bb55",
+      "status": "ported",
+      "reason": "The English guard, prerequisite and proposal replacement wording. Captured predictors, binary rules and delayed-label data are outside the Track."
+    },
+    {
+      "path": "framework/mlkit/study/guidance.py",
+      "sha256": "2bafe59acaf571316d789ee3b63b8e4b82ac5b788daa81f76559cb25a1d33dd5",
+      "status": "ported",
+      "reason": "The retained English closed option labels for the guided pause."
+    },
+    {
+      "path": "framework/mlkit/study/junior.py",
+      "sha256": "5fdee6ce6302877cff0064d67ac53b718e18c7294ccff3e94e77e355460836f1",
+      "status": "ported",
+      "reason": "English regression guide, summaries, recommendations, options, headlines and full-card structural messages. French, training and scoring branches are excluded."
+    },
+    {
+      "path": "framework/mlkit/study/l10n.py",
+      "sha256": "c421ee7e92ec3576431e86388ef741ce758a210f56d9a76091c1e7fde3e5a556",
+      "status": "not in v1",
+      "reason": "French sidecar translation and validation. The English EDA branch passes its source copy through unchanged."
+    },
+    {
+      "path": "framework/mlkit/study/launch.py",
+      "sha256": "d94805c34553ba52b3b34086fbe065e6af434f72deb1077acf75e8459796d5ab",
+      "status": "not in v1",
+      "reason": "Legacy Study launch scaffolding, filesystem links, notebook and standalone CLI setup."
+    },
+    {
+      "path": "framework/mlkit/study/notebook_view.py",
+      "sha256": "f5e4920341d0948a7d41a8f8c0d91c83db617a37802dd038b8b7da0cf81a484c",
+      "status": "not in v1",
+      "reason": "Notebook display helper. Notebooks are excluded from v1."
+    },
+    {
+      "path": "framework/mlkit/study/numtrace.py",
+      "sha256": "b8b4b35565cea634abd2b71316ccd1f200db0fbdc8264789e462a0990d4f38e1",
+      "status": "ported",
+      "reason": "T05 ported the retained number trace findings and executable reader."
+    },
+    {
+      "path": "framework/mlkit/study/opening.py",
+      "sha256": "c385aef661f967090f6726badb047b7222e08a205a9dd2167a70a04ce950062d",
+      "status": "ported",
+      "reason": "The regression final-test prerequisite, current-result and reconfirmation messages. Binary rule and temporal delayed-label branches are outside this Track."
+    },
+    {
+      "path": "framework/mlkit/study/panel_digest.py",
+      "sha256": "e52da56957ecd5261a101393766164a84c9d43fe14606b5bc52e2e0c69f2a053",
+      "status": "ported",
+      "reason": "Retained English defensibility text, Path headline display and free-text Decision quotation. Other authored lines come from their original text sources."
+    },
+    {
+      "path": "framework/mlkit/study/partition.py",
+      "sha256": "02a4eb3ecfe455beae7b4b93ba0a486fed90a6dcaf5e2557419403eba15f7c8b",
+      "status": "not in v1",
+      "reason": "Dynamic legacy pre-seal split explanations. V1 verifies the declared assignment instead."
+    },
+    {
+      "path": "framework/mlkit/study/preconditions.py",
+      "sha256": "d9cb22d925768860dd7866476d877b1b2e3086798603e775fbff2c3ff688e824",
+      "status": "ported",
+      "reason": "English conclusion-adoption precondition phrases for the retained final-test flow. Captured-predictor errors are outside G-6."
+    },
+    {
+      "path": "framework/mlkit/study/progress.py",
+      "sha256": "1211b7711926b5af5bbfd122b844c28a5f819126a2c619f764ec42d6fb9cffa2",
+      "status": "ported",
+      "reason": "English progress state and activity labels. The legacy command reporter is superseded by the journey advance response."
+    },
+    {
+      "path": "framework/mlkit/study/render_html.py",
+      "sha256": "32ac31c4c2ad5082a1a0f05d8134c36e1f0561baf7e09dd9e966e23d9ec865ae",
+      "status": "ported",
+      "reason": "Retained regression report table, annex, structural and Result wording. Chapter prose is sourced from the report YAML; old stale-file overwrite and legacy CLI details are outside retained rendering."
+    },
+    {
+      "path": "framework/mlkit/study/render_lesson.py",
+      "sha256": "e75894d49bf03a023b82a4aa9feca73d4678bad2ed2165e6cc736b1394d38f00",
+      "status": "ported",
+      "reason": "Document title and short citation title. Remaining authored wording is sourced from lesson and report YAML; report layout and rendering are T39."
+    },
+    {
+      "path": "framework/mlkit/study/render_narrative.py",
+      "sha256": "b3e4a08b1800c79bb3c137316ede30fd33b2a31ebdbeb0a1ac65a162240bccce",
+      "status": "ported",
+      "reason": "English brief headings. Chapter prose uses report YAML or record and citation fields. The old deduced-seal and PDF-onboarding notices are outside v1."
+    },
+    {
+      "path": "framework/mlkit/study/render_notebook.py",
+      "sha256": "e6a9a696c2b7a5b8fd758332e87c85420087aeddc70250766e183e5b362af782",
+      "status": "not in v1",
+      "reason": "Notebook renderer. Notebooks are excluded from v1."
+    },
+    {
+      "path": "framework/mlkit/study/render_trials.py",
+      "sha256": "4181d9649fcf81308643f33a5c5e4b6785e638305e4cb7e4953efc4356fe964b",
+      "status": "ported",
+      "reason": "The report's English model, budget, flag, selection and exclusion phrases, with original punctuation and cited value bindings. The compatibility notice for pre-budget studies is outside v1."
+    },
+    {
+      "path": "framework/mlkit/study/state.py",
+      "sha256": "a3f7cd4b9a3437f11666f0a67b56944997baf82603c4cddd88730f1f8f9f130c",
+      "status": "ported",
+      "reason": "English retained regression CV step plan text and Study limits for development evidence, declared structure, uncertainty and observational data. Temporal tail-split, scoring and retired-workbench paths are outside this Track."
+    },
+    {
+      "path": "framework/mlkit/study/statements.py",
+      "sha256": "c59a5a8fbab77ff0ca8d28f52d2c2b27a75ab485c69444078753b562cff063b0",
+      "status": "ported",
+      "reason": "English typed metric, Comparison and criterion statements. The old standalone scoring calibration description is outside regression v1."
+    },
+    {
+      "path": "framework/mlkit/study/step_cards.py",
+      "sha256": "5b5512276237ddba49750358b13e7df2a35c043d88232a08cd99c7bf74ac4c15",
+      "status": "not in v1",
+      "reason": "The module selects and binds step_cards.yaml rather than authoring independent English UI copy. The retained step-card wording is accounted for by that YAML."
+    },
+    {
+      "path": "framework/mlkit/study/texts.py",
+      "sha256": "8ce86b0a6a518bf49a8f4e73d277122854459cdae5f50f099ba5b6083e8f5525",
+      "status": "ported",
+      "reason": "English display composition for regression activity variants and named columns; other authored copy is supplied by the pinned YAML sources."
+    },
+    {
+      "path": "framework/mlkit/study/trials.py",
+      "sha256": "f7247e777304f5f786e3f76bccd01b05086cf3b12c20de76fe1c8a1955c5850f",
+      "status": "ported",
+      "reason": "English regression variant wording, grid meanings, model selection advice and literal-matched bibliography templates. The old free-form JSON validation and unused prose-free metadata paths are outside the retained selector."
+    },
+    {
+      "path": "framework/mlkit/study/view.py",
+      "sha256": "47d5298db76cf6045a7e4f120258528c70d38205d27cd671ca4151aa52547571",
+      "status": "ported",
+      "reason": "The handoff uses the English Decision and regression model names. The standalone legacy recap shape is replaced by T07 and T46."
+    }
+  ]
+}

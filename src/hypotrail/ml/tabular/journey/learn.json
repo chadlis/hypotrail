@@ -1,0 +1,57 @@
+{
+  "schema_version": "journey-content/1",
+  "language": "en",
+  "kind": "learn",
+  "data": {
+    "predictions": [
+      {
+        "id": "regression.models.sign",
+        "task": "regression",
+        "step": "models",
+        "question": "Fitted without the rows it predicts, will the linear model predict them too low or too high on average?",
+        "choices": [
+          {
+            "id": "too_low",
+            "label": "Too low"
+          },
+          {
+            "id": "too_high",
+            "label": "Too high"
+          },
+          {
+            "id": "not_sure",
+            "label": "Not sure"
+          }
+        ],
+        "reveal": "The mean residual of the linear model on the rows it predicted is {{slot:evaluate.regression:models.[fit.linear].mean_residual|f2}} <unit>: <sign>",
+        "sign": {
+          "ref": "slot:evaluate.regression:models.[fit.linear].mean_residual",
+          "positive": "on average it predicted too low (observed minus predicted is positive).",
+          "negative": "on average it predicted too high (observed minus predicted is negative).",
+          "zero": "on average it predicted neither too low nor too high."
+        }
+      },
+      {
+        "id": "regression.model_choice.beats_mean",
+        "task": "regression",
+        "step": "model_choice",
+        "question": "Will the linear model's error be below the mean baseline's?",
+        "choices": [
+          {
+            "id": "yes",
+            "label": "Yes"
+          },
+          {
+            "id": "no",
+            "label": "No"
+          },
+          {
+            "id": "not_sure",
+            "label": "Not sure"
+          }
+        ],
+        "reveal": "The MAE of the evaluated rows is {{slot:evaluate.regression:models.[fit.linear].mae|f2}} <unit> for the linear model and {{slot:evaluate.regression:models.[fit.baseline].mae|f2}} <unit> for the mean baseline. The paired difference is {{slot:evaluate.regression:deltas.[fit.linear].mae.point|f2}} <unit>, between {{slot:evaluate.regression:deltas.[fit.linear].mae.low|f2}} and {{slot:evaluate.regression:deltas.[fit.linear].mae.high|f2}} on resamples of the evaluated rows."
+      }
+    ]
+  }
+}

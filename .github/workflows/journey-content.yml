@@ -1,0 +1,38 @@
+name: Journey content
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  journey-content:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EXPECTED_SHA }}
+          persist-credentials: false
+      - name: Verify exact source commit
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+        working-directory: clients/vscode
+      - name: Verify journey content against pinned public source
+        run: |
+          old="$RUNNER_TEMP/journey-content-source"
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/hypotrail/hypotrail.git "$old"
+          uv run --locked --all-extras python scripts/parity/port_content.py \
+            --old-hypotrail "$old" --output src/hypotrail/ml/tabular/journey \
+            --manifest docs/parity/content-manifest.json --check

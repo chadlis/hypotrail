@@ -1,0 +1,1121 @@
+"""Named text bindings for the tabular Study journey."""
+
+from collections.abc import Mapping, Sequence
+import json
+from math import isfinite
+
+from ...core.cite import CitedSegment, Segment, fmt_number
+
+
+def duplicate_counts(out: Mapping[str, int]) -> dict[str, int]:
+    """Bind the duplicate row and group counts from a quality result."""
+    return {"rows": out["n_rows"], "groups": out["n_groups"]}
+
+
+def path_citable_headline(item: Mapping | None) -> tuple[Mapping, str] | None:
+    """Select a current, verified record and keep its evidence identifier."""
+    if item and item.get("current") and item.get("integrity") == "ok" and isinstance(item.get("values"), Mapping):
+        return item["values"], item["result_id"]
+    return None
+
+
+def _headline_number(value: object, fmt: str = "auto") -> str | None:
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and (
+        not isinstance(value, float) or isfinite(value)
+    ):
+        return fmt_number(value, fmt)
+    return None
+
+
+def path_quality_headline_fields(values: Mapping) -> dict[str, str] | None:
+    """Bind the checked development count and duplicate count."""
+    rows = _headline_number(values.get("n_rows"), "int")
+    duplicates = _headline_number((values.get("duplicates") or {}).get("n_rows"), "int")
+    return {"rows": rows, "duplicates": duplicates} if rows is not None and duplicates is not None else None
+
+
+def path_target_headline_fields(values: Mapping) -> dict[str, str] | None:
+    """Bind the recorded development target mean and its optional unit."""
+    mean = _headline_number(values.get("mean"))
+    unit = f' {values["unit"]}' if values.get("unit") else ""
+    return {"value": f"{mean}{unit}"} if mean is not None else None
+
+
+def path_model_headline_fields(values: Mapping, model: str | None, metric: str) -> dict[str, str] | None:
+    """Bind the chosen model's MAE and the baseline MAE from the same evidence."""
+    if not model or model == "fit.baseline":
+        return None
+    models = values.get("models") or {}
+    chosen = _headline_number((models.get(model) or {}).get("mae"))
+    baseline = _headline_number((models.get("fit.baseline") or {}).get("mae"))
+    unit = f' {values["unit"]}' if values.get("unit") else ""
+    if chosen is None or baseline is None:
+        return None
+    return {"metric": metric, "value": f"{chosen}{unit}", "baseline": f"{baseline}{unit}"}
+
+
+def path_headline_line_fields(value: str | None, figures: str | None, separator: str) -> dict[str, str] | None:
+    """Bind the headline with its opening capital and available recorded parts."""
+    if value is None and figures is None:
+        return None
+    text = separator.join(part for part in (value, figures) if part)
+    return {"text": text[:1].upper() + text[1:] if text[:1].islower() else text}
+
+
+def path_quoted_decision_fields(value: str) -> dict[str, str]:
+    """Bind a free-text Decision's words unchanged."""
+    return {"value": value}
+
+
+def guide_recommended_option_note(template: str, value: str, reason: str | None) -> str:
+    """Join the recommendation and its optional rationale in the original order."""
+    return " ".join(filter(None, (template.format(value=value), str(reason or "").strip())))
+
+
+def development_row_count(value: object) -> int | None:
+    """Choose the data-card count branch when the Study supplies an integer."""
+    return value if isinstance(value, int) else None
+
+
+def metric_claim_fields(
+    statement: Mapping[str, str], metric: str, shown: str,
+) -> dict[str, str]:
+    """Bind the metric identifier, population wording, and formatted evidence."""
+    return {
+        "metric": metric,
+        "population": statement.get("population", "the stated population"),
+        "shown": shown,
+    }
+
+
+def comparison_claim_fields(
+    statement: Mapping[str, str], shown: str,
+) -> dict[str, str | None]:
+    """Bind the reference model and formatted paired difference."""
+    return {"reference_model": statement.get("reference_model"), "shown": shown}
+
+
+def criterion_claim_fields(
+    statement: Mapping[str, str], shown: str,
+) -> dict[str, str]:
+    """Bind the assessment status and formatted criterion evidence."""
+    return {"status": statement.get("status", "undetermined"), "shown": shown}
+
+
+def folds_aria_variant(sealed: str) -> str:
+    return "with_sealed" if sealed else "without_sealed"
+
+
+def summary_axis_variant(target: str, unit: str) -> str:
+    return "with_unit" if unit and unit != target else "without_unit"
+
+
+def trend_axis_variant(k: str) -> str:
+    return "with_bins" if k else "without_bins"
+
+
+def page_progress_variant(moment: str | None) -> str:
+    """Choose the progress wording for an available phase label."""
+    return "with_phase" if moment else "without_phase"
+
+
+def page_since_count_variant(n: int) -> str:
+    """Choose the singular wording for a single change."""
+    return "one" if n == 1 and not isinstance(n, bool) else "several"
+
+
+def page_journey_variant(looks: int | None, openings: int | None) -> str:
+    """Choose the legacy path summary branches from the recorded counts."""
+    look = "without_looks" if looks is None else "with_looks"
+    opening = "without_openings" if openings is None else "opened_once" if openings == 1 else "not_opened"
+    return f"{look}_{opening}"
+
+
+def evidence_currency_variant(current: bool) -> str:
+    return "current" if current else "stale"
+
+
+def evidence_impact_variant(kept: str) -> str:
+    return "with_kept" if kept else "without_kept"
+
+
+def evidence_interval_title_variant(level: str | None) -> str:
+    return "with_level" if level else "without_level"
+
+
+def evidence_feature_count_variant(excluded: Sequence[str]) -> str:
+    return "with_exclusions" if excluded else "without_exclusions"
+
+
+def evidence_feature_count_fields(count: str, excluded: Sequence[str]) -> dict[str, str]:
+    """Bind the formatted feature count and the ordered excluded columns."""
+    return {"count": count, "excluded_features": ", ".join(excluded)}
+
+
+def evidence_exposure_text(purpose: str, partition: str, rows: str, separator: str) -> str:
+    """Join the available exposure labels in the display order."""
+    return separator.join(filter(None, (purpose, partition, rows)))
+
+
+def lesson_interval_conclusion_variant(low: int | float | None, high: int | float | None) -> str:
+    """Select the chart's interval wording from its recorded bounds."""
+    if not all(type(bound) in (int, float) and (not isinstance(bound, float) or isfinite(bound))
+               for bound in (low, high)):
+        return "none"
+    if low > 0:
+        return "above"
+    return "below" if high < 0 else "across"
+
+
+def final_evidence_opened_variant(time: str | None) -> str:
+    """Select the opening line according to the displayed time."""
+    return "with_time" if time else "without_time"
+
+
+def sealed_final_test_variant(method: str | None) -> str:
+    """Name the quantile method when the recorded metadata supplies it."""
+    return "quantile_stratified" if method == "quantile_stratified" else "without_method"
+
+
+def development_variant_description(kind: str | None, strength: str | None) -> str:
+    """Choose the wording for the compared variant's declared kind and strength."""
+    if kind == "regularisation":
+        return "weaker_penalty" if strength == "weak" else "stronger_penalty"
+    return "without_group" if kind == "drop_group" else "other"
+
+
+def panel_variant_card_description(kind: str | None, strength: str | None) -> str:
+    """Select the wording for the change explained on the variant card."""
+    if kind == "tuned" or kind == "family":
+        return kind
+    return development_variant_description(kind, strength)
+
+
+def sample_note_fields(sample_rows_in_words: str, discover_step: int) -> dict[str, str | int]:
+    """Bind the displayed sample count and the position of its journey step."""
+    return {"sample_rows_in_words": sample_rows_in_words, "discover_step": discover_step}
+
+
+def automatic_review_fields(what: str, words: str) -> dict[str, str]:
+    """Bind the decision label and recorded value wording."""
+    return {"decision": what, "value": words}
+
+
+def automatic_named_fields(named: str) -> dict[str, str]:
+    """Bind a reviewed phrase naming the findings."""
+    return {"names": named}
+
+
+def automatic_availability_fields(kept: Sequence[str], named: Sequence[str]) -> dict[str, str]:
+    """Bind the kept and excluded columns from an availability Decision."""
+    return {"kept_columns": _join_guide_words(kept), "excluded_columns": _join_guide_words(named)}
+
+
+def automatic_availability_reason_fields(c: str, s: str, reasons: Mapping[str, str]) -> dict[str, str]:
+    """Bind a recorded exclusion and its English reason, with the status as fallback."""
+    return {"column": c, "reason": reasons.get(s, s)}
+
+
+def automatic_listed_fields(listed: Sequence[str]) -> dict[str, str]:
+    """Bind the ordered descriptions of the compared configurations."""
+    return {"comparisons": "; ".join(listed)}
+
+
+def automatic_advice_fields(advice: str) -> dict[str, str]:
+    """Bind the derived comparison advice."""
+    return {"advice": advice}
+
+
+def automatic_programme_fields(titles: Sequence[str]) -> dict[str, str]:
+    """Bind the ordered titles of the automatic steps."""
+    return {"steps": "; ".join(titles)}
+
+
+def automatic_model_fields(name: str, rule: str) -> dict[str, str]:
+    """Bind the model label and optional rule suffix."""
+    return {"model": name, "rule": rule}
+
+
+def automatic_reference_fields(base: tuple[str, str]) -> dict[str, str]:
+    """Bind the formatted reference figure."""
+    return {"reference_figure": base[1]}
+
+
+def _automatic_model_label(label: str) -> str:
+    first = label[:2]
+    if len(first) != 2 or not first.isalpha() or not first.isupper():
+        label = label[:1].lower() + label[1:]
+    return label.replace(" · ", ", ")
+
+
+def automatic_comparison_fields(m: Mapping[str, float], values: Mapping[str, str], label: str) -> dict[str, str]:
+    """Bind the formatted comparison evidence and model label for one Configuration."""
+    return {
+        "mae": fmt_number(m["mae"], "f2"),
+        "unit": f' {values["unit"]}' if values.get("unit") else "",
+        "model": _automatic_model_label(label),
+    }
+
+
+def _guide_model_words(slot: str | None, audience: Mapping[str, Mapping[str, str]]) -> str:
+    return audience["model_words"].get(str(slot), " ".join(str(slot).replace("fit.", "").split("_")))
+
+
+def automatic_one_se_fields(one_se: Mapping[str, str], audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the model retained by the rule and the best model on average."""
+    return {
+        "picked_model": _guide_model_words(one_se["pick"], audience),
+        "best_model": _guide_model_words(one_se.get("best"), audience),
+    }
+
+
+def automatic_one_se_variant(one_se: Mapping[str, str]) -> str:
+    """Show a distinct best model when the selection record names one."""
+    return "with_best" if one_se.get("best") and one_se["best"] != one_se["pick"] else "picked_only"
+
+
+def automatic_best_fields(label: str, other: tuple[str, str]) -> dict[str, str]:
+    """Bind the competing model label and formatted figure."""
+    return {"model": _automatic_model_label(label), "figure": other[1]}
+
+
+def automatic_next_review_fields(first: str) -> dict[str, str]:
+    """Bind the first decision waiting for review."""
+    return {"first_decision": first}
+
+
+def automatic_next_fields(message: str) -> dict[str, str]:
+    """Bind the next action's own wording."""
+    return {"message": message}
+
+
+def automatic_run_context_fields(payload: Mapping[str, object]) -> dict[str, object]:
+    """Bind the recorded revision and selected Study label."""
+    return {"revision": payload.get("revision"), "study": payload.get("study")}
+
+
+def automatic_sealed_count_fields(final: Mapping[str, int]) -> dict[str, str]:
+    """Bind the recorded size of the sealed Partition."""
+    return {"sealed_rows": fmt_number(final["rows"], "int")}
+
+
+def automatic_fold_range_fields(low: int, high: int) -> dict[str, str]:
+    """Bind the smallest and largest recorded fold sizes."""
+    return {"low_rows": fmt_number(low, "int"), "high_rows": fmt_number(high, "int")}
+
+
+def automatic_split_count_fields(folds: int, kind: str, each: str, total: int, sealed: str) -> dict[str, str]:
+    """Bind fold counts and wording from a recorded split."""
+    return {
+        "folds": fmt_number(folds, "int"),
+        "method_suffix": f" {kind}" if kind else "",
+        "rows_per_fold": each,
+        "development_rows": fmt_number(total, "int"),
+        "sealed_suffix": sealed,
+    }
+
+
+def _automatic_rows(count: int, copy: Mapping[str, str]) -> str:
+    label = copy["row" if count == 1 else "rows"]
+    return f'{fmt_number(count, "int")} {label}'
+
+
+def automatic_missing_fields(
+    with_missing: int, n: int, missing_cols: Sequence[str], copy: Mapping[str, str],
+) -> dict[str, str]:
+    """Bind the recorded missing-cell counts and affected columns."""
+    return {
+        "missing_rows": fmt_number(with_missing, "int"),
+        "rows": _automatic_rows(n, copy),
+        "columns": _join_guide_words(missing_cols),
+    }
+
+
+def automatic_quality_row_fields(count: int, copy: Mapping[str, str]) -> dict[str, str]:
+    """Bind a structural quality count with its singular or plural label."""
+    return {"rows": _automatic_rows(count, copy)}
+
+
+def automatic_outside_fields(outside: int) -> dict[str, str]:
+    """Bind the observed count outside the declared ranges."""
+    return {"outside": fmt_number(outside, "int")}
+
+
+def _automatic_flag_count(flags: Sequence[Mapping], copy: Mapping[str, str]) -> str:
+    count = len(flags)
+    label = copy["flag" if count == 1 else "flags"]
+    return f'{fmt_number(count, "int")} {label}'
+
+
+def automatic_diagnostic_fields(
+    flags: Sequence[Mapping], parts: Sequence[str], copy: Mapping[str, str],
+) -> dict[str, str]:
+    """Bind the count of recorded diagnostic flags and their descriptions."""
+    return {"count": _automatic_flag_count(flags, copy), "details": "; ".join(parts)}
+
+
+def automatic_refusal_fields(stopped: str, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the Decision that paused automatic mode."""
+    return {"decision": _guide_decision_words(stopped, audience)}
+
+
+def automatic_review_queue_fields(
+    queue: Sequence[Mapping[str, str]], audience: Mapping[str, Mapping[str, str]],
+) -> dict[str, str]:
+    """Bind the count and labels of recorded Decisions awaiting review."""
+    return {
+        "count": fmt_number(len(queue), "int"),
+        "decisions": _join_guide_words([_guide_decision_words(item.get("decision_id"), audience) for item in queue]),
+    }
+
+
+def automatic_run_count_fields(steps: Sequence[Mapping[str, str]]) -> dict[str, str]:
+    """Bind counts derived from the recorded automatic run actions."""
+    return {
+        "decisions": fmt_number(sum(step.get("kind") == "await_user_words" for step in steps), "int"),
+        "computations": fmt_number(sum(step.get("kind") == "run" for step in steps), "int"),
+    }
+
+
+def _k_folds(action: Mapping[str, object]) -> int | None:
+    recommended = action.get("recommended")
+    for value in (action.get("default_value"), recommended.get("value") if isinstance(recommended, Mapping) else None):
+        folds = value.get("folds") if isinstance(value, Mapping) else None
+        if isinstance(folds, int) and not isinstance(folds, bool) and folds > 1:
+            return folds
+    return None
+
+
+def split_question_fields(action: Mapping[str, object]) -> dict[str, int | None]:
+    """Bind the fold count in the proposed cross-validation question."""
+    return {"folds": _k_folds(action)}
+
+
+def question_follow_up_fields(junior_message: str) -> dict[str, str]:
+    """Bind the original question that follows computation."""
+    return {"question": junior_message}
+
+
+def dropped_group_fields(variant: Mapping[str, str]) -> dict[str, str | None]:
+    """Bind the group named in the variant's recorded options."""
+    return {"group": variant.get("group")}
+
+
+def eda_rare_category_variant(displayed_count: str) -> str:
+    """Use the singular wording when the displayed count is one."""
+    return "one" if displayed_count == "1" else "several"
+
+
+def eda_request_question_variant(activity: str) -> str:
+    """Choose the wording for a distribution or target mean request."""
+    return "distribution" if activity == "eda.distribution" else "mean_by"
+
+
+def _guide_decision_words(decision: str, audience: Mapping[str, Mapping[str, str]]) -> str:
+    return (audience["decision_words"].get(decision) or audience["step_words"].get(decision)
+            or " ".join(str(decision).split("_")))
+
+
+def _join_guide_words(words: Sequence[str]) -> str:
+    if len(words) < 2:
+        return "".join(words)
+    return ", ".join(words[:-1]) + " and " + words[-1]
+
+
+def guide_requires_fields(action: Mapping[str, Sequence[str]], audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the labels of Decisions still required for the current step."""
+    return {"required_decisions": _join_guide_words([
+        _guide_decision_words(decision, audience) for decision in action.get("requires") or []
+    ])}
+
+
+def guide_hold_fields(action: Mapping[str, str], audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the pending Decision and display wording of its recorded hold condition."""
+    return {
+        "decision": _guide_decision_words(action.get("decision"), audience),
+        "condition": str(action.get("user_words") or "").strip(),
+    }
+
+
+def guide_interruption_fields(action: Mapping[str, str], audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the described activity from the interrupted action."""
+    return {"activity": _guide_activity_words(action.get("activity"), audience)}
+
+
+def guide_acknowledgement_fields(named: str) -> dict[str, str]:
+    """Bind the named or unnamed interruption label to the acknowledgement."""
+    return {"interruption": named}
+
+
+def guide_limit_fields(item: Mapping[str, Sequence[str]], audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the Decisions listed on a recorded limit."""
+    return {"decisions": _join_guide_words([
+        _guide_decision_words(decision, audience) for decision in item.get("decisions") or []
+    ])}
+
+
+def guide_decision_reason_fields(
+    decision: str, suffix: str, audience: Mapping[str, Mapping[str, str]],
+) -> dict[str, str]:
+    """Bind the upstream Decision label and the recorded remainder of its reason."""
+    return {"decision": _guide_decision_words(decision, audience), "suffix": suffix}
+
+
+def guide_reconfirmation_text(template: str, fields: Mapping[str, str]) -> str:
+    """Apply the original sentence capitalization after binding the reason."""
+    text = template.format_map(fields)
+    return text[:1].upper() + text[1:]
+
+
+def state_uncertain_feature_fields(availability: Mapping[str, str]) -> dict[str, str]:
+    """Bind recorded uncertain features kept by the availability Decision."""
+    return {"features": ", ".join(sorted(name for name, status in availability.items() if status == "uncertain_included"))}
+
+
+def activity_label_fields(
+    spec: Mapping[str, str], base: str, column: str, ordinals: Mapping[str, str],
+) -> dict[str, str | None]:
+    """Bind an activity label and the suffix named by its slot."""
+    return {
+        "label": spec.get("label", base),
+        "ordinal": ordinals.get(column) if base == "fit.variant" else None,
+        "column": column,
+    }
+
+
+def opening_configuration_fields(before: str, now: str) -> dict[str, str]:
+    """Bind the confirmed and currently chosen Configuration names."""
+    return {"confirmed_configuration": before, "current_configuration": now}
+
+
+def opening_result_fields(words: str, why: Sequence[str], sealed: str) -> dict[str, str]:
+    """Bind labels of outdated results, their reasons, and the sealed-state wording."""
+    return {"results": words, "reasons": "; ".join(why), "sealed_notice": sealed}
+
+
+def opening_reconfirmation_fields(
+    again: Sequence[str], audience: Mapping[str, Mapping[str, str]],
+) -> dict[str, str]:
+    """Bind the ordered labels of Decisions that need reconfirmation."""
+    return {"decisions": _join_guide_words([_guide_decision_words(decision, audience) for decision in again])}
+
+
+def automatic_decision_fields(decision: str, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the Decision label shown when an automatic value is recorded."""
+    return {"decision": _guide_decision_words(decision, audience)}
+
+
+def _guide_activity_words(activity: str | None, audience: Mapping[str, Mapping[str, str]]) -> str:
+    base, separator, column = str(activity or "").partition(":")
+    variants = audience["activity_variants"]
+    if base == "fit.variant" and column in ("2", "3"):
+        return variants[column]
+    words = audience["activity_words"].get(base, variants["fallback"])
+    return f"{words} ({column})" if separator and column else words
+
+
+def companion_figure_fields(name: str, column: str) -> dict[str, str]:
+    """Bind the displayed figure label and its column."""
+    return {"figure": name, "column": column}
+
+
+def companion_figure_label(slot: str, copy: Mapping) -> str:
+    """Name an EDA card or the figure of a known activity."""
+    activity, _, column = str(slot).partition(":")
+    if activity.startswith("eda."):
+        name = copy["eda_card_labels"].get(activity, activity)
+        return copy["column_figure"].format_map(companion_figure_fields(name, column)) if column else name
+    group = {"split": "split", "fit.variant": "variants", "final_test.evaluation": "final_test"}.get(activity)
+    return copy["figure_labels"][group or ("diagnostics" if activity.startswith("diag.") else "models")]
+
+
+def remedy_activity_fields(activity: str, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the activity a prerequisite calls for."""
+    return {"activity": _guide_activity_words(activity, audience)}
+
+
+def remedy_decision_fields(decision: str, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the Decision named in a prerequisite or proposal."""
+    return {"decision": _guide_decision_words(decision, audience)}
+
+
+def remedy_action_fields(goal_words: str, does: str, reason: str) -> dict[str, str]:
+    """Bind a required activity and its reason before the planned action."""
+    return {"goal": goal_words[:1].upper() + goal_words[1:], "action": does, "reason": reason}
+
+
+def remedy_prompt_fields(goal_words: str, words: str, lead: str, out: Mapping[str, str]) -> dict[str, str]:
+    """Bind a prerequisite Decision and the original question that follows it."""
+    return {
+        "goal": goal_words[:1].upper() + goal_words[1:],
+        "decision": words,
+        "lead": lead,
+        "question": out["junior_message"],
+        "initial_decision": words[:1].upper() + words[1:],
+    }
+
+
+def guide_proposal_fields(decision: str, label: str, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the Decision and its recorded restatement to the proposal wording."""
+    return {"decision": _guide_decision_words(decision, audience), "restatement": label}
+
+
+def guide_recommendation_fields(rec: Mapping[str, str]) -> dict[str, str]:
+    """Bind the reason for the Track's recommendation."""
+    return {"reason": rec["why"]}
+
+
+def recommendation_fold_fields(value: Mapping[str, int]) -> dict[str, int]:
+    """Bind the recorded fold count in the proposed split."""
+    return {"folds": value["folds"]}
+
+
+def recommendation_error_unit_fields(unit: str | None) -> dict[str, str]:
+    """Bind the Workload unit used to explain the error measure."""
+    return {"unit": unit or "the unit of the target"}
+
+
+def recommendation_minimum_fields(value: Mapping[str, float | str]) -> dict[str, int]:
+    """Present the proposed relative minimum as a whole percentage."""
+    return {"minimum": round(100 * float(value["min_share"]))}
+
+
+def guide_run_fields(activity: str | None, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the wording of the tabular activity scheduled before the next pause."""
+    return {"activity": _guide_activity_words(activity, audience), "on": ""}
+
+
+def guide_sealed_count_fields(holdout: int) -> dict[str, str]:
+    """Bind the formatted size of the sealed Partition without reading its rows."""
+    return {"sealed_rows": f"{holdout:,}"}
+
+
+def data_drawer_partition_fields(final: Mapping[str, int]) -> dict[str, int | None]:
+    """Bind the declared Partition count shown in the data drawer."""
+    return {"sealed_rows": final.get("rows")}
+
+
+def card_twins_fields(duplicates: Mapping[str, int]) -> dict[str, int | None]:
+    """Bind the count of development rows sharing all feature values."""
+    return {"rows": duplicates.get("identical_feature_rows")}
+
+
+def card_group_fields(g: Mapping[str, int | str]) -> dict[str, int | str | None]:
+    """Bind the structural counts for a declared grouping column."""
+    return {"column": g["column"], "groups": g.get("groups"), "rows": g.get("rows_in_repeated_groups")}
+
+
+def card_target_fields(target: Mapping[str, str], labels: Mapping[str, str]) -> dict[str, str]:
+    """Bind the regression target and its declared description."""
+    return {
+        "target_label": labels["target"], "unit_label": labels["in"], "column": target["column"],
+        "unit": target["unit"], "description": target["description"],
+    }
+
+
+def card_variable_fields(v: Mapping[str, str]) -> dict[str, str]:
+    """Bind a variable from the declared card dictionary."""
+    return {
+        "name": v["name"], "type": v["type"], "role": v["role"],
+        "unit_suffix": f', {v["unit"]}' if v["unit"] else "", "description": v["description"],
+    }
+
+
+def _card_english(node: Mapping, fallback: object) -> object:
+    return (node.get("texts") or {}).get("en") or fallback
+
+
+def card_observation_fields(unit: Mapping, labels: Mapping[str, str]) -> dict[str, object]:
+    """Bind the declared observation unit or the legacy fallback wording."""
+    return {"label": labels["one_row"], "observation": _card_english(unit, unit.get("value")) or labels["not_stated"]}
+
+
+def card_development_fields(dev: Mapping[str, int]) -> dict[str, int]:
+    """Bind the development Partition and dictionary sizes."""
+    return {"rows": dev["rows"], "columns": dev["columns"]}
+
+
+def card_dictionary_group_fields(g: Mapping) -> dict[str, object]:
+    """Bind the declared title of a group of variables."""
+    return {"group": _card_english(g, g["group"])}
+
+
+def card_availability_fields(a: Mapping, labels: Mapping[str, str]) -> dict[str, object]:
+    """Bind the Workload's availability statement and its provenance."""
+    return {"label": labels["availability"], "value": a["value"], "status": a["status"],
+            "source": _card_english(a, a["source"])}
+
+
+def card_special_fields(s: Mapping, labels: Mapping[str, str]) -> dict[str, object]:
+    """Bind a declared special value and its measured development count."""
+    return {"label": labels["special"], "value": s["value"], "meaning": _card_english(s, s["meaning"]),
+            "rows": s["n_rows"], "rows_label": labels["rows"]}
+
+
+def card_statistics_fields(v: Mapping) -> dict[str, object]:
+    """Bind the column's recorded development counts and examples."""
+    return {"missing": v["n_missing"], "distinct": v["n_distinct"],
+            "examples": ", ".join(repr(x) for x in v["examples"])}
+
+
+def card_sample_caption_variant(rows: Mapping) -> str:
+    """Select the caption matching the recorded target visibility."""
+    if rows.get("target_shown"):
+        return "first"
+    return "withheld" if (rows.get("exposure") or {}).get("withheld") else "hidden"
+
+
+def card_sample_caption_fields(rows: Mapping) -> dict[str, object]:
+    """Bind the size and seed of the recorded development sample."""
+    return {"n": rows["n_rows"], "seed": rows.get("seed")}
+
+
+def card_sample_header(columns: Sequence[str], row_label: str, separator: str) -> str:
+    """Join the recorded sample columns in display order."""
+    return separator.join([row_label, *columns])
+
+
+def card_sample_row(row: Mapping, columns: Sequence[str], separator: str) -> str:
+    """Format a supplied development sample row in the recorded column order."""
+    return separator.join([row["row_key"], *(str(row["values"][column]) for column in columns)])
+
+
+def guide_prediction_time_fields(fact: Mapping[str, str]) -> dict[str, str]:
+    """Bind the prediction time stated by the Workload."""
+    return {"prediction_time": fact["value"]}
+
+
+def guide_availability_fields(draft: Mapping[str, str]) -> dict[str, str | int]:
+    """Bind the availability counts and first eight doubtful columns of a draft."""
+    return {
+        "available": sum(value == "available_at_prediction" for value in draft.values()),
+        "unavailable": sum(value == "not_available" for value in draft.values()),
+        "uncertain": sum(value == "uncertain_excluded" for value in draft.values()),
+        "doubtful_columns": ", ".join(sorted(column for column, value in draft.items()
+                                             if value == "uncertain_excluded")[:8]),
+    }
+
+
+def guide_cv_fields(dev: int | None, folds: int) -> dict[str, str | int | None]:
+    """Bind the proposed fold count and the development size when known."""
+    return {"development_rows": f"{dev:,}" if isinstance(dev, int) else None, "folds": folds}
+
+
+def guide_preprocessing_fields(where: str) -> dict[str, str]:
+    """Bind the population used to learn preparation parameters."""
+    return {"training_population": where}
+
+
+def guide_variant_count_fields(trials: int) -> dict[str, int]:
+    """Bind the count of recorded comparisons of configurations."""
+    return {"trials": trials}
+
+
+def guide_model_variant_fields(head: str, change: str) -> dict[str, str]:
+    """Bind the variant's label and the description of its recorded change."""
+    return {"label": head, "change": change}
+
+
+def guide_target_fields(target: str, unit: str | None) -> dict[str, str]:
+    """Bind the target and optional unit from the Workload."""
+    return {"target": target, "target_suffix": f" ({unit})" if unit else ""}
+
+
+def guide_criterion_status_fields(words: str, where: str) -> dict[str, str]:
+    """Bind the recorded criterion status with its evaluation population."""
+    return {"status": words, "population": where}
+
+
+def report_model_fields(model_label: str) -> dict[str, str]:
+    """Bind the report's displayed model name before HTML escaping."""
+    return {"model": model_label}
+
+
+def report_citation_fields(result_id: str, path: str) -> dict[str, str]:
+    """Bind a citation's full locator and its display identifier."""
+    return {"result_id": result_id, "short_id": result_id[:12], "path": path}
+
+
+def report_document_title_fields(labels: Mapping[str, str], workload_id: str) -> dict[str, str]:
+    """Bind the report title and identifier of its Workload."""
+    return {"title": labels["title"], "workload_id": workload_id}
+
+
+def report_trial_budget_fields(
+    label: str, description: str, budget: Mapping[str, int],
+) -> dict[str, str | int | None]:
+    """Bind the label and counts from a recorded variant budget."""
+    return {"label": label, "description": description, "used": budget.get("used"), "maximum": budget.get("max")}
+
+
+def report_trial_feature_flag_fields(
+    label: str, check: Mapping[str, str], p_value: str,
+) -> dict[str, str]:
+    """Bind a diagnostic label, feature name, and formatted evidence."""
+    return {"label": label, "feature": check.get("feature", ""), "p_value": p_value}
+
+
+def report_trial_calibration_flag_fields(label: str, slope: str) -> dict[str, str]:
+    """Bind a calibration flag label and formatted evidence."""
+    return {"label": label, "slope": slope}
+
+
+def report_trial_pick_fields(
+    rule_label: str, pick_label: str, picked_configuration: str, best_label: str,
+    best_configuration: str, rule_text: str, one_se_source: Sequence[Segment],
+) -> dict[str, str | Sequence[Segment]]:
+    """Bind the selected configurations and the rule's cited source."""
+    return {
+        "rule_label": rule_label,
+        "pick_label": pick_label,
+        "picked_configuration": picked_configuration,
+        "best_label": best_label,
+        "best_configuration": best_configuration,
+        "rule_text": rule_text,
+        "one_se_source": one_se_source,
+    }
+
+
+def report_trial_optimism_fields(
+    optimism_label: str, estimate: CitedSegment, optimism_text: str, optimism_source: Sequence[Segment],
+) -> dict[str, str | CitedSegment | Sequence[Segment]]:
+    """Bind the cited estimate and its separate methodological source."""
+    return {
+        "optimism_label": optimism_label,
+        "estimate": estimate,
+        "optimism_text": optimism_text,
+        "optimism_source": optimism_source,
+    }
+
+
+def report_trial_exclusion_fields(excluded_label: str, family: Mapping[str, str]) -> dict[str, str]:
+    """Bind the explanation for excluding a family from the shortlist."""
+    return {"excluded_label": excluded_label, "excluded_reason": family.get("excluded_reason") or ""}
+
+
+def variant_contingency_fields(
+    families: Sequence[str], flags: Sequence[Mapping[str, object]],
+) -> dict[str, str]:
+    """Bind the proposed families and recorded diagnostic flags."""
+    return {
+        "families": ", ".join(families),
+        "flags": ", ".join(f"{f.get('check')} ({f.get('feature') or 'all rows'})" for f in flags),
+    }
+
+
+def criterion_value_fields(error: str, value: Mapping[str, float]) -> dict[str, str | int]:
+    """Bind the error label and the rounded minimum reduction."""
+    return {"error": error, "minimum_percent": round(100 * value["min_share"])}
+
+
+def criterion_option_fields(f: float, unit: str | None) -> dict[str, str | int]:
+    """Bind the relative threshold and unit of a candidate criterion."""
+    return {
+        "minimum_percent": round(100 * f),
+        "unit_suffix": f" {unit}" if unit else "",
+        "maximum_ratio": fmt_number(1 - f, "f2"),
+    }
+
+
+def criterion_bar_fields(bar: float) -> dict[str, str]:
+    """Bind the formatted business bar from the Workload."""
+    return {"business_bar": fmt_number(bar, "f1")}
+
+
+def criterion_metric_fields(name: str) -> dict[str, str]:
+    """Bind the selected error measure to its population-specific label."""
+    return {"metric": name}
+
+
+def criterion_unit_fields(unit: str | None) -> dict[str, str]:
+    """Bind the unit of the target in the default criterion explanation."""
+    return {"unit": unit or "the unit of the target"}
+
+
+def draft_range_cap_fields(column: str, lower: float, upper: float) -> dict[str, str | float]:
+    """Bind the column and its effective cap quantiles."""
+    return {"column": column, "cap_lower": lower, "cap_upper": upper}
+
+
+def draft_tail_cap_fields(
+    column: str, top: float, q99: float, tail_quantile: float, lower: float, upper: float,
+) -> dict[str, str | int | float]:
+    """Bind an extreme-tail reason to the profile and preparation rule."""
+    return {
+        "column": column,
+        "maximum": top,
+        "quantile_value": q99,
+        "tail_percent": round(100 * tail_quantile),
+        "cap_lower": lower,
+        "cap_upper": upper,
+    }
+
+
+def _draft_number(value: int | float, format_name: str) -> str:
+    return fmt_number(value, format_name).rstrip("0").rstrip(".")
+
+
+def draft_missing_rule_fields(
+    k: int, n: int, share: float, minimum_share: float,
+) -> dict[str, str | int]:
+    """Bind the profile counts and effective missing-cell threshold."""
+    return {
+        "missing": k,
+        "rows": n,
+        "share_percent": _draft_number(100 * share, "f1"),
+        "comparison": "≥" if share >= minimum_share else "<",
+        "minimum_share_percent": round(100 * minimum_share),
+    }
+
+
+def draft_skew_rule_fields(skew: float, skew_limit: float) -> dict[str, str | float]:
+    """Bind the measured skewness and recorded threshold."""
+    return {
+        "skewness": _draft_number(float(skew), "f2"),
+        "comparison": "≥" if skew >= skew_limit else "<",
+        "skew_limit": skew_limit,
+    }
+
+
+def draft_tail_rule_fields(
+    top: float, bound: float, tail_multiplier: float, tail_quantile: float,
+) -> dict[str, str | float | int]:
+    """Bind the observed range and the effective extreme-tail rule."""
+    return {
+        "maximum": _draft_number(float(top), "f2"),
+        "comparison": ">" if top > bound else "≤",
+        "tail_multiplier": tail_multiplier,
+        "tail_percent": round(100 * tail_quantile),
+        "bound": _draft_number(float(bound), "f2"),
+    }
+
+
+def draft_group_fields(column: str, item: Mapping[str, int], threshold: int) -> dict[str, str | int]:
+    """Bind the observed category count and the effective group threshold."""
+    return {"column": column, "distinct": item["n_distinct"], "threshold": threshold}
+
+
+def draft_imputation_fields(column: str, k: int, n: int) -> dict[str, str | int]:
+    """Bind the column and its observed missing-cell counts."""
+    return {"column": column, "missing": k, "rows": n}
+
+
+def draft_rare_fields(count: int, threshold: int) -> dict[str, int]:
+    """Bind the observed rare-category count and the effective threshold."""
+    return {"count": count, "threshold": threshold}
+
+
+def draft_column_fields(column: str) -> dict[str, str]:
+    """Bind the profiled column named in the preparation explanation."""
+    return {"column": column}
+
+
+def draft_outside_fields(outside: int) -> dict[str, int]:
+    """Bind the measured count of values outside the declared range."""
+    return {"outside": outside}
+
+
+def draft_summary_column_fields(columns: str) -> dict[str, str]:
+    """Bind the columns grouped under a preparation rule."""
+    return {"columns": columns}
+
+
+def _draft_quality_verdict_fields(column: str, words: str, outcome: str) -> dict[str, str]:
+    return {"column": column, "checks": words, "outcome": outcome}
+
+
+def draft_quality_verdict_line(
+    column: str, checks: Sequence[Mapping[str, str]], parameters: Sequence[str], copy: Mapping,
+) -> str:
+    """Fill a column verdict from its checked evidence and drafted parameters."""
+    verdict = copy["quality_verdict"]
+    words = verdict["check_separator"].join(check["words"] for check in checks)
+    outcome = copy["no_change"]
+    if parameters:
+        labels = verdict["parameter_words"]
+        named = (labels.get(parameter, parameter) for parameter in dict.fromkeys(parameters))
+        outcome = copy["drafted_prefix"] + verdict["parameter_separator"].join(named)
+    return verdict["line"].format_map(_draft_quality_verdict_fields(column, words, outcome))
+
+
+def _draft_summary(reasons: Sequence[Mapping[str, str]], summary_copy: Mapping[str, str]) -> str:
+    by_rule: dict[str, list[str]] = {}
+    for reason in reasons:
+        by_rule.setdefault(reason["rule"], []).append(reason["column"])
+    parts = []
+    for rule, template in summary_copy.items():
+        columns = list(dict.fromkeys(by_rule.get(rule, [])))
+        if columns:
+            names = _join_guide_words(columns)
+            parts.append(template.format_map(draft_summary_column_fields(names)))
+    return "; ".join(parts)
+
+
+def draft_summary_fields(
+    draft: Mapping[str, Sequence[Mapping[str, str]]], summary_copy: Mapping[str, str],
+) -> dict[str, str]:
+    """Bind the ordered explanation of the proposed preparation."""
+    return {"summary": _draft_summary(draft["reasons"], summary_copy)}
+
+
+def draft_pipeline_code_fields(levels: Mapping[str, int]) -> dict[str, int]:
+    """Bind the indicator values used by the recorded categorical encoder."""
+    return {"inactive": levels["inactive"], "active": levels["active"]}
+
+
+def draft_look_fields(looks: int, named: str) -> dict[str, str | int]:
+    """Bind the recorded Exposure look count and named activities."""
+    return {"looks": looks, "activities": named}
+
+
+def draft_motivating_fields(motivating: int) -> dict[str, int]:
+    """Bind the number of motivating analyses that read the target."""
+    return {"motivating": motivating}
+
+
+def draft_signal_fields(signal: str) -> dict[str, str]:
+    """Bind the diagnostic finding in the source wording."""
+    return {"signal": signal}
+
+
+def draft_exploration_fields(
+    activity: str, column: str | None, audience: Mapping[str, Mapping[str, str]],
+) -> dict[str, str]:
+    """Bind the next exploration activity and its optional column."""
+    return {"activity": _guide_activity_words(f"{activity}:{column}" if column else activity, audience)}
+
+
+def draft_interaction_fields(interaction: Sequence[str]) -> dict[str, str]:
+    """Bind the features named by the recorded interaction diagnostic."""
+    return {"features": _join_guide_words(interaction)}
+
+
+def draft_variant_name_fields(words: str) -> dict[str, str]:
+    """Bind the displayed variant label at the start of its explanation."""
+    return {"variant": words[:1].upper() + words[1:]}
+
+
+def handoff_title_fields(case: Mapping[str, str]) -> dict[str, str]:
+    """Bind the identifier shown in the handoff title."""
+    return {"case_id": case.get("id", "study")}
+
+
+def handoff_decision_fields(decision_id: str, label: str, status: str) -> dict[str, str]:
+    """Bind the decision label, identifier and status from the Study."""
+    return {"decision_id": decision_id, "label": label, "status": " ".join(status.split("_"))}
+
+
+def handoff_decision_label(decision_id: str, labels: Mapping[str, str]) -> str:
+    """Choose the original handoff label for a Decision identifier."""
+    return labels.get(decision_id, decision_id).capitalize()
+
+
+def _handoff_availability_fields(status: str, names: Sequence[str]) -> dict[str, str]:
+    return {"status": " ".join(status.split("_")).capitalize(), "columns": ", ".join(names)}
+
+
+def _handoff_model_value_fields(value: str, model_words: Mapping[str, str]) -> dict[str, str]:
+    return {"model": value, "label": model_words.get(value, value)}
+
+
+def _handoff_verdict_fields(value: Mapping) -> dict[str, object]:
+    return {"verdict": " ".join(str(value.get("verdict", "")).split("_")), "text": value.get("text")}
+
+
+def _handoff_structured_value_fields(value: Mapping | list) -> dict[str, str]:
+    return {"value": json.dumps(value, sort_keys=True, ensure_ascii=False)}
+
+
+def _handoff_plain_value_fields(value: object) -> dict[str, object]:
+    return {"value": value}
+
+
+def handoff_value_lines(decision_id: str, value: object, copy: Mapping) -> list[str]:
+    """Fill the handoff value lines from one recorded Decision value."""
+    if value is None:
+        return []
+    if decision_id == "feature_availability" and isinstance(value, Mapping):
+        groups: dict[str, list[str]] = {}
+        for feature, status in sorted(value.items()):
+            groups.setdefault(str(status), []).append(str(feature))
+        return [copy["availability_value"].format_map(_handoff_availability_fields(status, names))
+                for status, names in sorted(groups.items())]
+    if decision_id == "model_choice" and isinstance(value, str):
+        return [copy["model_value"].format_map(_handoff_model_value_fields(value, copy["model_words"]))]
+    if decision_id == "conclusion" and isinstance(value, Mapping):
+        fields = _handoff_verdict_fields(value)
+        lines = [copy["conclusion_verdict"].format_map(fields)]
+        if isinstance(value.get("text"), str):
+            lines.append(copy["conclusion_text"].format_map(fields))
+        return lines
+    if isinstance(value, (Mapping, list)):
+        return [copy["structured_value"].format_map(_handoff_structured_value_fields(value))]
+    return [copy["plain_value"].format_map(_handoff_plain_value_fields(value))]
+
+
+def handoff_confirmation_fields(conf: Mapping[str, str], basis: str) -> dict[str, str | None]:
+    """Bind the recorded words and concern verbatim, with basis and channel."""
+    return {"words": conf.get("user_words"), "basis": basis, "channel": conf["channel"],
+            "concern": conf.get("agent_concern")}
+
+
+def _handoff_delegation_fields(conf: Mapping[str, str]) -> dict[str, str]:
+    return {"scope": " ".join(conf["delegation_scope"].split("_"))}
+
+
+def handoff_confirmation_details(conf: Mapping[str, str], basis: str, copy: Mapping[str, str]) -> list[str]:
+    """Fill the basis with optional delegation scope and a retained concern."""
+    if conf.get("delegation_scope"):
+        basis += copy["delegation_scope"].format_map(_handoff_delegation_fields(conf))
+    fields = handoff_confirmation_fields(conf, basis)
+    lines = [copy["decision_basis"].format_map(fields)]
+    if conf.get("agent_concern"):
+        lines.append(copy["agent_concern"].format_map(fields))
+    return lines
+
+
+def handoff_cited_fields(slot: str, text: str, record_id: str) -> dict[str, str]:
+    """Bind the evidence heading and displayed prefix of its record identifier."""
+    return {"slot": slot, "text": text, "record_prefix": record_id[:8]}
+
+
+def panel_sample_caption_fields(n: str, total: str, unit: str | None) -> dict[str, str]:
+    """Bind the displayed preview and development counts and the optional row unit."""
+    return {"n": n, "total": total, "unit": unit or "rows"}
+
+
+def panel_folds_title_variant(ordered: bool) -> str:
+    """Choose the diagram title from the split's ordering."""
+    return "ordered" if ordered else "unordered"
+
+
+def panel_refused_title_variant(reason: str | None) -> str:
+    """Include the parentheses in a refusal title when it has a reason."""
+    return "with_reason" if reason else "without_reason"
+
+
+def panel_about_line_variant(label: str | None) -> str:
+    """Include the optional label in the description of an ask target."""
+    return "with_label" if label else "without_label"
+
+
+def panel_decision_basis_variant(basis: str, scope: str | None) -> str:
+    """Select the history label for a recorded basis and delegation scope."""
+    if basis == "delegated_default":
+        return scope if scope in ("standing", "this_decision") else "delegated"
+    return "explicit" if basis == "explicit" else "other"
+
+
+def panel_superseded_variant(rev: int | None) -> str:
+    """Select the source hover form when a superseding record is available."""
+    return "without_revision" if rev is None else "with_revision"
+
+
+def panel_proposal_status_variant(status: str, reason: str | None) -> str:
+    """Include a closure reason only when it adds words to the status."""
+    return "with_reason" if reason and reason != status else "status_only"
+
+
+def panel_proposal_status_fields(status: str, reason: str | None) -> dict[str, str]:
+    """Bind a proposal's recorded status and readable closure reason."""
+    return {"status": status, "reason_words": (reason or "").replace("_", " ")}

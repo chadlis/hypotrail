@@ -1,0 +1,3545 @@
+{
+  "schema_version": "journey-content/1",
+  "language": "en",
+  "kind": "lesson",
+  "data": {
+    "lesson": {
+      "ui": {
+        "h1": {
+          "en": "the study, end to end"
+        },
+        "crumb": {
+          "en": "study report · revision {revision}"
+        },
+        "sub": {
+          "en": "This report tells the study in the order it was carried out: the question, the framing, the evaluation, the exploration, the preparation, the models, the choice, the final test and the conclusion. Each chapter first says what the step does, introduces the statistical term, explains it on the rows of this study, states the choice and why, shows the evidence where the argument needs it, and ends with what remains uncertain. Each figure says why it is there and how to read it through to its conclusion; the top line always says where you are and what remains. The report describes the recorded state; it takes no decision."
+        },
+        "legend_folds": {
+          "en": "▸ foldable blocks: example, why it holds, code, where it breaks, what remains uncertain, learn more"
+        },
+        "lang_to": {
+          "en": "FR"
+        },
+        "lang_aria": {
+          "en": "Lire en français"
+        },
+        "theme_white": {
+          "en": "Whiteboard"
+        },
+        "theme_black": {
+          "en": "Blackboard"
+        },
+        "where": {
+          "en": "Where you are"
+        },
+        "contents": {
+          "en": "Contents"
+        },
+        "contents_summary": {
+          "en": "Contents · {chapters} chapters · {done} executed"
+        },
+        "root": {
+          "en": "The report"
+        },
+        "meter_steps": {
+          "en": "Study steps"
+        },
+        "meter_chapters": {
+          "en": "Chapters executed"
+        },
+        "meter_review": {
+          "en": "Decisions to review"
+        },
+        "meter_review_count": {
+          "en": "{n} automatic"
+        },
+        "meter_reading": {
+          "en": "Your reading"
+        },
+        "toc_opening": {
+          "en": "Opening"
+        },
+        "toc_chapters": {
+          "en": "The nine chapters"
+        },
+        "toc_end": {
+          "en": "To finish"
+        },
+        "toc_legend": {
+          "en": "✓ executed · ◔ in progress · … not yet · ○ ◇ ◐ ●: the chapter's evidence mark"
+        },
+        "lesson_heading": {
+          "en": "The study in nine chapters"
+        },
+        "sections": {
+          "prereq": {
+            "en": "How to read this report"
+          },
+          "verdict": {
+            "en": "The verdict"
+          },
+          "verdict_heading": {
+            "en": "The verdict, first"
+          },
+          "summary": {
+            "en": "Summary"
+          },
+          "voice": {
+            "en": "Say it out loud"
+          },
+          "decisions": {
+            "en": "Decisions to review"
+          },
+          "annex": {
+            "en": "Appendix"
+          },
+          "understanding": {
+            "en": "Understanding and handover"
+          }
+        },
+        "status": {
+          "done": {
+            "en": "✓ executed"
+          },
+          "in_progress": {
+            "en": "◔ in progress"
+          },
+          "pending": {
+            "en": "… not yet executed"
+          },
+          "absent": {
+            "en": "– not in this study's plan"
+          }
+        },
+        "sealed_toc": {
+          "en": "… sealed"
+        },
+        "pos_opening": {
+          "en": "Opening"
+        },
+        "pos_after": {
+          "en": "After the chapters"
+        },
+        "pos_chapter": {
+          "en": "Chapter {n}/{total}"
+        },
+        "pos_rest": {
+          "en": "remaining: {list}"
+        },
+        "pos_next": {
+          "en": "next: {list}"
+        },
+        "pos_awaits": {
+          "en": "the study awaits: {list}"
+        },
+        "pos_review": {
+          "en": "{n} decisions to review"
+        },
+        "pos_final_test": {
+          "en": "the final test"
+        },
+        "pos_conclusion": {
+          "en": "the conclusion"
+        },
+        "pos_verdict": {
+          "en": "the verdict"
+        },
+        "pos_chapters": {
+          "en": "the nine chapters"
+        },
+        "pos_sealed": {
+          "en": "sealed, not yet executed"
+        },
+        "pos_pending": {
+          "en": "not yet executed"
+        },
+        "pos_complete": {
+          "en": "every chapter is executed"
+        },
+        "short": {
+          "ch1": {
+            "en": "question"
+          },
+          "ch2": {
+            "en": "framing"
+          },
+          "ch3": {
+            "en": "evaluation"
+          },
+          "ch4": {
+            "en": "exploration"
+          },
+          "ch5": {
+            "en": "preparation"
+          },
+          "ch6": {
+            "en": "models"
+          },
+          "ch7": {
+            "en": "choice"
+          },
+          "ch8": {
+            "en": "final test"
+          },
+          "ch9": {
+            "en": "conclusion"
+          }
+        },
+        "in_study": {
+          "en": "In this study · "
+        },
+        "no_figure": {
+          "en": "No figure for this chapter: its step reads no data, or records nothing to draw."
+        },
+        "unit_unknown": {
+          "en": "not stated by the case"
+        },
+        "at_step": {
+          "en": "At this step"
+        },
+        "keep": {
+          "en": "What we keep"
+        },
+        "done": {
+          "en": "Done:"
+        },
+        "next": {
+          "en": "Next"
+        },
+        "next_end": {
+          "en": "Then: the summary, the questions to say out loud, and the appendix."
+        },
+        "chapter_ref": {
+          "en": "chapter {n}"
+        },
+        "src": {
+          "en": "Chapter {n} · {steps} · {lede}"
+        },
+        "step_word": {
+          "en": "step"
+        },
+        "steps_word": {
+          "en": "steps"
+        },
+        "fold": {
+          "example": {
+            "en": "Example"
+          },
+          "why": {
+            "en": "Why it holds"
+          },
+          "code": {
+            "en": "Code"
+          },
+          "breaks": {
+            "en": "Where it breaks"
+          },
+          "uncertain": {
+            "en": "What remains uncertain"
+          },
+          "more": {
+            "en": "Learn more"
+          },
+          "more_chapter": {
+            "en": "the numbers in this chapter"
+          },
+          "more_report": {
+            "en": "every stamp, mark and abbreviation in this report"
+          },
+          "step_texts": {
+            "en": "the step, as the plan explains it"
+          }
+        },
+        "code_origin": {
+          "en": "Excerpt from the generated notebook"
+        },
+        "code_none": {
+          "en": "No code for this chapter: its step reads no data, or no recomputation cell exists for it yet. The generated notebook holds every cell."
+        },
+        "code_cut": {
+          "en": "The cell continues in the generated notebook."
+        },
+        "why_chart": {
+          "en": "Why this chart"
+        },
+        "why_table": {
+          "en": "Why this table"
+        },
+        "why_list": {
+          "en": "Why this list"
+        },
+        "frame_label": {
+          "en": "Frame"
+        },
+        "how_to_read": {
+          "en": "How to read it"
+        },
+        "step_by_step": {
+          "en": "step by step"
+        },
+        "conclude": {
+          "en": "What we conclude"
+        },
+        "attention": {
+          "en": "Watch out"
+        },
+        "figure": {
+          "en": "Figure"
+        },
+        "table": {
+          "en": "Table"
+        },
+        "list": {
+          "en": "List"
+        },
+        "stamps": {
+          "real": {
+            "en": "report figures"
+          },
+          "state": {
+            "en": "report state"
+          },
+          "text": {
+            "en": "report text"
+          },
+          "auto": {
+            "en": "automatic, to review"
+          },
+          "sealed": {
+            "en": "sealed"
+          },
+          "scenario": {
+            "en": "scenario assumption"
+          },
+          "creation": {
+            "en": "at study creation"
+          },
+          "words": {
+            "en": "your words"
+          },
+          "delegated": {
+            "en": "delegated"
+          }
+        },
+        "evidence": {
+          "none": {
+            "en": "○ no data read"
+          },
+          "structural": {
+            "en": "◇ structural reading"
+          },
+          "development": {
+            "en": "◐ development evidence"
+          },
+          "final": {
+            "en": "● final evidence"
+          }
+        },
+        "frame_words": {
+          "none": {
+            "en": "○ no value read, only counts"
+          },
+          "structural": {
+            "en": "◇ structural reading, the target is not read"
+          },
+          "development": {
+            "en": "◐ development"
+          },
+          "final": {
+            "en": "● final test, opened once"
+          },
+          "rows": {
+            "en": "{n} rows"
+          },
+          "oof": {
+            "en": "out-of-fold predictions"
+          },
+          "validation": {
+            "en": "validation rows"
+          },
+          "no_final": {
+            "en": "the final test is not in it"
+          },
+          "no_model": {
+            "en": "no model"
+          }
+        },
+        "choice": {
+          "en": "The choice"
+        },
+        "choice_case": {
+          "en": "The choice · case statement"
+        },
+        "choice_automatic": {
+          "en": "The choice · automatic decisions"
+        },
+        "choice_explorations": {
+          "en": "The choice · explorations run"
+        },
+        "nothing_decided": {
+          "en": "Nothing is decided at this step."
+        },
+        "sealed_at_creation": {
+          "en": "{n} rows were set aside as the final test when the study was created; nothing in the report reads them."
+        },
+        "opened_at_creation": {
+          "en": "{n} rows were set aside as the final test when the study was created; they have been opened once."
+        },
+        "marker": {
+          "en": "({lang})"
+        },
+        "autoband_title": {
+          "en": "Automatic mode"
+        },
+        "autoband": {
+          "en": "Automatic study: to be reviewed, not yet defensible."
+        },
+        "autoband_detail": {
+          "en": "{n} decisions were taken by the automatic mode chosen at launch, with the engine's value, not in your words. Review each one: adopt it or change it in the chat."
+        },
+        "autoband_link": {
+          "en": "The list of decisions to review"
+        },
+        "opened_band": {
+          "en": "The final test was opened automatically. The demonstration mode opened it, not your decision; its one evaluation stands."
+        },
+        "footer": {
+          "en": "Generated by Hypotrail for study revision {revision}. This page does not update itself: the study state, read with hypotrail status, is the authority. There are no decision controls on this page; decisions are made in the chat."
+        },
+        "read_from_start": {
+          "en": "Read the reasoning from the start →"
+        },
+        "all_limits": {
+          "en": "All the limits"
+        },
+        "reveal": {
+          "en": "Click or press Enter to show the answer."
+        }
+      },
+      "basis": {
+        "explicit": {
+          "en": "Decided in your words"
+        },
+        "restated": {
+          "en": "Restated in your words"
+        },
+        "endorsed": {
+          "en": "Endorsed in your words"
+        },
+        "automatic": {
+          "en": "Automatic, to review"
+        },
+        "delegated_default": {
+          "en": "Delegated to the assistant's default"
+        },
+        "adopted": {
+          "en": "Adopted in your words after the automatic mode"
+        }
+      },
+      "prereq": {
+        "label": {
+          "en": "What you need to read this report"
+        },
+        "items": [
+          {
+            "en": "<b>An error and a gap.</b> An error or a difference is always given with the rows it was computed on, in the unit of the target, and with an interval when the study has one."
+          },
+          {
+            "en": "<b>The four evidence marks.</b> ○ nothing was read; ◇ the structure was read, without the target; ◐ a development result, which was used to choose and is therefore optimistic; ● the final test, sealed, opened only once."
+          },
+          {
+            "en": "<b>The code is optional.</b> The \"Code\" blocks reproduce cells of the generated notebook, which recompute recorded figures with pandas and scikit-learn and check the equality with assert. nv and RESULT_IDS are the notebook's helpers for reading the study."
+          },
+          {
+            "en": "<b>Every number is cited.</b> Hover a number to see the recorded result and the path it comes from; the appendix lists every result."
+          },
+          {
+            "en": "<b>Where you are.</b> The line pinned at the top of the screen gives the chapter being read and what remains; the buttons on the right switch the report to the other language and to the whiteboard theme, for this visit only."
+          }
+        ],
+        "marks_heading": {
+          "en": "The evidence marks"
+        },
+        "marks": {
+          "none": {
+            "en": "The chapter reads no row: it fixes a rule, a frame, a decision on paper."
+          },
+          "structural": {
+            "en": "Development rows were read, but not the target: counts, missing cells, out-of-range values, associations between predictors."
+          },
+          "development": {
+            "en": "A result computed on the development rows. It was used to explore or to choose, so it is slightly optimistic."
+          },
+          "final": {
+            "en": "A result measured on the sealed final test, opened only once after the choice."
+          },
+          "status": {
+            "en": "The chapter's step was carried out and recorded, is in progress, or has not run yet."
+          }
+        },
+        "stamps_heading": {
+          "en": "The stamps"
+        },
+        "stamps": {
+          "real": {
+            "en": "Numbers cited from the results recorded by the engine, each traceable to its result and path."
+          },
+          "state": {
+            "en": "Counts recorded in the study state rather than computed by an activity (the sealed rows, the looks, the trials)."
+          },
+          "text": {
+            "en": "Sentences recorded by the engine, quoted as they are."
+          },
+          "auto": {
+            "en": "A decision recorded by the automatic mode chosen at launch, with the engine's value. It is not yours until you adopt or change it in the chat."
+          },
+          "sealed": {
+            "en": "The final test: set aside at creation, not read until it is opened once."
+          },
+          "scenario": {
+            "en": "A statement made by the case, not a decision."
+          },
+          "creation": {
+            "en": "An action taken by the engine when the study was created."
+          },
+          "words": {
+            "en": "A decision in your own words, recorded in the chat."
+          },
+          "marker": {
+            "en": "Words recorded in the other language (yours, or the assistant's restatement), shown as they were written."
+          }
+        },
+        "abbr_heading": {
+          "en": "Abbreviations and notation"
+        },
+        "abbr": [
+          {
+            "term": {
+              "en": "[a, b] · interval"
+            },
+            "def": {
+              "en": "A bootstrap interval: most resamples of the rows fall between a and b. It expresses the uncertainty that comes from which rows were drawn."
+            }
+          },
+          {
+            "term": {
+              "en": "out of fold"
+            },
+            "def": {
+              "en": "A prediction made by a model fitted without the predicted row."
+            }
+          },
+          {
+            "term": {
+              "en": "n"
+            },
+            "def": {
+              "en": "A number of rows."
+            }
+          },
+          {
+            "term": {
+              "en": "rev. · revision"
+            },
+            "def": {
+              "en": "Each recorded change to the study increases its revision number; the report describes one revision."
+            }
+          },
+          {
+            "term": {
+              "en": "−  · decimals"
+            },
+            "def": {
+              "en": "Negative numbers carry a true minus sign; decimals follow the language (a decimal point in English, a decimal comma in French)."
+            }
+          }
+        ],
+        "abbr_task": [
+          {
+            "term": {
+              "en": "MAE"
+            },
+            "def": {
+              "en": "Mean absolute error: the mean of the absolute gap between observed and predicted, in the unit of the target."
+            }
+          },
+          {
+            "term": {
+              "en": "RMSE"
+            },
+            "def": {
+              "en": "Root mean squared error, in the unit of the target; it weighs large errors more."
+            }
+          },
+          {
+            "term": {
+              "en": "residual"
+            },
+            "def": {
+              "en": "Observed minus predicted: positive when the model predicted too low."
+            }
+          },
+          {
+            "term": {
+              "en": "EBM"
+            },
+            "def": {
+              "en": "Explainable Boosting Machine: a readable non-linear model, one curve per variable."
+            }
+          },
+          {
+            "term": {
+              "en": "ridge · alpha"
+            },
+            "def": {
+              "en": "Penalised linear regression; alpha is the strength of the penalty."
+            }
+          }
+        ]
+      },
+      "verdict": {
+        "label": {
+          "en": "Verdict · revision {revision}"
+        },
+        "none": {
+          "en": "No conclusion yet."
+        },
+        "none_detail_chosen": {
+          "en": "Choice recorded: {model}{by}. The final test is {final_state}, and the conclusion is not written: every figure below is development evidence."
+        },
+        "none_detail": {
+          "en": "No model is chosen yet, and the conclusion is not written: every figure below is development evidence."
+        },
+        "by_automatic": {
+          "en": ", by the automatic mode"
+        },
+        "final_states": {
+          "sealed": {
+            "en": "still sealed"
+          },
+          "opened": {
+            "en": "opened"
+          },
+          "absent": {
+            "en": "absent from this study"
+          }
+        },
+        "concluded_detail": {
+          "en": "The conclusion is written. The figures below separate development evidence from final evidence."
+        },
+        "dev_title": {
+          "en": "◐ Development evidence"
+        },
+        "dev_note": {
+          "en": "On the development rows; these figures were used for the choice, they are optimistic and they are not the final result."
+        },
+        "final_title": {
+          "en": "● Final evidence"
+        },
+        "final_note": {
+          "en": "The only independent evidence of the study."
+        },
+        "plan_label": {
+          "en": "Where the study stands · {done} steps of {total}"
+        },
+        "here": {
+          "en": "you are here"
+        },
+        "limits": {
+          "en": "Main limits"
+        },
+        "criterion": {
+          "en": "Success criterion"
+        },
+        "criterion_status": {
+          "met": {
+            "en": "met, in development only"
+          },
+          "met_final": {
+            "en": "met on the final test"
+          },
+          "uncertain": {
+            "en": "uncertain: the interval includes zero"
+          },
+          "not_met": {
+            "en": "not met"
+          },
+          "not_assessed": {
+            "en": "not assessed yet"
+          }
+        },
+        "criterion_dev": {
+          "en": "The verdict will be read on the final test."
+        }
+      },
+      "terms": {
+        "observation_unit": {
+          "term": {
+            "en": "Unit of observation"
+          },
+          "def": {
+            "en": "What one row of the table describes. Everything depends on it: what we predict, what we count, and what can repeat from one row to another."
+          }
+        },
+        "one_se": {
+          "term": {
+            "en": "One-standard-error rule"
+          },
+          "def": {
+            "en": "Among configurations compared on the same folds, keep the simplest one whose mean error is within one standard error of the best mean: a smaller gap is not told apart from the noise between folds."
+          }
+        },
+        "exposure": {
+          "term": {
+            "en": "Exposure"
+          },
+          "def": {
+            "en": "The record of which rows were read, by which activity and why. Changing the split does not make rows already read unseen."
+          }
+        }
+      },
+      "chapters": {
+        "ch1": {
+          "intro": {
+            "en": "This step opens the study: before any computation, it fixes what the study must help decide, what one row of the file describes, and which rows are set aside unseen. It comes first because everything else depends on it: the target to predict, the errors to count, the rows that will judge the choice. You see the file and its parts; no decision is asked of you here, as the engine sealed the final test when the study was created."
+          },
+          "terms": [
+            "observation_unit",
+            "development_rows",
+            "final_test"
+          ],
+          "here": {
+            "observation_unit": {
+              "en": "One row is: {unit}. The study estimates the target for each row: {target}."
+            },
+            "development_rows": {
+              "en": "Of the {total} rows of the file, {dev} are development rows: they feed the exploration, the fits and the comparison."
+            },
+            "final_test": {
+              "en": "{sealed} rows were sealed when the study was created. This report does not read them while the final test is sealed."
+            },
+            "final_test_absent": {
+              "en": "This study has no final test: it was created before the final test existed, so every row is a development row."
+            },
+            "final_test_opened": {
+              "en": "{sealed} rows were set aside as the final test when the study was created. It has been opened once to measure the chosen configuration; only that evaluation and its diagnostics read its rows."
+            }
+          },
+          "example": [
+            {
+              "en": "<b>The first development row.</b> Read it from left to right in the table of figure {fig}: its target comes first, then the columns the model may use. The model must find its target without seeing it."
+            },
+            {
+              "en": "<b>What repeats.</b> The case names a column that groups related rows: {group}. It flags rows that may repeat one another; it does not predict."
+            },
+            {
+              "en": "<b>What orders.</b> The case names a time column, {time}: it places the rows in time, and the evaluation can follow it (the evaluation chapter)."
+            }
+          ],
+          "example_keys": [
+            "first_row",
+            "group",
+            "time"
+          ],
+          "why": [
+            {
+              "en": "Anything we look at can steer a choice: a shape seen in a chart, a model that \"works better\" on these rows. A set of rows that no activity has read cannot have steered the choice; it is the only measure of the choice that the choice does not flatter. It must therefore be set aside <b>before</b> any look, and the engine did so when the study was created."
+            },
+            {
+              "en": "The unit of observation fixes what an error means: the mean error on one row as the file describes it. A row that stands for many cases counts as much as a rare one."
+            }
+          ],
+          "breaks": [
+            {
+              "en": "<b>A row is not always independent of the others.</b> When a group column exists, the model may recognise a group rather than generalise (the evaluation chapter)."
+            },
+            {
+              "en": "<b>What the case does not document.</b> A statement of unknown status stays a doubt, whatever the model does with the column."
+            }
+          ],
+          "keep": {
+            "en": "One row is: {unit}. {dev} development rows are used to learn and choose everything; {sealed} stay sealed to judge once."
+          },
+          "keep_absent": {
+            "en": "One row is: {unit}. Every one of the {dev} rows is a development row; nothing is kept apart to judge the choice."
+          },
+          "keep_opened": {
+            "en": "One row is: {unit}. {dev} development rows are used to learn and choose everything; {sealed} rows, set aside, were opened once to judge the choice."
+          },
+          "done": {
+            "en": "we know what a row describes, what we predict, and which rows stay sealed."
+          },
+          "done_opened": {
+            "en": "we know what a row describes, what we predict, and which rows were set aside to judge once."
+          },
+          "next": {
+            "en": "when the prediction would be made, and with which columns."
+          },
+          "question": {
+            "en": "What does one row describe, and which rows does the study never read before the choice?"
+          },
+          "plus": {
+            "parts": {
+              "en": "All the rows of the file; the development rows; the sealed rows."
+            },
+            "missing": {
+              "en": "Missing cells are counted on the development rows only (the exploration chapter)."
+            }
+          }
+        },
+        "ch2": {
+          "intro": {
+            "en": "Here we fix when the prediction would be made, and therefore which columns the model may see. This comes before any look at the data, because a column known too late would make the model look better than it will be. Two decisions are at stake: the moment and the availability of the variables."
+          },
+          "terms": [
+            "prediction_time",
+            "feature_availability",
+            "leakage"
+          ],
+          "here": {
+            "prediction_time": {
+              "en": "The moment recorded for this study: {moment}."
+            },
+            "prediction_time_open": {
+              "en": "The moment is not decided yet; the case proposes: {moment}."
+            },
+            "feature_availability": {
+              "en": "{n_available} variables are used by the model: {available}."
+            },
+            "feature_availability_excluded": {
+              "en": "Excluded: {excluded}."
+            },
+            "feature_availability_open": {
+              "en": "The availability of the variables is not decided yet."
+            },
+            "leakage": {
+              "en": "A variable excluded here never enters a model, whatever its signal."
+            }
+          },
+          "example": [
+            {
+              "en": "<b>A column known too late.</b> A measurement taken after the moment of prediction would let the model read part of the answer: its error on the development rows would look smaller than it can be in use."
+            },
+            {
+              "en": "<b>A doubtful column.</b> When the case does not say when a value becomes known, the cautious choice is to exclude it and to list the doubt as a limit."
+            }
+          ],
+          "why": [
+            {
+              "en": "The data cannot prove that a column is known in time: availability is a decision about the use, taken before any model, so that no result can steer it."
+            }
+          ],
+          "breaks": [
+            {
+              "en": "<b>A moment stated too vaguely</b> lets a late column slip in."
+            },
+            {
+              "en": "<b>A strong single-variable signal</b> is a question, not a proof: is this column truly known at the moment of prediction?"
+            }
+          ],
+          "keep": {
+            "en": "The prediction is made at the recorded moment; only the variables known then enter the model: {available}."
+          },
+          "keep_open": {
+            "en": "The moment of prediction and the variables it allows are not decided yet."
+          },
+          "done": {
+            "en": "we know when the prediction would be made and which columns it may use."
+          },
+          "next": {
+            "en": "how the rows are used to compare models, and the bar a model must clear."
+          },
+          "question": {
+            "en": "At what moment is the prediction made, and why is a column known later excluded?"
+          },
+          "plus": {
+            "available": {
+              "en": "The number of variables the model may use, after the exclusions."
+            }
+          }
+        },
+        "ch3": {
+          "intro": {
+            "en": "This step fixes how the development rows are used to compare models, and the bar a model must clear to be worth adopting. Both come before any model, so that no result can bend them. You see how the rows are divided and the criterion as recorded."
+          },
+          "terms": [
+            "cross_validation",
+            "out_of_fold",
+            "success_criterion"
+          ],
+          "here": {
+            "cross_validation": {
+              "en": "{split}."
+            },
+            "cross_validation_open": {
+              "en": "The split is not decided yet."
+            },
+            "out_of_fold": {
+              "en": "Each of the {dev} development rows gets one prediction from a model that did not see it; every error of the model chapters is computed on these predictions."
+            },
+            "success_criterion": {
+              "en": "The criterion recorded: {criterion}."
+            },
+            "success_criterion_open": {
+              "en": "No success criterion is fixed yet."
+            }
+          },
+          "example": [
+            {
+              "en": "<b>One fold.</b> In figure {fig}, take the first block: its rows are predicted by a model fitted on the other blocks only. Then the next block takes its turn, until every row has its out-of-fold prediction."
+            },
+            {
+              "en": "<b>The criterion before the result.</b> The bar is written down before any model is fitted, so a disappointing result cannot lower it afterwards."
+            }
+          ],
+          "why": [
+            {
+              "en": "A model judged on the rows it was fitted on looks better than it is. Predicting each row with a model that never saw it gives an honest development error on every row, without spending the sealed final test."
+            },
+            {
+              "en": "Choosing among models on these same predictions still flatters the chosen one a little: the out-of-fold figures stay development evidence."
+            }
+          ],
+          "breaks": [
+            {
+              "en": "<b>Groups across folds.</b> When related rows sit in several folds, a model may recognise a group it saw: the error looks smaller than for a new group."
+            },
+            {
+              "en": "<b>A criterion fixed after seeing results</b> would no longer test anything."
+            }
+          ],
+          "keep": {
+            "en": "{split}. The bar was fixed before any model: {criterion}."
+          },
+          "keep_open": {
+            "en": "How the rows are divided, or the criterion, is not decided yet."
+          },
+          "done": {
+            "en": "we know how each row gets an honest prediction and what bar a model must clear."
+          },
+          "next": {
+            "en": "what the development rows look like, without and then with the target."
+          },
+          "question": {
+            "en": "Why is every development row predicted by a model that did not see it, and why is the criterion fixed first?"
+          },
+          "plus": {
+            "folds": {
+              "en": "The number of folds and the rows in each; the rows of a fold are predicted by a model fitted on the others."
+            }
+          }
+        },
+        "ch4": {
+          "intro": {
+            "en": "The exploration reads the development rows: first their structure, without the target, then the target itself. Each reading of the target is counted as a look, because the more we look, the more a pattern can be chance. You see what each exploration found; no decision is made here."
+          },
+          "terms": [
+            "target_look",
+            "target_distribution",
+            "special_value"
+          ],
+          "here": {
+            "target_look": {
+              "en": "The study has had {looks} looks at the target so far."
+            },
+            "target_look_none": {
+              "en": "No look at the target is recorded yet."
+            }
+          },
+          "example": [
+            {
+              "en": "<b>Structure first.</b> Missing cells, rare categories and out-of-range values are counted without reading the target: these readings cannot steer a choice towards what works on these rows."
+            },
+            {
+              "en": "<b>Then the target.</b> Each chart that reads the target adds one look to the count of figure {fig}."
+            }
+          ],
+          "why": [
+            {
+              "en": "Exploring is how we learn the data, but every look at the target is also a chance to fit a pattern of these rows only. Counting the looks makes that risk visible; reading the structure without the target removes it for the preparation."
+            }
+          ],
+          "breaks": [
+            {
+              "en": "<b>A difference between groups is an association,</b> not an effect of the variable."
+            },
+            {
+              "en": "<b>Many looks</b> make one striking pattern less convincing."
+            }
+          ],
+          "keep": {
+            "en": "The structure was read before the target; the target was looked at {looks} times, each look counted."
+          },
+          "keep_none": {
+            "en": "No exploration of the target is recorded yet."
+          },
+          "done": {
+            "en": "we know what the development rows look like and how many looks the target had."
+          },
+          "next": {
+            "en": "how the variables are prepared for the model, and which readings motivated it."
+          },
+          "question": {
+            "en": "Why is the structure read before the target, and why are the looks at the target counted?"
+          },
+          "plus": {
+            "looks": {
+              "en": "Each exploration that read the target on the development rows counts as one look, and so does each diagnostic of the models."
+            }
+          }
+        },
+        "ch5": {
+          "intro": {
+            "en": "This step decides how the model prepares the variables: missing values, rare categories, extreme values, skewed variables. It comes after the structure is read and is learnt on the rows each model is fitted on only. You see the preparation recorded and the readings that motivated it."
+          },
+          "terms": [
+            "data_contingent_decision",
+            "imputation",
+            "standardisation"
+          ],
+          "here": {
+            "data_contingent_decision": {
+              "en": "The preparation recorded: {preparation}. {contingent}"
+            },
+            "data_contingent_decision_open": {
+              "en": "The preparation is not decided yet."
+            }
+          },
+          "contingent_yes": {
+            "en": "It was chosen after a look at the target, so the development figures may be slightly optimistic."
+          },
+          "contingent_no": {
+            "en": "It was chosen before any look at the target."
+          },
+          "example": [
+            {
+              "en": "<b>A logarithm.</b> A variable whose values pile up on the left and stretch to the right is spread more evenly by its logarithm: a linear model then follows its shape better."
+            },
+            {
+              "en": "<b>A missing value.</b> A missing cell becomes an indicator column and an imputed value, learnt on the fitted rows only, never an ordinary number."
+            }
+          ],
+          "why": [
+            {
+              "en": "Each parameter of the preparation (a median, a cap, a category list) is learnt on the rows a model is fitted on, then applied unchanged to the rows it predicts: the prediction never borrows from the rows it is judged on."
+            }
+          ],
+          "breaks": [
+            {
+              "en": "<b>A preparation tuned after looking at the target</b> makes the development figures optimistic; the report stamps it as such."
+            }
+          ],
+          "keep": {
+            "en": "{preparation}."
+          },
+          "keep_open": {
+            "en": "The preparation is not decided yet."
+          },
+          "done": {
+            "en": "we know how each variable is prepared, learnt on the fitted rows only."
+          },
+          "next": {
+            "en": "the models, fitted and compared on the same out-of-fold predictions."
+          },
+          "question": {
+            "en": "Why is the preparation learnt on the fitted rows only?"
+          },
+          "plus": {}
+        },
+        "ch6": {
+          "intro": {
+            "en": "This step fits a reference model, the candidate model and the variants, and compares them on the same predictions. The reference says what an error looks like without any model; the diagnostics say where the candidate errs. You see the models side by side and what their diagnostics flagged."
+          },
+          "terms": [
+            "baseline",
+            "linear_regression",
+            "mae",
+            "residual"
+          ],
+          "here": {
+            "baseline": {
+              "en": "The reference (predict the mean) predicts the mean of the fitted rows for every row; its mean absolute error is {mae_base}."
+            }
+          },
+          "example": [
+            {
+              "en": "<b>Reading one error.</b> In the table of the largest errors, the first row shows an observed value, a prediction, and their difference: the residual."
+            },
+            {
+              "en": "<b>A variant.</b> A variant answers one question (a penalty, another family) and costs one trial of the budget."
+            }
+          ],
+          "why": [
+            {
+              "en": "Every model is compared on the same out-of-fold predictions of the same rows, so a difference between two models is not a difference between two sets of rows."
+            }
+          ],
+          "breaks": [
+            {
+              "en": "<b>More variants, more optimism.</b> The best of several trials owes a little to chance; the study counts the trials."
+            },
+            {
+              "en": "<b>A coefficient is an association</b> given the other variables, never the effect of changing a variable."
+            }
+          ],
+          "keep_none": {
+            "en": "No model is fitted yet."
+          },
+          "done": {
+            "en": "we know how far each model is from the observed values, and where the candidate errs."
+          },
+          "next": {
+            "en": "the choice among the models, on paired differences."
+          },
+          "question": {
+            "en": "Why compare every model on the same out-of-fold predictions, and what does the reference model tell?"
+          },
+          "plus": {
+            "trials": {
+              "en": "Configurations fitted and compared on the same rows so far (a disclosure: the more there are, the more the best one may owe to chance)."
+            }
+          },
+          "keep": {
+            "en": "Out of fold, the candidate errs by {mae_model} on average, the reference by {mae_base}."
+          }
+        },
+        "ch7": {
+          "intro": {
+            "en": "This step chooses the model the study will carry to the final test, among the reference, the linear model and the variants. The evidence is the out-of-fold errors, compared pair by pair on the same rows with a bootstrap interval, and the one-standard-error rule over the folds. The final test is still apart: the choice is made without it."
+          },
+          "terms": [
+            "paired_bootstrap",
+            "paired_difference",
+            "one_se"
+          ],
+          "example": [
+            {
+              "en": "<b>A paired difference.</b> For each row, take the error of one model minus the error of the other, then average: the rows that are hard for both cancel out, and the interval shrinks."
+            }
+          ],
+          "why": [
+            {
+              "en": "Two intervals that overlap do not prove that two models are equal: the paired difference, computed on the same rows, is sharper. An interval of the difference that excludes zero says the gap is not the noise of drawing the rows."
+            }
+          ],
+          "breaks": [
+            {
+              "en": "<b>Chosen on these rows.</b> The figures that drove the choice are optimistic for the chosen one; only the final test is independent."
+            }
+          ],
+          "keep_none": {
+            "en": "Nothing is chosen yet."
+          },
+          "done": {
+            "en": "we know what is chosen and on which paired evidence."
+          },
+          "next": {
+            "en": "the final test, opened once for the chosen configuration."
+          },
+          "question": {
+            "en": "Why compare models with a paired difference rather than two separate intervals?"
+          },
+          "plus": {},
+          "here": {
+            "one_se": {
+              "en": "Here the rule keeps {pick}; the best mean is {best}."
+            }
+          },
+          "keep": {
+            "en": "{chosen} is chosen; against the reference its paired difference is {delta} [{low}, {high}]."
+          }
+        },
+        "ch8": {
+          "intro": {
+            "en": "The final test is the set of rows sealed at creation. It is opened once, after the choice and with your answer in the chat, to measure the chosen configuration on rows nothing has seen. It is the only independent evidence of the study."
+          },
+          "terms": [
+            "final_test"
+          ],
+          "here": {
+            "final_test": {
+              "en": "{sealed} rows, {state}."
+            }
+          },
+          "state": {
+            "sealed": {
+              "en": "still sealed and never read"
+            },
+            "opened": {
+              "en": "opened once for the chosen configuration"
+            }
+          },
+          "example": [
+            {
+              "en": "<b>Why only once.</b> Opening the final test twice, and changing the model in between, would turn it into one more development set: its figure would be flattered by the second choice."
+            }
+          ],
+          "why": [
+            {
+              "en": "Rows that played no part in any choice measure the choice without flattering it. Everything changed after the opening is reported as changed after the final test."
+            }
+          ],
+          "breaks": [
+            {
+              "en": "<b>A small final test</b> gives a wide interval: one figure, honest but imprecise."
+            }
+          ],
+          "keep_sealed": {
+            "en": "{sealed} rows stay sealed; the verdict will be read on them, once."
+          },
+          "keep_opened": {
+            "en": "The final test was opened once, on {n} rows nothing had seen."
+          },
+          "keep_absent": {
+            "en": "This study has no final test."
+          },
+          "done": {
+            "en": "we know the state of the only independent evidence."
+          },
+          "next": {
+            "en": "the conclusion and its limits."
+          },
+          "question": {
+            "en": "Why is the final test opened only once, and only after the choice?"
+          },
+          "drift_regression": {
+            "en": "The final test was drawn by bins of the target across the whole file, without a declared order: it cannot show a drift of the error towards recent rows. The development residuals by period are the only view of such a drift."
+          },
+          "plus": {}
+        },
+        "ch9": {
+          "intro": {
+            "en": "The conclusion says what can be claimed, for which use, and with which limits. It is written in your words; keeping the reference or calling the study inconclusive are valid results. You see the conclusion when it exists, and every limit the study records."
+          },
+          "terms": [
+            "confirmed_decision"
+          ],
+          "example": [
+            {
+              "en": "<b>A measured conclusion</b> names the evidence (development or final), the criterion and its status, and at least one limit."
+            }
+          ],
+          "why": [
+            {
+              "en": "The study ranks or estimates; it does not show what acting would change. A conclusion that stays within that frame can be defended."
+            }
+          ],
+          "breaks": [
+            {
+              "en": "<b>A sentence about acting</b> (\"this variable lowers the target\") says more than the study shows."
+            }
+          ],
+          "keep_open": {
+            "en": "The conclusion is not written yet; {n} limits are recorded."
+          },
+          "keep_done": {
+            "en": "The conclusion is written; {n} limits stay attached to it."
+          },
+          "done": {
+            "en": "we know what the study can and cannot say."
+          },
+          "question": {
+            "en": "What can the study claim, for which use, and what can it not say?"
+          },
+          "plus": {}
+        }
+      },
+      "summary": {
+        "intro": {
+          "en": "Each line is what one chapter keeps."
+        },
+        "phrase_label": {
+          "en": "In one sentence"
+        },
+        "phrase_open": {
+          "en": "\"The study estimates {target}. On the development rows, {best}. These figures were used to choose; the verdict will come from the final test, and the conclusion is still to be written in my words.\""
+        },
+        "phrase_closed": {
+          "en": "\"The study estimates {target}. On the development rows, {best}. The final test, opened once, is the independent evidence; the conclusion lists its limits.\""
+        },
+        "best_regression": {
+          "en": "{model} errs by {mae_model} on average, against {mae_base} for the reference (predict the mean)"
+        },
+        "phrase_none": {
+          "en": "\"The study estimates {target}. No model figure is recorded yet.\""
+        }
+      },
+      "voice": {
+        "intro": {
+          "en": "Answer each question out loud before you reveal the answer; the answer is the chapter's \"What we keep\"."
+        }
+      },
+      "decisions": {
+        "intro": {
+          "en": "Each decision below carries the engine's value, recorded by the automatic mode chosen at launch. It stays in the review queue, and the study stays not defensible, until you adopt it or change it in the chat. This page holds no decision control."
+        },
+        "cols": {
+          "decision": {
+            "en": "Decision"
+          },
+          "value": {
+            "en": "Value recorded"
+          },
+          "basis": {
+            "en": "Basis"
+          },
+          "chapter": {
+            "en": "Chapter"
+          }
+        },
+        "next": {
+          "en": "Next action:"
+        }
+      },
+      "annex": {
+        "intro": {
+          "en": "For checking a number; reading the reasoning does not need it. Every result the report cites, with its identity; hypotrail evidence with --result and the result's identifier shows every value recorded for it."
+        }
+      },
+      "models": {
+        "tuned": {
+          "en": "Ridge variant (penalty chosen by nested cross-validation)"
+        },
+        "tuned_binary": {
+          "en": "Penalised variant (penalty chosen by nested cross-validation)"
+        },
+        "ebm": {
+          "en": "EBM variant (readable non-linear model)"
+        },
+        "hgb": {
+          "en": "Gradient boosting variant"
+        },
+        "other": {
+          "en": "Variant: {words}"
+        },
+        "baseline_regression": {
+          "en": "Reference (predict the mean)"
+        },
+        "baseline_regression_phrase": {
+          "en": "the reference (predict the mean)"
+        }
+      },
+      "models_short": {
+        "linear": {
+          "en": "linear"
+        },
+        "logistic": {
+          "en": "logistic"
+        },
+        "baseline": {
+          "en": "baseline"
+        },
+        "tuned": {
+          "en": "ridge"
+        },
+        "tuned_binary": {
+          "en": "penalised"
+        },
+        "ebm": {
+          "en": "EBM"
+        },
+        "hgb": {
+          "en": "boosting"
+        },
+        "other": {
+          "en": "variant"
+        }
+      },
+      "evidence": {
+        "interval": {
+          "en": " [{low}, {high}]"
+        },
+        "chosen": {
+          "en": "chosen"
+        },
+        "col_config": {
+          "en": "Configuration"
+        },
+        "col_dev": {
+          "en": "Development (out of fold, used to choose)"
+        },
+        "col_final": {
+          "en": "Final test (read once)"
+        },
+        "unmeasured": {
+          "en": "not measured: the final test measures only the chosen model"
+        },
+        "sealed_cell": {
+          "en": "sealed: not read yet"
+        },
+        "absent_cell": {
+          "en": "no final test in this study"
+        },
+        "paired": {
+          "en": "Paired difference with the reference ({model} − {reference})"
+        },
+        "criterion": {
+          "en": "Success criterion: an error at least {share} below the reference's"
+        },
+        "criterion_dev": {
+          "en": "{status}, context only"
+        },
+        "criterion_final": {
+          "en": "error on the final test reduced by {gain}{interval}"
+        },
+        "status": {
+          "met": {
+            "en": "met in development"
+          },
+          "not_met": {
+            "en": "not met in development"
+          },
+          "uncertain": {
+            "en": "uncertain in development"
+          },
+          "not_assessed": {
+            "en": "not assessed in development"
+          }
+        },
+        "status_final": {
+          "met": {
+            "en": "met on the final test"
+          },
+          "not_met": {
+            "en": "not met on the final test"
+          },
+          "uncertain": {
+            "en": "uncertain on the final test"
+          },
+          "not_assessed": {
+            "en": "not assessed"
+          }
+        },
+        "table_note": {
+          "en": "Mean absolute error, in {unit}; in brackets, the bootstrap interval of each value. The highlighted row is the configuration carried to the final test; the reference predicts the mean of the rows it is fitted on."
+        },
+        "dots_question": {
+          "en": "Where does each configuration land, in development and on the final test?"
+        },
+        "dots_label": {
+          "en": "Development and final errors with their intervals"
+        },
+        "dots_note": {
+          "en": "Open dot: out-of-fold error on the development rows; filled dot: error on the final test; line: bootstrap interval. The dashed line is the criterion's bound on the final test (the reference's final error reduced by the criterion's share), drawn only."
+        },
+        "dot_dev": {
+          "en": "development"
+        },
+        "dot_final": {
+          "en": "final test"
+        },
+        "key_dev": {
+          "en": "development (out of fold)"
+        },
+        "key_final": {
+          "en": "final test"
+        },
+        "key_ci": {
+          "en": "bootstrap interval"
+        },
+        "bound": {
+          "en": "criterion's bound, final test"
+        },
+        "minimum": {
+          "en": "minimum"
+        },
+        "criterion_question": {
+          "en": "By how much does the chosen model reduce the reference's error on the final test?"
+        },
+        "criterion_label": {
+          "en": "The criterion judged on the final test"
+        },
+        "criterion_note": {
+          "en": "The dot is the reduction of the error on the final test, the line its bootstrap interval; the dashed line is the minimum fixed before any model, the shaded zone what meets it."
+        },
+        "cv_row": {
+          "en": "fold"
+        },
+        "cv-val": {
+          "en": "predicted out of fold"
+        },
+        "cv-fit": {
+          "en": "rows the model is fitted on"
+        },
+        "cv_older": {
+          "en": "← earlier"
+        },
+        "cv_newer": {
+          "en": "later →"
+        },
+        "cv_label": {
+          "en": "Each fold predicted by a model fitted on the others"
+        },
+        "cv_question": {
+          "en": "Which rows fit the model that predicts each fold?"
+        },
+        "cv_note": {
+          "en": "One line per fold: the green block is predicted by a model fitted on the blue blocks; the number is its rows. Every development row is predicted once."
+        },
+        "cv_note_temporal": {
+          "en": "One line per fold, in time order: the green block is predicted by a model fitted on the blue blocks, later years included; the number is its rows. Every development row is predicted once."
+        },
+        "cv_col": {
+          "en": "column"
+        },
+        "cv_missing": {
+          "en": "missing"
+        },
+        "cv_range": {
+          "en": "range, minimum to maximum"
+        },
+        "cv_skew": {
+          "en": "skewness"
+        },
+        "distinct": {
+          "en": "distinct values"
+        },
+        "cv_view_label": {
+          "en": "The quality check, column by column"
+        },
+        "column_question": {
+          "en": "What does each column look like before any preparation?"
+        },
+        "column_note": {
+          "en": "One line per column: the missing cells (bar and count), the range from minimum to maximum with the band from the first to the ninety-ninth percentile and the median, and the skewness (zero: symmetric; positive: a long tail of large values). Highlighted first: the columns the preparation transformed."
+        },
+        "key_band": {
+          "en": "first to ninety-ninth percentile"
+        },
+        "key_median": {
+          "en": "median"
+        },
+        "key_transformed": {
+          "en": "transformed by the preparation"
+        },
+        "pipe_columns": {
+          "en": "Columns"
+        },
+        "pipe_indicators": {
+          "en": "Missing-value indicators"
+        },
+        "pipe_rare": {
+          "en": "Rare categories grouped"
+        },
+        "pipe_caps": {
+          "en": "Caps"
+        },
+        "pipe_log": {
+          "en": "Signed log"
+        },
+        "pipe_scale": {
+          "en": "Imputation and scaling"
+        },
+        "pipe_scale_detail": {
+          "en": "numbers: training median, then standardised; categories: most frequent value, then one column per category"
+        },
+        "pipe_model": {
+          "en": "Model"
+        },
+        "pipe_none": {
+          "en": "none"
+        },
+        "pipe_note": {
+          "en": "Every step is learnt on the fitting rows of each fold only and applied unchanged to the fold it predicts, so no predicted row informs its own preparation."
+        },
+        "verdicts": {
+          "en": "Each numeric column's verdict"
+        },
+        "verdict_log": {
+          "en": "signed log"
+        },
+        "verdict_cap": {
+          "en": "capped"
+        },
+        "verdict_none": {
+          "en": "unchanged"
+        },
+        "check_skew": {
+          "en": "skewness {value} {op} {threshold}"
+        },
+        "check_tail": {
+          "en": "maximum {value} {op} {ratio} × ninety-ninth percentile ({q99})"
+        },
+        "check_missing": {
+          "en": "missing {value} {op} {threshold}"
+        },
+        "thresholds_note": {
+          "en": "Each measure comes from the quality check; each limit is the engine's preparation rule (a log at a skewness of one or more, a cap when the maximum exceeds three times the ninety-ninth percentile, a missing-value indicator from a share of five percent)."
+        },
+        "se_question": {
+          "en": "Which configurations are within one standard error of the best, and which is the simplest of them?"
+        },
+        "se_label": {
+          "en": "The one-standard-error rule"
+        },
+        "se_mean": {
+          "en": "mean error over the folds"
+        },
+        "se_ci": {
+          "en": "± one standard error"
+        },
+        "se_band": {
+          "en": "best mean to best plus one standard error"
+        },
+        "se_bound": {
+          "en": "best + one SE"
+        },
+        "se_pick": {
+          "en": "picked by the rule"
+        },
+        "se_note": {
+          "en": "Each configuration's mean out-of-fold error over the folds, with one standard error each side. Every configuration whose mean falls in the green band is not told apart from the best; the rule keeps the simplest of them (ringed)."
+        },
+        "lane_structural": {
+          "en": "structure only"
+        },
+        "lane_look": {
+          "en": "looks at the target"
+        },
+        "lane_model": {
+          "en": "fits and comparisons"
+        },
+        "lane_final": {
+          "en": "final test"
+        },
+        "opened_at": {
+          "en": "final test opened"
+        },
+        "revisions": {
+          "en": "study revision →"
+        },
+        "exposure_label": {
+          "en": "The exposure ledger as a timeline"
+        },
+        "exposure_question": {
+          "en": "When was the target read, and when was the final test opened?"
+        },
+        "exposure_note": {
+          "en": "One dot per recorded result, at the revision it started, on the lane of what it read. Everything left of the dashed line was decided without the final test."
+        },
+        "partition_how": {
+          "en": "How the sealed rows were drawn: {method}, a share of {fraction} of the file, at the study's creation, before any look."
+        },
+        "methods": {
+          "quantile_stratified": {
+            "en": "stratified by quantiles of the target"
+          },
+          "temporal": {
+            "en": "the latest rows in time order"
+          },
+          "random": {
+            "en": "at random"
+          },
+          "stratified": {
+            "en": "stratified by the target"
+          }
+        },
+        "see_table": {
+          "en": "Development and final evidence, configuration by configuration, are one table at the top of the report:"
+        },
+        "see_dots": {
+          "en": "The development and final errors of every configuration, on one scale, with the criterion's bound:"
+        },
+        "table_v": {
+          "en": "table V"
+        },
+        "figure_v": {
+          "en": "figure V"
+        },
+        "established": {
+          "en": "What the study establishes"
+        },
+        "not_established": {
+          "en": "What it does not establish"
+        },
+        "next": {
+          "en": "And then"
+        },
+        "established_regression": {
+          "en": "On the {n} final-test rows, read once, {model} errs by {mae} on average against {base} for the reference (predict the mean): the error on the final test is reduced by {gain}{interval}, against a minimum of {minimum} fixed before any model."
+        },
+        "established_none": {
+          "en": "The final test is not opened: the study establishes no independent figure yet. The development figures are in the verdict and in chapter seven."
+        },
+        "no_chart": {
+          "en": "No chart for these points: the engine does not record the values they need."
+        },
+        "no_chart_observed": {
+          "en": "Observed against predicted on the final rows: the final evaluation records summaries (errors, residual quantiles), not the predictions row by row."
+        },
+        "no_chart_by_year": {
+          "en": "Error by period on the final rows: the final evaluation records no error by period, and its rows were drawn without time order."
+        }
+      },
+      "figures": {
+        "parts": {
+          "title": {
+            "en": "The rows of the file, in parts"
+          },
+          "why": {
+            "en": "It answers \"which rows does the study work on, and which are off limits?\". Every figure in this report concerns one of the parts: they must be seen before reading any result."
+          },
+          "read": [
+            {
+              "en": "Read the length of each part: development rows on the left, the sealed final test on the right."
+            },
+            {
+              "en": "Compare the counts written at the end of each part."
+            }
+          ],
+          "conclude": {
+            "en": "{sealed} of the {total} rows are sealed; every analysis of the exploration and model chapters concerns the other {dev}."
+          },
+          "conclude_absent": {
+            "en": "All {total} rows are development rows: nothing is kept apart."
+          },
+          "conclude_opened": {
+            "en": "{sealed} of the {total} rows were set aside as the final test and opened once; every analysis of the exploration and model chapters concerns the other {dev}."
+          },
+          "attention": {
+            "en": "The bar does not show which rows are sealed: the draw is recorded by the engine, not drawn here."
+          },
+          "attention_opened": {
+            "en": "The bar does not show which rows were set aside: the draw is recorded by the engine, not drawn here."
+          }
+        },
+        "columns": {
+          "title": {
+            "en": "The columns, with their meaning and status"
+          },
+          "why": {
+            "en": "Before predicting, we need to know what each column says, in which unit, how many cells are missing, and what the study may do with it. The second table makes these columns concrete on a few rows."
+          },
+          "read": [
+            {
+              "en": "Read the last column of the first table: it says what the study does with each column."
+            },
+            {
+              "en": "Spot the missing counts: they are counted on the development rows only."
+            },
+            {
+              "en": "In the second table, read one row from left to right: it is one observation."
+            }
+          ],
+          "conclude": {
+            "en": "{n_columns} columns in all: the target, the candidate variables with their status, and the columns that order or group the rows."
+          },
+          "conclude_generic": {
+            "en": "The card says what one row describes, how many development rows the study reads, and what stays sealed."
+          },
+          "attention": {
+            "en": "A few first rows are not representative: they show the columns, not the data."
+          }
+        },
+        "availability": {
+          "title": {
+            "en": "Each variable and its status at the moment of prediction"
+          },
+          "why": {
+            "en": "It answers \"which variables may the model see, and who decided it?\", one line per variable, with what the case states."
+          },
+          "read": [
+            {
+              "en": "Read the status used: only the variables available at prediction time enter a model."
+            },
+            {
+              "en": "Read who decided: your words, the case, or the automatic mode."
+            }
+          ],
+          "conclude": {
+            "en": "{n_available} variables enter the model; {n_excluded} are excluded."
+          },
+          "attention": {
+            "en": "What the case states is not proof: a variable the case calls available may still be known too late in practice."
+          }
+        },
+        "signal": {
+          "title": {
+            "en": "The signal of each variable alone"
+          },
+          "why": {
+            "en": "A variable that predicts the outcome almost alone is the classic trace of a column known too late. The chart asks the question for each variable; it never selects variables."
+          },
+          "read": [
+            {
+              "en": "Find the dashed line: chance. A bar starts there."
+            },
+            {
+              "en": "Look for a flagged bar: strong enough to question."
+            }
+          ],
+          "conclude_flagged": {
+            "en": "A signal strong enough to question the availability: {flagged}."
+          },
+          "conclude": {
+            "en": "No variable alone is strong enough to question its availability."
+          },
+          "attention": {
+            "en": "A weak signal alone does not make a variable useless: it may matter together with others."
+          }
+        },
+        "folds": {
+          "title": {
+            "en": "Fold by fold"
+          },
+          "why": {
+            "en": "It answers \"how are the development rows divided, and which rows does each model predict?\". Every out-of-fold figure of the model chapters comes from these blocks."
+          },
+          "read": [
+            {
+              "en": "Each block is one fold, with its rows; under a time order, its range of the time column."
+            },
+            {
+              "en": "The rows of one block are predicted by a model fitted on all the other blocks."
+            }
+          ],
+          "conclude": {
+            "en": "{folds} folds cover the {dev} development rows; each row gets exactly one out-of-fold prediction."
+          },
+          "conclude_holdout": {
+            "en": "{train} rows fit the models and {validation} rows judge them; the two sets never mix."
+          },
+          "conclude_generic": {
+            "en": "The split is recorded; every model of the next chapters is judged on the rows it assigns."
+          },
+          "attention": {
+            "en": "{shared} groups appear in several folds ({shared_rows} rows): a model may recognise a group it has seen, so the error on a new group may be larger."
+          },
+          "attention_temporal": {
+            "en": "Blocks in time order are fitted on later rows too: a fold is predicted with knowledge of the future of the file, unlike in use."
+          }
+        },
+        "quality": {
+          "title": {
+            "en": "The quality of the development rows"
+          },
+          "why": {
+            "en": "Missing cells, repeated rows and out-of-range values decide how the variables must be prepared; they are read without the target."
+          },
+          "read": [
+            {
+              "en": "Read the missing cells by column."
+            },
+            {
+              "en": "Then the duplicated rows and the ranges against what the case declares."
+            }
+          ],
+          "conclude": {
+            "en": "{rows_missing} development rows hold at least one missing cell, out of {rows}."
+          },
+          "attention": {
+            "en": "A value coded as a marker (a question mark, a sentinel) is missing even when the cell is not empty."
+          }
+        },
+        "target_summary": {
+          "title": {
+            "en": "The target on the development rows"
+          },
+          "why": {
+            "en": "The mean of the target is the reference's prediction: every model is judged against it. The box shows how spread the target is."
+          },
+          "read": [
+            {
+              "en": "The box holds the middle half of the rows; the thick line is the median."
+            },
+            {
+              "en": "The circle is the mean, with its interval."
+            }
+          ],
+          "conclude": {
+            "en": "The target has a mean of {mean} and a standard deviation of {sd}: a model must err less than the reference (predict the mean) to be useful."
+          },
+          "attention": {
+            "en": "This is a look at the target: it is counted."
+          }
+        },
+        "target_balance": {
+          "title": {
+            "en": "The outcome on the development rows"
+          },
+          "why": {
+            "en": "The share of positive rows is what a model that does not rank would find: every rule is compared with it."
+          },
+          "read": [
+            {
+              "en": "Compare the two bars: positive and other outcome."
+            }
+          ],
+          "conclude": {
+            "en": "The positive outcome occurs in {rate} of the rows."
+          },
+          "attention": {
+            "en": "This is a look at the target: it is counted."
+          }
+        },
+        "special_values": {
+          "title": {
+            "en": "The special values"
+          },
+          "why": {
+            "en": "A special value (a code that means \"unknown\" or \"never\") is not an ordinary number: the table says how often each occurs and what the target looks like there."
+          },
+          "read": [
+            {
+              "en": "Read each special value and its count of rows."
+            }
+          ],
+          "conclude": {
+            "en": "The special values become indicator columns in the model, never ordinary numbers."
+          },
+          "attention": {
+            "en": "A small count is noisy: do not read its target alone."
+          }
+        },
+        "by_group": {
+          "title": {
+            "en": "The target by group"
+          },
+          "why": {
+            "en": "It answers \"does the target differ across the groups of one column, more than chance alone would draw?\"."
+          },
+          "read": [
+            {
+              "en": "Each dot is a group, with its interval; the shaded band is what shuffling the target draws."
+            },
+            {
+              "en": "A dot outside its band is unlikely to be chance alone."
+            }
+          ],
+          "conclude": {
+            "en": "The groups are read against the overall value, the dashed line."
+          },
+          "attention": {
+            "en": "An association between groups, not an effect of the variable; and each such chart is one more look."
+          }
+        },
+        "distribution": {
+          "title": {
+            "en": "The distribution of one column"
+          },
+          "why": {
+            "en": "The shape of a column decides its preparation: a skewed column may need a logarithm, a special value its own indicator."
+          },
+          "read": [
+            {
+              "en": "Each bar is a bin or a group; its length is the share of the rows."
+            }
+          ],
+          "conclude": {
+            "en": "The column is read on {rows} development rows, without the target."
+          },
+          "attention": {
+            "en": "Logarithmic bins are not of equal width: compare counts, not widths."
+          }
+        },
+        "correlation": {
+          "title": {
+            "en": "The associations between the predictors"
+          },
+          "why": {
+            "en": "Two predictors that carry nearly the same information make the coefficients unstable; the matrix finds them without reading the target."
+          },
+          "read": [
+            {
+              "en": "A darker cell is a stronger association; an outlined cell reaches the collinearity level."
+            }
+          ],
+          "conclude": {
+            "en": "The flagged pairs are listed under the matrix with their value."
+          },
+          "attention": {
+            "en": "A strong association between predictors says nothing about the target."
+          }
+        },
+        "looks": {
+          "title": {
+            "en": "The look counter"
+          },
+          "why": {
+            "en": "Each reading of the target is a chance to fit these rows only. The counter makes the number of looks visible, activity by activity."
+          },
+          "read": [
+            {
+              "en": "Each bar is one activity that read the target; its length is its number of looks."
+            }
+          ],
+          "conclude": {
+            "en": "{looks} looks at the target in all."
+          },
+          "attention": {
+            "en": "The diagnostics of the models count as looks too: they read the target of the development rows."
+          }
+        },
+        "models_table": {
+          "title": {
+            "en": "The models side by side"
+          },
+          "why": {
+            "en": "It puts the configurations on the same measures, to answer \"by how much does each one do better than the reference, and does it err in one direction rather than the other?\"."
+          },
+          "read": [
+            {
+              "en": "Read the first error column: the smaller, the better."
+            },
+            {
+              "en": "Read the mean residual: near zero, the model is not biased overall."
+            }
+          ],
+          "conclude": {
+            "en": "The candidate errs by {mae_model} on average, against {mae_base} for the reference."
+          },
+          "conclude_diag": {
+            "en": "{model}, shown in detail below, errs by {mae_model} on average; the other rows compare the variants on the same predictions."
+          },
+          "conclude_binary": {
+            "en": "{model}, shown in detail below, ranks the rows with an AUC of {auc}; the other rows compare the variants on the same predictions."
+          },
+          "attention": {
+            "en": "These figures were used to choose: they are optimistic."
+          }
+        },
+        "fits": {
+          "title": {
+            "en": "The fitted models"
+          },
+          "why": {
+            "en": "It lists each fitted configuration with its recorded figures, so the diagnostics and the choice can be followed back to them."
+          },
+          "read": [
+            {
+              "en": "One block per model: what it read, then its figures."
+            }
+          ],
+          "conclude": {
+            "en": "The candidate errs by {mae_model} on average, against {mae_base} for the reference."
+          },
+          "conclude_binary": {
+            "en": "The candidate ranks the rows with an AUC of {auc}; the reference does not rank."
+          },
+          "conclude_generic": {
+            "en": "Each model is recorded with the rows it read and its figures; the comparison comes in the next chapter."
+          },
+          "attention": {
+            "en": "These figures were used to choose: they are optimistic."
+          }
+        },
+        "residuals_scatter": {
+          "title": {
+            "en": "Residuals against the prediction"
+          },
+          "why": {
+            "en": "An error that grows or shifts with the prediction says where the model is weak; the mean error alone hides it."
+          },
+          "read": [
+            {
+              "en": "Each point is a row: above the zero line, the model predicted too low; below, too high."
+            },
+            {
+              "en": "The line is the mean residual of each bin of predictions."
+            }
+          ],
+          "conclude_flagged": {
+            "en": "The size of the error grows with the prediction (rank correlation {corr}): one width of interval would be wrong for every row."
+          },
+          "conclude": {
+            "en": "The size of the error does not clearly change with the prediction (rank correlation {corr})."
+          },
+          "attention": {
+            "en": "Only a sample of the rows is drawn; the line and the correlation use them all."
+          }
+        },
+        "observed": {
+          "title": {
+            "en": "Predicted against observed values"
+          },
+          "why": {
+            "en": "The mean absolute error is the mean distance of these points to the diagonal: this chart makes the figure visible."
+          },
+          "read": [
+            {
+              "en": "On the diagonal, a perfect prediction."
+            },
+            {
+              "en": "A cloud that bends away from the diagonal shows a shape the model does not follow."
+            }
+          ],
+          "conclude": {
+            "en": "On average the points are {mae} away from the diagonal: the mean absolute error."
+          },
+          "attention": {
+            "en": "A point far from the diagonal is one row: the table of the largest errors names them."
+          }
+        },
+        "qq": {
+          "title": {
+            "en": "Are the residuals normal?"
+          },
+          "why": {
+            "en": "Prediction intervals would assume normal residuals; the mean error and the coefficients do not need it with this many rows."
+          },
+          "read": [
+            {
+              "en": "On the diagonal, residuals as a normal distribution would draw them."
+            },
+            {
+              "en": "Points that leave the diagonal at the ends show heavier tails."
+            }
+          ],
+          "conclude": {
+            "en": "Skewness {skew}, excess kurtosis {kurt}: both near zero for normal residuals."
+          },
+          "attention": {
+            "en": "This study gives no prediction interval: the chart is a check, not a requirement."
+          }
+        },
+        "residual_summary": {
+          "title": {
+            "en": "The distribution of the residuals"
+          },
+          "why": {
+            "en": "The mean residual is the bias; the spread says how far a typical error goes."
+          },
+          "read": [
+            {
+              "en": "Read the mean (bias), then the percentiles from left to right."
+            }
+          ],
+          "conclude": {
+            "en": "Bias {mean}, standard deviation {sd}."
+          },
+          "attention": {
+            "en": "A bias near zero overall can hide opposite biases in two groups: read the residuals by variable."
+          }
+        },
+        "hetero": {
+          "title": {
+            "en": "Does the error grow with the prediction?"
+          },
+          "why": {
+            "en": "An error that grows with the prediction makes one interval width wrong for every row; the flag summarises the residual chart."
+          },
+          "read": [
+            {
+              "en": "Read the flag, then its two figures: the rank correlation and the ratio of spreads."
+            }
+          ],
+          "conclude_flagged": {
+            "en": "Flagged: the spread of the top third of the predictions is {ratio} times that of the bottom third."
+          },
+          "conclude": {
+            "en": "Not flagged: the spread ratio is {ratio}."
+          },
+          "attention": {
+            "en": "The mean error stays a fair summary even when the flag is raised."
+          }
+        },
+        "nonlinearity": {
+          "title": {
+            "en": "Does the model follow the shape of {feature}?"
+          },
+          "why": {
+            "en": "A linear model draws a straight line in each variable; when the true shape bends, the error is systematic from one range to the next."
+          },
+          "read": [
+            {
+              "en": "Each bar is one range of the variable; its length is the observed value minus the mean prediction there, in the unit of the target."
+            },
+            {
+              "en": "To the right, the model predicts too low in that range; to the left, too high. The line spans plus or minus two standard errors."
+            }
+          ],
+          "conclude": {
+            "en": "The shape of {feature} is flagged: the linear model does not follow it, which motivates a variant of another family."
+          },
+          "attention": {
+            "en": "A gap by range is an association given the model, not the effect of changing the variable."
+          }
+        },
+        "by_feature": {
+          "title": {
+            "en": "Residuals by variable"
+          },
+          "why": {
+            "en": "It answers \"is the error larger, or biased, in one group of a variable?\"."
+          },
+          "read": [
+            {
+              "en": "For each variable, read the mean residual of each group: far from zero is a bias in that group."
+            },
+            {
+              "en": "Skip the groups flagged as too small."
+            }
+          ],
+          "conclude": {
+            "en": "The largest bias in a group large enough to read is {bias} ({column} = {group})."
+          },
+          "attention": {
+            "en": "Many groups, many chances: one extreme group among many can be chance."
+          }
+        },
+        "coefficients": {
+          "title": {
+            "en": "The model's weights, with their interval"
+          },
+          "why": {
+            "en": "It answers \"which variables weigh most in the prediction, and is the sign of each weight certain?\"."
+          },
+          "read": [
+            {
+              "en": "Each dot is a coefficient, its line the interval; the vertical line is zero."
+            },
+            {
+              "en": "A line that does not cross zero gives a certain sign."
+            }
+          ],
+          "conclude_excludes": {
+            "en": "The largest weight in size is {term}, {value} [{low}, {high}]: its interval excludes zero, so its sign is certain on these rows."
+          },
+          "conclude_includes": {
+            "en": "The largest weight in size is {term}, {value} [{low}, {high}]: its interval includes zero, so even its sign is uncertain."
+          },
+          "attention": {
+            "en": "Associations given the other variables, never effects of changing a variable; correlated predictors share their weight."
+          }
+        },
+        "largest": {
+          "title": {
+            "en": "The largest errors"
+          },
+          "why": {
+            "en": "The mean figures say how much the model errs; the largest errors say on which rows. The table answers \"who are the rows the model misses most, and do they have something in common?\"."
+          },
+          "read": [
+            {
+              "en": "Read observed, predicted and the residual of each row; then its values."
+            }
+          ],
+          "conclude": {
+            "en": "The largest error is {residual}, on row {row}."
+          },
+          "attention": {
+            "en": "A few large errors weigh more in the RMSE than in the MAE."
+          }
+        },
+        "confusion": {
+          "title": {
+            "en": "The confusion matrix at the rule"
+          },
+          "why": {
+            "en": "It counts, at the rule, the positive rows found, the positive rows missed, and the selected rows that were not positive."
+          },
+          "read": [
+            {
+              "en": "Read the selected column: positive rows found, then negative rows selected."
+            }
+          ],
+          "conclude": {
+            "en": "Precision {precision}, recall {recall} at the rule."
+          },
+          "attention": {
+            "en": "A tie at the cut is counted pro rata: some counts are expected counts."
+          }
+        },
+        "gain": {
+          "title": {
+            "en": "The gain curve"
+          },
+          "why": {
+            "en": "If the team acts on the best-scored rows first, what share of all positive rows does it find? The curve answers for every share acted on."
+          },
+          "read": [
+            {
+              "en": "The diagonal is acting at random; the higher the curve, the better the ranking."
+            }
+          ],
+          "conclude": {
+            "en": "AUC {auc}: the chance that a positive row is scored above a negative one."
+          },
+          "attention": {
+            "en": "A good ranking overall does not say the rule is well placed."
+          }
+        },
+        "calibration": {
+          "title": {
+            "en": "Calibration"
+          },
+          "why": {
+            "en": "When the model gives rows a score, do about that share of them turn out positive?"
+          },
+          "read": [
+            {
+              "en": "On the diagonal, a score that reads as a probability."
+            }
+          ],
+          "conclude": {
+            "en": "Brier score {brier}, against {brier_base} for the constant base rate (lower is better)."
+          },
+          "attention": {
+            "en": "A ranking can be good with scores that are not probabilities."
+          }
+        },
+        "segments": {
+          "title": {
+            "en": "Precision and recall by segment"
+          },
+          "why": {
+            "en": "It answers \"does the rule work as well in every segment?\"."
+          },
+          "read": [
+            {
+              "en": "Read each segment's precision and recall with its interval; skip the small cells."
+            }
+          ],
+          "conclude": {
+            "en": "The segments are chosen by the engine; their intervals say how far each figure can move."
+          },
+          "attention": {
+            "en": "Many segments, many chances: an extreme one among many can be chance."
+          }
+        },
+        "examples": {
+          "title": {
+            "en": "Examples of errors"
+          },
+          "why": {
+            "en": "Average figures hide the rows; the examples show the rows the rule got wrong."
+          },
+          "read": [
+            {
+              "en": "Read the score and the values of each row."
+            }
+          ],
+          "conclude": {
+            "en": "The examples are listed in score order."
+          },
+          "attention": {
+            "en": "A few examples are not a pattern."
+          }
+        },
+        "fold_lines": {
+          "title": {
+            "en": "The configurations, fold by fold"
+          },
+          "why": {
+            "en": "A mean over folds hides how each configuration does fold by fold; comparing the lines on the same folds shows whether a gap is steady or the work of one fold."
+          },
+          "read": [
+            {
+              "en": "Each line is one configuration; each point its mean absolute error on one fold. Lower is better."
+            },
+            {
+              "en": "Lines that keep their order on every fold show a steady gap."
+            }
+          ],
+          "conclude": {
+            "en": "The best mean is {best} ({best_mean}); the candidate's is {candidate_mean}."
+          },
+          "attention": {
+            "en": "A gap in the mean can be the work of one fold: the noise between folds is the scale to judge it, and the paired differences of the choice chapter are sharper."
+          },
+          "attention_noise": {
+            "en": "The gaps between the configurations stay within the noise between folds (the advice of the comparison): no configuration is told apart from the candidate on these folds."
+          }
+        },
+        "variants": {
+          "title": {
+            "en": "The configurations compared"
+          },
+          "why": {
+            "en": "It answers \"which configuration has the best mean, and is the gap larger than the noise between folds?\"."
+          },
+          "read": [
+            {
+              "en": "Read the mean and its standard error, then the difference with the candidate and its interval."
+            },
+            {
+              "en": "The last column says whether each configuration is within one standard error of the best."
+            }
+          ],
+          "conclude": {
+            "en": "The one-standard-error rule keeps {pick}; the best mean is {best}."
+          },
+          "conclude_generic": {
+            "en": "Each configuration is listed with what it asks; the comparison fold by fold appears once the variants are evaluated."
+          },
+          "attention": {
+            "en": "Each variant is one more trial on the same rows: the best one owes a little to chance (the approximate optimism)."
+          }
+        },
+        "errors_bar": {
+          "title": {
+            "en": "The errors, and the criterion's bar"
+          },
+          "why": {
+            "en": "The verdict comes down to one question: do the models get under the bar fixed before seeing them? This figure puts the mean errors on one ruler, with the bar, so the answer can be read at a glance."
+          },
+          "read": [
+            {
+              "en": "Find the dashed red line: the bar. To its left, in the green, a model meets the criterion."
+            },
+            {
+              "en": "Read each dot: the further left, the smaller the mean error."
+            },
+            {
+              "en": "Look at the lines: if they overlap, the models are not clearly told apart on this chart alone."
+            }
+          ],
+          "conclude": {
+            "en": "The candidate errs by {mae_model} against {mae_base} for the reference; the criterion ({criterion}) is {status}."
+          },
+          "attention": {
+            "en": "These figures were used to choose. Overlapping intervals do not prove two models are equal: the paired differences of the model choice chapter are sharper."
+          },
+          "bar_note": {
+            "en": "The bar is drawn at the reference's error reduced by the criterion's share; its position is computed for the drawing only."
+          }
+        },
+        "paired": {
+          "title": {
+            "en": "The paired differences"
+          },
+          "why": {
+            "en": "Two models are compared on the same rows: the difference of their errors, row by row, with a bootstrap interval, is the sharpest evidence of the choice."
+          },
+          "read": [
+            {
+              "en": "Left of zero, the first model errs less; right of zero, more."
+            },
+            {
+              "en": "An interval that does not cross zero is a gap the drawing of the rows does not explain."
+            }
+          ],
+          "conclude": {
+            "en": "Against the reference, the candidate's difference is {delta} [{low}, {high}]."
+          },
+          "attention": {
+            "en": "A gap can be real and small: compare it with the size of the error, not only with zero."
+          },
+          "tension": {
+            "en": "Tension: the one-standard-error rule keeps {pick} for its simplicity, while the paired difference shows {other} better by {gap} with an interval [{low}, {high}] that excludes zero. Both are true: the gap is real on these rows but smaller than the noise between folds. The choice is a trade-off to state in your words."
+          }
+        },
+        "residual_boxes": {
+          "title": {
+            "en": "The distribution of each model's residuals"
+          },
+          "why": {
+            "en": "Two models with close mean errors can err differently: the boxes show, model by model, how wide and how shifted the errors are."
+          },
+          "read": [
+            {
+              "en": "The box holds the middle half of the residuals, the thick line is the median, the whiskers go from the fifth to the ninety-fifth percentile."
+            },
+            {
+              "en": "A box away from the zero line is a biased model on these rows."
+            }
+          ],
+          "conclude": {
+            "en": "The candidate's middle half of the residuals spans {q25} to {q75}; the reference's spans {base_q25} to {base_q75}."
+          },
+          "attention": {
+            "en": "A narrower box does not mean a smaller mean error when the tails differ: read the boxes with the paired differences."
+          }
+        },
+        "residual_by_period": {
+          "title": {
+            "en": "Does the error drift with {column}?"
+          },
+          "why": {
+            "en": "A model fitted on all the periods can still err in one direction on the recent ones: the mean residual by period shows a drift."
+          },
+          "read": [
+            {
+              "en": "One row per period, one bar per model: to the right, the model predicted too low."
+            },
+            {
+              "en": "Bars that move steadily from one side to the other across periods show a drift."
+            }
+          ],
+          "conclude": {
+            "en": "The candidate's mean residual goes from {first} in the first period to {last} in the last."
+          },
+          "attention": {
+            "en": "A period with few rows is noisy; and a final test drawn without order cannot confirm a drift."
+          }
+        },
+        "comparison": {
+          "title": {
+            "en": "The comparison table"
+          },
+          "why": {
+            "en": "It gathers the recorded comparison: the errors with their intervals and the paired differences, every number cited."
+          },
+          "read": [
+            {
+              "en": "Read each model's error and interval, then the paired differences below."
+            }
+          ],
+          "conclude": {
+            "en": "The candidate's difference with the reference is {delta}."
+          },
+          "attention": {
+            "en": "Every figure here was used to choose."
+          }
+        },
+        "selection": {
+          "title": {
+            "en": "Positive rows found at each rule"
+          },
+          "why": {
+            "en": "Among the rows each rule selects, how many positive rows does the model find, compared with the baseline?"
+          },
+          "read": [
+            {
+              "en": "For each rule, compare the model's bar with the baseline's."
+            }
+          ],
+          "conclude": {
+            "en": "The gap between the bars is what ranking adds over acting at random."
+          },
+          "attention": {
+            "en": "The counts are optimistic: the rule was chosen on these rows."
+          }
+        },
+        "final_state": {
+          "title": {
+            "en": "What is sealed, and what the opening will fill"
+          },
+          "title_opened": {
+            "en": "The final test, opened once"
+          },
+          "why": {
+            "en": "It answers \"what does the study know about the final test right now?\"."
+          },
+          "read": [
+            {
+              "en": "Read the rows set aside, then the rows read so far."
+            }
+          ],
+          "read_opened": [
+            {
+              "en": "Read the rows set aside, then the one evaluation that read them."
+            }
+          ],
+          "conclude_sealed": {
+            "en": "{sealed} rows are sealed and none is read: no final figure exists yet."
+          },
+          "conclude_opened": {
+            "en": "The final test was opened once, on {n} rows."
+          },
+          "attention": {
+            "en": "The automatic mode never opens the final test, except in the demonstration mode, marked as such for good."
+          }
+        },
+        "versus": {
+          "title": {
+            "en": "Development evidence and final evidence, side by side"
+          },
+          "why": {
+            "en": "The development figures helped choose; the final figure did not. Side by side, they show how much the choice flattered itself."
+          },
+          "read": [
+            {
+              "en": "Compare each measure across the two columns."
+            }
+          ],
+          "conclude": {
+            "en": "The final column is the only independent evidence."
+          },
+          "attention": {
+            "en": "A final test of few rows has a wide interval: a gap between the columns can be chance."
+          }
+        },
+        "limits": {
+          "title": {
+            "en": "What is not yet defensible"
+          },
+          "why": {
+            "en": "Before concluding, we need to know what is missing. The list answers \"what prevents defending this study today, and what will remain a limit even after?\"."
+          },
+          "read": [
+            {
+              "en": "Read each item: some disappear with a decision in your words, others stay attached to the conclusion."
+            }
+          ],
+          "conclude": {
+            "en": "{n} limits are recorded."
+          },
+          "attention": {
+            "en": "An empty list would not make the study causal: it ranks or estimates, nothing more."
+          }
+        },
+        "evidence_table": {
+          "title": {
+            "en": "Development and final test, configuration by configuration"
+          },
+          "why": {
+            "en": "The development figures helped choose; the final figure did not. One table puts each configuration on the same line in both frames, so the gap between them reads at a glance."
+          },
+          "read": [
+            {
+              "en": "Find the highlighted row: the configuration carried to the final test."
+            },
+            {
+              "en": "Compare its two columns: development (used to choose, optimistic) and final test (read once)."
+            },
+            {
+              "en": "Read the last two rows: the paired difference with the reference, then the criterion judged on the final test."
+            }
+          ],
+          "conclude": {
+            "en": "On the final test, the chosen configuration errs by {final} against {base} for the reference; the criterion is {status}."
+          },
+          "conclude_sealed": {
+            "en": "The final test is still sealed: only the development column is filled, and it is not a final result."
+          },
+          "attention": {
+            "en": "The other configurations have no final figure on purpose: measuring them there would turn the final test into a second selection."
+          }
+        },
+        "evidence_dots": {
+          "title": {
+            "en": "Development and final errors on one scale"
+          },
+          "why": {
+            "en": "The table's values drawn: each configuration's error in development and, for the chosen one and the reference, on the final test, with the criterion's bound on the final test."
+          },
+          "read": [
+            {
+              "en": "Find the dashed line: left of it, an error meets the criterion on the final test."
+            },
+            {
+              "en": "For each configuration, compare the open dot (development) with the filled dot (final test)."
+            },
+            {
+              "en": "Look at the lines: overlapping intervals are not told apart on this chart alone."
+            }
+          ],
+          "conclude": {
+            "en": "The chosen configuration errs by {dev} in development and {final} on the final test, the reference by {base}."
+          },
+          "attention": {
+            "en": "A final test of few rows has a wide interval: a gap between development and final can be chance."
+          }
+        },
+        "criterion_final": {
+          "title": {
+            "en": "The criterion, judged on the final test"
+          },
+          "why": {
+            "en": "The conclusion rests on one question fixed before any model: does the chosen model reduce the reference's error on the final test by at least the minimum?"
+          },
+          "read": [
+            {
+              "en": "Find the dashed line: the minimum fixed before any model."
+            },
+            {
+              "en": "Read the dot and its line: the reduction on the final test and its interval."
+            }
+          ],
+          "conclude": {
+            "en": "The error on the final test is reduced by {gain} [{low}, {high}] against a minimum of {minimum}: the criterion is {status}."
+          },
+          "attention": {
+            "en": "Met on the final test does not promise the same error on future rows: the final rows come from the same file and the same period."
+          }
+        },
+        "cv_rotation": {
+          "title": {
+            "en": "Each fold, predicted by a model fitted on the others"
+          },
+          "why": {
+            "en": "It shows how cross-validation reuses the rows: each fold is predicted once, by a model that never saw it."
+          },
+          "read": [
+            {
+              "en": "Read one line: the green block is predicted, the blue blocks fit the model."
+            },
+            {
+              "en": "Go down the lines: the green block moves, so every row is predicted once."
+            }
+          ],
+          "conclude": {
+            "en": "{folds} models are fitted, each predicting one fold of the {dev} development rows."
+          },
+          "attention": {
+            "en": "Under a time order, the early folds are predicted by models fitted on later years too: a forecast would only use the past."
+          }
+        },
+        "column_view": {
+          "title": {
+            "en": "The quality check, column by column"
+          },
+          "why": {
+            "en": "The preparation is decided from these figures: missing cells, extreme values and skewed columns. A column left unchanged is backed by the same figures as a column transformed."
+          },
+          "read": [
+            {
+              "en": "Read the missing column: a bar only where cells are missing."
+            },
+            {
+              "en": "Read each range: a median far from the middle of the band means a skewed column."
+            },
+            {
+              "en": "Compare the skewness bars: the longest is the most skewed column."
+            }
+          ],
+          "conclude": {
+            "en": "{rows_missing} development rows have at least one missing cell, out of {rows}."
+          },
+          "attention": {
+            "en": "A value coded by a marker (a question mark, a sentinel value) is missing even when the cell is not empty."
+          }
+        },
+        "pipeline": {
+          "title": {
+            "en": "The preparation, step by step"
+          },
+          "why": {
+            "en": "It answers \"what happens to each column before the model sees it, and from which rows is each step learnt?\"."
+          },
+          "read": [
+            {
+              "en": "Follow the arrows: a column goes through each step in this order."
+            },
+            {
+              "en": "Read the verdicts below: each numeric column with what was done and the skewness behind it."
+            }
+          ],
+          "conclude": {
+            "en": "The preparation recorded: {preparation}."
+          },
+          "attention": {
+            "en": "A preparation chosen after reading the development rows makes the out-of-fold figures slightly optimistic; the final test is not affected."
+          }
+        },
+        "one_se": {
+          "title": {
+            "en": "The one-standard-error rule, drawn"
+          },
+          "why": {
+            "en": "The choice of the model follows a rule fixed in advance: among the configurations not told apart from the best, keep the simplest."
+          },
+          "read": [
+            {
+              "en": "Find the green band: from the best mean to the best plus one standard error."
+            },
+            {
+              "en": "See which dots fall in it, then the ringed one: the simplest of them."
+            }
+          ],
+          "conclude": {
+            "en": "The best mean is {best}'s; the rule keeps {pick}, inside the band."
+          },
+          "attention": {
+            "en": "The fold standard errors ignore the overlap of the folds' fitting rows: the band is narrower than the true noise."
+          }
+        },
+        "exposure_timeline": {
+          "title": {
+            "en": "What was read, and when"
+          },
+          "why": {
+            "en": "The exposure ledger records every reading of the data. As a timeline, it shows that every choice came before the final test was opened."
+          },
+          "read": [
+            {
+              "en": "Read the lanes from top to bottom: structure, looks at the target, models, final test."
+            },
+            {
+              "en": "Find the dashed line: the opening of the final test."
+            }
+          ],
+          "conclude": {
+            "en": "The target was looked at {looks} times on the development rows, all before the final test was opened."
+          },
+          "conclude_sealed": {
+            "en": "The target was looked at {looks} times on the development rows; the final test is still sealed."
+          },
+          "attention": {
+            "en": "Changing the split later does not make the rows already read unseen."
+          }
+        }
+      },
+      "charts": {
+        "unit": {
+          "en": "Unit:"
+        },
+        "residual_boxes_question": {
+          "en": "How far from the observed value are the predictions of each model?"
+        },
+        "residual_boxes_note": {
+          "en": "Residual: observed minus predicted. Line: from the fifth to the ninety-fifth percentile; box: the middle half; thick line: the median, cited at the right. A box away from the zero line means the model is biased on these rows."
+        },
+        "residual_period_question": {
+          "en": "Does the error drift across the values of {column}?"
+        },
+        "residual_period_note": {
+          "en": "Mean residual (observed minus predicted) of the rows of each period, one bar per model; the number at the right is the candidate's. A period with few rows is noisy."
+        },
+        "errors_question": {
+          "en": "Do the models get under the bar fixed before seeing them?"
+        },
+        "errors_label": {
+          "en": "Each model's figure with its interval, and the criterion's bar"
+        },
+        "errors_dot": {
+          "en": "the model's figure"
+        },
+        "errors_ci": {
+          "en": "its bootstrap interval"
+        },
+        "errors_bar": {
+          "en": "the criterion's bar"
+        },
+        "paired_question": {
+          "en": "Is the gap between two models larger than the noise of drawing the rows?"
+        },
+        "paired_label": {
+          "en": "Paired differences with their bootstrap intervals"
+        },
+        "paired_excludes": {
+          "en": "interval excludes zero"
+        },
+        "paired_includes": {
+          "en": "interval includes zero"
+        },
+        "paired_note": {
+          "en": "Each row is one model minus another on the same rows; the number at the right is the difference. A filled dot: its interval excludes zero; an open dot: it includes zero."
+        },
+        "parts_question": {
+          "en": "On which rows does the study work, and which are sealed?"
+        },
+        "parts_label": {
+          "en": "The rows of the file in two parts"
+        },
+        "parts_dev": {
+          "en": "development rows"
+        },
+        "parts_sealed": {
+          "en": "sealed final test"
+        },
+        "parts_opened": {
+          "en": "final test, opened once"
+        },
+        "fold": {
+          "en": "one fold"
+        },
+        "folds_question": {
+          "en": "How are the development rows divided into folds?"
+        },
+        "folds_label": {
+          "en": "The folds of the split"
+        },
+        "folds_note": {
+          "en": "One block per fold, its number above, its rows inside; under a time order, the range of the time column below."
+        },
+        "folds_order": {
+          "en": "Order column:"
+        },
+        "coefficients_question": {
+          "en": "Which variables weigh most, and is the sign of each weight certain?"
+        },
+        "coefficients_excludes": {
+          "en": "interval excludes zero"
+        },
+        "coefficients_includes": {
+          "en": "interval includes zero"
+        },
+        "looks_question": {
+          "en": "How many times was the target read, and by which activity?"
+        },
+        "looks_label": {
+          "en": "Looks at the target by activity"
+        }
+      }
+    },
+    "report": {
+      "title": "Study report",
+      "subtitle": "One evolving report of the study. It describes the recorded state; it does not decide anything.",
+      "authority": "This page does not update itself. The study state, read with hypotrail status, is the authority.",
+      "no_controls": "There are no decision controls on this page. Decisions are made in the chat or with hypotrail decide, with your answer.",
+      "theme_toggle": "Switch theme",
+      "words": {
+        "rows_read": "Rows read:",
+        "intervals": "Intervals:",
+        "percentile_intervals": "percentile intervals.",
+        "unit": "Unit:",
+        "result": "result"
+      },
+      "generated_for_revision": "Generated for study revision",
+      "generated_by_for_revision": "Generated by Hypotrail for study revision",
+      "last_written_for_revision": "last written for revision",
+      "companion_origin": "Proposed from the companion.",
+      "sections": {
+        "verdict": "Verdict",
+        "objective": "The objective",
+        "data": "The data",
+        "charts": "What the results show",
+        "revision": "Revision and surfaces",
+        "plan": "Where the study stands",
+        "decisions": "Decisions",
+        "facts": "What the case states",
+        "evidence": "Evidence by step",
+        "policy": "Model comparison",
+        "diagnostics": "Model diagnostics",
+        "not_yet_defensible": "What is not yet defensible",
+        "annex": "Results annex"
+      },
+      "surfaces": {
+        "report": "HTML report",
+        "notebook": "Generated notebook",
+        "editable": "Editable study notebook",
+        "workbench": "Workbench"
+      },
+      "surface_status": {
+        "ok": "Up to date with this revision",
+        "stale": "Stale",
+        "failed": "Rendering failed",
+        "not_rendered": "Not rendered yet",
+        "not_tracked": "Created once and never overwritten; experiments in it are not tracked"
+      },
+      "step_status": {
+        "done": "Done",
+        "needs_reconfirmation": "Needs your confirmation again",
+        "awaiting_confirmation": "Waiting for your answer",
+        "ready": "Ready",
+        "blocked": "Blocked by an earlier step"
+      },
+      "decision_status": {
+        "open": "Open, nothing proposed",
+        "proposed": "Proposed, not confirmed",
+        "confirmed": "Confirmed decision",
+        "reconfirm_required": "Needs reconfirmation",
+        "superseded": "Superseded"
+      },
+      "fact_status": {
+        "documented_fact": "Documented fact",
+        "scenario_assumption": "Scenario assumption",
+        "observed": "Observed in the data",
+        "unknown": "Unknown"
+      },
+      "availability": {
+        "available_at_prediction": "Available at prediction time",
+        "not_available": "Not available at prediction time",
+        "uncertain_excluded": "Uncertain, excluded",
+        "uncertain_included": "Uncertain, included and listed as a limit",
+        "missing": "No status"
+      },
+      "availability_head": {
+        "status": "Status used",
+        "basis": "Who decided",
+        "case": "What the case states"
+      },
+      "availability_basis": {
+        "discussed": "Your decision (named in your words)",
+        "default_from_case": "From the case, not discussed",
+        "proposed_not_discussed": "Proposed by the assistant, not discussed"
+      },
+      "availability_basis_open": "Proposed, not confirmed",
+      "availability_not_stated": "availability at prediction time not documented",
+      "verdict": {
+        "adopt_policy": "Adopt the policy",
+        "keep_baseline": "Keep the mean baseline",
+        "inconclusive": "Inconclusive",
+        "adopt_model": "Adopt the linear model"
+      },
+      "current_marker": "You are here",
+      "next_action": "Next action",
+      "user_words": "Your words",
+      "delegated": "Delegated to the assistant's recommended default",
+      "delegated_words": "Your words delegating the choice",
+      "delegated_note": "Decided by delegation to the assistant's default, not by your own judgment. Confirm it yourself when you can.",
+      "delegated_restatement": "Recommended default you delegated to",
+      "automatic": "Recorded by the automatic mode, to review",
+      "automatic_note": "Decided by the automatic mode chosen at launch, with the engine's value, not in your words. Adopt it or change it in your own words before the study is defensible.",
+      "automatic_restatement": "What the automatic mode recorded",
+      "adopted_note": "Adopted in your own words after the automatic mode recorded it.",
+      "automation_banner_review": "Automatic study: not defensible until reviewed.",
+      "automation_banner_review_detail": "Every decision marked as automatic was made by the automatic mode chosen at launch; review each one in your own words.",
+      "automation_banner_opened": "The final test was opened automatically.",
+      "automation_banner_opened_detail": "The demonstration mode opened it, not your decision. Its one evaluation stands; the opening cannot be redone.",
+      "credit_automatic": "Recorded by the automatic mode, not yet reviewed by the analyst:",
+      "not_authenticated": "Recorded words, not an authenticated signature.",
+      "restatement": "Restatement you answered",
+      "proposal_waiting": "Waiting for your answer",
+      "hold_open": "On hold in your words",
+      "hold_open_note": "This decision cannot be confirmed until your own words resolve the condition.",
+      "hold_resolved": "Condition resolved",
+      "hold_resolved_by": "Resolved in your words",
+      "hold_withdrawn": "Condition withdrawn",
+      "hold_withdrawn_by": "Withdrawn in your words",
+      "agent_concern": "Point raised by the agent",
+      "agent_concern_kept": "kept by the user, who confirmed these words",
+      "no_reason_given": "no reason given",
+      "adoption_option": "chosen as an option in the chat",
+      "structure_words": {
+        "time_column": "time column",
+        "group_column": "entity identifier (a column that names who or what repeats)",
+        "row_unit": "what one row describes",
+        "duplicates": "duplicate rows"
+      },
+      "motivation": {
+        "questions": "Questions behind this preparation:",
+        "not_current": "An earlier analysis that is no longer current.",
+        "contingent": "Chosen after looking at the outcome on the development rows, so the out-of-fold figures may be slightly optimistic.",
+        "looks": "The study had {n} look{s} at the outcome before this proposal.",
+        "not_contingent": "Chosen before any look at the outcome on the development rows.",
+        "changed_after_validation": "Changed after the earlier value's evaluation was seen, so the figures that guided the change may be slightly optimistic. It is recorded, not refused."
+      },
+      "contradiction": {
+        "title": "Words and value disagree",
+        "exclude": "Your words exclude {variable}, but the value keeps it.",
+        "keep": "Your words keep {variable}, but the value excludes it."
+      },
+      "correction": "Correction in your words",
+      "correction_note": "Recorded after the confirmation; the decision was not asked again.",
+      "credit_heading": "Who decided what",
+      "credit_delegated": "The assistant's recommended default, delegated by the analyst (not the analyst's own choice):",
+      "credit_explicit": "Confirmed in the analyst's own words:",
+      "policy_note": "Figures are out-of-fold predictions of the development rows, after a choice made on them. They are development evidence, optimistic, and not a forecast of a future campaign; only the final test, opened once, is independent.",
+      "policy_missing": "No current policy evaluation yet.",
+      "capacity_population": {
+        "before": "A capacity rule here selects that many of the",
+        "after": "development rows predicted out of fold (a capacity keeps its share of each fold), which stand for a share of the scored rows, not for a whole population. Read its volume share as the rate to carry over (a share rule states that rate directly); apply that rate to another population before quoting a count for it."
+      },
+      "paired_heading": "Paired differences, model minus baseline (paired bootstrap on the same out-of-fold predictions, resampled within each fold)",
+      "policy_note_oof": "Figures are out-of-fold predictions of the development rows, after a choice made on them. They are development evidence, optimistic, and not a forecast of a future campaign; only the final test, opened once, is independent.",
+      "comparison_heading": "The variant against the candidate model (variant minus candidate, paired bootstrap on the same rows)",
+      "tied_none": "No tie at the cut",
+      "tied_yes": "Ties at the cut counted pro rata",
+      "adopted": "Adopted rule",
+      "proposed_rule": "Proposed rule",
+      "not_cited": "Not cited",
+      "annex_note": "Every number in this report is a cited registry value. Hover a number to see its result id and path.",
+      "not_yet_defensible_extra": {
+        "validation_is_not_independent": "A model chosen on out-of-fold predictions makes its out-of-fold error optimistic; only the final test, opened once, is independent.",
+        "no_time_or_entity_identifier": "An entity identifier is a column that names who or what a row describes, so repeated entities can be found; a time column or a declared order says when each row happened, so drift can be checked.",
+        "public_data_already_explored": "Public data may have been explored by you, by others, or by the model that assists you.",
+        "uncertain_features_included": "Uncertain variables included in the model may carry information from after the prediction time.",
+        "no_causality": "The study compares predictions; it does not show that changing a variable would change the target.",
+        "workbench_not_tracked": "Experiments in the workbench change nothing and prove nothing.",
+        "delegated_decisions": "You let the assistant choose. The choice is recorded, but the reasons are the assistant's, not yours.",
+        "open_holds": "You asked to wait. Nothing on hold is confirmed until your own words resolve the condition.",
+        "small_validation_partition": "With so few validation rows, one or two rows can change a figure; compare models with care.",
+        "capacity_exceeds_validation": "Selecting every row says nothing about how well the model ranks; choose a capacity below the validation rows.",
+        "high_cardinality_grouping": "Run the exploration again with a larger --max-groups to see more groups.",
+        "grouped_split_unsupported": "The split result shows how many group values the folds share."
+      },
+      "verdict_card": {
+        "not_concluded": "Not concluded yet.",
+        "proposed": "A conclusion is proposed and waits for your answer.",
+        "criterion": "Success criterion",
+        "criterion_none": "No success criterion fixed yet.",
+        "rule": "Chosen model",
+        "rule_none": "No model chosen yet.",
+        "figures": "Key figures",
+        "figures_none": "No current evaluation to quote yet.",
+        "limits": "Main limits",
+        "all_limits": "All the limits of this study",
+        "development": "Development evidence",
+        "development_note": "The figures that follow are out-of-fold figures on the development rows, used to choose; they are optimistic, and they are not the final result.",
+        "validation_note": "The figures that follow are on the validation rows, used to choose; they are optimistic, and they are not the final result.",
+        "final": "Final test",
+        "final_absent": "This study has no final test; nothing in it is independent evidence.",
+        "final_sealed": "Still sealed. It is opened once, after the choice, with your answer.",
+        "final_missing": "Opened, but its evaluation cannot be cited.",
+        "final_opened": "Opened once, on",
+        "final_rows": "rows nothing had seen, with the chosen configuration refitted on every development row.",
+        "final_found": "Positive rows found on the final test",
+        "final_mae": "Mean absolute error on the final test",
+        "final_criterion": "Success criterion on the final test",
+        "final_gain": "Precision gain over the baseline",
+        "final_reduction": "Reduction of the baseline's error",
+        "judged_final": "on the final test, where it is judged once the final test is opened.",
+        "development_status": "On the development rows, as context:",
+        "status_differ": "They differ because the development figures helped choose, so they may be optimistic, and both carry chance; the final test, measured once on rows nothing had seen, is the one that judges.",
+        "final_after": "After the final test",
+        "final_after_note": "Something changed after the final test was opened, so it no longer measures what the study now holds.",
+        "trials": "Configurations compared",
+        "trials_note": "model configurations evaluated on the same rows so far (a disclosure; the more there are, the more the best one may owe to chance).",
+        "rule_of_figures": "Rule of these figures",
+        "found_by_model": "Positive rows found by the model",
+        "among_selected": "{tp} among {selected} selected rows{precision}",
+        "precision_of": " (precision {value}{interval})",
+        "interval_of": ", interval {low} to {high}",
+        "baseline_at_rule": "Baseline at the same rule",
+        "baseline_count": "{tp} on average without ranking{precision}",
+        "precision_gain": "Precision gain over the baseline",
+        "points_value": "{point} percentage points{interval}",
+        "points_unit": " percentage points",
+        "mae_of": "Mean absolute error, {model}",
+        "mae_interval": " (interval {low} to {high})",
+        "difference_linear": "Difference, linear minus baseline",
+        "difference_variant": "Difference, variant minus baseline",
+        "difference_value": "{point}{interval}; negative means a smaller error",
+        "final_among": "{tp} among {selected} selected rows{precision}; {rule}",
+        "final_precision": " (precision {value})",
+        "status": {
+          "met": "Met",
+          "uncertain": "Uncertain, the interval includes zero",
+          "not_met": "Not met",
+          "not_assessed": "Not assessed yet"
+        }
+      },
+      "data_section": {
+        "unit": "One row",
+        "development": "Development rows",
+        "development_left_out": "Development rows left out for delayed labels (their outcome was not known yet at the decision time)",
+        "development_used": "Development rows the split, the models and the selection use",
+        "final_test": "Final test",
+        "columns": "Columns",
+        "final_test_sealed": "rows are set aside as the final test and stay sealed; nothing in this report reads them.",
+        "final_test_absent": "This study has no final test. It was created before the final test existed, so every row is a development row.",
+        "final_test_opened": "rows were set aside as the final test; it has been opened once to measure the chosen configuration (see the verdict). Its rows are read only by that one evaluation and its diagnostics.",
+        "final_test_changed_after": "Something changed after the opening, so the final test no longer measures what the study now holds.",
+        "case_uncertain": "The case calls its availability uncertain; it is used as known at prediction time.",
+        "case_unknown": "The case does not document its availability; it is used as known at prediction time.",
+        "target": "Target",
+        "dictionary": "Columns by group",
+        "rows": "Eight development rows drawn at random, target included (a counted look at the target)",
+        "rows_note": "Development rows only, drawn at random from a seed fixed for this study, so the data card, this report and the notebook show the same rows. Their target values are a look at the target before the split, recorded in the exposure ledger.",
+        "rows_seed": "Seed of the draw:",
+        "rows_hidden": "The target of these rows is shown once a write records that look.",
+        "rows_withheld": "The target of these rows is not shown, the split was confirmed before this study recorded a look at them.",
+        "rows_missing": "The example rows could not be read.",
+        "ungrouped": "Other columns",
+        "missing": "Missing in development rows",
+        "scroll_hint": "On a narrow screen, scroll each table sideways to see every column.",
+        "case_word": "Case",
+        "head": {
+          "name": "Column",
+          "meaning": "Meaning",
+          "type": "Type and unit"
+        }
+      },
+      "slot_labels": {
+        "diag.binary": "Model diagnostics on the out-of-fold predictions",
+        "diag.regression": "Model diagnostics on the out-of-fold predictions",
+        "eda.correlation": "Associations between the predictors (no target read)",
+        "eda.quality": "Quality of the development rows (no target read)",
+        "eda.single_feature_signal": "Signal of each feature alone on the development rows"
+      },
+      "roles": {
+        "target": "The target",
+        "time": "Time column, orders the split",
+        "group_id": "Group identifier, not a model input",
+        "id": "Row identifier, not a model input"
+      },
+      "charts_intro": "Each chart answers one question and is drawn from registered results only. The development rows are explored, and their out-of-fold predictions compare the models and choose; the final test stays apart.",
+      "charts_none": "No result to chart yet.",
+      "basis": {
+        "explicit": "Your own words",
+        "restated": "Restated in your words",
+        "endorsed": "Endorsed in your words",
+        "delegated_default": "Delegated to the assistant",
+        "automatic": "Automatic, to review"
+      },
+      "recorded_at": "Recorded at revision",
+      "looks": {
+        "summary": "Looks at the outcome on the development rows",
+        "note": "Each exploration that read the target on the development rows counts as one look. The more looks, the more a pattern found among them can be chance.",
+        "count": "looks so far"
+      },
+      "diagnostics": {
+        "intro": "Where the model errs, and how far its scores can be read as probabilities. Each part answers one question, from the stored predictions.",
+        "development": "Development evidence",
+        "development_note": "Computed on the predictions of the development rows on which the model and the rule were chosen. They describe the choice; only the final test is independent evidence.",
+        "after_opening": "Computed after the final test was opened, on the development rows only; it adds nothing to the final evidence.",
+        "before_opening": "Computed before the final test was opened.",
+        "final": "Final evidence",
+        "final_note": "Computed once the final test was opened, from the predictions of its one evaluation, for the chosen configuration only.",
+        "final_sealed": "The final test is still sealed, so it has no diagnostics. They are computed only after you open it.",
+        "final_absent": "This study has no final test.",
+        "final_pending": "The final test is opened; its diagnostics are not computed yet.",
+        "pending": "No diagnostics yet. They are computed from the predictions of the models once they are fitted and compared.",
+        "stale": "These diagnostics no longer describe the current models or rule; they are not cited until computed again.",
+        "model": "Model shown",
+        "models_heading": "The models side by side",
+        "rule": "Rule of these figures",
+        "rule_source": {
+          "adopted": "the rule you adopted",
+          "proposed": "the rule proposed when these figures were computed",
+          "scenario_default": "the teaching scenario's share, before any rule was proposed",
+          "engine_default": "a default share, before any rule was proposed"
+        },
+        "confusion_heading": "Confusion matrix at the rule",
+        "confusion_rows": "Actual outcome",
+        "confusion_selected": "Selected by the rule",
+        "confusion_not_selected": "Not selected",
+        "confusion_positive": "Positive",
+        "confusion_negative": "Negative",
+        "confusion_expected": "A tie at the cut is counted pro rata, so these counts are expected counts.",
+        "gain_heading": "Gain curve",
+        "roc_heading": "Ranking quality",
+        "calibration_heading": "Calibration",
+        "calibration_table": "Calibration bins (equal numbers of rows, in score order)",
+        "segments_heading": "Precision and recall at the rule, by segment",
+        "segments_note": "Segments chosen by the engine; a cell with few rows or few selected rows is flagged and should not be read alone.",
+        "coefficients_heading": "Coefficients with bootstrap intervals",
+        "coefficients_note": "The largest coefficients in size. Associations given the other variables, not effects of changing a variable.",
+        "examples_heading": "Examples of errors",
+        "false_positives": "Selected, but the outcome was negative (highest scores first)",
+        "false_negatives": "Not selected, but the outcome was positive (lowest scores first)",
+        "examples_none": "None at this rule.",
+        "residuals_heading": "Residuals",
+        "residual_summary": "Distribution of the residuals (observed minus predicted)",
+        "hetero_heading": "Does the error grow with the prediction?",
+        "hetero_yes": "Flagged",
+        "hetero_no": "Not flagged",
+        "by_feature_heading": "Residuals by variable",
+        "largest_heading": "The largest errors",
+        "smearing": "Target transform",
+        "unit_word": "Unit:",
+        "scale_word": "Scale:"
+      },
+      "value_words": {
+        "rule_capacity": "Select the {k} highest-scored rows",
+        "rule_threshold": "Select every row scored {t} or more",
+        "rule_share": "Select the {share} highest-scored rows",
+        "with_model": "{words}, with {model}",
+        "model_choice": {
+          "fit.linear": "Use the linear model",
+          "fit.logistic": "Use the logistic model",
+          "fit.variant": "Use the variant of the linear model",
+          "fit.baseline": "Keep predicting the training mean (the baseline)"
+        },
+        "later_variant": "Use the {ordinal} variant",
+        "use_model": "Use the {model}",
+        "ordinals": {
+          "second": "second",
+          "third": "third"
+        },
+        "variants": "Compare the model with: {words}",
+        "variant": "Compare the model with a variant: {words}",
+        "final_test": "Open the final test once for {model}",
+        "final_test_rule": ", rule: {rule}",
+        "cv_kinds": {
+          "kfold_stratified": "stratified on the outcome",
+          "kfold_quantile": "stratified on target quantiles",
+          "temporal_folds": "blocks in time order"
+        },
+        "seed": " (seed {seed})",
+        "split_cv": "Cross-validation on the development rows: {folds} folds, {kind}{seed}; every row is predicted once by a model that did not see it",
+        "split_forward": "Forward-chaining cross-validation on the development rows: {folds} folds in the order of prediction time{gap}; each later window is scored once by a model fitted on earlier rows only, and the earliest rows (the warm-up) train but are never scored",
+        "forward_gap": ", a gap of {gap} on the clock between the rows fitted and the window scored",
+        "split_group": "Cross-validation on the development rows: {folds} folds that never share a group; every row is predicted once by a model that did not see its group",
+        "split_ordinal": "Rows with {column} at {cutoff} or later are validation rows; earlier rows train the models",
+        "split_random": "{kind}: {share} of the development rows for validation{seed}",
+        "split_kinds": {
+          "stratified_random": "Stratified random split",
+          "random": "Random split"
+        },
+        "criterion_precision_gain": "Adopt only if the precision beats the baseline by at least {points} percentage points at the adopted rule",
+        "criterion_recall_gain": "Adopt only if the recall beats the baseline by at least {points} percentage points at the adopted rule",
+        "criterion_mae_reduction": "Adopt only if the model's mean absolute error is at least {share} below the mean baseline's",
+        "missing_all": "a missing-value indicator for every feature with missing cells",
+        "missing_some": "missing-value indicators for {columns}",
+        "rare": "categories with fewer than {k} {rows} grouped",
+        "rare_rows_cv": "rows a model is fitted on",
+        "rare_rows": "training rows",
+        "rare_column": "categories of {column} with fewer than {k} {rows} grouped",
+        "caps": "values capped for {columns}",
+        "log_transform": "log transform of {columns}",
+        "preparation_default": "Default preparation: nothing added, grouped, capped, or transformed",
+        "preparation": "Preparation: {parts}"
+      },
+      "model_names": {
+        "fit.logistic": "Model (logistic regression)",
+        "fit.baseline": "Mean baseline",
+        "fit.linear": "Linear model",
+        "fit.variant": "Variant"
+      },
+      "rows_label": {
+        "train": "development rows",
+        "validation": "development rows predicted out of fold",
+        "development": "development rows",
+        "final_test": "final-test rows",
+        "all": "all rows"
+      },
+      "narrative": {
+        "availability_detail": "Column by column, with who decided each status",
+        "contents": "Contents",
+        "skip": "Skip to the content",
+        "read_from_start": "Read the reasoning from the start",
+        "howto": "This report tells the study in the order it was carried out. Each chapter gives the choice, why it was made, the evidence where the argument needs it, and what remains uncertain. Every number cites a recorded result; hover it to see which one, and the annex lists every result.",
+        "howto_label": "How to read this report",
+        "where": "Where the study stands:",
+        "legend": "Each piece of evidence says which rows it read:",
+        "parts": {
+          "choice": "The choice",
+          "why": "Why",
+          "evidence": "The evidence",
+          "uncertain": "What remains uncertain"
+        },
+        "chapter_status": {
+          "done": "Executed",
+          "in_progress": "In progress",
+          "pending": "Not executed yet",
+          "absent": "Not part of this study's plan"
+        },
+        "evidence_class": {
+          "none": "No data read",
+          "structural": "Structural reading, the target is not read",
+          "development": "Development evidence, used to choose, so optimistic",
+          "final": "Final evidence, the sealed test opened once"
+        },
+        "evidence_short": {
+          "none": "No data read",
+          "structural": "Structural reading",
+          "development": "Development evidence",
+          "final": "Final evidence"
+        },
+        "result_link": "Recorded result, in the annex",
+        "step_words": {
+          "question": "Question.",
+          "method": "Method.",
+          "interpretation": "Interpretation.",
+          "consequence": "Consequence."
+        },
+        "choice_none": "Not decided yet.",
+        "case_basis": "From the case, a statement of the scenario. Nothing is decided at this step.",
+        "objective": {
+          "decision": "Decision the study supports",
+          "intended_use": "Intended use"
+        },
+        "sealing_basis": "Automatic, when the study was created",
+        "sealing_note": "The method and the share come from the case; nothing was read before.",
+        "exploration_choice": "The explorations that were run. No decision is made at this step; each look at the outcome is counted.",
+        "exploration_none": "No exploration has run yet.",
+        "structural_heading": "The structure, without reading the target",
+        "structural_note": "These readings do not look at the outcome, so they cannot steer a choice towards what works on these rows.",
+        "target_heading": "The looks at the outcome",
+        "signal_note": "A check made during the exploration, after the framing, that asks whether a variable alone predicts the outcome so well that its availability at prediction time should be questioned.",
+        "motivation_heading": "The readings that motivated this preparation",
+        "motivation_none": "No reading is recorded as the motivation of this preparation.",
+        "uncertain_none": "Nothing specific is recorded for this chapter. The limits of the whole study are listed in the conclusion.",
+        "pending_chapter": "Not executed yet. This chapter is filled when its steps run.",
+        "absent_chapter": "This study's plan has no step for this chapter.",
+        "uncertain_features": "Variables whose availability at prediction time is uncertain:",
+        "looks_limit": "The more looks at the outcome, the more a pattern found among them can be chance alone; the study counts them.",
+        "looks_count": "looks at the outcome so far",
+        "conclusion_evidence": "The figures behind this conclusion are in the verdict and in the chapter on the final test.",
+        "next_step": "And then: the handover pack (hypotrail export handoff) gathers the conclusion, the choices and these limits for the team that carries the study on.",
+        "versus": {
+          "heading": "Development evidence and final evidence, side by side",
+          "measure": "Measure",
+          "rows": "Rows",
+          "base_rate": "Positive rate, the baseline's precision",
+          "precision": "Precision of the model at the rule",
+          "gain": "Gain over the baseline, in percentage points",
+          "recall": "Recall of the model at the rule",
+          "auc": "Area under the ROC curve",
+          "mae": "Mean absolute error of the model",
+          "mae_baseline": "Mean absolute error of the baseline"
+        },
+        "chapters": {
+          "verdict": "Verdict",
+          "ch1": {
+            "title": "The question and the data",
+            "lede": "What the study must help decide, what one row describes, and which rows stay sealed."
+          },
+          "ch2": {
+            "title": "The framing: when the prediction is made, and with what",
+            "lede": "The moment the prediction is made, and the columns known at that moment."
+          },
+          "ch3": {
+            "title": "How it is evaluated",
+            "lede": "How the rows are used to compare the models, and the success criterion fixed before any model."
+          },
+          "ch4": {
+            "title": "What the exploration showed",
+            "lede": "The structure first, without reading the target; then the looks at the outcome, each one counted."
+          },
+          "ch5": {
+            "title": "How the variables are prepared, and why",
+            "lede": "The preparation of the variables and the readings that motivated it."
+          },
+          "ch6": {
+            "title": "The models and their comparison",
+            "lede": "The baseline, the candidate model, what its diagnostics flagged, and the variants compared on the same rows."
+          },
+          "ch7": {
+            "title": "The model choice",
+            "lede": "The models compared on the same rows, their residuals, and the model chosen."
+          },
+          "ch8": {
+            "title": "The final test",
+            "lede": "The sealed rows, opened once for the chosen configuration; the only independent evidence of the study."
+          },
+          "ch9": {
+            "title": "The conclusion and its limits",
+            "lede": "The conclusion in your words, and what the study cannot say."
+          },
+          "understanding": "Understanding and handover",
+          "annex": "Annex"
+        },
+        "annex": {
+          "intro": "For checking a number; reading the reasoning does not need it.",
+          "results_note": "Every result the report cites, with its identity. Hover a number in the report to see its result and its path; hypotrail evidence with --result and the result's identifier shows every value recorded for it.",
+          "cited": "values of this result are cited in this report",
+          "rows": "Rows read",
+          "all_values": "All recorded values:",
+          "plan": "Where the study stands",
+          "facts": "What the case states",
+          "history": "Historical record",
+          "revision": "Revision and surfaces"
+        },
+        "charts": {
+          "folds_question": "Does a configuration err less than the candidate, fold by fold?",
+          "folds_label": "Out-of-fold mean absolute error of each fold, by configuration",
+          "folds_point": "One fold",
+          "folds_mean": "Mean of the folds",
+          "folds_note": "Each point is the out-of-fold mean absolute error of one fold; the number at the right is the mean of the folds. The configurations are compared on the same folds, so a configuration that is lower on every fold errs less.",
+          "nonlinearity_question": "Does the model follow the shape of {feature}, or does it err systematically from one range of values to the next?",
+          "nonlinearity_label": "Observed value minus mean prediction, by range of {feature}",
+          "nonlinearity_bar": "Observed value minus mean prediction",
+          "nonlinearity_ci": "Plus or minus two standard errors",
+          "nonlinearity_note": "A bar to the right means the model predicts too low in that range; to the left, too high. A flagged shape is one the linear model does not follow.",
+          "points": "percentage points",
+          "range": "{low} to {high}"
+        }
+      },
+      "model_note": "Errors are out-of-fold predictions of the development rows, after a choice made on them, in the unit of the target. They are development evidence and optimistic; only the final test, opened once, is independent.",
+      "model_note_oof": "Errors are out-of-fold predictions of the development rows, after a choice made on them, in the unit of the target. They are development evidence and optimistic; only the final test, opened once, is independent.",
+      "model_missing": "No current model comparison yet.",
+      "model_paired_heading": "Paired differences, linear model minus mean baseline (a negative difference is a smaller error; paired bootstrap on the same out-of-fold predictions)",
+      "residuals_heading": "Residuals of the out-of-fold predictions (observed minus predicted)",
+      "residuals_by_heading": "Residuals by period",
+      "chosen_model": "Chosen model",
+      "proposed_model": "Proposed model"
+    },
+    "engine": {
+      "brief": {
+        "title": "The use case",
+        "problem": "The problem",
+        "decision": "The decision helped",
+        "objective": "The objective",
+        "production": "In production",
+        "data_provenance": "Where the data come from",
+        "users_and_cost_of_error": "Who uses it, and what an error costs",
+        "out_of_scope_and_risks": "Out of scope and risks",
+        "links": "What it changes for the study"
+      },
+      "trials": {
+        "heading": "Variants and model families",
+        "intro": "The candidate model and the variants you named, compared on the same folds. Each variant is one trial of the budget; the final test is not affected by this choice.",
+        "budget": "Variant budget",
+        "budget_text": "variants confirmed out of",
+        "shortlist": "Which model families are worth a trial?",
+        "flags": "What the diagnostics of the linear model flagged",
+        "no_flags": "Nothing was flagged.",
+        "excluded": "Excluded",
+        "selection": "The configurations compared fold by fold",
+        "metric": {
+          "mae": "Out-of-fold MAE by fold (mean, standard error)"
+        },
+        "cols": [
+          "Configuration",
+          "Question",
+          "Mean",
+          "Standard error",
+          "Difference with the candidate (± one standard error)",
+          "Within one standard error of the best"
+        ],
+        "one_se": "One-standard-error rule",
+        "pick": "pick",
+        "best": "best mean",
+        "optimism": "Approximate selection optimism",
+        "advice": "Advice",
+        "tuning": "Hyperparameter chosen in each outer fold (nested cross-validation)",
+        "tuning_cols": [
+          "Configuration",
+          "Parameter",
+          "Fold",
+          "Value chosen"
+        ],
+        "ebm": "Shape functions of the Explainable Boosting Machine",
+        "ebm_cols": [
+          "Term",
+          "Kind",
+          "Importance"
+        ],
+        "hgb": "Permutation importance of the gradient boosting model (out of fold)",
+        "hgb_cols": [
+          "Input column",
+          "Importance"
+        ],
+        "pending": "No evaluation compares the variants yet: the comparison appears once the variants are fitted and evaluated.",
+        "candidate": "the candidate",
+        "yes": "yes",
+        "no": "no",
+        "main": "feature",
+        "interaction": "interaction"
+      },
+      "trial_sentences": {
+        "selection_pick": "{rule_label}: {pick_label} {picked_configuration}, {best_label} {best_configuration}. {rule_text} {one_se_source}",
+        "selection_optimism": "{optimism_label}: {estimate}. {optimism_text} {optimism_source}",
+        "family_exclusion": " ({excluded_label}: {excluded_reason})",
+        "budget": "{label}: {used} {description} {maximum}.",
+        "feature_flag": "{label}: {feature} (p {p_value})",
+        "calibration_flag": "{label}: {slope}"
+      },
+      "diagnostic_checks": {
+        "nonlinearity": "a shape the linear model does not follow",
+        "interaction": "a score whose effect differs by group (an interaction)",
+        "calibration_slope": "scores too extreme or too flat (calibration slope)"
+      },
+      "variant_names": {
+        "fit.variant:2": "Second variant",
+        "fit.variant:3": "Third variant"
+      },
+      "html": {
+        "availability_column": "Variable",
+        "model_metrics_column": "Model",
+        "comparison_columns": [
+          "Metric",
+          "Difference",
+          "Interval"
+        ],
+        "facts": {
+          "source_prefix": "Source: ",
+          "note": "Statements of the case are never decisions: each one keeps its status and source.",
+          "structure": "Structure",
+          "missing": "not available"
+        },
+        "result_question": "Question.",
+        "history": {
+          "title": "Historical record",
+          "note": "Historical results remain inspectable and are not current adoption evidence.",
+          "drift": {
+            "label": "Final-test drift:",
+            "body": " decisions or results changed after the final test was opened; current development evidence is kept separate from that historical final measurement."
+          }
+        },
+        "residual_model_columns": [
+          "{model}: mean residual",
+          "{model}: MAE"
+        ],
+        "grouped_residuals": {
+          "columns": [
+            "Value",
+            "Rows",
+            "Too few rows to read alone"
+          ],
+          "small_count": "yes"
+        },
+        "annex": {
+          "partition_prefix": "Partition ",
+          "fingerprint_prefix": "; code fingerprint ",
+          "purposes_prefix": "Purposes recorded: ",
+          "selection_prefix": "Validation rows used for selection: ",
+          "partition_missing": "not recorded",
+          "purposes_missing": "none",
+          "selection_used": "yes",
+          "selection_unused": "no"
+        }
+      },
+      "titles": {
+        "citation_short": "result {short_id}",
+        "citation_full": "result {result_id} · {path}",
+        "document": "{title} · {workload_id}"
+      }
+    }
+  }
+}
