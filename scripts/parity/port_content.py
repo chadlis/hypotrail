@@ -1419,7 +1419,8 @@ def read_preparation_copy(source: Source) -> dict[str, str]:
     """Bind the reviewed preparation numerals to the effective rule and profile."""
     bindings = _JOURNEY_MODULE.read_bytes()
     passages = {entry["line"]: entry["english"] for entry in read_english_python(source)
-                if entry["line"] in (375, 385, 484, 494, 504)}
+                if entry["line"] in (203, 334, 352, 375, 385, 401, 418, 484, 494, 504, 514, 523,
+                                     564, 568, 570, 571, 580, 636, 641, 658, 699, 744)}
     tail = named_template(passages[375], read_binding_fields(bindings, "draft_tail_cap_fields"))
     outside = named_template(passages[385], read_binding_fields(bindings, "draft_range_cap_fields"))
     missing = named_template(passages[484], _mapped_binding_fields(bindings, "draft_missing_rule_fields", {
@@ -1434,6 +1435,22 @@ def read_preparation_copy(source: Source) -> dict[str, str]:
         "_num(float(top), lang)": '_draft_number(float(top), "f2")',
         "_num(float(bound), lang)": '_draft_number(float(bound), "f2")',
     }))
+    rare = passages[523]
+    if rare["kind"] != "if" or rare["condition"] != "count":
+        raise ValueError("Unmapped preparation category count condition.")
+    rare_fields = read_binding_fields(bindings, "draft_rare_fields")
+    column_fields = read_binding_fields(bindings, "draft_column_fields")
+    summary_fields = read_binding_fields(bindings, "draft_summary_column_fields")
+    summary_lines = {
+        "rare_categories": 564, "missing_indicator": 568, "cap_declared_range": 570, "signed_log": 571,
+    }
+    constants = _assignments(source)
+    pipeline, = [value for key, value in _dictionary_items(constants["PIPELINE_SENTENCE"])
+                 if isinstance(key, ast.Name) and key.id == "EN"]
+    recommendation = named_template(passages[580], _mapped_binding_fields(bindings, "draft_summary_fields", {
+        '_summary(draft["reasons"], lang)': '_draft_summary(draft["reasons"], summary_copy)',
+    }))
+    signal_fields = read_binding_fields(bindings, "draft_signal_fields")
 
     def replace(copy: str, literal: str, fields: str) -> str:
         if copy.count(literal) != 1:
@@ -1443,11 +1460,34 @@ def read_preparation_copy(source: Source) -> dict[str, str]:
     quantiles = "0.005 and 0.995"
     cap_fields = "{cap_lower:g} and {cap_upper:g}"
     return {
+        **read_selected_python_literals(source, {
+            527: "no_change", 534: "drafted_prefix", 587: "unchanged_reason",
+            603: "without_transformation", 604: "comparison_reason",
+            644: "look_explanation", 656: "variant_fallback",
+            689: "calibration_signal", 696: "diagnostic_signal_fallback",
+        }),
+        "distribution_first": named_template(passages[203], column_fields),
+        "rare_categories": named_template(passages[334], read_binding_fields(bindings, "draft_group_fields")),
+        "missing_indicator": named_template(passages[352], read_binding_fields(bindings, "draft_imputation_fields")),
         "extreme_tail": replace(replace(tail, "99 %", "{tail_percent} %"), quantiles, cap_fields),
         "outside_range": replace(outside, quantiles, cap_fields),
+        "strong_skew": named_template(passages[401], column_fields),
+        "skewed_distribution": named_template(passages[418], column_fields),
         "missing_check": replace(missing, " 5%", " {minimum_share_percent}%"),
         "skew_check": replace(skew, " 1", " {skew_limit:g}"),
         "tail_check": replace(tail_rule, " 3 × q99 ", " {tail_multiplier:g} × q{tail_percent} "),
+        "range_check": named_template(passages[514], read_binding_fields(bindings, "draft_outside_fields")),
+        "rare_check_some": named_template(rare["then"], rare_fields),
+        "rare_check_none": named_template(rare["else"], rare_fields),
+        "summary": {rule: named_template(passages[summary_lines[rule]], summary_fields)
+                    for rule in ast.literal_eval(constants["RULES"])},
+        "prepared_recommendation": recommendation,
+        "pipeline": replace(ast.literal_eval(pipeline), "0/1", "{inactive}/{active}"),
+        "target_looks": named_template(passages[636], read_binding_fields(bindings, "draft_look_fields")),
+        "motivating_analyses": named_template(passages[641], read_binding_fields(bindings, "draft_motivating_fields")),
+        "variant_explanation": named_template(passages[658], read_binding_fields(bindings, "draft_variant_name_fields")),
+        "ebm_question": named_template(passages[699], signal_fields),
+        "ebm_recommendation": named_template(passages[744], signal_fields),
     }
 
 

@@ -285,3 +285,78 @@ def draft_tail_rule_fields(
         "tail_percent": round(100 * tail_quantile),
         "bound": _draft_number(float(bound), "f2"),
     }
+
+
+def draft_group_fields(column: str, item: Mapping[str, int], threshold: int) -> dict[str, str | int]:
+    """Bind the observed category count and the effective group threshold."""
+    return {"column": column, "distinct": item["n_distinct"], "threshold": threshold}
+
+
+def draft_imputation_fields(column: str, k: int, n: int) -> dict[str, str | int]:
+    """Bind the column and its observed missing-cell counts."""
+    return {"column": column, "missing": k, "rows": n}
+
+
+def draft_rare_fields(count: int, threshold: int) -> dict[str, int]:
+    """Bind the observed rare-category count and the effective threshold."""
+    return {"count": count, "threshold": threshold}
+
+
+def draft_column_fields(column: str) -> dict[str, str]:
+    """Bind the profiled column named in the preparation explanation."""
+    return {"column": column}
+
+
+def draft_outside_fields(outside: int) -> dict[str, int]:
+    """Bind the measured count of values outside the declared range."""
+    return {"outside": outside}
+
+
+def draft_summary_column_fields(columns: str) -> dict[str, str]:
+    """Bind the columns grouped under a preparation rule."""
+    return {"columns": columns}
+
+
+def _draft_summary(reasons: Sequence[Mapping[str, str]], summary_copy: Mapping[str, str]) -> str:
+    by_rule: dict[str, list[str]] = {}
+    for reason in reasons:
+        by_rule.setdefault(reason["rule"], []).append(reason["column"])
+    parts = []
+    for rule, template in summary_copy.items():
+        columns = list(dict.fromkeys(by_rule.get(rule, [])))
+        if columns:
+            names = columns[0] if len(columns) == 1 else ", ".join(columns[:-1]) + " and " + columns[-1]
+            parts.append(template.format_map(draft_summary_column_fields(names)))
+    return "; ".join(parts)
+
+
+def draft_summary_fields(
+    draft: Mapping[str, Sequence[Mapping[str, str]]], summary_copy: Mapping[str, str],
+) -> dict[str, str]:
+    """Bind the ordered explanation of the proposed preparation."""
+    return {"summary": _draft_summary(draft["reasons"], summary_copy)}
+
+
+def draft_pipeline_code_fields(levels: Mapping[str, int]) -> dict[str, int]:
+    """Bind the indicator values used by the recorded categorical encoder."""
+    return {"inactive": levels["inactive"], "active": levels["active"]}
+
+
+def draft_look_fields(looks: int, named: str) -> dict[str, str | int]:
+    """Bind the recorded Exposure look count and named activities."""
+    return {"looks": looks, "activities": named}
+
+
+def draft_motivating_fields(motivating: int) -> dict[str, int]:
+    """Bind the number of motivating analyses that read the target."""
+    return {"motivating": motivating}
+
+
+def draft_signal_fields(signal: str) -> dict[str, str]:
+    """Bind the diagnostic finding in the source wording."""
+    return {"signal": signal}
+
+
+def draft_variant_name_fields(words: str) -> dict[str, str]:
+    """Bind the displayed variant label at the start of its explanation."""
+    return {"variant": words[:1].upper() + words[1:]}

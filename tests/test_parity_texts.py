@@ -1253,3 +1253,57 @@ def test_preparation_verdicts_bind_effective_thresholds_and_preserve_formatting(
     assert copy["missing_check"].format_map(draft_missing_rule_fields(12, 100, 0.12, 0.2)) == (
         "12 missing of 100 (12%) < 20%"
     )
+
+
+def test_preparation_reasons_preserve_the_observed_counts_and_defaults():
+    from hypotrail.ml.tabular.journey import draft_group_fields, draft_imputation_fields, draft_rare_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]["preparation"]
+    assert copy["rare_categories"].format_map(draft_group_fields("origin", {"n_distinct": 7}, 3)) == (
+        "origin has 7 distinct values, and its categories with fewer than 3 rows hold a noticeable share "
+        "of the rows: they are grouped, in this column only."
+    )
+    assert copy["missing_indicator"].format_map(draft_imputation_fields("horsepower", 6, 318)) == (
+        "horsepower is missing in 6 of the 318 rows: an indicator tells the model which values were filled in."
+    )
+    assert copy["rare_check_none"].format_map(draft_rare_fields(0, 3)) == "no category under 3 rows"
+    assert copy["rare_check_some"].format_map(draft_rare_fields(2, 3)) == "2 categories under 3 rows"
+    assert copy["without_transformation"] == "Without transformation"
+
+
+def test_preparation_summary_keeps_rule_order_and_pipeline_values():
+    from hypotrail.ml.tabular.journey import draft_pipeline_code_fields, draft_summary_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]["preparation"]
+    draft = {"reasons": [
+        {"rule": "signed_log", "column": "weight"},
+        {"rule": "missing_indicator", "column": "horsepower"},
+        {"rule": "missing_indicator", "column": "acceleration"},
+        {"rule": "missing_indicator", "column": "horsepower"},
+    ]}
+    assert copy["prepared_recommendation"].format_map(draft_summary_fields(draft, copy["summary"])) == (
+        "Drafted from the data quality check, which does not read the target: "
+        "a missing-value indicator for horsepower and acceleration; a signed log of weight. "
+        "The default (nothing added) stays the comparison option."
+    )
+    assert copy["pipeline"].format_map(draft_pipeline_code_fields({"inactive": 0, "active": 1})) == (
+        "In every case, the model replaces a missing value by the median or the most frequent category, "
+        "puts the numbers on the same scale and codes each category as a 0/1 column."
+    )
+
+
+def test_preparation_and_variant_advice_use_recorded_look_counts_and_diagnostic_phrases():
+    from hypotrail.ml.tabular.journey import draft_look_fields, draft_signal_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]["preparation"]
+    assert copy["target_looks"].format_map(draft_look_fields(2, "the target summary")) == (
+        "This preparation is proposed after 2 look(s) at the target (the target summary)."
+    )
+    assert copy["ebm_question"].format_map(draft_signal_fields("the shape of weight")) == (
+        "Does a readable non-linear model predict with a smaller error by following what the linear model misses: "
+        "the shape of weight?"
+    )
+    assert copy["look_explanation"].startswith("A look at the target is an analysis")

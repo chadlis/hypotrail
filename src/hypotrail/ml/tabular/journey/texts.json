@@ -918,11 +918,41 @@
         "evidence": "Adopting rests on the final test's evaluation of the chosen configuration, which is missing or no longer current, and the final test is opened only once. What remains: keep the baseline or conclude inconclusive, saying why."
       },
       "preparation": {
+        "no_change": "no change",
+        "drafted_prefix": "drafted: ",
+        "unchanged_reason": "The data quality check, which does not read the target, finds nothing the rules act on (many rare categories, many missing cells, values outside a declared range, a skewed distribution): nothing is added.",
+        "without_transformation": "Without transformation",
+        "comparison_reason": "Nothing is added, to compare: the model keeps only the fixed preparation.",
+        "look_explanation": "A look at the target is an analysis that read the variable to predict. This is not a mistake: it is recorded because a choice guided by the target can make the development figures slightly optimistic.",
+        "variant_fallback": "this variant",
+        "calibration_signal": "the spread of its scores (their calibration)",
+        "diagnostic_signal_fallback": "the pattern the diagnostics show",
+        "distribution_first": "Before the preparation is proposed, the distribution of {column} is read: a column whose values span a wide range may need a log transform. Only that column is read, never the target.",
+        "rare_categories": "{column} has {distinct} distinct values, and its categories with fewer than {threshold} rows hold a noticeable share of the rows: they are grouped, in this column only.",
+        "missing_indicator": "{column} is missing in {missing} of the {rows} rows: an indicator tells the model which values were filled in.",
         "extreme_tail": "{column} goes up to {maximum:g} while {tail_percent} % of the rows are at or below {quantile_value:g}: a few extreme values are capped at the training quantiles {cap_lower:g} and {cap_upper:g}.",
         "outside_range": "{column} has values outside the range the case declares: capped at the training quantiles {cap_lower:g} and {cap_upper:g}.",
+        "strong_skew": "The distribution of {column} is strongly skewed (a long tail of large values): a signed log brings its scale closer to the others.",
+        "skewed_distribution": "The distribution of {column} is skewed (a long tail of large values): a signed log brings its scale closer to the others.",
         "missing_check": "{missing} missing of {rows} ({share_percent}%) {comparison} {minimum_share_percent}%",
         "skew_check": "skewness {skewness} {comparison} {skew_limit:g}",
-        "tail_check": "max {maximum} {comparison} {tail_multiplier:g} × q{tail_percent} ({bound})"
+        "tail_check": "max {maximum} {comparison} {tail_multiplier:g} × q{tail_percent} ({bound})",
+        "range_check": "{outside} values outside the declared range",
+        "rare_check_some": "{count} categories under {threshold} rows",
+        "rare_check_none": "no category under {threshold} rows",
+        "summary": {
+          "rare_categories": "rare categories grouped ({columns}; the setting applies to every categorical column)",
+          "missing_indicator": "a missing-value indicator for {columns}",
+          "cap_declared_range": "caps on {columns}",
+          "signed_log": "a signed log of {columns}"
+        },
+        "prepared_recommendation": "Drafted from the data quality check, which does not read the target: {summary}. The default (nothing added) stays the comparison option.",
+        "pipeline": "In every case, the model replaces a missing value by the median or the most frequent category, puts the numbers on the same scale and codes each category as a {inactive}/{active} column.",
+        "target_looks": "This preparation is proposed after {looks} look(s) at the target ({activities}).",
+        "motivating_analyses": "{motivating} of the analyses that motivate it read the target.",
+        "variant_explanation": "{variant} is proposed after the diagnostics of the linear model showed a pattern it does not follow: a trial chosen after seeing these rows, so its comparison is recorded as data-contingent.",
+        "ebm_question": "Does a readable non-linear model predict with a smaller error by following what the linear model misses: {signal}?",
+        "ebm_recommendation": "The diagnostics of the linear model flag {signal}: the Explainable Boosting Machine (EBM), a readable non-linear model, is drafted beside the penalty chosen by nested cross-validation to test it. Each variant spends one trial of the budget of three and adds a little selection optimism; the EBM, chosen after the diagnostics, is recorded as data-contingent."
       },
       "companion": {
         "title": "Hypotrail study",
