@@ -1638,3 +1638,88 @@ def test_seeded_panel_sample_uses_the_original_optional_unit_default():
     assert caption.format_map(panel_sample_caption_fields("8", "318", "observations")) == (
         "Preview · 8 observations drawn at random among the 318 development rows"
     )
+
+
+def test_panel_keeps_method_diagrams_and_what_if_drawer_copy():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "clients/vscode-companion/media/copy/figures.js",
+        b"""HT.copy.figures = {
+            diagrams: {
+                partition: {title: ' Split ', methods: {quantile_stratified: 'Quantiles', temporal: 'Later'}},
+                folds: {title: ordered => (ordered ? ' In order ' : ' In blocks '), block: i => `fold ${i}`},
+                pipeline: {title: 'Preparation'}, oneSe: {band: 'best + one standard error'},
+                ledger: {revision: r => `revision ${r}`}, ignored: unknown(),
+            },
+            whatif: {open: ' Open ', calm: 'Read only', whyBody: 'Mixed rule and model prose'},
+        };""",
+    )
+    copy = program["read_panel_copy"](source)
+    assert copy == {
+        "diagrams": {
+            "partition": {"title": " Split ", "methods": {"quantile_stratified": "Quantiles"}},
+            "folds": {
+                "title": {"parameters": ["ordered"], "variants": {"ordered": " In order ", "unordered": " In blocks "}},
+                "block": {"parameters": ["i"], "template": "fold {i}"},
+            },
+            "pipeline": {"title": "Preparation"},
+            "oneSe": {"band": "best + one standard error"},
+            "ledger": {"revision": {"parameters": ["r"], "template": "revision {r}"}},
+        },
+        "whatif": {"open": " Open ", "calm": "Read only"},
+    }
+
+
+def test_refusal_and_ask_titles_bind_original_optional_parentheses():
+    program = runpy.run_path(str(SCRIPT))
+    core = program["Source"](
+        "clients/vscode-companion/media/copy/core.js",
+        b"""HT.copy.core = {
+            refusedTitle: (code, reason) => ` Refusal ${code}${reason ? ' (' + reason + ')' : ''}`,
+        };""",
+    )
+    learn = program["Source"](
+        "clients/vscode-companion/media/copy/learn.js",
+        b"""HT.copy.learn = {
+            aboutLine: (kind, id, label) => `${kind} ${id}${label ? ` (${label})` : ''}`,
+        };""",
+    )
+    assert program["read_panel_copy"](core)["refusedTitle"] == {
+        "parameters": ["code", "reason"],
+        "variants": {"with_reason": " Refusal {code} ({reason})", "without_reason": " Refusal {code}"},
+    }
+    assert program["read_panel_copy"](learn)["aboutLine"] == {
+        "parameters": ["kind", "id", "label"],
+        "variants": {"with_label": "{kind} {id} ({label})", "without_label": "{kind} {id}"},
+    }
+    changed = program["Source"](core.path, core.content.replace(b"' (' + reason", b"unreviewed(reason)"))
+    with pytest.raises(ValueError, match="Unmapped compound"):
+        program["read_panel_copy"](changed)
+
+
+def test_method_diagram_and_notice_bindings_select_the_legacy_variants():
+    from hypotrail.ml.tabular.journey import (
+        panel_about_line_variant,
+        panel_folds_title_variant,
+        panel_refused_title_variant,
+    )
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["panel"]
+    assert copy["figures"]["whatif"] == {
+        "calm": "A preview on figures already computed: nothing is recorded.",
+        "open": "Open What if? in a wide tab",
+    }
+    folds = copy["figures"]["diagrams"]["folds"]["title"]["variants"]
+    refusal = copy["core"]["refusedTitle"]["variants"]
+    about = copy["learn"]["aboutLine"]["variants"]
+    assert folds[panel_folds_title_variant(True)] == "Cross-validation: the development rows in time-ordered blocks"
+    assert folds[panel_folds_title_variant(False)] == "Cross-validation: the development rows in blocks"
+    assert refusal[panel_refused_title_variant("")].format(code="refused") == "The engine refused: refused"
+    assert refusal[panel_refused_title_variant("reason")].format(code="refused", reason="reason") == (
+        "The engine refused: refused (reason)"
+    )
+    assert about[panel_about_line_variant("")].format(kind="result", id="identifier") == "result identifier"
+    assert about[panel_about_line_variant("label")].format(kind="result", id="identifier", label="label") == (
+        "result identifier (label)"
+    )

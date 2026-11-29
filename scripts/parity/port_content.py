@@ -256,7 +256,7 @@ _LEARN_COPY = {
     "hideConcept", "hideCards", "showCards", "cardsHidden", "noCards", "exampleNeeded",
     "predictTag", "predictionsTitle", "yourAnswer", "revealTitle", "revealLater", "keptLocal",
     "resetAnswers", "noPredictions", "ask", "askTitle", "askAbout", "askQuestion",
-    "askHint", "askCopy", "handoffTitle", "handoffIntro", "exportButton",
+    "askHint", "askCopy", "aboutLine", "handoffTitle", "handoffIntro", "exportButton",
     "exportFolder", "exportFiles", "exportFile", "exportOut", "exportIncomplete",
     "exportStaleReport", "openFolder", "afterStudyTitle", "reviewerLine",
 }
@@ -270,12 +270,12 @@ _CORE_COPY = {
     "reading", "updating", "loadErrorTitle", "loadErrorDetail", "loadErrorNext", "retry",
     "lastRead", "viewError", "engineVerbatim", "failedTitle", "invalidTitle", "cancelledTitle",
     "problemsTitle", "notPromotedTitle", "recordedWords", "modalCancel", "close", "showValues",
-    "hideValues", "small", "working",
+    "hideValues", "small", "working", "refusedTitle",
 }
 _FIGURES_COPY = {
     "lookAt", "figuresOf", "noChart", "reading", "frames", "quality", "residuals", "budget",
     "perFold", "intervalKind", "devFinal", "conclusionParts", "after", "running", "runningWhat",
-    "limits", "fallbackHeadlines", "decidedBy", "decision", "figuresInPath",
+    "limits", "fallbackHeadlines", "decidedBy", "decision", "figuresInPath", "diagrams", "whatif",
 }
 _EVIDENCE_COPY = {
     "resultsTitle", "filterLabel", "filters", "staleBadge", "integrityBadge", "notCited",
@@ -385,6 +385,11 @@ _PANEL_EXCLUSIONS = {
         "finalTest": {"sealed", "sealedNext", "measured"},
     },
 }
+_PANEL_SUBSECTIONS = {
+    ("figures", "whatif"): {"calm", "open"},
+    ("figures", "diagrams"): {"partition", "folds", "pipeline", "oneSe", "ledger"},
+    ("figures", "diagrams", "partition", "methods"): {"quantile_stratified"},
+}
 
 
 _COMPOUND_PANEL_TEMPLATES = {
@@ -404,6 +409,15 @@ _COMPOUND_PANEL_TEMPLATES = {
     ("eda", "regression", "requestQuestion"): (
         ("activity", "column"), ("===", "activity", ("string", "eda.distribution")),
         ("distribution", "mean_by"),
+    ),
+    ("figures", "diagrams", "folds", "title"): (
+        ("ordered",), "ordered", ("ordered", "unordered"),
+    ),
+    ("core", "refusedTitle"): (
+        ("code", "reason"), "reason", ("with_reason", "without_reason"),
+    ),
+    ("learn", "aboutLine"): (
+        ("kind", "id", "label"), "label", ("with_label", "without_label"),
     ),
 }
 _OPERATORS = {
@@ -434,7 +448,7 @@ def _condition(node, label):
 def read_compound_panel_template(path, node):
     """Compile the two text variants from one verified conditional AST."""
     parameters, condition, variants = _COMPOUND_PANEL_TEMPLATES[path]
-    label = "Step Card" if path[0] == "stepcard" else "EDA"
+    label = {"stepcard": "Step Card", "eda": "EDA"}.get(path[0], "panel")
     if node["kind"] != "function" or tuple(node["parameters"]) != parameters:
         raise ValueError(f"Unmapped compound {label} template signature.")
 
@@ -450,6 +464,13 @@ def read_compound_panel_template(path, node):
                            for part in node["parts"])
         if kind == "slot":
             return text(node["syntax"], branch, conditional_allowed=conditional_allowed)
+        if node.get("type") == "BinaryExpression":
+            left, operator, right = node["children"]
+            if operator.get("type") == "PlusToken":
+                return (
+                    text(left, branch, conditional_allowed=conditional_allowed)
+                    + text(right, branch, conditional_allowed=conditional_allowed)
+                )
         if kind == "conditional" and conditional_allowed and _condition(node["condition"], label) == condition:
             visited.append(1)
             return text(node[branch], branch, conditional_allowed=False)
@@ -777,6 +798,9 @@ def read_panel_copy(source: Source) -> dict:
             return [convert(item, (*path, str(index))) for index, item in enumerate(node["items"])]
         if kind == "object":
             members = node["entries"]
+            selected = _PANEL_SUBSECTIONS.get(qualified)
+            if selected is not None:
+                members = [entry for entry in members if entry.get("key") in selected]
             if name == "eda" and path == ("regression",):
                 members = compose_eda_regression(node, bindings, _EDA_REGRESSION_COPY)
             if name == "junior" and path == ("nextMove",):
