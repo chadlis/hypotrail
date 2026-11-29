@@ -7,10 +7,15 @@ and the residual grouping of activities.py and eda.py.
 import math
 from collections import Counter
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 
 import numpy as np
 
-from hypotrail.ml.partitions import DEV
+from hypotrail.core import artifacts, canonical, evaluator, exposure, revisions, scorers
+from hypotrail.core import study as layout
+from hypotrail.core.errors import IntegrityError, InvalidInputError
+from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
+from hypotrail.ml.tabular import assess, development
 
 
 _NUMERIC = {"numeric", "integer"}
@@ -23,6 +28,7 @@ _SEGMENT_ROWS = 100
 _SCATTER_POINTS = 150
 _CHECK_ALPHA = 0.01
 _SLOPE_BAND = (0.8, 1.2)
+_STAGE = "diagnostics"
 
 
 def _cell_text(value) -> str:
@@ -311,3 +317,87 @@ def development_diagnostics(
         "heteroscedasticity": _heteroscedasticity(predicted, residual, order),
         "linear_checks": _linear_checks(candidate, target, predicted, residual, values, numeric, segments),
     }
+
+
+def _assessment_observation(study, spec, workload, configuration, assessment_id):
+    assessment = layout.find_assessment(study, assessment_id)
+    if assessment is None:
+        raise InvalidInputError(
+            "ASSESSMENT_NOT_FOUND", "The Study keeps no Assessment with that ID.",
+            stage=_STAGE, details={"assessment_id": assessment_id},
+        )
+    observation, manifest, references = assess.development_observation_record(
+        study, spec, assessment["observation_set_id"], stage=_STAGE,
+    )
+    effective = manifest["effective_config"]
+    if (
+        assessment["study_revision"] != revisions.identity(spec) or assessment["references_ref"] != references
+        or manifest["technical_status"] != "completed" or manifest["effective_config_digest"] != canonical.digest(effective)
+        or observation["provenance"].get("configuration") != configuration
+        or (effective.get("configuration") or {}).get("id") != configuration
+        or (effective.get("protocol") or {}).get("protocol_digest") != spec["protocol_digest"]
+        or effective.get("bounds") != {"fit_partition": DEV, "validation": "out_of_fold"}
+        or workload not in manifest["input_refs"]
+    ):
+        raise InvalidInputError(
+            "OBSERVATIONS_INVALID", "The diagnostics require Assessments of the current development Configurations.", stage=_STAGE,
+        )
+    return observation, effective, references
+
+
+def read_development(
+    study: Path, *, linear_assessment_id: str, baseline_assessment_id: str, partition: str = DEV,
+) -> dict:
+    """Read the out-of-fold diagnostics of the current tabular Study without recording an Exposure."""
+    exposure.refuse_public_check(PUBLIC_CHECK, partition)
+    if partition != DEV:
+        raise InvalidInputError("PARTITION_NOT_DECLARED", "The diagnostics require the development Partition.", stage=_STAGE)
+    spec = layout.read_spec(study)
+    evaluator.refuse_protected(spec, stage="study")
+    workload = layout.tabular_workload_ref(spec)
+    if workload is None or spec["domain"] != scorers.REGRESSION:
+        raise InvalidInputError("UNSUPPORTED_CAPABILITY", "The diagnostics require a tabular Study.", stage="study")
+
+    linear, linear_config, linear_references = _assessment_observation(study, spec, workload, "linear", linear_assessment_id)
+    baseline, baseline_config, baseline_references = _assessment_observation(
+        study, spec, workload, "mean_baseline", baseline_assessment_id,
+    )
+    if linear_references["sha256"] != baseline_references["sha256"]:
+        raise IntegrityError("DATA_INTEGRITY", "The Assessments used different development References.", stage=_STAGE)
+
+    declaration = canonical.loads(artifacts.read_verified(study, workload))
+    data = development.read(study, spec, declaration)
+    if any(config["input_digests"].get("dataset") != data.digest for config in (linear_config, baseline_config)):
+        raise IntegrityError("DATA_INTEGRITY", "The development export differs from the one used to fit the models.", stage=_STAGE)
+    ids, observed, predicted = assess.read_development_observations(study, linear, linear_references, stage=_STAGE)
+    baseline_ids, _, baseline_predictions = assess.read_development_observations(study, baseline, baseline_references, stage=_STAGE)
+    if ids != baseline_ids:
+        raise IntegrityError("DATA_INTEGRITY", "The Assessments used different development rows.", stage=_STAGE)
+    points_by_id = dict(zip(ids, zip(observed, predicted, baseline_predictions, strict=True), strict=True))
+    values, fitted, reference = zip(*(points_by_id[row_id] for row_id in data.ids), strict=True)
+    target = declaration["target_column"]
+    if any(row[target] != value for row, value in zip(data.rows, values, strict=True)):
+        raise IntegrityError("DATA_INTEGRITY", "The References differ from the development targets.", stage=_STAGE)
+
+    columns = declaration["columns"]
+    preparation = linear_config["configuration"]["declared"]["preparation"]
+    used = set(preparation["numeric"] + preparation["categorical"])
+    feature_types = {name: column["type"] for name, column in columns.items() if name in used and column["role"] == "feature"}
+    if feature_types.keys() != used or target in used:
+        raise IntegrityError("DATA_INTEGRITY", "The recorded features differ from the Workload declaration.", stage=_STAGE)
+    periods = [name for name, column in columns.items() if column["role"] == "time"]
+    period = periods[0] if len(periods) == 1 else None
+    rows = {row_id: {name: row[name] for name in feature_types} for row_id, row in zip(data.ids, data.rows, strict=True)}
+    if period is not None:
+        integer = columns[period]["type"] == "integer"
+        for row_id, row in zip(data.ids, data.rows, strict=True):
+            value = row[period]
+            rows[row_id][period] = int(value) if integer and value is not None else value
+    try:
+        diagnostics = development_diagnostics(
+            partition, rows, values, {"linear": fitted, "mean_baseline": reference}, feature_types,
+            candidate="linear", period_column=period, period_unit=columns[period].get("unit") if period else None,
+        )
+    except ValueError:
+        raise IntegrityError("DATA_INTEGRITY", "The diagnostics require finite, aligned development points.", stage=_STAGE) from None
+    return {**diagnostics, "unit": declaration["target_unit"]}

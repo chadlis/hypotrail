@@ -78,6 +78,7 @@
     "model_year": {
       "type": "integer",
       "role": "time",
+      "unit": "year (19xx)",
       "availability": {
         "value": "available_at_prediction",
         "status": "scenario_assumption",

@@ -1,7 +1,167 @@
 """Check the pinned development diagnostics on invented Observations."""
 
+import csv
+import json
+
 import numpy as np
 import pytest
+from _study_helpers import EXAMPLES, run_json
+from test_tabular_init import initialize
+from test_tabular_run import authorize_export, execute
+
+from hypotrail.core import artifacts, canonical, study as layout
+from hypotrail.core.errors import IntegrityError, InvalidInputError
+from hypotrail.ml.tabular import development, diagnostics as tabular_diagnostics
+
+
+@pytest.fixture
+def assessed_study(tmp_path, monkeypatch):
+    examples = tmp_path / "examples"
+    workload = examples / "auto_mpg" / "workload.json"
+    workload.parent.mkdir(parents=True)
+    declaration = json.loads((EXAMPLES / "auto_mpg" / "workload.json").read_bytes())
+    rows = [
+        {
+            "row_id": f"invented-{power}-{mass}", "fold": (power + mass) % 5 + 1,
+            "mpg": 10 + power + 2 * mass + (power - 4.5)**2 + (mass - 4.5)**2,
+            "cylinders": 4, "displacement": 100, "horsepower": 40 + power, "weight": 1500 + 10 * mass,
+            "acceleration": 3, "model_year": 70 + mass % 3, "origin": "1", "car_name": "synthetic",
+        }
+        for power in range(10) for mass in range(10)
+    ]
+    assignment = tmp_path / "assignment.csv"
+    memberships = ("row_id,partition,fold\n" + "".join(
+        f"{row['row_id']},dev,{row['fold']}\n" for row in rows
+    ) + "synthetic-final,public_check,\n").encode()
+    assignment.write_bytes(memberships)
+    declaration["memberships"] = {"sha256": canonical.sha256_hex(memberships), "dev": len(rows), "public_check": 1, "folds": 5}
+    workload.write_bytes(canonical.dumps(declaration))
+    study = tmp_path / "study"
+    initialize((examples, workload, assignment), study)
+    export = tmp_path / "development.csv"
+    with export.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, ["row_id", "fold", *declaration["columns"]], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(reversed(rows))
+    authorize_export(monkeypatch, export)
+    assessments = {}
+    for sequence, configuration in ((2, "mean_baseline"), (6, "linear")):
+        code, ran, stderr = execute(study, configuration, sequence=sequence)
+        assert code == 0, (ran, stderr)
+        code, assessed, stderr = run_json(
+            "assess", "--study", study, "--observations", ran["observation_set_id"], "--scorer", "regression_mae_v1",
+            "--references", "tabular_dev", "--read-sequence", str(sequence + 2),
+        )
+        assert code == 0, (assessed, stderr)
+        assessments[configuration] = assessed["assessment"]
+    return study, export, rows, assessments
+
+
+def read(study, assessments, **options):
+    return tabular_diagnostics.read_development(
+        study, linear_assessment_id=assessments["linear"]["assessment_id"],
+        baseline_assessment_id=assessments["mean_baseline"]["assessment_id"], **options,
+    )
+
+
+def test_track_read_uses_verified_assessments_without_a_write(assessed_study):
+    study, _, rows, assessments = assessed_study
+    before = {file.relative_to(study): file.read_bytes() for file in study.rglob("*") if file.is_file()}
+
+    result = read(study, assessments)
+
+    assert {file.relative_to(study): file.read_bytes() for file in study.rglob("*") if file.is_file()} == before
+    assert result["unit"] == "mpg"
+    assert [(flag["check"], flag["feature"]) for flag in result["linear_checks"]["flags"] if flag["feature"]] == [
+        ("nonlinearity", "horsepower"), ("nonlinearity", "weight"),
+    ]
+    [period] = result["residuals_by"]
+    assert period["column"] == "model_year"
+    assert [group["value"] for group in period["groups"]] == ["70", "71", "72"]
+    assert all(group["models"].keys() == {"linear", "mean_baseline"} for group in period["groups"])
+    assert sum(group["n_rows"] for group in period["groups"]) == 100
+    assert {point["row_key"]: point["observed"] for point in result["scatter"]["points"]} == {
+        row["row_id"]: row["mpg"] for row in rows
+    }
+    assert "synthetic-final" not in json.dumps(result)
+
+
+@pytest.mark.parametrize(("failure", "code"), (
+    ("wrong_partition", "PUBLIC_CHECK_REFUSED"), ("wrong_configuration", "OBSERVATIONS_INVALID"),
+    ("stale_assessment", "OBSERVATIONS_INVALID"), ("public_observation", "PUBLIC_CHECK_REFUSED"),
+    ("non_tabular_study", "UNSUPPORTED_CAPABILITY"), ("protected_study", "RANKING_HELD_OUT_REFUSED"),
+    ("changed_attempt", "OBSERVATIONS_INVALID"),
+))
+def test_track_read_refuses_other_inputs_before_opening_any_points(assessed_study, monkeypatch, failure, code):
+    study, _, _, assessments = assessed_study
+    linear = assessments["linear"]
+    if failure == "wrong_configuration":
+        assessments["linear"] = assessments["mean_baseline"]
+    if failure == "stale_assessment":
+        old = layout.find_assessment
+        monkeypatch.setattr(layout, "find_assessment", lambda path, identity: (
+            {**linear, "study_revision": {**linear["study_revision"], "number": 2}}
+            if identity == linear["assessment_id"] else old(path, identity)
+        ))
+    if failure == "public_observation":
+        old = layout.find_observation_set
+        baseline = assessments["mean_baseline"]["observation_set_id"]
+
+        def public_observation(path, identity):
+            observation, manifest = old(path, identity)
+            if identity == baseline:
+                observation = {**observation, "provenance": {**observation["provenance"], "partition": "public_check"}}
+            return observation, manifest
+
+        monkeypatch.setattr(layout, "find_observation_set", public_observation)
+    if failure in ("non_tabular_study", "protected_study"):
+        spec = {"domain": "ranking", "partition": "held_out"} if failure == "protected_study" else {"domain": "regression"}
+        monkeypatch.setattr(layout, "read_spec", lambda _: spec)
+        monkeypatch.setattr(layout, "find_assessment", lambda *_: pytest.fail("Looked for an Assessment before refusing"))
+    if failure == "changed_attempt":
+        old = layout.find_observation_set
+
+        def changed_attempt(path, identity):
+            observation, manifest = old(path, identity)
+            if identity == linear["observation_set_id"]:
+                manifest = {**manifest, "effective_config": {**manifest["effective_config"], "bounds": {}}}
+            return observation, manifest
+
+        monkeypatch.setattr(layout, "find_observation_set", changed_attempt)
+    verified = artifacts.read_verified
+
+    def metadata_only(path, ref):
+        assert ref["role"] in ("assessment", "observation_set", "tabular_workload"), ref["role"]
+        return verified(path, ref)
+
+    monkeypatch.setattr(artifacts, "read_verified", metadata_only)
+    monkeypatch.setattr(development, "read", lambda *_: pytest.fail("Opened the development export before refusing"))
+    options = {"partition": "public_check"} if failure == "wrong_partition" else {}
+    with pytest.raises(InvalidInputError) as caught:
+        read(study, assessments, **options)
+    assert caught.value.code == code
+
+
+@pytest.mark.parametrize("role", ("references", "observations"))
+def test_track_read_refuses_changed_scored_artifacts(assessed_study, role):
+    study, _, _, assessments = assessed_study
+    observation, _ = layout.find_observation_set(study, assessments["linear"]["observation_set_id"])
+    ref = assessments["linear"]["references_ref"] if role == "references" else observation["normalized_ref"]
+    artifacts.resolve(study, ref["path"]).write_bytes(b"changed")
+
+    with pytest.raises(IntegrityError) as caught:
+        read(study, assessments)
+    assert caught.value.code == "ARTIFACT_INTEGRITY"
+
+
+def test_track_read_refuses_a_new_export_pin_after_fitting(assessed_study, monkeypatch):
+    study, export, _, assessments = assessed_study
+    export.write_bytes(export.read_bytes().replace(b",synthetic\n", b",different\n"))
+    authorize_export(monkeypatch, export)
+
+    with pytest.raises(IntegrityError) as caught:
+        read(study, assessments)
+    assert caught.value.code == "DATA_INTEGRITY"
 
 
 def diagnostics(rows, observed, predictions, features, **options):

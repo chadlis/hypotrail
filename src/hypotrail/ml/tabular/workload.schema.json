@@ -104,6 +104,7 @@
       "properties": {
         "type": {"enum": ["numeric", "integer", "category", "string"]},
         "role": {"enum": ["feature", "target", "identifier", "group_id", "time"]},
+        "unit": {"$ref": "#/$defs/text"},
         "availability": {
           "type": "object",
           "additionalProperties": false,
