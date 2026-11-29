@@ -396,6 +396,7 @@ def read(
                         start = 0 if training_execution else structural_completed or 0
                         steps["current"]["work"] = _structural_work(copy["structural_work"], start)
     current = steps["current"]
+    look_count = target_looks(study, journal)
     cards_copy = _catalog("step_cards")["steps"]
     card_copy = cards_copy[_DISCOVER_DATA]
     glossary = _catalog("glossary")["terms"] if part in ("pause", "glossary", "all") else {}
@@ -493,7 +494,7 @@ def read(
                 criterion_measure, content["steps"][_SUCCESS_CRITERION], glossary[_SUCCESS_CRITERION],
             )
         elif current["step"] == _PREPARATION and structural_evidence is not None:
-            context, templates = _preparation_pause(study, spec, declaration, structural_evidence, None)
+            context, templates = _preparation_pause(study, spec, declaration, structural_evidence, None, look_count=look_count)
             if "restatement" in context:
                 term = glossary["data_contingent_decision"]
                 preparation = content["steps"][_PREPARATION]
@@ -542,7 +543,7 @@ def read(
         "cards": {"schema_version": "step-cards/1", "current": current["n"] if current else None, "total": steps["total"], "steps": cards},
         "todo": [],
         "since": changes if part in ("path", "all") else [],
-        "ledger": {"target_looks": target_looks(study, journal), "lines": []},
+        "ledger": {"target_looks": look_count, "lines": []},
         "deliverables": [],
         "pills": {
             "defensible": {"state": "pending", "points": []},
@@ -593,7 +594,9 @@ def _preparation_review(
     return _preparation_pause(study, spec, workload, evidence, selected)
 
 
-def _preparation_pause(study, spec, workload, evidence, selected) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+def _preparation_pause(
+    study, spec, workload, evidence, selected, *, look_count: int | None = None,
+) -> tuple[guide.PauseContext, guide.PauseTemplates]:
     from .study import SAMPLING_ROLE
 
     quality, distributions = evidence
@@ -603,17 +606,28 @@ def _preparation_pause(study, spec, workload, evidence, selected) -> tuple[guide
     draft = preprocessing_draft(
         workload, quality, distributions, kept_uncertain=applied_uncertain_features(workload, feature_history), column_order=order,
     )
-    copy = _catalog("texts")["python"]["preparation"]
+    copy = _catalog("texts")["python"]
     decision_id = selected or ("draft" if draft["drafted"] else "default")
     reasons = draft["reasons"]
     if decision_id == "default":
         proposal = draft["alternatives"][0]["why"]
     elif len(reasons) == 1 and reasons[0]["rule"] == "signed_log":
-        proposal = copy["signed_log_proposal"].format(feature=reasons[0]["column"])
+        proposal = copy["preparation"]["signed_log_proposal"].format(feature=reasons[0]["column"])
     else:
         return {"availability": "blocked"}, {}
     cited_ids = [quality[0], *(identifier for identifier, _ in distributions.values())]
-    return {"restatement": proposal, "cited_ids": cited_ids}, {"value": {"id": decision_id, "words": proposal}}
+    templates: guide.PauseTemplates = {"value": {"id": decision_id, "words": proposal}}
+    if look_count is not None and decision_id == "draft":
+        summary = copy["guide"]["decision_summary"]
+        digest = [
+            summary["preprocessing"].format(training_population=summary["training_folds"]),
+            copy["guide"]["recommendation"].format(**guide_recommendation_fields(draft)),
+            copy["preparation"]["pipeline"].format(inactive=0, active=1),
+        ]
+        if look_count == 0:
+            digest.append(summary["preparation_without_target_look"])
+        templates["digest"] = digest
+    return {"restatement": proposal, "cited_ids": cited_ids}, templates
 
 
 def _variant_review(study, spec, workload) -> tuple[guide.PauseContext, guide.PauseTemplates]:

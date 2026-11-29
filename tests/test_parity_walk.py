@@ -104,9 +104,10 @@ def _adopt_drafted_preparation(tmp_path, monkeypatch, **export_options):
     chat = json.loads(REFERENCE.with_name("08-preprocessing.chat.json").read_bytes())
     proposal, = (part["text"] for part in chat[1]["parts"] if part["k"] == "eng")
     explain = "\n\n".join(part["text"] for part in chat[2]["explain"] if part["k"] == "eng")
+    assert "".join(segment["text"] for segment in pause["digest"]) == chat[0]["parts"][1]["text"]
     assert "".join(segment["text"] for segment in pause["proposal"] or ()) == proposal
     assert "".join(segment["text"] for segment in pause["explain"]) == explain
-    assert explicit["pause"]["proposal"] is None and explicit["pause"]["explain"] == []
+    assert explicit["pause"]["digest"] == [] and explicit["pause"]["proposal"] is None and explicit["pause"]["explain"] == []
     revision = decisions.records(study)[0]["revision"]
     path_steps = path["steps"]["list"]
     assert len(path_steps) == 14
@@ -135,6 +136,27 @@ def test_native_preparation_matches_the_approved_draft_pause(tmp_path, monkeypat
     assert following["steps"]["current"]["step"] == "train_eda"
     assert following["steps"]["current"]["n"] == 9
     assert following["pause"] is None
+
+
+def test_native_preparation_digest_does_not_claim_no_prior_target_look(tmp_path, monkeypatch):
+    study = _walk_native_framing(
+        tmp_path, monkeypatch, horsepower=(10, 12, 11, 11, 100), target_values=(12, 28, 25, 36, 44),
+    )
+    code, advanced, err = _advance(study, write_journal.write_sequence(study), "synthetic-quality-before-look")
+    assert code == 0 and err == "" and advanced["pause"]["id"] == "preprocessing"
+    code, looked, err = run_json(
+        "explore", "--study", study, "--analysis", "target_summary",
+        "--read-sequence", advanced["write_sequence"], "--request-id", "synthetic-prior-target-look",
+    )
+    assert code == 0 and err == "" and looked["exploration"]["reads_target"] is True
+    before = write_journal.entries(study)
+    read = _check_framing_pause(study, "08-preprocessing-pause.json", 8)
+    assert read["ledger"]["target_looks"] == 1
+    chat = json.loads(REFERENCE.with_name("08-preprocessing.chat.json").read_bytes())
+    assert "".join(segment["text"] for segment in read["pause"]["digest"]) == (
+        chat[0]["parts"][1]["text"].split(" Look at the target:")[0]
+    )
+    assert write_journal.entries(study) == before
 
 
 def test_native_training_resumes_with_a_new_parent_and_reaches_the_approved_read(tmp_path, monkeypatch):
