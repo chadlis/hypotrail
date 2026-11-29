@@ -233,9 +233,11 @@ def assert_refused_without_a_write(study, monkeypatch, refusal):
     assert snapshot(study) == before
 
 
-def test_step_work_without_a_pause_uses_the_cores_progress_lines(study, monkeypatch):
+@pytest.mark.parametrize("segments", [False, True], ids=["plain-text", "segments"])
+def test_step_work_without_a_pause_uses_the_cores_progress_lines(study, monkeypatch, segments):
     lines = ["Next: fit the line, run without asking you.", "Next: score the line, run without asking you."]
     calls, child = journal_child(study)
+    text = "\n".join(lines)
 
     def view(folder):
         result = plan_view(folder, [RUN, ASSESS])
@@ -243,7 +245,7 @@ def test_step_work_without_a_pause_uses_the_cores_progress_lines(study, monkeypa
             result["pause"] = None
             result["steps"] = {"current": {
                 "step": "synthetic-automatic", "work": {
-                    "commands": [RUN, ASSESS], "text": [{"text": "\n".join(lines)}],
+                    "commands": [RUN, ASSESS], "text": [{"text": text}] if segments else text,
                 },
             }}
         return result
@@ -433,3 +435,9 @@ def test_journey_advance_preserves_real_first_write_on_assess_refusal(actual_wri
     assert read["assessments"] == []
     journal = write_journal.entries(study)[2:]
     assert [(entry["command"], entry["phase"]) for entry in journal] == [("run ml", "begin"), ("run ml", "end")]
+
+
+def test_a_report_is_not_a_planned_study_writer(study, monkeypatch):
+    plan = [{"command": "report", "arguments": ["--out", "unwritten-report.html"]}]
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: plan_view(folder, plan))
+    assert_refused_without_a_write(study, monkeypatch, "COMMAND_NOT_ALLOWED")

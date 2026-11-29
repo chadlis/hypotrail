@@ -1189,7 +1189,6 @@ _ADVANCE_COMMAND_OPTIONS = {
     ("run", "agent"): {"--mode", "--config", "--request-id", "--retry-of"},
     ("assess",): {"--observations", "--scorer", "--references"},
     ("compare",): {"--control", "--candidate", "--factor"},
-    ("report",): {"--out"},
 }
 _ADVANCE_LIVE_OPTIONS = (
     "--partition", "--repeats", "--model", "--cases", "--episode-cost-limit-usd", "--price-list",
@@ -1218,7 +1217,7 @@ def _advance_options(plan):
     command = plan.get("command")
     if command == "import":
         raise _advance_refusal("IMPORT_REFUSED", "A person starts an Import directly.")
-    if command not in ("run", "assess", "compare", "report", "profile"):
+    if command not in ("run", "assess", "compare"):
         raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")
     arguments = plan.get("arguments")
     if not isinstance(arguments, list) or any(not isinstance(argument, str) for argument in arguments):
@@ -1243,8 +1242,6 @@ def _advance_options(plan):
     prefix = (command, *arguments[:1]) if command == "run" else (command,)
     if command == "run" and prefix not in _ADVANCE_COMMAND_OPTIONS:
         raise _advance_refusal("ARGUMENTS_NOT_VALID", "A planned run requires the ml or agent Track.")
-    if prefix not in _ADVANCE_COMMAND_OPTIONS:
-        raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey can advance only through planned writers.")
     arguments = arguments[1:] if command == "run" else arguments
     options = []
     words = iter(arguments)
@@ -1290,8 +1287,6 @@ def _advance_child(arguments):
 def _advance_sequence(study, sequence, prefix, values, reply):
     from hypotrail.core import write_journal
 
-    if prefix == ("report",) and reply.get("report", {}).get("exposure", {}).get("recorded") is False:
-        return sequence
     if reply.get("replayed") is True:
         return sequence
     _, entries = write_journal.since(study, sequence)
@@ -1299,7 +1294,7 @@ def _advance_sequence(study, sequence, prefix, values, reply):
     request_id = values.get("--request-id")
     if len(entries) >= 2:
         begin, end = entries[:2]
-        kind = {"run": "attempt", "assess": "assessment", "compare": "comparison"}.get(prefix[0])
+        kind = {"run": "attempt", "assess": "assessment", "compare": "comparison"}[prefix[0]]
         record = reply.get(kind)
         expected = {"kind": kind, "id": record.get(f"{kind}_id")} if isinstance(record, dict) else None
         observation = reply.get("observation_set_id")
@@ -1309,7 +1304,7 @@ def _advance_sequence(study, sequence, prefix, values, reply):
             and begin["command"] == end["command"] == label
             and begin["request_id"] == end["request_id"] == request_id
             and end["outcome"] == "completed"
-            and (kind is None or expected and expected["id"] and expected in written)
+            and expected and expected["id"] and expected in written
             and (observation is None or {"kind": "observation_set", "id": observation} in written)
         ):
             return sequence + 2
@@ -1326,8 +1321,16 @@ def _journey_advance(args) -> int:
         raise _advance_refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered.")
     if not args.request_id.strip():
         raise _advance_refusal("ARGUMENTS_NOT_VALID", "Give a request ID for the advance.")
-    progress = "".join(segment["text"] for segment in work["text"])
+    text = work["text"]
+    progress = text if isinstance(text, str) else "".join(segment["text"] for segment in text)
     lines = progress.splitlines()
+    if len(lines) == 1:
+        lines *= len(planned)
+    if len(lines) != len(planned):
+        raise HypotrailError(
+            "INFRASTRUCTURE_FAILURE", "The planned commands have no matching progress lines. Read the Study again.",
+            stage="infrastructure",
+        )
     sequence, previous = args.read_sequence, {}
     ran, details = [], []
     not_run = list(planned)
@@ -1365,7 +1368,7 @@ def _journey_advance(args) -> int:
                 break
             sequence = _advance_sequence(args.study, sequence, prefix, values, reply)
             previous = reply
-            ran.append({"command": command, "line": lines[index] if len(lines) == len(planned) else progress})
+            ran.append({"command": command, "line": lines[index]})
             if command == "run":
                 observation = reply.get("observation_set_id") or "none"
                 details.append(f"Configuration {values.get('--config')} · request {values['--request-id']} · Observation set {observation}")
