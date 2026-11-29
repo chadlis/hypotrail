@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 from scipy.cluster.hierarchy import leaves_list, linkage
 from scipy.spatial.distance import squareform
-from scipy.stats import rankdata, spearmanr
+from scipy.stats import rankdata, spearmanr, t
 from scipy.stats.contingency import crosstab
 
 from hypotrail.core import artifacts, data, evaluator, write_journal
@@ -51,6 +51,16 @@ MEASURES = {
     CRAMERS_V: "Cramér's V with Bergsma's bias correction (two categorical columns; from 0 to 1)",
     ETA: "the correlation ratio of the numeric column's ranks across the categories (a numeric and a categorical column; from 0 to 1)",
 }
+
+
+def student_t_mean_interval(values: np.ndarray) -> dict | None:
+    """The two-sided 95 percent Student t interval of the mean."""
+    count = len(values)
+    if count < 2:
+        return None
+    mean = float(values.mean())
+    half = float(t.ppf(0.975, count - 1)) * float(values.std(ddof=1)) / count**0.5
+    return {"low": mean - half, "high": mean + half, "level": 0.95, "method": "t"}
 
 FORBIDDEN_FEATURE = "forbidden_feature"
 TOO_FEW_ROWS = "too_few_rows"

@@ -107,12 +107,16 @@
         "role": {"enum": ["feature", "target", "identifier", "group_id", "time"]},
         "unit": {"$ref": "#/$defs/text"},
         "group": {"$ref": "#/$defs/text"},
+        "unit": {"$ref": "#/$defs/text"},
         "special_missing": {
           "description": "A source marker represented by an empty cell in the development export.",
           "type": "object",
           "additionalProperties": false,
           "required": ["value", "meaning"],
-          "properties": {"value": {"$ref": "#/$defs/text"}, "meaning": {"$ref": "#/$defs/text"}}
+          "properties": {
+            "value": {"$ref": "#/$defs/text"}, "meaning": {"$ref": "#/$defs/text"},
+            "status": {"$ref": "#/$defs/text"}, "source": {"$ref": "#/$defs/text"}
+          }
         },
         "availability": {
           "type": "object",
