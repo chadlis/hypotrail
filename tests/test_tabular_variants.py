@@ -162,6 +162,19 @@ def test_new_native_attempts_reduce_the_recommended_draft_to_tuned_alone(develop
     assert draft_variants(workload, spec, attempts, NONLINEAR) == ("ridge_nested_cv",)
 
 
+def test_draft_does_not_offer_an_untried_variant_after_the_budget_is_spent(development_study):
+    from hypotrail.core import artifacts, canonical, study as layout
+    from hypotrail.ml.tabular.variants import draft_variants
+
+    study, _ = development_study
+    spec = layout.read_spec(study)
+    workload = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
+    attempts = [manifest(identifier, spec=spec) for identifier in ("ridge_stronger", "ridge_weaker", "hgb")]
+    assert draft_variants(workload, spec, attempts, NONLINEAR) == ()
+    attempts[0] = manifest("ridge_nested_cv", spec=spec)
+    assert draft_variants(workload, spec, attempts, NONLINEAR) == ("ridge_nested_cv",)
+
+
 def test_latest_applicable_variant_decision_supplies_the_ordered_selection(development_study):
     from hypotrail.core import artifacts, canonical, decisions, study as layout
     from hypotrail.ml.tabular.variants import applied_variants, variant_choice_id

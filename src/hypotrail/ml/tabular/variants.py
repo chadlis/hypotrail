@@ -66,7 +66,11 @@ def draft_variants(
     tuned = ("ridge_nested_cv",)
     if declared_variant(declaration, tuned[0]) is None:
         return ()
-    if declared_variant(declaration, "ebm") is None or MAX_VARIANTS - len(used_variants(spec, manifests)) < 2:
+    used = used_variants(spec, manifests)
+    remaining = MAX_VARIANTS - len(used)
+    if remaining <= 0 and tuned[0] not in used:
+        return ()
+    if declared_variant(declaration, "ebm") is None or remaining < 2:
         return tuned
     if "ebm" in shortlist(declaration, diagnostics)["shortlist"]:
         return (*tuned, "ebm")
