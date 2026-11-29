@@ -1186,6 +1186,7 @@ def _journey(args) -> int:
 
 
 _TYPED_PROPOSALS = {
+    "prediction_time": ("declared",),
     "feature_availability": ('keep:[]',),
     "error_metric": ("mae", "rmse"),
     "preprocessing": ("draft", "default"),
@@ -1669,6 +1670,10 @@ def _verified_journey_proposal(pause, option_id, read_pause):
     step = pause["id"]
     if pause["kind"] != "decision" or option_id not in _TYPED_PROPOSALS.get(step, ()):
         return None
+    if step == "prediction_time":
+        from hypotrail.ml.tabular import journey
+
+        return journey.prediction_time_choice(pause, option_id)
     active = (pause.get("value") or {}).get("id")
     alternate = step == "error_metric" or (step == "preprocessing" and active == "draft" and option_id == "default")
     if active not in _TYPED_PROPOSALS[step] or (active != option_id and not alternate):
@@ -1700,8 +1705,6 @@ def _journey_choice(study, spec, pause, option_id):
     from hypotrail.core import study as layout
     from hypotrail.ml.tabular import journey
 
-    if pause["id"] == "prediction_time":
-        return journey.prediction_time_choice(pause, option_id)
 
     def read_pause(*, step, value):
         return journey.read(

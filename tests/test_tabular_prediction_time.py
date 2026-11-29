@@ -3,10 +3,12 @@
 from contextlib import contextmanager
 import json
 
+import pytest
+
 from _study_helpers import ROOT, run_cli, run_json
 from test_tabular_init import initialize, inputs, members_ref
 
-from hypotrail.core import lock, write_journal
+from hypotrail.core import decisions, lock, write_journal
 
 
 REFERENCE = ROOT / "tests/fixtures/parity/reference-en/02-prediction_time-pause.json"
@@ -157,7 +159,7 @@ def test_prediction_time_rejects_wrong_value_text_citations_and_stale_sequence(t
     assert write_journal.entries(folder) == entries
 
 
-def test_prediction_time_chat_cannot_record_a_decision(tmp_path, inputs):
+def test_prediction_time_chat_refuses_an_unknown_value(tmp_path, inputs, monkeypatch):
     folder = tmp_path / "study"
     _continue_from_data_card(folder, inputs)
     code, read, err = run_json("journey", "--study", folder, "--part", "pause")
@@ -169,10 +171,70 @@ def test_prediction_time_chat_cannot_record_a_decision(tmp_path, inputs):
         "journey", "answer", "--study", folder, "--pause", pause["id"], "--option", "adopt", "--channel", "chat_choice",
         "--request-id", "synthetic-prediction-time-adopt", "--read-sequence", read["write_sequence"],
     )
-    for value_arguments in ((), ("--value", "declared")):
-        code, reply, _ = run_json(*args, *value_arguments)
-        assert code != 0 and reply["error"]["code"] == "OPTION_NOT_OFFERED"
-        assert write_journal.entries(folder) == entries
+    def prepare_only(_study, *, prepare_answer, **_):
+        prepare_answer(None)
+        pytest.fail("An unknown value must be refused before a Decision is prepared")
+
+    monkeypatch.setattr(decisions, "decide", prepare_only)
+    code, reply, _ = run_json(*args, "--value", "synthetic-unknown-value")
+    assert code != 0 and reply["error"]["code"] == "OPTION_NOT_OFFERED"
+    assert write_journal.entries(folder) == entries
+
+
+@pytest.mark.parametrize(("typed_words", "basis"), (
+    (None, "endorsed"),
+    ("I confirm the technical characteristics.\n", "restated"),
+))
+def test_prediction_time_chat_adopts_and_replays_the_approved_proposal(tmp_path, inputs, monkeypatch, typed_words, basis):
+    folder = tmp_path / "study"
+    spec = _continue_from_data_card(folder, inputs)
+    code, read, err = run_json("journey", "--study", folder, "--part", "pause")
+    assert code == 0 and err == ""
+    pause = read["pause"]
+    approved = json.loads(REFERENCE.with_name("02-prediction_time.chat.json").read_bytes())[-1]["record"]
+    entries = write_journal.entries(folder)
+    record = None
+
+    def capture_only(_study, *, prepare_answer, **_):
+        nonlocal record
+        prepared = prepare_answer(record)
+        if record is not None:
+            assert all(record[key] == value for key, value in prepared.items())
+            return record, True
+        assert prepared["question_id"] == "journey:prediction_time"
+        assert prepared["option_id"] == "declared"
+        assert prepared["question"] == pause["question"]
+        assert prepared["cited_ids"] == [spec["revision"]]
+        record = {
+            **prepared, "decision_id": "synthetic-prediction-time-chat", "revision": spec["revision"],
+            "write_sequence": read["write_sequence"] + 1,
+        }
+        return record, False
+
+    monkeypatch.setattr(decisions, "decide", capture_only)
+    args = (
+        "journey", "answer", "--study", folder, "--pause", "prediction_time", "--option", "adopt",
+        "--request-id", "synthetic-prediction-time-chat", "--read-sequence", read["write_sequence"],
+    )
+    if typed_words is None:
+        args += ("--channel", "chat_choice")
+        words, mode = approved["capturedWords"], "picked"
+    else:
+        args += ("--channel", "chat_relayed", "--value", "declared", "--words", typed_words)
+        words, mode = typed_words, "typed"
+    code, accepted, err = run_json(*args)
+    assert code == 0 and err == ""
+    assert accepted["decision"]["words"]["texts"] == [words]
+    assert accepted["recorded"] == (
+        f'Recorded · Prediction moment · {approved["value"]} · your words: "{words}" · {basis} · guided · '
+        f'{mode} in the chat, relayed, not authenticated'
+    )
+    code, repeated, err = run_json(*args)
+    assert code == 0 and err == "" and repeated["replayed"]
+    assert repeated["recorded"] == accepted["recorded"]
+    code, reply, _ = run_json(*args, "--value", "synthetic-other-value")
+    assert code != 0 and reply["error"]["code"] == "REQUEST_CONFLICT"
+    assert write_journal.entries(folder) == entries
 
 
 def test_prediction_time_is_rechecked_after_acquiring_the_writer_lock(tmp_path, inputs, monkeypatch):

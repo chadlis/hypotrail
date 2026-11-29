@@ -103,7 +103,7 @@ def recorded_action(step_name: str, record: Mapping) -> str:
     return f'Recorded · {step_name} · your words: "{text}" · endorsed · guided · {mode} in the chat, relayed, not authenticated'
 
 
-def recorded_decision(step_name: str, record: Mapping, value: Mapping, copy: Mapping[str, str]) -> str:
+def recorded_decision(step_name: str, record: Mapping, value: Mapping | str, copy: Mapping[str, str]) -> str:
     """Render the guided receipt from the recorded words and proposal."""
     from hypotrail.core.journey_words import restates
 

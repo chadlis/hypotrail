@@ -1252,7 +1252,12 @@ def recorded_proposal(study: Path, step_name: str, record: Mapping) -> str:
     """Render the receipt from the adopted text and the ledger at the time of the Decision."""
     copy = _catalog("texts")["python"]["recorded_decision"]
     step = record["question_id"].removeprefix("journey:")
-    value = {"metric": record["option_id"]} if step == _ERROR_METRIC else copy["evidence_values"][step]
+    if step == _PREDICTION_TIME:
+        value = record["question"].rsplit("\n\n", 1)[0]
+    elif step == _ERROR_METRIC:
+        value = {"metric": record["option_id"]}
+    else:
+        value = copy["evidence_values"][step]
     if step == _PREPARATION and record["words"]["channel"] != "chat_choice":
         prior_writes = write_journal.entries(study)[:record["write_sequence"] - 1]
         looks_before = target_looks(study, prior_writes)
