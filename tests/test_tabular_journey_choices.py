@@ -352,6 +352,8 @@ def test_native_criterion_choice_and_selected_proposals_match_the_approved_refer
         assert [option["id"] for option in proposal["options"]] == expected["options"]
         assert {option["id"]: option["label"] for option in proposal["options"]} == expected["option_labels"]
         assert [option["id"] for option in proposal["options"] if option["recommended"]] == [expected["recommended_option"]]
+        assert proposal["value"]["id"] == f"mae_reduction:{selected}"
+        assert "".join(segment["text"] for segment in proposal["value"]["words"]) == expected["proposal_text"]
 
     code, refused, _ = run_json(
         "journey", "answer", "--study", study, "--pause", "success_criterion", "--option", "adopt",
@@ -360,6 +362,49 @@ def test_native_criterion_choice_and_selected_proposals_match_the_approved_refer
     )
     assert code != 0 and refused["error"]["code"] == "PAUSE_NOT_WAITING"
     assert command("status", "--study", study) == status
+
+
+def test_direct_criterion_reply_binds_the_current_typed_choice(development_study, monkeypatch):
+    from hypotrail.ml.tabular import journey
+
+    study, _ = development_study
+    selector = ("journey", "--study", study, "--part", "pause", "--step", "success_criterion")
+    picker = command(*selector)
+    selected = command(*selector, "--value", "0.2")["pause"]
+    native_read = journey.read
+    args = (
+        "decide", "--study", study, "--author", "proxy", "--source", "Synthetic test fixture",
+        "--question-id", "journey:success_criterion",
+        "--question", selected["question"], "--option", selected["options"][0]["label"],
+        "--artifact", selected["cited_ids"][0], "--read-sequence", picker["write_sequence"],
+    )
+    before = command("status", "--study", study)
+    code, response, _ = run_json(*args, "--option-id", "mae_reduction:0.2", "--request-id", "not-current-criterion")
+    assert code != 0 and "current journey step" in response["error"]["message"]
+
+    # Supply a synthetic current picker for this writer test. T17 does not serve the whole journey.
+    def read_current(*args, **kwargs):
+        if kwargs.get("step", "current") == "current":
+            return picker
+        return native_read(*args, **kwargs)
+
+    monkeypatch.setattr(journey, "read", read_current)
+    for invalid_id in ("0.2", "rmse_reduction:0.2"):
+        code, response, _ = run_json(*args, "--option-id", invalid_id, "--request-id", "bad-criterion")
+        assert code != 0 and "recordable option" in response["error"]["message"]
+    assert command("status", "--study", study) == before
+
+    accepted = (*args, "--option-id", "mae_reduction:0.2", "--request-id", "typed-proxy-criterion")
+    record = command(*accepted)["decision"]
+    assert record["option_id"] == "mae_reduction:0.2"
+    assert record["option"] == selected["options"][0]["label"]
+    assert record["question"] == selected["question"]
+    assert record["cited_ids"] == selected["cited_ids"]
+    assert record["author"] == "proxy"
+
+    monkeypatch.setattr(journey, "read", native_read)
+    replay = command(*accepted)
+    assert replay["replayed"] and replay["decision"] == record
 
 
 def test_criterion_reads_both_measures_from_a_native_development_comparison(development_study, monkeypatch):

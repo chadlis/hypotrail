@@ -104,8 +104,13 @@ def read(
         spoken = applied.get("error_metric")
         measure = error_measure(declaration, spoken["option_id"] if spoken is not None else None)
         review = {**steps, "current": {"step": step, "n": 6}, "total": len(content["engine"])}
-        frame = guide.pause(review, spec["revision"], _criterion_context(declaration, measure, value))
-        pause = guide.enrich(frame, {}, lambda *_: None)
+        context = _criterion_context(declaration, measure, value)
+        frame = guide.pause(review, spec["revision"], context)
+        templates: guide.PauseTemplates = {}
+        if value is not None:
+            chosen = next(choice for choice in criterion_choices(declaration, measure) if choice["id"] == value)
+            templates["value"] = {"id": criterion_id(chosen["value"]), "words": context["restatement"]}
+        pause = guide.enrich(frame, templates, lambda *_: None)
         pause["evidence"] = []
     elif part in ("pause", "all"):
         term = glossary["development_rows"]
@@ -1032,7 +1037,8 @@ def criterion_options(workload: Mapping, adopted_measure: str | None = None) -> 
     return options
 
 
-def _criterion_id(value: _CriterionValue) -> str:
+def criterion_id(value: _CriterionValue) -> str:
+    """Return the persisted identity of a criterion and its measure."""
     return f'{value["metric"]}:{value["min_share"]}'
 
 
@@ -1079,7 +1085,7 @@ def applied_criterion(workload: Mapping, step_view: Mapping) -> _CriterionValue 
     measure = error_measure(workload, selected.get("error_metric"))
     for choice in criterion_options(workload, measure):
         value = choice["value"]
-        if _criterion_id(value) == chosen:
+        if criterion_id(value) == chosen:
             return value
     # A change of measure reopens the criterion. The old minimum stays on its original scale.
     if any(chosen == f"{other}_reduction:{share}" for other in workload["error_metrics"] for share in _CRITERION_SHARES):

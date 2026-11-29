@@ -1213,26 +1213,41 @@ def _journey_answer(args) -> int:
     if read_sequence < 0:
         raise invalid
 
-    def read_pause():
+    def read_pause(*, step="current", value=None):
         current = layout.read_spec(args.study)
         evaluator.refuse_protected(current, stage="journey")
         return journey.read(
             args.study, current, layout.tabular_workload_ref(current), part="pause", since=None, language="en",
+            step=step, value=value,
         )
 
     def prepare(recorded):
         question_id = f"journey:{args.pause}"
+        option_id = args.option
         if recorded is None:
             pause = read_pause()["pause"]
-            option = guide.answer_option(pause, args.pause, args.option, args.value)
-            question, citations = pause["question"], pause["cited_ids"]
+            selection = None
+            if pause["id"] == args.pause and args.option == "adopt" and args.value is not None:
+                selection = _criterion_reply(pause, args.value, read_pause)
+            if selection is None:
+                option = guide.answer_option(pause, args.pause, args.option, args.value)
+                question, citations = pause["question"], pause["cited_ids"]
+            else:
+                question, option, citations = (selection[key] for key in ("question", "option", "cited_ids"))
+                option_id = selection["option_id"]
         else:
             if args.value is not None:
-                raise requests.conflict_between_decisions(args.request_id, recorded["decision_id"], ["option_id"])
+                option_id = recorded["option_id"]
+                if (
+                    question_id != "journey:success_criterion" or args.option != "adopt"
+                    or not re.fullmatch(r"(?:mae|rmse)_reduction:(?:0\.05|0\.1|0\.2)", option_id or "")
+                    or option_id.split(":", 1)[1] != args.value
+                ):
+                    raise requests.conflict_between_decisions(args.request_id, recorded["decision_id"], ["option_id"])
             question, option, citations = (recorded[key] for key in ("question", "option", "cited_ids"))
         return {
             "question": question, "option": option, "author": "human", "source": None, "cited_ids": sorted(set(citations)),
-            "question_id": question_id, "option_id": args.option,
+            "question_id": question_id, "option_id": option_id,
             "words": {"texts": args.words or [option], "channel": args.channel, "by": None, "authenticated": False},
         }
 
@@ -1593,6 +1608,44 @@ def _journey_pause(study, spec):
     return journey.read(study, spec, workload, part="pause", since=None, language="en")["pause"]
 
 
+def _criterion_reply(pause, selected, read_pause, *, persisted=False):
+    from hypotrail.ml.tabular import journey
+
+    if pause["id"] != "success_criterion" or pause["kind"] != "choice":
+        return None
+    selected_choice = next((
+        choice for choice in pause["choice_options"]
+        if selected == (journey.criterion_id(choice["value"]) if persisted else choice["id"])
+    ), None)
+    if selected_choice is None:
+        return None
+    proposal = read_pause(step=pause["id"], value=selected_choice["id"])["pause"]
+    adopt = next((option for option in proposal["options"] if option["id"] == "adopt"), None)
+    option_id = journey.criterion_id(selected_choice["value"])
+    if (
+        proposal["id"] != pause["id"] or proposal["kind"] != "decision" or adopt is None
+        or (proposal.get("value") or {}).get("id") != option_id
+    ):
+        return None
+    return {
+        "question": proposal["question"], "option": adopt["label"], "cited_ids": proposal["cited_ids"],
+        "option_id": option_id,
+    }
+
+
+def _journey_choice(study, spec, pause, option_id):
+    from hypotrail.core import study as layout
+    from hypotrail.ml.tabular import journey
+
+    def read_pause(*, step, value):
+        return journey.read(
+            study, spec, layout.tabular_workload_ref(spec), part="pause", since=None, language="en",
+            step=step, value=value,
+        )
+
+    return _criterion_reply(pause, option_id, read_pause, persisted=True)
+
+
 def _decide(args) -> int:
     from hypotrail.core import decisions
 
@@ -1611,6 +1664,7 @@ def _decide(args) -> int:
         channel=args.channel,
         by=args.by,
         journey_pause=_journey_pause,
+        journey_choice=_journey_choice,
     )
     if evaluator.inside():
         receipt = {key: record[key] for key in ("kind", "schema_version", "decision_id", "author", "source", "option", "question", "cited_ids", "write_sequence")}
