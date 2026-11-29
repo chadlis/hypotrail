@@ -46,11 +46,13 @@ class ProjectedDevelopment:
             raise _invalid_export() from None
 
 
-def _read_file() -> tuple[bytes, str]:
+def _read_file(*, expected_digest: str | None = None) -> tuple[bytes, str]:
     origin = os.environ.get("HYPOTRAIL_TABULAR_DEV_FILE")
     pin = os.environ.get(PIN_ENV)
     if not origin or not pin:
         raise IntegrityError("DATA_MISSING", "The pinned development export was not supplied.", stage="integrity")
+    if expected_digest is not None and pin != expected_digest:
+        raise IntegrityError("DATA_INTEGRITY", "The development export pin differs from the recorded digest.", stage="integrity")
     file = Path(origin)
     try:
         resolved = file.resolve(strict=True)
@@ -97,10 +99,10 @@ def _invalid_export() -> IntegrityError:
     return IntegrityError("DATA_INTEGRITY", "The export does not match the declared development rows and folds.", stage="integrity")
 
 
-def project(study: Path, spec: dict, declaration: dict) -> ProjectedDevelopment:
+def project(study: Path, spec: dict, declaration: dict, *, expected_digest: str | None = None) -> ProjectedDevelopment:
     """Verify the complete file and membership before making any value available."""
     expected, population = assignments(study, spec)
-    raw, digest = _read_file()
+    raw, digest = _read_file(expected_digest=expected_digest)
     columns = declaration["columns"]
     try:
         # CSV delimiters and quoting are ASCII. Keep every value's bytes reversible until selected.
@@ -120,7 +122,7 @@ def project(study: Path, spec: dict, declaration: dict) -> ProjectedDevelopment:
     return ProjectedDevelopment(tuple(packed), tuple(int(expected[key]) for key in packed), digest, population, packed, columns, declaration["target_column"])
 
 
-def read(study: Path, spec: dict, declaration: dict) -> Development:
+def read(study: Path, spec: dict, declaration: dict, *, expected_digest: str | None = None) -> Development:
     """Read every field for fitting and Assessment of development results."""
-    export = project(study, spec, declaration)
+    export = project(study, spec, declaration, expected_digest=expected_digest)
     return Development(export.ids, export.folds, export.cells(export.ids, tuple(declaration["columns"])), export.digest, export.population)
