@@ -1,0 +1,150 @@
+"""Exercise the journey answer writer on synthetic Studies."""
+
+from pathlib import Path
+
+import pytest
+
+from _study_helpers import run_json
+from test_decide_journey import first_pause
+from test_tabular_init import inputs
+
+from hypotrail.core import canonical, lock, write_journal
+
+
+def answer_arguments(folder, read, **overrides):
+    options = {
+        "study": folder,
+        "pause": read["pause"]["id"],
+        "option": "continue",
+        "channel": "chat_choice",
+        "read_sequence": read["write_sequence"],
+        "request_id": "synthetic-journey-answer",
+        **overrides,
+    }
+    return (
+        "journey", "answer",
+        *(arg for name, value in options.items() if value is not None for arg in (f"--{name.replace('_', '-')}", value)),
+    )
+
+
+def snapshot(folder: Path):
+    return {path.relative_to(folder): path.read_bytes() for path in folder.rglob("*") if path.is_file()}
+
+
+@pytest.mark.parametrize(("channel", "words", "mode"), [
+    ("chat_choice", (), "picked"),
+    ("chat_relayed", (" Proceed.\n", "Keep this exactly."), "typed"),
+])
+def test_answer_records_the_persons_words_and_returns_the_next_pause(first_pause, channel, words, mode):
+    folder, read = first_pause
+    offered = read["pause"]
+    label = offered["options"][0]["label"]
+    expected_words = list(words) or [label]
+    args = (*answer_arguments(folder, read, channel=channel), *(arg for word in words for arg in ("--words", word)))
+
+    code, reply, err = run_json(*args)
+    assert code == 0 and err == ""
+    assert reply["ok"] is True and reply["replayed"] is False
+    decision = reply["decision"]
+    assert decision["schema_version"] == "decision/2"
+    assert decision["author"] == "human"
+    assert decision["question_id"] == f"journey:{offered['id']}"
+    assert decision["option_id"] == "continue"
+    assert decision["question"] == offered["question"]
+    assert decision["option"] == label
+    assert decision["cited_ids"] == offered["cited_ids"]
+    assert decision["words"] == {
+        "texts": expected_words, "channel": channel, "by": None, "authenticated": False,
+    }
+    assert reply["recorded"].startswith("Recorded · Data · ")
+    assert all(word in reply["recorded"] for word in expected_words)
+    assert reply["recorded"].endswith(f"guided · {mode} in the chat, relayed, not authenticated")
+    assert reply["then"] == offered["then"]
+    assert reply["panel_line"] is None
+    code, after, err = run_json("journey", "--study", folder, "--part", "pause")
+    assert code == 0 and err == ""
+    assert reply["pause"] == after["pause"]
+    assert [entry["command"] for entry in write_journal.entries(folder)[-2:]] == ["decide", "decide"]
+
+    before_replay = snapshot(folder)
+    code, replay, err = run_json(*args)
+    assert code == 0 and err == ""
+    assert replay == {**reply, "replayed": True}
+    assert snapshot(folder) == before_replay
+
+
+@pytest.mark.parametrize(("overrides", "extra", "refusal"), [
+    ({"pause": None}, (), "ARGUMENTS_NOT_VALID"),
+    ({"read_sequence": "mistyped", "pause": "old", "option": "change"}, (), "ARGUMENTS_NOT_VALID"),
+    ({"channel": "unknown"}, (), "ARGUMENTS_NOT_VALID"),
+    ({"channel": "chat_relayed", "pause": "old"}, ("--words", "x" * 8000, "--words", "y" * 8001), "ARGUMENTS_NOT_VALID"),
+    ({"pause": "old", "option": "change"}, (), "PAUSE_NOT_WAITING"),
+    ({"option": "change", "value": "unsupported"}, (), "OPTION_RECORDS_NOTHING"),
+    ({"option": "explain"}, (), "OPTION_RECORDS_NOTHING"),
+    ({"option": "adopt"}, (), "OPTION_NOT_OFFERED"),
+    ({"value": "unsupported"}, (), "OPTION_NOT_OFFERED"),
+])
+def test_refusals_win_in_order_without_taking_the_lock(first_pause, monkeypatch, overrides, extra, refusal):
+    folder, read = first_pause
+    before = snapshot(folder)
+
+    def fail_lock(*_args, **_kwargs):
+        pytest.fail("The journey answer refusal must come before the lock")
+
+    monkeypatch.setattr(lock, "writer_lock", fail_lock)
+    code, reply, _ = run_json(*answer_arguments(folder, read, **overrides), *extra)
+    assert code != 0 and reply["error"]["code"] == refusal
+    assert snapshot(folder) == before
+
+
+def test_missing_study_precedes_invalid_arguments(first_pause):
+    folder, read = first_pause
+    missing = folder.parent / "missing"
+    code, reply, _ = run_json(*answer_arguments(missing, read, pause=None, read_sequence="mistyped"))
+    assert code != 0 and reply["error"]["code"] == "STUDY_NOT_FOUND"
+    assert not missing.exists()
+
+
+def test_an_unsupported_track_precedes_invalid_arguments(first_pause):
+    folder, read = first_pause
+    path = folder / "study.json"
+    spec = canonical.loads(path.read_bytes())
+    spec.update(domain="regression", workload="bike_day", artifacts=[])
+    path.write_bytes(canonical.dumps(spec))
+    before = snapshot(folder)
+    code, reply, _ = run_json(*answer_arguments(folder, read, pause=None, read_sequence="mistyped"))
+    assert code != 0 and reply["error"]["code"] == "NO_JOURNEY"
+    assert snapshot(folder) == before
+
+
+def test_stale_sequence_and_completed_pause_leave_the_study_unchanged(first_pause):
+    folder, read = first_pause
+    with write_journal.writing(folder, "report", "synthetic-prior-request") as writing:
+        writing.begin()
+    before = snapshot(folder)
+    code, reply, _ = run_json(*answer_arguments(folder, read))
+    assert code != 0 and reply["error"]["code"] == "STUDY_CHANGED"
+    assert snapshot(folder) == before
+
+    code, _, err = run_json(*answer_arguments(folder, read, read_sequence=read["write_sequence"] + 2))
+    assert code == 0 and err == ""
+    before = snapshot(folder)
+    code, reply, _ = run_json(*answer_arguments(folder, read, request_id="synthetic-new-answer"))
+    assert code != 0 and reply["error"]["code"] == "PAUSE_NOT_WAITING"
+    assert snapshot(folder) == before
+
+
+@pytest.mark.parametrize(("overrides", "words"), [
+    ({"option": "explain"}, ()),
+    ({"pause": "prediction_time"}, ()),
+    ({"value": "synthetic-alternative"}, ()),
+    ({"channel": "chat_relayed"}, ("--words", "A changed reply.")),
+])
+def test_a_changed_request_id_reuse_refuses_without_writing(first_pause, overrides, words):
+    folder, read = first_pause
+    code, _, err = run_json(*answer_arguments(folder, read))
+    assert code == 0 and err == ""
+    before = snapshot(folder)
+    code, reply, _ = run_json(*answer_arguments(folder, read, **overrides), *words)
+    assert code != 0 and reply["error"]["code"] == "REQUEST_CONFLICT"
+    assert snapshot(folder) == before

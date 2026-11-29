@@ -359,7 +359,7 @@ def build_parser() -> argparse.ArgumentParser:
     profile.set_defaults(handler=_profile)
 
     journey = commands.add_parser("journey", help="read the accompanied journey of a tabular Study")
-    journey.add_argument("--study", required=True, type=Path, metavar="DIR", help="the Study to read")
+    journey.add_argument("--study", type=Path, metavar="DIR", help="the Study to read")
     journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "all"), default="all")
     journey.add_argument("--step", default="current", metavar="ID|current")
     journey.add_argument("--value", metavar="ID")
@@ -367,6 +367,19 @@ def build_parser() -> argparse.ArgumentParser:
     journey.add_argument("--lang", choices=("en",), default="en")
     journey.add_argument("--json", action="store_true", help="print one JSON object")
     journey.set_defaults(handler=_journey, journey_parser=journey)
+
+    journey_commands = journey.add_subparsers(dest="journey_command")
+    journey_answer = journey_commands.add_parser("answer", help="record the person's reply to the current journey pause")
+    journey_answer.add_argument("--study", type=Path, metavar="DIR")
+    journey_answer.add_argument("--pause", metavar="ID")
+    journey_answer.add_argument("--option", metavar="ID")
+    journey_answer.add_argument("--value", metavar="ID")
+    journey_answer.add_argument("--words", action="append", default=[], metavar="TEXT")
+    journey_answer.add_argument("--channel", metavar="C")
+    journey_answer.add_argument("--read-sequence", metavar="N")
+    journey_answer.add_argument("--request-id", metavar="ID")
+    journey_answer.add_argument("--json", action="store_true", help="print one JSON object")
+    journey_answer.set_defaults(handler=_journey_answer)
 
     lesson = commands.add_parser(
         "lesson",
@@ -1070,6 +1083,8 @@ def _journey(args) -> int:
     from hypotrail.core import study as layout
     from hypotrail.ml.tabular import journey
 
+    if args.study is None:
+        args.journey_parser.error("the following arguments are required: --study")
     spec = layout.read_spec(args.study)
     evaluator.refuse_protected(spec, stage="journey")
     workload = layout.tabular_workload_ref(spec)
@@ -1084,6 +1099,79 @@ def _journey(args) -> int:
         args.journey_parser.error(error)
     read = journey.read(args.study, spec, workload, part=args.part, since=args.since, language=args.lang)
     _emit({"ok": True, **read}, args.json, read["steps"]["recap"])
+    return EXIT_OK
+
+
+def _journey_answer(args) -> int:
+    from hypotrail.core import decisions, journey as guide, requests
+    from hypotrail.core import study as layout
+    from hypotrail.ml.tabular import journey
+
+    if args.study is None:
+        raise InvalidInputError("STUDY_NOT_FOUND", "Give the Study to answer with --study.", stage="study")
+    spec = layout.read_spec(args.study)
+    evaluator.refuse_protected(spec, stage="journey")
+    if layout.tabular_workload_ref(spec) is None:
+        raise InvalidInputError("NO_JOURNEY", "This Study's Track does not serve a journey.", stage="journey")
+    invalid = InvalidInputError(
+        "ARGUMENTS_NOT_VALID", "Give a valid pause, option, channel, Write sequence and request ID.", stage="config",
+    )
+    if (
+        not all((args.pause, args.option, args.channel, args.request_id, args.read_sequence))
+        or not args.request_id.strip()
+        or re.fullmatch(r"-?[0-9]+", args.read_sequence) is None
+        or args.channel not in (decisions.CHAT_CHOICE, decisions.CHAT_RELAYED)
+        or bool(args.words) != (args.channel == decisions.CHAT_RELAYED)
+        or any(not text for text in args.words)
+        or sum(len(text) for text in args.words) > 16000
+    ):
+        raise invalid
+    try:
+        read_sequence = int(args.read_sequence)
+    except ValueError:
+        raise invalid from None
+    if read_sequence < 0:
+        raise invalid
+
+    def read_pause():
+        current = layout.read_spec(args.study)
+        evaluator.refuse_protected(current, stage="journey")
+        return journey.read(
+            args.study, current, layout.tabular_workload_ref(current), part="pause", since=None, language="en",
+        )
+
+    def prepare(recorded):
+        question_id = f"journey:{args.pause}"
+        if recorded is None:
+            pause = read_pause()["pause"]
+            option = guide.answer_option(pause, args.pause, args.option, args.value)
+            question, citations = pause["question"], pause["cited_ids"]
+        else:
+            if args.value is not None:
+                raise requests.conflict_between_decisions(args.request_id, recorded["decision_id"], ["option_id"])
+            question, option, citations = (recorded[key] for key in ("question", "option", "cited_ids"))
+        return {
+            "question": question, "option": option, "author": "human", "source": None, "cited_ids": sorted(set(citations)),
+            "question_id": question_id, "option_id": args.option,
+            "words": {"texts": args.words or [option], "channel": args.channel, "by": None, "authenticated": False},
+        }
+
+    record, replayed = decisions.decide(
+        args.study, author="human", request_id=args.request_id, read_sequence=read_sequence, prepare_answer=prepare,
+    )
+    view = read_pause()
+    step_id = record["question_id"].removeprefix("journey:")
+    step_name = next(step["name"] for step in view["steps"]["list"] if step["step"] == step_id)
+    pause = view["pause"]
+    card = guide.recorded_action(step_name, record)
+    then = pause["then"]
+    panel_line = pause["panel_line"]
+    _emit(
+        {"ok": True, "recorded": card, "decision": record, "replayed": replayed,
+         "write_sequence": view["write_sequence"], "pause": pause,
+         "then": then, "panel_line": panel_line},
+        args.json, card,
+    )
     return EXIT_OK
 
 

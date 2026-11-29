@@ -5,6 +5,7 @@ from collections.abc import Collection, Mapping, Sequence
 from typing import Literal, NotRequired, TypedDict
 
 from hypotrail.core.cite import NamedValue, Resolver, Segment, fill
+from hypotrail.core.errors import InvalidInputError
 
 
 class Step(TypedDict):
@@ -76,6 +77,30 @@ _OPTION_LABELS = {
 }
 _ADOPTION_QUESTION = "Do you adopt this decision?"
 _MAX_DIGEST_WORDS = 200
+
+
+def answer_option(pause: Mapping, pause_id: str, option_id: str, value_id: str | None) -> str:
+    """Validate an answer and return its offered label."""
+    if pause["id"] != pause_id or pause["kind"] in ("running", "blocked", "complete"):
+        raise InvalidInputError("PAUSE_NOT_WAITING", "This pause is no longer waiting. Read the Study again.", stage="journey")
+    if option_id in ("change", "explain"):
+        message = {
+            "change": "What do you want to change?",
+            "explain": "Show the explanation, then offer the pause again.",
+        }[option_id]
+        raise InvalidInputError("OPTION_RECORDS_NOTHING", message, stage="journey")
+    chosen = next((option for option in pause["options"] if option["id"] == option_id), None)
+    if pause["kind"] != "action" or option_id != "continue" or chosen is None or value_id is not None:
+        raise InvalidInputError("OPTION_NOT_OFFERED", "This pause does not offer that answer.", stage="journey")
+    return chosen["label"]
+
+
+def recorded_action(step_name: str, record: Mapping) -> str:
+    """Render the Recorded card for an action pause, which has no restatement."""
+    words = record["words"]
+    text = "\n".join(words["texts"])
+    mode = "picked" if words["channel"] == "chat_choice" else "typed"
+    return f'Recorded · {step_name} · your words: "{text}" · endorsed · guided · {mode} in the chat, relayed, not authenticated'
 
 
 def _step_decisions(history: Sequence[dict]) -> tuple[dict, dict]:
