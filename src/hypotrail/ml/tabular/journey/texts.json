@@ -2409,6 +2409,17 @@
         "askQuestion": "Your question (optional)",
         "askHint": "The text names what you are asking about and your question. It is copied for you to paste; nothing is sent.",
         "askCopy": "Copy for the chat",
+        "aboutLine": {
+          "parameters": [
+            "kind",
+            "id",
+            "label"
+          ],
+          "variants": {
+            "with_label": "{kind} {id} ({label})",
+            "without_label": "{kind} {id}"
+          }
+        },
         "handoffTitle": "Hand the study over",
         "handoffIntro": "A handoff pack is a folder for a reviewer: a summary, the cited results, and the report when it is current. It changes nothing in the study.",
         "exportButton": "Export a handoff pack",
@@ -2872,6 +2883,16 @@
           ]
         },
         "viewError": "This part of the panel could not be read.",
+        "refusedTitle": {
+          "parameters": [
+            "code",
+            "reason"
+          ],
+          "variants": {
+            "with_reason": "The engine refused: {code} ({reason})",
+            "without_reason": "The engine refused: {code}"
+          }
+        },
         "engineVerbatim": "Engine message, verbatim:",
         "failedTitle": "The request failed.",
         "invalidTitle": "Not sent.",
@@ -2989,6 +3010,110 @@
           },
           "oneSe": " (mean ± one standard error over the folds)"
         },
+        "diagrams": {
+          "partition": {
+            "title": "How the rows are split",
+            "development": {
+              "template": "{n} development rows",
+              "parameters": [
+                "n"
+              ]
+            },
+            "sealed": {
+              "template": "{n} final-test rows, sealed",
+              "parameters": [
+                "n"
+              ]
+            },
+            "opened": {
+              "template": "{n} final-test rows, read once",
+              "parameters": [
+                "n"
+              ]
+            },
+            "methods": {
+              "quantile_stratified": "drawn at random within quantiles, so the sealed rows look like the others"
+            },
+            "reading": "The sealed rows are set aside at creation: no chart, no model and no choice reads them until the final test is opened once, in the chat."
+          },
+          "folds": {
+            "title": {
+              "parameters": [
+                "ordered"
+              ],
+              "variants": {
+                "ordered": "Cross-validation: the development rows in time-ordered blocks",
+                "unordered": "Cross-validation: the development rows in blocks"
+              }
+            },
+            "block": {
+              "template": "fold {i}",
+              "parameters": [
+                "i"
+              ]
+            },
+            "reading": "Each block is predicted by a model fitted on the other blocks, later years included; every development row is predicted once, out of fold.",
+            "span": {
+              "template": "{lo} to {hi}",
+              "parameters": [
+                "lo",
+                "hi"
+              ]
+            }
+          },
+          "pipeline": {
+            "title": "The preparation, learnt inside each fold",
+            "steps": {
+              "column": "columns",
+              "impute": "missing cells",
+              "transform": "log, cap, grouping",
+              "model": "model"
+            },
+            "columnText": "the columns kept",
+            "modelText": "fitted on the other folds",
+            "log": {
+              "template": "log: {cols}",
+              "parameters": [
+                "cols"
+              ]
+            },
+            "caps": {
+              "template": "cap: {cols}",
+              "parameters": [
+                "cols"
+              ]
+            },
+            "indicator": "an indicator of missing cells",
+            "none": "no change",
+            "reading": "Each fold learns its preparation on the rows of the other folds only, then applies it to the rows it predicts: the predicted rows never shape their own preparation."
+          },
+          "oneSe": {
+            "title": {
+              "template": "The one-standard-error rule on {metric}",
+              "parameters": [
+                "metric"
+              ]
+            },
+            "band": "best + one standard error",
+            "best": "best",
+            "picked": "kept: the simplest inside the band",
+            "reading": "The configurations whose mean lies inside the band cannot be told apart from the best on these folds; the rule keeps the simplest of them. It is a rule of the tool, not your decision."
+          },
+          "ledger": {
+            "title": "Exposure ledger: when the target was looked at",
+            "look": "a look at the target",
+            "opening": "the final test opened",
+            "now": "now",
+            "revision": {
+              "template": "revision {r}",
+              "parameters": [
+                "r"
+              ]
+            },
+            "reading": "Every look at the target is counted; the final test is opened once. Changing the split later does not make what was seen unseen.",
+            "none": "No look at the target recorded yet."
+          }
+        },
         "devFinal": {
           "title": "Development and final test, side by side",
           "configuration": "Configuration",
@@ -3029,6 +3154,10 @@
         "after": {
           "handoffLead": "The handoff pack collects your decisions, the cited results and the limits for a reviewer.",
           "handoffWhere": "You choose a parent folder; the files written are listed in the Deliverables drawer."
+        },
+        "whatif": {
+          "open": "Open What if? in a wide tab",
+          "calm": "A preview on figures already computed: nothing is recorded."
         },
         "running": "Computing, started from the chat. The result will appear here; nothing to answer yet.",
         "runningWhat": {

@@ -556,3 +556,18 @@ def handoff_cited_fields(slot: str, text: str, record_id: str) -> dict[str, str]
 def panel_sample_caption_fields(n: str, total: str, unit: str | None) -> dict[str, str]:
     """Bind the displayed preview and development counts and the optional row unit."""
     return {"n": n, "total": total, "unit": unit or "rows"}
+
+
+def panel_folds_title_variant(ordered: bool) -> str:
+    """Choose the diagram title from the split's ordering."""
+    return "ordered" if ordered else "unordered"
+
+
+def panel_refused_title_variant(reason: str | None) -> str:
+    """Include the parentheses in a refusal title when it has a reason."""
+    return "with_reason" if reason else "without_reason"
+
+
+def panel_about_line_variant(label: str | None) -> str:
+    """Include the optional label in the description of an ask target."""
+    return "with_label" if label else "without_label"
