@@ -1753,6 +1753,182 @@
         "openFolder": "Open folder",
         "afterStudyTitle": "After the study",
         "reviewerLine": "A reviewer can open this study read-only with \"Hypotrail: open the study panel (reviewer, read-only)\"."
+      },
+      "lesson": {
+        "atThisStep": "At this step",
+        "inThisStudy": "In this study",
+        "keep": "What we keep",
+        "defSep": ": ",
+        "learnMore": "Learn more",
+        "next": "Next",
+        "andThen": "And then",
+        "tags": {
+          "tool": "tool",
+          "rule": "rule",
+          "culture": "culture"
+        },
+        "folds": {
+          "ex": "Example",
+          "why": "Why it holds",
+          "casse": "Where it breaks",
+          "code": "Code",
+          "more": "Learn more"
+        },
+        "guide": {
+          "why": "Why this chart",
+          "frame": "Frame",
+          "rows": "Rows",
+          "model": "Model",
+          "how": "How to read it",
+          "howNote": "step by step",
+          "concl": "What we conclude",
+          "attn": "Watch out"
+        },
+        "frames": {
+          "structural": "◇ structural reading, without the target",
+          "target": "◐ exploration of the target · a look, counted",
+          "predictors": "◇ predictors only, without the target",
+          "development": "◐ development evidence · used to choose",
+          "final": "● final evidence · measured once",
+          "sandbox": "◐ development evidence · nothing is recorded"
+        },
+        "none": "none",
+        "rowsOf": {
+          "template": "{n} rows",
+          "parameters": [
+            "n"
+          ]
+        },
+        "developmentRows": {
+          "template": "{n} development rows",
+          "parameters": [
+            "n"
+          ]
+        },
+        "finalRows": {
+          "template": "{n} final-test rows, read once",
+          "parameters": [
+            "n"
+          ]
+        },
+        "read": {
+          "bars": {
+            "steps": [
+              "Each bar is one row of the values; its length is the value written on its right.",
+              "A grey bar is the reference; a hatched bar has too few rows to be read alone."
+            ],
+            "attn": "A bar says how much, not why: a difference between groups is not an effect of the group."
+          },
+          "points": {
+            "steps": [
+              "Each point is the value of one group; the line around it is its interval.",
+              "The grey band is what chance alone draws for groups of that size: a point outside it suggests a real difference.",
+              "A hollow point has too few rows to be read alone."
+            ],
+            "attn": "Hunting through many groupings for one that shows something multiplies the chances of a pattern due to chance."
+          },
+          "intervals": {
+            "steps": [
+              "One row per model or configuration: the dot is the estimate, the line its interval.",
+              "The grey row is the reference.",
+              "Every row shares one axis, so their positions compare directly."
+            ],
+            "attn": "Two overlapping lines do not prove two models equal when they were measured on the same rows: their paired difference decides."
+          },
+          "difference": {
+            "steps": [
+              "The dot is the difference; the line is its interval.",
+              "The vertical line marks zero: no difference at all.",
+              "The side of zero says which one is ahead; an interval across zero says these rows cannot tell."
+            ],
+            "attn": "An interval that includes zero does not prove there is no difference; it says these rows cannot tell."
+          },
+          "histogram": {
+            "steps": [
+              "Each column is a range of values; its height is the number of rows in it.",
+              "The left axis names the largest count and its half.",
+              "A tile apart counts the exact zeros of a skewed column."
+            ],
+            "attn": "A histogram describes the rows read here, not the future, and says nothing about causes."
+          },
+          "boxplot": {
+            "steps": [
+              "The box covers the middle half of the rows; the thick line inside it is the median.",
+              "The whiskers reach the lowest and the highest value.",
+              "A longer whisker on one side means a tail on that side."
+            ],
+            "attn": "The box describes the rows themselves, not the uncertainty of an average."
+          },
+          "correlation": {
+            "steps": [
+              "One cell per pair of columns, in the lower triangle; the diagonal is empty.",
+              "The darker the cell, the stronger the association; the orange cells are negative.",
+              "An outlined cell reaches the flag level."
+            ],
+            "attn": "A strong association between two predictors does not say which one matters for the target."
+          },
+          "generic": {
+            "steps": [
+              "Each mark is a value the engine recorded; \"Show values\" lists them as numbers."
+            ],
+            "attn": "Read a chart with its frame: which rows, which model, and whether those rows served to choose."
+          }
+        },
+        "whatifBias": [
+          "One bar per group: to the right of zero, the model predicts too low on average in that group; to the left, too high.",
+          "A hatched bar has too few rows to be read alone."
+        ],
+        "steps": {
+          "rule": {
+            "template": "The dashed line marks {label}.",
+            "parameters": [
+              "label"
+            ]
+          },
+          "diagonal": {
+            "template": "The dashed diagonal is the reference: {label}.",
+            "parameters": [
+              "label"
+            ]
+          }
+        },
+        "copyQuestion": "Copy the question",
+        "inTheChat": "in the chat"
+      },
+      "core": {
+        "why": "Why?",
+        "sourceWord": "Source",
+        "legendInterval": "confidence interval",
+        "legendSmall": "too few rows to read alone",
+        "binFrom": "From",
+        "binTo": "To",
+        "rowsWord": "Rows",
+        "reading": "Reading the study...",
+        "updating": "Updating...",
+        "loadErrorTitle": "The panel could not read the study.",
+        "loadErrorDetail": "Details from the CLI",
+        "loadErrorNext": "Nothing shown before is current until the study can be read again. Press Retry. If it fails again, ask the assistant in the chat to run the study status and read the message below.",
+        "retry": "Retry",
+        "lastRead": {
+          "template": "Last read at revision {n}; the study could not be read now.",
+          "parameters": [
+            "n"
+          ]
+        },
+        "viewError": "This part of the panel could not be read.",
+        "engineVerbatim": "Engine message, verbatim:",
+        "failedTitle": "The request failed.",
+        "invalidTitle": "Not sent.",
+        "cancelledTitle": "Cancelled.",
+        "problemsTitle": "Done, with problems:",
+        "notPromotedTitle": "Computed, not used.",
+        "recordedWords": "Recorded in your words: ",
+        "modalCancel": "Cancel",
+        "close": "Close",
+        "showValues": "Show values",
+        "hideValues": "Hide values",
+        "small": "small",
+        "working": "Working..."
       }
     }
   }

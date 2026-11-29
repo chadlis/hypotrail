@@ -246,7 +246,25 @@ _LEARN_COPY = {
     "exportFolder", "exportFiles", "exportFile", "exportOut", "exportIncomplete",
     "exportStaleReport", "openFolder", "afterStudyTitle", "reviewerLine",
 }
-_PANEL_COPY = {"stepcard": _STEP_CARD_COPY, "page": _PAGE_COPY, "learn": _LEARN_COPY}
+_LESSON_COPY = {
+    "atThisStep", "inThisStudy", "keep", "defSep", "learnMore", "next", "andThen", "tags",
+    "folds", "guide", "frames", "none", "rowsOf", "developmentRows", "finalRows",
+    "read", "whatifBias", "steps", "copyQuestion", "inTheChat",
+}
+_CORE_COPY = {
+    "why", "sourceWord", "legendInterval", "legendSmall", "binFrom", "binTo", "rowsWord",
+    "reading", "updating", "loadErrorTitle", "loadErrorDetail", "loadErrorNext", "retry",
+    "lastRead", "viewError", "engineVerbatim", "failedTitle", "invalidTitle", "cancelledTitle",
+    "problemsTitle", "notPromotedTitle", "recordedWords", "modalCancel", "close", "showValues",
+    "hideValues", "small", "working",
+}
+_PANEL_COPY = {
+    "stepcard": _STEP_CARD_COPY,
+    "page": _PAGE_COPY,
+    "learn": _LEARN_COPY,
+    "lesson": _LESSON_COPY,
+    "core": _CORE_COPY,
+}
 _PANEL_EXCLUSIONS = {
     "page": {
         "languageNames": {"fr"},
@@ -260,6 +278,7 @@ _PANEL_EXCLUSIONS = {
         "summary": {"axis"},
         "trend": {"axis"},
     },
+    "lesson": {"read": {"curve"}},
 }
 
 
@@ -274,6 +293,8 @@ def read_panel_copy(source: Source) -> dict:
         kind = node["kind"]
         if kind == "string":
             return node["value"]
+        if kind == "array":
+            return [convert(item) for item in node["items"]]
         if kind == "object":
             return {
                 entry["key"]: convert(entry["value"])

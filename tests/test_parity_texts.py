@@ -651,3 +651,20 @@ def test_port_verifies_the_actual_binding_source_instead_of_duplicated_expressio
     assert fields == expected
     with pytest.raises(ValueError, match="Ambiguous journey binding"):
         program["read_binding_fields"](binding.replace(b'"n_rows"', b'"n_groups"'), "duplicate_counts")
+
+
+def test_lesson_chart_copy_retains_reading_order_and_guardrails():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "clients/vscode-companion/media/copy/lesson.js",
+        b"HT.copy.lesson = {"
+        b" guide: {why: 'Why this chart', attn: 'Watch out'},"
+        b" read: {histogram: {steps: [' First  ', 'Second'], attn: 'How to read it'}},"
+        b" developmentRows: n => `${n} development rows`"
+        b"};\n",
+    )
+    assert program["read_panel_copy"](source) == {
+        "guide": {"why": "Why this chart", "attn": "Watch out"},
+        "read": {"histogram": {"steps": [" First  ", "Second"], "attn": "How to read it"}},
+        "developmentRows": {"template": "{n} development rows", "parameters": ["n"]},
+    }
