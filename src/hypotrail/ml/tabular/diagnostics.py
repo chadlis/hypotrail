@@ -1,0 +1,313 @@
+"""Regression diagnostics on supplied development Observations.
+
+The computations follow the pinned companion at 4ef4925, in diagnostics.py
+and the residual grouping of activities.py and eda.py.
+"""
+
+import math
+from collections import Counter
+from collections.abc import Mapping, Sequence
+
+import numpy as np
+
+from hypotrail.ml.partitions import DEV
+
+
+_NUMERIC = {"numeric", "integer"}
+_SEGMENTS = {"category", "binary", "ordinal"}
+_MISSING = "(missing)"
+_OTHER = "(other values)"
+_QUANTILES = 5
+_SMALL_CELL_ROWS = 30
+_SEGMENT_ROWS = 100
+_SCATTER_POINTS = 150
+_CHECK_ALPHA = 0.01
+_SLOPE_BAND = (0.8, 1.2)
+
+
+def _cell_text(value) -> str:
+    if value is None or value != value:
+        return _MISSING
+    if isinstance(value, (float, np.floating)) and float(value).is_integer():
+        return str(int(value))
+    return str(value)
+
+
+def _category_labels(values) -> tuple[np.ndarray, list[str]]:
+    labels = [_cell_text(value) for value in values]
+    counts = Counter(labels)
+    if len(counts) > 12:
+        kept = {label for label, _ in sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))[:11]}
+        labels = [label if label in kept else _OTHER for label in labels]
+    distinct = set(labels)
+    order = sorted(distinct - {_MISSING, _OTHER}) + [label for label in (_OTHER, _MISSING) if label in distinct]
+    return np.asarray(labels, dtype=object), order
+
+
+def _quantile_cut(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    present = ~np.isnan(values)
+    quantiles = np.linspace(0, 1, _QUANTILES + 1)
+    quantiles = np.where(_QUANTILES * quantiles == np.arange(_QUANTILES + 1), quantiles, np.nextafter(quantiles, 1))
+    edges = np.unique(np.quantile(values[present], quantiles))
+    labels = np.full(len(values), -1)
+    labels[present] = np.maximum(np.searchsorted(edges, values[present], side="left") - 1, 0)
+    return labels, edges
+
+
+def _round_boundary(value: float, precision: int) -> float:
+    if value == 0:
+        return 0.0
+    digits = precision - math.floor(math.log10(abs(value))) - 1 if abs(value) < 1 else precision
+    return float(np.around(value, digits))
+
+
+def _interval_labels(edges: np.ndarray) -> list[str]:
+    precision = 3
+    rounded = [_round_boundary(edge, precision) for edge in edges]
+    for trial in range(4, 20):
+        if len(set(rounded)) == len(edges):
+            break
+        precision = trial
+        rounded = [_round_boundary(edge, precision) for edge in edges]
+    if len(set(rounded)) != len(edges):
+        precision = 3
+        rounded = [_round_boundary(edge, precision) for edge in edges]
+    rounded[0] -= 10**(-precision)
+    return [f"({low}, {high}]" for low, high in zip(rounded, rounded[1:])]
+
+
+def _errors(residual: np.ndarray) -> dict:
+    return {"mean_residual": float(residual.mean()), "mae": float(np.abs(residual).mean())}
+
+
+def _residual_groups(column: str, values: list, residual: np.ndarray, numeric: bool) -> dict:
+    binned = numeric and len({value for value in values if _cell_text(value) != _MISSING}) > _QUANTILES
+    if binned:
+        labels, edges = _quantile_cut(np.asarray(values, dtype=float))
+        bins = list(enumerate(_interval_labels(edges)))
+        if np.any(labels == -1):
+            bins.append((-1, _MISSING))
+    else:
+        labels, order = _category_labels(values)
+        if numeric:
+            order = sorted((label for label in order if label != _MISSING), key=float) + ([_MISSING] if _MISSING in order else [])
+        bins = [(label, label) for label in order]
+    groups = []
+    for code, label in bins:
+        selected = residual[labels == code]
+        if len(selected):
+            groups.append({"value": label, "n": len(selected), **_errors(selected), "small_cell": len(selected) < _SMALL_CELL_ROWS})
+    return {
+        "column": column, "binned": binned, "binning": f"{_QUANTILES} quantile bins of the rows shown" if binned else None,
+        "groups": groups,
+    }
+
+
+def _number_words(value: float) -> str:
+    value = float(value)
+    if value.is_integer():
+        return str(int(value))
+    return f"{value:.3g}" if abs(value) < 1_000 else f"{value:.0f}"
+
+
+def _period_bands(column: str, values: list, residuals: Mapping[str, np.ndarray], unit: str | None) -> dict:
+    distinct = sorted({value for value in values if _cell_text(value) != _MISSING}, key=lambda value: (str(type(value)), value))
+    binned = len(distinct) > 12
+    binning = None
+    if binned:
+        numbers = np.asarray(values, dtype=float)
+        labels, edges = _quantile_cut(numbers)
+        intervals = _interval_labels(edges)
+        suffix = f" {unit}" if unit else ""
+        names = []
+        for index, interval in enumerate(intervals):
+            group = numbers[labels == index]
+            names.append(f"{_number_words(group.min())} to {_number_words(group.max())}{suffix}" if len(group) else interval)
+        if len(set(names)) != len(names):
+            names = intervals
+        bins = list(enumerate(names))
+        binning = f"{len(names)} out-of-fold quantile bins"
+        if len(names) < _QUANTILES:
+            binning += f" ({_QUANTILES} asked; tied values merged the others)"
+    else:
+        labels = np.asarray([str(value) for value in values], dtype=object)
+        bins = [(str(value), str(value)) for value in distinct]
+
+    groups = []
+    for code, label in bins:
+        mask = labels == code
+        count = int(np.count_nonzero(mask))
+        if count:
+            groups.append({
+                "value": label, "n_rows": count, "small_count": count < _SMALL_CELL_ROWS,
+                "models": {name: _errors(residual[mask]) for name, residual in residuals.items()},
+            })
+    return {"column": column, "binned": binned, "binning": binning, "groups": groups, "min_group_rows": _SMALL_CELL_ROWS}
+
+
+def _scatter(row_keys, observed: np.ndarray, predicted: np.ndarray, order: np.ndarray) -> dict:
+    count = len(order)
+    if count > _SCATTER_POINTS:
+        positions = np.unique(np.linspace(0, count - 1, _SCATTER_POINTS).round().astype(int))
+        order = order[positions]
+    return {
+        "n_rows": count, "n_shown": len(order),
+        "sampling": "every row" if count <= _SCATTER_POINTS else f"{_SCATTER_POINTS} rows evenly spaced in prediction order",
+        "points": [{"row_key": row_keys[i], "prediction": float(predicted[i]), "observed": float(observed[i]),
+                    "residual": float(observed[i] - predicted[i])} for i in order],
+    }
+
+
+def _ranks(values: np.ndarray) -> np.ndarray:
+    _, inverse, counts = np.unique(values, return_inverse=True, return_counts=True)
+    return (counts.cumsum() - counts / 2 + 0.5)[inverse]
+
+
+def _heteroscedasticity(predicted: np.ndarray, residual: np.ndarray, order: np.ndarray) -> dict:
+    absolute = np.abs(residual)
+    correlation = None
+    if len(predicted) > 2 and np.ptp(predicted) > 0 and np.ptp(absolute) > 0:
+        correlation = float(np.corrcoef(_ranks(predicted), _ranks(absolute))[0, 1])
+    third = len(order) // 3
+    ratio = None
+    if third >= 2:
+        bottom = residual[order[:third]].std(ddof=1)
+        if bottom > 0:
+            ratio = float(residual[order[-third:]].std(ddof=1) / bottom)
+    flag = correlation is not None and abs(correlation) >= 0.2 or ratio is not None and (ratio >= 1.5 or ratio <= 1 / 1.5)
+    return {"abs_residual_prediction_correlation": correlation, "spread_ratio_top_bottom": ratio, "flag": flag}
+
+
+def _chi_square_tail(statistic: float, degrees: int) -> float:
+    """Use the half-integer gamma recurrence for the chi-square upper tail."""
+    half = statistic / 2
+    if half == 0:
+        return 1.0
+    if math.isinf(half):
+        return 0.0
+    if degrees % 2:
+        shape, tail = 0.5, math.erfc(math.sqrt(half))
+    else:
+        shape, tail = 1.0, math.exp(-half)
+    while shape < degrees / 2:
+        tail += math.exp(shape * math.log(half) - half - math.lgamma(shape + 1))
+        shape += 1
+    return min(tail, 1.0)
+
+
+def _nonlinearity(column: str, values: np.ndarray, observed: np.ndarray, predicted: np.ndarray, sd: float, level: float) -> dict:
+    labels, edges = _quantile_cut(values)
+    bins, statistic = [], 0.0
+    for index in range(len(edges) - 1):
+        mask = labels == index
+        count = int(np.count_nonzero(mask))
+        if count < 2:
+            continue
+        gap = float(observed[mask].mean() - predicted[mask].mean())
+        se = sd / math.sqrt(count)
+        statistic += (gap / se)**2 if se > 0 else 0.0
+        cells = values[mask]
+        bins.append({"bin": index + 1, "n": count, "low": float(cells.min()), "high": float(cells.max()), "gap": gap, "se": se})
+    degrees = len(bins)
+    p_value = _chi_square_tail(statistic, degrees) if degrees else None
+    return {"feature": column, "bins": bins, "statistic": statistic, "df": degrees, "p_value": p_value,
+            "level": level, "flagged": p_value is not None and p_value < level}
+
+
+def _slope(observed: np.ndarray, predicted: np.ndarray) -> tuple[float | None, float | None]:
+    if len(predicted) < 3 or np.ptp(predicted) == 0:
+        return None, None
+    centered = predicted - predicted.mean()
+    spread = float((centered**2).sum())
+    target = observed - observed.mean()
+    slope = float((centered * target).sum() / spread)
+    variance = float(((target - slope * centered)**2).sum() / (len(predicted) - 2))
+    return slope, math.sqrt(variance / spread)
+
+
+def _interaction(column: str, values: list, observed: np.ndarray, predicted: np.ndarray, level: float) -> dict:
+    labels, order = _category_labels(values)
+    groups = []
+    for label in order:
+        mask = labels == label
+        count = int(np.count_nonzero(mask))
+        if count < _SEGMENT_ROWS:
+            continue
+        slope, se = _slope(observed[mask], predicted[mask])
+        if slope is not None and se:
+            groups.append({"value": label, "n": count, "slope": slope, "se": se})
+    q = p_value = None
+    degrees = max(len(groups) - 1, 0)
+    if degrees:
+        weights = np.array([1 / group["se"]**2 for group in groups])
+        slopes = np.array([group["slope"] for group in groups])
+        pooled = float((weights * slopes).sum() / weights.sum())
+        q = float((weights * (slopes - pooled)**2).sum())
+        p_value = _chi_square_tail(q, degrees)
+    return {"feature": column, "groups": groups, "q": q, "df": degrees, "p_value": p_value,
+            "level": level, "flagged": p_value is not None and p_value < level}
+
+
+def _linear_checks(model, observed, predicted, residual, values, numeric, segments) -> dict:
+    tested = {}
+    for column in numeric:
+        cells = np.asarray(values[column], dtype=float)
+        if len(np.unique(cells[~np.isnan(cells)])) > _QUANTILES:
+            tested[column] = cells
+    sd = float(residual.std(ddof=1)) if len(residual) > 1 else 0.0
+    nonlinearity = [_nonlinearity(column, cells, observed, predicted, sd, _CHECK_ALPHA / len(tested))
+                    for column, cells in tested.items()]
+    interaction = [_interaction(column, values[column], observed, predicted, _CHECK_ALPHA / len(segments)) for column in segments]
+    slope, se = _slope(observed, predicted)
+    half = 1.959963984540054 * se if se else None
+    low = slope - half if half is not None else None
+    high = slope + half if half is not None else None
+    outside = low is not None and not _SLOPE_BAND[0] <= slope <= _SLOPE_BAND[1] and not low <= 1 <= high
+    calibration = {"slope": slope, "se": se, "low": low, "high": high, "band": list(_SLOPE_BAND), "flagged": outside}
+    flags = [{"check": kind, "feature": check["feature"], "p_value": check["p_value"]}
+             for kind, checks in (("nonlinearity", nonlinearity), ("interaction", interaction))
+             for check in checks if check["flagged"]]
+    if outside:
+        flags.append({"check": "calibration_slope", "feature": None, "p_value": None, "slope": slope})
+    return {"model": model, "nonlinearity": nonlinearity, "interaction": interaction, "calibration_slope": calibration,
+            "flags": flags, "alpha": _CHECK_ALPHA}
+
+
+def development_diagnostics(
+    partition: str,
+    rows: Mapping[str, Mapping[str, float | str | None]],
+    observed: Sequence[float],
+    predictions: Mapping[str, Sequence[float]],
+    feature_types: Mapping[str, str],
+    *,
+    candidate: str,
+    period_column: str | None = None,
+    period_unit: str | None = None,
+) -> dict:
+    """Summarize already verified, aligned development points in the caller's row order.
+
+    Supply the candidate's used features in Workload declaration order. All prediction
+    vectors use the same target and row order. No source is opened and no model is fitted.
+    """
+    if partition != DEV:
+        raise ValueError("Diagnostics require the development Partition.")
+    target = np.asarray(observed, dtype=float)
+    fitted = {name: np.asarray(vector, dtype=float) for name, vector in predictions.items()}
+    if (target.shape != (len(rows),) or not len(target) or candidate not in fitted or not np.isfinite(target).all()
+            or any(vector.shape != target.shape or not np.isfinite(vector).all() for vector in fitted.values())):
+        raise ValueError("Diagnostics require aligned, finite development Observations.")
+    residuals = {name: target - vector for name, vector in fitted.items()}
+    numeric = [name for name, kind in feature_types.items() if kind in _NUMERIC]
+    segments = [name for name, kind in feature_types.items() if kind in _SEGMENTS][:2]
+    values = {name: [row[name] for row in rows.values()] for name in segments + numeric}
+    predicted = fitted[candidate]
+    residual = residuals[candidate]
+    order = np.argsort(predicted, kind="stable")
+    period = [_period_bands(period_column, [row[period_column] for row in rows.values()], residuals, period_unit)] if period_column else []
+    return {
+        "by_feature": [_residual_groups(name, values[name], residual, name in numeric) for name in (segments + numeric)[:8]],
+        "residuals_by": period,
+        "scatter": _scatter(tuple(rows), target, predicted, order),
+        "heteroscedasticity": _heteroscedasticity(predicted, residual, order),
+        "linear_checks": _linear_checks(candidate, target, predicted, residual, values, numeric, segments),
+    }
