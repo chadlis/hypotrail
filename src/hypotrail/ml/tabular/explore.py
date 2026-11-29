@@ -1,18 +1,16 @@
 """Compute exploration values on projected cells of verified development rows."""
 
 import math
-from collections import Counter, defaultdict
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import combinations
 
 import numpy as np
-from scipy.cluster.hierarchy import leaves_list, linkage
-from scipy.spatial.distance import squareform
-from scipy.stats import rankdata, skew
 
 from hypotrail.core.canonical import sha256_hex
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
+from hypotrail.ml.profile import LEVEL, associate, clustering_order
 
 
 Cell = float | int | str | None
@@ -22,8 +20,6 @@ SAMPLE_ROWS = 8
 MIN_GROUP_ROWS = 30
 MAX_GROUPS = 20
 OTHER_GROUP = "(other values)"
-MIN_PAIR_ROWS = 10
-COLLINEARITY_LEVEL = 0.8
 
 
 @dataclass(frozen=True)
@@ -82,6 +78,18 @@ def _share(count: int, total: int) -> float | None:
     return count / total if total else None
 
 
+def _skewness(values: np.ndarray) -> float | None:
+    size = len(values)
+    if size < 3 or values.min() == values.max():
+        return None
+    centered = values - values.mean()
+    variance = float(np.mean(centered**2))
+    if variance <= 0:
+        return None
+    skewness = math.sqrt(size * (size - 1)) / (size - 2) * float(np.mean(centered**3)) / variance**1.5
+    return skewness if math.isfinite(skewness) else None
+
+
 def _quality(columns: Mapping, names: tuple[str, ...], rows: Sequence[tuple]) -> dict:
     total = len(rows)
     repeats = Counter(rows)
@@ -98,7 +106,6 @@ def _quality(columns: Mapping, names: tuple[str, ...], rows: Sequence[tuple]) ->
         if kind in NUMERIC_TYPES:
             array = np.array(ordinary, dtype=float)
             quantiles = {str(q): float(np.quantile(array, q)) if ordinary else None for q in (0.01, 0.5, 0.99)}
-            skewness = float(skew(array, bias=False)) if len(ordinary) >= 3 and min(ordinary) < max(ordinary) else None
             declared = column.get("range")
             low, high = (declared.get("min"), declared.get("max")) if declared else (None, None)
             ranges.append({
@@ -106,7 +113,7 @@ def _quality(columns: Mapping, names: tuple[str, ...], rows: Sequence[tuple]) ->
                 "max": _plain(max(ordinary)) if ordinary else None, "n_special": 0, "declared": declared,
                 "n_below": int(np.count_nonzero(array < low)) if low is not None else None,
                 "n_above": int(np.count_nonzero(array > high)) if high is not None else None,
-                "quantiles": quantiles, "skewness": skewness if skewness is None or math.isfinite(skewness) else None,
+                "quantiles": quantiles, "skewness": _skewness(array),
             })
         else:
             counts = Counter(map(str, ordinary))
@@ -223,84 +230,31 @@ def _distribution(name: str, column: Mapping, values: Sequence[Cell]) -> dict:
     }
 
 
-def _spearman(left: Sequence[Cell], right: Sequence[Cell]) -> tuple[float | None, int]:
-    pairs = [(a, b) for a, b in zip(left, right, strict=True) if a is not None and b is not None]
-    size = len(pairs)
-    if size < MIN_PAIR_ROWS:
-        return None, size
-    a, b = (rankdata(column) for column in zip(*pairs))
-    if np.ptp(a) == 0 or np.ptp(b) == 0:
-        return None, size
-    return float(np.corrcoef(a, b)[0, 1]), size
-
-
 def _category(value: Cell) -> str:
     return "(missing)" if value is None else str(value)
 
 
-def _cramers_v(left: Sequence[Cell], right: Sequence[Cell]) -> tuple[float | None, int]:
-    size = len(left)
-    if size < MIN_PAIR_ROWS:
-        return None, size
-    a, b = tuple(map(_category, left)), tuple(map(_category, right))
-    row_keys, column_keys = sorted(set(a)), sorted(set(b))
-    r, k = len(row_keys), len(column_keys)
-    if min(r, k) < 2:
-        return None, size
-    counts = Counter(zip(a, b, strict=True))
-    table = np.array([[counts[(row, column)] for column in column_keys] for row in row_keys], dtype=float)
-    expected = table.sum(axis=1, keepdims=True) * table.sum(axis=0, keepdims=True) / size
-    phi = float(((table - expected) ** 2 / expected).sum()) / size
-    corrected = max(0.0, phi - (k - 1) * (r - 1) / (size - 1))
-    denominator = min(r - 1 - (r - 1)**2 / (size - 1), k - 1 - (k - 1)**2 / (size - 1))
-    return (min(1.0, math.sqrt(corrected / denominator)) if denominator > 0 else None), size
-
-
-def _eta(numeric: Sequence[Cell], categories: Sequence[Cell]) -> tuple[float | None, int]:
-    pairs = [(value, _category(category)) for value, category in zip(numeric, categories, strict=True) if value is not None]
-    size = len(pairs)
-    if size < MIN_PAIR_ROWS:
-        return None, size
-    values, groups = zip(*pairs)
-    ranks = rankdata(values)
-    by_group = defaultdict(list)
-    for group, rank in zip(groups, ranks, strict=True):
-        by_group[group].append(rank)
-    means = {group: np.mean(group_ranks) for group, group_ranks in by_group.items()}
-    mean = ranks.mean()
-    total = float(((ranks - mean) ** 2).sum())
-    if total == 0 or len(means) < 2:
-        return None, size
-    between = math.fsum(float((means[group] - mean) ** 2) for group in groups)
-    return min(1.0, math.sqrt(between / total)), size
-
-
 def _correlation(columns: Mapping, names: tuple[str, ...], rows: Sequence[tuple]) -> dict:
     kinds = {name: "numeric" if columns[name]["type"] in NUMERIC_TYPES else "categorical" for name in names}
-    series = {name: [row[index] for row in rows] for index, name in enumerate(names)}
-    pairs = []
-    distances = np.ones((len(names), len(names))) - np.eye(len(names))
-    for (i, a), (j, b) in combinations(enumerate(names), 2):
-        left, right = series[a], series[b]
-        if kinds[a] == kinds[b] == "numeric":
-            measure, (value, size) = "spearman", _spearman(left, right)
-        elif kinds[a] == kinds[b] == "categorical":
-            measure, (value, size) = "cramers_v", _cramers_v(left, right)
-        else:
-            measure, (value, size) = "eta", _eta(left, right) if kinds[a] == "numeric" else _eta(right, left)
-        flagged = value is not None and abs(value) >= COLLINEARITY_LEVEL
-        if value is not None:
-            distances[i, j] = distances[j, i] = max(0.0, 1.0 - abs(value))
-        pairs.append({"a": a, "b": b, "measure": measure, "value": value, "n_rows": size, "flag": flagged})
+    series = {
+        name: [_category(row[index]) if kinds[name] == "categorical" else row[index] for row in rows]
+        for index, name in enumerate(names)
+    }
+    pairs, strengths = [], {}
+    for a, b in combinations(names, 2):
+        aligned = [(left, right) for left, right in zip(series[a], series[b], strict=True) if left is not None and right is not None]
+        left, right = map(list, zip(*aligned)) if aligned else ([], [])
+        measure, value, _ = associate(kinds[a], left, kinds[b], right)
+        strengths[a, b] = value
+        flag = value is not None and abs(value) >= LEVEL
+        pairs.append({"a": a, "b": b, "measure": measure, "value": value, "n_rows": len(aligned), "flag": flag})
     flagged = sorted((pair for pair in pairs if pair["flag"]), key=lambda pair: (-abs(pair["value"]), pair["a"], pair["b"]))
-    order = list(names) if len(names) < 3 else [
-        names[index] for index in leaves_list(linkage(squareform(distances, checks=False), method="average"))
-    ]
     return {
         "partition": DEV, "n_rows": len(rows), "target_read": False,
-        "columns": [{"name": name, "kind": kinds[name]} for name in names], "order": order, "pairs": pairs,
+        "columns": [{"name": name, "kind": kinds[name]} for name in names],
+        "order": clustering_order(list(names), strengths), "pairs": pairs,
         "flagged": [{key: pair[key] for key in ("a", "b", "measure", "value")} for pair in flagged],
-        "n_flagged": len(flagged), "level": COLLINEARITY_LEVEL,
+        "n_flagged": len(flagged), "level": LEVEL,
         "measures": {
             "spearman": "Spearman's rank correlation (two numeric features, signed)",
             "cramers_v": "Cramér's V, bias-corrected (two categorical features, unsigned)",
