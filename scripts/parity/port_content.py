@@ -2596,7 +2596,45 @@ def read_criterion_copy(source: Source) -> dict[str, str]:
             "_num(1 - f, lang, 2)": 'fmt_number(1 - f, "f2")',
         })),
         "lead": named_template(passages[665], read_binding_fields(bindings, "criterion_unit_fields")),
+        **read_criterion_proposal_copy(),
     }
+
+
+
+def read_criterion_proposal_copy() -> dict[str, str]:
+    """Bind the captured Step 6 restatements from the approved English twin."""
+    references = Path(__file__).resolve().parents[2] / "tests/fixtures/parity/reference-en"
+    captures = (
+        (
+            "default", "06-success_criterion-pause.json",
+            "223145c63890d6574a9de1dea40ec718cbe384b93ad2d6017d5a28420f8218f9",
+            ", with the business bar of the brief, an error of at most ",
+        ),
+        (
+            "alternate", "06-success_criterion-pause.20-percent.json",
+            "5a5e8f229ece93816279a649a642c534d7e37540cb7fcbb7b7c5e37a5fb07ae9",
+            " and at most ",
+        ),
+    )
+    templates = {}
+    for name, filename, digest, separator in captures:
+        raw = (references / filename).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != digest:
+            raise ValueError(f"The approved English capture changed: {filename}")
+        proposal = json.loads(raw)["summary"]["next_action"]["pause"]["proposal_text"]
+        sentence, found, bar = proposal.removesuffix(".").partition(separator)
+        if not (
+            proposal.endswith(".") and found
+            and re.fullmatch(r"[0-9]+(?:\.[0-9]+)? [^ .]+", bar)
+            and sentence.count("mean absolute error") == 1
+        ):
+            raise ValueError(f"Cannot bind the criterion proposal in {filename}")
+        body, count = re.subn(r"\b[0-9]+%", "{minimum_percent}%", sentence)
+        if count != 1:
+            raise ValueError(f"Cannot bind the criterion minimum in {filename}")
+        templates[f"{name}_proposal"] = body.replace("mean absolute error", "{metric}") + "{business}."
+        templates[f"{name}_proposal_business"] = separator + "{business_bar} {unit}"
+    return templates
 
 
 def read_trial_bibliography(source: Source) -> dict[str, str]:
