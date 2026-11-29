@@ -60,11 +60,13 @@ def test_current_error_metric_matches_the_approved_pause(tmp_path, monkeypatch):
     ]
     assert pause["value"] == {"id": "mae", "words": [{"text": old_pause["proposal_text"]}]}
     assert pause["recommended"] is None
-    assert pause["digest"] == [{"text": expected["junior_digest"]}]
     transcript = json.loads(REFERENCE.with_name("05-error_metric.chat.json").read_bytes())
     proposal, = (part["text"] for turn in transcript for part in turn.get("parts", [])
                  if part.get("text", "").startswith("Proposal on the "))
     assert pause["proposal"] == [{"text": proposal}]
+    assert proposal == expected["junior_digest"]
+    evidence, = [part["text"] for part in transcript[0]["parts"][1:] if part["k"] == "eng"]
+    assert "".join(segment["text"] for segment in pause["digest"]) == evidence
     assert pause["cited_ids"] == [spec["revision"]]
     assert pause["panel_line"] is None
     assert len(output.encode("utf-8")) <= 6000

@@ -503,7 +503,9 @@ def read(
             }
         elif current["step"] == _ERROR_METRIC and _approved_error_metric(declaration):
             context, templates = _measure_review(declaration, None)
-            templates["digest"] = [copy["feature_and_measure_proposals"]["error_metric_digest"]]
+            guide_copy = copy["guide"]
+            reason = guide_copy["recommendation_reasons"][_ERROR_METRIC].format(unit=declaration["target_unit"])
+            templates["digest"] = [guide_copy["recommendation"].format(reason=reason)]
             templates["proposal"] = _guided_proposal(_ERROR_METRIC, context["restatement"], copy)
         elif current["step"] == _SUCCESS_CRITERION and criterion_measure is not None:
             context, templates = _criterion_pause(declaration, criterion_measure, value)
