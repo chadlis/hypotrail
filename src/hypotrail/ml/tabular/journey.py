@@ -127,6 +127,7 @@ def _steps_after_data_card(status: Mapping, content: Mapping, copy: Mapping, *, 
     }
     if split_result is not None:
         completion[_SPLIT] = {"complete": True, "results": [split_result]}
+        completion[_ERROR_METRIC] = {"complete": True, "results": []}
     return guide.steps(status, order, content["moments"], completion)
 
 
@@ -135,6 +136,10 @@ def _approved_split(spec: Mapping, declaration: Mapping) -> bool:
         spec["workload"] == "auto_mpg" and declaration["memberships"]["folds"] == 5
         and declaration.get("split_order_column") == "model_year"
     )
+
+
+def _approved_error_metric(declaration: Mapping) -> bool:
+    return declaration["target_unit"] == "mpg" and declaration["error_metrics"] == ["mae", "rmse"]
 
 
 def _split_work(copy: Mapping) -> dict:
@@ -184,6 +189,8 @@ def read(
             if adopted is not None and adopted is latest[_SPLIT] and adopted["option_id"] == "declared":
                 pin = os.environ.get(PIN_ENV)
                 result = current_split(study, spec, declaration, journal, development_sha256=pin) if pin else None
+                if result is not None and _approved_error_metric(declaration):
+                    framing_decisions.extend(decisions.history(study, question_id=f"journey:{_ERROR_METRIC}"))
                 steps = _steps_after_data_card({"decisions": framing_decisions}, content, copy["companion"], split_result=result)
                 if result is None:
                     steps["current"]["work"] = _split_work(copy["split_work"])
@@ -248,6 +255,9 @@ def read(
                 "digest": [approved["digest"]],
                 "value": {"id": "declared", "words": approved["restatement"]},
             }
+        elif current["step"] == _ERROR_METRIC and _approved_error_metric(declaration):
+            context, templates = _measure_review(declaration, None)
+            templates["digest"] = [copy["feature_and_measure_proposals"]["error_metric_digest"]]
         else:
             context = {"availability": "blocked"}
             templates = {}
