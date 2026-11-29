@@ -18,6 +18,7 @@ from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 from hypotrail.ml.tabular import assess, development
 from hypotrail.ml.tabular.configuration import Preparation
+from hypotrail.ml.tabular.study import SAMPLING_ROLE
 
 
 _NUMERIC = {"numeric", "integer"}
@@ -349,8 +350,8 @@ def _assessment_observation(study, spec, workload, configuration, assessment_id)
     return observation, effective, references
 
 
-def _recorded_features(declaration: dict, linear_config: dict) -> dict[str, str]:
-    """Check the fitted features and their roles before reading their values."""
+def _recorded_features(study: Path, spec: dict, declaration: dict, linear_config: dict) -> dict[str, str]:
+    """Check the fitted features and read their frozen display order."""
     try:
         expected = Preparation.from_workload(declaration)
         preparation = linear_config["configuration"]["declared"]["preparation"]
@@ -364,8 +365,18 @@ def _recorded_features(declaration: dict, linear_config: dict) -> dict[str, str]
             raise ValueError
     except (KeyError, TypeError, ValueError):
         raise IntegrityError("DATA_INTEGRITY", "The recorded features differ from the Workload declaration.", stage=_STAGE) from None
-    # Studies without a frozen display order use the feature order recorded by the Attempt.
-    return {name: declaration["columns"][name]["type"] for name in (*categorical, *numeric)}
+
+    columns = declaration["columns"]
+    ref = next((entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == SAMPLING_ROLE), None)
+    if ref is None:
+        return {name: columns[name]["type"] for name in (*categorical, *numeric)}
+    sampling = canonical.loads(artifacts.read_verified(study, ref))
+    order = sampling.get("columns") if isinstance(sampling, dict) else None
+    if (not isinstance(order, list) or len(order) != len(columns)
+            or not all(isinstance(name, str) for name in order) or set(order) != columns.keys()):
+        raise IntegrityError("ARTIFACT_INTEGRITY", "The frozen column order does not match the Workload declaration.", stage=_STAGE)
+    used = set(numeric) | set(categorical)
+    return {name: columns[name]["type"] for name in order if name in used}
 
 
 def read_development(
@@ -392,7 +403,7 @@ def read_development(
         raise IntegrityError("DATA_INTEGRITY", "The Assessments require the same recorded development export digest.", stage=_STAGE)
 
     declaration = canonical.loads(artifacts.read_verified(study, workload))
-    feature_types = _recorded_features(declaration, linear_config)
+    feature_types = _recorded_features(study, spec, declaration, linear_config)
     data = development.read(study, spec, declaration, expected_digest=digest)
     ids, observed, predicted = assess.read_development_observations(study, linear, linear_references, stage=_STAGE)
     baseline_ids, _, baseline_predictions = assess.read_development_observations(study, baseline, baseline_references, stage=_STAGE)

@@ -13,14 +13,18 @@ from test_tabular_run import authorize_export, execute
 from hypotrail.core import artifacts, canonical, study as layout
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.tabular import development, diagnostics as tabular_diagnostics
+from hypotrail.ml.tabular.study import SAMPLING_ROLE
 
 
 @pytest.fixture
-def assessed_study(tmp_path, monkeypatch):
+def assessed_study(tmp_path, monkeypatch, request):
     examples = tmp_path / "examples"
     workload = examples / "auto_mpg" / "workload.json"
     workload.parent.mkdir(parents=True)
     declaration = json.loads((EXAMPLES / "auto_mpg" / "workload.json").read_bytes())
+    order = getattr(request, "param", ())
+    columns = declaration["columns"]
+    declaration["columns"] = {name: columns[name] for name in dict.fromkeys((*order, *columns))}
     rows = [
         {
             "row_id": f"invented-{power}-{mass}", "fold": (power + mass) % 5 + 1,
@@ -36,7 +40,7 @@ def assessed_study(tmp_path, monkeypatch):
     ) + "synthetic-final,public_check,\n").encode()
     assignment.write_bytes(memberships)
     declaration["memberships"] = {"sha256": canonical.sha256_hex(memberships), "dev": len(rows), "public_check": 1, "folds": 5}
-    workload.write_bytes(canonical.dumps(declaration))
+    workload.write_text(json.dumps(declaration), encoding="utf-8")
     study = tmp_path / "study"
     initialize((examples, workload, assignment), study)
     export = tmp_path / "development.csv"
@@ -222,6 +226,9 @@ def test_track_read_refuses_conflicting_recorded_inputs_before_points(assessed_s
 
 def test_residuals_keep_the_recorded_numeric_order_when_source_order_is_unavailable(assessed_study, monkeypatch):
     study, _, _, assessments = assessed_study
+    spec = layout.read_spec(study)
+    older_spec = {**spec, "artifacts": [entry for entry in spec["artifacts"] if entry["ref"]["role"] != SAMPLING_ROLE]}
+    monkeypatch.setattr(layout, "read_spec", lambda _: older_spec)
 
     def reordered(effective):
         effective["configuration"]["declared"]["preparation"]["numeric"].reverse()
@@ -231,6 +238,32 @@ def test_residuals_keep_the_recorded_numeric_order_when_source_order_is_unavaila
     result = read(study, assessments)
 
     assert [item["column"] for item in result["by_feature"]] == ["origin", "weight", "horsepower", "displacement", "cylinders"]
+
+
+@pytest.mark.parametrize("assessed_study", [("weight", "cylinders", "horsepower", "displacement")], indirect=True)
+def test_residuals_keep_frozen_source_order_separate_from_fit_order(assessed_study):
+    study, _, _, assessments = assessed_study
+    _, manifest = layout.find_observation_set(study, assessments["linear"]["observation_set_id"])
+    preparation = manifest["effective_config"]["configuration"]["declared"]["preparation"]
+    assert preparation["numeric"] == ["cylinders", "displacement", "horsepower", "weight"]
+
+    result = read(study, assessments)
+
+    assert [item["column"] for item in result["by_feature"]] == ["origin", "weight", "cylinders", "horsepower", "displacement"]
+    assert [flag["feature"] for flag in result["linear_checks"]["flags"] if flag["feature"]] == ["weight", "horsepower"]
+
+
+def test_track_read_rejects_tampered_frozen_source_order_before_points(assessed_study, monkeypatch):
+    study, _, _, assessments = assessed_study
+    spec = layout.read_spec(study)
+    sampling = next(entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == SAMPLING_ROLE)
+    artifacts.resolve(study, sampling["path"]).write_bytes(b"changed")
+    monkeypatch.setattr(development, "read", lambda *_, **__: pytest.fail("Opened the export before checking the frozen order"))
+
+    with pytest.raises(IntegrityError) as caught:
+        read(study, assessments)
+
+    assert caught.value.code == "ARTIFACT_INTEGRITY"
 
 
 def diagnostics(rows, observed, predictions, features, **options):
