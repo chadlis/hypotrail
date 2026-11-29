@@ -39,14 +39,15 @@ def _side(study: Path, spec: dict, assessment_id: str) -> dict:
     observation, manifest = found
     references, population = development_sources(spec, observation, manifest, stage=comparison.STAGE)
     configuration = manifest["effective_config"]
-    name = (configuration.get("configuration") or {}).get("id")
+    declared = configuration.get("configuration")
+    name = declared.get("id") if isinstance(declared, dict) else None
     datasets = configuration.get("input_digests", {})
     if (
         assessment["assessment_id"] != assessment_id or assessment["references_ref"] != references
         or assessment.get("study_revision") != revisions.identity(spec) or observation["mode"] != MODE
         or manifest["operation"] != "execute" or configuration.get("protocol", {}).get("protocol_digest") != spec["protocol_digest"]
         or configuration.get("bounds") != {"fit_partition": DEV, "validation": "out_of_fold"}
-        or name is None or name != observation["provenance"].get("configuration")
+        or not isinstance(name, str) or not name or name != observation["provenance"].get("configuration")
         or not isinstance(datasets.get("dataset"), str) or len(datasets["dataset"]) != 64
     ):
         raise _invalid_comparison()

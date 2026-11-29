@@ -407,14 +407,18 @@ def _ranking_pair(control: dict, candidate: dict) -> ranking_intervals.RankingPa
     )
 
 
-def publish_paired_deltas(study: Path, folder: str, pairs: list) -> dict:
+def _paired_deltas_bytes(pairs: list) -> bytes:
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
     writer.writerow(PAIRED_COLUMNS)
     for row_id, c_error, d_error in pairs:
         writer.writerow([row_id, repr(c_error), repr(d_error), repr(d_error - c_error)])
+    return out.getvalue().encode("utf-8")
+
+
+def publish_paired_deltas(study: Path, folder: str, pairs: list) -> dict:
     return artifacts.publish_bytes(
-        study, f"{folder}/paired_deltas.csv", out.getvalue().encode("utf-8"), media_type="text/csv", role="paired_deltas"
+        study, f"{folder}/paired_deltas.csv", _paired_deltas_bytes(pairs), media_type="text/csv", role="paired_deltas",
     )
 
 
@@ -422,11 +426,22 @@ def _compare_tabular(study: Path, write, spec: dict, control_id: str, candidate_
     record, population, pairs = prepare(study, spec, control_id, candidate_id)
     comparison_id = record["comparison_id"]
     folder = f"{layout.COMPARISONS_DIR}/{comparison_id}"
-    write.begin()
-    record["population_ref"] = artifacts.publish_record(study, f"{folder}/population.json", population, role="comparison_population")
-    record["paired_deltas_ref"] = publish_paired_deltas(study, folder, pairs)
+    population_bytes = canonical.dumps(population)
+    paired_bytes = _paired_deltas_bytes(pairs)
+    population_ref = artifacts.ref_of_bytes(
+        f"{folder}/population.json", population_bytes, media_type="application/json", role="comparison_population",
+    )
+    paired_ref = artifacts.ref_of_bytes(
+        f"{folder}/paired_deltas.csv", paired_bytes, media_type="text/csv", role="paired_deltas",
+    )
+    record.update(population_ref=population_ref, paired_deltas_ref=paired_ref)
     contracts.validate(record)
-    artifacts.publish_record(study, f"{folder}/comparison.json", record, role="comparison")
+    record_bytes = canonical.dumps(record)
+
+    write.begin()
+    for ref, data in ((population_ref, population_bytes), (paired_ref, paired_bytes)):
+        artifacts.publish_bytes(study, ref["path"], data, media_type=ref["media_type"], role=ref["role"])
+    artifacts.publish_bytes(study, f"{folder}/comparison.json", record_bytes, media_type="application/json", role="comparison")
     write.wrote(study_write.COMPARISON, comparison_id)
     return record
 

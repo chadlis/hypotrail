@@ -216,3 +216,63 @@ def test_tabular_comparison_and_selection_require_verified_assessment_items(deve
     assert "synthetic-final" not in json.dumps(refused) + err
     assert command("status", "--study", study)["write_sequence"] == current
     assert [record["comparison_id"] for record in layout.comparison_records(study)] == [comparison_id]
+
+
+@pytest.mark.parametrize("configuration", [None, "", 17], ids=("missing", "empty", "nonstring"))
+def test_tabular_compare_refuses_invalid_configuration_before_points_or_write(development_study, monkeypatch, configuration):
+    study, _ = development_study
+    _, control = assess(study, "mean_baseline")
+    attempt, candidate = assess(study, "linear")
+    current = command("status", "--study", study)["write_sequence"]
+    manifest_path = study / layout.attempt_manifest_path(attempt["attempt_id"])
+    manifest = json.loads(manifest_path.read_bytes())
+    observation_ref, = layout.observation_set_refs(manifest)
+    observation_path = study / observation_ref["path"]
+    observation = json.loads(observation_path.read_bytes())
+    declared = manifest["effective_config"]["configuration"]
+    if configuration is None:
+        declared.pop("id")
+        observation["provenance"].pop("configuration")
+    else:
+        declared["id"] = observation["provenance"]["configuration"] = configuration
+    observed = canonical.dumps(observation)
+    observation_path.write_bytes(observed)
+    observation_ref.update(sha256=canonical.sha256_hex(observed), size_bytes=len(observed))
+    manifest["effective_config_digest"] = canonical.digest(manifest["effective_config"])
+    manifest_path.write_bytes(canonical.dumps(manifest))
+
+    points = []
+    read_verified = artifacts.read_verified
+
+    def observe_point_reads(study, ref):
+        if ref["role"] in ("references", "observations", "predictions", "per_item"):
+            points.append(ref["role"])
+        return read_verified(study, ref)
+
+    monkeypatch.setattr(artifacts, "read_verified", observe_point_reads)
+    code, refused, _ = run_json(*compare(study, control, candidate, current))
+    assert command("status", "--study", study)["write_sequence"] == current
+    assert not list((study / layout.COMPARISONS_DIR).glob("*"))
+    assert not points
+    assert code and refused["error"]["code"] == "DATA_INTEGRITY"
+
+
+def test_tabular_compare_validates_the_entire_record_before_starting_the_write(development_study, monkeypatch):
+    from hypotrail.ml.tabular import comparison
+
+    study, _ = development_study
+    _, control = assess(study, "mean_baseline")
+    _, candidate = assess(study, "linear")
+    current = command("status", "--study", study)["write_sequence"]
+    prepare = comparison.prepare_comparison
+
+    def malformed(*args):
+        record, population, pairs = prepare(*args)
+        del record["coverage"]
+        return record, population, pairs
+
+    monkeypatch.setattr(comparison, "prepare_comparison", malformed)
+    code, refused, _ = run_json(*compare(study, control, candidate, current))
+    assert code and refused["error"]["code"] == "CONTRACT_VIOLATION"
+    assert command("status", "--study", study)["write_sequence"] == current
+    assert not list((study / layout.COMPARISONS_DIR).glob("*"))
