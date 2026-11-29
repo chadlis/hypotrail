@@ -97,9 +97,10 @@ jobs:
         env:
           PARITY_LEARNING_READ_TOKEN: ""
         run: |
-          if python -I trusted/scripts/parity/fetch_private_inputs.py >/dev/null 2>&1; then
+          if diagnostic=$(python -I trusted/scripts/parity/fetch_private_inputs.py 2>&1); then
             exit 1
           fi
+          test "$diagnostic" = "Private input verification failed"
           test ! -e "$RUNNER_TEMP/parity-inputs"
           printf '%s\n' 'MISSING_CREDENTIAL_REFUSED'
       - name: Retrieve and verify only the approved private inputs
