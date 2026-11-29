@@ -2228,6 +2228,15 @@
             ]
           }
         },
+        "deliverablesOne": {
+          "report": "Report out of date"
+        },
+        "deliverablesFailedOne": {
+          "report": "Report generation failed"
+        },
+        "notGeneratedYet": "Not generated yet: the study produces them later in the journey.",
+        "regenerate": "Regenerate",
+        "askInChat": "Ask for it in the chat.",
         "sources": "The data or the case changed",
         "integrity": "A result failed its integrity check",
         "checks": "Checks of the deliverables",
@@ -2282,7 +2291,8 @@
               "sample_rows_in_words"
             ],
             "template": ", plus a preview of {sample_rows_in_words} rows, target included (counted as a look) · no model"
-          }
+          },
+          "final": "Final test · measured once"
         },
         "facts": {
           "columns": {
@@ -2378,6 +2388,9 @@
           "Seeing a few values of the target helps to understand what is predicted. It is already a look at the target, and these rows later fall in the validation rows or folds: the study records it in its ledger.",
           "If it gives you an idea for the preparation, say so in the chat: the study will know where it came from."
         ],
+        "devColumn": "Development (used to choose)",
+        "finalColumn": "Final test (read once)",
+        "staleBadge": "Stale",
         "path": "The path",
         "ledger": {
           "label": "Ledger: ",
@@ -2478,11 +2491,37 @@
           "delegated_default": "delegated to the assistant",
           "automatic": "recorded by the automatic mode, not in your words"
         },
+        "delegatedScope": {
+          "template": " ({scope})",
+          "parameters": [
+            "scope"
+          ]
+        },
         "yourWords": "Your words: ",
         "noReason": "(no reason given)",
         "reasonGiven": "Reason: ",
         "source": "Source: ",
+        "sourceResults": {
+          "parameters": [
+            "n",
+            "shown"
+          ],
+          "variants": {
+            "one": "one result",
+            "several": "{shown} results"
+          }
+        },
         "history": "History of this decision",
+        "staleResult": {
+          "parameters": [
+            "slot",
+            "reason"
+          ],
+          "variants": {
+            "with_reason": "{slot}: stale, {reason}. Not cited.",
+            "without_reason": "{slot}: stale. Not cited."
+          }
+        },
         "seeFigure": "See the figure",
         "resultLine": "A result of this step",
         "fitLine": "Fitted model; its figures are in the comparison of the models.",
@@ -2501,7 +2540,12 @@
           ]
         },
         "anotherChartLater": "Another chart: after the split, on training rows only.",
-        "anotherChartFiled": "It is filed under Exploration, in the path, and counts as a look."
+        "anotherChartFiled": "It is filed under Exploration, in the path, and counts as a look.",
+        "notionsIntro": "The notions met so far, with their definition and your study's example. At the end, it is a sheet to keep.",
+        "notionsNone": "No notion met yet.",
+        "notionsReading": "Reading the notions...",
+        "conceptCards": "Concept cards",
+        "inYourStudy": "In your study: "
       },
       "learn": {
         "title": "Learn & hand off",
