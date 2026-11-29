@@ -17,11 +17,67 @@ STAGE = "assess"
 REFERENCES_ID = "tabular_dev"
 
 
-def _invalid_observations() -> InvalidInputError:
+def _invalid_observations(stage: str) -> InvalidInputError:
     return InvalidInputError(
         "OBSERVATIONS_INVALID", "The development Observations and References must match their frozen population.",
-        stage=STAGE, details={"problem": "population_mismatch", "row_id": None},
+        stage=stage, details={"problem": "population_mismatch", "row_id": None},
     )
+
+
+def development_observation_record(study: Path, spec: dict, observation_set_id: str, *, stage: str) -> tuple[dict, dict, dict]:
+    """Check the recorded development provenance before opening any point data."""
+    found = layout.find_observation_set(study, observation_set_id)
+    if found is None:
+        raise InvalidInputError(
+            "OBSERVATION_SET_NOT_FOUND", "The Study keeps no Observation set with that ID.", stage=stage,
+            details={"observation_set_id": observation_set_id},
+        )
+    observation, manifest = found
+    partition = observation["provenance"].get("partition")
+    config = manifest["effective_config"]
+    declared_partition = config.get("partition")
+    exposure.refuse_public_check(PUBLIC_CHECK, partition, declared_partition)
+    if (
+        partition != DEV or declared_partition != DEV or observation["domain"] != scorers.REGRESSION
+        or config.get("command") != study_write.RUN_ML or observation["attempt_id"] != manifest["attempt_id"]
+    ):
+        raise _invalid_observations(stage)
+
+    references = next((ref for ref in manifest["input_refs"] if ref["role"] == "references"), None)
+    population = next(entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == "memberships")
+    digests = config.get("input_digests", {})
+    attempt_folder = f"{layout.ATTEMPTS_DIR}/{manifest['attempt_id']}"
+    if (
+        references is None or references["sha256"] != digests.get("references")
+        or references["path"] != f"{attempt_folder}/references.csv"
+        or population != observation["population_ref"] or population["sha256"] != digests.get("population")
+        or observation["normalized_ref"]["path"] != f"{attempt_folder}/observations.csv"
+        or [ref["path"] for ref in observation["raw_refs"]] != [f"{attempt_folder}/predictions.csv"]
+    ):
+        raise _invalid_observations(stage)
+    return observation, manifest, references
+
+
+def read_development_observations(study: Path, observation: dict, references: dict, *, stage: str) -> tuple[list, list, list]:
+    """Read a checked development pair and return row IDs, targets and predictions in the same order."""
+    expected = layout.expected_row_ids(study, observation["population_ref"], DEV)
+    for ref in observation["raw_refs"]:
+        artifacts.read_verified(study, ref)
+    observations = csv_rows(artifacts.read_verified(study, observation["normalized_ref"]))
+    targets = csv_rows(artifacts.read_verified(study, references))
+    predicted = {row["row_id"]: row["y_pred"] for row in observations if row["status"] == "produced"}
+    observed = {row["row_id"]: row["y_true"] for row in targets}
+    if (
+        len(observations) != len(expected) or len(targets) != len(expected)
+        or predicted.keys() != observed.keys() or observed.keys() != set(expected)
+    ):
+        raise _invalid_observations(stage)
+    try:
+        values = [float(observed[row_id]) for row_id in expected]
+        predictions = [float(predicted[row_id]) for row_id in expected]
+    except (OverflowError, ValueError):
+        raise _invalid_observations(stage) from None
+    return expected, values, predictions
 
 
 def assess_locked(
@@ -39,53 +95,12 @@ def assess_locked(
             "UNSUPPORTED_CAPABILITY", "The tabular Track requires a regression Scorer.", stage=STAGE,
             details={"scorer": scorer.id, "scorer_domain": scorer.domain, "observation_set_domain": scorers.REGRESSION},
         )
-    found = layout.find_observation_set(study, observation_set_id)
-    if found is None:
-        raise InvalidInputError(
-            "OBSERVATION_SET_NOT_FOUND", "The Study keeps no Observation set with that ID.", stage=STAGE,
-            details={"observation_set_id": observation_set_id},
-        )
-    observation, manifest = found
-    partition = observation["provenance"].get("partition")
-    config = manifest["effective_config"]
-    declared_partition = config.get("partition")
-    exposure.refuse_public_check(PUBLIC_CHECK, partition, declared_partition)
-    if (
-        partition != DEV or declared_partition != DEV or observation["domain"] != scorers.REGRESSION
-        or config.get("command") != study_write.RUN_ML or observation["attempt_id"] != manifest["attempt_id"]
-    ):
-        raise _invalid_observations()
-
-    references = next((ref for ref in manifest["input_refs"] if ref["role"] == "references"), None)
-    population = next(entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == "memberships")
-    digests = config.get("input_digests", {})
-    attempt_folder = f"{layout.ATTEMPTS_DIR}/{manifest['attempt_id']}"
-    if (
-        references is None or references["sha256"] != digests.get("references")
-        or references["path"] != f"{attempt_folder}/references.csv"
-        or population != observation["population_ref"] or population["sha256"] != digests.get("population")
-        or observation["normalized_ref"]["path"] != f"{attempt_folder}/observations.csv"
-        or [ref["path"] for ref in observation["raw_refs"]] != [f"{attempt_folder}/predictions.csv"]
-    ):
-        raise _invalid_observations()
-    expected = layout.expected_row_ids(study, population, DEV)
-    for ref in observation["raw_refs"]:
-        artifacts.read_verified(study, ref)
-    observations = csv_rows(artifacts.read_verified(study, observation["normalized_ref"]))
-    targets = csv_rows(artifacts.read_verified(study, references))
-    predicted = {row["row_id"]: row["y_pred"] for row in observations if row["status"] == "produced"}
-    observed = {row["row_id"]: row["y_true"] for row in targets}
-    if (
-        len(observations) != len(expected) or len(targets) != len(expected)
-        or predicted.keys() != observed.keys() or observed.keys() != set(expected)
-    ):
-        raise _invalid_observations()
+    observation, manifest, references = development_observation_record(study, spec, observation_set_id, stage=STAGE)
+    expected, values, predictions = read_development_observations(study, observation, references, stage=STAGE)
     try:
-        values = [float(observed[row_id]) for row_id in expected]
-        predictions = [float(predicted[row_id]) for row_id in expected]
         results = regression_metrics(values, predictions)
     except (OverflowError, ValueError):
-        raise _invalid_observations() from None
+        raise _invalid_observations(STAGE) from None
 
     size = len(expected)
     order = [scorer.metric_id, *(name for name in results if name != scorer.metric_id)]
