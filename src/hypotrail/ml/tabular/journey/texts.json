@@ -1443,7 +1443,11 @@
         "out_of_fold_metric_error": "out-of-fold error ({metric})",
         "business_bar": ", and at most {business_bar} (business bar)",
         "candidate": "{minimum_percent}% less error: if the mean baseline errs by E{unit_suffix} on average, the model must err by at most {maximum_ratio} E{unit_suffix}.",
-        "lead": "The criterion is a share of the mean baseline's mean absolute error, in {unit}; the baseline's error is known once the models are fitted."
+        "lead": "The criterion is a share of the mean baseline's mean absolute error, in {unit}; the baseline's error is known once the models are fitted.",
+        "default_proposal": "You call the model useful if its out-of-fold {metric} is at least {minimum_percent}% below that of the mean baseline{business}.",
+        "default_proposal_business": ", with the business bar of the brief, an error of at most {business_bar} {unit}",
+        "alternate_proposal": "Require at least a {minimum_percent}% reduction in {metric}{business}.",
+        "alternate_proposal_business": " and at most {business_bar} {unit}"
       }
     },
     "panel": {

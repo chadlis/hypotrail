@@ -1789,6 +1789,25 @@ def test_criterion_option_and_summary_keep_the_pinned_regression_format():
     assert copy["business_bar"].format_map(criterion_bar_fields(3.75)) == ", and at most 3.8 (business bar)"
 
 
+
+def test_criterion_proposal_templates_reproduce_the_approved_english_pauses():
+    root = SCRIPT.parents[2]
+    port = runpy.run_path(str(SCRIPT))["read_criterion_proposal_copy"]()
+    catalog = json.loads((root / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())["data"]["python"]["criterion"]
+    assert {key: catalog[key] for key in port} == port
+    references = root / "tests/fixtures/parity/reference-en"
+    for key, minimum, suffix in (("default", 10, ""), ("alternate", 20, ".20-percent")):
+        capture = json.loads((references / f"06-success_criterion-pause{suffix}.json").read_bytes())
+        expected = capture["summary"]["next_action"]["pause"]["proposal_text"]
+        business = port[f"{key}_proposal_business"].format(business_bar="4.5", unit="mpg")
+        assert port[f"{key}_proposal"].format(
+            metric="mean absolute error", minimum_percent=minimum, business=business,
+        ) == expected
+        assert port[f"{key}_proposal"].format(
+            metric="mean absolute error", minimum_percent=minimum, business="",
+        ) == expected.removesuffix(business + ".") + "."
+
+
 def test_preparation_cap_copy_binds_the_quantiles_from_the_effective_rule():
     from hypotrail.ml.tabular.journey import draft_range_cap_fields, draft_tail_cap_fields
 
