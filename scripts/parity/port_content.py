@@ -271,11 +271,11 @@ _LESSON_COPY = {
     "read", "whatifBias", "steps", "concl", "copyQuestion", "inTheChat",
 }
 _CORE_COPY = {
-    "why", "sourceWord", "legendInterval", "legendSmall", "binFrom", "binTo", "rowsWord",
+    "why", "sourceWord", "legendInterval", "legendBand", "legendSmall", "binFrom", "binTo", "rowsWord",
     "reading", "updating", "loadErrorTitle", "loadErrorDetail", "loadErrorNext", "retry",
     "lastRead", "viewError", "engineVerbatim", "failedTitle", "invalidTitle", "cancelledTitle",
     "problemsTitle", "notPromotedTitle", "recordedWords", "modalCancel", "close", "showValues",
-    "hideValues", "small", "working", "refusedTitle",
+    "hideValues", "small", "working", "refusedTitle", "done",
 }
 _FIGURES_COPY = {
     "lookAt", "figuresOf", "noChart", "reading", "frames", "quality", "residuals", "budget",
@@ -317,7 +317,8 @@ _OVERVIEW_COPY = {
     "showSince", "updating", "keptFits", "showAll", "truncated", "engineRecord", "nothingChanged",
     "deliverableLabel", "deliverable", "openInBrowser", "openReportName", "openFile", "statusChip",
     "statusText", "nothingRendered", "working", "regeneratedProblems", "checksTitle", "checksClean",
-    "checksNone", "checksFailed", "retry", "checksRunning", "open", "openFinding", "journeyLabels",
+    "checksErrors", "checksWarnings", "checksNone", "checksFailed", "retry", "checksRunning",
+    "open", "openFinding", "journeyLabels",
     "criterion",
 }
 _EDA_REGRESSION_COPY = {
@@ -363,14 +364,12 @@ _PANEL_EXCLUSIONS = {
     },
     "lesson": {"read": {"curve"}},
     "figures": {
-        "quality": {"concl"},
         "after": {
             "azureTitle", "azureLead", "azureFiles", "azureKinds", "azureFamilies", "azureModel",
             "azureTemplate", "azureStatus", "azureMissing", "azureCloud", "azureFilesFold",
             "azureButton", "azureHint", "azureNotSupported", "azureReading", "azureOut",
             "azureDone", "exportPlanLater",
         },
-        "fallbackHeadlines": {"discover_data"},
     },
     "evidence": {
         "fits": {"fit.logistic"},
@@ -405,6 +404,7 @@ _PANEL_EXCLUSIONS = {
     },
 }
 _PANEL_SUBSECTIONS = {
+    ("core", "done"): {"W4"},
     ("evidence", "diag"): {
         "noneDevelopment", "rows", "finalSealed", "finalPending", "afterOpening", "modelTitle",
         "also", "segments", "coefficients", "regression",
@@ -447,6 +447,18 @@ _COMPOUND_PANEL_TEMPLATES = {
     ("eda", "regression", "requestQuestion"): (
         ("activity", "column"), ("===", "activity", ("string", "eda.distribution")),
         ("distribution", "mean_by"),
+    ),
+    ("overview", "checksErrors"): (
+        ("n",), ("===", "n", ("number", "1")), ("one", "several"),
+    ),
+    ("overview", "checksWarnings"): (
+        ("n",), ("===", "n", ("number", "1")), ("one", "several"),
+    ),
+    ("figures", "quality", "concl"): (
+        ("changed", "n"), "changed", ("with_changes", "without_changes"),
+    ),
+    ("figures", "fallbackHeadlines", "discover_data"): (
+        ("rows", "dev", "sealed"), "rows", ("with_rows", "without_rows"),
     ),
     ("figures", "diagrams", "folds", "title"): (
         ("ordered",), "ordered", ("ordered", "unordered"),

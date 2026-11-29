@@ -680,15 +680,28 @@ def test_figures_keep_regression_titles_and_handoff_copy_without_azure():
         b" frames: {final: 'Final evidence'},"
         b" residuals: {scatterTitle: m => `Observed out of fold: ${m}`},"
         b" after: {handoffLead: 'Reviewer handoff', azureTitle: 'Azure ML export plan'},"
-        b" fallbackHeadlines: {discover_data: x => unknown(x), models: 'Compared out of fold'}"
+        b" fallbackHeadlines: {discover_data: (rows, dev, sealed) => (rows ? `${rows} / ${dev} / ${sealed}` : 'Data read'),"
+        b" models: 'Compared out of fold'}"
         b"};\n",
     )
     assert program["read_panel_copy"](source) == {
         "frames": {"final": "Final evidence"},
         "residuals": {"scatterTitle": {"template": "Observed out of fold: {m}", "parameters": ["m"]}},
         "after": {"handoffLead": "Reviewer handoff"},
-        "fallbackHeadlines": {"models": "Compared out of fold"},
+        "fallbackHeadlines": {
+            "discover_data": {
+                "parameters": ["rows", "dev", "sealed"],
+                "variants": {"with_rows": "{rows} / {dev} / {sealed}", "without_rows": "Data read"},
+            },
+            "models": "Compared out of fold",
+        },
     }
+    changed = program["Source"](source.path, source.content.replace(
+        b"(rows, dev, sealed) => (rows ? `${rows} / ${dev} / ${sealed}` : 'Data read')",
+        b"x => unknown(x)",
+    ))
+    with pytest.raises(ValueError, match="Unmapped compound panel template signature"):
+        program["read_panel_copy"](changed)
 
 
 def test_availability_timeline_keeps_english_reasons_as_source_strings():
@@ -2266,3 +2279,57 @@ def test_automatic_text_counts_the_diagnostics_and_recorded_actions():
     assert copy["run_counts"].format_map(automatic_run_count_fields(steps)) == (
         "This " "run: 1 decisions recorded, 2 computations."
     )
+
+
+def test_panel_check_counts_keep_both_original_word_forms():
+    program = runpy.run_path(str(SCRIPT))
+    read = program["read_panel_copy"]
+    source = program["Source"]
+    root = "clients/vscode-companion/media/copy"
+    overview = read(source(
+        f"{root}/overview.js",
+        b"HT.copy.overview = {checksErrors: n => (n === 1 ? `${n} error` : `${n} errors`),"
+        b"checksWarnings: n => (n === 1 ? `${n} warning` : `${n} warnings`)};",
+    ))
+    assert overview == {
+        "checksErrors": {"parameters": ["n"], "variants": {"one": "{n} error", "several": "{n} errors"}},
+        "checksWarnings": {"parameters": ["n"], "variants": {"one": "{n} warning", "several": "{n} warnings"}},
+    }
+
+
+def test_panel_chart_legend_and_eda_outcome_keep_the_original_words():
+    program = runpy.run_path(str(SCRIPT))
+    core = program["read_panel_copy"](program["Source"](
+        "clients/vscode-companion/media/copy/core.js",
+        b"HT.copy.core = {legendBand: 'what chance alone draws', done: {W4: 'Ran on training rows.',"
+        b"W5: 'Regenerated the report and notebook.', W7: 'Exported the handoff pack.'}};",
+    ))
+    assert core == {"legendBand": "what chance alone draws", "done": {"W4": "Ran on training rows."}}
+
+
+def test_panel_chart_findings_and_data_headline_keep_both_original_branches():
+    program = runpy.run_path(str(SCRIPT))
+    figures = program["read_panel_copy"](program["Source"](
+        "clients/vscode-companion/media/copy/figures.js",
+        b"HT.copy.figures = {quality: {concl: (changed, n) => "
+        b"(changed ? `The draft changes ${changed}; the other ${n} columns keep the fixed preparation,"
+        b" on the same figures.` : `No column is changed: the ${n} columns keep the fixed preparation,"
+        b" on the same figures.`)}, fallbackHeadlines: {discover_data: (rows, dev, sealed) => "
+        b"(rows ? `${rows} rows read: ${dev} to develop, ${sealed} sealed for the final test.`"
+        b" : 'The data card was read.')}};",
+    ))
+    assert figures["quality"]["concl"] == {
+        "parameters": ["changed", "n"],
+        "variants": {
+            "with_changes": "The draft changes {changed}; the other {n} columns keep the fixed preparation,"
+                            " on the same figures.",
+            "without_changes": "No column is changed: the {n} columns keep the fixed preparation, on the same figures.",
+        },
+    }
+    assert figures["fallbackHeadlines"]["discover_data"] == {
+        "parameters": ["rows", "dev", "sealed"],
+        "variants": {
+            "with_rows": "{rows} rows read: {dev} to develop, {sealed} sealed for the final test.",
+            "without_rows": "The data card was read.",
+        },
+    }
