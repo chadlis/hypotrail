@@ -129,3 +129,17 @@ def test_replay_runs_only_development_writers_and_keeps_preview_state(monkeypatc
         assert program["replay_previews"](command, "synthetic-study", rows=9, unit="mpg",
                                            expected=expected) == "T17_PREVIEWS_PASS"
     assert not read_keys and sequence == 14
+
+
+def test_stage_writes_the_public_projection_with_no_stdout(tmp_path, capsys):
+    import json
+
+    program = runpy.run_path(str(SCRIPT))
+    output = tmp_path / "previews.json"
+    assert program["main"]([str(REFERENCE), str(output)]) == 0
+    expected = program["load_expected"](REFERENCE)
+    assert json.loads(output.read_bytes()) == expected
+    assert capsys.readouterr() == ("", "")
+    assert program["main"]([str(REFERENCE), str(output)]) == 1
+    assert json.loads(output.read_bytes()) == expected
+    assert capsys.readouterr() == ("", "TABULAR_PREVIEW_PROJECTION_REFUSED\n")

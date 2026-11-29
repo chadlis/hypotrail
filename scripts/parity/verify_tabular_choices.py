@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+from pathlib import Path
+import sys
 
 
 CAPTURES = {
@@ -131,3 +133,20 @@ def replay_previews(command, study, *, rows, unit, expected):
 
     _require(command("status", "--study", study) == before)
     return "T17_PREVIEWS_PASS"
+
+
+def main(argv):
+    """Stage the verified public pause projection without printing any captured text."""
+    try:
+        reference, destination = map(Path, argv)
+        payload = json.dumps(load_expected(reference), ensure_ascii=False, allow_nan=False)
+        with destination.open("x", encoding="utf-8") as output:
+            output.write(payload)
+    except (KeyError, OSError, TypeError, ValueError):
+        print("TABULAR_PREVIEW_PROJECTION_REFUSED", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
