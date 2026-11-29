@@ -13,7 +13,7 @@ const RUN_TOOL = "hypotrail_run";
 const FOLDER = path.join(__dirname, "..", "..");
 const CONTRACT = fs.readFileSync(path.join(FOLDER, "run-tool.contract.md"), "utf8");
 
-type Case = { id: string; state: "dev" | "public_check"; input: Record<string, unknown>; expected: string; argv?: string[]; cli?: string };
+type Case = { id: string; state: "dev" | "public_check" | "tabular_dev"; input: Record<string, unknown>; expected: string; argv?: string[]; cli?: string };
 const CASES: Case[] = fs
   .readFileSync(path.join(FOLDER, "test", "run-tool-corpus", "cases.jsonl"), "utf8")
   .split("\n")
@@ -197,6 +197,7 @@ test("the run tool preserves its own child marker without forwarding the evaluat
   assert.equal(calls.length, 1);
   const environment = calls[0].options.env as NodeJS.ProcessEnv;
   assert.equal(environment.HYPOTRAIL_RUN_TOOL, "1");
+  assert.equal(environment.HYPOTRAIL_RUN_TOOL_RECEIPT, "1");
   assert.equal(environment.PATH, process.env.PATH);
   assert.equal(environment.GITHUB_ACTIONS, undefined);
   assert.equal(environment.GITHUB_WORKFLOW_REF, undefined);
