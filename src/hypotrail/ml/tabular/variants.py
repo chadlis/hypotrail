@@ -1,15 +1,18 @@
 """Select declared variants and account for variants recorded by a Study."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 
-from hypotrail.core import revisions, study_write
+from hypotrail.core import canonical, revisions, study_write
 from hypotrail.core.errors import InvalidInputError
+from hypotrail.core.journey import step_decisions
 from hypotrail.ml.study import MODE
 
 
 MAX_VARIANTS = 3
 RIDGE_VARIANTS = frozenset({"ridge_nested_cv", "ridge_stronger", "ridge_weaker"})
 MODEL_FAMILIES = frozenset({"ebm", "hgb"})
+_CHOICE_PREFIX = "variants:"
+_CHOICE_ERROR = "The Decision must name an ordered selection of one to three distinct declared variants."
 
 
 def _drop_group(configuration_id: str) -> str | None:
@@ -52,6 +55,52 @@ def used_variants(spec: dict, manifests: Iterable[Mapping]) -> frozenset[str]:
         if _is_variant(configuration_id):
             used.add(configuration_id)
     return frozenset(used)
+
+
+def draft_variants(
+    declaration: Mapping, spec: dict, manifests: Iterable[Mapping], diagnostics: Mapping | None,
+) -> tuple[str, ...]:
+    """Draft the ordered challengers from verified development diagnostics and recorded Attempts."""
+    from hypotrail.ml.tabular.families import shortlist
+
+    tuned = ("ridge_nested_cv",)
+    if declared_variant(declaration, tuned[0]) is None:
+        return ()
+    if declared_variant(declaration, "ebm") is None or MAX_VARIANTS - len(used_variants(spec, manifests)) < 2:
+        return tuned
+    if "ebm" in shortlist(declaration, diagnostics)["shortlist"]:
+        return (*tuned, "ebm")
+    return tuned
+
+
+def variant_choice_id(declaration: Mapping, selection: Sequence[str]) -> str:
+    """Encode a closed variant selection in the order it will be compared."""
+    if (
+        isinstance(selection, str) or not 1 <= len(selection) <= MAX_VARIANTS
+        or any(not isinstance(identifier, str) or declared_variant(declaration, identifier) is None
+               for identifier in selection)
+        or len(set(selection)) != len(selection)
+    ):
+        raise ValueError(_CHOICE_ERROR)
+    return f'{_CHOICE_PREFIX}{canonical.dumps(list(selection)).decode("utf-8")}'
+
+
+def applied_variants(declaration: Mapping, history: Sequence[dict]) -> tuple[str, ...]:
+    """Resolve the ordered closed selection of the applicable Step 11 Decision."""
+    _, applicable = step_decisions(history)
+    choice = applicable.get("model_variant")
+    if choice is None:
+        return ()
+    option_id = choice["option_id"]
+    if not isinstance(option_id, str) or not option_id.startswith(_CHOICE_PREFIX):
+        raise ValueError(_CHOICE_ERROR)
+    try:
+        selected = canonical.loads(option_id.removeprefix(_CHOICE_PREFIX))
+    except InvalidInputError:
+        raise ValueError(_CHOICE_ERROR) from None
+    if not isinstance(selected, list) or option_id != variant_choice_id(declaration, selected):
+        raise ValueError(_CHOICE_ERROR)
+    return tuple(selected)
 
 
 def require_variant_slot(spec: dict, manifests: Iterable[Mapping], configuration_id: str) -> None:
