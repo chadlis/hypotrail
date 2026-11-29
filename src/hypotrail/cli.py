@@ -1431,7 +1431,7 @@ def _advance_exploration_matches(record, values, written, expected):
     )
 
 
-def _advance_sequence(study, sequence, prefix, values, reply):
+def _advance_sequence(study, sequence, prefix, values, reply, *, allow_replay=True):
     from hypotrail.core import study_write, write_journal
 
     label = " ".join(prefix)
@@ -1464,7 +1464,10 @@ def _advance_sequence(study, sequence, prefix, values, reply):
             and (kind != study_write.EXPLORATION or _advance_exploration_matches(record, values, written, expected))
             and (observation is None or {"kind": "observation_set", "id": observation} in written)
         ):
-            return sequence if replayed else sequence + 2
+            if not replayed or allow_replay:
+                return sequence if replayed else sequence + 2
+            # Planned work already excludes verified receipts from its read sequence.
+            write_journal.require_current(study, sequence)
     raise HypotrailError("INFRASTRUCTURE_FAILURE", "The command's write could not be verified. Read the Study again.", stage="infrastructure")
 
 
@@ -1547,7 +1550,7 @@ def _journey_advance(args) -> int:
                 error = reply["error"]
                 refused = {"command": command, "started": started}
                 break
-            sequence = _advance_sequence(args.study, sequence, prefix, values, reply)
+            sequence = _advance_sequence(args.study, sequence, prefix, values, reply, allow_replay=not child_requests)
             previous = reply
             ran.append({"command": command, "line": lines[index]})
             if command == "run":
@@ -1570,6 +1573,8 @@ def _journey_advance(args) -> int:
             view = _advance_view(args.study)
         except (HypotrailError, OSError):
             pass  # Keep the last verified view and the original refusal.
+        if child_requests and error["code"] == "STUDY_CHANGED":
+            sequence = max(view["write_sequence"], error["details"].get("write_sequence", sequence))
     pause = view.get("pause")
     if child_requests and error is None and (not_run or pause is None):
         failure = HypotrailError(

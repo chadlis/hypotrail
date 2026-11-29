@@ -771,6 +771,50 @@ def test_training_advance_resumes_only_the_verified_suffix_with_a_new_request(ta
     assert sum(item["kind"] == "target_look" for entry in journal for item in entry.get("written", [])) == 7
 
 
+@pytest.mark.parametrize("raced_slot", [0, 1])
+def test_training_advance_reports_an_unexpected_replay_as_a_stale_read(target_analysis_study, monkeypatch, raced_slot):
+    study, _ = target_analysis_study
+    preparation = _record_synthetic_choice(study, "preprocessing", "default")
+    initial = write_journal.write_sequence(study)
+    views = []
+
+    def read_plan(folder):
+        view = train_view(folder, finish=False)
+        views.append(view["write_sequence"])
+        return {**view, "training_preparation": preparation}
+
+    real_child = cli._advance_child
+    calls = []
+
+    def interleave(arguments):
+        slot = len(calls)
+        calls.append(arguments)
+        if slot == raced_slot:
+            code, concurrent = real_child(arguments)
+            assert code == 0 and not concurrent["replayed"], concurrent
+        code, reply = real_child(arguments)
+        if slot == raced_slot:
+            assert code == 0 and reply["replayed"], reply
+        return code, reply
+
+    monkeypatch.setattr(cli, "_advance_view", read_plan)
+    monkeypatch.setattr(cli, "_advance_child", interleave)
+    code, reply, _ = advance(study, sequence=initial)
+
+    before_race = initial + 2 * raced_slot
+    after_race = before_race + 2
+    assert code == 6 and reply["error"]["code"] == "STUDY_CHANGED", reply
+    assert [item["line"] for item in reply["ran"]] == TRAIN_PROGRESS[:raced_slot]
+    assert reply["not_run"] == TRAIN_COMMANDS[raced_slot + 1:]
+    assert reply["refused"] == {"command": "explore", "started": True}
+    assert reply["error"]["details"]["read_sequence"] == before_race
+    assert reply["error"]["details"]["write_sequence"] == views[-1] == reply["write_sequence"] == after_race
+    assert len(calls) == raced_slot + 1
+    journal = write_journal.entries(study)
+    assert len(journal) == after_race
+    assert sum(item["kind"] == "target_look" for entry in journal for item in entry.get("written", [])) == raced_slot + 1
+
+
 @pytest.mark.parametrize("damage", ["pin", "analysis", "gap", "marker", "extra", "body"])
 def test_training_advance_refuses_ineligible_or_damaged_prefix(target_analysis_study, monkeypatch, damage):
     study, _ = target_analysis_study
