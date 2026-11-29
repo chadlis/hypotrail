@@ -1,6 +1,13 @@
+import csv
+import io
+import json
 import math
 
 import pytest
+from _study_helpers import EXAMPLES, run_json
+from test_tabular_init import initialize
+
+from hypotrail.core import artifacts, attempts, canonical, study as layout
 
 
 DECLARATION = {
@@ -138,6 +145,22 @@ def test_distribution_refuses_target_before_any_projection():
     assert calls == []
 
 
+def test_declared_missing_marker_keeps_the_old_structural_counts_and_distribution():
+    from hypotrail.ml.tabular.explore import compute
+
+    declaration = {
+        **DECLARATION,
+        "columns": {"power": {**DECLARATION["columns"]["power"], "special_missing": {"value": "?", "meaning": "Missing value."}}},
+    }
+    source, _ = projected({"L1": {"power": None}, "L2": {"power": 20.0}, "L3": {"power": None}})
+    quality = compute("quality", declaration, source)["values"]
+    assert quality["missing"][0]["n_missing"] == quality["ranges"][0]["n_special"] == 2
+    distribution = compute("distribution", declaration, source, column="power")["values"]
+    assert distribution["n_missing"] == 0
+    assert distribution["special_values"] == [{"value": "?", "meaning": "Missing value.", "n_rows": 2, "share": 2 / 3}]
+    assert distribution["question"] == "How are the values of power distributed among the training rows?"
+
+
 def test_correlation_ports_three_measures_and_excludes_time_and_target():
     from hypotrail.ml.tabular.explore import compute
 
@@ -167,3 +190,142 @@ def test_correlation_insufficient_numeric_pairs_have_no_association():
     assert numeric_pair == {
         "a": "power", "b": "mass", "measure": "spearman", "value": None, "n_rows": 9, "flag": False,
     }
+
+
+@pytest.fixture
+def exploration_study(tmp_path, monkeypatch):
+    examples = tmp_path / "examples"
+    workload = examples / "auto_mpg" / "workload.json"
+    workload.parent.mkdir(parents=True)
+    declared = json.loads((EXAMPLES / "auto_mpg" / "workload.json").read_bytes())
+    membership = tmp_path / "assignment.csv"
+    membership.write_bytes(("row_id,partition,fold\n" + "".join(
+        f"L{item},dev,{1 + item % 2}\n" for item in range(1, 11)
+    ) + "synthetic-final,public_check,\n").encode())
+    declared["memberships"] = {
+        "sha256": canonical.sha256_hex(membership.read_bytes()), "dev": 10, "public_check": 1, "folds": 2,
+    }
+    workload.write_text(json.dumps(declared), encoding="utf-8")
+    monkeypatch.setattr(attempts, "now", lambda: "2030-01-01T00:00:00+00:00")
+    study = tmp_path / "study"
+    initialize((examples, workload, membership), study)
+
+    exported = io.StringIO(newline="")
+    writer = csv.DictWriter(exported, ["row_id", "fold", *declared["columns"]], lineterminator="\n")
+    writer.writeheader()
+    for item in range(1, 11):
+        writer.writerow({
+            "row_id": f"L{item}", "fold": 1 + item % 2, "mpg": f"{item}.5" if item != 3 else "BAD_TARGET",
+            "cylinders": 4, "displacement": 100, "horsepower": item if item != 3 else "", "weight": 2000 + item,
+            "acceleration": 10 + item, "model_year": 77, "origin": "1", "car_name": 'café, "synthetic"\ncar',
+        })
+    export = tmp_path / "export.csv"
+    export.write_bytes(exported.getvalue().encode().replace(b"BAD_TARGET", b"\xff"))
+    monkeypatch.setenv("HYPOTRAIL_TABULAR_DEV_FILE", str(export))
+    monkeypatch.setenv("HYPOTRAIL_TABULAR_DEV_SHA256", canonical.sha256_hex(export.read_bytes()))
+    return study, export
+
+
+def explore_cli(study, analysis, *, sequence, column=None, request_id=None):
+    options = ("--column", column) if column is not None else ()
+    return run_json(
+        "explore", "--study", study, "--analysis", analysis, "--read-sequence", sequence,
+        "--request-id", request_id or f"synthetic-{analysis}", *options,
+    )
+
+
+def study_bytes(study):
+    return {file.relative_to(study): file.read_bytes() for file in study.rglob("*") if file.is_file()}
+
+
+def test_cli_records_steps_one_four_and_seven_from_projected_development_cells(exploration_study, monkeypatch):
+    study, export = exploration_study
+    monkeypatch.setattr(attempts, "now", lambda: "2040-01-01T00:00:00+00:00")
+    records = []
+    identifiers = []
+    for index, (analysis, column, count) in enumerate((
+        ("data_card", None, 8), ("split", None, 0), ("quality", None, 10),
+        ("distribution", "horsepower", 10), ("correlation", None, 10),
+    )):
+        code, payload, err = explore_cli(study, analysis, sequence=2 + 2 * index, column=column)
+        assert code == 0, (payload, err)
+        assert payload["ok"] and not payload["replayed"]
+        receipt = payload["exploration"]
+        assert receipt["analysis"] == analysis and receipt["rows_read"] == count
+        assert receipt["reads_target"] is (analysis == "data_card")
+        assert "values" not in receipt and "synthetic-final" not in json.dumps(payload) + err
+        assert str(export) not in json.dumps(payload) + err
+        record = canonical.loads(artifacts.read_verified(study, receipt["artifact"]))
+        assert receipt["exploration_id"] == f"exploration-{canonical.digest(record)}"
+        assert (record["analysis"], record["rows_read"], record["reads_target"]) == (analysis, count, analysis == "data_card")
+        records.append(record)
+        identifiers.append(receipt["exploration_id"])
+
+    sample, split, quality, distribution, correlation = (record["values"] for record in records)
+    assert sample["rows"]["seed"] == "64c090cb3470d574"
+    assert sample["rows"]["columns"] == [
+        "mpg", "cylinders", "displacement", "horsepower", "weight", "acceleration", "model_year", "origin", "car_name",
+    ]
+    assert [row["row_key"] for row in sample["rows"]["items"]] == ["L1", "L2", "L4", "L5", "L6", "L7", "L8", "L10"]
+    assert sample["rows"]["items"][0]["values"]["car_name"] == 'café, "synthetic"\ncar'
+    assert split == {"n_rows": 10, "folds": 2, "fold_rows": [{"fold": 1, "n_rows": 5}, {"fold": 2, "n_rows": 5}], "public_check_rows": 1}
+    assert quality["n_rows"] == 10 and quality["target_read"] is False
+    assert distribution["column"] == "horsepower" and distribution["n_groups"] == 9
+    assert distribution["special_values"] == [{"value": "?", "meaning": "Missing value.", "n_rows": 1, "share": 0.1}]
+    assert correlation["n_flagged"] >= 1 and "mpg" not in correlation["order"]
+    code, status, _ = run_json("status", "--study", study, "--since", "2")
+    assert code == 0 and status["write_sequence"] == 12
+    assert status["exposures"]["recorded_in_this_study"] == 0 and not status["attempts"]
+    assert [entry["phase"] for entry in status["writes_since"]] == ["begin", "end"] * 5
+    assert all(entry["command"] == "explore" for entry in status["writes_since"])
+    assert [entry["written"] for entry in status["writes_since"][1::2]] == [
+        [{"kind": "exploration", "id": identifier}] for identifier in identifiers
+    ]
+
+
+def test_cli_explore_refuses_private_membership_before_publishing_values(exploration_study, monkeypatch):
+    study, export = exploration_study
+    sentinel = b"private-test-value-sentinel"
+    raw = export.read_bytes().replace(b"L3,2,", b"synthetic-final,2,").replace(b"\xff", sentinel)
+    export.write_bytes(raw)
+    monkeypatch.setenv("HYPOTRAIL_TABULAR_DEV_SHA256", canonical.sha256_hex(raw))
+    before = study_bytes(study)
+    code, payload, err = explore_cli(study, "data_card", sequence=2)
+    assert code != 0 and payload["error"]["code"] == "DATA_INTEGRITY"
+    assert sentinel not in (json.dumps(payload) + err).encode()
+    assert study_bytes(study) == before and all(sentinel not in content for content in before.values())
+
+
+def test_cli_split_needs_no_export_and_stale_requests_refuse_before_reading_it(exploration_study):
+    study, export = exploration_study
+    export.unlink()
+    code, payload, err = explore_cli(study, "split", sequence=2)
+    assert code == 0, (payload, err)
+    before = study_bytes(study)
+    for analysis, sequence, fault in (("quality", 2, "STUDY_CHANGED"), ("quality", 4, "DATA_MISSING")):
+        code, payload, err = explore_cli(study, analysis, sequence=sequence)
+        assert code != 0 and payload["error"]["code"] == fault, (payload, err)
+        assert study_bytes(study) == before
+
+
+def test_cli_replays_the_same_analysis_and_refuses_request_reuse(exploration_study, monkeypatch):
+    study, export = exploration_study
+    raw = export.read_bytes().replace(b"\xff", b"3.5")
+    export.write_bytes(raw)
+    monkeypatch.setenv("HYPOTRAIL_TABULAR_DEV_SHA256", canonical.sha256_hex(raw))
+    code, first, err = explore_cli(study, "quality", sequence=2, request_id="same")
+    assert code == 0, (first, err)
+    export.unlink()
+    before = study_bytes(study)
+    code, repeated, err = explore_cli(study, "quality", sequence=2, request_id="same")
+    assert code == 0 and repeated["replayed"], (repeated, err)
+    assert repeated["exploration"] == first["exploration"] and study_bytes(study) == before
+    code, conflict, err = explore_cli(study, "split", sequence=4, request_id="same")
+    assert code != 0 and conflict["error"]["code"] == "REQUEST_CONFLICT", (conflict, err)
+    export.write_bytes(raw)
+    code, conflict, err = run_json(
+        "run", "ml", "--study", study, "--config", "linear", "--partition", "dev",
+        "--request-id", "same", "--read-sequence", "4",
+    )
+    assert code != 0 and conflict["error"]["code"] == "REQUEST_CONFLICT", (conflict, err)
+    assert layout.attempt_ids(study) == [] and study_bytes(study) == before

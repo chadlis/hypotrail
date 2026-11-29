@@ -1,4 +1,4 @@
-"""The write protocol that every Study writer shares (ADR 0004): `init`, `init --new-revision`, `run`, `import`, `assess`, `compare`, `recover`, `report`, `decide`, `deviation` and `review import`.
+"""The write protocol that every Study writer shares (ADR 0004).
 
 A writer calls `check_arguments` (a writer with a `request_id`) or `check_read_sequence` before anything else, does its own checks that come before
 the lock, then works inside `locked(...)`, which takes the writer lock, enforces the Study scope, and opens the write journal.
@@ -28,6 +28,7 @@ COMPARE = "compare"
 RECOVER = "recover"
 REPORT = "report"
 REVIEW_IMPORT = "review import"
+EXPLORE = "explore"
 
 DECISION = "decision"
 DECLARED_DEVIATION = "declared_deviation"
@@ -38,6 +39,8 @@ ATTEMPT = "attempt"
 FREEZE = "freeze"
 EXPOSURE = "exposure"
 RANKING_REVIEW = "ranking_review"
+EXPLORATION = "exploration"
+EXPLORATIONS_DIR = "explorations"
 
 
 def invalid_arguments(message: str, command: str) -> InvalidInputError:
@@ -68,7 +71,21 @@ def _has_recorded_request(study, request_id: str) -> bool:
         decisions.find_by_request(study, request_id) is not None
         or layout.find_by_request(study, request_id) is not None
         or deviations.find_by_request(study, request_id) is not None
+        or _find_exploration(study, request_id) is not None
     )
+
+
+def _find_exploration(study, request_id: str) -> str | None:
+    spec = layout.available_spec(study)
+    if spec is None or layout.tabular_workload_ref(spec) is None:
+        return None
+    return next((
+        item["id"]
+        for entry in reversed(write_journal.entries(study))
+        if entry["command"] == EXPLORE and entry["request_id"] == request_id and entry.get("outcome") == write_journal.COMPLETED
+        for item in entry["written"]
+        if item["kind"] == EXPLORATION
+    ), None)
 
 
 class Write:
@@ -107,6 +124,7 @@ class Write:
         if decision is not None:
             raise requests.conflict_with_a_decision(self.request_id, decision["decision_id"])
         self._refuse_a_declared_deviation()
+        self._refuse_an_exploration()
         write_journal.require_current(self.study, self.read_sequence)
         return None
 
@@ -114,6 +132,10 @@ class Write:
         declared = deviations.find_by_request(self.study, self.request_id)
         if declared is not None:
             raise requests.conflict_with_a_declared_deviation(self.request_id, declared["declared_deviation_id"])
+
+    def _refuse_an_exploration(self) -> None:
+        if (identifier := _find_exploration(self.study, self.request_id)) is not None:
+            raise requests.conflict_with_an_exploration(self.request_id, identifier)
 
     def replay_decision(self, check_recorded):
         """The decision recorded under the `request_id`, after `check_recorded(recorded)`, or None for a new request.
@@ -128,6 +150,7 @@ class Write:
         if attempt is not None:
             raise requests.conflict_with_an_attempt(self.request_id, attempt["attempt_id"])
         self._refuse_a_declared_deviation()
+        self._refuse_an_exploration()
         write_journal.require_current(self.study, self.read_sequence)
         return None
 
@@ -147,7 +170,19 @@ class Write:
         decision = decisions.find_by_request(self.study, self.request_id)
         if decision is not None:
             raise requests.conflict_with_a_decision(self.request_id, decision["decision_id"])
+        self._refuse_an_exploration()
         write_journal.require_current(self.study, self.read_sequence)
+        return None
+
+    def replay_exploration(self) -> str | None:
+        """Return the completed exploration ID or check the remaining request namespace."""
+        if (recorded := _find_exploration(self.study, self.request_id)) is not None:
+            return recorded
+        if (attempt := layout.find_by_request(self.study, self.request_id)) is not None:
+            raise requests.conflict_with_an_attempt(self.request_id, attempt["attempt_id"], EXPLORE)
+        if (decision := decisions.find_by_request(self.study, self.request_id)) is not None:
+            raise requests.conflict_with_a_decision(self.request_id, decision["decision_id"])
+        self._refuse_a_declared_deviation()
         return None
 
 

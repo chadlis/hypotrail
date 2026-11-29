@@ -104,6 +104,13 @@
       "properties": {
         "type": {"enum": ["numeric", "integer", "category", "string"]},
         "role": {"enum": ["feature", "target", "identifier", "group_id", "time"]},
+        "special_missing": {
+          "description": "A source marker represented by an empty cell in the development export.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "meaning"],
+          "properties": {"value": {"$ref": "#/$defs/text"}, "meaning": {"$ref": "#/$defs/text"}}
+        },
         "availability": {
           "type": "object",
           "additionalProperties": false,

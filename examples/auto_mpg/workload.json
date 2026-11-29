@@ -51,6 +51,7 @@
     "horsepower": {
       "type": "numeric",
       "role": "feature",
+      "special_missing": {"value": "?", "meaning": "Missing value."},
       "availability": {
         "value": "available_at_prediction",
         "status": "scenario_assumption",

@@ -17,11 +17,11 @@ compared by the sha256 of their bytes.
 The same request_id with the same request returns the recorded Attempt; with any element
 different it is `REQUEST_CONFLICT`, exit 6, naming the elements that differ.
 
-A Study has one request_id namespace, for its Attempts, its decisions (`hypotrail.core.decisions`, D-033 on chadlis/hypotrail#75) and
-its Declared deviations (`hypotrail.core.deviations`). `REQUEST_CONFLICT`'s `details` carry `attempt_id`,
+A Study has one request_id namespace for its Attempts, Decisions, Declared deviations and development explorations.
+`REQUEST_CONFLICT`'s `details` carry `attempt_id`,
 `decision_id` and `declared_deviation_id`, each set to null when it does not apply (D-034 on chadlis/hypotrail#75). A request_id that names
 a record of another kind is a conflict whose `differs` is `["command"]`, the first element of `IDENTITY_KEYS` (D-037 on chadlis/hypotrail#75);
-between two decisions, or two Declared deviations, `differs` names fields of the record.
+between records of the same kind, `differs` names fields of the record. A conflict with a recorded exploration also carries its `exploration_id`.
 """
 
 from hypotrail.core import canonical
@@ -95,6 +95,17 @@ def conflict_with_a_declared_deviation(request_id: str, declared_deviation_id: s
         ["command"],
         declared_deviation_id=declared_deviation_id,
     )
+
+
+def conflict_with_an_exploration(request_id: str, exploration_id: str, differs: list | None = None) -> HypotrailError:
+    """A request whose ID already names an exploration of the Study."""
+    refusal = _refusal(
+        f"request_id {request_id!r} already names another exploration request; use a new request_id",
+        request_id,
+        ["command"] if differs is None else differs,
+    )
+    refusal.details["exploration_id"] = exploration_id
+    return refusal
 
 
 def conflict_between_decisions(request_id: str, decision_id: str, differs: list) -> HypotrailError:

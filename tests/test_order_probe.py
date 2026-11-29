@@ -321,6 +321,7 @@ COMMAND_KINDS = {
     "numbers check": NON_WRITER,
     "figures": NON_WRITER,
     "profile": NON_WRITER,
+    "explore": WRITER,
     "journey": NON_WRITER,
     "journey answer": WRITER,
     "journey advance": DELEGATING_WRITER,

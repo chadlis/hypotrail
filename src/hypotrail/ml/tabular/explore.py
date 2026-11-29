@@ -1,16 +1,23 @@
-"""Compute exploration values on projected cells of verified development rows."""
+"""Record exploration analyses on projected cells of verified development rows."""
 
 import math
+import os
+import re
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import combinations
+from pathlib import Path
 
 import numpy as np
 
-from hypotrail.core.canonical import sha256_hex
+from hypotrail.core import artifacts, canonical, requests, study_write
+from hypotrail.core import study as layout
+from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 from hypotrail.ml.profile import LEVEL, associate, clustering_order
+from hypotrail.ml.tabular import development
+from hypotrail.ml.tabular.study import SAMPLING_ROLE
 
 
 Cell = float | int | str | None
@@ -20,6 +27,8 @@ SAMPLE_ROWS = 8
 MIN_GROUP_ROWS = 30
 MAX_GROUPS = 20
 OTHER_GROUP = "(other values)"
+ANALYSES = ("data_card", "split", "quality", "distribution", "correlation")
+MEDIA_TYPE = "application/json"
 
 
 @dataclass(frozen=True)
@@ -32,17 +41,17 @@ class DevelopmentView:
 
     ids: tuple[str, ...]
     folds: tuple[int, ...]
-    read: Projection
+    read: Projection | None = None
 
     def __post_init__(self):
         if len(self.ids) != len(self.folds) or len(set(self.ids)) != len(self.ids):
             raise ValueError("Development rows and fold assignments must align.")
 
 
-def sample_seed(workload_id: str, created: str, dataset_sha256: str) -> str:
-    """Derive the old step-1 sample seed from the Workload and recorded Study stamp."""
-    value = "\n".join(("hypotrail.sample/1", workload_id, created, dataset_sha256))
-    return sha256_hex(value.encode())[:16]
+def sample_seed(dataset_id: str, created: str, dataset_sha256: str) -> str:
+    """Derive the old step-1 sample seed from the dataset and recorded Study stamp."""
+    value = "\n".join(("hypotrail.sample/1", dataset_id, created, dataset_sha256))
+    return canonical.sha256_hex(value.encode())[:16]
 
 
 def _source_line(key: str) -> tuple[int, int | str]:
@@ -51,6 +60,8 @@ def _source_line(key: str) -> tuple[int, int | str]:
 
 
 def _project(source: DevelopmentView, ids: tuple[str, ...], columns: tuple[str, ...]) -> list[tuple]:
+    if source.read is None:
+        raise ValueError("This analysis requires projected development cells.")
     rows = [tuple(row[name] for name in columns) for row in source.read(ids, columns)]
     if len(rows) != len(ids):
         raise ValueError("The development projection has the wrong number of rows.")
@@ -62,7 +73,7 @@ def _plain(value: Cell) -> Cell:
 
 
 def _sample(source: DevelopmentView, columns: tuple[str, ...], seed: str) -> dict:
-    ranked = sorted(source.ids, key=lambda key: (sha256_hex(f"{seed}\n{key}".encode()), key))
+    ranked = sorted(source.ids, key=lambda key: (canonical.sha256_hex(f"{seed}\n{key}".encode()), key))
     ids = tuple(sorted(ranked[:SAMPLE_ROWS], key=_source_line))
     rows = _project(source, ids, columns)
     return {
@@ -110,7 +121,8 @@ def _quality(columns: Mapping, names: tuple[str, ...], rows: Sequence[tuple]) ->
             low, high = (declared.get("min"), declared.get("max")) if declared else (None, None)
             ranges.append({
                 "column": name, "type": kind, "min": _plain(min(ordinary)) if ordinary else None,
-                "max": _plain(max(ordinary)) if ordinary else None, "n_special": 0, "declared": declared,
+                "max": _plain(max(ordinary)) if ordinary else None,
+                "n_special": count if "special_missing" in column else 0, "declared": declared,
                 "n_below": int(np.count_nonzero(array < low)) if low is not None else None,
                 "n_above": int(np.count_nonzero(array > high)) if high is not None else None,
                 "quantiles": quantiles, "skewness": _skewness(array),
@@ -218,15 +230,18 @@ def _distribution(name: str, column: Mapping, values: Sequence[Cell]) -> dict:
         if other:
             warnings.append(
                 f"{name} has {n_groups} values: the {MAX_GROUPS} largest groups are shown and the other {other['n_values']} "
-                f"values are grouped as {OTHER_GROUP!r} ({other['n_rows']} development rows)."
+                f"values are grouped as {OTHER_GROUP!r} ({other['n_rows']} training rows)."
             )
+    missing = total - len(ordinary)
+    marker = column.get("special_missing")
+    specials = [] if marker is None else [{**marker, "n_rows": missing, "share": _share(missing, total)}]
     return {
         "partition": DEV, "column": name, "role": column["role"], "type": column["type"], "kind": kind,
-        "n_rows": total, "n_missing": total - len(ordinary), "special_values": [], "numeric": summary,
+        "n_rows": total, "n_missing": missing if marker is None else 0, "special_values": specials, "numeric": summary,
         "groups": groups, "n_groups": n_groups, "max_groups": MAX_GROUPS, "other": other,
         "min_group_rows": MIN_GROUP_ROWS, "warnings": warnings,
-        "question": f"How are the values of {name} distributed among the development rows?",
-        "note": "Counts of development rows only. A distribution describes this sample; it is not a rate of the outcome and says nothing about causes.",
+        "question": f"How are the values of {name} distributed among the training rows?",
+        "note": "Counts of training rows only. A distribution describes this sample; it is not a rate of the outcome and says nothing about causes.",
     }
 
 
@@ -304,3 +319,93 @@ def compute(
     else:
         raise ValueError("Unknown exploration analysis.")
     return {"values": values, "rows_read": len(rows), "reads_target": False}
+
+
+def _sampling(study: Path, spec: dict, declaration: dict) -> dict:
+    ref = next((entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == SAMPLING_ROLE), None)
+    if ref is None:
+        return {"created_at": spec["study_id"], "columns": list(declaration["columns"])}
+    return canonical.loads(artifacts.read_verified(study, ref))
+
+
+def _receipt(identifier: str, record: dict, ref: dict) -> dict:
+    return {
+        "exploration_id": identifier, "artifact": ref,
+        **{key: record[key] for key in ("analysis", "column", "rows_read", "reads_target")},
+    }
+
+
+def _exploration_path(identifier: str) -> str:
+    if re.fullmatch(r"exploration-[0-9a-f]{64}", identifier) is None:
+        raise IntegrityError("ARTIFACT_INTEGRITY", "The journal names an invalid exploration ID.", stage="artifact")
+    return f"{study_write.EXPLORATIONS_DIR}/{identifier}.json"
+
+
+def _replay(study: Path, identifier: str, request_id: str, identity: dict) -> dict:
+    path = _exploration_path(identifier)
+    if not artifacts.resolve(study, path).is_file():
+        raise IntegrityError("ARTIFACT_INTEGRITY", "The recorded exploration is missing.", stage="artifact")
+    ref = artifacts.ref_of_existing(study, path, media_type=MEDIA_TYPE, role=study_write.EXPLORATION)
+    if identifier != f"exploration-{ref['sha256']}":
+        raise IntegrityError("ARTIFACT_INTEGRITY", "The recorded exploration does not match its ID.", stage="artifact")
+    record = canonical.loads(artifacts.read_verified(study, ref))
+    requested_pin = os.environ.get(development.PIN_ENV) if identity["analysis"] != "split" else None
+    differs = [key for key, value in identity.items() if record[key] != value]
+    if requested_pin and record["development_sha256"] != requested_pin:
+        differs.append("development_sha256")
+    if differs:
+        raise requests.conflict_with_an_exploration(request_id, identifier, differs)
+    return _receipt(identifier, record, ref)
+
+
+def _explore_locked(study: Path, write: study_write.Write, analysis: str, column: str | None, request_id: str) -> tuple[dict, bool]:
+    spec = layout.read_spec(study)
+    workload_ref = layout.tabular_workload_ref(spec)
+    if workload_ref is None:
+        raise InvalidInputError("UNSUPPORTED_CAPABILITY", "This Study's Track does not support tabular exploration.", stage="study")
+    identity = {"study_revision": spec["revision"], "analysis": analysis, "column": column}
+    if (recorded := write.replay_exploration()) is not None:
+        return _replay(study, recorded, request_id, identity), True
+    write.require_current()
+
+    declaration = canonical.loads(artifacts.read_verified(study, workload_ref))
+    if analysis == "distribution":
+        metadata = declaration["columns"].get(column, {})
+        if column == declaration["target_column"] or metadata.get("role") not in ("feature", "time"):
+            raise study_write.invalid_arguments("Distribution requires a feature or time column.", study_write.EXPLORE)
+    digest, seed = None, None
+    if analysis == "split":
+        expected, population = development.assignments(study, spec)
+        source = DevelopmentView(tuple(expected), tuple(int(value) for value in expected.values()))
+    else:
+        sampling = _sampling(study, spec, declaration)
+        declaration["columns"] = {name: declaration["columns"][name] for name in sampling["columns"]}
+        export = development.project(study, spec, declaration)
+        digest, population = export.digest, export.population
+        source = DevelopmentView(export.ids, export.folds, export.cells)
+        if analysis == "data_card":
+            dataset = declaration["data_source"]
+            seed = sample_seed(dataset["dataset_id"], sampling["created_at"], dataset["sha256"])
+    record = {
+        **identity, "partition": DEV, "request_id": request_id, "development_sha256": digest,
+        "membership_sha256": population["sha256"], **compute(analysis, declaration, source, column=column, seed=seed),
+    }
+    identifier = f"exploration-{canonical.digest(record)}"
+    write.begin()
+    ref = artifacts.publish_record(study, _exploration_path(identifier), record, role=study_write.EXPLORATION)
+    write.wrote(study_write.EXPLORATION, identifier)
+    return _receipt(identifier, record, ref), False
+
+
+def explore(study: Path, analysis: str, column: str | None, *, read_sequence: int, request_id: str) -> tuple[dict, bool]:
+    """Record an analysis under the ordinary Study writer lock and return its receipt."""
+    study_write.check_arguments(study_write.EXPLORE, read_sequence, request_id)
+    if read_sequence is None:
+        raise study_write.invalid_arguments("Give --read-sequence for an exploration.", study_write.EXPLORE)
+    if analysis not in ANALYSES:
+        raise study_write.invalid_arguments("Give a declared exploration analysis.", study_write.EXPLORE)
+    if (column is not None) != (analysis == "distribution"):
+        raise study_write.invalid_arguments("Give --column for distribution only.", study_write.EXPLORE)
+    layout.read_spec(study)
+    with study_write.locked(study, study_write.EXPLORE, request_id, read_sequence=read_sequence) as write:
+        return _explore_locked(study, write, analysis, column, request_id)
