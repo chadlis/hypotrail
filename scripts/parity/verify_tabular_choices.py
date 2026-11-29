@@ -48,6 +48,7 @@ def load_expected(reference):
             "step": pause["position"]["step_id"],
             "kind": pause["kind"],
             "question": pause["question"],
+            "restatement": pause["proposal_text"],
             "options": [
                 {"id": identifier, "label": pause["option_labels"][identifier],
                  "recommended": identifier == pause["recommended_option"]}
@@ -61,16 +62,18 @@ def check_preview(response, expected, *, value_id, cited_ids, sequence):
     """Check the preferred words, choice identity, evidence and read sequence."""
     try:
         pause = response["pause"]
+        options = [{key: option[key] for key in ("id", "label", "recommended")} for option in pause["options"]]
         _require(
             response["write_sequence"] == sequence
             and pause["id"] == expected["step"]
             and pause["kind"] == expected["kind"]
             and pause["question"] == expected["question"]
-            and pause["options"] == expected["options"]
+            and options == expected["options"]
+            and pause["options"][0]["description"] == expected["restatement"]
             and pause["value"]["id"] == value_id
             and pause["cited_ids"] == cited_ids
         )
-    except (KeyError, TypeError):
+    except (IndexError, KeyError, TypeError):
         raise ValueError("Protected choice preview verification failed") from None
 
 

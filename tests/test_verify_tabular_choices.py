@@ -16,11 +16,11 @@ def test_approved_preview_projection_keeps_only_the_required_pause_fields():
     load = runpy.run_path(str(SCRIPT))["load_expected"]
     expected = load(REFERENCE)
     assert set(expected) == {"features", "measure", "criterion-default", "criterion-20-percent", "preparation", "variants"}
-    assert all(set(pause) == {"step", "kind", "question", "options"} for pause in expected.values())
+    assert all(set(pause) == {"step", "kind", "question", "restatement", "options"} for pause in expected.values())
     assert "20%" in expected["criterion-20-percent"]["question"]
 
 
-@pytest.mark.parametrize("fault", (None, "question", "order", "recommended", "citation", "value", "sequence"))
+@pytest.mark.parametrize("fault", (None, "question", "description", "label", "order", "recommended", "citation", "value", "sequence"))
 def test_selected_preview_checks_exact_text_options_identity_and_kept_sequence(fault):
     program = runpy.run_path(str(SCRIPT))
     expected = program["load_expected"](REFERENCE)["preparation"]
@@ -32,8 +32,13 @@ def test_selected_preview_checks_exact_text_options_identity_and_kept_sequence(f
             "cited_ids": ["synthetic-revision", "synthetic-quality", "synthetic-distribution"],
         },
     }
+    response["pause"]["options"][0]["description"] = expected["question"].split("\n\n", 1)[0]
     if fault == "question":
         response["pause"]["question"] += " "
+    elif fault == "description":
+        response["pause"]["options"][0]["description"] += " "
+    elif fault == "label":
+        response["pause"]["options"][0]["label"] += " "
     elif fault == "order":
         response["pause"]["options"].reverse()
     elif fault == "recommended":
@@ -86,9 +91,11 @@ def test_replay_runs_only_development_writers_and_keeps_preview_state(monkeypatc
                     "exposures": {"recorded_in_this_study": 0}, "decisions": []}
         if args[0] == "journey":
             name, value, citations = read_keys.pop((option("--step"), option("--value")))
+            options = copy.deepcopy(expected[name]["options"])
+            options[0]["description"] = expected[name]["question"].split("\n\n", 1)[0]
             return {"write_sequence": sequence, "pause": {
-                **expected[name], "id": expected[name]["step"], "value": {"id": value},
-                "cited_ids": ["synthetic-revision", *citations],
+                "id": expected[name]["step"], "kind": expected[name]["kind"], "question": expected[name]["question"],
+                "options": options, "value": {"id": value}, "cited_ids": ["synthetic-revision", *citations],
             }}
         assert option("--read-sequence") == str(sequence)
         sequence += 2
