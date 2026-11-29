@@ -108,16 +108,18 @@ def _ahead(read_sequence: int, current: int) -> InvalidInputError:
     )
 
 
-def since(study, read_sequence: int) -> tuple[int, list]:
+def since(study, read_sequence: int, *, include_previous: bool = False) -> tuple[int, list]:
     """The write sequence of the Study and the journal's entries after `read_sequence`, both from one listing of the journal.
 
-    It takes no lock: a writer may append while it reads, and the one listing keeps the two values of one answer in agreement (the entries are
-    those from `read_sequence` up to the sequence returned). A value above the Study's is `WRITE_SEQUENCE_AHEAD`, as for a write.
+    It takes no lock: a writer may append while it reads, and the one listing keeps the entries and the sequence in agreement.
+    With `include_previous`, return the captured prefix in full, while still checking the requested sequence.
+    A value above the Study's is `WRITE_SEQUENCE_AHEAD`, as for a write.
     """
     names = layout.record_names(study, JOURNAL_DIR)
     if read_sequence > len(names):
         raise _ahead(read_sequence, len(names))
-    return len(names), [layout.read_record(study, f"{JOURNAL_DIR}/{name}") for name in names[read_sequence:]]
+    start = 0 if include_previous else read_sequence
+    return len(names), [layout.read_record(study, f"{JOURNAL_DIR}/{name}") for name in names[start:]]
 
 
 def require_current(study, read_sequence) -> None:

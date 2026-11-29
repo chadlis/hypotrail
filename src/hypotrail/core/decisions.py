@@ -18,7 +18,7 @@ record stays as it was written. Words with the channel `file_relayed` need a `so
 file comes from; nothing checks it.
 
 `decide` takes its steps in the order that `hypotrail.core.study_write` gives a writer that has a `request_id` (the checks of the other writers are listed in handbook chapter 04): the arguments and the Study before the lock, then the lock. The arguments (the read sequence value is the library's first argument check, then
-`REQUEST_ID_EMPTY`, the author, that `--read-sequence` is given, that `--artifact` is given, `DECISION_FIELD_EMPTY`, then the ids and the words); `STUDY_NOT_FOUND`. Under the lock: the request identity; the stale sequence (`Write.replay_decision` runs both); then `CITED_ID_NOT_FOUND`. A refusal appends nothing to
+`REQUEST_ID_EMPTY`, the author, that `--read-sequence` is given, that `--artifact` is given, `DECISION_FIELD_EMPTY`, then the ids and the words); `STUDY_NOT_FOUND`. Under the lock: the request identity; the stale sequence (`Write.replay_record` runs both); then `CITED_ID_NOT_FOUND`. A refusal appends nothing to
 the write journal. The request identity is shared with the Attempts of the Study (one namespace, `hypotrail.core.requests`): the same `request_id` with
 the same decision (question, option, author, source, cited ids, question id, option id and words; the read sequence is not part of it) returns the recorded decision and writes
 nothing, even when the sequence has moved on; with another decision, or when it names an Attempt, it is `REQUEST_CONFLICT`.
@@ -479,13 +479,14 @@ def _decision_input(study, question, option, author, source, cited_ids, question
 def _decide_locked(study: Path, write, wanted, request_id: str, read_sequence: int, journey_pause) -> tuple[dict, bool]:
     prepared = callable(wanted)
 
-    def check_recorded(recorded: dict) -> None:
+    def read_recorded(recorded: dict) -> dict:
         requested = wanted(recorded) if prepared else wanted
         differs = [field for field in IDENTITY_FIELDS if recorded.get(field) != requested[field]]
         if differs:
             raise requests.conflict_between_decisions(request_id, recorded["decision_id"], differs)
+        return recorded
 
-    recorded = write.replay_decision(check_recorded)
+    recorded = write.replay_record(read_recorded)
     if recorded is not None:
         return recorded, True
     spec = layout.read_spec(study)  # read under the lock, after the stale check

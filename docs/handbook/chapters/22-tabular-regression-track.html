@@ -17,7 +17,27 @@
 <div class="prose">
 <p>Keep the input assignment and the new Study outside Git. Supply the private CSV when you initialize the Study.</p>
 <pre><code>uv run python -m hypotrail init --workload auto_mpg --memberships-file /path/to/private/assignment.csv --study /path/to/private/study</code></pre>
-<p>Initialization validates and freezes the canonical Workload declaration and memberships. It requires neither the dataset nor References. Use <code>status</code> to inspect the new Study, which starts with zero Attempts and zero Exposures. The existing <code>figures</code> and <code>report</code> commands can read it. Study-level <code>profile</code> and <code>lesson</code> are unsupported for this Track.</p>
+<p>Initialization validates and freezes the canonical Workload declaration and memberships and records the creation time used for the data card sample. It requires neither the dataset nor References. Use <code>status</code> to inspect the new Study, which starts with zero Attempts and zero Exposures. The existing <code>figures</code> and <code>report</code> commands can read it. Study-level <code>profile</code> and <code>lesson</code> are unsupported for this Track.</p>
+</div>
+
+<p class="sub2">Fit and assess on development folds</p>
+<div class="prose">
+<p>The protected development proof supplies a pinned, development-only export. <code>run ml</code> accepts <code>mean_baseline</code> and <code>linear</code> with <code>--partition dev</code>. Each prediction uses a fit on the other folds. The linear Configuration uses the available features and the preparation declared by the Workload.</p>
+<pre><code>uv run python -m hypotrail run ml --study DIR --config linear --partition dev --request-id ID --read-sequence N --json
+uv run python -m hypotrail assess --study DIR --observations ID --scorer regression_mae_v1 --references tabular_dev --read-sequence N --json</code></pre>
+<p>Use the Observation set ID printed by <code>run ml</code> and the latest Write sequence. The Assessment reads the frozen development References of the Attempt and records MAE, RMSE and the mean residual in the target unit. These commands record no Exposure and refuse the final-test Partition.</p>
+<p>The Workload can declare <code>ridge_nested_cv</code>, <code>ridge_stronger</code>, <code>ridge_weaker</code> and <code>drop_group:&lt;group&gt;</code> as development Configurations. Nested cross-validation chooses the ridge penalty on the training rows of each fold. The Attempt records the chosen penalty and inner scores for each fold. Up to three distinct variant Configurations can start Attempts in each Study revision. A retry of an existing variant uses the same place.</p>
+</div>
+
+<p class="sub2">Record a development analysis</p>
+<div class="prose">
+<pre><code>uv run python -m hypotrail explore --study DIR --analysis split --request-id ID --read-sequence N --json</code></pre>
+<p><code>explore</code> uses the Workload frozen in the Study. Select <code>data_card</code> for the eight sampled development rows, <code>split</code> for the fold counts, <code>quality</code> for missing values and duplicates, <code>distribution --column C</code> for a feature or time column, or <code>correlation</code> for pairwise feature associations.</p>
+<p>The split uses the frozen assignment. When the Workload declares a numeric <code>split_order_column</code>, it reads that column alone from the pinned development export and records the minimum and maximum of each fold. Auto MPG orders its folds by <code>model_year</code>. A split without an order column needs only the assignment.</p>
+<p>The data card uses the pinned development export, reads the target of its selected rows and records one look. Quality, distribution and correlation use the export without reading target values. Every analysis keeps the final-test Partition sealed.</p>
+<p><code>target_summary</code> describes the development target in its unit. <code>special_values</code> records the target mean for rows with each declared feature marker. <code>mean_by --column C</code> gives the target mean and interval for each group of a feature or time column. Every one of these analyses records one look at the target. The mean by group describes an association.</p>
+<p>A completed analysis publishes one Study artifact with its values, row count and target-read flag. The JSON receipt gives the artifact reference and counts. Repeating the same request returns the recorded receipt; a new request on an older Write sequence is refused with <code>STUDY_CHANGED</code>.</p>
+<p><code>journey</code> counts the looks through the Write sequence it read. The end entry names the exploration and its access mark under the same ID. Replayed and unfinished requests add no look.</p>
 </div>
 
 <p class="sub2">Read the accompanied journey</p>
@@ -68,5 +88,18 @@
 <table class="tbl" id="tabular-declaration-codes">
 <thead><tr><th>Code</th><th>When</th><th>Exit</th><th>Stage</th><th>Details</th></tr></thead>
 <tbody>
-<tr data-code="WORKLOAD_DECLARATION_INVALID" data-exit="2" data-stage="config" data-details=""><td><code>WORKLOAD_DECLARATION_INVALID</code></td><td>The tabular Workload declaration fails validation during Study creation.</td><td>2</td><td><code>config</code></td><td>None</td></tr>
+<tr data-code="WORKLOAD_DECLARATION_INVALID" data-exit="2" data-stage="config" data-details=""><td><code>WORKLOAD_DECLARATION_INVALID</code></td><td>The tabular Workload declaration fails validation during Study creation or cannot supply the selected Configuration's feature preparation.</td><td>2</td><td><code>config</code></td><td>None</td></tr>
 </tbody></table>
+
+<table class="tbl" id="tabular-variant-codes">
+<thead><tr><th>Code</th><th>When</th><th>Exit</th><th>Stage</th><th>Details</th></tr></thead>
+<tbody>
+<tr data-code="VARIANT_BUDGET_EXHAUSTED" data-exit="2" data-stage="request" data-details="configuration limit used"><td><code>VARIANT_BUDGET_EXHAUSTED</code></td><td>The variant budget check receives a new variant Configuration after three distinct variants already have Attempts in this revision.</td><td>2</td><td><code>request</code></td><td><code>configuration</code>, <code>limit</code>, <code>used</code></td></tr>
+</tbody></table>
+
+
+<p class="sub2" id="tabular-model-families">Model families</p>
+<div class="prose">
+<p>The tabular family shortlist starts with the linear model. The linear model's diagnostics can motivate an Explainable Boosting Machine or histogram gradient boosting. The shortlist can exclude histogram gradient boosting when interpretability is required. Declaring that requirement in a Workload is future work.</p>
+<p>The <code>ml</code> extra pins <code>interpret-core==0.7.3</code> for the Explainable Boosting Machine. Histogram gradient boosting uses scikit-learn. Request a declared <code>ebm</code> or <code>hgb</code> with <code>run ml --config</code>. Within each outer training fold, a three-fold search picks interactions for <code>ebm</code> or tree depth for <code>hgb</code> by mean MAE. The writer refits the chosen model on those training rows and predicts the outer validation fold. The Attempt records the choices, and each family uses one place in the Study revision’s variant budget.</p>
+</div>

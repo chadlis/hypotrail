@@ -16,6 +16,11 @@
   "target_column": "mpg",
   "target_unit": "mpg",
   "prediction_moment": "When technical characteristics are fixed, before measuring fuel efficiency",
+  "split_order_column": "model_year",
+  "preparation": {
+    "log_transform": ["horsepower"],
+    "missing_indicators": ["horsepower"]
+  },
   "columns": {
     "mpg": {
       "type": "numeric",
@@ -29,6 +34,7 @@
     "cylinders": {
       "type": "integer",
       "role": "feature",
+      "group": "Engine",
       "availability": {
         "value": "available_at_prediction",
         "status": "scenario_assumption",
@@ -38,6 +44,8 @@
     "displacement": {
       "type": "numeric",
       "role": "feature",
+      "group": "Engine",
+      "unit": "cubic inches (assumed)",
       "availability": {
         "value": "available_at_prediction",
         "status": "scenario_assumption",
@@ -47,6 +55,14 @@
     "horsepower": {
       "type": "numeric",
       "role": "feature",
+      "group": "Engine",
+      "unit": "horsepower (assumed)",
+      "special_missing": {
+        "value": "?",
+        "meaning": "Missing value.",
+        "status": "observed",
+        "source": "data/auto-mpg.names:44 documents 6 missing horsepower values; structural inspection of data/auto-mpg.data shows that they are written \"?\""
+      },
       "availability": {
         "value": "available_at_prediction",
         "status": "scenario_assumption",
@@ -56,6 +72,8 @@
     "weight": {
       "type": "numeric",
       "role": "feature",
+      "group": "Body and performance",
+      "unit": "pounds (assumed)",
       "availability": {
         "value": "available_at_prediction",
         "status": "scenario_assumption",
@@ -65,6 +83,7 @@
     "acceleration": {
       "type": "numeric",
       "role": "feature",
+      "group": "Body and performance",
       "availability": {
         "value": "unknown",
         "status": "unknown",
@@ -74,6 +93,7 @@
     "model_year": {
       "type": "integer",
       "role": "time",
+      "unit": "year (19xx)",
       "availability": {
         "value": "available_at_prediction",
         "status": "scenario_assumption",
@@ -83,6 +103,7 @@
     "origin": {
       "type": "category",
       "role": "feature",
+      "group": "Model",
       "availability": {
         "value": "available_at_prediction",
         "status": "scenario_assumption",

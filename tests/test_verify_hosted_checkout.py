@@ -52,6 +52,34 @@ class ClosureTest(unittest.TestCase):
     def test_exact_reviewed_closure_is_admitted(self):
         self.assertEqual(self.verify(), self.name)
 
+    def test_tabular_development_is_an_exact_candidate_profile(self):
+        self.name, self.files = checkout.PROFILES["405"]
+        self.assertIn("src/hypotrail/ml/tabular/configuration.py", self.files)
+        self.assertIn("examples/auto_mpg/workload.json", self.files)
+        for name in self.files:
+            file = self.candidate / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.touch()
+        self.assertEqual(self.verify(pull="405"), "tabular-development")
+        self.override["hash-object"] = b"changed"
+        with self.assertRaises(ValueError):
+            self.verify(pull="405")
+
+    def test_downstream_profiles_pin_the_ebm_runtime_only(self):
+        for number, profile in (("420", "tabular-ebm"), ("418", "tabular-diagnostics")):
+            with self.subTest(profile=profile):
+                self.name, self.files = checkout.PROFILES[number]
+                self.assertEqual({"pyproject.toml", "uv.lock"}.issubset(self.files), number == "420")
+                for name in self.files:
+                    file = self.candidate / name
+                    file.parent.mkdir(parents=True, exist_ok=True)
+                    file.touch()
+                self.assertEqual(self.verify(pull=number), profile)
+                self.override["diff"] = b"extra.py\0"
+                with self.assertRaises(ValueError):
+                    self.verify(pull=number)
+                self.override.clear()
+
     def test_unreviewed_pull_or_invalid_sha_is_refused_before_git(self):
         with patch.object(checkout, "git") as git:
             for head, pull in ((HEAD, "77"), ("wrong", "383")):
