@@ -45,3 +45,38 @@ def test_verified_context_supplies_only_fixed_profile_verdict(downstream, monkey
     monkeypatch.setitem(downstream.__globals__, function, lambda *args, **kwargs: "unbounded output")
     with pytest.raises(ValueError):
         downstream(profile, "source", "workload", "assignment", "export", "pin")
+
+
+def test_comparison_profile_requires_a_trusted_oracle(downstream, monkeypatch):
+    @contextmanager
+    def forbidden(*args):
+        pytest.fail("A comparison without an oracle must refuse before staging.")
+
+    monkeypatch.setitem(downstream.__globals__, "verified_study", forbidden)
+    with pytest.raises(ValueError):
+        downstream("tabular-comparison", *([None] * 5))
+
+
+def test_comparison_profile_invokes_the_bounded_reader(downstream, monkeypatch):
+    command, study, oracle, result = object(), object(), object(), object()
+
+    def reader(program, *args):
+        assert "from hypotrail.ml.tabular.comparison import selection" in program
+        assert args == (study, "linear", "ridge", "ebm")
+        return result
+
+    @contextmanager
+    def verified(*args):
+        assert args == ("source", "workload", "assignment", "export", "pin")
+        yield command, reader, study, {"development_rows": 318, "folds": 5}, "mpg"
+
+    def compare(actual_command, select, actual_study, **kwargs):
+        assert (actual_command, actual_study) == (command, study)
+        assert kwargs == {"rows": 318, "folds": 5, "unit": "mpg", "oracle": oracle}
+        assert select(study, ("linear", "ridge", "ebm")) is result
+        return "T16_COMPARISONS_PASS"
+
+    monkeypatch.setitem(downstream.__globals__, "verified_study", verified)
+    monkeypatch.setitem(downstream.__globals__, "replay_comparisons", compare)
+    assert downstream("tabular-comparison", "source", "workload", "assignment", "export", "pin",
+                      oracle=oracle) == "T16_COMPARISONS_PASS"
