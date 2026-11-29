@@ -1,8 +1,8 @@
-"""The order in which every Study writer refuses, and the classification of every leaf command.
+"""The order in which every Study writer refuses, and the classification of every executable command.
 
 The probe calls each writer with an older `--read-sequence`: with the writer lock held by another process, and with the lock free. The
-table of the codes it gives is `tests/_order_table.py`; the inventory of locked paths is `tests/_order_inventory.py`; the calls are `tests/_order_probe.py`. The parser walk classifies every leaf command
-as a Study writer or a non-writer, and holds the writers equal to the writers the probe calls. No model is called.
+table of the codes it gives is `tests/_order_table.py`; the inventory of locked paths is `tests/_order_inventory.py`; the calls are `tests/_order_probe.py`. The parser walk distinguishes Study writers,
+commands that run existing writers, and non-writers. The writers that own journal entries match those the probe calls. No model is called.
 """
 
 import argparse
@@ -303,9 +303,9 @@ def test_the_table_parser_fails_on_a_check_that_appears_twice():
 
 # --- every leaf command is a Study writer or is not ---------------------------------------------------------------------------
 
-WRITER, NON_WRITER = "Study writer", "non-writer"
+WRITER, DELEGATING_WRITER, NON_WRITER = "Study writer", "runs existing Study writers", "non-writer"
 
-# An executable command of `build_parser()` writes to a Study or does not. `init` is one command: it creates a Study, or adds a revision to one
+# `journey advance` runs existing writers, which own their refusals and journal entries. `init` is one command. It creates a Study or adds a revision to one
 # (`--new-revision`). `data fetch` writes to a folder that is no Study, `spike live` to its `--out`.
 COMMAND_KINDS = {
     "data verify": NON_WRITER,
@@ -323,6 +323,7 @@ COMMAND_KINDS = {
     "profile": NON_WRITER,
     "journey": NON_WRITER,
     "journey answer": WRITER,
+    "journey advance": DELEGATING_WRITER,
     "lesson": NON_WRITER,
     "decide": WRITER,
     "deviation": WRITER,
@@ -358,3 +359,4 @@ def test_the_study_writers_of_the_list_are_the_writers_the_probe_calls():
     journal_commands = {"journey answer": "decide"}
     assert COMMAND_KINDS["journey answer"] == WRITER
     assert {journal_commands.get(command, command) for command, kind in COMMAND_KINDS.items() if kind == WRITER} == probed
+    assert {command for command, kind in COMMAND_KINDS.items() if kind == DELEGATING_WRITER} == {"journey advance"}

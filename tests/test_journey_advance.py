@@ -1,0 +1,443 @@
+"""Exercise the advance command and its child-owned journal on synthetic Studies."""
+
+import datetime
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from _study_helpers import run_json
+from test_journey_answer import snapshot
+from test_tabular_init import initialize, inputs
+
+from hypotrail import cli
+from hypotrail.core import data, lock, state, study_write, write_journal
+from hypotrail.core.errors import HypotrailError
+
+
+RUN = {"command": "run", "arguments": ["ml", "--config", "linear", "--partition", "dev"]}
+ASSESS = {
+    "command": "assess",
+    "arguments": ["--scorer", "mae", "--references", "synthetic-references-id"],
+}
+COMPARE = {
+    "command": "compare",
+    "arguments": ["--control", "synthetic-control", "--candidate", "synthetic-candidate"],
+}
+REFUSAL = {"code": "SCORER_NOT_FOUND", "message": "Unknown synthetic Scorer.", "stage": "config", "details": {}}
+
+
+@pytest.fixture
+def study(tmp_path, inputs):
+    folder = tmp_path / "study"
+    initialize(inputs, folder)
+    return folder
+
+
+def advance(study, sequence=2):
+    return run_json("journey", "advance", "--study", study, "--read-sequence", sequence,
+                    "--request-id", "synthetic-advance")
+
+
+def plan_view(study, commands, *, next_after=6, kind="action"):
+    sequence = write_journal.write_sequence(study)
+    reached_next = sequence >= next_after
+    return {
+        "write_sequence": sequence,
+        "pause": {
+            "id": "synthetic-next" if reached_next else "synthetic-work",
+            "kind": "decision" if reached_next else kind,
+            "then": {
+                "text": [{"text": "Next: run the planned work, run without asking you."}],
+                "commands": [] if reached_next else commands,
+            },
+            "panel_line": "the path, Models" if reached_next else None,
+        },
+    }
+
+
+def journal_child(study, *, refuse_assess=False):
+    """Stand in for computation while the launcher, parser and Study journal remain real."""
+    calls = []
+
+    def invoke(argv):
+        calls.append(list(argv))
+        command = argv[0]
+        options = dict(argument.split("=", 1) for argument in argv if "=" in argument)
+        submitted = int(options["--read-sequence"])
+        request = options.get("--request-id")
+        assert options["--study"] == str(study) and "--json" in argv
+        if command == "run":
+            assert argv[1] == "ml"
+            assert submitted == 2 and options["--config"] == "linear"
+            assert options["--partition"] == "dev" and request.startswith("synthetic-advance")
+            payload = {
+                "ok": True, "replayed": False,
+                "attempt": {"attempt_id": "synthetic-attempt-id", "request_id": request,
+                            "technical_status": "completed", "configuration": {"id": "linear", "declared": {}}},
+                "observation_set_id": "synthetic-observations-id",
+            }
+            journal_command = study_write.RUN_ML
+            written = (("attempt", "synthetic-attempt-id"), ("observation_set", "synthetic-observations-id"))
+        else:
+            assert command == "assess" and submitted == 4 and request is None
+            assert options["--observations"] == "synthetic-observations-id"
+            if refuse_assess:
+                return 2, {"ok": False, "error": REFUSAL}
+            payload = {"ok": True, "assessment": {"assessment_id": "synthetic-assessment-id"}}
+            journal_command = study_write.ASSESS
+            written = (("assessment", "synthetic-assessment-id"),)
+
+        try:
+            with lock.writer_lock(study), write_journal.writing(study, journal_command, request) as write:
+                write_journal.require_current(study, submitted)
+                write.begin()
+                for kind, identifier in written:
+                    write.wrote(kind, identifier)
+        except HypotrailError as error:
+            return error.exit_code, {"ok": False, "error": error.to_dict()}
+        return 0, payload
+
+    return calls, invoke
+
+
+@pytest.mark.parametrize("suffix", [[], [COMPARE]], ids=["two-command-plan", "stop-at-next-pause"])
+def test_advances_two_writers_with_the_printed_observation_id_and_child_sequence(study, monkeypatch, suffix):
+    plan = [RUN, ASSESS, *suffix]
+    calls, child = journal_child(study)
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: plan_view(folder, plan), raising=False)
+    monkeypatch.setattr(cli, "_advance_child", child, raising=False)
+
+    code, reply, err = advance(study)
+
+    assert code == 0 and err == ""
+    assert reply["ok"] is True
+    assert [entry["command"] for entry in reply["ran"]] == ["run", "assess"]
+    assert reply["not_run"] == suffix
+    assert reply["pause"]["id"] == "synthetic-next"
+    assert reply["panel_line"] == "the path, Models"
+    assert reply["write_sequence"] == 6
+    request = next(arg.split("=", 1)[1] for arg in calls[0] if arg.startswith("--request-id="))
+    for value in ("linear", request, "synthetic-observations-id"):
+        assert value in reply["details_line"]
+    assert len(calls) == 2
+    assert [(entry["command"], entry["phase"]) for entry in write_journal.entries(study)[2:]] == [
+        ("run ml", "begin"), ("run ml", "end"), ("assess", "begin"), ("assess", "end"),
+    ]
+
+
+def test_refusal_in_the_second_writer_keeps_the_completed_prefix_and_unstarted_suffix(study, monkeypatch):
+    plan = [RUN, ASSESS, COMPARE]
+    calls, child = journal_child(study, refuse_assess=True)
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: plan_view(folder, plan), raising=False)
+    monkeypatch.setattr(cli, "_advance_child", child, raising=False)
+
+    code, reply, _ = advance(study)
+
+    assert code == 2 and reply["ok"] is False
+    assert reply["error"] == REFUSAL
+    assert reply["refused"] == {"command": "assess", "started": True}
+    assert [entry["command"] for entry in reply["ran"]] == ["run"]
+    assert reply["not_run"] == [COMPARE]
+    assert len(calls) == 2
+    assert [(entry["command"], entry["phase"]) for entry in write_journal.entries(study)[2:]] == [
+        ("run ml", "begin"), ("run ml", "end"),
+    ]
+
+
+def test_an_intervening_writer_does_not_supply_the_next_sequence(study, monkeypatch):
+    plan = [RUN, ASSESS]
+    _, child = journal_child(study)
+
+    def interrupted(argv):
+        result = child(argv)
+        if argv[0] == "run":
+            with lock.writer_lock(study), write_journal.writing(study, study_write.COMPARE) as write:
+                write.begin()
+                write.wrote("comparison", "synthetic-intervening-comparison")
+        return result
+
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: plan_view(folder, plan, next_after=100), raising=False)
+    monkeypatch.setattr(cli, "_advance_child", interrupted, raising=False)
+
+    code, reply, _ = advance(study)
+
+    assert code == 6 and reply["error"]["code"] == "STUDY_CHANGED"
+    assert [(entry["command"], entry["phase"]) for entry in write_journal.entries(study)[2:]] == [
+        ("run ml", "begin"), ("run ml", "end"), ("compare", "begin"), ("compare", "end"),
+    ]
+
+
+def test_the_next_waiting_pause_can_share_the_same_step_id(study, monkeypatch):
+    plan = [RUN, ASSESS]
+    calls, child = journal_child(study)
+
+    def view(folder):
+        result = plan_view(folder, plan, next_after=100)
+        if result["write_sequence"] == 4:
+            result["pause"]["kind"] = "choice"
+        return result
+
+    monkeypatch.setattr(cli, "_advance_view", view)
+    monkeypatch.setattr(cli, "_advance_child", child)
+
+    code, reply, err = advance(study)
+    assert code == 0 and err == ""
+    assert reply["pause"]["kind"] == "choice"
+    assert len(calls) == 1 and reply["not_run"] == [ASSESS]
+    assert write_journal.write_sequence(study) == 4
+
+
+def test_the_next_id_must_match_the_childs_journal(study, monkeypatch):
+    plan = [RUN, ASSESS]
+    calls, child = journal_child(study)
+
+    def wrong_observation(argv):
+        code, reply = child(argv)
+        return code, {**reply, "observation_set_id": "unverified-id"}
+
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: plan_view(folder, plan))
+    monkeypatch.setattr(cli, "_advance_child", wrong_observation)
+
+    code, reply, _ = advance(study)
+    assert code == 4 and reply["error"]["code"] == "INFRASTRUCTURE_FAILURE"
+    assert len(calls) == 1 and reply["not_run"] == [ASSESS]
+    assert write_journal.write_sequence(study) == 4
+
+
+@pytest.mark.parametrize("kind", ["decision", "choice"])
+def test_waiting_for_a_decision_does_not_start_any_writer(study, monkeypatch, kind):
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: plan_view(folder, [RUN], kind=kind), raising=False)
+    assert_refused_without_a_write(study, monkeypatch, "NOTHING_TO_ADVANCE")
+
+
+@pytest.mark.parametrize(("arguments", "refusal"), [
+    (["agent", "--mode", "llm_live"], "LIVE_MODE_REFUSED"),
+    (["ml", "--partition", "public_check"], "PUBLIC_CHECK_REFUSED"),
+])
+def test_run_tool_refusals_apply_before_starting_a_planned_writer(study, monkeypatch, arguments, refusal):
+    plan = [{"command": "run", "arguments": arguments}]
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: plan_view(folder, plan), raising=False)
+    assert_refused_without_a_write(study, monkeypatch, refusal)
+
+
+def assert_refused_without_a_write(study, monkeypatch, refusal):
+    def unstarted(_argv):
+        pytest.fail("The refused command must not start a child")
+
+    monkeypatch.setattr(cli, "_advance_child", unstarted, raising=False)
+    before = snapshot(study)
+    code, reply, _ = advance(study)
+    assert code != 0 and reply["error"]["code"] == refusal
+    assert snapshot(study) == before
+
+
+@pytest.mark.parametrize("segments", [False, True], ids=["plain-text", "segments"])
+def test_step_work_without_a_pause_uses_the_cores_progress_lines(study, monkeypatch, segments):
+    lines = ["Next: fit the line, run without asking you.", "Next: score the line, run without asking you."]
+    calls, child = journal_child(study)
+    text = "\n".join(lines)
+
+    def view(folder):
+        result = plan_view(folder, [RUN, ASSESS])
+        if result["write_sequence"] < 6:
+            result["pause"] = None
+            result["steps"] = {"current": {
+                "step": "synthetic-automatic", "work": {
+                    "commands": [RUN, ASSESS], "text": [{"text": text}] if segments else text,
+                },
+            }}
+        return result
+
+    monkeypatch.setattr(cli, "_advance_view", view)
+    monkeypatch.setattr(cli, "_advance_child", child)
+    code, reply, _ = advance(study)
+
+    assert code == 0 and len(calls) == 2
+    assert [row["line"] for row in reply["ran"]] == lines
+    assert reply["pause"]["id"] == "synthetic-next"
+
+
+def test_a_failed_refresh_preserves_the_first_writer_refusal(study, monkeypatch):
+    plan = [RUN, ASSESS, COMPARE]
+    calls, child = journal_child(study, refuse_assess=True)
+
+    def view(folder):
+        if len(calls) == 2:
+            raise HypotrailError("SYNTHETIC_REFRESH_FAILED", "The synthetic view is unavailable.", stage="journey")
+        return plan_view(folder, plan)
+
+    monkeypatch.setattr(cli, "_advance_view", view)
+    monkeypatch.setattr(cli, "_advance_child", child)
+    code, reply, _ = advance(study)
+
+    assert code == 2 and reply["error"] == REFUSAL
+    assert [row["command"] for row in reply["ran"]] == ["run"]
+    assert reply["not_run"] == [COMPARE]
+    assert reply["write_sequence"] == 4
+
+
+def test_guarded_children_own_scope_checks_without_a_full_status_read(study, monkeypatch):
+    def forbidden(_study):
+        pytest.fail("Advance must not scan all Attempt artifacts before a guarded child runs")
+
+    monkeypatch.setattr(state, "status", forbidden)
+    calls, child = journal_child(study)
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: plan_view(folder, [RUN, ASSESS]))
+    monkeypatch.setattr(cli, "_advance_child", child)
+    code, reply, _ = advance(study)
+
+    assert code == 0 and reply["write_sequence"] == 6 and len(calls) == 2
+
+
+def test_terminal_pause_without_an_id_stops_the_sequence(study, monkeypatch):
+    calls, child = journal_child(study)
+
+    def view(folder):
+        result = plan_view(folder, [RUN, ASSESS])
+        if result["write_sequence"] == 4:
+            result["pause"] = {"id": None, "kind": "complete"}
+        return result
+
+    monkeypatch.setattr(cli, "_advance_view", view)
+    monkeypatch.setattr(cli, "_advance_child", child)
+    code, reply, _ = advance(study)
+
+    assert code == 0 and len(calls) == 1
+    assert reply["not_run"] == [ASSESS]
+
+
+def synthetic_workload(examples):
+    workload = examples / "synthetic"
+    workload.mkdir(parents=True)
+    dates = [datetime.date(2000, 1, day).isoformat() for day in range(1, 21)]
+    columns = ["date", "first", "second", "total"]
+    rows = [f"{day},{index},2,{index + 2}\n" for index, day in enumerate(dates)]
+    source = workload / "daily.csv"
+    source.write_text(",".join(columns) + "\n" + "".join(rows), encoding="utf-8")
+    (workload / "notice.md").write_text("Synthetic data generated by this test.\n", encoding="utf-8")
+    files = {
+        "workload.json": {
+            "schema_version": "workload/1",
+            "track": "temporal_regression",
+            "data_file": source.name,
+            "question": "Can yesterday's value predict today's synthetic count?",
+            "objective": "Measure the one-day baseline on dev.",
+            "limitations": ["The daily counts are synthetic."],
+            "id_prefix": "synthetic",
+            "date_column": "date",
+            "target_column": "total",
+            "target_unit": "counts",
+            "period_k": 1,
+            "forbidden_features": ["total"],
+            "allowed_target_features": [{"name": "lag_1", "kind": "lag", "period": 1}],
+            "partitions": {"train": [dates[1], dates[9]], "dev": [dates[10], dates[-1]]},
+            "configurations": {
+                "seasonal_1": {"kind": "seasonal_baseline", "period_k": 1, "post_processing": {"clip_min": 0}},
+            },
+        },
+        "data-sources.lock.json": {"sources": [{
+            "dataset_id": "synthetic",
+            "local_path": source.name,
+            "sha256": data.sha256_file(source),
+            "size_bytes": source.stat().st_size,
+            "notice": "notice.md",
+            "license": "CC0-1.0",
+            "native_key": "date",
+            "date_min": dates[0],
+            "date_max": dates[-1],
+            "rows": len(dates),
+        }]},
+        "data-checks.json": {
+            "dataset_id": "synthetic",
+            "kind": "daily_series",
+            "columns": columns,
+            "total_column": "total",
+            "part_columns": ["first", "second"],
+        },
+    }
+    for name, value in files.items():
+        (workload / name).write_text(json.dumps(value), encoding="utf-8")
+
+
+@pytest.fixture
+def actual_writers_study(tmp_path, monkeypatch):
+    # The run tool resolves Workloads beside its source checkout. Give the children
+    # an isolated checkout containing the real package and only synthetic data.
+    src = tmp_path / "src"
+    shutil.copytree(
+        Path(cli.__file__).parent, src / "hypotrail",
+        ignore=shutil.ignore_patterns("__pycache__", "examples"),
+    )
+    monkeypatch.setenv("PYTHONPATH", str(src))
+    examples = tmp_path / "examples"
+    synthetic_workload(examples)
+    study = tmp_path / "study"
+    code, initialized, err = run_json("init", "--workload", "synthetic", "--examples-dir", examples, "--study", study)
+    assert code == 0, (initialized, err)
+    return study, initialized["references_id"]
+
+
+def actual_writers_plan(references, scorer):
+    return [
+        {"command": "run", "arguments": ["ml", "--config", "seasonal_1", "--partition", "dev"]},
+        {"command": "assess", "arguments": ["--scorer", scorer, "--references", references]},
+        COMPARE,
+    ]
+
+
+def test_journey_advance_records_an_attempt_then_an_assessment(actual_writers_study, monkeypatch):
+    study, references = actual_writers_study
+    commands = actual_writers_plan(references, "regression_mae_v1")
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: plan_view(folder, commands))
+
+    code, reply, err = advance(study)
+
+    assert code == 0, (reply, err)
+    assert [record["command"] for record in reply["ran"]] == ["run", "assess"]
+    assert reply["not_run"] == [COMPARE]
+    assert reply["pause"]["id"] == "synthetic-next"
+    assert reply["write_sequence"] == 6
+    read = state.status(study)
+    attempt, = read["attempts"]
+    assessment, = read["assessments"]
+    assert attempt["partition"] == "dev"
+    assert attempt["observation_set_id"] == assessment["observation_set_id"]
+    assert attempt["observation_set_id"] in reply["details_line"]
+    journal = write_journal.entries(study)[2:]
+    assert [(entry["command"], entry["phase"]) for entry in journal] == [
+        ("run ml", "begin"), ("run ml", "end"), ("assess", "begin"), ("assess", "end"),
+    ]
+    assert journal[1]["written"] == [
+        {"kind": "attempt", "id": attempt["attempt_id"]},
+        {"kind": "observation_set", "id": attempt["observation_set_id"]},
+    ]
+    assert journal[3]["written"] == [{"kind": "assessment", "id": assessment["assessment_id"]}]
+
+
+def test_journey_advance_preserves_real_first_write_on_assess_refusal(actual_writers_study, monkeypatch):
+    study, references = actual_writers_study
+    commands = actual_writers_plan(references, "synthetic-unknown-scorer")
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: plan_view(folder, commands))
+
+    code, reply, err = advance(study)
+
+    assert code == 2, (reply, err)
+    assert reply["error"]["code"] == "SCORER_NOT_REGISTERED"
+    assert reply["refused"] == {"command": "assess", "started": True}
+    assert [record["command"] for record in reply["ran"]] == ["run"]
+    assert reply["not_run"] == [COMPARE]
+    assert reply["pause"]["id"] == "synthetic-work"
+    assert reply["write_sequence"] == 4
+    read = state.status(study)
+    assert len(read["attempts"]) == 1
+    assert read["assessments"] == []
+    journal = write_journal.entries(study)[2:]
+    assert [(entry["command"], entry["phase"]) for entry in journal] == [("run ml", "begin"), ("run ml", "end")]
+
+
+def test_a_report_is_not_a_planned_study_writer(study, monkeypatch):
+    plan = [{"command": "report", "arguments": ["--out", "unwritten-report.html"]}]
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: plan_view(folder, plan))
+    assert_refused_without_a_write(study, monkeypatch, "COMMAND_NOT_ALLOWED")
