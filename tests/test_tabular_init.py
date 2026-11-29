@@ -14,10 +14,16 @@ MEMBERSHIPS = b"row_id,partition,fold\nsynthetic-dev-a,dev,1\nsynthetic-dev-b,de
 
 @pytest.fixture
 def inputs(tmp_path):
+    return tabular_inputs(tmp_path)
+
+
+def tabular_inputs(tmp_path, *, ordered_split=True):
     examples = tmp_path / "examples"
     directory = examples / "auto_mpg"
     directory.mkdir(parents=True)
     declaration = json.loads((EXAMPLES / "auto_mpg" / "workload.json").read_bytes())
+    if not ordered_split:
+        declaration.pop("split_order_column", None)
     declaration["memberships"] = {
         "sha256": hashlib.sha256(MEMBERSHIPS).hexdigest(),
         "dev": 2,
@@ -57,7 +63,8 @@ def test_init_freezes_the_workload_and_assignment_and_status_has_only_the_initia
     assert (study / "study.json").read_bytes() == canonical.dumps(spec)
     assert study.stat().st_mode & 0o777 == 0o700
     refs = {entry["ref"]["role"]: entry["ref"] for entry in spec["artifacts"]}
-    assert set(refs) == {"memberships", "tabular_workload"}
+    assert set(refs) == {"memberships", "tabular_workload", "tabular_sampling"}
+    assert canonical.loads(artifacts.read_verified(study, refs["tabular_sampling"]))["created_at"].endswith("+00:00")
     declared = json.loads(inputs[1].read_bytes())
     inputs[1].unlink()
     inputs[2].unlink()

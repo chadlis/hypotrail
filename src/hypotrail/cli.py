@@ -359,6 +359,15 @@ def build_parser() -> argparse.ArgumentParser:
     profile.add_argument("--json", action="store_true", help="print one JSON object")
     profile.set_defaults(handler=_profile)
 
+    explore = commands.add_parser("explore", help="record a development analysis of a tabular Study")
+    explore.add_argument("--study", required=True, type=Path, metavar="DIR")
+    explore.add_argument("--analysis", required=True, metavar="NAME")
+    explore.add_argument("--column", metavar="C", help="the feature or time column to describe with distribution")
+    explore.add_argument("--request-id", required=True, metavar="ID")
+    _add_read_sequence(explore, required=True)
+    explore.add_argument("--json", action="store_true", help="print one JSON object")
+    explore.set_defaults(handler=_explore)
+
     journey = commands.add_parser("journey", help="read the accompanied journey of a tabular Study")
     journey.add_argument("--study", type=Path, metavar="DIR", help="the Study to read")
     journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "all"), default="all")
@@ -1090,6 +1099,16 @@ def _profile(args) -> int:
 
     read = profile.profile(args.study, args.examples_dir)
     _emit({"ok": True, **read}, args.json, "\n".join(_profile_lines(read)))
+    return EXIT_OK
+
+
+def _explore(args) -> int:
+    from hypotrail.ml.tabular.explore import explore
+
+    receipt, replayed = explore(
+        args.study, args.analysis, args.column, request_id=args.request_id, read_sequence=args.read_sequence,
+    )
+    _emit({"ok": True, "exploration": receipt, "replayed": replayed}, args.json, f"Exploration {receipt['exploration_id']}")
     return EXIT_OK
 
 

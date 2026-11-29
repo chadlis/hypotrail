@@ -22,6 +22,7 @@ REPORT = "hypotrail.report.command:report"
 DECIDE = "hypotrail.core.decisions:decide"
 DEVIATION = "hypotrail.core.deviations:record"
 REVIEW_IMPORT = "hypotrail.core.ranking_reviews:import_receipt"
+EXPLORE = "hypotrail.ml.tabular.explore:explore"
 
 ENTERS = {
     "init data": ML_INIT,
@@ -113,6 +114,7 @@ ENTERS = {
     "deviation request_id of a decision": DEVIATION,
     "deviation cited id": DEVIATION,
     "review import receipt": REVIEW_IMPORT,
+    "explore Workload artifact": EXPLORE,
 }
 
 # A row of `CHECKS_BEFORE_THE_LOCK` or of `UNDER_THE_LOCK` whose refusal comes before the call reaches any locked function, with the reason.
@@ -131,10 +133,11 @@ LOCK_HELD_ENTERS_NONE = {
 # Every function under `src` that takes the writer lock, as `module:function`: by `study_write.locked`, which takes it for every writer;
 # `tests/test_order_probe.py` holds this set equal to the set found in the source. `reads_sequence`: the function takes `--read-sequence`. `lock_held`
 # and `after`: its row of `LOCK_HELD` and of `UNDER_THE_LOCK` (the `AFTER` one). `stale_check_in`: the function that calls `require_current`, the
-# `replay_attempt`, `replay_decision` or `replay_deviation` of the Study-write module that runs it, or the Attempt recorder's `replayed` that runs
+# `replay_attempt`, `replay_record` or `replay_deviation` of the Study-write module that runs it, or the Attempt recorder's `replayed` that runs
 # `replay_attempt`, when it is not the locked function itself.
 # `then`: the function the locked function calls after `require_current`, whose calls are the ones that follow it.
 LOCKED_PATHS = {
+    EXPLORE: {"writer": "explore", "reads_sequence": True, "lock_held": "explore", "after": "explore Workload artifact", "stale_check_in": "_explore_locked"},
     ML_INIT: {"writer": "init", "reads_sequence": False, "lock_held": "init", "after": None},
     TABULAR_INIT: {"writer": "init", "reads_sequence": False, "lock_held": "init tabular", "after": None},
     AGENT_INIT: {"writer": "init", "reads_sequence": False, "lock_held": "init agent", "after": None},
@@ -224,4 +227,5 @@ SKIPPED_CALLS = {
     "decide cited id": ("held_ids", {"layout.read_spec": SPEC_READ}),
     "deviation cited id": ("_check_cited", {}),
     "review import receipt": ("_read_receipt", {}),
+    "explore Workload artifact": ("artifacts.read_verified", {}),
 }

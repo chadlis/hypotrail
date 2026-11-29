@@ -4183,7 +4183,7 @@ def test_the_commands_the_parser_defines_equal_the_rows_of_the_commands_index_an
     # #88 I: a command added to the parser without its handbook row fails; so does a row whose chapter does not describe it.
     rows = attrs_of(page, "commands-index", "data-command")
     assert sorted(rows) == sorted(parser_commands())
-    assert len(parser_commands()) == 23
+    assert len(parser_commands()) == 24
     assert rows["decide"]["data-chapter"] == "decisions"  # #109 Tightened H: the new chapter describes it
     assert rows["deviation"]["data-chapter"] == "decisions"
     assert rows["figures"]["data-chapter"] == "decisions"
@@ -4624,7 +4624,7 @@ def test_chapter_04_table_gives_the_commands_that_take_the_read_sequence_as_the_
         action = option(*[word for word in command.split() if not word.startswith("--")])
         assert action is not None, command
         assert ("required" if action.required else "optional") == value, command
-    assert given["decide"] == "required" and given["report"] == "optional"
+    assert given["decide"] == given["explore"] == "required" and given["report"] == "optional"
 
 
 def test_chapter_04_prose_does_not_restate_the_write_sequence_tables_or_list_the_commands_that_take_the_read_sequence():
