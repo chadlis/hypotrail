@@ -2744,6 +2744,8 @@ def read_report_html_copy(source: Source) -> dict:
     facts_body = facts.body[-1].value
     fact_note, = _report_spans(facts_body, r"<p>([^<>]+)</p>")
     structure, = _report_spans(facts_body, r"<h3>([^<>]+)</h3>")
+    missing_fact = _assigned_expression(ast.walk(facts), "shown")
+    result_question, = _report_spans(functions["_result_block"], r"<strong>([^<>]+)</strong>")
     history = functions["_history"]
     history_title, = _report_spans(history.body[-1].value, r"<h2>([^<>]+)</h2>")
     history_note, = _report_spans(history.body[-1].value, r"<p>([^<>]+)</p>")
@@ -2770,11 +2772,20 @@ def read_report_html_copy(source: Source) -> dict:
     fingerprint_prefix, = _report_spans(result_meta, r"^(; [^<>]*)$")
     purposes_prefix, = _report_spans(exposure, r"<p>([^<>]*)$")
     selection_prefix, = _report_spans(exposure, r"^\. ([^<>]*)$")
+    partition, = [node for node in ast.walk(result_meta)
+                  if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.Or)
+                  and _is_expression(node.values[0], 'item["partition"]')]
+    purposes, = [node for node in ast.walk(exposure)
+                 if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.Or)]
+    selection, = [node for node in ast.walk(exposure)
+                  if isinstance(node, ast.IfExp) and _is_expression(node.test, "used")]
     return {
         "availability_column": availability,
         "model_metrics_column": model_metrics,
         "comparison_columns": comparison,
-        "facts": {"source_prefix": source_prefix, "note": fact_note, "structure": structure},
+        "facts": {"source_prefix": source_prefix, "note": fact_note, "structure": structure,
+                  "missing": ast.literal_eval(missing_fact.body)},
+        "result_question": result_question,
         "history": {"title": history_title, "note": history_note, "drift": {"label": drift_label, "body": drift_body}},
         "residual_model_columns": residual_model_columns,
         "grouped_residuals": {
@@ -2784,6 +2795,10 @@ def read_report_html_copy(source: Source) -> dict:
         "annex": {
             "partition_prefix": partition_prefix, "fingerprint_prefix": fingerprint_prefix,
             "purposes_prefix": purposes_prefix, "selection_prefix": selection_prefix,
+            "partition_missing": ast.literal_eval(partition.values[1]),
+            "purposes_missing": ast.literal_eval(purposes.values[1]),
+            "selection_used": ast.literal_eval(selection.body),
+            "selection_unused": ast.literal_eval(selection.orelse),
         },
     }
 

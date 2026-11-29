@@ -1698,10 +1698,21 @@ def test_report_annex_keeps_labels_before_the_recorded_fields():
     annex = catalog["data"]["engine"]["html"]["annex"]
     assert annex == {
         "partition_prefix": "Partition ",
+        "partition_missing": "not recorded",
         "fingerprint_prefix": "; code fingerprint ",
         "purposes_prefix": "Purposes recorded: ",
+        "purposes_missing": "none",
         "selection_prefix": "Validation rows used for selection: ",
+        "selection_used": "yes",
+        "selection_unused": "no",
     }
+
+
+def test_lesson_report_keeps_inline_result_and_structure_labels():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/lesson.json").read_bytes())
+    report = catalog["data"]["engine"]["html"]
+    assert report["result_question"] == "Question."
+    assert report["facts"]["missing"] == "not available"
 
 
 def test_variant_explanation_keeps_the_recorded_family_and_diagnostic_fields():
