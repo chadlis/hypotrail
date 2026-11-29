@@ -118,6 +118,36 @@ def test_verified_native_diagnostics_draft_the_reference_pair_without_a_write(as
     assert run_json("status", "--study", study) == before
 
 
+def test_native_variant_selection_reads_only_the_verified_development_pair(assessed_study):
+    from hypotrail.core import artifacts, canonical, study as layout
+    from hypotrail.ml.tabular import variants
+
+    study, _, _, assessments = assessed_study
+    spec = layout.read_spec(study)
+    declaration = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
+    before = run_json("status", "--study", study)
+    assert variants.read_selection(study, spec, declaration) == {
+        "draft": ("ridge_nested_cv", "ebm"), "adopted": (),
+        "cited_ids": tuple(assessments[name]["assessment_id"] for name in ("mean_baseline", "linear")),
+    }
+    assert run_json("status", "--study", study) == before
+
+
+def test_variant_selection_waits_for_the_development_pair(development_study, monkeypatch):
+    from hypotrail.core import artifacts, canonical, study as layout
+    from hypotrail.ml.tabular import diagnostics, variants
+
+    study, _ = development_study
+    spec = layout.read_spec(study)
+    declaration = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
+
+    def unexpected_diagnostics(*args, **kwargs):
+        pytest.fail("Do not read development points without both current Assessments")
+
+    monkeypatch.setattr(diagnostics, "read_development", unexpected_diagnostics)
+    assert variants.read_selection(study, spec, declaration) == {"draft": (), "adopted": (), "cited_ids": ()}
+
+
 @pytest.mark.parametrize("diagnostics", [None, {}, {"linear_checks": {"flags": []}}])
 def test_tuned_draft_stays_when_diagnostics_do_not_motivate_a_family(diagnostics):
     from hypotrail.ml.tabular.variants import draft_variants

@@ -1,10 +1,13 @@
 """Select declared variants and account for variants recorded by a Study."""
 
 from collections.abc import Iterable, Mapping, Sequence
+from pathlib import Path
 
-from hypotrail.core import canonical, revisions, study_write
+from hypotrail.core import artifacts, canonical, contracts, evaluator, revisions, study_write, write_journal
+from hypotrail.core import study as layout
 from hypotrail.core.errors import InvalidInputError
 from hypotrail.core.journey import step_decisions
+from hypotrail.ml.partitions import DEV
 from hypotrail.ml.study import MODE
 
 
@@ -75,6 +78,50 @@ def draft_variants(
     if "ebm" in shortlist(declaration, diagnostics)["shortlist"]:
         return (*tuned, "ebm")
     return tuned
+
+
+def _development_assessments(study: Path, revision: dict, manifests: Sequence[Mapping]) -> dict[str, str]:
+    configurations = {"mean_baseline", "linear"}
+    observations = {}
+    for manifest in manifests:
+        effective = manifest["effective_config"]
+        configuration = (effective.get("configuration") or {}).get("id")
+        if (
+            manifest["operation"] != "execute" or manifest["mode"] != MODE or manifest["technical_status"] != "completed"
+            or effective.get("partition") != DEV
+            or configuration not in configurations
+        ):
+            continue
+        for ref in layout.observation_set_refs(manifest):
+            observation = canonical.loads(artifacts.read_verified(study, ref))
+            contracts.validate(observation)
+            if observation["provenance"].get("partition") == DEV:
+                observations[observation["observation_set_id"]] = configuration
+    order = write_journal.assessment_order(study)
+    pair = {}
+    for assessment in sorted(layout.assessment_records(study), key=order, reverse=True):
+        configuration = observations.get(assessment["observation_set_id"])
+        if configuration is not None and assessment["study_revision"] == revision and order(assessment)[0]:
+            pair.setdefault(configuration, assessment["assessment_id"])
+        if pair.keys() == configurations:
+            break
+    return pair
+
+
+def read_selection(study: Path, spec: dict, declaration: Mapping) -> dict:
+    """Read the Step 11 selection and draft it from the newest verified development pair."""
+    from hypotrail.core import decisions
+    from hypotrail.ml.tabular import diagnostics
+
+    evaluator.refuse_protected(spec, stage="journey")
+    manifests = [layout.read_manifest(study, identifier) for identifier in layout.attempt_ids(study)]
+    adopted = applied_variants(declaration, decisions.history(study))
+    pair = _development_assessments(study, revisions.identity(spec), manifests)
+    if len(pair) != 2:
+        return {"draft": (), "adopted": adopted, "cited_ids": ()}
+    baseline, linear = pair["mean_baseline"], pair["linear"]
+    verified = diagnostics.read_development(study, baseline_assessment_id=baseline, linear_assessment_id=linear)
+    return {"draft": draft_variants(declaration, spec, manifests, verified), "adopted": adopted, "cited_ids": (baseline, linear)}
 
 
 def variant_choice_id(declaration: Mapping, selection: Sequence[str]) -> str:
