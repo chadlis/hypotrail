@@ -423,10 +423,13 @@ def _check_journey_reply(study, spec, wanted, journey_pause, journey_choice) -> 
     if pause is None or not pause["id"] or wanted["question_id"] != f"journey:{pause['id']}":
         raise _invalid("--question-id must name the current journey step")
     option_id = wanted["option_id"]
-    selection = journey_choice(study, spec, pause, option_id) if journey_choice is not None and pause["kind"] == "choice" else None
+    selection = (
+        journey_choice(study, spec, pause, option_id)
+        if journey_choice is not None and pause["kind"] in ("choice", "decision") else None
+    )
     if selection is not None:
         question, option = selection["question"], selection["option"]
-        if not set(selection["cited_ids"]) <= set(wanted["cited_ids"]):
+        if set(selection["cited_ids"]) != set(wanted["cited_ids"]):
             raise _invalid("--artifact must cite the current journey proposal")
     else:
         offered = next((entry for entry in pause["options"] if entry["id"] == option_id), None)
@@ -457,6 +460,7 @@ def decide(
     by: str | None = None,
     journey_pause=None,
     journey_choice=None,
+    journey_before_citations: bool = False,
     prepare_answer=None,
 ) -> tuple[dict, bool]:
     """Record (or replay) one decision under the Study's writer lock; return the record and whether it was recorded already.
@@ -464,6 +468,7 @@ def decide(
     `words` lists `("text", TEXT)` for a `--words` and `("file", PATH)` for a `--words-file`, in the order given.
     `journey_pause` reads the current pause for a supported Study and returns None for other Tracks.
     `journey_choice` resolves a typed option against the current pause, if that Track offers one.
+    `journey_before_citations` allows that Track to check a restricted evidence scope before general citations.
     `prepare_answer` builds the journey answer identity from the live pause or an already recorded Decision.
     """
     study = Path(study)
@@ -487,7 +492,9 @@ def decide(
         study, study_write.DECIDE, request_id, read_sequence=read_sequence, evaluator_stage=STAGE,
         check_new_request=check_new_request,
     ) as write:
-        return _decide_locked(study, write, wanted, request_id, read_sequence, journey_pause, journey_choice)
+        return _decide_locked(
+            study, write, wanted, request_id, read_sequence, journey_pause, journey_choice, journey_before_citations,
+        )
 
 
 def _decision_input(study, question, option, author, source, cited_ids, question_id, option_id, words, channel, by):
@@ -515,7 +522,9 @@ def _decision_input(study, question, option, author, source, cited_ids, question
     }
 
 
-def _decide_locked(study: Path, write, wanted, request_id: str, read_sequence: int, journey_pause, journey_choice) -> tuple[dict, bool]:
+def _decide_locked(
+    study: Path, write, wanted, request_id: str, read_sequence: int, journey_pause, journey_choice, journey_before_citations: bool,
+) -> tuple[dict, bool]:
     prepared = callable(wanted)
 
     def read_recorded(recorded: dict) -> dict:
@@ -530,6 +539,9 @@ def _decide_locked(study: Path, write, wanted, request_id: str, read_sequence: i
         return recorded, True
     spec = layout.read_spec(study)  # read under the lock, after the stale check
     wanted = wanted(None) if prepared else wanted
+    journey_reply = not prepared and _is_journey_question(wanted["question_id"])
+    if journey_reply and journey_before_citations:
+        _check_journey_reply(study, spec, wanted, journey_pause, journey_choice)
     held = held_ids(study, requested=wanted["cited_ids"])
     unknown = sorted(set(wanted["cited_ids"]) - held)
     if unknown:
@@ -539,7 +551,7 @@ def _decide_locked(study: Path, write, wanted, request_id: str, read_sequence: i
             stage=STAGE,
             details={"ids": unknown},
         )
-    if not prepared and _is_journey_question(wanted["question_id"]):
+    if journey_reply and not journey_before_citations:
         _check_journey_reply(study, spec, wanted, journey_pause, journey_choice)
     if wanted["question_id"] == ranking_reviews.QUESTION_ID:
         ranking_reviews.require_confirmation(study, spec, wanted)

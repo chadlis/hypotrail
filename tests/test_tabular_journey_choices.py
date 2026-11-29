@@ -7,6 +7,7 @@ import pytest
 from _study_helpers import EXAMPLES, run_json
 from test_explore import explore_cli
 from test_tabular_comparison import assess, command, compare, observations
+from test_tabular_diagnostics import assessed_study
 from test_tabular_init import initialize, tabular_inputs
 from test_tabular_run import authorize_export, development_study, execute
 
@@ -474,6 +475,71 @@ def test_criterion_answer_returns_the_full_recorded_card_without_snapshot_writes
     )
     assert receipt["decision"]["words"]["texts"] == [recorded_words]
     assert command("status", "--study", study) == before
+
+
+@pytest.mark.parametrize("step", ["preprocessing", "model_variant"])
+def test_direct_typed_decision_binds_to_the_current_verified_proposal(request, monkeypatch, step):
+    from hypotrail.ml.tabular import journey
+
+    if step == "preprocessing":
+        study, _ = request.getfixturevalue("development_study")
+        _structural_exploration(study, "quality")
+        _structural_exploration(study, "distribution", column="horsepower")
+        selected = ("--value", "default")
+    else:
+        study, *_ = request.getfixturevalue("assessed_study")
+        selected = ()
+    reviewed = command("journey", "--study", study, "--part", "pause", "--step", step, *selected)
+    pause = reviewed["pause"]
+    before = command("status", "--study", study)
+    native_read = journey.read
+    base = (
+        "decide", "--study", study, "--author", "proxy", "--source", "Synthetic test fixture",
+        "--question-id", f"journey:{step}", "--option-id", pause["value"]["id"],
+        "--question", pause["question"], "--option", pause["options"][0]["label"],
+        "--read-sequence", reviewed["write_sequence"],
+    )
+    citations = tuple(arg for cited in pause["cited_ids"] for arg in ("--artifact", cited))
+    code, reply, _ = run_json(*base, *citations, "--request-id", "synthetic-review-is-not-current")
+    assert code != 0 and "current journey step" in reply["error"]["message"]
+
+    def read(*args, **kwargs):
+        return reviewed if kwargs.get("step", "current") == "current" else native_read(*args, **kwargs)
+
+    # Confirm a real Study write through the direct Decision CLI, using a synthetic current frame.
+    monkeypatch.setattr(journey, "read", read)
+    code, reply, _ = run_json(*base, *citations[:2], "--request-id", "synthetic-missing-citations")
+    assert code != 0 and "must cite the current journey proposal" in reply["error"]["message"]
+    assert command("status", "--study", study) == before
+
+    if step == "preprocessing":
+        from hypotrail.core import explorations, study_write
+        from hypotrail.ml.tabular.development import PIN_ENV
+
+        replay_record = study_write.Write.replay_record
+
+        def unexpected_body(*args, **kwargs):
+            pytest.fail("Check the current preparation pin under the lock before authenticating any cited body")
+
+        with monkeypatch.context() as changed:
+            def change_pin_after_replay(writer, read_recorded):
+                recorded = replay_record(writer, read_recorded)
+                changed.setenv(PIN_ENV, "f" * 64)
+                changed.setattr(explorations, "verify_body", unexpected_body)
+                return recorded
+
+            changed.setattr(study_write.Write, "replay_record", change_pin_after_replay)
+            code, reply, _ = run_json(*base, *citations, "--request-id", "synthetic-stale-preparation-pin")
+            assert code != 0 and reply["error"]["code"] == "ARTIFACT_INTEGRITY"
+        assert command("status", "--study", study) == before
+
+    arguments = (*base, *citations, "--request-id", "synthetic-reviewed-proposal")
+    accepted = command(*arguments)
+    assert accepted["decision"]["option_id"] == pause["value"]["id"]
+    assert accepted["decision"]["cited_ids"] == sorted(pause["cited_ids"])
+    monkeypatch.setattr(journey, "read", native_read)
+    replayed = command(*arguments)
+    assert replayed["replayed"] and replayed["decision"] == accepted["decision"]
 
 
 def test_criterion_reads_both_measures_from_a_native_development_comparison(development_study, monkeypatch):

@@ -1636,6 +1636,27 @@ def _criterion_reply(pause, selected, read_pause, *, persisted=False):
     }
 
 
+def _verified_journey_proposal(pause, option_id, read_pause):
+    step = pause["id"]
+    if step not in ("preprocessing", "model_variant") or pause["kind"] != "decision":
+        return None
+    if (pause.get("value") or {}).get("id") != option_id:
+        return None
+    value = option_id if step == "preprocessing" else None
+    proposal = read_pause(step=step, value=value)["pause"]
+    adopt = next((option for option in proposal["options"] if option["id"] == "adopt"), None)
+    if (
+        proposal["id"] != step or proposal["kind"] != "decision" or adopt is None
+        or (proposal.get("value") or {}).get("id") != option_id
+        or proposal["question"] != pause["question"] or set(proposal["cited_ids"]) != set(pause["cited_ids"])
+    ):
+        return None
+    return {
+        "question": proposal["question"], "option": adopt["label"], "cited_ids": proposal["cited_ids"],
+        "option_id": option_id,
+    }
+
+
 def _journey_choice(study, spec, pause, option_id):
     from hypotrail.core import study as layout
     from hypotrail.ml.tabular import journey
@@ -1646,7 +1667,9 @@ def _journey_choice(study, spec, pause, option_id):
             step=step, value=value,
         )
 
-    return _criterion_reply(pause, option_id, read_pause, persisted=True)
+    if pause["kind"] == "choice":
+        return _criterion_reply(pause, option_id, read_pause, persisted=True)
+    return _verified_journey_proposal(pause, option_id, read_pause)
 
 
 def _decide(args) -> int:
@@ -1668,6 +1691,7 @@ def _decide(args) -> int:
         by=args.by,
         journey_pause=_journey_pause,
         journey_choice=_journey_choice,
+        journey_before_citations=args.question_id == "journey:preprocessing",
     )
     if evaluator.inside():
         receipt = {key: record[key] for key in ("kind", "schema_version", "decision_id", "author", "source", "option", "question", "cited_ids", "write_sequence")}
