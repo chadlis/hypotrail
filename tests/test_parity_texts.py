@@ -1105,7 +1105,7 @@ def test_lesson_findings_keep_bound_numbers_separate_from_words():
     }
 
 
-def test_guide_proposal_and_next_run_keep_the_original_decision_and_activity_words():
+def test_guide_proposal_and_scheduled_activity_keep_the_original_words():
     from hypotrail.ml.tabular.journey import guide_proposal_fields, guide_recommendation_fields, guide_run_fields
 
     catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
@@ -1115,10 +1115,10 @@ def test_guide_proposal_and_next_run_keep_the_original_decision_and_activity_wor
     assert guide["proposal"].format_map(guide_proposal_fields("prediction_time", "Use the known columns.", audience)) == (
         'Proposal on the prediction moment: "Use the known columns."'
     )
-    assert guide["next_run"].format_map(guide_run_fields("eda.distribution:weight", audience)) == (
+    assert guide["scheduled_activity"].format_map(guide_run_fields("eda.distribution:weight", audience)) == (
         "Next: the distribution of a column (weight), run without asking you."
     )
-    assert guide["next_run"].format_map(guide_run_fields("fit.variant:2", audience)) == (
+    assert guide["scheduled_activity"].format_map(guide_run_fields("fit.variant:2", audience)) == (
         "Next: the second variant model, run without asking you."
     )
     assert guide["recommendation"].format_map(guide_recommendation_fields({"why": "Use the fixed plan."})) == (
@@ -1161,3 +1161,31 @@ def test_lesson_report_keeps_its_own_brief_and_variant_labels():
     assert "legacy" not in engine["trials"]
     assert engine["diagnostic_checks"]["nonlinearity"] == "a shape the linear model does not follow"
     assert engine["variant_names"]["fit.variant:2"] == "Second variant"
+
+
+def test_lesson_report_table_and_annex_copy_keep_the_source_boundaries():
+    from hypotrail.ml.tabular.journey import report_model_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/lesson.json").read_bytes())
+    copy = catalog["data"]["engine"]["html"]
+    assert copy["availability_column"] == "Variable"
+    assert copy["comparison_columns"] == ["Metric", "Difference", "Interval"]
+    assert copy["facts"]["source_prefix"] == "Source: "
+    assert copy["facts"]["structure"] == "Structure"
+    assert copy["history"]["title"] == "Historical record"
+    assert copy["history"]["drift"]["label"] == "Final-test drift:"
+    assert copy["history"]["drift"]["body"].startswith(" decisions or results changed")
+    assert [column.format_map(report_model_fields("Linear")) for column in copy["residual_model_columns"]] == [
+        "Linear: mean residual", "Linear: MAE",
+    ]
+
+
+def test_report_annex_keeps_labels_before_the_recorded_fields():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/lesson.json").read_bytes())
+    annex = catalog["data"]["engine"]["html"]["annex"]
+    assert annex == {
+        "partition_prefix": "Partition ",
+        "fingerprint_prefix": "; code fingerprint ",
+        "purposes_prefix": "Purposes recorded: ",
+        "selection_prefix": "Validation rows used for selection: ",
+    }

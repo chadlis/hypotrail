@@ -120,7 +120,7 @@ def split_question_fields(action: Mapping[str, object]) -> dict[str, int | None]
 
 
 def question_follow_up_fields(junior_message: str) -> dict[str, str]:
-    """Bind the original question that follows a run."""
+    """Bind the original question that follows computation."""
     return {"question": junior_message}
 
 
@@ -164,7 +164,7 @@ def guide_recommendation_fields(rec: Mapping[str, str]) -> dict[str, str]:
 
 
 def guide_run_fields(activity: str | None, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
-    """Bind the activity wording for a tabular run before the next pause."""
+    """Bind the wording of the tabular activity scheduled before the next pause."""
     return {"activity": _guide_activity_words(activity, audience), "on": ""}
 
 
@@ -181,3 +181,8 @@ def guide_target_fields(target: str, unit: str | None) -> dict[str, str]:
 def guide_criterion_status_fields(words: str, where: str) -> dict[str, str]:
     """Bind the recorded criterion status with its evaluation population."""
     return {"status": words, "population": where}
+
+
+def report_model_fields(model_label: str) -> dict[str, str]:
+    """Bind the report's displayed model name before HTML escaping."""
+    return {"model": model_label}

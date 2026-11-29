@@ -1298,7 +1298,7 @@ def read_guide_copy(source: Source) -> dict:
             "audience.decision_words(decision)": "_guide_decision_words(decision, audience)",
         })),
         "recommendation": named_template(passages[1267], read_binding_fields(bindings, "guide_recommendation_fields")),
-        "next_run": named_template(passages[1302], _guide_binding_fields(bindings, "guide_run_fields", {
+        "scheduled_activity": named_template(passages[1302], _guide_binding_fields(bindings, "guide_run_fields", {
             "audience.activity_words(activity)": "_guide_activity_words(activity, audience)",
             "on": "''",
         })),
@@ -1366,6 +1366,57 @@ def read_trial_copy(source: Source) -> dict:
     }
 
 
+def _report_spans(node: ast.AST, pattern: str) -> list[str]:
+    return [text for item in ast.walk(node) if isinstance(item, ast.Constant) and isinstance(item.value, str)
+            for text in re.findall(pattern, item.value)]
+
+
+def read_report_html_copy(source: Source) -> dict:
+    """Read the retained table headings and annex phrases from the markup literals."""
+    text = source.content.decode("utf-8")
+    functions = {node.name: node for node in ast.parse(text, source.path).body
+                 if isinstance(node, ast.FunctionDef)}
+    headings = r"<th>([^<>]+)</th>"
+    availability, = _report_spans(functions["_availability_table"].body[-1].value, headings)
+    comparison = _report_spans(functions["_comparison_rows"].body[-1].value, headings)
+    facts = functions["_facts"]
+    source_prefix, = set(_report_spans(facts, r'<span class="small">([^<>]*)$'))
+    facts_body = facts.body[-1].value
+    fact_note, = _report_spans(facts_body, r"<p>([^<>]+)</p>")
+    structure, = _report_spans(facts_body, r"<h3>([^<>]+)</h3>")
+    history = functions["_history"]
+    history_title, = _report_spans(history.body[-1].value, r"<h2>([^<>]+)</h2>")
+    history_note, = _report_spans(history.body[-1].value, r"<p>([^<>]+)</p>")
+    drift = ast.literal_eval(_assigned_expression(history.body, "drift_text").body)
+    drift_label, drift_body = re.fullmatch(r"<p><strong>([^<>]+)</strong>([^<>]+)</p>", drift).groups()
+    residuals = functions["_residuals"]
+    model_headings, = [node for node in ast.walk(residuals) if isinstance(node, ast.JoinedStr)
+                       and any(isinstance(part, ast.Constant) and ": mean residual</th>" in part.value
+                               for part in node.values)]
+    fields = _guide_binding_fields(_JOURNEY_MODULE.read_bytes(), "report_model_fields", {
+        "e(_model_name(m))": "model_label",
+    })
+    residual_model_columns = re.findall(headings, named_template(_english(model_headings, text), fields))
+    annex = list(ast.walk(functions["_annex"]))
+    result_meta = _assigned_expression(annex, "meta")
+    exposure = _assigned_expression(annex, "exp")
+    partition_prefix, = _report_spans(result_meta, r'<p class="small">([^<>]*)$')
+    fingerprint_prefix, = _report_spans(result_meta, r"^(; [^<>]*)$")
+    purposes_prefix, = _report_spans(exposure, r"<p>([^<>]*)$")
+    selection_prefix, = _report_spans(exposure, r"^\. ([^<>]*)$")
+    return {
+        "availability_column": availability,
+        "comparison_columns": comparison,
+        "facts": {"source_prefix": source_prefix, "note": fact_note, "structure": structure},
+        "history": {"title": history_title, "note": history_note, "drift": {"label": drift_label, "body": drift_body}},
+        "residual_model_columns": residual_model_columns,
+        "annex": {
+            "partition_prefix": partition_prefix, "fingerprint_prefix": fingerprint_prefix,
+            "purposes_prefix": purposes_prefix, "selection_prefix": selection_prefix,
+        },
+    }
+
+
 def read_report_engine_copy(narrative: Source, trials: Source, html: Source) -> dict:
     """Read the report-specific brief and comparison labels authored outside YAML."""
     brief = ast.literal_eval(_english_branch(_assignments(narrative)["BRIEF_LABELS"]))
@@ -1378,6 +1429,7 @@ def read_report_engine_copy(narrative: Source, trials: Source, html: Source) -> 
         "trials": labels,
         "diagnostic_checks": ast.literal_eval(_english_branch(trials_constants["CHECK_WORDS"])),
         "variant_names": ast.literal_eval(_assignments(html)["MODEL_NAMES_EXTRA"]),
+        "html": read_report_html_copy(html),
     }
 
 

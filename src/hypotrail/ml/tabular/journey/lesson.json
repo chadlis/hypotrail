@@ -3480,6 +3480,37 @@
       "variant_names": {
         "fit.variant:2": "Second variant",
         "fit.variant:3": "Third variant"
+      },
+      "html": {
+        "availability_column": "Variable",
+        "comparison_columns": [
+          "Metric",
+          "Difference",
+          "Interval"
+        ],
+        "facts": {
+          "source_prefix": "Source: ",
+          "note": "Statements of the case are never decisions: each one keeps its status and source.",
+          "structure": "Structure"
+        },
+        "history": {
+          "title": "Historical record",
+          "note": "Historical results remain inspectable and are not current adoption evidence.",
+          "drift": {
+            "label": "Final-test drift:",
+            "body": " decisions or results changed after the final test was opened; current development evidence is kept separate from that historical final measurement."
+          }
+        },
+        "residual_model_columns": [
+          "{model}: mean residual",
+          "{model}: MAE"
+        ],
+        "annex": {
+          "partition_prefix": "Partition ",
+          "fingerprint_prefix": "; code fingerprint ",
+          "purposes_prefix": "Purposes recorded: ",
+          "selection_prefix": "Validation rows used for selection: "
+        }
       }
     }
   }

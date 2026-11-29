@@ -858,7 +858,7 @@
         "guided_proposal_tail": "If it suits you, say that you adopt it; otherwise say what you change.",
         "proposal": "Proposal on {decision}: \"{restatement}\"",
         "recommendation": "Recommended: {reason}",
-        "next_run": "Next: {activity}, run without asking you{on}.",
+        "scheduled_activity": "Next: {activity}, run without asking you{on}.",
         "data_card": {
           "sealed": "The holdout (final test), {sealed_rows} rows, stays sealed and is opened once at the end.",
           "target": "The target is {target}{target_suffix}.",
