@@ -481,6 +481,14 @@ def read(
             )
         elif current["step"] == _PREPARATION and structural_evidence is not None:
             context, templates = _preparation_pause(study, spec, declaration, structural_evidence, None)
+            if "restatement" in context:
+                term = glossary["data_contingent_decision"]
+                preparation = content["steps"][_PREPARATION]
+                templates["proposal"] = _guided_proposal(_PREPARATION, context["restatement"], copy)
+                templates["explain"] = [
+                    f'**{term["term"]}**: {term["definition"]}',
+                    *(preparation[key] for key in ("context", "method", "interpretation", "consequence")),
+                ]
         elif current["step"] == _TRAIN_EDA and len(training_results) == len(TRAIN_EXPLORATIONS):
             approved = copy["training_work"]
             explanation = content["steps"][_TRAIN_EDA]
