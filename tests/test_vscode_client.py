@@ -806,6 +806,18 @@ TOOLS = {
         },
         "required": ["study", "text"],
     },
+    "hypotrail_answer": {
+        "toolReferenceName": "hypotrailAnswer",
+        "properties": {
+            "study": {"type": "string"},
+            "pause_id": {"type": "string"},
+            "option_id": {"type": "string"},
+            "value_id": {"type": "string"},
+            "words": {"type": "array", "items": {"type": "string"}},
+            "read_sequence": {"type": "integer", "minimum": 0},
+        },
+        "required": ["study", "pause_id", "option_id", "read_sequence"],
+    },
     "hypotrail_run": {
         "toolReferenceName": "hypotrailRun",
         "properties": {
@@ -837,7 +849,7 @@ def test_the_manifest_contributes_the_four_copilot_tools_their_reference_names_a
     events = manifest.get("activationEvents", [])
     expected = [
         "onUri", "onLanguageModelTool:hypotrail_read_study", "onLanguageModelTool:hypotrail_decide",
-        "onLanguageModelTool:hypotrail_run", "onLanguageModelTool:hypotrail_check_text",
+        "onLanguageModelTool:hypotrail_run", "onLanguageModelTool:hypotrail_check_text", "onLanguageModelTool:hypotrail_answer",
     ]
     assert sorted(events) == sorted(expected)
     for event in expected:
