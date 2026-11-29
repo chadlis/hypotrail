@@ -1,5 +1,7 @@
 from io import BytesIO
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 from test_explore import explore_cli
@@ -7,6 +9,14 @@ from test_tabular_run import authorize_export, development_study
 
 from hypotrail.core import canonical, decisions, study as layout, study_write, write_journal
 from hypotrail.core.errors import HypotrailError, IntegrityError
+
+
+def test_exploration_citation_support_preserves_a_fresh_core_comparison_import():
+    completed = subprocess.run(
+        [sys.executable, "-I", "-c", "import hypotrail.core.comparison"],
+        capture_output=True, text=True, check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
 
 
 def _explore(study, analysis, column=None, *, request_id=None):
@@ -88,6 +98,7 @@ def test_exploration_citations_do_not_open_a_record_in_a_protected_scope(develop
 
 @pytest.mark.parametrize("fault", (
     "no_end", "request", "digest", "symlink", "outside_symlink", "target", "legacy_target", "membership", "malformed_id",
+    "values_first",
 ))
 def test_invalid_exploration_citations_do_not_start_a_decision(development_study, monkeypatch, fault):
     study, _ = development_study
@@ -131,6 +142,9 @@ def test_invalid_exploration_citations_do_not_start_a_decision(development_study
         identifier = changed
     elif fault == "malformed_id":
         identifier = f"{identifier}/../synthetic-copy"
+    elif fault == "values_first":
+        path.write_bytes(b'{"values":{"unverified":"synthetic payload"}}')
+        legacy_header = b'{"v'
 
     original_read = Path.read_bytes
     original_open = Path.open
@@ -138,7 +152,7 @@ def test_invalid_exploration_citations_do_not_start_a_decision(development_study
 
     def read_bytes(candidate):
         if candidate == path and fault in (
-            "no_end", "request", "symlink", "outside_symlink", "target", "legacy_target", "malformed_id",
+            "no_end", "request", "symlink", "outside_symlink", "target", "legacy_target", "malformed_id", "values_first",
         ):
             pytest.fail("Unattested, target-reading or redirected evidence must not be opened.")
         return original_read(candidate)

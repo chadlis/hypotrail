@@ -2,10 +2,11 @@
 
 import re
 from collections.abc import Collection, Iterator, Mapping, Sequence
+from functools import cache
 from pathlib import Path
 from typing import NamedTuple
 
-from hypotrail.core import artifacts, canonical, comparison, evaluator, study as layout, study_write, write_journal
+from hypotrail.core import artifacts, canonical, evaluator, study as layout, study_write, write_journal
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 
 
@@ -15,13 +16,6 @@ _LEGACY_STRUCTURAL = {"split", "quality", "distribution", "correlation"}
 _VALUES = b',"values":'
 _HEADER_LIMIT = 1024 * 1024
 _TEXT = rb'"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"'
-_HEADER = re.compile(
-    rb'\{"analysis":"(?P<analysis>[a-z_]+)","column":(?:null|' + _TEXT
-    + rb'),"development_sha256":(?:null|"[0-9a-f]{64}"),"membership_sha256":(?P<membership>"[0-9a-f]{64}")'
-    + rb',"partition":' + canonical.dumps(comparison.DEV)
-    + rb',"reads_target":false,"request_id":(?P<request>' + _TEXT
-    + rb'),"rows_read":(?:0|[1-9][0-9]*),"study_revision":(?P<revision>' + _TEXT + rb')' + _VALUES,
-)
 _FIELDS = {
     "analysis", "column", "development_sha256", "membership_sha256", "partition",
     "reads_target", "request_id", "rows_read", "study_revision",
@@ -37,6 +31,19 @@ class ExplorationWrite(NamedTuple):
 class VerifiedExploration(NamedTuple):
     metadata: dict
     data: bytes
+
+
+@cache
+def _header_pattern() -> re.Pattern[bytes]:
+    from hypotrail.core.comparison import DEV
+
+    return re.compile(
+        rb'\{"analysis":"(?P<analysis>[a-z_]+)","column":(?:null|' + _TEXT
+        + rb'),"development_sha256":(?:null|"[0-9a-f]{64}"),"membership_sha256":(?P<membership>"[0-9a-f]{64}")'
+        + rb',"partition":' + canonical.dumps(DEV)
+        + rb',"reads_target":false,"request_id":(?P<request>' + _TEXT
+        + rb'),"rows_read":(?:0|[1-9][0-9]*),"study_revision":(?P<revision>' + _TEXT + rb')' + _VALUES,
+    )
 
 
 def record_path(identifier: str) -> str:
@@ -69,18 +76,68 @@ def completed_writes(entries: Sequence[Mapping]) -> Iterator[ExplorationWrite]:
 
 
 def _read_header(location: Path, request: str) -> bytes | None:
+    from hypotrail.core.comparison import DEV
+
     limit = _HEADER_LIMIT + len(canonical.dumps(request))
     prefix = bytearray()
     # Do not prefetch any payload bytes while deciding which records may be opened.
     with location.open("rb", buffering=0) as source:
-        for _ in range(limit):
+        def take() -> int:
+            if len(prefix) == limit:
+                raise ValueError("Exploration metadata is too long.")
             byte = source.read(1)
             if not byte:
-                break
+                raise ValueError("Exploration metadata ended early.")
             prefix.extend(byte)
-            if prefix.endswith(_VALUES):
-                return bytes(prefix)
-    return None
+            return byte[0]
+
+        def expect(token: bytes) -> None:
+            for byte in token:
+                if take() != byte:
+                    raise ValueError("Unexpected exploration metadata.")
+
+        def text(*, nullable: bool = False) -> None:
+            first = take()
+            if nullable and first == ord("n"):
+                expect(b"ull")
+                return
+            if first != ord('"'):
+                raise ValueError("Expected a metadata string.")
+            while (byte := take()) != ord('"'):
+                if byte < 32:
+                    raise ValueError("Invalid metadata string.")
+                if byte == ord("\\"):
+                    escape = take()
+                    if escape == ord("u"):
+                        for _ in range(4):
+                            if take() not in b"0123456789abcdefABCDEF":
+                                raise ValueError("Invalid metadata escape.")
+                    elif escape not in b'"\\/bfnrt':
+                        raise ValueError("Invalid metadata escape.")
+
+        try:
+            expect(b'{"analysis":')
+            text()
+            expect(b',"column":')
+            text(nullable=True)
+            expect(b',"development_sha256":')
+            text(nullable=True)
+            expect(b',"membership_sha256":')
+            text()
+            expect(b',"partition":' + canonical.dumps(DEV))
+            expect(b',"reads_target":false,"request_id":' + canonical.dumps(request))
+            expect(b',"rows_read":')
+            digits = 0
+            while (byte := take()) in b"0123456789":
+                digits += 1
+            if not digits or byte != ord(","):
+                return None
+            expect(b'"study_revision":')
+            text()
+            expect(_VALUES)
+            return bytes(prefix)
+        except ValueError:
+            return None
 
 
 def verified_header(study: Path, write: ExplorationWrite, specs: Mapping) -> VerifiedExploration | None:
@@ -93,7 +150,7 @@ def verified_header(study: Path, write: ExplorationWrite, specs: Mapping) -> Ver
         if location.resolve() != location or not location.is_file():
             return None
         prefix = _read_header(location, request)
-        header = _HEADER.fullmatch(prefix) if prefix is not None else None
+        header = _header_pattern().fullmatch(prefix) if prefix is not None else None
         if header is None or header["request"] != canonical.dumps(request):
             return None
         if reads_target is None and header["analysis"].decode("ascii") not in _LEGACY_STRUCTURAL:
