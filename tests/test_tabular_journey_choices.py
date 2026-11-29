@@ -549,6 +549,71 @@ def test_direct_typed_decision_binds_to_the_current_verified_proposal(available_
 
 
 
+def test_current_drafted_preparation_allows_the_verified_default_comparison(development_study, monkeypatch):
+    from hypotrail.ml.tabular import journey
+
+    study, export = development_study
+    _skew_development(export, monkeypatch)
+    _structural_exploration(study, "quality")
+    _structural_exploration(study, "distribution", column="horsepower")
+    selector = ("journey", "--study", study, "--part", "pause", "--step", "preprocessing")
+    proposed = command(*selector)
+    default = command(*selector, "--value", "default")["pause"]
+    assert proposed["pause"]["value"]["id"] == "draft" and default["value"]["id"] == "default"
+    assert default["question"] != proposed["pause"]["question"]
+    native_read = journey.read
+
+    def read(*args, **kwargs):
+        return proposed if kwargs.get("step", "current") == "current" else native_read(*args, **kwargs)
+
+    monkeypatch.setattr(journey, "read", read)
+    arguments = (
+        "decide", "--study", study, "--author", "proxy", "--source", "Synthetic test fixture",
+        "--question-id", "journey:preprocessing", "--option-id", "default",
+        "--question", default["question"], "--option", default["options"][0]["label"],
+        "--read-sequence", proposed["write_sequence"], "--request-id", "synthetic-current-preparation-default",
+        *(arg for cited in default["cited_ids"] for arg in ("--artifact", cited)),
+    )
+    decision = command(*arguments)["decision"]
+    assert decision["option_id"] == "default"
+    assert decision["question"] == default["question"] and decision["cited_ids"] == sorted(default["cited_ids"])
+    assert command(*arguments)["replayed"]
+
+
+def test_current_tuned_only_picker_allows_its_named_option(assessed_study, monkeypatch):
+    from hypotrail.ml.tabular import journey
+
+    study, *_ = assessed_study
+    for variant in ("ridge_stronger", "ridge_weaker"):
+        sequence = command("status", "--study", study)["write_sequence"]
+        code, result, error = execute(study, variant, sequence=sequence)
+        assert code == 0, (result, error)
+    selector = ("journey", "--study", study, "--part", "pause", "--step", "model_variant")
+    proposed = command(*selector)
+    assert proposed["pause"]["kind"] == "choice"
+    offered, = proposed["pause"]["options"]
+    assert offered["label"] == "penalty chosen by nested cross-validation"
+    selected = command(*selector, "--value", offered["id"])["pause"]
+    assert selected["value"]["id"] == offered["id"]
+    assert selected["question"] == offered["label"] + "\n\nDo you adopt this decision?"
+    native_read = journey.read
+
+    def read(*args, **kwargs):
+        return proposed if kwargs.get("step", "current") == "current" else native_read(*args, **kwargs)
+
+    monkeypatch.setattr(journey, "read", read)
+    arguments = (
+        "decide", "--study", study, "--author", "proxy", "--source", "Synthetic test fixture",
+        "--question-id", "journey:model_variant", "--option-id", offered["id"],
+        "--question", selected["question"], "--option", selected["options"][0]["label"],
+        "--read-sequence", proposed["write_sequence"], "--request-id", "synthetic-current-tuned-option",
+        *(arg for cited in selected["cited_ids"] for arg in ("--artifact", cited)),
+    )
+    accepted = command(*arguments)
+    assert accepted["decision"]["option_id"] == offered["id"]
+    assert command(*arguments)["replayed"]
+
+
 def test_typed_chat_receipt_preserves_words_and_replays_without_new_evidence(available_evidence_proposal, monkeypatch):
     from hypotrail.ml.tabular import journey
 
@@ -765,6 +830,7 @@ def test_preparation_preview_refuses_stale_evidence_before_body_reads(developmen
     quality = _structural_exploration(study, "quality")
     distribution = _structural_exploration(study, "distribution", column="horsepower")
     _record_synthetic_choice(study, "preprocessing", "draft", evidence=(quality, distribution))
+    _record_synthetic_choice(study, "discover_data", "continue", evidence=(quality,))
     monkeypatch.setenv(PIN_ENV, "f" * 64)
 
     def unexpected_body(*args, **kwargs):
@@ -775,11 +841,7 @@ def test_preparation_preview_refuses_stale_evidence_before_body_reads(developmen
     assert code != 0 and response["error"]["code"] == "ARTIFACT_INTEGRITY"
 
 
-def test_adopted_preparation_changes_native_fit_and_preserves_the_fixed_missing_indicator(development_study, monkeypatch):
-    from hypotrail.ml.tabular import configuration
-    from hypotrail.ml.tabular.diagnostics import read_development
-
-    study, export = development_study
+def _skew_development(export, monkeypatch):
     with export.open(newline="") as source:
         rows = list(csv.DictReader(source))
     for row, horsepower in zip(rows, [10, 12, 11, 11, 12, 100], strict=True):
@@ -790,6 +852,14 @@ def test_adopted_preparation_changes_native_fit_and_preserves_the_fixed_missing_
         writer.writeheader()
         writer.writerows(rows)
     authorize_export(monkeypatch, export)
+
+
+def test_adopted_preparation_changes_native_fit_and_preserves_the_fixed_missing_indicator(development_study, monkeypatch):
+    from hypotrail.ml.tabular import configuration
+    from hypotrail.ml.tabular.diagnostics import read_development
+
+    study, export = development_study
+    _skew_development(export, monkeypatch)
 
     legacy, _ = assess(study, "linear")
     quality = _structural_exploration(study, "quality")
