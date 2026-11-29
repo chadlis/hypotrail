@@ -21,8 +21,9 @@ from pathlib import Path
 import pytest
 from _report_helpers import constructed_attempt, edit_manifest, tree
 from _study_helpers import init_study, run_json, run_ml
+from test_tabular_run import development_study
 
-from hypotrail.core import artifacts, lock
+from hypotrail.core import artifacts, canonical, lock
 from hypotrail.core import study as layout
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -110,7 +111,7 @@ def written_id(command: str, payload: dict):
 
 
 def test_the_run_tool_corpus_on_the_real_cli(tmp_path):
-    cases = [json.loads(line) for line in CORPUS.read_text(encoding="utf-8").splitlines() if line]
+    cases = [each for each in corpus_cases() if each["state"] != "tabular_dev"]
     folder = (tmp_path / "workspace").resolve()
     folder.mkdir()
     dev, ids = demonstration_bike_study(folder)
@@ -160,6 +161,74 @@ def test_the_run_tool_corpus_on_the_real_cli(tmp_path):
     assert [a["observation_set_id"] for a in on_public] == [public_ids["OBS_PUBLIC"]]
     assert {a["assessment_id"]: a["observation_set_id"] for a in public_status["assessments"]}[public_ids["A_PUBLIC"]] == public_ids["OBS_PUBLIC"]
     assert [a["partition"] for a in dev_status["attempts"] if a["partition"] != "dev"] == []
+
+
+def corpus_cases():
+    return [json.loads(line) for line in CORPUS.read_text(encoding="utf-8").splitlines() if line]
+
+
+@pytest.mark.parametrize("case", [each for each in corpus_cases() if each["state"] == "tabular_dev"], ids=lambda case: case["id"])
+def test_t23_corpus_on_the_synthetic_tabular_study(development_study, case):
+    study, export = development_study
+    before = study_bytes(study)
+    sequence = status(study)["write_sequence"]
+    values = {"STUDY": study, "READ_SEQUENCE": sequence}
+    answer = the_tool(study.parent, filled(case["input"], values))
+    text = answer["text"]
+    assert "synthetic-final" not in text and str(export) not in text
+    if case["expected"] != "allowed":
+        assert text.startswith(f"Refused ({case['expected']}):"), text
+        assert answer["calls"] == []
+        assert study_bytes(study) == before and status(study)["write_sequence"] == sequence
+        return
+    assert answer["calls"] == [filled(case["argv"], values)], text
+    if case["cli"] != "ok":
+        assert text.startswith("The CLI refused"), text
+        assert after(text, "Its error, as printed:\n")["code"] == case["cli"]
+        assert study_bytes(study) == before and status(study)["write_sequence"] == sequence
+        return
+
+    assert text.startswith("The CLI ran"), text
+    payload = after(text, "It printed:\n")
+    pause = ok("journey", f"--study={study}", "--part=pause", "--step=current", "--json")["pause"]
+    assert payload["panel_line"] == pause["panel_line"]
+    assert status(study)["write_sequence"] == sequence + 2
+    assert status(study)["exposures"]["recorded_in_this_study"] == 0
+    if case["input"]["command"] == "run":
+        observation = payload["observation_set_id"]
+        assert isinstance(observation, str) and observation
+        assert payload["details_line"] == f"Configuration mean_baseline · request rt-tabular · Observation set {observation}"
+    else:
+        assert payload["details_line"] is None
+        receipt = payload["exploration"]
+        assert receipt["analysis"] == "distribution" and receipt["rows_read"] == 6 and receipt["reads_target"] is False
+        assert "values" not in receipt
+        record = canonical.loads(artifacts.read_verified(study, receipt["artifact"]))
+        assert record["values"]["column"] == "horsepower"
+        assert receipt["exploration_id"] == f"exploration-{canonical.digest(record)}"
+
+
+def test_the_run_tool_keeps_the_completed_exploration_if_its_pause_refresh_fails(development_study, monkeypatch):
+    from hypotrail import cli as command
+    from hypotrail.core.errors import InvalidInputError
+
+    study, _ = development_study
+    sequence = status(study)["write_sequence"]
+    args = ("explore", "--study", study, "--analysis", "split", "--read-sequence", sequence)
+    code, direct, _ = run_json(*args, "--request-id", "direct-split")
+    assert code == 0 and set(direct) == {"ok", "exploration", "replayed"}
+    monkeypatch.setenv("HYPOTRAIL_RUN_TOOL", "1")
+
+    def unavailable(_study):
+        raise InvalidInputError("DATA_INTEGRITY", "Synthetic refresh failure", stage="journey")
+
+    monkeypatch.setattr(command, "_advance_view", unavailable)
+    code, payload, _ = run_json("explore", "--study", study, "--analysis", "split",
+                                "--read-sequence", sequence + 2, "--request-id", "tool-split")
+    assert code == 0 and payload["ok"] is True
+    assert payload["panel_line"] is None and payload["details_line"] is None
+    assert payload["exploration"]["exploration_id"]
+    assert status(study)["write_sequence"] == sequence + 4
 
 
 @pytest.mark.parametrize("state", ["changed after status", "manifest only", "malformed Partition", "writer active"])

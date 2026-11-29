@@ -13,7 +13,7 @@ const RUN_TOOL = "hypotrail_run";
 const FOLDER = path.join(__dirname, "..", "..");
 const CONTRACT = fs.readFileSync(path.join(FOLDER, "run-tool.contract.md"), "utf8");
 
-type Case = { id: string; state: "dev" | "public_check"; input: Record<string, unknown>; expected: string; argv?: string[]; cli?: string };
+type Case = { id: string; state: "dev" | "public_check" | "tabular_dev"; input: Record<string, unknown>; expected: string; argv?: string[]; cli?: string };
 const CASES: Case[] = fs
   .readFileSync(path.join(FOLDER, "test", "run-tool-corpus", "cases.jsonl"), "utf8")
   .split("\n")
