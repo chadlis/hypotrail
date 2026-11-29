@@ -586,6 +586,29 @@ def read_duplicate_texts(source: Source) -> dict[str, str]:
     }
 
 
+def read_legacy_zero_copy(source: Source) -> dict[str, str]:
+    """Port the two fixed-numeral phrases approved in D-348."""
+    entries = {entry["line"]: entry["english"] for entry in read_english_python(source)
+               if entry["line"] in (1011, 1242)}
+    uncertain = entries[1011]
+    if uncertain["kind"] != "literal":
+        raise ValueError("Unmapped legacy criterion status.")
+    digest = entries[1242]
+    if digest["kind"] != "add" or digest["left"]["kind"] != "literal":
+        raise ValueError("Unmapped legacy data-card text.")
+    suffix = digest["right"]
+    if suffix["kind"] != "if" or suffix["condition"] != "isinstance(ctx['dev'], int)":
+        raise ValueError("Unmapped legacy data-card count condition.")
+    measure = ast.dump(ast.parse('_int(ctx["dev"], lang)', mode="eval").body)
+    with_count = named_template(suffix["then"], {measure: "development_rows"})
+    return {
+        "uncertain": uncertain["value"],
+        "discover_prefix": digest["left"]["value"],
+        "discover_with_count": with_count.replace("{development_rows}", "{development_rows:,}"),
+        "discover_without_count": named_template(suffix["else"], {}),
+    }
+
+
 def _english_branch(node: ast.Dict) -> ast.expr:
     branch, = [value for key, value in _dictionary_items(node) if ast.literal_eval(key) == "en"]
     return branch
@@ -684,6 +707,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
             },
             "python": {
                 "duplicate_rows": read_duplicate_texts(sources[f"{_ENGINE}/junior.py"]),
+                "legacy_zero_copy": read_legacy_zero_copy(sources[f"{_ENGINE}/junior.py"]),
                 "companion": read_companion_copy(sources[f"{_ENGINE}/companion_env.py"]),
                 "progress": read_progress_copy(sources[f"{_ENGINE}/progress.py"]),
                 "defensibility": read_defensibility_copy(sources[f"{_ENGINE}/panel_digest.py"]),

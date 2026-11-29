@@ -16,6 +16,11 @@ _SLOT = re.compile(
     r"|(?<!\{)\{[a-zA-Z_]\w*(?:![ars])?(?::[^{}]+)?\}(?!\})"
 )
 _DIGIT = re.compile(r"[0-9]")
+_LEGACY_FIXED_COPY = {
+    ("python", "legacy_zero_copy", "discover_prefix"):
+        "Step 0, discover the data. The development set is the rows the study may explore and use to choose",
+    ("python", "legacy_zero_copy", "uncertain"): "uncertain (its confidence interval includes 0)",
+}
 _OPEN_CARD_OPTIONS = re.compile(r"\b(?:MAE|RMSE|EBM|ridge|Explainable Boosting)\b", re.IGNORECASE)
 _DIRECTIVE = re.compile(
     r"\b(?:recommend|recommends|recommended|recommending)\b"
@@ -35,20 +40,24 @@ def _strings(value, path=()):
             yield from _strings(child, (*path, str(index)))
 
 
+def _violations(kind, data):
+    return [
+        ".".join(location)
+        for location, text in _strings(data)
+        if not (location[:2] in (("yaml", "activities"), ("yaml", "drafts"))
+                and location[-1] in {"fmt", "path"})
+        if not (kind == "texts" and _LEGACY_FIXED_COPY.get(location) == text)
+        if _DIGIT.search(_SLOT.sub("", text))
+    ]
+
+
 @pytest.mark.parametrize("kind", _CATALOGS)
 def test_journey_content_conforms_to_its_schema_without_authored_digits(kind):
     schema = json.loads((_ROOT / "core" / "journey.schema.json").read_bytes())
     content = json.loads((_CONTENT / f"{kind}.json").read_bytes())
     Draft202012Validator(schema).validate(content)
     assert content["kind"] == kind
-    violations = [
-        ".".join(location)
-        for location, text in _strings(content["data"])
-        if not (location[:2] in (("yaml", "activities"), ("yaml", "drafts"))
-                and location[-1] in {"fmt", "path"})
-        if _DIGIT.search(_SLOT.sub("", text))
-    ]
-    assert violations == []
+    assert _violations(kind, content["data"]) == []
 
 
 def test_conclusions_do_not_direct_a_choice():
@@ -79,3 +88,31 @@ def test_prediction_prose_requires_a_string():
     content["data"]["predictions"][0]["reveal"] = 832
     with pytest.raises(ValidationError):
         Draft202012Validator(schema).validate(content)
+
+
+def test_legacy_zeros_are_allowed_only_at_the_approved_paths_and_exact_wording():
+    prefix = "Step 0, discover the data. The development set is the rows the study may explore and use to choose"
+    status = "uncertain (its confidence interval includes 0)"
+    location = ("python", "legacy_zero_copy")
+    assert not _violations("texts", {"python": {"legacy_zero_copy": {
+        "discover_prefix": prefix, "uncertain": status,
+    }}})
+    assert _violations("lesson", {"python": {"legacy_zero_copy": {
+        "discover_prefix": prefix,
+    }}})
+    assert _violations("texts", {"python": {"legacy_zero_copy": {
+        "discover_prefix": prefix + "0", "uncertain": status.replace("0", "1"),
+        "other": status,
+    }}}) == [
+        ".".join((*location, field)) for field in ("discover_prefix", "uncertain", "other")
+    ]
+
+
+def test_legacy_data_card_count_keeps_the_original_english_grouping():
+    from hypotrail.ml.tabular.journey import development_row_count
+
+    catalog = json.loads((_CONTENT / "texts.json").read_bytes())["data"]["python"]["legacy_zero_copy"]
+    count = development_row_count(1200)
+    assert catalog["discover_with_count"].format(development_rows=count) == ": 1,200 rows."
+    assert development_row_count(None) is None
+    assert catalog["discover_without_count"] == "."

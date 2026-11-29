@@ -150,8 +150,21 @@
                 "type": "object",
                 "required": [
                   "duplicate_rows", "companion", "progress", "defensibility", "guidance",
-                  "availability", "audience", "criterion"
+                  "availability", "audience", "criterion", "legacy_zero_copy"
                 ],
+                "properties": {
+                  "legacy_zero_copy": {
+                    "type": "object",
+                    "required": ["uncertain", "discover_prefix", "discover_with_count", "discover_without_count"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "uncertain": {"type": "string"},
+                      "discover_prefix": {"type": "string"},
+                      "discover_with_count": {"type": "string"},
+                      "discover_without_count": {"type": "string"}
+                    }
+                  }
+                },
                 "additionalProperties": {"type": "object"}
               },
               "panel": {

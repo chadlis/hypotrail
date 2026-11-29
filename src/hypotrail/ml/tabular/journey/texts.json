@@ -742,6 +742,12 @@
         "grouped": "{rows} development rows form {groups} groups of identical rows. Each group is treated as one entity: its rows always stay together on one side of every split.",
         "ungrouped": "{rows} development rows form {groups} groups of identical rows."
       },
+      "legacy_zero_copy": {
+        "uncertain": "uncertain (its confidence interval includes 0)",
+        "discover_prefix": "Step 0, discover the data. The development set is the rows the study may explore and use to choose",
+        "discover_with_count": ": {development_rows:,} rows.",
+        "discover_without_count": "."
+      },
       "companion": {
         "title": "Hypotrail study",
         "anchor_labels": {

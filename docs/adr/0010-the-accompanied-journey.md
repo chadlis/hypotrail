@@ -31,3 +31,5 @@ The old Hypotrail (`hypotrail-companion` at `4ef4925`) guided a person through a
 - **The journey as a lesson pack**: its texts are bound to slots and step ids of the engine; a pack is checked content with no slot.
 - **Texts written afresh**: this is what produced the gap the owner refused.
 - **Position kept in the client**: D-136.
+
+*Amended 2026-11-29 (point 5):* D-348 preserves the two fixed zeros in "Step 0" and "its confidence interval includes 0". The owner accepted the narrow source-provenance exception in his words, « je suis ta reco, avance en toute autonomie ». The provenance is legacy `framework/mlkit/study/junior.py` at `4ef4925af0568dbf57ec02ed872a1af2b1f00b14`, lines 1242 and 1011 respectively. The Study-record rule still applies to dynamic numbers. [D-348](https://github.com/chadlis/hypotrail/issues/75#issuecomment-7252024366)
