@@ -516,3 +516,146 @@ def test_advance_split_requires_a_non_target_journal_marker(exploration_study, m
     assert reply["refused"] == {"command": "explore", "started": True}
     assert reply["ran"] == []
     assert write_journal.write_sequence(study) == 4
+
+
+QUALITY = {"command": "explore", "arguments": ["--analysis=quality"]}
+DISTRIBUTION = {"command": "explore", "arguments": ["--analysis=distribution", "--column=horsepower"]}
+STRUCTURAL_PROGRESS = ("Synthetic quality progress.", "Synthetic distribution progress.")
+
+
+def structural_view(study, commands, *, step="structural_eda", with_pause=False):
+    sequence = write_journal.write_sequence(study)
+    if sequence >= 6:
+        return plan_view(study, [], next_after=6)
+    work = {"commands": commands, "text": "\n".join(STRUCTURAL_PROGRESS)}
+    return {
+        "write_sequence": sequence,
+        "pause": {"kind": "action", "then": work} if with_pause else None,
+        "steps": {"current": {"step": step, "work": work}},
+    }
+
+
+def assert_structural_entries(study):
+    quality_begin, quality_end, distribution_begin, distribution_end = write_journal.entries(study)[2:]
+    for index, (begin, end) in enumerate(((quality_begin, quality_end), (distribution_begin, distribution_end)), 1):
+        assert begin["command"] == end["command"] == "explore"
+        assert (begin["phase"], end["phase"], end["outcome"]) == ("begin", "end", "completed")
+        assert begin["request_id"] == end["request_id"] == f"synthetic-advance-{index}"
+        exploration, marker = end["written"]
+        assert exploration["kind"] == "exploration"
+        assert marker == {"kind": "exploration_without_target", "id": exploration["id"]}
+
+
+def test_advance_runs_only_the_two_ordered_structural_analyses(exploration_study, monkeypatch):
+    study, _ = exploration_study
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: structural_view(folder, [QUALITY, DISTRIBUTION]))
+    real_child = cli._advance_child
+    receipts = []
+
+    def observe_child(arguments):
+        code, payload = real_child(arguments)
+        assert code == 0, payload
+        receipts.append(payload["exploration"])
+        return code, payload
+
+    monkeypatch.setattr(cli, "_advance_child", observe_child)
+    code, reply, err = advance(study)
+    assert code == 0 and err == "", reply
+    assert reply["ran"] == [{"command": "explore", "line": line} for line in STRUCTURAL_PROGRESS]
+    assert reply["not_run"] == [] and reply["details_line"] is None
+    assert reply["pause"]["id"] == "synthetic-next" and reply["write_sequence"] == 6
+    assert [(record["analysis"], record["column"], record["reads_target"]) for record in receipts] == [
+        ("quality", None, False), ("distribution", "horsepower", False),
+    ]
+    assert_structural_entries(study)
+
+
+@pytest.mark.parametrize("mark_replayed_write_as_target", [False, True])
+def test_structural_advance_retries_with_the_same_request_ids(exploration_study, monkeypatch, mark_replayed_write_as_target):
+    study, export = exploration_study
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: structural_view(folder, [QUALITY, DISTRIBUTION]))
+    original = export.read_bytes()
+    real_child = cli._advance_child
+
+    def remove_export_after_quality(arguments):
+        code, payload = real_child(arguments)
+        if code == 0 and payload["exploration"]["analysis"] == "quality" and not payload["replayed"]:
+            export.unlink()
+        return code, payload
+
+    monkeypatch.setattr(cli, "_advance_child", remove_export_after_quality)
+    code, refusal, _ = advance(study)
+    assert code != 0 and refusal["error"]["code"] == "DATA_MISSING", refusal
+    assert refusal["ran"] == [{"command": "explore", "line": STRUCTURAL_PROGRESS[0]}]
+    assert refusal["write_sequence"] == 4 and write_journal.write_sequence(study) == 4
+    prefix = write_journal.entries(study)
+
+    export.write_bytes(original)
+    if mark_replayed_write_as_target:
+        actual_entries = write_journal.entries
+
+        def wrong_marker(folder):
+            entries = actual_entries(folder)
+            written = [
+                {**item, "kind": "target_look"} if item["kind"] == "exploration_without_target" else item
+                for item in entries[-1]["written"]
+            ]
+            return [*entries[:-1], {**entries[-1], "written": written}]
+
+        with monkeypatch.context() as changed:
+            changed.setattr(write_journal, "entries", wrong_marker)
+            code, refusal, _ = advance(study, sequence=4)
+        assert code == 4 and refusal["error"]["code"] == "INFRASTRUCTURE_FAILURE", refusal
+        assert refusal["ran"] == [] and write_journal.entries(study) == prefix
+        return
+
+    code, reply, err = advance(study, sequence=4)
+    assert code == 0 and err == "" and reply["write_sequence"] == 6, reply
+    assert write_journal.entries(study)[:4] == prefix
+    assert_structural_entries(study)
+
+
+@pytest.mark.parametrize(("step", "commands", "with_pause", "error"), (
+    ("split", [QUALITY, DISTRIBUTION], False, "COMMAND_NOT_ALLOWED"),
+    ("structural_eda", [QUALITY, DISTRIBUTION], True, "COMMAND_NOT_ALLOWED"),
+    ("structural_eda", [QUALITY], False, "COMMAND_NOT_ALLOWED"),
+    ("structural_eda", [DISTRIBUTION, QUALITY], False, "COMMAND_NOT_ALLOWED"),
+    ("structural_eda", [RUN, DISTRIBUTION], False, "COMMAND_NOT_ALLOWED"),
+    ("structural_eda", [{"command": "explore", "arguments": ["--analysis=quality", "--partition=public_check"]},
+                        DISTRIBUTION], False, "PUBLIC_CHECK_REFUSED"),
+    ("structural_eda", [{"command": "explore", "arguments": ["--analysis=quality", "--request-id=proposed-id"]},
+                        DISTRIBUTION], False, "OPTION_NOT_ALLOWED"),
+))
+def test_structural_advance_refuses_outside_the_exact_work_plan(study, monkeypatch, step, commands, with_pause, error):
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: structural_view(folder, commands, step=step, with_pause=with_pause))
+    assert_refused_without_a_write(study, monkeypatch, error)
+
+
+def test_structural_advance_refuses_a_different_distribution_column(exploration_study, monkeypatch):
+    study, _ = exploration_study
+    wrong = {"command": "explore", "arguments": ["--analysis=distribution", "--column=model_year"]}
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: structural_view(folder, [QUALITY, wrong]))
+    code, reply, _ = advance(study)
+    assert code != 0 and reply["error"]["code"] == "COMMAND_NOT_ALLOWED", reply
+    assert reply["ran"] == [{"command": "explore", "line": STRUCTURAL_PROGRESS[0]}]
+    assert reply["refused"] == {"command": "explore", "started": False}
+    assert write_journal.write_sequence(study) == 4
+
+
+@pytest.mark.parametrize(("field", "value"), (("column", "model_year"), ("reads_target", True)))
+def test_structural_advance_rejects_a_mismatched_child_receipt(exploration_study, monkeypatch, field, value):
+    study, _ = exploration_study
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: structural_view(folder, [QUALITY, DISTRIBUTION]))
+    real_child = cli._advance_child
+
+    def wrong_receipt(arguments):
+        code, payload = real_child(arguments)
+        if code == 0 and payload["exploration"]["analysis"] == "distribution":
+            return code, {**payload, "exploration": {**payload["exploration"], field: value}}
+        return code, payload
+
+    monkeypatch.setattr(cli, "_advance_child", wrong_receipt)
+    code, reply, _ = advance(study)
+    assert code == 4 and reply["error"]["code"] == "INFRASTRUCTURE_FAILURE", reply
+    assert reply["ran"] == [{"command": "explore", "line": STRUCTURAL_PROGRESS[0]}]
+    assert_structural_entries(study)
