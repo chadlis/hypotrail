@@ -7,7 +7,7 @@ import pytest
 from _study_helpers import run_json
 from test_tabular_init import initialize, inputs
 
-from hypotrail.core import lock, write_journal
+from hypotrail.core import lock, study_write, write_journal
 
 
 @pytest.fixture
@@ -96,6 +96,29 @@ def test_reusing_a_request_with_a_different_option_is_a_request_conflict(first_p
     changed = decide_arguments(folder, read, option_id="explain", option="Explain first")
     code, result, _ = run_json(*changed, *words)
     assert code != 0 and result["error"]["code"] == "REQUEST_CONFLICT"
+    assert write_journal.write_sequence(folder) == 4
+
+
+def test_a_matching_reply_recorded_before_the_pause_read_is_replayed(first_pause, monkeypatch):
+    folder, read = first_pause
+    arguments = (*decide_arguments(folder, read), "--channel", "chat_choice", "--words", "Let's continue")
+    real_lookup = study_write.has_recorded_request
+    first_record = {}
+
+    def intervening_request(study, request_id):
+        already_recorded = real_lookup(study, request_id)
+        if not already_recorded:
+            with monkeypatch.context() as nested:
+                nested.setattr(study_write, "has_recorded_request", real_lookup)
+                code, result, err = run_json(*arguments)
+                assert code == 0 and err == ""
+                first_record.update(result["decision"])
+        return already_recorded
+
+    monkeypatch.setattr(study_write, "has_recorded_request", intervening_request)
+    code, result, err = run_json(*arguments)
+    assert code == 0 and err == ""
+    assert result["replayed"] and result["decision"] == first_record
     assert write_journal.write_sequence(folder) == 4
 
 

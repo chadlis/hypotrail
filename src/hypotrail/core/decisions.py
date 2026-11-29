@@ -455,7 +455,12 @@ def decide(
         evaluator.refuse_protected(spec, stage=STAGE)
         # A replay reaches the existing exact-identity check even after the step is done.
         if not study_write.has_recorded_request(study, request_id):
-            _check_journey_reply(study, spec, wanted, journey_pause)
+            try:
+                _check_journey_reply(study, spec, wanted, journey_pause)
+            except InvalidInputError:
+                # The reply can have been recorded while the pause was being read.
+                if not study_write.has_recorded_request(study, request_id):
+                    raise
     with study_write.locked(study, study_write.DECIDE, request_id, read_sequence=read_sequence, evaluator_stage=STAGE) as write:
         return _decide_locked(study, write, wanted, request_id, read_sequence, journey_pause)
 
