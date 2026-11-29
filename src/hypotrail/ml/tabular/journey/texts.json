@@ -2002,8 +2002,122 @@
         "claim": "What the study can claim",
         "waitsFor": "The chat waits for",
         "toAnswer": "To answer, look at",
+        "dataCard": "The data card",
+        "frame": {
+          "structural": "Structural reading",
+          "sample": {
+            "parameters": [
+              "sample_rows_in_words"
+            ],
+            "template": ", plus a preview of {sample_rows_in_words} rows, target included (counted as a look) · no model"
+          }
+        },
+        "facts": {
+          "columns": {
+            "parameters": [
+              "n",
+              "target"
+            ],
+            "segments": [
+              {
+                "parameter": "n"
+              },
+              " columns; to predict: {target}"
+            ]
+          },
+          "sealed": {
+            "parameters": [
+              "n"
+            ],
+            "segments": [
+              {
+                "parameter": "n"
+              },
+              " set aside (final test)"
+            ]
+          },
+          "development": {
+            "parameters": [
+              "n"
+            ],
+            "segments": [
+              {
+                "parameter": "n"
+              },
+              " to develop"
+            ]
+          }
+        },
+        "sample": {
+          "caption": {
+            "parameters": [
+              "n",
+              "total",
+              "unit"
+            ],
+            "template": "Preview · {n} {unit} drawn at random among the {total} development rows"
+          },
+          "region": "Preview of development rows",
+          "target": {
+            "template": "{target} ◂ to predict",
+            "parameters": [
+              "target"
+            ]
+          },
+          "notShown": "The target values of these rows are shown once the study records the look; the chat's next step records it.",
+          "notShownAfterSplit": "The target values of these rows are not shown: this study's split was confirmed before it recorded a look at them, and showing them now would be a look after the split.",
+          "lookLabel": "A look at the target, counted:",
+          "rowKey": "row"
+        },
+        "anomaly": {
+          "template": "A structural anomaly: {column} holds {n} \"{value}\" among the {total} development rows. You will decide at the quality check; nothing to do now.",
+          "parameters": [
+            "column",
+            "value",
+            "n",
+            "total"
+          ]
+        },
+        "columnsFold": {
+          "template": "The {n} columns and their meaning",
+          "parameters": [
+            "n"
+          ]
+        },
+        "specialFold": {
+          "template": "The {n} rows with \"{value}\"",
+          "parameters": [
+            "n",
+            "value"
+          ]
+        },
+        "specialRegion": "Development rows with a special value",
+        "specialNote": "Shown without the target: they describe the anomaly, not what is predicted.",
+        "specialTruncated": {
+          "template": "Showing {shown} of {n}.",
+          "parameters": [
+            "shown",
+            "n"
+          ]
+        },
+        "whySampleFold": "Why a random draw, and why it is a look",
+        "whySample": [
+          "The first rows of a file are often not typical: a file sorted by date or by group shows one corner of the data. A random draw gives a fairer picture.",
+          "Seeing a few values of the target helps to understand what is predicted. It is already a look at the target, and these rows later fall in the validation rows or folds: the study records it in its ledger.",
+          "If it gives you an idea for the preparation, say so in the chat: the study will know where it came from."
+        ],
         "path": "The path",
-        "tools": "Tools"
+        "tools": "Tools",
+        "dataDrawerAtStep1": "The data card is in Now while the first step waits for you.",
+        "chartsInPath": "The charts are filed under their steps in the path:",
+        "seeInPathLink": {
+          "template": "See it in the path: {q}",
+          "parameters": [
+            "q"
+          ]
+        },
+        "anotherChartLater": "Another chart: after the split, on training rows only.",
+        "anotherChartFiled": "It is filed under Exploration, in the path, and counts as a look."
       },
       "learn": {
         "title": "Learn & hand off",

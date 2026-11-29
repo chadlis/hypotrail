@@ -440,3 +440,8 @@ def draft_signal_fields(signal: str) -> dict[str, str]:
 def draft_variant_name_fields(words: str) -> dict[str, str]:
     """Bind the displayed variant label at the start of its explanation."""
     return {"variant": words[:1].upper() + words[1:]}
+
+
+def panel_sample_caption_fields(n: str, total: str, unit: str | None) -> dict[str, str]:
+    """Bind the displayed preview and development counts and the optional row unit."""
+    return {"n": n, "total": total, "unit": unit or "rows"}
