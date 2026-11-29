@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from _study_helpers import run_json
+from test_explore import exploration_study
 from test_journey_answer import snapshot
 from test_tabular_init import initialize, inputs
 
@@ -441,3 +442,77 @@ def test_a_report_is_not_a_planned_study_writer(study, monkeypatch):
     plan = [{"command": "report", "arguments": ["--out", "unwritten-report.html"]}]
     monkeypatch.setattr(cli, "_advance_view", lambda folder: plan_view(folder, plan))
     assert_refused_without_a_write(study, monkeypatch, "COMMAND_NOT_ALLOWED")
+
+
+@pytest.mark.parametrize("exploration_study", [True], indirect=True)
+def test_advance_runs_the_planned_split_without_reading_the_target(exploration_study, monkeypatch):
+    study, _ = exploration_study
+    plan = [{"command": "explore", "arguments": ["--analysis", "split"]}]
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: plan_view(folder, plan, next_after=4))
+
+    code, reply, err = advance(study)
+
+    assert code == 0 and err == "", reply
+    assert [record["command"] for record in reply["ran"]] == ["explore"]
+    assert reply["pause"]["id"] == "synthetic-next" and reply["write_sequence"] == 4
+    before = write_journal.entries(study)
+    begin, end = before[2:]
+    assert begin["command"] == end["command"] == "explore"
+    assert (begin["phase"], end["phase"], end["outcome"]) == ("begin", "end", "completed")
+    assert begin["request_id"] == end["request_id"] == "synthetic-advance-1"
+    exploration, marker = end["written"]
+    assert exploration["kind"] == "exploration"
+    assert marker == {"kind": "exploration_without_target", "id": exploration["id"]}
+
+    # A retry while the engine still offers this plan reuses the child's exact request.
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: plan_view(folder, plan))
+    code, reply, err = advance(study, sequence=4)
+    assert code == 0 and err == "" and reply["write_sequence"] == 4, reply
+    assert write_journal.entries(study) == before
+
+    code, reply, _ = run_json(
+        "journey", "advance", "--study", study, "--read-sequence", 2, "--request-id", "synthetic-new-advance",
+    )
+    assert code != 0 and reply["error"]["code"] == "STUDY_CHANGED"
+    assert write_journal.entries(study) == before
+
+
+@pytest.mark.parametrize(("arguments", "refusal"), [
+    ([], "COMMAND_NOT_ALLOWED"),
+    (["--analysis", "quality"], "COMMAND_NOT_ALLOWED"),
+    (["--analysis", "data_card"], "COMMAND_NOT_ALLOWED"),
+    (["--analysis", "distribution"], "COMMAND_NOT_ALLOWED"),
+    (["--analysis", "correlation"], "COMMAND_NOT_ALLOWED"),
+    (["--analysis", "target_summary"], "COMMAND_NOT_ALLOWED"),
+    (["--analysis", "special_values"], "COMMAND_NOT_ALLOWED"),
+    (["--analysis", "mean_by"], "COMMAND_NOT_ALLOWED"),
+    (["--analysis", "split", "--partition", "public_check"], "PUBLIC_CHECK_REFUSED"),
+    (["--analysis", "split", "--column", "model_year"], "OPTION_NOT_ALLOWED"),
+    (["--analysis", "split", "--read-sequence", "2"], "OPTION_NOT_ALLOWED"),
+    (["--analysis", "split", "--analysis", "split"], "OPTION_REPEATED"),
+])
+def test_planned_explore_refuses_an_unapproved_analysis_or_option(study, monkeypatch, arguments, refusal):
+    plan = [{"command": "explore", "arguments": arguments}]
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: plan_view(folder, plan))
+    assert_refused_without_a_write(study, monkeypatch, refusal)
+
+
+def test_advance_split_requires_a_non_target_journal_marker(exploration_study, monkeypatch):
+    study, _ = exploration_study
+    plan = [{"command": "explore", "arguments": ["--analysis=split"]}]
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: plan_view(folder, plan, next_after=4))
+    actual_since = write_journal.since
+
+    def wrong_marker(folder, sequence):
+        current, entries = actual_since(folder, sequence)
+        begin, end = entries
+        written = [{**item, "kind": "target_look"} if item["kind"] == "exploration_without_target" else item
+                   for item in end["written"]]
+        return current, [begin, {**end, "written": written}]
+
+    monkeypatch.setattr(write_journal, "since", wrong_marker)
+    code, reply, _ = advance(study)
+    assert code == 4 and reply["error"]["code"] == "INFRASTRUCTURE_FAILURE"
+    assert reply["refused"] == {"command": "explore", "started": True}
+    assert reply["ran"] == []
+    assert write_journal.write_sequence(study) == 4

@@ -1297,6 +1297,7 @@ _ADVANCE_COMMAND_OPTIONS = {
     ("run", "agent"): {"--mode", "--config", "--request-id", "--retry-of"},
     ("assess",): {"--observations", "--scorer", "--references"},
     ("compare",): {"--control", "--candidate", "--factor"},
+    ("explore",): {"--analysis", "--request-id"},
 }
 _ADVANCE_LIVE_OPTIONS = (
     "--partition", "--repeats", "--model", "--cases", "--episode-cost-limit-usd", "--price-list",
@@ -1325,7 +1326,7 @@ def _advance_options(plan):
     command = plan.get("command")
     if command == "import":
         raise _advance_refusal("IMPORT_REFUSED", "A person starts an Import directly.")
-    if command not in ("run", "assess", "compare"):
+    if command not in ("run", "assess", "compare", "explore"):
         raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")
     arguments = plan.get("arguments")
     if not isinstance(arguments, list) or any(not isinstance(argument, str) for argument in arguments):
@@ -1367,6 +1368,8 @@ def _advance_options(plan):
     values = dict(options)
     if len(values) != len(options):
         raise _advance_refusal("OPTION_REPEATED", "A planned option is repeated.")
+    if command == "explore" and values.get("--analysis") != "split":
+        raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")
     partition = re.sub(r"[\s_-]", "", values.get("--partition", "")).lower()
     if partition == "heldout":
         raise evaluator.refusal("journey")
@@ -1393,7 +1396,7 @@ def _advance_child(arguments):
 
 
 def _advance_sequence(study, sequence, prefix, values, reply):
-    from hypotrail.core import write_journal
+    from hypotrail.core import study_write, write_journal
 
     if reply.get("replayed") is True:
         return sequence
@@ -1402,7 +1405,7 @@ def _advance_sequence(study, sequence, prefix, values, reply):
     request_id = values.get("--request-id")
     if len(entries) >= 2:
         begin, end = entries[:2]
-        kind = {"run": "attempt", "assess": "assessment", "compare": "comparison"}[prefix[0]]
+        kind = {"run": "attempt", "assess": "assessment", "compare": "comparison", "explore": study_write.EXPLORATION}[prefix[0]]
         record = reply.get(kind)
         expected = {"kind": kind, "id": record.get(f"{kind}_id")} if isinstance(record, dict) else None
         observation = reply.get("observation_set_id")
@@ -1413,6 +1416,10 @@ def _advance_sequence(study, sequence, prefix, values, reply):
             and begin["request_id"] == end["request_id"] == request_id
             and end["outcome"] == "completed"
             and expected and expected["id"] and expected in written
+            and (kind != study_write.EXPLORATION or (
+                record.get("analysis") == "split" and record.get("reads_target") is False
+                and written == [expected, {"kind": study_write.EXPLORATION_WITHOUT_TARGET, "id": expected["id"]}]
+            ))
             and (observation is None or {"kind": "observation_set", "id": observation} in written)
         ):
             return sequence + 2
@@ -1449,7 +1456,7 @@ def _journey_advance(args) -> int:
         try:
             prefix, values = _advance_options(plan)
             command = prefix[0]
-            if command == "run":
+            if command in ("run", "explore"):
                 values.setdefault("--request-id", f"{args.request_id}-{index + 1}")
             if command == "assess" and "attempt" in previous:
                 observation = previous.get("observation_set_id")
