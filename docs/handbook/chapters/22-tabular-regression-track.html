@@ -50,6 +50,21 @@
 <tr><td><code>OPTION_NOT_OFFERED</code></td><td>The current pause does not offer that option or value.</td></tr>
 </tbody></table>
 
+<p class="sub2">Run the work between pauses</p>
+<div class="prose">
+<pre><code>uv run python -m hypotrail journey advance --study /path/to/private/study --read-sequence N --request-id ADVANCE_ID --json</code></pre>
+<p>Use the Write sequence from the journey read or answer. The Study supplies the current pause's planned commands or the current step's work. The advance runs them in order until the next waiting pause or the first refusal. Each writer keeps its own journal entries, and the next writer receives the resulting Write sequence and any IDs it needs from the preceding command's reply.</p>
+<p>The plan can use <code>run ml</code>, <code>run agent</code> in <code>scripted_fixture</code> Mode, <code>assess</code>, <code>compare</code> and <code>report</code>, subject to the <a href="#run-tool-refusals">run tool's refusals</a>. The advance reports each command it ran and returns the refreshed pause and panel line. Attempt details include the Configuration name, request ID and Observation set ID. If a command refuses, the advance reports the refusal and the commands it left unstarted. Work completed before the refusal stays recorded.</p>
+</div>
+<table class="tbl" id="journey-advance-command">
+<thead><tr><th>Command</th><th>Required options</th><th>Optional options</th></tr></thead>
+<tbody>
+<tr data-command="journey advance" data-required="--study --read-sequence --request-id" data-optional="--json"><td><code>journey advance</code></td><td><code>--study DIR --read-sequence N --request-id ID</code></td><td><code>--json</code></td></tr>
+</tbody></table>
+<table class="tbl" id="journey-advance-refusals">
+<thead><tr><th>Refusal</th><th>When</th></tr></thead>
+<tbody><tr><td><code>NOTHING_TO_ADVANCE</code></td><td>A Decision or choice pause waits, or there is no work to run.</td></tr></tbody></table>
+
 <table class="tbl" id="tabular-declaration-codes">
 <thead><tr><th>Code</th><th>When</th><th>Exit</th><th>Stage</th><th>Details</th></tr></thead>
 <tbody>
