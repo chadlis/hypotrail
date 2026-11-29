@@ -223,16 +223,16 @@ def test_split_chat_receipt_and_replay_use_the_pinned_value(tmp_path, monkeypatc
     assert all(decision["author"] == "proxy" for decision in decisions.records(study))
 
 
-def _authorize_split(tmp_path, monkeypatch):
+def _authorize_split(tmp_path, monkeypatch, *, horsepower=(50, 50, 50, 50, 50)):
     declaration = json.loads((tmp_path / "inputs/examples/auto_mpg/workload.json").read_bytes())
     export = tmp_path / "development.csv"
     with export.open("w", encoding="utf-8", newline="") as target:
         writer = csv.DictWriter(target, ["row_id", "fold", *declaration["columns"]], lineterminator="\n")
         writer.writeheader()
-        for fold in range(1, 6):
+        for fold, power in enumerate(horsepower, 1):
             writer.writerow({
                 "row_id": f"synthetic-development-{fold}", "fold": fold, "mpg": "synthetic-target-must-not-be-decoded",
-                "cylinders": fold, "displacement": 100, "horsepower": 50, "weight": 2100, "acceleration": 20,
+                "cylinders": fold, "displacement": 100, "horsepower": power, "weight": 2100, "acceleration": 20,
                 "model_year": 70 + fold, "origin": "1", "car_name": "synthetic",
             })
     authorize_export(monkeypatch, export)

@@ -33,10 +33,10 @@ def _check_framing_pause(study, name, n, *selectors):
     return read
 
 
-def test_native_framing_walk_matches_first_six_kept_positions(tmp_path, monkeypatch):
+def _walk_native_framing(tmp_path, monkeypatch, **export_options):
     study = tmp_path / "study"
     initialize(_split_inputs(tmp_path / "inputs"), study)
-    _authorize_split(tmp_path, monkeypatch)
+    _authorize_split(tmp_path, monkeypatch, **export_options)
     framing = (
         "01-discover_data.json", "02-prediction_time-pause.json", "03-feature_availability-pause.json",
         "04-split-pause.json", "05-error_metric-pause.json", "06-success_criterion-pause.json",
@@ -69,6 +69,39 @@ def test_native_framing_walk_matches_first_six_kept_positions(tmp_path, monkeypa
         ["--analysis=quality"], ["--analysis=distribution", "--column=horsepower"],
     ]
     assert [step["state"] for step in following["steps"]["list"][:6]] == ["done"] * 6
+    return study
+
+
+def test_native_framing_walk_matches_first_six_kept_positions(tmp_path, monkeypatch):
+    _walk_native_framing(tmp_path, monkeypatch)
+
+
+def test_native_preparation_matches_the_approved_draft_pause(tmp_path, monkeypatch):
+    study = _walk_native_framing(tmp_path, monkeypatch, horsepower=(10, 12, 11, 11, 100))
+    code, advanced, err = _advance(study, write_journal.write_sequence(study), "synthetic-framing-draft")
+    assert code == 0 and err == "", advanced
+    preparation = _check_framing_pause(study, "08-preprocessing-pause.json", 8)
+    pause = preparation["pause"]
+    assert pause == advanced["pause"] and pause["value"]["id"] == "draft"
+    revision = decisions.records(study)[0]["revision"]
+    quality = preparation["steps"]["list"][6]
+    assert len(quality["results"]) == 2
+    assert set(pause["cited_ids"]) == {revision, *quality["results"]}
+    before = write_journal.write_sequence(study)
+    code, accepted, err = run_json(
+        "decide", "--study", study, "--author", "proxy", "--source", "Synthetic test fixture",
+        "--question-id", "journey:preprocessing", "--option-id", "draft", "--question", pause["question"],
+        "--option", pause["options"][0]["label"], "--request-id", "synthetic-framing-draft-adopt",
+        "--read-sequence", before, *(arg for identifier in pause["cited_ids"] for arg in ("--artifact", identifier)),
+    )
+    assert code == 0 and err == "" and not accepted["replayed"], accepted
+    assert accepted["decision"]["author"] == "proxy"
+    assert accepted["decision"]["cited_ids"] == sorted(pause["cited_ids"])
+    code, following, err = run_json("journey", "--study", study, "--part", "pause")
+    assert code == 0 and err == ""
+    assert following["write_sequence"] == before + 2
+    assert following["steps"]["current"] == {"step": "train_eda", "n": 9}
+    assert following["pause"]["kind"] == "blocked"
 
 
 def _queue_structural_work(tmp_path, monkeypatch):
