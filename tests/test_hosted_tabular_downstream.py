@@ -80,3 +80,24 @@ def test_comparison_profile_invokes_the_bounded_reader(downstream, monkeypatch):
     monkeypatch.setitem(downstream.__globals__, "replay_comparisons", compare)
     assert downstream("tabular-comparison", "source", "workload", "assignment", "export", "pin",
                       oracle=oracle) == "T16_COMPARISONS_PASS"
+
+
+def test_preview_profile_requires_projection_and_uses_only_verified_development(downstream, monkeypatch):
+    command, study, oracle = object(), object(), object()
+
+    @contextmanager
+    def verified(*args):
+        assert args == ("source", "workload", "assignment", "export", "pin")
+        yield command, object(), study, {"development_rows": 318, "folds": 5}, "mpg"
+
+    def check(actual_command, actual_study, **kwargs):
+        assert (actual_command, actual_study) == (command, study)
+        assert kwargs == {"rows": 318, "unit": "mpg", "expected": oracle}
+        return "T17_PREVIEWS_PASS"
+
+    monkeypatch.setitem(downstream.__globals__, "verified_study", verified)
+    monkeypatch.setitem(downstream.__globals__, "replay_previews", check)
+    args = ("source", "workload", "assignment", "export", "pin")
+    with pytest.raises(ValueError):
+        downstream("tabular-previews", *args)
+    assert downstream("tabular-previews", *args, oracle=oracle) == "T17_PREVIEWS_PASS"
