@@ -197,6 +197,7 @@ test("the run tool preserves its own child marker without forwarding the evaluat
   assert.equal(calls.length, 1);
   const environment = calls[0].options.env as NodeJS.ProcessEnv;
   assert.equal(environment.HYPOTRAIL_RUN_TOOL, "1");
+  assert.equal(environment.HYPOTRAIL_RUN_TOOL_RECEIPT, "1");
   assert.equal(environment.PATH, process.env.PATH);
   assert.equal(environment.GITHUB_ACTIONS, undefined);
   assert.equal(environment.GITHUB_WORKFLOW_REF, undefined);

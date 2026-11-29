@@ -208,25 +208,33 @@ def test_t23_corpus_on_the_synthetic_tabular_study(development_study, case):
         assert receipt["exploration_id"] == f"exploration-{canonical.digest(record)}"
 
 
-def test_the_run_tool_keeps_the_completed_exploration_if_its_pause_refresh_fails(development_study, monkeypatch):
+@pytest.mark.parametrize("refresh_available", [True, False])
+def test_the_run_tool_relays_the_panel_line_without_invalidating_a_completed_write(development_study, monkeypatch, refresh_available):
     from hypotrail import cli as command
     from hypotrail.core.errors import InvalidInputError
 
     study, _ = development_study
     sequence = status(study)["write_sequence"]
-    args = ("explore", "--study", study, "--analysis", "split", "--read-sequence", sequence)
-    code, direct, _ = run_json(*args, "--request-id", "direct-split")
-    assert code == 0 and set(direct) == {"ok", "exploration", "replayed"}
-    monkeypatch.setenv("HYPOTRAIL_RUN_TOOL", "1")
+    args = ("explore", "--study", study, "--analysis", "split")
+    monkeypatch.setenv("HYPOTRAIL_RUN_TOOL", "1")  # The journey advance children use this guard too.
+    monkeypatch.delenv("HYPOTRAIL_RUN_TOOL_RECEIPT", raising=False)
+    code, guarded, _ = run_json(*args, "--read-sequence", sequence, "--request-id", "guarded-split")
+    assert code == 0 and set(guarded) == {"ok", "exploration", "replayed"}
+    monkeypatch.setenv("HYPOTRAIL_RUN_TOOL_RECEIPT", "1")
 
-    def unavailable(_study):
+    line = [{"text": "Synthetic panel line."}]
+
+    def refresh(refreshed):
+        assert refreshed == study
+        if refresh_available:
+            return {"pause": {"panel_line": line}}
         raise InvalidInputError("DATA_INTEGRITY", "Synthetic refresh failure", stage="journey")
 
-    monkeypatch.setattr(command, "_advance_view", unavailable)
-    code, payload, _ = run_json("explore", "--study", study, "--analysis", "split",
-                                "--read-sequence", sequence + 2, "--request-id", "tool-split")
+    monkeypatch.setattr(command, "_advance_view", refresh)
+    code, payload, _ = run_json(*args, "--read-sequence", sequence + 2, "--request-id", "tool-split")
     assert code == 0 and payload["ok"] is True
-    assert payload["panel_line"] is None and payload["details_line"] is None
+    assert payload["panel_line"] == (line if refresh_available else None)
+    assert payload["details_line"] is None
     assert payload["exploration"]["exploration_id"]
     assert status(study)["write_sequence"] == sequence + 4
 

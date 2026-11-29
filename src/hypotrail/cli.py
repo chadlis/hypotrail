@@ -566,6 +566,24 @@ def _emit(payload: dict, as_json: bool, human: str) -> None:
     print(json.dumps(payload, indent=2) if as_json else human)
 
 
+def _emit_run_tool_write(args, payload: dict, human: str, *, details_line: str | None = None) -> None:
+    """Attach the current panel line to a successful writer's chat receipt."""
+    # Journey advance children share the writer guard and get their own pause in the parent.
+    if args.json and _from_run_tool() and os.environ.get("HYPOTRAIL_RUN_TOOL_RECEIPT") == "1":
+        try:
+            pause = _advance_view(args.study).get("pause") or {}
+            panel_line = pause.get("panel_line")
+        except Exception:
+            # An unavailable pause does not change the outcome of the completed write.
+            panel_line = None
+        payload = {**payload, "panel_line": panel_line, "details_line": details_line}
+    _emit(payload, args.json, human)
+
+
+def _run_details_line(configuration, request_id, observation_set_id) -> str:
+    return f"Configuration {configuration} · request {request_id} · Observation set {observation_set_id or 'none'}"
+
+
 def _data_verify(args) -> int:
     from hypotrail.core import data
 
@@ -737,7 +755,10 @@ def _run_ml(args) -> int:
         + (" (recorded earlier: nothing was recomputed)" if replayed else "")
         + _observation_set_note(observation_set_id)
     )
-    _emit({"ok": True, "replayed": replayed, "attempt": manifest, "observation_set_id": observation_set_id}, args.json, human)
+    _emit_run_tool_write(
+        args, {"ok": True, "replayed": replayed, "attempt": manifest, "observation_set_id": observation_set_id}, human,
+        details_line=_run_details_line(args.config, args.request_id, observation_set_id),
+    )
     return EXIT_OK
 
 
@@ -774,7 +795,10 @@ def _run_agent(args) -> int:
         + _observation_set_note(observation_set_id)
     )
     _print_warnings(warnings)
-    _emit({"ok": True, "replayed": replayed, "attempt": manifest, "observation_set_id": observation_set_id, "warnings": warnings}, args.json, human)
+    _emit_run_tool_write(
+        args, {"ok": True, "replayed": replayed, "attempt": manifest, "observation_set_id": observation_set_id, "warnings": warnings}, human,
+        details_line=_run_details_line(args.config, args.request_id, observation_set_id),
+    )
     return EXIT_OK
 
 
@@ -859,7 +883,7 @@ def _assess(args) -> int:
         f"Assessment {record['assessment_id']}: {metric['id']} {value} over {counts['scored']} of "
         f"{counts['expected']} expected Items ({counts['unscored']} unscored, {counts['errored']} errored)" + _rescoring_note(record)
     )
-    _emit({"ok": True, "assessment": record}, args.json, human)
+    _emit_run_tool_write(args, {"ok": True, "assessment": record}, human)
     return EXIT_OK
 
 
@@ -879,7 +903,7 @@ def _assess_agent(args) -> int:
         f"Assessment {record['assessment_id']}: primary Criterion {record['primary_criterion']}: {counts['correct']} correct of {counts['expected']} expected Episodes "
         f"({counts['scored']} scored, {counts['unscored']} unscored, {counts['errored']} errored); {quality['id']} {shown(quality)}, {share['id']} {shown(share)}" + _rescoring_note(record)
     )
-    _emit({"ok": True, "assessment": record}, args.json, human)
+    _emit_run_tool_write(args, {"ok": True, "assessment": record}, human)
     return EXIT_OK
 
 
@@ -956,7 +980,7 @@ def _compare(args) -> int:
         states = [entry["state"] for entry in record["settings"]["keys"]]
         human += "; settings: " + ", ".join(f"{states.count(state)} {state}" for state in agent_comparison.SETTING_STATES)
     _print_warnings(record["warnings"])
-    _emit({"ok": True, "comparison": record}, args.json, human)
+    _emit_run_tool_write(args, {"ok": True, "comparison": record}, human)
     return EXIT_OK
 
 
@@ -971,7 +995,7 @@ def _report_command(args) -> int:
         return EXIT_OK
     recorded = result["exposure"]
     human = f"Report written to {result['out']}" + (f" (an Exposure: journal entry {recorded['entry_id']})" if recorded["recorded"] else " (no public_check Item shown: no Exposure recorded)")
-    _emit({"ok": True, "report": result}, args.json, human)
+    _emit_run_tool_write(args, {"ok": True, "report": result}, human)
     return EXIT_OK
 
 
@@ -1121,7 +1145,7 @@ def _explore(args) -> int:
     receipt, replayed = explore(
         args.study, args.analysis, args.column, request_id=args.request_id, read_sequence=args.read_sequence,
     )
-    _emit({"ok": True, "exploration": receipt, "replayed": replayed}, args.json, f"Exploration {receipt['exploration_id']}")
+    _emit_run_tool_write(args, {"ok": True, "exploration": receipt, "replayed": replayed}, f"Exploration {receipt['exploration_id']}")
     return EXIT_OK
 
 
@@ -1408,8 +1432,7 @@ def _journey_advance(args) -> int:
             previous = reply
             ran.append({"command": command, "line": lines[index]})
             if command == "run":
-                observation = reply.get("observation_set_id") or "none"
-                details.append(f"Configuration {values.get('--config')} · request {values['--request-id']} · Observation set {observation}")
+                details.append(_run_details_line(values.get("--config"), values["--request-id"], reply.get("observation_set_id")))
         except HypotrailError as refusal:
             error, exit_code = refusal.to_dict(), refusal.exit_code
             refused = {"command": plan.get("command") if isinstance(plan, dict) else None, "started": started}
