@@ -21,6 +21,7 @@ function extract(source, file) {
     const make = (kind, detail) => ({kind, at:at(n), ...detail});
     if (ts.isParenthesizedExpression(n)) return make('group', {inner:value(n.expression)});
     if (ts.isStringLiteralLike(n)) return make('string', {value:n.text});
+    if (ts.isNumericLiteral(n)) return make('number', {value:n.getText(ast)});
     if (ts.isIdentifier(n)) return make('reference', {name:n.text});
     if (ts.isArrayLiteralExpression(n)) return make('array', {items:n.elements.map(value)});
     if (ts.isTemplateExpression(n)) {

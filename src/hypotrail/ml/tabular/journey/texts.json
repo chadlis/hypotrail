@@ -1980,7 +1980,62 @@
             "context": "context"
           }
         },
+        "automation": {
+          "active": "automatic until the final test",
+          "ended": "automatic mode ended",
+          "hover": {
+            "until_final_test": "Chosen when the study was created; it stops before the final test. Each decision it recorded waits for your review in the chat."
+          }
+        },
         "reviewer": "Reviewer, read-only",
+        "progress": {
+          "step": {
+            "parameters": [
+              "i",
+              "n",
+              "moment"
+            ],
+            "variants": {
+              "with_phase": [
+                "Step {i}/{n}",
+                " · {moment}"
+              ],
+              "without_phase": [
+                "Step {i}/{n}",
+                ""
+              ]
+            }
+          },
+          "stepSr": {
+            "parameters": [
+              "i",
+              "n",
+              "moment"
+            ],
+            "variants": {
+              "with_phase": "Step {i} of {n}, phase {moment}.",
+              "without_phase": "Step {i} of {n}."
+            }
+          },
+          "review": {
+            "parameters": [
+              "k",
+              "n"
+            ],
+            "segments": [
+              "Review {k} of {n}",
+              " · automatic decisions"
+            ]
+          },
+          "reviewSr": {
+            "template": "Review {k} of {n} of the automatic decisions.",
+            "parameters": [
+              "k",
+              "n"
+            ]
+          },
+          "done": "Study finished"
+        },
         "activities": {
           "split": "The split",
           "fit.baseline": "The fit of the baseline",
@@ -2036,6 +2091,16 @@
         "checks": "Checks of the deliverables",
         "details": "Details",
         "since": "Since your last visit",
+        "sinceCount": {
+          "parameters": [
+            "n",
+            "shown"
+          ],
+          "variants": {
+            "one": "{shown} change",
+            "several": "{shown} changes"
+          }
+        },
         "fromPanel": "requested from this panel",
         "now": {
           "template": "Now · {title}",
@@ -2043,9 +2108,29 @@
             "title"
           ]
         },
+        "nowFirst": {
+          "template": "Now · First: {title}",
+          "parameters": [
+            "title"
+          ]
+        },
         "nowReview": "Now · Review the automatic decisions",
         "claim": "What the study can claim",
         "waitsFor": "The chat waits for",
+        "optionsLead": "Answers offered in the chat:",
+        "copy": {
+          "template": "Copy \"{q}\"",
+          "parameters": [
+            "q"
+          ]
+        },
+        "copyTitle": {
+          "template": "Copies the question \"{q}\" for the chat; it records nothing.",
+          "parameters": [
+            "q"
+          ]
+        },
+        "copied": "Copied",
         "toAnswer": "To answer, look at",
         "dataCard": "The data card",
         "frame": {
@@ -2152,6 +2237,118 @@
           "If it gives you an idea for the preparation, say so in the chat: the study will know where it came from."
         ],
         "path": "The path",
+        "ledger": {
+          "label": "Ledger: ",
+          "finalTest": {
+            "template": "final test {o}/{m} opening",
+            "parameters": [
+              "o",
+              "m"
+            ]
+          },
+          "noFinalTest": "no final test",
+          "looks": {
+            "parameters": [
+              "n",
+              "shown"
+            ],
+            "variants": {
+              "one": "{shown} look at the target",
+              "several": "{shown} looks at the target"
+            }
+          },
+          "preview": ", one of them the preview",
+          "tried": {
+            "template": " · {n} configurations tried",
+            "parameters": [
+              "n"
+            ]
+          },
+          "reference": " + the reference",
+          "absent": "The ledger of this study appears with a newer engine.",
+          "region": "Exposure ledger",
+          "split": "Changing the split does not make explored rows unseen."
+        },
+        "marks": {
+          "done": "done:",
+          "current": "in progress:",
+          "flagged": "to review:",
+          "later": "to come:"
+        },
+        "phaseDone": {
+          "template": "{n} steps done",
+          "parameters": [
+            "n"
+          ]
+        },
+        "flags": {
+          "auto": {
+            "template": "{n} automatic",
+            "parameters": [
+              "n"
+            ]
+          },
+          "computed": {
+            "template": "{n} computed automatically",
+            "parameters": [
+              "n"
+            ]
+          },
+          "again": {
+            "template": "{n} to confirm again",
+            "parameters": [
+              "n"
+            ]
+          },
+          "stale": {
+            "template": "{n} stale",
+            "parameters": [
+              "n"
+            ]
+          },
+          "held": {
+            "template": "{n} on hold",
+            "parameters": [
+              "n"
+            ]
+          },
+          "delegated": {
+            "template": "{n} delegated",
+            "parameters": [
+              "n"
+            ]
+          }
+        },
+        "badges": {
+          "current": "waiting for you",
+          "auto": "automatic decision",
+          "computed": "computed automatically",
+          "again": "to confirm again",
+          "stale": "stale",
+          "held": "on hold",
+          "delegated": "delegated"
+        },
+        "inProgress": "in progress, see Now",
+        "basis": {
+          "explicit": "in your words",
+          "restated": "in your words, restated",
+          "endorsed": "adopted after review",
+          "delegated_default": "delegated to the assistant",
+          "automatic": "recorded by the automatic mode, not in your words"
+        },
+        "yourWords": "Your words: ",
+        "noReason": "(no reason given)",
+        "reasonGiven": "Reason: ",
+        "source": "Source: ",
+        "history": "History of this decision",
+        "seeFigure": "See the figure",
+        "resultLine": "A result of this step",
+        "fitLine": "Fitted model; its figures are in the comparison of the models.",
+        "whereFrom": "Where it comes from",
+        "fromPanelLine": "Requested from this panel.",
+        "computedLine": "Computed by the automatic mode.",
+        "noFigure": "No figure of its own.",
+        "askStep": "Ask the agent about this",
         "tools": "Tools",
         "dataDrawerAtStep1": "The data card is in Now while the first step waits for you.",
         "chartsInPath": "The charts are filed under their steps in the path:",

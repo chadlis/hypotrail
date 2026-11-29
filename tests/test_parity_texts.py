@@ -1293,6 +1293,42 @@ def test_lesson_report_keeps_its_own_brief_and_variant_labels():
     assert engine["variant_names"]["fit.variant:2"] == "Second variant"
 
 
+def test_page_progress_and_clipboard_keep_their_original_copy():
+    from hypotrail.ml.tabular.journey import page_progress_variant, page_since_count_variant
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    page = catalog["data"]["panel"]["page"]
+    progress = page["progress"]
+    fields = {"i": 4, "n": 14, "moment": "Explore"}
+    variant = page_progress_variant(fields["moment"])
+    assert [part.format_map(fields) for part in progress["step"]["variants"][variant]] == ["Step 4/14", " · Explore"]
+    assert progress["stepSr"]["variants"][variant].format_map(fields) == "Step 4 of 14, phase Explore."
+    assert progress["stepSr"]["variants"][page_progress_variant("")].format_map(fields) == "Step 4 of 14."
+    assert page["sinceCount"]["variants"][page_since_count_variant(1)].format(shown="1") == "1 change"
+    assert page["sinceCount"]["variants"][page_since_count_variant(2)].format(shown="2") == "2 changes"
+    assert page["copy"]["template"].format(q="Which model?") == 'Copy "Which model?"'
+    assert page["copyTitle"]["template"].format(q="Which model?") == (
+        'Copies the question "Which model?" for the chat; it records nothing.'
+    )
+
+
+def test_page_ledger_and_automation_keep_the_original_scope():
+    from hypotrail.ml.tabular.journey import page_since_count_variant
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    page = catalog["data"]["panel"]["page"]
+    assert page["ledger"]["finalTest"]["template"].format(o=0, m=1) == "final test 0/1 opening"
+    assert page["ledger"]["looks"]["variants"][page_since_count_variant(1)].format(shown=1) == "1 look at the target"
+    assert page["ledger"]["looks"]["variants"][page_since_count_variant(2)].format(shown=2) == "2 looks at the target"
+    assert page["ledger"]["region"] == "Exposure ledger"
+    assert page["automation"]["active"] == "automatic until the final test"
+    assert page["automation"]["hover"] == {"until_final_test": (
+        "Chosen when the study was created; it stops before the final test. "
+        "Each decision it recorded waits for your review in the chat."
+    )}
+    assert "demo" not in page["automation"]
+
+
 def test_companion_figure_label_uses_the_legacy_activity_and_column():
     from hypotrail.ml.tabular.journey import companion_figure_label
 

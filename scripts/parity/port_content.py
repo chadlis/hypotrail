@@ -249,6 +249,11 @@ _PAGE_COPY = {
     "dataCard", "frame", "facts", "sample", "anomaly", "columnsFold", "specialFold", "specialRegion",
     "specialNote", "specialTruncated", "whySampleFold", "whySample", "dataDrawerAtStep1",
     "chartsInPath", "seeInPathLink", "anotherChartLater", "anotherChartFiled",
+    "progress", "sinceCount", "nowFirst", "optionsLead", "copy", "copyTitle", "copied",
+    "marks", "flags", "badges", "phaseDone", "basis", "inProgress", "yourWords", "noReason",
+    "reasonGiven", "source", "history", "seeFigure", "resultLine", "fitLine", "whereFrom",
+    "fromPanelLine", "computedLine", "noFigure", "askStep",
+    "automation", "ledger",
 }
 _LEARN_COPY = {
     "title", "layerTitle", "layerIntro", "layerIntroTerm", "layerIntroEnd", "layerReading",
@@ -342,6 +347,7 @@ _PANEL_EXCLUSIONS = {
         "frame": {"training", "development", "final", "sandbox", "afterFinal"},
         "facts": {"rows"},
         "sample": {"firstRows", "look"},
+        "automation": {"demo"},
     },
     "stepcard": {
         "brief": {"pending", "fromPdf", "pages"},
@@ -388,6 +394,18 @@ _PANEL_EXCLUSIONS = {
 
 
 _COMPOUND_PANEL_TEMPLATES = {
+    ("page", "progress", "step"): (
+        ("i", "n", "moment"), "moment", ("with_phase", "without_phase"),
+    ),
+    ("page", "progress", "stepSr"): (
+        ("i", "n", "moment"), "moment", ("with_phase", "without_phase"),
+    ),
+    ("page", "sinceCount"): (
+        ("n", "shown"), ("===", "n", ("number", "1")), ("one", "several"),
+    ),
+    ("page", "ledger", "looks"): (
+        ("n", "shown"), ("===", "n", ("number", "1")), ("one", "several"),
+    ),
     ("stepcard", "folds", "aria"): (
         ("k", "n", "col", "sealed"), "sealed", ("with_sealed", "without_sealed"),
     ),
@@ -423,6 +441,8 @@ def _condition(node, label):
         return node["name"]
     if node["kind"] == "string":
         return "string", node["value"]
+    if node["kind"] == "number":
+        return "number", node["value"]
     if node.get("type") == "BinaryExpression":
         left, operator, right = node["children"]
         name = _OPERATORS.get(operator.get("type"))
@@ -434,7 +454,7 @@ def _condition(node, label):
 def read_compound_panel_template(path, node):
     """Compile the two text variants from one verified conditional AST."""
     parameters, condition, variants = _COMPOUND_PANEL_TEMPLATES[path]
-    label = "Step Card" if path[0] == "stepcard" else "EDA"
+    label = {"stepcard": "Step Card", "eda": "EDA", "page": "panel"}[path[0]]
     if node["kind"] != "function" or tuple(node["parameters"]) != parameters:
         raise ValueError(f"Unmapped compound {label} template signature.")
 
@@ -456,9 +476,11 @@ def read_compound_panel_template(path, node):
         raise ValueError(f"Unmapped compound {label} template expression.")
 
     outputs = {}
+    body = _ungroup(node["body"])
     for branch, variant in zip(("yes", "no"), variants, strict=True):
         visited = []
-        outputs[variant] = text(node["body"], branch)
+        outputs[variant] = ([text(item, branch) for item in body["items"]]
+                            if body["kind"] == "array" else text(body, branch))
         if len(visited) != 1:
             raise ValueError(f"Unmapped compound {label} conditional branch.")
     return {"parameters": list(parameters), "variants": outputs}
@@ -781,6 +803,8 @@ def read_panel_copy(source: Source) -> dict:
                 members = compose_eda_regression(node, bindings, _EDA_REGRESSION_COPY)
             if name == "junior" and path == ("nextMove",):
                 members = [entry for entry in members if entry.get("key") == "engineLabel"]
+            if qualified == ("page", "automation", "hover"):
+                excluded = {"full_demo"}
             return {
                 entry["key"]: convert(entry["value"], (*path, entry["key"]))
                 for entry in members if entry["key"] not in excluded

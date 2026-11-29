@@ -53,6 +53,16 @@ def trend_axis_variant(k: str) -> str:
     return "with_bins" if k else "without_bins"
 
 
+def page_progress_variant(moment: str | None) -> str:
+    """Choose the progress wording for an available phase label."""
+    return "with_phase" if moment else "without_phase"
+
+
+def page_since_count_variant(n: int) -> str:
+    """Choose the singular wording for a single change."""
+    return "one" if n == 1 and not isinstance(n, bool) else "several"
+
+
 def lesson_interval_conclusion_variant(low: int | float | None, high: int | float | None) -> str:
     """Select the chart's interval wording from its recorded bounds."""
     if not all(type(bound) in (int, float) and (not isinstance(bound, float) or isfinite(bound))
