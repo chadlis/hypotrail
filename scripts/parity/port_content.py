@@ -938,6 +938,8 @@ def named_template(node: dict, fields: dict[str, str]) -> str:
         return node["value"].replace("{", "{{").replace("}", "}}")
     if kind == "template":
         return "".join(named_template(part, fields) for part in node["parts"])
+    if kind == "add":
+        return named_template(node["left"], fields) + named_template(node["right"], fields)
     if kind == "hole":
         expression = ast.dump(ast.parse(node["expression"], mode="eval").body)
         if expression in fields:
@@ -1276,6 +1278,52 @@ def read_junior_pickers(source: Source) -> dict:
     }
 
 
+_DECISION_SUMMARY_LITERALS = {
+    1040: "prediction_time",
+    1052: "feature_availability",
+    1091: "train_validation_split",
+    1100: "success_criterion",
+    1126: "training_folds",
+    1128: "training_set",
+    1144: "model_variant",
+    1195: "model_choice",
+    1201: "final_test",
+    1214: "conclusion",
+}
+
+
+def read_decision_summaries(source: Source, bindings: bytes) -> dict[str, str]:
+    """Read the English regression summaries shown before recording Decisions."""
+    passages = {entry["line"]: entry["english"] for entry in read_english_python(source)
+                if entry["line"] in (1038, 1060, 1068, 1073, 1129, 1161, 1210)}
+    cv = passages[1073]
+    if cv["kind"] != "if" or not _is_expression(ast.parse(cv["condition"], mode="eval").body, "isinstance(dev, int)"):
+        raise ValueError("Unmapped development count branch in the legacy guide.")
+    cv_fields = _mapped_binding_fields(bindings, "guide_cv_fields", {
+        "_int(dev, lang)": 'f"{dev:,}" if isinstance(dev, int) else None',
+    })
+    available = _mapped_binding_fields(bindings, "guide_availability_fields", {
+        'counts["available_at_prediction"]': 'sum(value == "available_at_prediction" for value in draft.values())',
+        'counts["not_available"]': 'sum(value == "not_available" for value in draft.values())',
+        'counts["uncertain_excluded"]': 'sum(value == "uncertain_excluded" for value in draft.values())',
+        "', '.join(doubtful[:8])": ('", ".join(sorted(column for column, value in draft.items() '
+                                    'if value == "uncertain_excluded")[:8])'),
+    })
+    return {
+        **read_selected_python_literals(source, _DECISION_SUMMARY_LITERALS),
+        "case_prediction_time": named_template(passages[1038], read_binding_fields(bindings, "guide_prediction_time_fields")),
+        "availability_counts": named_template(passages[1060], available),
+        "doubtful_columns": named_template(passages[1068], available),
+        "cv_with_count": named_template(cv["then"], cv_fields),
+        "cv_without_count": named_template(cv["else"], cv_fields),
+        "preprocessing": named_template(passages[1129], read_binding_fields(bindings, "guide_preprocessing_fields")),
+        "variant_count": named_template(passages[1161], read_binding_fields(bindings, "guide_variant_count_fields")),
+        "final_count": named_template(passages[1210], _mapped_binding_fields(bindings, "guide_sealed_count_fields", {
+            "_int(holdout, lang)": 'f"{holdout:,}"',
+        })),
+    }
+
+
 def read_guide_copy(source: Source) -> dict:
     """Read the plan recap, guided proposal, and run follow-up wording."""
     assignments = _assignments(source)
@@ -1318,6 +1366,7 @@ def read_guide_copy(source: Source) -> dict:
         "decision_after_run": named_template(passages[1328], fields),
         "question_answered_by_run": named_template(passages[1330], fields),
         "step_limits": read_english_pairs(source, "STEP_LIMITS"),
+        "decision_summary": read_decision_summaries(source, bindings),
     }
 
 

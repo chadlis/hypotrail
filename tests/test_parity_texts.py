@@ -1152,6 +1152,43 @@ def test_criterion_status_copy_keeps_the_population_and_original_warning():
     assert criterion["final"] == "on the holdout (final test)"
 
 
+def test_guide_decision_summaries_keep_legacy_words_and_bind_study_facts():
+    from hypotrail.ml.tabular.journey import (
+        guide_availability_fields,
+        guide_cv_fields,
+        guide_prediction_time_fields,
+        guide_sealed_count_fields,
+    )
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    summary = catalog["data"]["python"]["guide"]["decision_summary"]
+    assert summary["case_prediction_time"].format_map(guide_prediction_time_fields({"value": "Before dispatch"})) == (
+        'The case states: "Before dispatch".'
+    )
+    draft = {"known": "available_at_prediction", "later": "not_available",
+             "z": "uncertain_excluded", "a": "uncertain_excluded"}
+    fields = guide_availability_fields(draft)
+    assert summary["availability_counts"].format_map(fields) == (
+        "From the case: 1 columns available, 1 not available, 2 doubtful."
+    )
+    assert summary["doubtful_columns"].format_map(fields) == "Doubtful: a, z."
+    assert summary["cv_with_count"].format_map(guide_cv_fields(1200, 5)) == (
+        "k-fold cross-validation: the development set (1,200 rows) is divided into 5 folds; "
+        "each fold is in turn the validation fold, predicted by a model fitted on the other folds, "
+        "the training folds. Every development row gets one out-of-fold prediction."
+    )
+    assert summary["cv_without_count"].format_map(guide_cv_fields(None, 3)) == (
+        "k-fold cross-validation: the development set is divided into 3 folds; each fold is in turn the "
+        "validation fold, predicted by a model fitted on the training folds."
+    )
+    assert summary["final_count"].format_map(guide_sealed_count_fields(72)) == "It holds 72 rows."
+    assert summary["model_choice"] == (
+        "Model choice: keep the mean baseline or adopt the linear model, read on the mean absolute error "
+        "(MAE) and its paired interval."
+    )
+    assert "Final figures come first, development figures next to them, labelled as such." in summary["conclusion"]
+
+
 def test_lesson_report_keeps_its_own_brief_and_variant_labels():
     catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/lesson.json").read_bytes())
     engine = catalog["data"]["engine"]

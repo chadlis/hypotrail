@@ -877,6 +877,26 @@
           "preprocessing": "The preparation is decided from target-free checks, before any look at the target.",
           "train_eda": "These charts read the target of the development rows: each look is counted.",
           "final": "The final test measures the chosen configuration once, on rows no choice used: it is the study's independent evidence. It does not establish the performance on later periods or other data, nor a causal effect."
+        },
+        "decision_summary": {
+          "prediction_time": "Prediction time: the moment when the score is computed and acted on. Only information known at that moment may enter the model; anything recorded later would leak the outcome.",
+          "feature_availability": "Feature availability: whether a column is known at the prediction moment. A column known only later is leakage: it makes the model look better on past data than it can be in use.",
+          "train_validation_split": "Training set and validation set: the models learn on the training set and are compared on the validation set, rows they did not see. The split is fixed before any look at the outcome.",
+          "success_criterion": "Success criterion: a metric and a minimum, fixed now, before any model, so the result cannot move the bar.",
+          "training_folds": "the training folds of each model",
+          "training_set": "the training set",
+          "model_variant": "Variant: one change of the candidate model (the penalty chosen by nested cross-validation, a stronger or weaker regularisation, the model without one group of variables, or another model family), compared under the same evaluation; at most three, each with its question. Each configuration compared on the same rows is a trial; the more trials, the more the best of them may owe to chance.",
+          "model_choice": "Model choice: keep the mean baseline or adopt the linear model, read on the mean absolute error (MAE) and its paired interval.",
+          "final_test": "Holdout (final test): rows sealed since the start. Opened once, it measures the chosen configuration on rows no choice used; it is the study's only independent evidence. After the opening, any change is reported as made after the final test.",
+          "conclusion": "Conclusion: what the study can say, for which use, and with which limits. Keeping the baseline is a valid result. Final figures come first, development figures next to them, labelled as such.",
+          "case_prediction_time": "The case states: \"{prediction_time}\".",
+          "availability_counts": "From the case: {available} columns available, {unavailable} not available, {uncertain} doubtful.",
+          "doubtful_columns": "Doubtful: {doubtful_columns}.",
+          "cv_with_count": "k-fold cross-validation: the development set ({development_rows} rows) is divided into {folds} folds; each fold is in turn the validation fold, predicted by a model fitted on the other folds, the training folds. Every development row gets one out-of-fold prediction.",
+          "cv_without_count": "k-fold cross-validation: the development set is divided into {folds} folds; each fold is in turn the validation fold, predicted by a model fitted on the training folds.",
+          "preprocessing": "Preparation of the variables (preprocessing): how the model treats missing values, rare categories, extreme values and skewed variables. Every parameter is learnt on {training_population} only.",
+          "variant_count": "Trials so far: {trials}.",
+          "final_count": "It holds {sealed_rows} rows."
         }
       },
       "trials": {

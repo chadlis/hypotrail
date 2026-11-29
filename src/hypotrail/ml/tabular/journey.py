@@ -175,6 +175,37 @@ def guide_sealed_count_fields(holdout: int) -> dict[str, str]:
     return {"sealed_rows": f"{holdout:,}"}
 
 
+def guide_prediction_time_fields(fact: Mapping[str, str]) -> dict[str, str]:
+    """Bind the prediction time stated by the Workload."""
+    return {"prediction_time": fact["value"]}
+
+
+def guide_availability_fields(draft: Mapping[str, str]) -> dict[str, str | int]:
+    """Bind the availability counts and first eight doubtful columns of a draft."""
+    return {
+        "available": sum(value == "available_at_prediction" for value in draft.values()),
+        "unavailable": sum(value == "not_available" for value in draft.values()),
+        "uncertain": sum(value == "uncertain_excluded" for value in draft.values()),
+        "doubtful_columns": ", ".join(sorted(column for column, value in draft.items()
+                                             if value == "uncertain_excluded")[:8]),
+    }
+
+
+def guide_cv_fields(dev: int | None, folds: int) -> dict[str, str | int | None]:
+    """Bind the proposed fold count and the development size when known."""
+    return {"development_rows": f"{dev:,}" if isinstance(dev, int) else None, "folds": folds}
+
+
+def guide_preprocessing_fields(where: str) -> dict[str, str]:
+    """Bind the population used to learn preparation parameters."""
+    return {"training_population": where}
+
+
+def guide_variant_count_fields(trials: int) -> dict[str, int]:
+    """Bind the count of recorded comparisons of configurations."""
+    return {"trials": trials}
+
+
 def guide_target_fields(target: str, unit: str | None) -> dict[str, str]:
     """Bind the target and optional unit from the Workload."""
     return {"target": target, "target_suffix": f" ({unit})" if unit else ""}
