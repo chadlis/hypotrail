@@ -903,6 +903,12 @@
         "fold_kinds": {
           "kfold_quantile": "stratified on target quantiles"
         },
+        "availability": {
+          "kept": "keep {kept_columns}",
+          "excluded": "exclude {excluded_columns}",
+          "reason": "{column} ({reason})",
+          "separator": "; "
+        },
         "decision": {
           "restatement": "Automatic decision on {decision}: the engine's value, recorded by the automatic mode chosen at launch, to review in your own words at the end.",
           "rationale": "Recorded by the automatic mode with the value the engine drafts or recommends, or by its fixed rule where it recommends nothing; never the junior's words."

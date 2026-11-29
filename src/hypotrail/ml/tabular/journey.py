@@ -199,6 +199,16 @@ def automatic_named_fields(named: str) -> dict[str, str]:
     return {"names": named}
 
 
+def automatic_availability_fields(kept: Sequence[str], named: Sequence[str]) -> dict[str, str]:
+    """Bind the kept and excluded columns from an availability Decision."""
+    return {"kept_columns": _join_guide_words(kept), "excluded_columns": _join_guide_words(named)}
+
+
+def automatic_availability_reason_fields(c: str, s: str, reasons: Mapping[str, str]) -> dict[str, str]:
+    """Bind a recorded exclusion and its English reason, with the status as fallback."""
+    return {"column": c, "reason": reasons.get(s, s)}
+
+
 def automatic_listed_fields(listed: Sequence[str]) -> dict[str, str]:
     """Bind the ordered descriptions of the compared configurations."""
     return {"comparisons": "; ".join(listed)}
