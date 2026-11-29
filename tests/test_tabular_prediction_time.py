@@ -116,11 +116,12 @@ def test_default_prediction_time_uses_the_existing_proxy_writer(tmp_path, inputs
     assert code == 0 and err == ""
     assert current["steps"]["list"][1]["state"] == "done"
     assert current["steps"]["list"][1]["decision"]["decision_id"] == recorded["decision_id"]
-    assert current["pause"]["id"] == "feature_availability" and current["pause"]["kind"] == "blocked"
+    assert current["pause"]["id"] == "feature_availability" and current["pause"]["kind"] == "decision"
 
     code, review, err = run_json("journey", "--study", folder, "--part", "pause", "--step", "feature_availability")
     assert code == 0 and err == ""
     assert review["pause"]["kind"] == "decision" and review["pause"]["value"]["id"] == "keep:[]"
+    assert review["pause"]["question"] == current["pause"]["question"]
     assert review["pause"]["cited_ids"] == [spec["revision"]]
     assert write_journal.entries(folder) == written
 

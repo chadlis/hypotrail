@@ -118,7 +118,7 @@ def _steps_after_data_card(status: Mapping, content: Mapping, copy: Mapping) -> 
         for entry in json.loads((_CONTENT / "step_order.json").read_bytes())
     ]
     completion = {
-        entry["step"]: {"complete": entry["step"] in (_DISCOVER_DATA, _PREDICTION_TIME), "results": []}
+        entry["step"]: {"complete": entry["step"] in (_DISCOVER_DATA, _PREDICTION_TIME, _FEATURE_AVAILABILITY), "results": []}
         for entry in order
     }
     return guide.steps(status, order, content["moments"], completion)
@@ -151,7 +151,11 @@ def read(
     steps = guide.steps({"decisions": first_decisions}, order, [moment], {_DISCOVER_DATA: {"complete": True, "results": []}})
     if step == "current" and steps["current"] is None:
         prediction_decisions = decisions.history(study, question_id=f"journey:{_PREDICTION_TIME}")
-        steps = _steps_after_data_card({"decisions": [*first_decisions, *prediction_decisions]}, content, copy["companion"])
+        framing_decisions = [*first_decisions, *prediction_decisions]
+        _, applicable = guide.step_decisions(prediction_decisions)
+        if _PREDICTION_TIME in applicable:
+            framing_decisions.extend(decisions.history(study, question_id=f"journey:{_FEATURE_AVAILABILITY}"))
+        steps = _steps_after_data_card({"decisions": framing_decisions}, content, copy["companion"])
     current = steps["current"]
     cards_copy = _catalog("step_cards")["steps"]
     card_copy = cards_copy[_DISCOVER_DATA]
@@ -198,6 +202,11 @@ def read(
                 "value": {"id": "declared", "words": approved["restatement"]},
                 "then": {"text": cards_copy[_PREDICTION_TIME]["next"]["en"], "commands": []},
             }
+        elif current["step"] == _FEATURE_AVAILABILITY:
+            context, templates = _feature_review(spec, declaration)
+            if "restatement" in context:
+                templates["digest"] = [copy["feature_and_measure_proposals"]["feature_availability_digest"]]
+                templates["then"] = {"text": cards_copy[_FEATURE_AVAILABILITY]["next"]["en"], "commands": []}
         else:
             context = {"availability": "blocked"}
             templates = {}

@@ -1179,6 +1179,9 @@ def _journey(args) -> int:
     )
     payload = {"ok": True, **read}
     if args.json and args.part == "pause" and args.step == "current" and read["steps"]["total"] > 1:
+        steps = read["steps"]
+        if (steps["current"] or {}).get("step") == "feature_availability":
+            payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["state"] != "upcoming"]}
         print(json.dumps(payload, separators=(",", ":")))
     else:
         _emit(payload, args.json, read["steps"]["recap"])

@@ -3116,6 +3116,9 @@ def _prediction_time_copy() -> dict[str, str]:
 
 def static_catalogs(sources: list[Source]) -> dict[str, dict]:
     sources = {source.path: source for source in sources}
+    feature_capture = _approved_capture(
+        "03-feature_availability-pause.json", "86efcfa0551f21424c80c5bcd6ae6a6c04c38d8cb127b2848e27991c16a8f2b4",
+    )["summary"]["next_action"]
     catalogs = {kind: static_catalog(sources[f"{_CONTENT}/{kind}.yaml"]) for kind in _STATIC_FILES}
     catalogs["lesson"] = lesson_catalog(sources[f"{_CONTENT}/lesson.yaml"], sources[f"{_CONTENT}/report.yaml"])
     catalogs["lesson"]["data"]["engine"] = read_report_engine_copy(
@@ -3200,10 +3203,8 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 },
                 "criterion": read_criterion_copy(sources[f"{_ENGINE}/criterion.py"]),
                 "feature_and_measure_proposals": {
-                    "feature_availability": _approved_proposal(
-                        "03-feature_availability-pause.json",
-                        "86efcfa0551f21424c80c5bcd6ae6a6c04c38d8cb127b2848e27991c16a8f2b4",
-                    ),
+                    "feature_availability": feature_capture["pause"]["proposal_text"],
+                    "feature_availability_digest": feature_capture["junior_digest"],
                     "error_metric": _proposal_slot(
                         "05-error_metric-pause.json",
                         "a1808a8f7f1acb0c0b2f133a2a247649f686ed533e398fe3ed8369cfb7434b20",
