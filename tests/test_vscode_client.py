@@ -74,11 +74,21 @@ def test_the_manifest_contributes_no_setting():
 
 # The job `pytest` as it stood at `main` 62b8c8d, its pytest step since run across workers by pytest-xdist, and since chadlis/hypotrail#285
 # with Node 22, pinned as the client job pins it, and the compiled client, which the run tool's end-to-end test drives.
+EXACT_SOURCE_CHECKOUT = """\
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EXPECTED_SHA }}
+          persist-credentials: false
+      - name: Verify exact source commit
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+"""
+
+
 PYTEST_JOB_AT_THE_BASE = """\
   pytest:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+""" + EXACT_SOURCE_CHECKOUT + """\
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.13"
@@ -109,6 +119,8 @@ def test_the_workflow_has_a_second_job_that_sets_up_node_22_and_runs_npm_ci_and_
     assert list(jobs)[0] == "pytest"
     assert jobs["pytest"].rstrip("\n") + "\n" == PYTEST_JOB_AT_THE_BASE
     second = list(jobs.values())[1]
+    assert EXACT_SOURCE_CHECKOUT in second
+    assert '  EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}' in text
     for needle in ('node-version: "22"', "npm ci", "npm test", "clients/vscode"):
         assert needle in second, needle
     assert "secrets." not in text
