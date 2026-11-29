@@ -340,7 +340,7 @@ _PANEL_EXCLUSIONS = {
     "stepcard": {
         "brief": {"pending", "fromPdf", "pages"},
     },
-    "lesson": {"read": {"curve"}, "concl": {"zero"}},
+    "lesson": {"read": {"curve"}},
     "figures": {
         "quality": {"concl"},
         "after": {
@@ -660,6 +660,49 @@ def _panel_template_segment(node, parameters, *, regression_metric=False):
     return _panel_template_text(node, parameters, regression_metric=regression_metric)
 
 
+def read_lesson_interval_conclusion(node: dict) -> dict:
+    """Preserve the cited value segment and the exact side-specific suffix."""
+    parameters = ["label", "v", "side"]
+    error = "Unmapped lesson interval conclusion."
+    if node["kind"] != "function" or node["parameters"] != parameters:
+        raise ValueError(error)
+    body = _ungroup(node["body"])
+    if body["kind"] != "array" or len(body["items"]) != 4:
+        raise ValueError(error)
+    label, separator, value, final = body["items"]
+    prefix = [_panel_template_segment(item, parameters) for item in (label, separator, value)]
+    if prefix != [{"parameter": "label"}, ": ", {"parameter": "v"}]:
+        raise ValueError(error)
+
+    final = _ungroup(final)
+    if final.get("type") != "BinaryExpression":
+        raise ValueError(error)
+    lookup, operator, fallback = final["children"]
+    lookup = _ungroup(lookup)
+    if (operator.get("type") != "BarBarToken" or lookup.get("type") != "ElementAccessExpression"
+            or fallback["kind"] != "string"):
+        raise ValueError(error)
+    alternatives, selector = map(_ungroup, lookup["children"])
+    if (alternatives["kind"] != "object" or selector["kind"] != "reference"
+            or selector["name"] != "side"):
+        raise ValueError(error)
+    options = alternatives["entries"]
+    if (len(options) != 4 or {entry.get("key") for entry in options} != {"above", "below", "across", "none"}
+            or any(entry["value"]["kind"] != "string" for entry in options)):
+        raise ValueError(error)
+
+    otherwise = _panel_template_segment(fallback, parameters)
+    return {
+        "parameters": parameters,
+        "selector": "side",
+        "variants": {
+            entry["key"]: [*prefix, _panel_template_segment(entry["value"], parameters) or otherwise]
+            for entry in options
+        },
+        "fallback": [*prefix, otherwise],
+    }
+
+
 def read_panel_copy(source: Source) -> dict:
     """Port the selected panel copy and templates driven by plain parameters."""
     name = PurePosixPath(source.path).stem
@@ -670,6 +713,8 @@ def read_panel_copy(source: Source) -> dict:
 
     def convert(node: dict, path: tuple[str, ...], excluded=frozenset()):
         qualified = (name, *path)
+        if qualified == ("lesson", "concl", "zero"):
+            return read_lesson_interval_conclusion(node)
         if qualified in _COMPOUND_PANEL_TEMPLATES:
             return read_compound_panel_template(qualified, node)
         if name == "junior" and len(path) == 1 and path[0] in _JUNIOR_STATIC_BINDINGS:

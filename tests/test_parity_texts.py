@@ -1089,7 +1089,6 @@ def test_lesson_findings_keep_bound_numbers_separate_from_words():
         "clients/vscode-companion/media/copy/lesson.js",
         b"HT.copy.lesson = {concl: {"
         b"  histogram: (lo, hi, n) => ['The fullest range runs from ', lo, ' to ', hi, ', with ', n, ' rows.'],"
-        b"  zero: side => unmapped(side),"
         b"  corrNone: 'No pair reaches the flag level.'"
         b"}};\n",
     )
@@ -1438,3 +1437,48 @@ def test_preparation_and_variant_advice_use_recorded_look_counts_and_diagnostic_
         "the shape of weight?"
     )
     assert copy["look_explanation"].startswith("A look at the target is an analysis")
+
+
+def test_lesson_interval_findings_keep_all_legacy_suffixes_and_the_cited_value_segment():
+    program = runpy.run_path(str(SCRIPT))
+    path = "clients/vscode-companion/media/copy/lesson.js"
+    blob = (
+        b"HT.copy.lesson = {concl: {zero: (label, v, side) => [label, ': ', v, "
+        b"({above: ', entirely above zero.', below: ', entirely below zero.', "
+        b"across: ', across zero: these rows cannot tell the two apart.', none: '.'})[side] || '.']}};\n"
+    )
+
+    port = program["read_panel_copy"](program["Source"](path, blob))
+    prefix = [{"parameter": "label"}, ": ", {"parameter": "v"}]
+    assert port["concl"]["zero"] == {
+        "parameters": ["label", "v", "side"],
+        "selector": "side",
+        "variants": {
+            "above": [*prefix, ", entirely above zero."],
+            "below": [*prefix, ", entirely below zero."],
+            "across": [*prefix, ", across zero: these rows cannot tell the two apart."],
+            "none": [*prefix, "."],
+        },
+        "fallback": [*prefix, "."],
+    }
+
+    changed = blob.replace(b")[side]", b")[label]")
+    with pytest.raises(ValueError, match="Unmapped lesson interval conclusion"):
+        program["read_panel_copy"](program["Source"](path, changed))
+
+
+@pytest.mark.parametrize(("low", "high", "expected"), [
+    (1, 2, "above"),
+    (-2, -1, "below"),
+    (-1, 1, "across"),
+    (-1, 0, "across"),
+    (-0.0, 1, "across"),
+    (None, 1, "none"),
+    (1, float("inf"), "none"),
+    (float("nan"), -1, "none"),
+    (True, 2, "none"),
+])
+def test_lesson_interval_branch_uses_both_finite_recorded_bounds(low, high, expected):
+    from hypotrail.ml.tabular.journey import lesson_interval_conclusion_variant
+
+    assert lesson_interval_conclusion_variant(low, high) == expected
