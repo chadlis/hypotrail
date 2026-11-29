@@ -22,6 +22,24 @@ _LEGACY_FIXED_COPY = {
     ("python", "legacy_zero_copy", "uncertain"): "uncertain (its confidence interval includes 0)",
 }
 _OPEN_CARD_OPTIONS = re.compile(r"\b(?:MAE|RMSE|EBM|ridge|Explainable Boosting)\b", re.IGNORECASE)
+_MODEL_CHOICE_OPTIONS = re.compile(
+    r"\b(?:linear model|mean baseline|predict(?:ing)? the mean|"
+    r"(?:first|second|third) variant|nested cross-validation|tree boosting)\b",
+    re.IGNORECASE,
+)
+# D-396. Legacy step_cards.yaml at 4ef4925af0568dbf57ec02ed872a1af2b1f00b14,
+# lines 828, 838 and 848, respectively.
+_MODEL_CHOICE_CONCLUSIONS = {
+    ("choice.best", "beyond"): (
+        "The gap between the lowest and the linear model is larger than the noise from fold to fold; "
+        "their paired interval excludes zero."
+    ),
+    ("choice.best", "within"): (
+        "The gap between the lowest and the linear model stays within the noise from fold to fold; "
+        "their paired interval includes zero."
+    ),
+    ("choice.best", "alone"): "The linear model has the lowest mean error of the configurations compared.",
+}
 _DIRECTIVE = re.compile(
     r"\b(?:recommend|recommends|recommended|recommending)\b"
     r"|(?:^\s*|[.!?,:]\s+|\b(?:we|you)\s+(?:should|could|must)\s+|\bit is best to\s+)"
@@ -76,6 +94,32 @@ def test_journey_content_conforms_to_its_schema_without_authored_digits(kind):
     assert _violations(kind, content["data"]) == []
 
 
+def _invalid_conclusion(question_id, mode, text):
+    if _DIRECTIVE.search(text) or _OPEN_CARD_OPTIONS.search(text):
+        return True
+    return (
+        question_id.startswith("choice.")
+        and _MODEL_CHOICE_OPTIONS.search(text) is not None
+        and _MODEL_CHOICE_CONCLUSIONS.get((question_id, mode)) != text
+    )
+
+
+def test_model_choice_exceptions_require_the_exact_text_and_branch():
+    cards = json.loads((_CONTENT / "step_cards.json").read_bytes())["data"]
+    readings = cards["questions"]["choice.best"]["reading"]
+    assert set(readings) == {"beyond", "within", "alone"}
+    for mode, reading in readings.items():
+        text = reading["conclude"]["en"]
+        assert text == _MODEL_CHOICE_CONCLUSIONS["choice.best", mode]
+        assert not _invalid_conclusion("choice.best", mode, text)
+        assert _invalid_conclusion("choice.best", mode, text + " ")
+        assert _invalid_conclusion("choice.best", "other", text)
+        assert _invalid_conclusion("choice.simplest", mode, text)
+        assert _invalid_conclusion("choice.best", mode, text + " Choose the model.")
+    for wording in ("The first variant has the lowest error.", "The reference (predict the mean) has the lowest error."):
+        assert _invalid_conclusion("choice.best", "alone", wording)
+
+
 def test_conclusions_do_not_direct_a_choice():
     cards = json.loads((_CONTENT / "step_cards.json").read_bytes())["data"]
     readings = (
@@ -85,7 +129,7 @@ def test_conclusions_do_not_direct_a_choice():
     )
     assert [
         (question_id, mode) for question_id, mode, conclusion in readings
-        if _OPEN_CARD_OPTIONS.search(conclusion) or _DIRECTIVE.search(conclusion)
+        if _invalid_conclusion(question_id, mode, conclusion)
     ] == []
 
 
