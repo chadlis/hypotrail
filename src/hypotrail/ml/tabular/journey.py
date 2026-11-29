@@ -958,17 +958,18 @@ def error_measure_options(workload: Mapping) -> list[guide.Choice]:
 def criterion_options(workload: Mapping, adopted_measure: str | None = None) -> list[_CriterionCandidate]:
     """Offer the fixed minimums on the chosen measure and the brief's current-method bar."""
     measure = error_measure(workload, adopted_measure)
-    business = workload["brief"]["current_method_error"]["value"]
+    business = workload["brief"]["current_method_error"]
+    unit = workload["target_unit"]
     template = _catalog("texts")["python"]["criterion"]["candidate"]
     options = []
     for share in _CRITERION_SHARES:
         value: _CriterionValue = {"metric": f"{measure}_reduction", "min_share": share}
-        if business > 0:
-            value["business_max_error"] = float(business)
+        if business["measure"] == measure and business["unit"] == unit and business["value"] > 0:
+            value["business_max_error"] = float(business["value"])
         options.append({
             "value": value,
             "per_1000": None,
-            "text": template.format(**criterion_option_fields(share, workload["target_unit"])),
+            "text": template.format(**criterion_option_fields(share, unit)),
         })
     return options
 

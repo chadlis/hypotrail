@@ -77,9 +77,22 @@ def test_fixed_success_criterion_options_match_the_pinned_reference_without_evid
     assert candidates == expected
     rmse = criterion_options(workload, "rmse")
     assert [item["value"] for item in rmse] == [
-        {**item["value"], "metric": "rmse_reduction"} for item in expected
+        {"metric": "rmse_reduction", "min_share": item["value"]["min_share"]} for item in expected
     ]
     assert [item["text"] for item in rmse] == [item["text"] for item in expected]
+
+
+@pytest.mark.parametrize(
+    "error,unit,expected_bar", [(4.75, "mpg", {"business_max_error": 4.75}), (0, "mpg", {}), (-1, "mpg", {}), (4.75, "litres", {})],
+)
+def test_a_business_bar_must_be_positive_and_in_the_target_unit(error, unit, expected_bar):
+    from hypotrail.ml.tabular.journey import criterion_options
+
+    workload = auto_mpg()
+    workload["brief"]["current_method_error"] = {"value": error, "measure": "rmse", "unit": unit}
+    assert [item["value"] for item in criterion_options(workload, "rmse")] == [
+        {"metric": "rmse_reduction", "min_share": share, **expected_bar} for share in (0.05, 0.1, 0.2)
+    ]
 
 
 def test_choices_read_frozen_metadata_without_memberships_or_a_development_export(tmp_path):
@@ -88,7 +101,7 @@ def test_choices_read_frozen_metadata_without_memberships_or_a_development_expor
     inputs = tabular_inputs(tmp_path)
     original = json.loads(inputs[1].read_bytes())
     original["error_metrics"] = ["rmse"]
-    original["brief"]["current_method_error"]["value"] = 9.25
+    original["brief"]["current_method_error"] = {"value": 9.25, "measure": "rmse", "unit": "mpg"}
     inputs[1].write_text(json.dumps(original), encoding="utf-8")
     study = tmp_path / "study"
     spec = initialize(inputs, study)["study"]
