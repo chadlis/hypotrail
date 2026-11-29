@@ -3510,6 +3510,14 @@
           "{model}: mean residual",
           "{model}: MAE"
         ],
+        "grouped_residuals": {
+          "columns": [
+            "Value",
+            "Rows",
+            "Too few rows to read alone"
+          ],
+          "small_count": "yes"
+        },
         "annex": {
           "partition_prefix": "Partition ",
           "fingerprint_prefix": "; code fingerprint ",
