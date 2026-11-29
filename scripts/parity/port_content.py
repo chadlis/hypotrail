@@ -1055,6 +1055,142 @@ def read_regression_variant_heading(path: tuple[str, ...], node: dict) -> dict:
     return {"parameters": ["metric"], "template": template}
 
 
+def read_junior_panel_words(bindings: dict) -> dict:
+    """Select the reachable regression passages from the panel's own formatters."""
+    located = {}
+
+    def index(node):
+        if isinstance(node, dict):
+            if node.get("kind") in {"template", "string", "object"}:
+                where = node["at"]
+                located[where["line"], where["column"]] = node
+            for child in node.values():
+                index(child)
+        elif isinstance(node, list):
+            for child in node:
+                index(child)
+
+    for node in bindings.values():
+        index(node)
+
+    def literal(line, column):
+        node = located[line, column]
+        if node["kind"] != "string":
+            raise ValueError("Unmapped junior panel literal.")
+        return node["value"]
+
+    def labels(node, excluded=()):
+        return {
+            member["key"]: member["value"]["value"] for member in node["entries"]
+            if member["key"] not in excluded
+        }
+
+    def passage(line, source_column, **fields):
+        node = located[line, source_column]
+        if node["kind"] != "template":
+            raise ValueError("Unmapped junior panel template.")
+        parts = []
+        parameters = []
+        replacements = {expression: name for name, expression in fields.items()}
+        for part in node["parts"]:
+            if part["kind"] == "text":
+                parts.append(_panel_template_text(part, ()))
+                continue
+            name = replacements.pop(part["expression"])
+            if name != "scoring_only":
+                parameters.append(name)
+                parts.append("{" + name + "}")
+        if replacements:
+            raise ValueError("Unmapped junior panel binding.")
+        return {"template": "".join(parts), "parameters": parameters}
+
+    decisions = _ungroup(bindings["decisionName"]["body"])["children"][0]
+    if decisions.get("type") != "ElementAccessExpression":
+        raise ValueError("Unmapped junior panel Decision names.")
+
+    digest = {
+        "activities": labels(bindings["ACTIVITY"], {
+            "eda.target_rate", "eda.rate_by", "fit.logistic", "policy.evaluate",
+        }),
+        "activity_fallback": literal(455, 97),
+        "proposed": passage(465, 31, decision="cap(name)"),
+        "confirmed": passage(467, 65, decision="name"),
+        "delegated": passage(467, 11, decision="cap(name)"),
+        "withdrawn": passage(468, 32, decision="name"),
+        "hold_quote": passage(460, 44, words="note.userWords"),
+        "hold_recorded": passage(469, 36, decision="name", condition="words || ' a condition of yours'"),
+        "hold_default": literal(469, 72),
+        "hold_resolved": passage(472, 11, decision="name"),
+        "hold_resolved_words": passage(471, 11, decision="name", hold_words="words",
+                                       resolution_words="note.resolutionWords"),
+        "column_suffix": passage(462, 31, column="item.column"),
+        "interruption_acknowledged": literal(477, 48),
+    }
+    for key, line, column in (
+        ("result_added", 473, 35), ("result_replaced", 474, 38),
+        ("run_failed", 475, 33), ("run_interrupted", 476, 38),
+    ):
+        digest[key] = passage(line, column, activity="activity(act, task)", column_suffix="col")
+
+    return {
+        "decisionName": labels(_ungroup(decisions["children"][0]), {"policy"}),
+        "changedName": labels(bindings["SLOTS"], {"policy.evaluation", "fit.logistic"}),
+        "modelName": {
+            "known": labels(bindings["MODEL_NAMES"], {"fit.logistic"}),
+            "baseline": literal(81, 27),
+            "variant": passage(82, 28, description="variantShort(slot)"),
+            "fallback": passage(83, 30, model=r"str(slot).replace(/^fit\./, '').replace(/_/g, ' ')"),
+            "short": {
+                "ridge": literal(73, 36), "ebm": literal(74, 44), "hgb": literal(74, 56),
+                "weaker": literal(75, 69), "stronger": literal(75, 88),
+                "without_group": passage(76, 41, group="str(v.group)"),
+                "label": passage(79, 54, description="variantShort(slot)"),
+            },
+        },
+        "limitFallback": passage(427, 31, label="cap(String(id || '').replace(/_/g, ' '))"),
+        "digestText": digest,
+        "value": {
+            "feature_availability": {
+                "available": passage(287, 24, count="g.available.length"),
+                "uncertain_kept": passage(288, 46, count="g.uncertainIn.length",
+                                          columns="g.uncertainIn.join(', ')"),
+                "uncertain_excluded": passage(289, 47, count="g.uncertainOut.length",
+                                              columns="g.uncertainOut.join(', ')"),
+                "excluded": passage(290, 20, count="g.excluded.length",
+                                    suffix="g.excluded.length ? ` (${g.excluded.join(', ')})` : ''"),
+                "excluded_columns": passage(290, 72, columns="g.excluded.join(', ')"),
+                "separator": literal(291, 27),
+            },
+            "division": {"folds": passage(261, 14, folds="v.folds")},
+            "measure": {"mae": literal(211, 19), "rmse": literal(211, 58)},
+            "criterion": passage(226, 14, percent="Math.round(100 * v.min_share)"),
+            "preprocessing": {
+                "indicator": literal(239, 46), "no_indicator": literal(239, 88),
+                "indicator_columns": passage(237, 35, columns="flagged.join(', ')"),
+                "rare_categories": passage(244, 34, column="c", minimum="v.rare_category_min_rows[c]"),
+                "rare_categories_default": passage(245, 53, minimum="v.rare_category_min_rows"),
+                "capped": passage(247, 30, columns="caps.join(', ')"), "no_capping": literal(247, 77),
+                "log_scaled": passage(249, 30, columns="logs.join(', ')"), "no_log_scale": literal(249, 67),
+                "data_contingent": passage(251, 32, preparation="text"),
+                "separator": literal(250, 33),
+            },
+            "variant": {
+                "families": labels(bindings["FAMILY_WORDS"]),
+                "weaker": literal(181, 69), "stronger": literal(181, 100), "tuned": literal(183, 36),
+                "without_group": passage(182, 41, group="str(v.group)"),
+                "compare": passage(197, 18, variant="one"),
+                "joined": passage(194, 62, earlier="words.slice(0, -1).join(', ')",
+                                  last="words[words.length - 1]"),
+            },
+            "final_test": passage(204, 12, model="modelName(v.model, task)",
+                                  scoring_only="r ? ` (${r.toLowerCase()})` : ''"),
+            "model_choice": passage(300, 91, model="modelName(raw, task)"),
+            "conclusion": labels(bindings["VERDICTS"], {"adopt_policy"}),
+            "conclusion_separator": literal(306, 53),
+        },
+    }
+
+
 def read_panel_copy(source: Source) -> dict:
     """Port the selected panel copy and templates driven by plain parameters."""
     name = PurePosixPath(source.path).stem
@@ -1146,6 +1282,8 @@ def read_panel_copy(source: Source) -> dict:
         for entry in variants["entries"]:
             if entry.get("key") == "budgetWhy":
                 copy["legacy_budget_note"] = convert(entry["value"], ("legacy_budget_note",))
+    if name == "junior" and "digestText" in copy:
+        copy.update(read_junior_panel_words(bindings))
     return copy
 
 

@@ -927,6 +927,43 @@ def test_junior_copy_resolves_only_reviewed_static_bindings():
     }
 
 
+def test_junior_panel_keeps_regression_names_and_limit_fallback():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    panel = catalog["data"]["panel"]["junior"]
+    assert panel["decisionName"]["model_variant"] == "the variant to compare"
+    assert "policy" not in panel["decisionName"]
+    assert panel["changedName"]["fit.baseline"] == "the baseline"
+    assert panel["modelName"]["baseline"] == "the reference (predict the mean)"
+    assert panel["modelName"]["known"]["fit.variant:2"] == "the second variant"
+    assert panel["limitFallback"]["template"].format(label="An unfamiliar limit") == "An unfamiliar limit."
+
+
+def test_junior_panel_keeps_since_sentences_and_recorded_decision_value_words():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    panel = catalog["data"]["panel"]["junior"]
+    digest = panel["digestText"]
+    assert digest["activities"]["eda.mean_by"] == "A target mean by group"
+    assert digest["result_replaced"]["template"].format(
+        activity="A target mean by group", column_suffix=" of weight",
+    ) == "A target mean by group of weight was computed again."
+    assert digest["hold_resolved_words"]["template"].format(
+        decision="the split", hold_words=' "Get more data"', resolution_words="More data arrived",
+    ) == 'Your condition on the split, "Get more data", was resolved in your words: "More data arrived".'
+    value = panel["value"]
+    assert value["division"]["folds"]["template"].format(folds=5) == (
+        "Cross-validation in 5 folds: every row is predicted once by a model that did not see it"
+    )
+    assert value["feature_availability"]["uncertain_kept"]["template"].format(
+        count=1, columns="weight",
+    ) == "1 uncertain, kept (weight)"
+    assert value["criterion"]["template"].format(percent=20) == (
+        "Adopt only if the validation error is at least 20% below the reference (predict the mean)"
+    )
+    assert value["final_test"]["template"].format(model="the linear model") == (
+        "Open the final test once for the linear model"
+    )
+
+
 def test_picker_copy_keeps_regression_verdicts_and_binds_the_split_fold_count():
     from hypotrail.ml.tabular.journey import split_question_fields
 
