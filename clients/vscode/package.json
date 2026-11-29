@@ -13,7 +13,8 @@
     "onUri",
     "onLanguageModelTool:hypotrail_read_study",
     "onLanguageModelTool:hypotrail_decide",
-    "onLanguageModelTool:hypotrail_run"
+    "onLanguageModelTool:hypotrail_run",
+    "onLanguageModelTool:hypotrail_answer"
   ],
   "contributes": {
     "commands": [
@@ -168,6 +169,53 @@
             "study",
             "command",
             "arguments"
+          ]
+        }
+      },
+      {
+        "name": "hypotrail_answer",
+        "toolReferenceName": "hypotrailAnswer",
+        "displayName": "Answer a Hypotrail journey pause",
+        "userDescription": "Records your answer to the current journey pause through the CLI. The final test always requires its own confirmation.",
+        "modelDescription": "Relays the person's answer to the current journey pause through the CLI. Give the pause and option IDs, the value ID if one was selected, and the Write sequence of the read. Use adopt or continue only for a choice the person made. For a picked label omit words; for a typed answer give the person's messages whole and unchanged. The final test always requires separate confirmation.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "study": {
+              "type": "string",
+              "description": "The absolute path of the Study in this workspace."
+            },
+            "pause_id": {
+              "type": "string",
+              "description": "The ID of the current waiting pause."
+            },
+            "option_id": {
+              "type": "string",
+              "description": "The offered option the person picked, adopt or continue."
+            },
+            "value_id": {
+              "type": "string",
+              "description": "The ID of the alternative value the person selected, when applicable."
+            },
+            "words": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The person's reply, each message whole and unchanged. Omit for a picked label."
+            },
+            "read_sequence": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The Write sequence from the read of this pause."
+            }
+          },
+          "required": [
+            "study",
+            "pause_id",
+            "option_id",
+            "read_sequence"
           ]
         }
       }
