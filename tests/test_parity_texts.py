@@ -1506,6 +1506,7 @@ def test_lesson_report_table_and_annex_copy_keep_the_source_boundaries():
     catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/lesson.json").read_bytes())
     copy = catalog["data"]["engine"]["html"]
     assert copy["availability_column"] == "Variable"
+    assert copy["model_metrics_column"] == "Model"
     assert copy["comparison_columns"] == ["Metric", "Difference", "Interval"]
     assert copy["facts"]["source_prefix"] == "Source: "
     assert copy["facts"]["structure"] == "Structure"

@@ -2403,6 +2403,9 @@ def read_report_html_copy(source: Source) -> dict:
     headings = r"<th>([^<>]+)</th>"
     availability, = _report_spans(functions["_availability_table"].body[-1].value, headings)
     comparison = _report_spans(functions["_comparison_rows"].body[-1].value, headings)
+    model_metrics, = _report_spans(
+        functions["_model_comparison"], r'<table class="metrics"><thead><tr><th>([^<>]+)</th>',
+    )
     facts = functions["_facts"]
     source_prefix, = set(_report_spans(facts, r'<span class="small">([^<>]*)$'))
     facts_body = facts.body[-1].value
@@ -2436,6 +2439,7 @@ def read_report_html_copy(source: Source) -> dict:
     selection_prefix, = _report_spans(exposure, r"^\. ([^<>]*)$")
     return {
         "availability_column": availability,
+        "model_metrics_column": model_metrics,
         "comparison_columns": comparison,
         "facts": {"source_prefix": source_prefix, "note": fact_note, "structure": structure},
         "history": {"title": history_title, "note": history_note, "drift": {"label": drift_label, "body": drift_body}},
