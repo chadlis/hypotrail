@@ -1,0 +1,114 @@
+"""Build the declared linear preparation before fitting a development fold."""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+
+import numpy as np
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LinearRegression, Ridge
+from sklearn.model_selection import KFold
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+
+RIDGE_ALPHA = {"ridge_stronger": 10.0, "ridge_weaker": 1.0}
+RIDGE_GRID = (100.0, 10.0, 1.0, 0.1, 0.01)
+INNER_FOLDS = 3
+INNER_SEED = 20261020
+
+
+@dataclass(frozen=True)
+class Preparation:
+    numeric: tuple[str, ...] = ()
+    categorical: tuple[str, ...] = ()
+    log_transform: tuple[str, ...] = ()
+    missing_indicators: tuple[str, ...] = ()
+
+    def __post_init__(self):
+        columns = self.numeric + self.categorical
+        if not columns or len(columns) != len(set(columns)):
+            raise ValueError("Linear preparation requires distinct feature columns.")
+        if not set(self.log_transform) <= set(self.numeric):
+            raise ValueError("A log transform requires a numeric feature column.")
+        indicators = set(self.missing_indicators)
+        if len(indicators) != len(self.missing_indicators) or not indicators <= set(self.numeric):
+            raise ValueError("Missing indicators require distinct numeric feature columns.")
+
+    @classmethod
+    def from_workload(cls, workload: Mapping, *, dropped_group: str | None = None) -> "Preparation":
+        """Prepare the declared features available at prediction time."""
+        columns = workload["columns"]
+        target = columns.get(workload["target_column"])
+        if target is None or target["role"] != "target":
+            raise ValueError("The declared target must name a target column.")
+        features = {
+            name: column["type"]
+            for name, column in columns.items()
+            if column["role"] == "feature" and column["availability"]["value"] == "available_at_prediction"
+        }
+        removed = set()
+        if dropped_group is not None:
+            removed = {name for name in features if columns[name].get("group") == dropped_group}
+            if not removed or len(removed) == len(features):
+                raise ValueError("The group must remove at least one available feature and leave another.")
+            features = {name: kind for name, kind in features.items() if name not in removed}
+        preparation = workload.get("preparation", {})
+        return cls(
+            numeric=tuple(name for name, kind in features.items() if kind in ("integer", "numeric")),
+            categorical=tuple(name for name, kind in features.items() if kind in ("category", "string")),
+            log_transform=tuple(name for name in preparation.get("log_transform", ()) if name not in removed),
+            missing_indicators=tuple(name for name in preparation.get("missing_indicators", ()) if name not in removed),
+        )
+
+    def inputs(self, rows: Sequence[Mapping[str, float | str | None]]) -> np.ndarray:
+        """Convert normalized cells and apply transforms independent of the training fold."""
+        numeric_count = len(self.numeric) + len(self.missing_indicators)
+        inputs = np.empty((len(rows), numeric_count + len(self.categorical)), dtype=object)
+        for index, column in enumerate(self.numeric):
+            values = np.array([row[column] for row in rows], dtype=float)
+            if column in self.log_transform:
+                values = np.sign(values) * np.log1p(np.abs(values))
+            inputs[:, index] = values
+        # The companion appends a numeric indicator for a declared special missing value.
+        # Keep the missing cell in its original column for fold-local imputation.
+        for index, column in enumerate(self.missing_indicators, start=len(self.numeric)):
+            values = np.asarray(inputs[:, self.numeric.index(column)], dtype=float)
+            inputs[:, index] = np.isnan(values).astype(float)
+        for index, column in enumerate(self.categorical, start=numeric_count):
+            inputs[:, index] = [np.nan if row[column] is None else str(row[column]) for row in rows]
+        return inputs
+
+    def pipeline(self, alpha: float | None = None) -> Pipeline:
+        numeric = Pipeline([
+            ("impute", SimpleImputer(strategy="median", keep_empty_features=True)),
+            ("scale", StandardScaler()),
+        ])
+        categorical = Pipeline([
+            ("impute", SimpleImputer(strategy="most_frequent", keep_empty_features=True)),
+            ("encode", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
+        ])
+        numeric_count = len(self.numeric) + len(self.missing_indicators)
+        prepare = ColumnTransformer([
+            ("numeric", numeric, list(range(numeric_count))),
+            ("categorical", categorical, list(range(numeric_count, numeric_count + len(self.categorical)))),
+        ])
+        estimator = LinearRegression() if alpha is None else Ridge(alpha=alpha)
+        return Pipeline([("prepare", prepare), ("model", estimator)])
+
+
+def choose_ridge(preparation: Preparation, inputs: np.ndarray, targets: np.ndarray) -> dict:
+    """Select the penalty on the outer training rows in the export's source order."""
+    splits = list(KFold(n_splits=INNER_FOLDS, shuffle=True, random_state=INNER_SEED).split(inputs))
+    best, best_error = RIDGE_GRID[0], float("inf")
+    scores = []
+    for alpha in RIDGE_GRID:
+        errors = []
+        for train, validation in splits:
+            pipeline = preparation.pipeline(alpha).fit(inputs[train], targets[train])
+            errors.append(float(np.mean(np.abs(targets[validation] - pipeline.predict(inputs[validation])))))
+        mean = sum(errors) / len(errors)
+        scores.append({"value": alpha, "mean": mean})
+        if mean < best_error - 1e-12:
+            best, best_error = alpha, mean
+    return {"value": best, "inner_scores": scores}

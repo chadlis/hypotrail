@@ -43,7 +43,7 @@ jobs:
     if: >-
       needs.admit.outputs.candidate_sha != '' &&
       (needs.admit.outputs.pull_request == '383' || needs.admit.outputs.pull_request == '379' ||
-       needs.admit.outputs.pull_request == '393')
+       needs.admit.outputs.pull_request == '393' || needs.admit.outputs.pull_request == '405')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -99,15 +99,20 @@ jobs:
           npm ci --ignore-scripts
           npm run compile
       - uses: astral-sh/setup-uv@v6
-        if: steps.component.outputs.profile == 'cli-discover'
+        if: steps.component.outputs.profile == 'cli-discover' || steps.component.outputs.profile == 'tabular-development'
         with:
           enable-cache: false
-      - name: Install the locked core runtime from the trusted checkout
-        if: steps.component.outputs.profile == 'cli-discover'
+      - name: Install the locked runtime from the trusted checkout
+        if: steps.component.outputs.profile == 'cli-discover' || steps.component.outputs.profile == 'tabular-development'
         working-directory: trusted
         env:
           UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/parity-candidate-runtime
-        run: uv sync --frozen --no-dev --no-install-project
+        run: |
+          if [[ "${{ steps.component.outputs.profile }}" = tabular-development ]]; then
+            uv sync --frozen --no-dev --no-install-project --extra ml
+          else
+            uv sync --frozen --no-dev --no-install-project
+          fi
       - name: Build the public offline worker image
         run: docker build --file trusted/scripts/parity/Hosted.Dockerfile --tag hypotrail-parity-worker trusted/scripts/parity
       - name: Run the exact candidate CLI in a separate offline worker
@@ -136,8 +141,11 @@ jobs:
       - name: Verify that an absent credential blocks retrieval
         env:
           PARITY_LEARNING_READ_TOKEN: ""
-          PARITY_INPUT_PROFILE: ${{ steps.component.outputs.profile == 'cli-discover' && 'references' || 'all' }}
+          PARITY_INPUT_PROFILE: ${{ steps.component.outputs.profile == 'tabular-development' && 'development' || (steps.component.outputs.profile == 'cli-discover' && 'references' || 'all') }}
         run: |
+          if [[ "$PARITY_INPUT_PROFILE" = development ]]; then
+            export PARITY_DEVELOPMENT_PIN="$(<trusted/scripts/parity/t13_development_pin.json)"
+          fi
           if diagnostic=$(python -I trusted/scripts/parity/fetch_private_inputs.py 2>&1); then
             exit 1
           fi
@@ -147,9 +155,42 @@ jobs:
       - name: Retrieve and verify only the approved private inputs
         env:
           PARITY_LEARNING_READ_TOKEN: ${{ secrets.PARITY_LEARNING_READ_TOKEN }}
-          PARITY_INPUT_PROFILE: ${{ steps.component.outputs.profile == 'cli-discover' && 'references' || 'all' }}
-        run: python -I trusted/scripts/parity/fetch_private_inputs.py
+          PARITY_INPUT_PROFILE: ${{ steps.component.outputs.profile == 'tabular-development' && 'development' || (steps.component.outputs.profile == 'cli-discover' && 'references' || 'all') }}
+        run: |
+          if [[ "$PARITY_INPUT_PROFILE" = development ]]; then
+            export PARITY_DEVELOPMENT_PIN="$(<trusted/scripts/parity/t13_development_pin.json)"
+          fi
+          python -I trusted/scripts/parity/fetch_private_inputs.py
+      - name: Replay the development Configurations in the offline worker
+        if: steps.component.outputs.profile == 'tabular-development'
+        run: |
+          set -euo pipefail
+          scratch="$RUNNER_TEMP/parity-inputs"
+          pin=$(python -I -c 'import json,sys; print(json.load(sys.stdin)["sha256"])' <trusted/scripts/parity/t13_development_pin.json)
+          [[ "$pin" =~ ^[0-9a-f]{64}$ ]]
+          worker="parity-development-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          trap 'docker rm -f "$worker" >/dev/null 2>&1 || true' EXIT
+          if verdict=$(timeout --kill-after=10s 180s docker run --rm --init --name "$worker" \
+                --read-only --network none --cap-drop ALL --security-opt no-new-privileges \
+                --log-driver none --pids-limit 64 --memory 2g \
+                --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777 \
+                --user "$(id -u):$(id -g)" --env HOME=/tmp \
+                --mount "type=bind,source=$GITHUB_WORKSPACE/trusted/scripts/parity,target=/trusted/scripts/parity,readonly" \
+                --mount "type=bind,source=$GITHUB_WORKSPACE/candidate/src,target=/candidate/src,readonly" \
+                --mount "type=bind,source=$GITHUB_WORKSPACE/candidate/examples/auto_mpg/workload.json,target=/inputs/workload.json,readonly" \
+                --mount "type=bind,source=$scratch/t11_assignment,target=/inputs/assignment.csv,readonly" \
+                --mount "type=bind,source=$scratch/t13_development,target=/inputs/development.csv,readonly" \
+                --mount "type=bind,source=$RUNNER_TEMP/parity-candidate-runtime/lib/python3.13/site-packages,target=/usr/local/lib/python3.13/site-packages,readonly" \
+                hypotrail-parity-worker python -I /trusted/scripts/parity/run_hosted_tabular.py \
+                /candidate/src /inputs/workload.json /inputs/assignment.csv /inputs/development.csv "$pin" 7.164709319770103 3.6936009038448265 2>/dev/null) &&
+                [[ "$verdict" = '{"development_rows": 318, "mean_baseline": "7.16", "linear": "3.69"}' ]]; then
+            printf '%s\n' "$verdict"
+          else
+            printf '%s\n' 'TABULAR_DEVELOPMENT_REFUSED'
+            exit 1
+          fi
       - name: Replay the component without credentials or network
+        if: steps.component.outputs.profile != 'tabular-development'
         env:
           PROFILE: ${{ steps.component.outputs.profile }}
         run: |
@@ -216,7 +257,7 @@ jobs:
     if: >-
       always() && needs.admit.outputs.candidate_sha != '' &&
       (needs.admit.outputs.pull_request == '383' || needs.admit.outputs.pull_request == '379' ||
-       needs.admit.outputs.pull_request == '393')
+       needs.admit.outputs.pull_request == '393' || needs.admit.outputs.pull_request == '405')
     runs-on: ubuntu-latest
     permissions:
       statuses: write
@@ -233,6 +274,7 @@ jobs:
             383) context='parity / hosted projector' ;;
             379) context='parity / hosted assignment' ;;
             393) context='parity / hosted journey' ;;
+            405) context='parity / hosted development' ;;
             *) exit 1 ;;
           esac
           state=failure

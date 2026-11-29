@@ -70,6 +70,30 @@ class LoaderTest(unittest.TestCase):
             {"french_reference": b"french_reference", "english_twin": b"english_twin"},
         )
 
+    def test_development_fetches_only_assignment_and_separately_pinned_export(self):
+        entry = {"path": "t13_development.csv", "commit": "2" * 40, "sha256": digest(b"t13_development")}
+        self.run_loader(profile="development", development=entry)
+        self.assertEqual(self.calls, [
+            ("index.json", "test-index"),
+            ("t11_assignment.txt", self.commit),
+            ("t13_development.csv", "2" * 40),
+        ])
+        self.assertEqual({p.name for p in self.destination.iterdir()}, {"t11_assignment", "t13_development"})
+        self.assertEqual((self.destination / "t13_development").read_bytes(), b"t13_development")
+
+    def test_development_pin_required_before_fetch(self):
+        for entry in (None, {}, {"path": "data.csv", "commit": "main", "sha256": "0" * 64}):
+            with self.subTest(entry=entry), self.assertRaises(loader.Invalid):
+                self.run_loader(profile="development", development=entry)
+        self.assertEqual(self.calls, [])
+        self.assertFalse(self.destination.exists())
+
+    def test_development_wrong_payload_pin_leaves_no_staging(self):
+        entry = {"path": "t13_development.csv", "commit": "2" * 40, "sha256": "0" * 64}
+        with self.assertRaises(loader.Invalid):
+            self.run_loader(profile="development", development=entry)
+        self.assertFalse(self.destination.exists())
+
     def test_reference_profile_checks_the_unselected_manifest_entry(self):
         self.entries["t11_assignment"]["commit"] = "main"
         with self.assertRaises(loader.Invalid):
@@ -96,6 +120,21 @@ class LoaderTest(unittest.TestCase):
         with patch.dict(os.environ, environ, clear=True), patch.object(loader, "stage") as stage:
             self.assertEqual(loader.main(), 0)
         self.assertEqual(stage.call_args.kwargs["profile"], "references")
+
+    def test_cli_accepts_only_a_separately_provided_development_pin(self):
+        entry = {"path": "development.csv", "commit": "2" * 40, "sha256": "3" * 64}
+        environ = {
+            "PARITY_INPUT_PROFILE": "development",
+            "PARITY_DEVELOPMENT_PIN": json.dumps(entry),
+            "PARITY_LEARNING_READ_TOKEN": "synthetic",
+            "PARITY_INDEX_PATH": "index.json",
+            "PARITY_INDEX_REF": "test-index",
+            "PARITY_INDEX_SHA256": "0" * 64,
+            "RUNNER_TEMP": str(self.destination.parent),
+        }
+        with patch.dict(os.environ, environ, clear=True), patch.object(loader, "stage") as stage:
+            self.assertEqual(loader.main(), 0)
+        self.assertEqual(stage.call_args.kwargs, {"profile": "development", "development": entry})
 
     def test_cli_omits_private_diagnostics_on_missing_token(self):
         environ = {

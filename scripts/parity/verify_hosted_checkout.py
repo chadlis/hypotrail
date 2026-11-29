@@ -8,6 +8,25 @@ import sys
 
 
 PROFILES = {
+    "405": (
+        "tabular-development",
+        {
+            "README.md": "5724b16683c6873b4d484b1a22e088794cad7c6d",
+            "docs/handbook/chapters/22-tabular-regression-track.html": "8ee70efe3a30503cd087fc387d146839395bc6b7",
+            "docs/handbook/handbook.html": "1bc9935c39115c806855cf573d0bc20f739ea6be",
+            "examples/auto_mpg/workload.json": "39fbb28f76a54990edfab256319e97ad597bbfcd",
+            "src/hypotrail/ml/assess.py": "768bc3eb960f93a53c0f5ad5ad74cc1fcda6b787",
+            "src/hypotrail/ml/run.py": "c410852d4f0fa649f9deae15fad4931cc63dd58b",
+            "src/hypotrail/ml/tabular/assess.py": "e2851c084999c9401be8b901bc20923d65d1b160",
+            "src/hypotrail/ml/tabular/configuration.py": "422954cce8a1f070ff4b7b7d4eca92848318864f",
+            "src/hypotrail/ml/tabular/development.py": "b037d5e6f91c9995fe4488f41b9efaa5093415f4",
+            "src/hypotrail/ml/tabular/run.py": "4a041e60c5177259318ed9375044c829e6f58a1f",
+            "src/hypotrail/ml/tabular/workload.schema.json": "ee016dd2a24acfde0da0d86c5086d6b77cf4924d",
+            "tests/test_parity_tabular_development.py": "152e19fdf45ba217fca7c2ceb18ef528e9175493",
+            "tests/test_tabular_init.py": "11744170f2084fd54a8538bfa3d00d4b80e6bb73",
+            "tests/test_tabular_run.py": "ded59d6ed4732e5d2d04e8d1e7f57a9d429ce9fd",
+        },
+    ),
     "393": (
         "cli-discover",
         {
