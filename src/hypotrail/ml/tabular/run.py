@@ -3,7 +3,6 @@
 import csv
 import io
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
@@ -63,7 +62,7 @@ def run_locked(
     try:
         preparation = (
             None if config_id == "mean_baseline"
-            else Preparation.from_workload(declaration, dropped_group=declared.get("group"))
+            else Preparation.from_study(study, spec, declaration, dropped_group=declared.get("group"))
         )
     except ValueError as error:
         raise InvalidInputError("WORKLOAD_DECLARATION_INVALID", str(error), stage="config") from None
@@ -77,7 +76,7 @@ def run_locked(
         "partition": DEV,
         "configuration": {
             "id": config_id,
-            "declared": {**declared, **({"preparation": asdict(preparation)} if preparation else {})},
+            "declared": {**declared, **({"preparation": preparation.manifest()} if preparation else {})},
         },
         "protocol": {"protocol_id": spec["protocol_id"], "protocol_digest": spec["protocol_digest"]},
         "input_digests": {
@@ -163,7 +162,7 @@ def _fit_development(
             validation = membership == fold
             predictions[validation] = observed[~validation].mean()
     elif (configuration == "linear" or configuration in variants.RIDGE_VARIANTS) and preparation is not None:
-        inputs = preparation.inputs(rows)
+        inputs = preparation.fitting_rows(rows)
         alpha = RIDGE_ALPHA.get(configuration)
         choices = []
         for fold in fold_ids:
@@ -173,8 +172,9 @@ def _fit_development(
                 choice = choose_ridge(preparation, train, train_targets)
                 choices.append({"fold": int(fold), **choice})
                 alpha = choice["value"]
-            model = preparation.pipeline(alpha).fit(train, train_targets)
-            predictions[validation] = model.predict(inputs[validation])
+            design, fitted, pending = preparation.prepared_pair(train, inputs[validation])
+            model = design.pipeline(alpha).fit(fitted, train_targets)
+            predictions[validation] = model.predict(pending)
         if choices:
             parameters = {"tuning": {
                 "parameter": "alpha", "values": RIDGE_GRID, "inner_folds": INNER_FOLDS,

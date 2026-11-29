@@ -29,6 +29,7 @@ The Study scope is checked under the writer lock before replay or the write sequ
 An id is citable when the Study holds a record with that id, of one of these kinds: Attempt, Observation set, Assessment, Comparison, Study artifact,
 revision (by its `revision` value, never its `revision_number`), freeze record, Exposure entry, decision or Declared deviation, a withdrawal included. A `request_id`, the `study_id`, a path
 and a file's content digest (`sha256`, `protocol_digest`) are not citable.
+A target-free exploration is citable by its typed ID when its completed Write and verified record agree.
 
 `status` lists the decisions with whether each still applies (chadlis/hypotrail#110; D-033 on chadlis/hypotrail#75, amended by D-034 on chadlis/hypotrail#75, D-035 on chadlis/hypotrail#75, D-036 on chadlis/hypotrail#75 and D-037 on chadlis/hypotrail#75): `history(study)`.
 Whether a decision applies is computed when the Study is read, from the ids it cites and the records of the Study, and is never stored: no record is written
@@ -58,13 +59,14 @@ a later Assessment, and no decision that applies cites it. Each comes with the o
 """
 
 import contextlib
-from collections.abc import Sequence
+from collections.abc import Callable, Collection, Sequence
 from functools import partial
 import re
 import uuid
 from pathlib import Path
 
 from hypotrail.core import artifacts, contracts, deviations, evaluator, exposure, ranking_reviews, requests, revisions, study_write, write_journal  # `deviations` imports this module too: each uses the other only when called
+from hypotrail.core import explorations
 from hypotrail.core import study as layout
 from hypotrail.core.errors import InvalidInputError
 
@@ -131,8 +133,8 @@ def find_by_request(study, request_id: str):
     return next((record for record in records(study) if record["request_id"] == request_id), None)
 
 
-def held_ids(study) -> set:
-    """The ids of the records of the Study that a decision may cite."""
+def held_ids(study, *, requested: Collection[str] = ()) -> set:
+    """The ids a Decision may cite, including verified explorations it requests."""
     study = Path(study)
     found = set(layout.attempt_ids(study))
     for attempt_id in layout.attempt_ids(study):
@@ -145,6 +147,7 @@ def held_ids(study) -> set:
     for spec in specs:
         found.add(spec["revision"])
         found |= {entry["artifact_id"] for entry in spec["artifacts"]}
+    found.update(explorations.citations(study, requested, specs))
     found.update(ranking_reviews.records(study, specs[-1]))
     found |= {record["freeze_id"] for record in exposure.freeze_records(study)}
     found |= {record["entry_id"] for record in exposure.entries(study)}
@@ -265,19 +268,45 @@ def _evidence_change(record: dict, *, assessments: dict, comparisons: dict, orde
     return {"state": min((line["state"] for line in lines), key=EVIDENCE_STATES.index), "lines": lines}
 
 
-def history(study) -> list:
-    """The Study's decisions in the order they were recorded, each with every field `decide` recorded, `applies`, `reasons` and `evidence_change` (read only)."""
-    study = Path(study)
-    recorded = records(study)
-    if not recorded:
-        return []
-    shared = {
-        "held": held_ids(study),
+def _applicability_inputs(study: Path, requested: Collection[str] = ()) -> dict:
+    return {
+        "held": held_ids(study, requested=requested),
         "revision": layout.read_spec(study)["revision"],
         "assessments": {record["assessment_id"]: record for record in layout.assessment_records(study)},
         "comparisons": {record["comparison_id"]: record for record in layout.comparison_records(study)},
         "order": write_journal.assessment_order(study),
     }
+
+
+def latest_applicable(
+    study: Path, question_id: str, *, verify_explorations: Callable[[Collection[str]], Collection[str]],
+) -> tuple[dict | None, dict | None]:
+    """Read the latest recorded and applicable Decision for a restricted evidence consumer."""
+    candidates = sorted(
+        (record for record in records(study) if record.get("question_id") == question_id),
+        key=lambda record: record["write_sequence"],
+    )
+    if not candidates:
+        return None, None
+    shared = _applicability_inputs(study)
+    held = shared.pop("held")
+    for record in reversed(candidates):
+        cited = {identifier for identifier in record["cited_ids"] if identifier.startswith("exploration-")}
+        if _reasons(record, held=held | cited, **shared):
+            continue
+        if cited <= set(verify_explorations(cited)):
+            return candidates[-1], record
+    return candidates[-1], None
+
+
+def history(study, *, question_id: str | None = None) -> list:
+    """Describe recorded Decisions and their applicability, optionally for one question."""
+    study = Path(study)
+    recorded = [record for record in records(study) if question_id is None or record.get("question_id") == question_id]
+    if not recorded:
+        return []
+    requested = {identifier for record in recorded for identifier in record["cited_ids"]}
+    shared = _applicability_inputs(study, requested)
     rows = []
     for record in recorded:
         reasons = _reasons(record, **shared)
@@ -389,18 +418,29 @@ def _is_journey_question(question_id) -> bool:
     return isinstance(question_id, str) and question_id.startswith("journey:")
 
 
-def _check_journey_reply(study, spec, wanted, journey_pause) -> None:
+def _check_journey_reply(study, spec, wanted, journey_pause, journey_choice) -> None:
     pause = journey_pause(study, spec) if journey_pause is not None else None
     if pause is None or not pause["id"] or wanted["question_id"] != f"journey:{pause['id']}":
         raise _invalid("--question-id must name the current journey step")
     option_id = wanted["option_id"]
-    offered = next((entry for entry in pause["options"] if entry["id"] == option_id), None)
-    if pause["kind"] != "action" or option_id != "continue" or offered is None:
-        raise _invalid("--option-id must name a recordable option of the current journey pause")
-    if wanted["question"] != pause["question"]:
+    selection = (
+        journey_choice(study, spec, pause, option_id)
+        if journey_choice is not None and pause["kind"] in ("choice", "decision") else None
+    )
+    if selection is not None:
+        question, option = selection["question"], selection["option"]
+        if set(selection["cited_ids"]) != set(wanted["cited_ids"]):
+            raise _invalid("--artifact must cite the current journey proposal")
+    else:
+        offered = next((entry for entry in pause["options"] if entry["id"] == option_id), None)
+        if pause["kind"] != "action" or option_id != "continue" or offered is None:
+            raise _invalid("--option-id must name a recordable option of the current journey pause")
+        question, option = pause["question"], offered["label"]
+    if wanted["question"] != question:
         raise _invalid("--question must match the text of the current journey question")
-    if wanted["option"] != offered["label"]:
+    if wanted["option"] != option:
         raise _invalid("--option must match the label of the current journey option")
+
 
 
 def decide(
@@ -419,12 +459,16 @@ def decide(
     channel: str | None = None,
     by: str | None = None,
     journey_pause=None,
+    journey_choice=None,
+    journey_before_citations: bool = False,
     prepare_answer=None,
 ) -> tuple[dict, bool]:
     """Record (or replay) one decision under the Study's writer lock; return the record and whether it was recorded already.
 
     `words` lists `("text", TEXT)` for a `--words` and `("file", PATH)` for a `--words-file`, in the order given.
     `journey_pause` reads the current pause for a supported Study and returns None for other Tracks.
+    `journey_choice` resolves a typed option against the current pause, if that Track offers one.
+    `journey_before_citations` allows that Track to check a restricted evidence scope before general citations.
     `prepare_answer` builds the journey answer identity from the live pause or an already recorded Decision.
     """
     study = Path(study)
@@ -443,12 +487,14 @@ def decide(
         check_new_request = None
         if _is_journey_question(question_id):
             evaluator.refuse_protected(spec, stage=STAGE)
-            check_new_request = partial(_check_journey_reply, study, spec, wanted, journey_pause)
+            check_new_request = partial(_check_journey_reply, study, spec, wanted, journey_pause, journey_choice)
     with study_write.locked(
         study, study_write.DECIDE, request_id, read_sequence=read_sequence, evaluator_stage=STAGE,
         check_new_request=check_new_request,
     ) as write:
-        return _decide_locked(study, write, wanted, request_id, read_sequence, journey_pause)
+        return _decide_locked(
+            study, write, wanted, request_id, read_sequence, journey_pause, journey_choice, journey_before_citations,
+        )
 
 
 def _decision_input(study, question, option, author, source, cited_ids, question_id, option_id, words, channel, by):
@@ -476,7 +522,9 @@ def _decision_input(study, question, option, author, source, cited_ids, question
     }
 
 
-def _decide_locked(study: Path, write, wanted, request_id: str, read_sequence: int, journey_pause) -> tuple[dict, bool]:
+def _decide_locked(
+    study: Path, write, wanted, request_id: str, read_sequence: int, journey_pause, journey_choice, journey_before_citations: bool,
+) -> tuple[dict, bool]:
     prepared = callable(wanted)
 
     def read_recorded(recorded: dict) -> dict:
@@ -492,7 +540,14 @@ def _decide_locked(study: Path, write, wanted, request_id: str, read_sequence: i
     spec = layout.read_spec(study)  # read under the lock, after the stale check
     held = held_ids(study)
     wanted = wanted(None) if prepared else wanted
-    unknown = sorted(set(wanted["cited_ids"]) - held)
+    journey_reply = not prepared and _is_journey_question(wanted["question_id"])
+    if journey_reply and journey_before_citations:
+        _check_journey_reply(study, spec, wanted, journey_pause, journey_choice)
+    missing = set(wanted["cited_ids"]) - held
+    cited_explorations = {identifier for identifier in missing if identifier.startswith("exploration-")}
+    if cited_explorations:
+        missing.difference_update(explorations.citations(study, cited_explorations, revisions.revision_specs(study)))
+    unknown = sorted(missing)
     if unknown:
         raise InvalidInputError(
             "CITED_ID_NOT_FOUND",
@@ -500,8 +555,8 @@ def _decide_locked(study: Path, write, wanted, request_id: str, read_sequence: i
             stage=STAGE,
             details={"ids": unknown},
         )
-    if not prepared and _is_journey_question(wanted["question_id"]):
-        _check_journey_reply(study, spec, wanted, journey_pause)
+    if journey_reply and not journey_before_citations:
+        _check_journey_reply(study, spec, wanted, journey_pause, journey_choice)
     if wanted["question_id"] == ranking_reviews.QUESTION_ID:
         ranking_reviews.require_confirmation(study, spec, wanted)
     decision_id = str(uuid.uuid4())
