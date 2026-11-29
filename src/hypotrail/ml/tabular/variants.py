@@ -3,7 +3,7 @@
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
-from hypotrail.core import artifacts, canonical, contracts, evaluator, revisions, study_write, write_journal
+from hypotrail.core import artifacts, canonical, contracts, decisions, evaluator, revisions, study_write
 from hypotrail.core import study as layout
 from hypotrail.core.errors import InvalidInputError
 from hypotrail.core.journey import step_decisions
@@ -97,11 +97,10 @@ def _development_assessments(study: Path, revision: dict, manifests: Sequence[Ma
             contracts.validate(observation)
             if observation["provenance"].get("partition") == DEV:
                 observations[observation["observation_set_id"]] = configuration
-    order = write_journal.assessment_order(study)
     pair = {}
-    for assessment in sorted(layout.assessment_records(study), key=order, reverse=True):
+    for assessment in reversed(decisions.assessments_in_order(study, journaled_only=True)):
         configuration = observations.get(assessment["observation_set_id"])
-        if configuration is not None and assessment["study_revision"] == revision and order(assessment)[0]:
+        if configuration is not None and assessment["study_revision"] == revision:
             pair.setdefault(configuration, assessment["assessment_id"])
         if pair.keys() == configurations:
             break
@@ -110,7 +109,6 @@ def _development_assessments(study: Path, revision: dict, manifests: Sequence[Ma
 
 def read_selection(study: Path, spec: dict, declaration: Mapping) -> dict:
     """Read the Step 11 selection and draft it from the newest verified development pair."""
-    from hypotrail.core import decisions
     from hypotrail.ml.tabular import diagnostics
 
     evaluator.refuse_protected(spec, stage="journey")

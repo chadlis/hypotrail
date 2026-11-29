@@ -314,9 +314,13 @@ def history(study, *, question_id: str | None = None) -> list:
     return rows
 
 
-def assessments_in_order(study) -> list:
-    """Every Assessment record of the Study, as stored, in the one order of the later Assessment (`write_journal.assessment_order`): `status` lists them so."""
-    return sorted(layout.assessment_records(study), key=write_journal.assessment_order(study))
+def assessments_in_order(study, *, journaled_only: bool = False) -> list:
+    """List Assessments in Write order, omitting unjournaled records when requested."""
+    records = layout.assessment_records(study)
+    order = write_journal.assessment_order(study)
+    if journaled_only:
+        records = [record for record in records if order(record)[0] > 0]
+    return sorted(records, key=order)
 
 
 def pending(study, rows: list) -> list:
