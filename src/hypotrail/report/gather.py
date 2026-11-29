@@ -162,6 +162,15 @@ def _verify_report_scope(study) -> None:
             raise _unverified_scope("comparison", comparison["comparison_id"])
 
 
+def report_study_refs(spec: dict) -> list:
+    """The Study artifacts the page verifies and links. A tabular assignment stays private."""
+    tabular = layout.tabular_workload_ref(spec) is not None
+    return [
+        *spec["dataset_refs"],
+        *(entry["ref"] for entry in spec["artifacts"] if not (tabular and entry["ref"]["role"] == "memberships")),
+    ]
+
+
 def load(study, *, guarded: bool = False, profile=None) -> dict:
     """The model of the page: every record of the Study the page shows, verified, in a fixed order."""
     spec = layout.read_spec(study)
@@ -174,14 +183,14 @@ def load(study, *, guarded: bool = False, profile=None) -> dict:
     reader = Reader(study)
     if spec["domain"] == RANKING:
         return _load_ranking(study, spec, reader)
-    for ref in [*spec["dataset_refs"], *(entry["ref"] for entry in spec["artifacts"])]:
+    for ref in report_study_refs(spec):
         reader.bytes_of(ref)
     if spec["domain"] == AGENTIC:
         from hypotrail.report import gather_agent
 
         return gather_agent.load(study, spec, reader)
     model = _load_regression(study, spec, reader)
-    if profile is not None:
+    if profile is not None and "partition_counts" not in model:
         model["profile"] = profile(study)
     return model
 
@@ -220,8 +229,13 @@ def _load_ranking(study, spec: dict, reader: Reader) -> dict:
 
 
 def _load_regression(study, spec: dict, reader: Reader) -> dict:
-    memberships_ref = next(entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == "memberships")
-    memberships = {row["row_id"]: row for row in _rows(reader.bytes_of(memberships_ref))}
+    workload_ref = layout.tabular_workload_ref(spec)
+    if workload_ref is None:
+        memberships_ref = next(entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == "memberships")
+        population = {"memberships": {row["row_id"]: row for row in _rows(reader.bytes_of(memberships_ref))}}
+    else:
+        baseline = canonical.loads(reader.bytes_of(workload_ref))["memberships"]
+        population = {"memberships": {}, "partition_counts": [(name, baseline[name]) for name in (DEV, PUBLIC_CHECK)]}
     attempts = attempts_of(study, reader)
     by_observation_set = {a["observation_set"]["observation_set_id"]: a for a in attempts if a["observation_set"] is not None}
 
@@ -246,7 +260,7 @@ def _load_regression(study, spec: dict, reader: Reader) -> dict:
         "domain": REGRESSION,
         "spec": spec,
         "revision_number": revisions.revision_number(spec),
-        "memberships": memberships,
+        **population,
         "attempts": attempts,
         "assessments": assessments,
         "comparisons": comparisons_of(study, reader),

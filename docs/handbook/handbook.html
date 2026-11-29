@@ -4198,7 +4198,7 @@ uv run python -m hypotrail assess --study runs/bike --observations OBSERVATION_S
 </div>
 </section>
 <section id="tabular-regression-track" style="--ac:var(--teal)"><div class="sh"><div class="n">22</div><div><p class="k">Data</p><h2>Tabular regression Track</h2></div></div>
-<p class="lead">The Auto MPG Workload declares a tabular regression Protocol with five folds in the development Partition and a separate final-test Partition named <code>public_check</code>. The Track is a draft. Study entry points follow in T12.</p>
+<p class="lead">The Auto MPG Workload declares a tabular regression Protocol with five folds in the development Partition and a separate final-test Partition named <code>public_check</code>.</p>
 
 <p class="sub2">The Workload declaration</p>
 <div class="prose">
@@ -4209,7 +4209,14 @@ uv run python -m hypotrail assess --study runs/bike --observations OBSERVATION_S
 <p class="sub2">Source verification and Study access</p>
 <div class="prose">
 <p>The public UCI source has a separate digest. The <a href="#data-fetch">opt-in source verification</a> checks the downloaded file outside Git by SHA-256 and byte size and verifies the committed attribution notice. It reads no assignment.</p>
-<p>The declaration's <code>final_test.opened_in_walk</code> flag records the Workload's opt-in. Opening the final-test Partition remains subject to OD-2 and the evaluator boundary. T11 acceptance still requires hosted CI to retrieve and verify the private assignment under #365. See <a href="../adr/0011-the-tabular-regression-track.md">the proposed ADR 0011</a>.</p>
+<p>The declaration's <code>final_test.opened_in_walk</code> flag records the Workload's opt-in. Opening the final-test Partition remains subject to OD-2 and the evaluator boundary. Hosted CI verified the exact private assignment for T11 (#379). See <a href="../adr/0011-the-tabular-regression-track.md">the proposed ADR 0011</a>.</p>
+</div>
+
+<p class="sub2">Create an Auto MPG Study</p>
+<div class="prose">
+<p>Keep the input assignment and the new Study outside Git. Supply the private CSV when you initialize the Study.</p>
+<pre><code>uv run python -m hypotrail init --workload auto_mpg --memberships-file /path/to/private/assignment.csv --study /path/to/private/study</code></pre>
+<p>Initialization validates and freezes the canonical Workload declaration and memberships. It requires neither the dataset nor References. Use <code>status</code> to inspect the new Study, which starts with zero Attempts and zero Exposures. The existing <code>figures</code> and <code>report</code> commands can read it. Study-level <code>profile</code> and <code>lesson</code> are unsupported for this Track.</p>
 </div>
 </section>
 <footer><span>Hypotrail &middot; handbook</span><div class="pj"><span>ADRs in docs/adr</span><span>Vocabulary in GLOSSARY.md</span></div></footer>
