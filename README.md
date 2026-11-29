@@ -10,7 +10,7 @@ The [acceptance grid](docs/handbook/handbook.html#acceptance-grid) tracks T01–
 
 ## Install
 
-Needs [uv](https://docs.astral.sh/uv/) and Python 3.13.
+Needs [uv](https://docs.astral.sh/uv/) and Python 3.13. The `ml` extra includes the pinned `interpret-core==0.7.3` estimator for the tabular Track.
 
 The supported install is a checkout with `uv sync`: the commands below find the Workloads in its `examples/`. No Workload is packaged in the wheel, so any other install passes `--examples-dir` with the directory (a checkout's `examples/` or a copy); without it, such an install is refused before anything is written. A checkout already holds the verified Bike and Chinook data. A copy that lacks a data file acquires it with `data fetch` (below): the file comes from its lock's URL, is checked against the lock, and a file that is already there is left or refused, never replaced (to acquire it again, remove it first).
 

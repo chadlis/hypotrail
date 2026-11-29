@@ -70,3 +70,10 @@
 <tbody>
 <tr data-code="WORKLOAD_DECLARATION_INVALID" data-exit="2" data-stage="config" data-details=""><td><code>WORKLOAD_DECLARATION_INVALID</code></td><td>The tabular Workload declaration fails validation during Study creation.</td><td>2</td><td><code>config</code></td><td>None</td></tr>
 </tbody></table>
+
+
+<p class="sub2" id="tabular-model-families">Model families</p>
+<div class="prose">
+<p>The tabular family shortlist starts with the linear model. The linear model's diagnostics can motivate an Explainable Boosting Machine or histogram gradient boosting. A declared interpretability requirement excludes histogram gradient boosting from the shortlist.</p>
+<p>The <code>ml</code> extra pins <code>interpret-core==0.7.3</code> for the Explainable Boosting Machine. Histogram gradient boosting uses scikit-learn. The family fits accept prepared training and evaluation rows. The Study's variant writer will supply those rows fold by fold.</p>
+</div>
