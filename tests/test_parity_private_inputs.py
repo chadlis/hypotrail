@@ -31,7 +31,7 @@ class LoaderTest(unittest.TestCase):
         }
         self.calls = []
 
-    def run_loader(self, token="synthetic", raw=None, pin=None, replacement=None, index_ref="test-index"):
+    def run_loader(self, token="synthetic", raw=None, pin=None, replacement=None, index_ref="test-index", **options):
         index = json.dumps(self.entries).encode() if raw is None else raw
 
         def fetch(path, commit, credential, limit):
@@ -40,7 +40,7 @@ class LoaderTest(unittest.TestCase):
                 return index
             return replacement if replacement is not None else path[:-4].encode()
 
-        loader.stage(token, "index.json", index_ref, pin or digest(index), self.destination, fetch)
+        loader.stage(token, "index.json", index_ref, pin or digest(index), self.destination, fetch, **options)
 
     def test_success(self):
         self.run_loader()
@@ -57,6 +57,45 @@ class LoaderTest(unittest.TestCase):
         with self.assertRaises(loader.Invalid):
             self.run_loader(token="")
         self.assertEqual(self.calls, [])
+
+    def test_reference_profile_fetches_and_stages_only_the_references(self):
+        self.run_loader(profile="references")
+        self.assertEqual(self.calls, [
+            ("index.json", "test-index"),
+            ("french_reference.txt", self.commit),
+            ("english_twin.txt", self.commit),
+        ])
+        self.assertEqual(
+            {path.name: path.read_bytes() for path in self.destination.iterdir()},
+            {"french_reference": b"french_reference", "english_twin": b"english_twin"},
+        )
+
+    def test_reference_profile_checks_the_unselected_manifest_entry(self):
+        self.entries["t11_assignment"]["commit"] = "main"
+        with self.assertRaises(loader.Invalid):
+            self.run_loader(profile="references")
+        self.assertEqual(self.calls, [("index.json", "test-index")])
+        self.assertFalse(self.destination.exists())
+
+    def test_invalid_profile_never_requests(self):
+        for profile in ("", "reference", "t11_assignment"):
+            with self.subTest(profile=profile), self.assertRaises(loader.Invalid):
+                self.run_loader(profile=profile)
+        self.assertEqual(self.calls, [])
+        self.assertFalse(self.destination.exists())
+
+    def test_cli_selects_the_trusted_profile(self):
+        environ = {
+            "PARITY_INPUT_PROFILE": "references",
+            "PARITY_LEARNING_READ_TOKEN": "synthetic",
+            "PARITY_INDEX_PATH": "index.json",
+            "PARITY_INDEX_REF": "test-index",
+            "PARITY_INDEX_SHA256": "0" * 64,
+            "RUNNER_TEMP": str(self.destination.parent),
+        }
+        with patch.dict(os.environ, environ, clear=True), patch.object(loader, "stage") as stage:
+            self.assertEqual(loader.main(), 0)
+        self.assertEqual(stage.call_args.kwargs["profile"], "references")
 
     def test_cli_omits_private_diagnostics_on_missing_token(self):
         environ = {

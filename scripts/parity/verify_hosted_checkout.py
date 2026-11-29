@@ -8,6 +8,22 @@ import sys
 
 
 PROFILES = {
+    "393": (
+        "cli-discover",
+        {
+            "README.md": "d6d7f732b96f51d072e01592de8c081f762b8dec",
+            "clients/vscode/contract.json": "4f82c86a87df7031782692de7f3ed51d3b6a6d26",
+            "docs/handbook/chapters/04-study-and-attempts.html": "60471e73a572e901e2e489b54230c7c175579e19",
+            "docs/handbook/chapters/22-tabular-regression-track.html": "b6564c94d5b69c23229f46fde9ee293065749309",
+            "docs/handbook/handbook.html": "49f90a3e49d4ce24f5b2b5bf15364571b9abf693",
+            "src/hypotrail/cli.py": "0a59d686f5bf16e31f10bc62d718c2a3353e6445",
+            "src/hypotrail/ml/tabular/journey.py": "01f64be16430110464e02a57bb3e6f28d486d3e4",
+            "tests/test_handbook.py": "74e1281231d49a745b6adb6b9bce6a4adf01ae29",
+            "tests/test_journey_read.py": "9455e4041d178cca0956a62c5ec4aca2a974ab06",
+            "tests/test_order_probe.py": "7bd791aa659a084f294b6a254f0b411d950c29f6",
+            "tests/test_workload_resolution.py": "efb8e8d4193cfc51eeb532b299672b646da06fed",
+        },
+    ),
     "383": (
         "projector",
         {
