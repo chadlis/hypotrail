@@ -130,11 +130,21 @@
               "report": {"type": "object", "minProperties": 1},
               "engine": {
                 "type": "object",
-                "required": ["brief", "trials", "diagnostic_checks", "variant_names", "html", "titles"],
+                "required": ["brief", "trials", "trial_sentences", "diagnostic_checks", "variant_names", "html", "titles"],
                 "additionalProperties": false,
                 "properties": {
                   "brief": {"type": "object"},
                   "trials": {"type": "object"},
+                  "trial_sentences": {
+                    "type": "object",
+                    "required": ["budget", "feature_flag", "calibration_flag"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "budget": {"type": "string"},
+                      "feature_flag": {"type": "string"},
+                      "calibration_flag": {"type": "string"}
+                    }
+                  },
                   "diagnostic_checks": {"type": "object"},
                   "variant_names": {"type": "object"},
                   "html": {"type": "object"},

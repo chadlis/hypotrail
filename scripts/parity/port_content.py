@@ -1872,6 +1872,45 @@ def read_report_title_copy(lesson: Source, cite: Source) -> dict[str, str]:
     }
 
 
+def read_report_trial_sentences(source: Source) -> dict[str, str]:
+    """Read the budget and diagnostic sentences, without their report markup."""
+    text = source.content.decode("utf-8")
+    functions = {node.name: node for node in ast.parse(text, source.path).body
+                 if isinstance(node, ast.FunctionDef)}
+    bindings = _JOURNEY_MODULE.read_bytes()
+
+    def sentence(function: str, opening: str, skip: int, binding: str, fields: dict[str, str]) -> str:
+        expression, = [node for node in ast.walk(functions[function])
+                       if isinstance(node, ast.JoinedStr) and node.values
+                       and isinstance(node.values[0], ast.Constant) and node.values[0].value == opening]
+        visible = ast.JoinedStr(values=expression.values[skip:])
+        return named_template(_english(visible, text), _mapped_binding_fields(bindings, binding, fields))
+
+    budget = sentence("section", '<p data-budget="', 3, "report_trial_budget_fields", {
+        'e(lab["budget"])': "label",
+        'e(lab["budget_text"])': "description",
+        '_lit("structure", budget.get("used"))': 'budget.get("used")',
+        '_lit("structure", budget.get("max"))': 'budget.get("max")',
+    })
+    feature_flag = sentence("_shortlist", '<li data-check="', 3, "report_trial_feature_flag_fields", {
+        'e(CHECK_WORDS[lang][key])': "label",
+        '_lit("identifier", c.get("feature", ""), "code")': 'check.get("feature", "")',
+        '_num(citer, rid, ["linear_checks", key, str(i), "p_value"], "f4")': "p_value",
+    })
+    calibration_flag = sentence(
+        "_shortlist", '<li data-check="calibration_slope">', 1, "report_trial_calibration_flag_fields", {
+            'e(CHECK_WORDS[lang]["calibration_slope"])': "label",
+            '_num(citer, rid, ["linear_checks", "calibration_slope", "slope"], "f2")': "slope",
+        },
+    )
+    prefix, detail = re.fullmatch(r"([^<>]+)</strong>([^<>]+)", budget).groups()
+    return {
+        "budget": prefix + detail,
+        "feature_flag": re.fullmatch(r"([^<>]+)</li>", feature_flag).group(1),
+        "calibration_flag": re.fullmatch(r"([^<>]+)</li>", calibration_flag).group(1),
+    }
+
+
 def read_report_engine_copy(narrative: Source, trials: Source, html: Source) -> dict:
     """Read the report-specific brief and comparison labels authored outside YAML."""
     brief = ast.literal_eval(_english_branch(_assignments(narrative)["BRIEF_LABELS"]))
@@ -1882,6 +1921,7 @@ def read_report_engine_copy(narrative: Source, trials: Source, html: Source) -> 
     return {
         "brief": brief,
         "trials": labels,
+        "trial_sentences": read_report_trial_sentences(trials),
         "diagnostic_checks": ast.literal_eval(_english_branch(trials_constants["CHECK_WORDS"])),
         "variant_names": ast.literal_eval(_assignments(html)["MODEL_NAMES_EXTRA"]),
         "html": read_report_html_copy(html),

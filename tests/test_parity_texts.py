@@ -1337,6 +1337,25 @@ def test_lesson_report_preserves_both_citation_titles_and_the_document_title():
     )) == "The Study · example-workload"
 
 
+def test_lesson_report_trial_sentences_keep_punctuation_and_recorded_fields():
+    from hypotrail.ml.tabular import journey
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/lesson.json").read_bytes())
+    engine = catalog["data"]["engine"]
+    sentences = engine["trial_sentences"]
+    labels = engine["trials"]
+    checks = engine["diagnostic_checks"]
+    assert sentences["budget"].format_map(journey.report_trial_budget_fields(
+        labels["budget"], labels["budget_text"], {"used": 2, "max": 3},
+    )) == "Variant budget: 2 variants confirmed out of 3."
+    assert sentences["feature_flag"].format_map(journey.report_trial_feature_flag_fields(
+        checks["nonlinearity"], {"feature": "weight"}, "0.0123",
+    )) == "a shape the linear model does not follow: weight (p 0.0123)"
+    assert sentences["calibration_flag"].format_map(journey.report_trial_calibration_flag_fields(
+        checks["calibration_slope"], "0.72",
+    )) == "scores too extreme or too flat (calibration slope): 0.72"
+
+
 def test_lesson_report_table_and_annex_copy_keep_the_source_boundaries():
     from hypotrail.ml.tabular.journey import report_model_fields
 
