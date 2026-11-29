@@ -17,11 +17,13 @@ def inputs(tmp_path):
     return tabular_inputs(tmp_path)
 
 
-def tabular_inputs(tmp_path):
+def tabular_inputs(tmp_path, *, ordered_split=True):
     examples = tmp_path / "examples"
     directory = examples / "auto_mpg"
     directory.mkdir(parents=True)
     declaration = json.loads((EXAMPLES / "auto_mpg" / "workload.json").read_bytes())
+    if not ordered_split:
+        declaration.pop("split_order_column", None)
     declaration["memberships"] = {
         "sha256": hashlib.sha256(MEMBERSHIPS).hexdigest(),
         "dev": 2,

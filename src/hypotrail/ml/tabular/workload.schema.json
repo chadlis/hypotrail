@@ -38,6 +38,7 @@
     "target_column": {"$ref": "#/$defs/text"},
     "target_unit": {"$ref": "#/$defs/text"},
     "prediction_moment": {"$ref": "#/$defs/text"},
+    "split_order_column": {"$ref": "#/$defs/text", "description": "The declared numeric time column for an ordered fold chart."},
     "preparation": {
       "type": "object",
       "additionalProperties": false,

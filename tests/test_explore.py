@@ -193,11 +193,14 @@ def test_correlation_insufficient_numeric_pairs_have_no_association():
 
 
 @pytest.fixture
-def exploration_study(tmp_path, monkeypatch):
+def exploration_study(tmp_path, monkeypatch, request):
     examples = tmp_path / "examples"
     workload = examples / "auto_mpg" / "workload.json"
     workload.parent.mkdir(parents=True)
     declared = json.loads((EXAMPLES / "auto_mpg" / "workload.json").read_bytes())
+    declared.pop("split_order_column", None)
+    if getattr(request, "param", False):
+        declared["split_order_column"] = "model_year"
     membership = tmp_path / "assignment.csv"
     membership.write_bytes(("row_id,partition,fold\n" + "".join(
         f"L{item},dev,{1 + item % 2}\n" for item in range(1, 11)
@@ -217,10 +220,14 @@ def exploration_study(tmp_path, monkeypatch):
         writer.writerow({
             "row_id": f"L{item}", "fold": 1 + item % 2, "mpg": f"{item}.5" if item != 3 else "BAD_TARGET",
             "cylinders": 4, "displacement": 100, "horsepower": item if item != 3 else "", "weight": 2000 + item,
-            "acceleration": 10 + item, "model_year": 77, "origin": "1", "car_name": 'café, "synthetic"\ncar',
+            "acceleration": 10 + item, "model_year": 70 + 8 * (item % 2) + (item > 5),
+            "origin": "1", "car_name": 'café, "synthetic"\ncar',
         })
     export = tmp_path / "export.csv"
-    export.write_bytes(exported.getvalue().encode().replace(b"BAD_TARGET", b"\xff"))
+    raw = exported.getvalue().encode().replace(b"BAD_TARGET", b"\xff")
+    if getattr(request, "param", False):
+        raw = raw.replace("café".encode(), b"caf\xff")
+    export.write_bytes(raw)
     monkeypatch.setenv("HYPOTRAIL_TABULAR_DEV_FILE", str(export))
     monkeypatch.setenv("HYPOTRAIL_TABULAR_DEV_SHA256", canonical.sha256_hex(export.read_bytes()))
     return study, export
@@ -306,6 +313,42 @@ def test_cli_split_needs_no_export_and_stale_requests_refuse_before_reading_it(e
         code, payload, err = explore_cli(study, analysis, sequence=sequence)
         assert code != 0 and payload["error"]["code"] == fault, (payload, err)
         assert study_bytes(study) == before
+
+
+@pytest.mark.parametrize("exploration_study", [True], indirect=True)
+def test_cli_temporal_split_records_each_fold_range_without_reading_targets(exploration_study, monkeypatch):
+    study, export = exploration_study
+    code, payload, err = explore_cli(study, "split", sequence=2)
+    assert code == 0, (payload, err)
+    receipt = payload["exploration"]
+    assert receipt["rows_read"] == 10 and receipt["reads_target"] is False
+    record = canonical.loads(artifacts.read_verified(study, receipt["artifact"]))
+    assert record["development_sha256"] == canonical.sha256_hex(export.read_bytes())
+    assert record["values"] == {
+        "n_rows": 10, "folds": 2, "fold_rows": [{"fold": 1, "n_rows": 5}, {"fold": 2, "n_rows": 5}],
+        "public_check_rows": 1, "order_column": "model_year",
+        "fold_ranges": [{"fold": 1, "min": 70, "max": 71}, {"fold": 2, "min": 78, "max": 79}],
+    }
+    before = study_bytes(study)
+    monkeypatch.setenv("HYPOTRAIL_TABULAR_DEV_SHA256", "1" * 64)
+    code, payload, err = explore_cli(study, "split", sequence=2)
+    assert code != 0 and payload["error"]["code"] == "REQUEST_CONFLICT", (payload, err)
+    assert payload["error"]["details"]["differs"] == ["development_sha256"]
+    assert study_bytes(study) == before
+
+
+@pytest.mark.parametrize("exploration_study", [True], indirect=True)
+def test_cli_temporal_split_refuses_wrong_membership_without_writing(exploration_study, monkeypatch):
+    study, export = exploration_study
+    sentinel = b"synthetic-private-time-sentinel"
+    raw = export.read_bytes().replace(b"L3,2,", b"synthetic-final,2,").replace(b"\xff", sentinel)
+    export.write_bytes(raw)
+    monkeypatch.setenv("HYPOTRAIL_TABULAR_DEV_SHA256", canonical.sha256_hex(raw))
+    before = study_bytes(study)
+    code, payload, err = explore_cli(study, "split", sequence=2)
+    assert code != 0 and payload["error"]["code"] == "DATA_INTEGRITY", (payload, err)
+    assert sentinel not in (json.dumps(payload) + err).encode()
+    assert study_bytes(study) == before and all(sentinel not in content for content in before.values())
 
 
 def test_cli_replays_the_same_analysis_and_refuses_request_reuse(exploration_study, monkeypatch):

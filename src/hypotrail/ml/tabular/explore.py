@@ -17,7 +17,7 @@ from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 from hypotrail.ml.profile import LEVEL, associate, clustering_order
 from hypotrail.ml.tabular import development
-from hypotrail.ml.tabular.study import SAMPLING_ROLE
+from hypotrail.ml.tabular.study import SAMPLING_ROLE, split_order_column
 
 
 Cell = float | int | str | None
@@ -281,6 +281,30 @@ def _correlation(columns: Mapping, names: tuple[str, ...], rows: Sequence[tuple]
     }
 
 
+def _split(declaration: Mapping, source: DevelopmentView) -> dict:
+    counts = Counter(source.folds)
+    values = {
+        "n_rows": len(source.ids), "folds": len(counts),
+        "fold_rows": [{"fold": fold, "n_rows": count} for fold, count in sorted(counts.items())],
+        "public_check_rows": declaration["memberships"][PUBLIC_CHECK],
+    }
+    column = declaration.get("split_order_column")
+    if column is None:
+        return {"values": values, "rows_read": 0, "reads_target": False}
+
+    times = _project(source, source.ids, (column,))
+    by_fold = {fold: [] for fold in counts}
+    for fold, (value,) in zip(source.folds, times, strict=True):
+        if value is None:
+            raise IntegrityError("DATA_INTEGRITY", "The ordered split requires a time value for every development row.", stage="integrity")
+        by_fold[fold].append(value)
+    values["order_column"] = column
+    values["fold_ranges"] = [
+        {"fold": fold, "min": min(members), "max": max(members)} for fold, members in sorted(by_fold.items())
+    ]
+    return {"values": values, "rows_read": len(times), "reads_target": False}
+
+
 def compute(
     analysis: str, declaration: Mapping, source: DevelopmentView, *, column: str | None = None, seed: str | None = None,
 ) -> dict:
@@ -288,13 +312,7 @@ def compute(
     if column is not None and analysis != "distribution":
         raise ValueError("Only distribution takes a column.")
     if analysis == "split":
-        counts = Counter(source.folds)
-        values = {
-            "n_rows": len(source.ids), "folds": len(counts),
-            "fold_rows": [{"fold": fold, "n_rows": count} for fold, count in sorted(counts.items())],
-            "public_check_rows": declaration["memberships"][PUBLIC_CHECK],
-        }
-        return {"values": values, "rows_read": 0, "reads_target": False}
+        return _split(declaration, source)
 
     columns = declaration["columns"]
     target = declaration["target_column"]
@@ -349,7 +367,7 @@ def _replay(study: Path, identifier: str, request_id: str, identity: dict) -> di
     if identifier != f"exploration-{ref['sha256']}":
         raise IntegrityError("ARTIFACT_INTEGRITY", "The recorded exploration does not match its ID.", stage="artifact")
     record = canonical.loads(artifacts.read_verified(study, ref))
-    requested_pin = os.environ.get(development.PIN_ENV) if identity["analysis"] != "split" else None
+    requested_pin = os.environ.get(development.PIN_ENV) if record["development_sha256"] is not None else None
     differs = [key for key, value in identity.items() if record[key] != value]
     if requested_pin and record["development_sha256"] != requested_pin:
         differs.append("development_sha256")
@@ -374,12 +392,13 @@ def _explore_locked(study: Path, write: study_write.Write, analysis: str, column
         if column == declaration["target_column"] or metadata.get("role") not in ("feature", "time"):
             raise study_write.invalid_arguments("Distribution requires a feature or time column.", study_write.EXPLORE)
     digest, seed = None, None
-    if analysis == "split":
+    if analysis == "split" and split_order_column(declaration) is None:
         expected, population = development.assignments(study, spec)
         source = DevelopmentView(tuple(expected), tuple(int(value) for value in expected.values()))
     else:
-        sampling = _sampling(study, spec, declaration)
-        declaration["columns"] = {name: declaration["columns"][name] for name in sampling["columns"]}
+        if analysis != "split":
+            sampling = _sampling(study, spec, declaration)
+            declaration["columns"] = {name: declaration["columns"][name] for name in sampling["columns"]}
         export = development.project(study, spec, declaration)
         digest, population = export.digest, export.population
         source = DevelopmentView(export.ids, export.folds, export.cells)

@@ -189,7 +189,7 @@ def review_import_scenario(tmp_path):
 
 def explore_scenario(tmp_path):
     study = tmp_path / "study"
-    initialize_tabular(tabular_inputs(tmp_path), study)
+    initialize_tabular(tabular_inputs(tmp_path, ordered_split=False), study)
     return study, lambda: run_json(
         "explore", "--study", study, "--analysis", "split", "--request-id", "w-explore", "--read-sequence", seq(study),
     )

@@ -28,6 +28,18 @@ def _private_directory(study: Path) -> None:
         raise study_write.invalid_arguments("The tabular Study must be a directory accessible only to its owner.", study_write.INIT)
 
 
+def split_order_column(declared: dict) -> str | None:
+    """Return the explicit numeric time column for a Workload's ordered split."""
+    name = declared.get("split_order_column")
+    if name is not None:
+        column = declared["columns"].get(name, {})
+        if name == declared["target_column"] or column.get("role") != "time" or column.get("type") not in ("numeric", "integer"):
+            raise InvalidInputError(
+                "WORKLOAD_DECLARATION_INVALID", "The ordered split must name a numeric time column.", stage="config",
+            )
+    return name
+
+
 def _declaration(path: Path) -> dict:
     try:
         declared = canonical.loads((path / "workload.json").read_bytes())
@@ -36,6 +48,7 @@ def _declaration(path: Path) -> dict:
     schema = canonical.loads(Path(__file__).with_name("workload.schema.json").read_bytes())
     if not Draft202012Validator(schema).is_valid(declared):
         raise InvalidInputError("WORKLOAD_DECLARATION_INVALID", "The tabular Workload declaration is invalid.", stage="config")
+    split_order_column(declared)
     return declared
 
 
