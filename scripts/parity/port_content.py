@@ -256,6 +256,8 @@ _PAGE_COPY = {
     "delegatedScope", "sourceResults", "staleResult", "staleBadge", "devColumn", "finalColumn",
     "notionsIntro", "notionsNone", "notionsReading", "conceptCards", "inYourStudy",
     "deliverablesOne", "deliverablesFailedOne", "notGeneratedYet", "regenerate", "askInChat",
+    "reviewCard", "notByYou", "valueLine", "toJudge", "reopenedCard", "setAside", "holdCard",
+    "holdNote", "executionCard", "executionBody", "after",
     "automation", "ledger",
 }
 _LEARN_COPY = {
