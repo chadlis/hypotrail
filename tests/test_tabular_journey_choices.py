@@ -604,6 +604,15 @@ def test_adopted_preparation_changes_native_fit_and_preserves_the_fixed_missing_
     legacy, _ = assess(study, "linear")
     quality = _structural_exploration(study, "quality")
     distribution = _structural_exploration(study, "distribution", column="horsepower")
+    expected = json.loads((_REFERENCE / "08-preprocessing-pause.json").read_bytes())["summary"]["next_action"]["pause"]
+    selector = ("journey", "--study", study, "--part", "pause", "--step", "preprocessing")
+    pause = command(*selector)["pause"]
+    assert pause["kind"] == expected["kind"] and pause["question"] == expected["question"]
+    assert pause["cited_ids"] == [layout.read_spec(study)["revision"], quality, distribution]
+    assert pause["value"]["id"] == "draft"
+    comparison = command(*selector, "--value", "default")["pause"]
+    assert comparison["value"]["id"] == "default"
+    assert comparison["cited_ids"] == pause["cited_ids"]
     _record_synthetic_choice(study, "preprocessing", "draft", evidence=(quality, distribution))
     sequence = command("status", "--study", study)["write_sequence"]
     code, adopted, err = execute(study, sequence=sequence, request_id="synthetic-adopted-draft")

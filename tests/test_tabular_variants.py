@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 from _study_helpers import run_json
 from test_tabular_diagnostics import assessed_study
@@ -127,9 +130,19 @@ def test_native_variant_selection_reads_only_the_verified_development_pair(asses
     declaration = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
     before = run_json("status", "--study", study)
     assert variants.read_selection(study, spec, declaration) == {
-        "draft": ("ridge_nested_cv", "ebm"), "adopted": (),
+        "draft": ("ridge_nested_cv", "ebm"), "adopted": (), "nonlinear_features": ("horsepower", "weight"),
         "cited_ids": tuple(assessments[name]["assessment_id"] for name in ("mean_baseline", "linear")),
     }
+    approved = Path(__file__).parent / "fixtures" / "parity" / "reference-en" / "12-model_variant-pause.json"
+    expected = json.loads(approved.read_bytes())["summary"]["next_action"]["pause"]
+    code, response, err = run_json("journey", "--study", study, "--part", "pause", "--step", "model_variant")
+    assert code == 0, err
+    pause = response["pause"]
+    assert pause["kind"] == expected["kind"] and pause["question"] == expected["question"]
+    assert pause["value"]["id"] == variants.variant_choice_id(declaration, ("ridge_nested_cv", "ebm"))
+    assert pause["cited_ids"] == [
+        spec["revision"], *(assessments[name]["assessment_id"] for name in ("mean_baseline", "linear")),
+    ]
     assert run_json("status", "--study", study) == before
 
 
@@ -145,7 +158,7 @@ def test_variant_selection_waits_for_the_development_pair(development_study, mon
         pytest.fail("Do not read development points without both current Assessments")
 
     monkeypatch.setattr(diagnostics, "read_development", unexpected_diagnostics)
-    assert variants.read_selection(study, spec, declaration) == {"draft": (), "adopted": (), "cited_ids": ()}
+    assert variants.read_selection(study, spec, declaration) == {"draft": (), "adopted": (), "cited_ids": (), "nonlinear_features": ()}
 
 
 @pytest.mark.parametrize("diagnostics", [None, {}, {"linear_checks": {"flags": []}}])

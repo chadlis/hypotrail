@@ -3,6 +3,7 @@
 from collections.abc import Mapping, Sequence
 import json
 from math import isfinite
+import os
 from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
@@ -15,6 +16,9 @@ from .exploration_records import target_looks
 _CONTENT = Path(__file__).with_suffix("")
 _DISCOVER_DATA = "discover_data"
 _SUCCESS_CRITERION = "success_criterion"
+_PREPARATION = "preprocessing"
+_MODEL_VARIANT = "model_variant"
+_REVIEW_POSITIONS = {_SUCCESS_CRITERION: 6, _PREPARATION: 8, _MODEL_VARIANT: 11}
 _CRITERION_SHARES = (0.05, 0.1, 0.2)
 
 
@@ -67,6 +71,10 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
         if value is not None and value not in {str(share) for share in _CRITERION_SHARES}:
             return "That value is unavailable for the success criterion"
         return None
+    if step == _PREPARATION and part == "pause" and value in (None, "draft", "default"):
+        return None
+    if step == _MODEL_VARIANT and part == "pause" and value is None:
+        return None
     if step not in ("current", _DISCOVER_DATA):
         return "That step is unavailable in this journey"
     if value is not None:
@@ -99,17 +107,22 @@ def read(
     card_copy = _catalog("step_cards")["steps"][_DISCOVER_DATA]
     glossary = _catalog("glossary")["terms"] if part in ("pause", "glossary", "all") else {}
     pause = None
-    if step == _SUCCESS_CRITERION:
-        _, applied = guide.step_decisions(history)
-        spoken = applied.get("error_metric")
-        measure = error_measure(declaration, spoken["option_id"] if spoken is not None else None)
-        review = {**steps, "current": {"step": step, "n": 6}, "total": len(content["engine"])}
-        context = _criterion_context(declaration, measure, value)
+    if step in _REVIEW_POSITIONS:
+        review = {**steps, "current": {"step": step, "n": _REVIEW_POSITIONS[step]}, "total": len(content["engine"])}
+        if step == _SUCCESS_CRITERION:
+            _, applied = guide.step_decisions(history)
+            spoken = applied.get("error_metric")
+            measure = error_measure(declaration, spoken["option_id"] if spoken is not None else None)
+            context = _criterion_context(declaration, measure, value)
+            templates: guide.PauseTemplates = {}
+            if value is not None:
+                chosen = next(choice for choice in criterion_choices(declaration, measure) if choice["id"] == value)
+                templates["value"] = {"id": criterion_id(chosen["value"]), "words": context["restatement"]}
+        elif step == _PREPARATION:
+            context, templates = _preparation_review(study, spec, declaration, history, journal, value)
+        else:
+            context, templates = _variant_review(study, spec, declaration)
         frame = guide.pause(review, spec["revision"], context)
-        templates: guide.PauseTemplates = {}
-        if value is not None:
-            chosen = next(choice for choice in criterion_choices(declaration, measure) if choice["id"] == value)
-            templates["value"] = {"id": criterion_id(chosen["value"]), "words": context["restatement"]}
         pause = guide.enrich(frame, templates, lambda *_: None)
         pause["evidence"] = []
     elif part in ("pause", "all"):
@@ -146,6 +159,59 @@ def read(
         "whatif": None,
         "after": None,
     }
+
+
+def _preparation_review(study, spec, workload, history, journal, selected) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+    from .development import PIN_ENV
+    from .exploration_records import preparation_evidence
+    from .study import SAMPLING_ROLE
+
+    pin = os.environ.get(PIN_ENV)
+    distribution_columns = workload.get("preparation", {}).get("log_transform", ())
+    evidence = preparation_evidence(
+        study, spec, journal, development_sha256=pin, distribution_columns=distribution_columns,
+    ) if pin else None
+    if evidence is None:
+        return {"availability": "blocked"}, {}
+    quality, distributions = evidence
+    sample = next((entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == SAMPLING_ROLE), None)
+    order = canonical.loads(artifacts.read_verified(study, sample))["columns"] if sample is not None else None
+    draft = preprocessing_draft(
+        workload, quality, distributions, kept_uncertain=applied_uncertain_features(workload, history), column_order=order,
+    )
+    copy = _catalog("texts")["python"]["preparation"]
+    decision_id = selected or ("draft" if draft["drafted"] else "default")
+    reasons = draft["reasons"]
+    if decision_id == "default":
+        proposal = draft["alternatives"][0]["why"]
+    elif len(reasons) == 1 and reasons[0]["rule"] == "signed_log":
+        proposal = copy["signed_log_proposal"].format(feature=reasons[0]["column"])
+    else:
+        return {"availability": "blocked"}, {}
+    cited_ids = [quality[0], *(identifier for identifier, _ in distributions.values())]
+    return {"restatement": proposal, "cited_ids": cited_ids}, {"value": {"id": decision_id, "words": proposal}}
+
+
+def _variant_review(study, spec, workload) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+    from .variants import read_selection, variant_choice_id
+
+    read = read_selection(study, spec, workload)
+    draft = read["draft"]
+    if not draft:
+        return {"availability": "blocked"}, {}
+    copy = _catalog("texts")["python"]
+    identifier = variant_choice_id(workload, draft)
+    features = read["nonlinear_features"]
+    cited_ids = list(read["cited_ids"])
+    if draft == ("ridge_nested_cv", "ebm") and features:
+        last = copy["trials"]["last_separator"]
+        names = last.join((", ".join(features[:-1]), features[-1])) if len(features) > 1 else features[0]
+        proposal = copy["trials"]["tuned_ebm_proposal"].format(features=names)
+        return {"restatement": proposal, "cited_ids": cited_ids}, {"value": {"id": identifier, "words": proposal}}
+    if draft != ("ridge_nested_cv",):
+        return {"availability": "blocked"}, {}
+    option = {"id": identifier, "label": copy["trials"]["tuned"], "value": draft, "recommended": True}
+    return {"question": copy["pickers"]["questions"][_MODEL_VARIANT], "choice_options": [option], "cited_ids": cited_ids}, {}
 
 
 def duplicate_counts(out: Mapping[str, int]) -> dict[str, int]:

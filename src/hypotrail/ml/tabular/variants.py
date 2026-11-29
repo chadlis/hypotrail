@@ -118,10 +118,15 @@ def read_selection(study: Path, spec: dict, declaration: Mapping) -> dict:
     adopted = applied_variants(declaration, decisions.history(study))
     pair = _development_assessments(study, revisions.identity(spec), manifests)
     if len(pair) != 2:
-        return {"draft": (), "adopted": adopted, "cited_ids": ()}
+        return {"draft": (), "adopted": adopted, "cited_ids": (), "nonlinear_features": ()}
     baseline, linear = pair["mean_baseline"], pair["linear"]
     verified = diagnostics.read_development(study, baseline_assessment_id=baseline, linear_assessment_id=linear)
-    return {"draft": draft_variants(declaration, spec, manifests, verified), "adopted": adopted, "cited_ids": (baseline, linear)}
+    flags = verified["linear_checks"]["flags"]
+    nonlinear = tuple(dict.fromkeys(flag["feature"] for flag in flags if flag["check"] == "nonlinearity" and flag.get("feature")))
+    return {
+        "draft": draft_variants(declaration, spec, manifests, verified), "adopted": adopted,
+        "cited_ids": (baseline, linear), "nonlinear_features": nonlinear,
+    }
 
 
 def variant_choice_id(declaration: Mapping, selection: Sequence[str]) -> str:
