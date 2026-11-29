@@ -3500,8 +3500,10 @@
         "facts": {
           "source_prefix": "Source: ",
           "note": "Statements of the case are never decisions: each one keeps its status and source.",
-          "structure": "Structure"
+          "structure": "Structure",
+          "missing": "not available"
         },
+        "result_question": "Question.",
         "history": {
           "title": "Historical record",
           "note": "Historical results remain inspectable and are not current adoption evidence.",
@@ -3526,7 +3528,11 @@
           "partition_prefix": "Partition ",
           "fingerprint_prefix": "; code fingerprint ",
           "purposes_prefix": "Purposes recorded: ",
-          "selection_prefix": "Validation rows used for selection: "
+          "selection_prefix": "Validation rows used for selection: ",
+          "partition_missing": "not recorded",
+          "purposes_missing": "none",
+          "selection_used": "yes",
+          "selection_unused": "no"
         }
       },
       "titles": {
