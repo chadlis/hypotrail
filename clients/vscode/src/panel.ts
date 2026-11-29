@@ -10,8 +10,11 @@ import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import contract from "../contract.json";
-import { checkoutRoot, isLessonTrack, newRequestId, readFigures, readLesson, readProfile, readStudy, readTrackLesson, recordDecision, type DecisionInput, type LessonTrack, type Outcome } from "./bridge";
+import { checkoutRoot, isLessonTrack, newRequestId, readFigures, readJourney, readLesson, readProfile, readStudy, readTrackLesson, recordDecision, type DecisionInput, type LessonTrack, type Outcome } from "./bridge";
 import { bodyOf, cardsOf, packStationsOf, pendingLessonPart, usableFigures, usableLesson, type View } from "./content";
+
+import { journeyReceiver, servesLegacyPanel, type JourneyRead } from "./journey/controller";
+import { renderHtml } from "./journey/html";
 
 export type Target = { study: string; decision?: string };
 
@@ -31,6 +34,8 @@ let inFlight = false;
 let figures: Record<string, unknown> | undefined;
 let profile: Outcome | undefined;
 let lesson: Record<string, unknown> | undefined;
+let journey: ((message: unknown) => void) | undefined;
+let opening = 0;
 
 function panelFor(next: Target | undefined): boolean {
   if (panel && (inFlight || unanswered)) {
@@ -38,6 +43,7 @@ function panelFor(next: Target | undefined): boolean {
     return false;
   }
   target = next;
+  journey = undefined;
   held = undefined;
   figures = undefined;
   profile = undefined;
@@ -51,6 +57,8 @@ function panelFor(next: Target | undefined): boolean {
     panel.onDidDispose(() => {
       panel = undefined;
       target = undefined;
+      journey = undefined;
+      opening += 1;
       held = undefined;
       figures = undefined;
       profile = undefined;
@@ -63,11 +71,40 @@ function panelFor(next: Target | undefined): boolean {
 }
 
 export function openPanel(next: Target): void {
-  if (panelFor(next)) void read();
+  opening += 1;
+  if (panelFor(next)) {
+    panel!.title = "Hypotrail";
+    void read();
+  }
+}
+
+export async function openStudyRoute(next: Target, probe: JourneyRead = readJourney): Promise<void> {
+  if (panel && (inFlight || unanswered)) {
+    panel.reveal();
+    return;
+  }
+  const request = ++opening;
+  const readPause = () => probe(ROOT, next.study, "pause");
+  const result = await readPause();
+  if (request !== opening) return;
+  if (servesLegacyPanel(result)) {
+    openPanel(next);
+    return;
+  }
+  if (!panelFor(next)) return;
+  const opened = panel!;
+  opened.title = `Hypotrail · ${path.basename(next.study)}`;
+  const receiver = journeyReceiver(result, readPause, (message) => {
+    if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
+  });
+  journey = receiver;
+  setDocument(renderHtml());
 }
 
 export function openStationsPanel(): void {
+  opening += 1;
   if (panelFor(undefined)) {
+    panel!.title = "Hypotrail";
     setDocument(stationsDocument(newNonce(), undefined, '<p>Choose a Track to see its stations.</p>'));
   }
 }
@@ -124,6 +161,10 @@ export const HANDLERS: Record<string, (message: Message) => void> = {
 
 function receive(message: unknown): void {
   if (inFlight || !panel) return;
+  if (journey) {
+    journey(message);
+    return;
+  }
   if (target === undefined) {
     void readStationSelection(panel, message as { nonce?: unknown; track?: unknown } | null);
     return;

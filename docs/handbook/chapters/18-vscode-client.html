@@ -26,12 +26,18 @@
 <tr data-item="compile" data-value="npm run compile"><td>The command that checks the types and compiles, in that folder</td><td><code>npm run compile</code></td></tr>
 </tbody></table></div>
 
+<p class="sub2">The journey panel</p>
+<div class="prose">
+<p>The Study panel command reads <code>journey --part=pause</code> through the bridge. A Track that serves a journey opens the journey panel, and an unsupported Track opens the legacy panel. The journey document brings its styles and classic scripts together under a single per-load nonce. The styles come from the pinned companion's <code>media/css/tokens.css</code> and <code>media/css/core.css</code>. The document receives the Study's read through validated messages after it is ready.</p>
+</div>
+
 <p class="sub2">The line budget</p>
 <div class="prose">
-<p>The client stays under the line budget of the table below, C6 of chadlis/hypotrail#103, which counts TypeScript, HTML and CSS and leaves out the tests and the generated output (D-031 on chadlis/hypotrail#75, item 11). The check is <code>tests/test_client_line_budget.py</code>, a test of the job <code>pytest</code> that needs no Node. It lists the tracked files of the extension's folder at each check and holds no list of files: each file is counted, a test, refused or other, under its kind and its folder. Every line of a counted file counts, blank lines and comments included. One refused file fails the check, wherever it is. The other files (the manifest, the lockfile, <code>contract.json</code>, the kept CLI output) are neither counted nor refused; <code>contract.json</code> holds lists only, one flat object of strings, numbers and lists of them, with no string over 200 characters.</p>
+<p>The owner set separate line budgets for the client code and media directories in OD-4. Both count TypeScript, HTML and CSS and leave out the tests and generated output (D-031 on chadlis/hypotrail#75, item 11). The check is <code>tests/test_client_line_budget.py</code>, a test of the job <code>pytest</code> that needs no Node. It lists the tracked files of the extension's folder at each check and holds no list of files: each file is counted, a test, refused or other, under its kind and its folder. Every line of a counted file counts, blank lines and comments included. One refused file fails the check, wherever it is. The other files (the manifest, the lockfile, <code>contract.json</code>, the kept CLI output) are neither counted nor refused; <code>contract.json</code> holds lists only, one flat object of strings, numbers and lists of them, with no string over 200 characters.</p>
 </div>
 <div class="tblwrap"><table class="tbl" id="client-budget"><thead><tr><th>What</th><th>Value</th></tr></thead><tbody>
-<tr data-item="budget" data-value="5000"><td>The count of lines the client stays under, as its owner amended C6</td><td><code>5000</code></td></tr>
+<tr data-item="source-budget" data-value="10000"><td>The line limit for <code>clients/vscode/src/</code></td><td><code>10000</code></td></tr>
+<tr data-item="media-budget" data-value="19000"><td>The line limit for <code>clients/vscode/media/</code></td><td><code>19000</code></td></tr>
 <tr data-item="counted" data-value=".ts"><td>A counted kind, outside the tests' folder</td><td><code>.ts</code></td></tr>
 <tr data-item="counted" data-value=".tsx"><td>A counted kind, outside the tests' folder</td><td><code>.tsx</code></td></tr>
 <tr data-item="counted" data-value=".mts"><td>A counted kind, outside the tests' folder</td><td><code>.mts</code></td></tr>

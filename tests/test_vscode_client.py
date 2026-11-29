@@ -375,7 +375,12 @@ WATCH_NAMES = ["createFileSystemWatcher", "watch(", "watchFile", "onDidChangeTex
 FILE_READ_NAMES = ["readFile", "readFileSync", "createReadStream", "openTextDocument", "showTextDocument", "vscode.open", "workspace.fs"]
 # The names of a call to a language model through VS Code.
 MODEL_NAMES = ["selectChatModels", "sendRequest"]
-EXPECTED_LISTING = {("clients/vscode/src/bridge.ts", "child_process"), ("clients/vscode/src/panel.ts", "showTextDocument")}
+EXPECTED_LISTING = {
+    ("clients/vscode/src/bridge.ts", "child_process"),
+    ("clients/vscode/src/panel.ts", "showTextDocument"),
+    ("clients/vscode/src/journey/html.ts", "readFile"),
+    ("clients/vscode/src/journey/html.ts", "readFileSync"),
+}
 STUDY_FILE_HOLDERS = ["clients/vscode/src/studies.ts"]
 # Names each found exactly once in the client's sources, in the file given: the one call that creates a webview panel,
 # the one assignment of a webview's document, the one receiver of the document's messages, the one visibility callback
@@ -482,6 +487,8 @@ LET_BINDINGS = {
     ("clients/vscode/src/panel.ts", "profile"): "the answer of the last profile read",
     # D-178 on chadlis/hypotrail#75, item 2, with the #283 line "`bridge.ts` gains `readLesson`, with the same limits as `readFigures`".
     ("clients/vscode/src/panel.ts", "lesson"): "the answer of the last lesson read",
+    ("clients/vscode/src/panel.ts", "journey"): "the current journey document's message receiver",
+    ("clients/vscode/src/panel.ts", "opening"): "the generation of the newest open request",
 }
 
 

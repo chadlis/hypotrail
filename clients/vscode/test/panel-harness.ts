@@ -11,6 +11,11 @@ import { kept } from "./kept";
 import { NO_PROFILE, exit, heldRecorder, profile, recorder, type Answer, type RecordedCall } from "./recorder";
 import * as stub from "./vscode-stub";
 
+// The legacy panel tests exercise its reads and renderer after the capability probe.
+export const legacyStudy = async () => ({
+  outcome: "refusal" as const, exit_code: 2, error: { code: "UNSUPPORTED_CAPABILITY" },
+});
+
 // The root of every workspace holds a digit, a space and markup, so that each document shows such a path in its heading.
 export function workspace(t: TestContext, names: string[]): string[] {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "hypotrail-read 7 <b>-")));
@@ -18,7 +23,7 @@ export function workspace(t: TestContext, names: string[]): string[] {
   for (const panel of stub.state.panels) if (!panel.disposed) panel.dispose();
   stub.reset();
   stub.state.folders = [root];
-  activate({ subscriptions: [], extensionPath: "/home/owner/hypotrail/clients/vscode" } as never);
+  activate({ subscriptions: [], extensionPath: "/home/owner/hypotrail/clients/vscode" } as never, legacyStudy);
   t.after(() => {
     for (const panel of stub.state.panels) if (!panel.disposed) panel.dispose();
   });
@@ -270,7 +275,9 @@ export function cspProblems(document: string): string[] {
 
 // The texts of the client's sources and of contract.json, where an attribute value of a document is looked for.
 export const LITERALS = [
-  ...fs.readdirSync(path.join(__dirname, "..", "..", "src")).map((name) => fs.readFileSync(path.join(__dirname, "..", "..", "src", name), "utf8")),
+  ...fs.readdirSync(path.join(__dirname, "..", "..", "src"), { recursive: true, encoding: "utf8" })
+    .filter((name) => name.endsWith(".ts"))
+    .map((name) => fs.readFileSync(path.join(__dirname, "..", "..", "src", name), "utf8")),
   fs.readFileSync(path.join(__dirname, "..", "..", "contract.json"), "utf8"),
 ].join("\n");
 

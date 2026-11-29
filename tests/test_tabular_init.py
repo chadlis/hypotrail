@@ -79,6 +79,20 @@ def test_init_freezes_the_workload_and_assignment_and_status_has_only_the_initia
     assert "synthetic-private-key" not in json.dumps(status)
 
 
+def test_the_journey_panel_reads_a_synthetic_study_through_the_real_cli(tmp_path, inputs):
+    from test_run_tool_end_to_end import the_tool
+
+    study = tmp_path / "study"
+    initialize(inputs, study)
+
+    reply = the_tool(tmp_path, {}, panel_read=True)
+
+    assert reply == {
+        "text": "journey/1",
+        "calls": [["journey", f"--study={study}", "--part=pause", "--json"]],
+    }
+
+
 def test_missing_or_altered_assignment_is_refused_before_study_creation(tmp_path, inputs):
     study = tmp_path / "study"
     code, payload, err = run_json(*init_arguments(inputs, study))

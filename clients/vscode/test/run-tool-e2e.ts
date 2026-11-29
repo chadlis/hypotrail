@@ -23,7 +23,7 @@ const stub: typeof Stub = require("./vscode-stub");
 const { activate }: typeof Extension = require("../src/extension");
 const { panelOf, runCommand }: typeof PanelHarness = require("./panel-harness");
 
-type Given = { folder: string; input: Record<string, unknown>; tool?: "hypotrail_read_study" | "hypotrail_run"; panelRecord?: boolean | "ranking_review" };
+type Given = { folder: string; input: Record<string, unknown>; tool?: "hypotrail_read_study" | "hypotrail_run"; panelRecord?: boolean | "ranking_review"; panelRead?: boolean };
 
 async function waitForPanel(panel: Stub.StubPanel, marker: RegExp): Promise<string> {
   const deadline = Date.now() + 120_000;
@@ -52,6 +52,17 @@ async function recordInPanel(words: unknown, target: Given["panelRecord"]): Prom
   return waitForPanel(panel, /<a href="[^"]+" data-recorded>/);
 }
 
+async function readJourneyPanel(): Promise<string> {
+  await runCommand();
+  const panel = panelOf();
+  if (panel.documents.length !== 1 || !panel.webview.html.includes('<div id="app"></div>')) {
+    throw new Error("The journey document did not open.");
+  }
+  panel.send({ v: 2, type: "ready" });
+  const [, snapshot] = panel.updates as { type: string; model?: { schema_version?: string } }[];
+  return snapshot?.type === "snapshot" ? snapshot.model?.schema_version ?? "" : "";
+}
+
 async function main(): Promise<void> {
   const given: Given = JSON.parse(fs.readFileSync(0, "utf8"));
   const calls: string[][] = [];
@@ -65,7 +76,9 @@ async function main(): Promise<void> {
   activate({ subscriptions: [], extensionPath: "" } as never);
   let text: string;
   try {
-    if (given.panelRecord) {
+    if (given.panelRead) {
+      text = await readJourneyPanel();
+    } else if (given.panelRecord) {
       text = await recordInPanel(given.input.words, given.panelRecord);
     } else {
       const tool = given.tool ?? "hypotrail_run";
