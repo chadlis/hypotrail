@@ -1,0 +1,22 @@
+{
+  "split": {
+    "read": "explore",
+    "analysis": "split",
+    "column": null,
+    "record_id": "exploration_id",
+    "paths": {
+      "folds": "values.folds",
+      "n_rows": "values.n_rows"
+    }
+  },
+  "eda.target_summary": {
+    "read": "explore",
+    "analysis": "target_summary",
+    "column": null,
+    "record_id": "exploration_id",
+    "paths": {
+      "mean": "values.mean",
+      "sd": "values.sd"
+    }
+  }
+}
