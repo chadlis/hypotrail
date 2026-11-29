@@ -13,7 +13,8 @@
     "onUri",
     "onLanguageModelTool:hypotrail_read_study",
     "onLanguageModelTool:hypotrail_decide",
-    "onLanguageModelTool:hypotrail_run"
+    "onLanguageModelTool:hypotrail_run",
+    "onLanguageModelTool:hypotrail_check_text"
   ],
   "contributes": {
     "commands": [
@@ -169,6 +170,36 @@
             "command",
             "arguments"
           ]
+        }
+      },
+      {
+        "name": "hypotrail_check_text",
+        "toolReferenceName": "hypotrailCheckText",
+        "displayName": "Check numbers in a Hypotrail draft",
+        "userDescription": "Checks the numbers in a draft against the Study and the person's stated figures. It does not write to the Study.",
+        "modelDescription": "Check the draft text before repeating any figures. Give the absolute Study path and the whole draft in text. Give user_text only for the person's own wording that supplies a figure. The result contains the CLI's findings. This read needs no confirmation.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "study": {
+              "type": "string",
+              "description": "The absolute path of the Study in this workspace."
+            },
+            "text": {
+              "type": "string",
+              "description": "The whole draft to check."
+            },
+            "user_text": {
+              "type": "string",
+              "description": "The person's own text that supplies any figures, unchanged."
+            }
+          },
+          "required": [
+            "study",
+            "text"
+          ],
+          "additionalProperties": false
         }
       }
     ]

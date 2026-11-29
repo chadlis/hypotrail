@@ -63,14 +63,26 @@ export function readTrackLesson(root: string, track: LessonTrack): Promise<Outco
   return start(root, args, contract.read_timeout_ms);
 }
 
-function start(root: string, args: string[], timeout: number, env?: NodeJS.ProcessEnv): Promise<Outcome> {
+export function checkNumbers(root: string, study: string, text: string, userText?: string): Promise<Outcome> {
+  const args = ["numbers", "check", `--study=${study}`, "--text=-"];
+  if (userText !== undefined) args.push("--user-text-stdin");
+  const input = userText === undefined ? text : JSON.stringify({ text, user_text: userText });
+  return start(root, [...args, "--json"], contract.read_timeout_ms, { PYTHONIOENCODING: "utf-8" }, input);
+}
+
+function start(root: string, args: string[], timeout: number, env?: NodeJS.ProcessEnv, input?: string): Promise<Outcome> {
   const childEnv = { ...process.env, ...env };
   delete childEnv.GITHUB_ACTIONS;
   delete childEnv.GITHUB_WORKFLOW_REF;
   return new Promise((resolve) => {
-    execFile(contract.program, [...contract.first_arguments, ...args], { cwd: root, timeout, maxBuffer: contract.max_buffer_bytes, env: childEnv }, (error, stdout) => {
+    const child = execFile(contract.program, [...contract.first_arguments, ...args], { cwd: root, timeout, maxBuffer: contract.max_buffer_bytes, env: childEnv }, (error, stdout) => {
       resolve(outcomeOf(error as ExecError, String(stdout)));
     });
+    if (input !== undefined && child.stdin) {
+      // A CLI refusal can close the pipe before consuming input. Keep the exit status and JSON as the outcome.
+      child.stdin.on("error", () => {});
+      child.stdin.end(input, "utf8");
+    }
   });
 }
 

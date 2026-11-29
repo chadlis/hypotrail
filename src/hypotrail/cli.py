@@ -332,8 +332,12 @@ def build_parser() -> argparse.ArgumentParser:
     check_numbers.add_argument("--study", required=True, type=Path, metavar="DIR", help="the Study to read")
     check_numbers.add_argument("--text", required=True, metavar="FILE|-", help="UTF-8 text to check, or - for standard input")
     check_numbers.add_argument("--user-text", type=Path, metavar="FILE", help="UTF-8 text from the person whose numbers can also be repeated")
+    check_numbers.add_argument(
+        "--user-text-stdin", action="store_true",
+        help="with --text=- and without --user-text, read a UTF-8 JSON object with text and user_text strings",
+    )
     check_numbers.add_argument("--json", action="store_true", help="print one JSON object")
-    check_numbers.set_defaults(handler=_check_numbers)
+    check_numbers.set_defaults(handler=_check_numbers, number_check_parser=check_numbers)
 
     figures = commands.add_parser(
         "figures",
@@ -1050,12 +1054,27 @@ def _number_evidence(study, revision):
 
 
 def _check_numbers(args) -> int:
-    from hypotrail.core import numtrace, study
+    from hypotrail.core import canonical, numtrace, study
 
     spec = study.read_spec(args.study)
     evaluator.refuse_protected(spec, stage="numbers_check")
-    text = sys.stdin.read() if args.text == "-" else Path(args.text).read_text(encoding="utf-8")
-    user_text = args.user_text.read_text(encoding="utf-8") if args.user_text else ""
+    if args.user_text_stdin:
+        if args.text != "-" or args.user_text is not None:
+            args.number_check_parser.error("Use --user-text-stdin with --text=- and without --user-text.")
+        try:
+            texts = canonical.loads(sys.stdin.buffer.read())
+        except InvalidInputError:
+            texts = None
+        if (
+            not isinstance(texts, dict)
+            or set(texts) != {"text", "user_text"}
+            or not all(isinstance(value, str) for value in texts.values())
+        ):
+            args.number_check_parser.error("Give one JSON object with string text and user_text fields on standard input.")
+        text, user_text = texts["text"], texts["user_text"]
+    else:
+        text = sys.stdin.read() if args.text == "-" else Path(args.text).read_text(encoding="utf-8")
+        user_text = args.user_text.read_text(encoding="utf-8") if args.user_text else ""
     results = _number_evidence(args.study, spec["revision"])
     findings = numtrace.findings(text, results, user_text=user_text)
     clean = not findings
