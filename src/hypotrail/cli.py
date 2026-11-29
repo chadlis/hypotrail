@@ -370,14 +370,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     journey_commands = journey.add_subparsers(dest="journey_command")
     journey_answer = journey_commands.add_parser("answer", help="record the person's reply to the current journey pause")
-    journey_answer.add_argument("--study", type=Path, metavar="DIR")
-    journey_answer.add_argument("--pause", metavar="ID")
-    journey_answer.add_argument("--option", metavar="ID")
-    journey_answer.add_argument("--value", metavar="ID")
-    journey_answer.add_argument("--words", action="append", default=[], metavar="TEXT")
-    journey_answer.add_argument("--channel", metavar="C")
-    journey_answer.add_argument("--read-sequence", metavar="N")
-    journey_answer.add_argument("--request-id", metavar="ID")
+    journey_answer.add_argument("--study", type=Path, nargs="?", metavar="DIR")
+    journey_answer.add_argument("--pause", nargs="?", metavar="ID")
+    journey_answer.add_argument("--option", nargs="?", metavar="ID")
+    journey_answer.add_argument("--value", nargs="?", const="", metavar="ID")
+    journey_answer.add_argument("--words", nargs="?", const="", action="append", default=[], metavar="TEXT")
+    journey_answer.add_argument("--channel", nargs="?", metavar="C")
+    journey_answer.add_argument("--read-sequence", nargs="?", metavar="N")
+    journey_answer.add_argument("--request-id", nargs="?", metavar="ID")
     journey_answer.add_argument("--json", action="store_true", help="print one JSON object")
     journey_answer.set_defaults(handler=_journey_answer)
 
@@ -1119,6 +1119,7 @@ def _journey_answer(args) -> int:
     if (
         not all((args.pause, args.option, args.channel, args.request_id, args.read_sequence))
         or not args.request_id.strip()
+        or args.value == ""
         or re.fullmatch(r"-?[0-9]+", args.read_sequence) is None
         or args.channel not in (decisions.CHAT_CHOICE, decisions.CHAT_RELAYED)
         or bool(args.words) != (args.channel == decisions.CHAT_RELAYED)

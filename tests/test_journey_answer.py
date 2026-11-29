@@ -105,6 +105,24 @@ def test_missing_study_precedes_invalid_arguments(first_pause):
     assert not missing.exists()
 
 
+@pytest.mark.parametrize("flag", ["--pause", "--option", "--value", "--words", "--channel", "--read-sequence", "--request-id"])
+def test_a_known_flag_without_its_value_reaches_the_ordered_refusal(first_pause, flag):
+    folder, read = first_pause
+    name = flag[2:].replace("-", "_")
+    before = snapshot(folder)
+    code, reply, _ = run_json(*answer_arguments(folder, read, **{name: None}), flag)
+    assert code != 0 and reply["error"]["code"] == "ARGUMENTS_NOT_VALID"
+    assert snapshot(folder) == before
+
+
+def test_missing_study_precedes_a_flag_without_its_value(first_pause):
+    folder, read = first_pause
+    missing = folder.parent / "missing"
+    code, reply, _ = run_json(*answer_arguments(missing, read, pause=None), "--pause")
+    assert code != 0 and reply["error"]["code"] == "STUDY_NOT_FOUND"
+    assert not missing.exists()
+
+
 def test_an_unsupported_track_precedes_invalid_arguments(first_pause):
     folder, read = first_pause
     path = folder / "study.json"
