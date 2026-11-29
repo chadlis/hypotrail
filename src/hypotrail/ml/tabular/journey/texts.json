@@ -992,6 +992,462 @@
           "done": "done:",
           "current": "current:",
           "later": "upcoming:"
+        },
+        "brief": {
+          "source": "Use-case brief",
+          "fictitious": "fictitious scenario for the simulation",
+          "problem": "The problem",
+          "decision": "The decision it helps",
+          "objective": "The objective",
+          "production": "In production",
+          "data_provenance": "Where the data comes from",
+          "users_and_cost_of_error": "Who uses it, and what an error costs",
+          "out_of_scope_and_risks": "Out of scope and risks",
+          "links": "What it changes for the study",
+          "currentError": {
+            "template": "Current method: about {v} {u} of error",
+            "parameters": [
+              "v",
+              "u"
+            ]
+          },
+          "targetError": {
+            "template": "Aimed at: about {v} {u}",
+            "parameters": [
+              "v",
+              "u"
+            ]
+          }
+        },
+        "pictures": {
+          "oneRow": "one row",
+          "target": "target, to predict",
+          "moment": "moment",
+          "knownBefore": "known before",
+          "measured": "measured",
+          "scenario": "scenario assumption",
+          "board": "kept · excluded · neither",
+          "development": {
+            "template": "{n} development",
+            "parameters": [
+              "n"
+            ]
+          },
+          "sealed": "sealed",
+          "countsOnly": "counts only",
+          "observed": "observed",
+          "predicted": "predicted",
+          "error": "error",
+          "madeUp": "made-up example",
+          "referenceError": "error of the reference",
+          "aimedError": "error aimed at",
+          "lower": "the bar set",
+          "emptyCell": "empty cell",
+          "rareCategory": "rare category",
+          "longTail": "long tail",
+          "outOfRange": "out of range",
+          "before": "before",
+          "toLog": "→ log",
+          "after": "after",
+          "trend": "the trend",
+          "mean": "mean",
+          "line": "line",
+          "curve": "curve",
+          "simple": "simple",
+          "middle": "middle",
+          "flexible": "flexible",
+          "bestPlusSe": "best + one standard error",
+          "simplestInBand": "the simplest in the band",
+          "usedToChoose": {
+            "template": "{n} · used to choose",
+            "parameters": [
+              "n"
+            ]
+          },
+          "readOnce": "read once",
+          "devFrame": "◐ development",
+          "optimistic": "used to choose, optimistic",
+          "finalTest": "● final test",
+          "independent": "read once, independent",
+          "twoFrames": "two frames, one scale"
+        },
+        "timeline": {
+          "scenario": "scenario assumption, not a fact of the data",
+          "knownAfterShort": "known after",
+          "proposed": "proposed moment",
+          "moved": "moved moment",
+          "lane": "\"?\" lane · date not documented",
+          "aria": {
+            "template": "Prediction-moment timeline, a scenario assumption. Moment after \"{after}\". Known before: {kept}. Known after: {dropped}. Uncertain: {unc}.",
+            "parameters": [
+              "after",
+              "kept",
+              "dropped",
+              "unc"
+            ]
+          },
+          "none": "none",
+          "keptHead": {
+            "template": "Known before the moment ({n}):",
+            "parameters": [
+              "n"
+            ]
+          },
+          "droppedHead": {
+            "template": "Known after ({n}):",
+            "parameters": [
+              "n"
+            ]
+          },
+          "uncertainHead": {
+            "template": "Uncertain ({n}):",
+            "parameters": [
+              "n"
+            ]
+          },
+          "whatever": ", whatever the moment",
+          "afterMilestone": {
+            "template": "after \"{m}\"",
+            "parameters": [
+              "m"
+            ]
+          },
+          "sliderLabel": "Move the prediction moment (for looking only)",
+          "only": "For looking only: the decision is taken in the chat. The slider stops before the target is measured."
+        },
+        "board": {
+          "kept": "kept",
+          "excluded": "excluded",
+          "notFeature": "not a variable",
+          "legend": "Each state has its sign and its word, not only a colour.",
+          "onTimeline": "On the timeline (same moment, slider fixed)"
+        },
+        "strata": {
+          "development": {
+            "template": "development ({n})",
+            "parameters": [
+              "n"
+            ]
+          },
+          "sealed": {
+            "template": "sealed ({n})",
+            "parameters": [
+              "n"
+            ]
+          },
+          "opened": ", read once",
+          "axis": "target bins, from the lowest to the highest",
+          "aria": {
+            "template": "Draw of the {sealed} sealed rows among the target bins, beside the {dev} development rows. Counts only.",
+            "parameters": [
+              "sealed",
+              "dev"
+            ]
+          },
+          "recorded": "The draw by target bin is recorded but not drawn for this study."
+        },
+        "folds": {
+          "title": {
+            "template": "{col} →",
+            "parameters": [
+              "col"
+            ]
+          },
+          "rows": {
+            "template": "{n} r.",
+            "parameters": [
+              "n"
+            ]
+          },
+          "round": {
+            "template": "round {i}",
+            "parameters": [
+              "i"
+            ]
+          },
+          "predicted": "predicted",
+          "sealedWord": "sealed",
+          "never": "never",
+          "used": "used",
+          "validation": "validation · predicted in this round",
+          "training": "training · the model learns from it",
+          "arrow": "→ each row is predicted once by a model that did not see it.",
+          "illustrative": "Equal blocks drawn before the split is computed: the computed blocks replace them."
+        },
+        "metric": {
+          "errors": {
+            "template": "the {k} errors ({u})",
+            "parameters": [
+              "k",
+              "u"
+            ]
+          },
+          "squared": "the same, squared",
+          "mean": {
+            "template": "mean {v}",
+            "parameters": [
+              "v"
+            ]
+          },
+          "mae": {
+            "template": "MAE = mean = {v} {u}",
+            "parameters": [
+              "v",
+              "u"
+            ]
+          },
+          "rmse": {
+            "template": "RMSE = √{m} ≈ {v} {u}",
+            "parameters": [
+              "m",
+              "v",
+              "u"
+            ]
+          },
+          "madeUp": "made-up example · no data of the study",
+          "aria": {
+            "template": "Made-up example: errors {list}; their mean, the MAE, is {mae}; the root of the mean of their squares, the RMSE, is about {rmse}.",
+            "parameters": [
+              "list",
+              "mae",
+              "rmse"
+            ]
+          }
+        },
+        "criterionExample": {
+          "aria": "Made-up example: the reference, the criterion's minimum, the current method, the PO's target",
+          "labels": {
+            "reference": "reference",
+            "minimum": {
+              "template": "criterion {pct}%",
+              "parameters": [
+                "pct"
+              ]
+            },
+            "current_method": "current method",
+            "target": "PO's target"
+          },
+          "notes": {
+            "reference": "predict the mean",
+            "minimum": "statistical minimum",
+            "current_method": "manual estimate",
+            "target": "\"clearly better\""
+          },
+          "axis": {
+            "template": "mean error ({unit}) · made-up example",
+            "parameters": [
+              "unit"
+            ]
+          }
+        },
+        "bars": {
+          "aria": "Bars of the made-up example",
+          "missingAria": "Share of missing cells per column, development rows"
+        },
+        "sample": {
+          "row": "row",
+          "targetHead": {
+            "template": "{name} ◂ to predict",
+            "parameters": [
+              "name"
+            ]
+          },
+          "caption": {
+            "template": "Preview · {k} rows drawn at random among the {n} development rows",
+            "parameters": [
+              "k",
+              "n"
+            ]
+          },
+          "raw": "raw values, as in the file",
+          "region": "Preview of development rows",
+          "scroll": "Scroll the table to the right. The draw is fixed: panel, report and notebook show the same rows.",
+          "dictionary": {
+            "template": "The {n} columns and their meaning",
+            "parameters": [
+              "n"
+            ]
+          },
+          "shown": "Shown as",
+          "inFile": "In the file",
+          "meaning": "Meaning",
+          "missing": "Missing",
+          "questionRows": {
+            "template": "The {n} rows with \"?\", without the target",
+            "parameters": [
+              "n"
+            ]
+          },
+          "questionRegion": "Rows with missing values",
+          "withoutTarget": "Shown without the target: they describe the anomaly, not what is predicted."
+        },
+        "structure": {
+          "development": "development rows",
+          "distinct": {
+            "template": "distinct values of {col}",
+            "parameters": [
+              "col"
+            ]
+          },
+          "repeated": "rows whose name comes back elsewhere",
+          "duplicates": "exact duplicates",
+          "aria": "Structure of the development rows: counts of rows, distinct names, rows in repeated groups and exact duplicates"
+        },
+        "verdicts": {
+          "rules": {
+            "missing_indicator": "missing",
+            "signed_log": "skewness",
+            "cap_extreme_tail": "extreme tail",
+            "rare_categories": "rarest category"
+          },
+          "noChange": "no change",
+          "over": "over its limit",
+          "under": "under its limit",
+          "region": "Verdicts per column",
+          "column": "Column",
+          "check": "Check",
+          "valueBound": "Value · limit",
+          "verdict": "Verdict"
+        },
+        "summary": {
+          "min": "min",
+          "q25": "low quartile",
+          "median": "median",
+          "q75": "high quartile",
+          "max": "max",
+          "aria": "Distribution of the target on the development rows: range, quartiles and median"
+        },
+        "trend": {
+          "overall": "overall mean",
+          "aria": {
+            "template": "Mean of the target by bins of {col}, with intervals and the overall mean",
+            "parameters": [
+              "col"
+            ]
+          }
+        },
+        "corr": {
+          "aria": "Correlation matrix of the predictors, development rows, without the target"
+        },
+        "dots": {
+          "axis": {
+            "template": "{m} out of fold",
+            "parameters": [
+              "m"
+            ]
+          },
+          "fold": "one fold",
+          "mean": "mean of the folds",
+          "aria": "Out-of-fold error per fold and its mean, for each model"
+        },
+        "measures": {
+          "mae": "mean absolute error",
+          "rmse": "root mean squared error"
+        },
+        "obsPred": {
+          "perfect": "perfect prediction",
+          "x": {
+            "template": "predicted ({u}) →",
+            "parameters": [
+              "u"
+            ]
+          },
+          "y": {
+            "template": "observed ({u}) ↑",
+            "parameters": [
+              "u"
+            ]
+          },
+          "aria": {
+            "template": "Observed against predicted, {model}; the same axes from {lo} to {hi}; diagonal for a perfect prediction",
+            "parameters": [
+              "model",
+              "lo",
+              "hi"
+            ]
+          },
+          "shown": {
+            "template": "{k} of {n} rows shown.",
+            "parameters": [
+              "k",
+              "n"
+            ]
+          }
+        },
+        "resid": {
+          "zero": "zero error",
+          "y": {
+            "template": "observed − predicted ({u})",
+            "parameters": [
+              "u"
+            ]
+          },
+          "aria": {
+            "template": "Mean error of the linear model by bins of {col}, out of fold",
+            "parameters": [
+              "col"
+            ]
+          }
+        },
+        "bias": {
+          "sides": {
+            "template": "← over-predicted · mean bias ({u}) · under-predicted →",
+            "parameters": [
+              "u"
+            ]
+          },
+          "aria": "Mean bias of the linear model per period, out of fold"
+        },
+        "paired": {
+          "less": "less error",
+          "more": "more error",
+          "axis": "paired error difference, ± one standard error",
+          "aria": "Paired error difference with the candidate, plus or minus one standard error"
+        },
+        "oneSe": {
+          "band": {
+            "template": "best + one standard error = {v}",
+            "parameters": [
+              "v"
+            ]
+          },
+          "picked": "the simplest in the band ▸",
+          "best": "the best mean",
+          "aria": "One-standard-error rule: the band from the best mean to one standard error above, the configurations from the simplest"
+        },
+        "devFinal": {
+          "bound": {
+            "template": "criterion bound, final test: {v}",
+            "parameters": [
+              "v"
+            ]
+          },
+          "dev": "development",
+          "final": "final test, read once",
+          "aria": "Development (circle) and final test (disc) on one scale, with the criterion bound on the final test"
+        },
+        "gauge": {
+          "minimum": {
+            "template": "minimum {v}",
+            "parameters": [
+              "v"
+            ]
+          },
+          "aria": {
+            "template": "Error reduction against the reference on the final test: {g}, against a minimum of {m}",
+            "parameters": [
+              "g",
+              "m"
+            ]
+          }
+        },
+        "distribution": {
+          "aria": {
+            "template": "Distribution of {col} on the development rows, without the target",
+            "parameters": [
+              "col"
+            ]
+          }
         }
       },
       "page": {

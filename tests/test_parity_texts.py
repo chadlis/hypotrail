@@ -421,7 +421,7 @@ def test_panel_step_card_copy_selects_the_english_literals_and_named_parameters(
         b"  nowHeading: (i, n) => `  Now ${i}/${n}  `,"
         b"  blocks: {picture: '  Picture  ', answer: 'Look'},"
         b"  cited: n => `record ${n}`,"
-        b"  anotherLanguage: {fr: 'French'}, brief: {pending: 'Excluded PDF intake'}"
+        b"  anotherLanguage: {fr: 'French'}"
         b"};\n",
     )
     assert program["read_panel_copy"](source) == {
@@ -595,4 +595,24 @@ def test_defensibility_copy_keeps_the_checklist_and_explanation_verbatim():
         "checklist": {"final_test_opened_once": "The final test, opened once"},
         "not_alarm": "Still pending",
         "limits_lead": "Limits:",
+    }
+
+
+def test_panel_chart_copy_keeps_accessible_labels_and_simple_bindings():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "clients/vscode-companion/media/copy/stepcard.js",
+        b"HT.copy.stepcard = {"
+        b"  obsPred: {aria: (model, hi) => `Observed against predicted, ${model}; up to ${hi}  `},"
+        b"  summary: {q25: 'low quartile', axis: n => `${unknown(n)} rows`},"
+        b"  brief: {source: 'Use-case brief', pending: 'PDF import is excluded'}"
+        b"};\n",
+    )
+    assert program["read_panel_copy"](source) == {
+        "obsPred": {"aria": {
+            "template": "Observed against predicted, {model}; up to {hi}  ",
+            "parameters": ["model", "hi"],
+        }},
+        "summary": {"q25": "low quartile"},
+        "brief": {"source": "Use-case brief"},
     }

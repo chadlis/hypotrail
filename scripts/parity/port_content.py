@@ -223,6 +223,9 @@ _STEP_CARD_COPY = {
     "citedNone", "how", "trap", "others", "showChart", "noChart", "stale", "pending",
     "notComputed", "failed", "unavailable", "reading", "frames", "pause", "budget",
     "budgetTitle", "decided", "who", "noDecision", "inProgress", "waitsYou", "marks",
+    "brief", "pictures", "timeline", "board", "strata", "folds", "metric", "criterionExample",
+    "bars", "sample", "structure", "verdicts", "summary", "trend", "corr", "dots", "measures",
+    "obsPred", "resid", "bias", "paired", "oneSe", "devFinal", "gauge", "distribution",
 }
 _PAGE_COPY = {
     "title", "anchors", "contents", "todoKinds", "drawers", "reading", "theme", "more",
@@ -242,11 +245,19 @@ _LEARN_COPY = {
     "exportStaleReport", "openFolder", "afterStudyTitle", "reviewerLine",
 }
 _PANEL_COPY = {"stepcard": _STEP_CARD_COPY, "page": _PAGE_COPY, "learn": _LEARN_COPY}
-_PAGE_EXCLUSIONS = {
-    "languageNames": {"fr"},
-    "contents": {"answer_rules"},
-    "tasks": {"binary"},
-    "activities": {"fit.logistic", "policy.evaluation"},
+_PANEL_EXCLUSIONS = {
+    "page": {
+        "languageNames": {"fr"},
+        "contents": {"answer_rules"},
+        "tasks": {"binary"},
+        "activities": {"fit.logistic", "policy.evaluation"},
+    },
+    "stepcard": {
+        "brief": {"pending", "fromPdf", "pages"},
+        "folds": {"aria"},
+        "summary": {"axis"},
+        "trend": {"axis"},
+    },
 }
 
 
@@ -255,6 +266,7 @@ def read_panel_copy(source: Source) -> dict:
     name = PurePosixPath(source.path).stem
     catalog = read_english_javascript(source)
     namespace, = [entry["value"] for entry in catalog["exports"] if entry["name"] == name]
+    excluded_members = _PANEL_EXCLUSIONS.get(name, {})
 
     def convert(node: dict, excluded=frozenset()):
         kind = node["kind"]
@@ -279,7 +291,7 @@ def read_panel_copy(source: Source) -> dict:
         raise ValueError("Unmapped panel template syntax.")
 
     return {
-        entry["key"]: convert(entry["value"], _PAGE_EXCLUSIONS.get(entry["key"], ()) if name == "page" else ())
+        entry["key"]: convert(entry["value"], excluded_members.get(entry["key"], ()))
         for entry in namespace["entries"] if entry.get("key") in _PANEL_COPY[name]
     }
 
