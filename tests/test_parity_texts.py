@@ -1293,6 +1293,42 @@ def test_lesson_report_keeps_its_own_brief_and_variant_labels():
     assert engine["variant_names"]["fit.variant:2"] == "Second variant"
 
 
+def test_draft_copy_keeps_the_exploration_and_family_explanations():
+    from hypotrail.ml.tabular.journey import draft_exploration_fields, draft_interaction_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]
+    drafts = copy["preparation"]
+    fields = draft_exploration_fields("eda.mean_by", "weight", copy["audience"])
+    assert drafts["exploration_target"].format_map(fields) == (
+        "The exploration continues with a target mean by group (weight). "
+        "It reads the target of the development rows: one more look, counted."
+    )
+    assert drafts["exploration_no_target"].format_map(fields).endswith("It reads no target.")
+    assert drafts["interaction_signal"].format_map(draft_interaction_fields(["weight", "origin"])) == (
+        "an effect that varies with weight and origin"
+    )
+    assert drafts["family_summary"] == (
+        "Boosting here is tree boosting, the same family as XGBoost and LightGBM. A random forest is not offered: "
+        "a random forest usually does less well than a tuned boosting on tabular data, and a variant of the same "
+        "kind would spend a trial for little new information."
+    )
+
+
+def test_guide_picker_keeps_adoption_and_reconfirmation_distinct():
+    from hypotrail.ml.tabular.journey import remedy_decision_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]
+    questions = copy["pickers"]["questions"]
+    assert questions["adopt"] == "Do you adopt this decision?"
+    assert questions["reconfirm"].format_map(remedy_decision_fields("conclusion", copy["audience"])) == (
+        "Do you confirm the conclusion again?"
+    )
+    assert questions["prediction_time"] == "At what moment is the score computed and acted on?"
+    assert questions["feature_availability"] == "Which columns are known at that moment, and which must be excluded?"
+
+
 def test_guide_status_copy_keeps_required_decisions_and_the_completion_limits():
     from hypotrail.ml.tabular.journey import guide_hold_fields, guide_requires_fields
 

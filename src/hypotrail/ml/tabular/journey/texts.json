@@ -856,10 +856,13 @@
       },
       "pickers": {
         "questions": {
+          "adopt": "Do you adopt this decision?",
           "interrupted_run": "May this run be recorded as interrupted?",
           "hold_condition": "Is the condition you set met now?",
           "data_card": "The data card is shown. Shall we move on to the prediction moment?",
           "exploration": "The exploration's charts are shown. Shall we move on to the models?",
+          "prediction_time": "At what moment is the score computed and acted on?",
+          "feature_availability": "Which columns are known at that moment, and which must be excluded?",
           "split": "Do you evaluate with this cross-validation?",
           "success_criterion": "Which error (MAE by default, or RMSE), and which minimum reduction of the baseline's error, would make the model worth using?",
           "drafted_preparation": "Do you keep this preparation, drafted from the quality check, or the default, or change one parameter for a reason you can state?",
@@ -869,7 +872,8 @@
           "model_choice": "Which model do you choose, given the errors and their intervals?",
           "final_test": "Do you open the holdout (final test) now, once?",
           "conclusion": "What do you conclude, for which use, and with which limits?",
-          "split_folds": "Do you evaluate with this {folds}-fold cross-validation?"
+          "split_folds": "Do you evaluate with this {folds}-fold cross-validation?",
+          "reconfirm": "Do you confirm {decision} again?"
         },
         "model_variant": {
           "single": "The variant",
@@ -1052,6 +1056,8 @@
         "calibration_signal": "the spread of its scores (their calibration)",
         "diagnostic_signal_fallback": "the pattern the diagnostics show",
         "distribution_first": "Before the preparation is proposed, the distribution of {column} is read: a column whose values span a wide range may need a log transform. Only that column is read, never the target.",
+        "exploration_target": "The exploration continues with {activity}. It reads the target of the development rows: one more look, counted.",
+        "exploration_no_target": "The exploration continues with {activity}. It reads no target.",
         "rare_categories": "{column} has {distinct} distinct values, and its categories with fewer than {threshold} rows hold a noticeable share of the rows: they are grouped, in this column only.",
         "missing_indicator": "{column} is missing in {missing} of the {rows} rows: an indicator tells the model which values were filled in.",
         "extreme_tail": "{column} goes up to {maximum:g} while {tail_percent} % of the rows are at or below {quantile_value:g}: a few extreme values are capped at the training quantiles {cap_lower:g} and {cap_upper:g}.",
@@ -1075,8 +1081,15 @@
         "target_looks": "This preparation is proposed after {looks} look(s) at the target ({activities}).",
         "motivating_analyses": "{motivating} of the analyses that motivate it read the target.",
         "variant_explanation": "{variant} is proposed after the diagnostics of the linear model showed a pattern it does not follow: a trial chosen after seeing these rows, so its comparison is recorded as data-contingent.",
+        "interaction_signal": "an effect that varies with {features}",
         "ebm_question": "Does a readable non-linear model predict with a smaller error by following what the linear model misses: {signal}?",
-        "ebm_recommendation": "The diagnostics of the linear model flag {signal}: the Explainable Boosting Machine (EBM), a readable non-linear model, is drafted beside the penalty chosen by nested cross-validation to test it. Each variant spends one trial of the budget of three and adds a little selection optimism; the EBM, chosen after the diagnostics, is recorded as data-contingent."
+        "ebm_recommendation": "The diagnostics of the linear model flag {signal}: the Explainable Boosting Machine (EBM), a readable non-linear model, is drafted beside the penalty chosen by nested cross-validation to test it. Each variant spends one trial of the budget of three and adds a little selection optimism; the EBM, chosen after the diagnostics, is recorded as data-contingent.",
+        "family_words": {
+          "linear": "the linear model",
+          "ebm": "an Explainable Boosting Machine (EBM), a readable model with one curve per variable",
+          "hgb": "tree boosting (the same family as XGBoost and LightGBM)"
+        },
+        "family_summary": "Boosting here is tree boosting, the same family as XGBoost and LightGBM. A random forest is not offered: a random forest usually does less well than a tuned boosting on tabular data, and a variant of the same kind would spend a trial for little new information."
       },
       "companion": {
         "title": "Hypotrail study",

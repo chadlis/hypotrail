@@ -659,6 +659,18 @@ def draft_signal_fields(signal: str) -> dict[str, str]:
     return {"signal": signal}
 
 
+def draft_exploration_fields(
+    activity: str, column: str | None, audience: Mapping[str, Mapping[str, str]],
+) -> dict[str, str]:
+    """Bind the next exploration activity and its optional column."""
+    return {"activity": _guide_activity_words(f"{activity}:{column}" if column else activity, audience)}
+
+
+def draft_interaction_fields(interaction: Sequence[str]) -> dict[str, str]:
+    """Bind the features named by the recorded interaction diagnostic."""
+    return {"features": _join_guide_words(interaction)}
+
+
 def draft_variant_name_fields(words: str) -> dict[str, str]:
     """Bind the displayed variant label at the start of its explanation."""
     return {"variant": words[:1].upper() + words[1:]}

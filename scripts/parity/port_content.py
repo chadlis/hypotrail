@@ -1844,10 +1844,13 @@ def read_automation_copy(source: Source, decision_source: Source) -> dict:
 
 
 _JUNIOR_QUESTIONS = {
+    914: "adopt",
     919: "interrupted_run",
     923: "hold_condition",
     928: "data_card",
     932: "exploration",
+    938: "prediction_time",
+    940: "feature_availability",
     950: "split",
     961: "success_criterion",
     967: "drafted_preparation",
@@ -1863,10 +1866,14 @@ _JUNIOR_QUESTIONS = {
 def read_junior_pickers(source: Source) -> dict:
     """Read the regression questions and fixed verdict labels from the old guide."""
     questions = read_selected_python_literals(source, _JUNIOR_QUESTIONS)
-    split, = [entry["english"] for entry in read_english_python(source) if entry["line"] == 946]
+    passages = {entry["line"]: entry["english"] for entry in read_english_python(source)
+                if entry["line"] in (916, 946)}
     bindings = _JOURNEY_MODULE.read_bytes()
     fields = read_binding_fields(bindings, "split_question_fields")
-    questions["split_folds"] = named_template(split, fields)
+    questions["split_folds"] = named_template(passages[946], fields)
+    questions["reconfirm"] = named_template(passages[916], _mapped_binding_fields(bindings, "remedy_decision_fields", {
+        "audience.decision_words(decision)": "_guide_decision_words(decision, audience)",
+    }))
     verdicts = read_english_pairs(source, "VERDICT_LABELS")
     constants = _assignments(source)
     keep = constants["REGRESSION_KEEP_LABEL"]
@@ -2108,12 +2115,12 @@ def read_trial_contingency_copy(function: ast.FunctionDef, source_text: str) -> 
     }
 
 
-def read_preparation_copy(source: Source) -> dict[str, str]:
+def read_preparation_copy(source: Source) -> dict:
     """Bind the reviewed preparation numerals to the effective rule and profile."""
     bindings = _JOURNEY_MODULE.read_bytes()
     passages = {entry["line"]: entry["english"] for entry in read_english_python(source)
-                if entry["line"] in (203, 334, 352, 375, 385, 401, 418, 484, 494, 504, 514, 523,
-                                     564, 568, 570, 571, 580, 636, 641, 658, 699, 744)}
+                if entry["line"] in (203, 284, 334, 352, 375, 385, 401, 418, 484, 494, 504, 514, 523,
+                                     564, 568, 570, 571, 580, 636, 641, 658, 686, 699, 744, 811)}
     tail = named_template(passages[375], read_binding_fields(bindings, "draft_tail_cap_fields"))
     outside = named_template(passages[385], read_binding_fields(bindings, "draft_range_cap_fields"))
     missing = named_template(passages[484], _mapped_binding_fields(bindings, "draft_missing_rule_fields", {
@@ -2144,6 +2151,21 @@ def read_preparation_copy(source: Source) -> dict[str, str]:
         '_summary(draft["reasons"], lang)': '_draft_summary(draft["reasons"], summary_copy)',
     }))
     signal_fields = read_binding_fields(bindings, "draft_signal_fields")
+    exploration = passages[284]
+    if exploration["kind"] != "add" or exploration["right"]["kind"] != "if" or exploration["right"]["condition"] != "reads_target":
+        raise ValueError("Unmapped exploration target-read branch.")
+    exploration_fields = _mapped_binding_fields(bindings, "draft_exploration_fields", {
+        "named": '_guide_activity_words(f"{activity}:{column}" if column else activity, audience)',
+    })
+    exploration_prefix = named_template(exploration["left"], exploration_fields)
+    family_words, = [value for key, value in _dictionary_items(constants["JUNIOR_WORDS"]) if _is_expression(key, "EN")]
+    reasons, = [value for key, value in _dictionary_items(constants["NOT_OFFERED"].elts[0])
+                if ast.literal_eval(key) == "why"]
+    reason, = [ast.literal_eval(value) for key, value in _dictionary_items(reasons) if _is_expression(key, "EN")]
+    family_fields = {ast.dump(ast.parse(expression, mode="eval").body): key for expression, key in (
+        ("NOT_OFFERED[0]['why'][EN][:1].lower()", "reason_initial"),
+        ("NOT_OFFERED[0]['why'][EN][1:]", "reason_rest"),
+    )}
 
     def replace(copy: str, literal: str, fields: str) -> str:
         if copy.count(literal) != 1:
@@ -2160,6 +2182,8 @@ def read_preparation_copy(source: Source) -> dict[str, str]:
             689: "calibration_signal", 696: "diagnostic_signal_fallback",
         }),
         "distribution_first": named_template(passages[203], column_fields),
+        "exploration_target": exploration_prefix + named_template(exploration["right"]["then"], {}),
+        "exploration_no_target": exploration_prefix + named_template(exploration["right"]["else"], {}),
         "rare_categories": named_template(passages[334], read_binding_fields(bindings, "draft_group_fields")),
         "missing_indicator": named_template(passages[352], read_binding_fields(bindings, "draft_imputation_fields")),
         "extreme_tail": replace(replace(tail, "99 %", "{tail_percent} %"), quantiles, cap_fields),
@@ -2179,8 +2203,15 @@ def read_preparation_copy(source: Source) -> dict[str, str]:
         "target_looks": named_template(passages[636], read_binding_fields(bindings, "draft_look_fields")),
         "motivating_analyses": named_template(passages[641], read_binding_fields(bindings, "draft_motivating_fields")),
         "variant_explanation": named_template(passages[658], read_binding_fields(bindings, "draft_variant_name_fields")),
+        "interaction_signal": named_template(passages[686], _mapped_binding_fields(bindings, "draft_interaction_fields", {
+            "_join(interaction, lang)": "_join_guide_words(interaction)",
+        })),
         "ebm_question": named_template(passages[699], signal_fields),
         "ebm_recommendation": named_template(passages[744], signal_fields),
+        "family_words": ast.literal_eval(family_words),
+        "family_summary": named_template(passages[811], family_fields).format(
+            reason_initial=reason[:1].lower(), reason_rest=reason[1:],
+        ),
     }
 
 
