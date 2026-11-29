@@ -223,7 +223,7 @@ def test_split_chat_receipt_and_replay_use_the_pinned_value(tmp_path, monkeypatc
     assert all(decision["author"] == "proxy" for decision in decisions.records(study))
 
 
-def _authorize_split(tmp_path, monkeypatch, *, horsepower=(50, 50, 50, 50, 50)):
+def _authorize_split(tmp_path, monkeypatch, *, horsepower=(50, 50, 50, 50, 50), target_values=None):
     declaration = json.loads((tmp_path / "inputs/examples/auto_mpg/workload.json").read_bytes())
     export = tmp_path / "development.csv"
     with export.open("w", encoding="utf-8", newline="") as target:
@@ -231,7 +231,8 @@ def _authorize_split(tmp_path, monkeypatch, *, horsepower=(50, 50, 50, 50, 50)):
         writer.writeheader()
         for fold, power in enumerate(horsepower, 1):
             writer.writerow({
-                "row_id": f"synthetic-development-{fold}", "fold": fold, "mpg": "synthetic-target-must-not-be-decoded",
+                "row_id": f"synthetic-development-{fold}", "fold": fold,
+                "mpg": "synthetic-target-must-not-be-decoded" if target_values is None else target_values[fold - 1],
                 "cylinders": fold, "displacement": 100, "horsepower": power, "weight": 2100, "acceleration": 20,
                 "model_year": 70 + fold, "origin": "1", "car_name": "synthetic",
             })

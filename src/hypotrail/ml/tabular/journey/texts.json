@@ -1355,6 +1355,26 @@
         "distribution": "Next: the distribution of a column (horsepower), run without asking you. Before the preparation is proposed, the distribution of horsepower is read: a column whose values span a wide range may need a log transform. Only that column is read, never the target.",
         "panel": "> 🧭 **Panel** · the path, Quality → Distribution · horsepower"
       },
+      "training_work": {
+        "progress": [
+          "Next: the target summary, run without asking you. What do the development rows show about the distribution of the target and the special values? Each of these analyses is a look at the target: it reads the variable to predict, and every look is counted. The preparation is already decided, before these looks.",
+          "Next: the special-value check, run without asking you. What do the development rows show about the distribution of the target and the special values? Each of these analyses is a look at the target: it reads the variable to predict, and every look is counted. The preparation is already decided, before these looks.",
+          "Next: a target mean by group (cylinders), run without asking you. The exploration continues with a target mean by group (cylinders). It reads the target of the development rows: one more look, counted.",
+          "Next: a target mean by group (displacement), run without asking you. The exploration continues with a target mean by group (displacement). It reads the target of the development rows: one more look, counted.",
+          "Next: a target mean by group (horsepower), run without asking you. The exploration continues with a target mean by group (horsepower). It reads the target of the development rows: one more look, counted.",
+          "Next: a target mean by group (weight), run without asking you. The exploration continues with a target mean by group (weight). It reads the target of the development rows: one more look, counted.",
+          "Next: a target mean by group (origin), run without asking you. The exploration continues with a target mean by group (origin). It reads the target of the development rows: one more look, counted.",
+          "Next: an analysis, run without asking you. The exploration continues with an analysis. It reads no target.",
+          "Next: the distribution of a column (cylinders), run without asking you. The exploration continues with the distribution of a column (cylinders). It reads no target.",
+          "Next: the distribution of a column (displacement), run without asking you. The exploration continues with the distribution of a column (displacement). It reads no target.",
+          "Next: the distribution of a column (weight), run without asking you. The exploration continues with the distribution of a column (weight). It reads no target.",
+          "Next: the distribution of a column (origin), run without asking you. The exploration continues with the distribution of a column (origin). It reads no target."
+        ],
+        "panel": "> 🧭 **Panel** · the path, Quality → Distribution · origin",
+        "run_question": "What do the development rows show about the distribution of the target and the special values? Each of these analyses is a look at the target: it reads the variable to predict, and every look is counted. The preparation is already decided, before these looks.",
+        "read_question": "The exploration's charts are shown. Shall we move on to the models?",
+        "read_digest": "The exploration's charts are shown and no model is fitted yet. Read them, then say whether we move on to the models."
+      },
       "guidance": {
         "adopt": "I adopt this decision",
         "change": "Change something",

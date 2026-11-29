@@ -3125,6 +3125,21 @@ def _approved_structural_work() -> dict[str, str]:
     return {"quality": quality, "distribution": distribution, "panel": panel}
 
 
+def _approved_training_work() -> dict:
+    chat = _approved_capture("09-train_eda.chat.json", "04686c56fc745b59ecd0e5dd75164d8d1b294fca714402393280fde98c8839ba")
+    running = _approved_capture("09-train_eda-run.json", "043f0305778867172a73087ccfee4039fd8169136bca99e0741356dd26b68343")
+    read = _approved_capture("10-train_eda-read.json", "00bdd819f7ed5508f7d84519a46447b3287df30299192fc4a15b403ba0bbab98")
+    parts = [part["text"] for part in chat[0]["parts"] if part["k"] == "eng"]
+    action = read["summary"]["next_action"]
+    return {
+        "progress": [part for part in parts if part.startswith("Next: ")],
+        "panel": parts[-1],
+        "run_question": running["summary"]["next_action"]["pause"]["question"],
+        "read_question": action["pause"]["question"],
+        "read_digest": action["junior_digest"],
+    }
+
+
 def static_catalogs(sources: list[Source]) -> dict[str, dict]:
     sources = {source.path: source for source in sources}
     feature_capture = _approved_capture(
@@ -3207,6 +3222,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 ),
                 "split_work": _approved_split_work(),
                 "structural_work": _approved_structural_work(),
+                "training_work": _approved_training_work(),
                 "guidance": read_english_pairs(sources[f"{_ENGINE}/guidance.py"], "OPTION_LABELS"),
                 # Parity v1 §4.2 specifies the receipt around the old engine's value and basis.
                 "recorded_decision": {

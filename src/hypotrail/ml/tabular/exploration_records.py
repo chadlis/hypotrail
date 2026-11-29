@@ -2,8 +2,9 @@
 
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
-from hypotrail.core import artifacts, canonical, evaluator, explorations, revisions, study_write, write_journal
+from hypotrail.core import artifacts, canonical, decisions, evaluator, explorations, revisions, study_write, write_journal
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.core.explorations import record_path
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
@@ -17,18 +18,24 @@ TRAIN_EXPLORATIONS = (
     ("distribution", "cylinders"), ("distribution", "displacement"),
     ("distribution", "weight"), ("distribution", "origin"),
 )
+_TRAIN_REQUEST_PREFIX = "journey-train-eda-"
+
+
+class TrainingProgress(NamedTuple):
+    requests: tuple[str, ...]
+    results: tuple[str, ...]
+    target_summary: tuple[str, dict] | None
 
 
 def training_requests(revision: str, decision: str) -> tuple[str, ...]:
     """Derive the child request IDs for an adopted training exploration."""
     identity = canonical.digest([revision, decision])
-    return tuple(f"journey-train-eda-{identity}-{index}" for index in range(1, len(TRAIN_EXPLORATIONS) + 1))
+    return tuple(f"{_TRAIN_REQUEST_PREFIX}{identity}-{index}" for index in range(1, len(TRAIN_EXPLORATIONS) + 1))
 
 
-def training_progress(
+def _training_headers(
     study: Path, spec: Mapping, entries: Sequence[Mapping], preparation: Mapping, *, development_sha256: str | None,
-) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """Authenticate the completed prefix owned by the current Preparation Decision."""
+) -> tuple[tuple[str, ...], list[tuple[str, explorations.ExplorationHeader]]]:
     from .explore import TARGET_ANALYSES
 
     evaluator.refuse_protected(spec, stage="artifact")
@@ -87,8 +94,14 @@ def training_progress(
             analysis, column, development_sha256,
         ):
             raise problem
-        headers.append(header)
-    for header in headers:
+        headers.append((write.identifier, header))
+    return requests, headers
+
+
+def _verify_training_bodies(headers: Sequence[tuple[str, explorations.ExplorationHeader]]) -> tuple[str, dict] | None:
+    problem = IntegrityError("ARTIFACT_INTEGRITY", "The development exploration could not be verified.", stage="artifact")
+    summary = None
+    for identifier, header in headers:
         evidence = explorations.verify_body(header)
         if evidence is None:
             raise problem
@@ -98,7 +111,40 @@ def training_progress(
             raise problem from None
         if not isinstance(record.get("values"), dict) or canonical.dumps(record) != evidence.data:
             raise problem
-    return requests, tuple(write.identifier for write, _, _ in accepted)
+        if header.metadata["analysis"] == "target_summary":
+            summary = identifier, record
+    return summary
+
+
+def training_progress(
+    study: Path, spec: Mapping, entries: Sequence[Mapping], preparation: Mapping, *, development_sha256: str | None,
+) -> TrainingProgress:
+    """Authenticate the completed prefix owned by the current Preparation Decision."""
+    requests, headers = _training_headers(study, spec, entries, preparation, development_sha256=development_sha256)
+    summary = _verify_training_bodies(headers)
+    return TrainingProgress(requests, tuple(identifier for identifier, _ in headers), summary)
+
+
+def journal_before_training(
+    study: Path, spec: Mapping, entries: Sequence[Mapping], *, development_sha256: str,
+) -> Sequence[Mapping]:
+    """Exclude only verified target-free plan evidence from prior framing scans."""
+    known = {entry["request_id"] for entry in entries if (entry["request_id"] or "").startswith(_TRAIN_REQUEST_PREFIX)}
+    if not known:
+        return entries
+    revision = spec["revision"]
+    candidates = (
+        record for record in decisions.records(study)
+        if record.get("question_id") == "journey:preprocessing" and record.get("option_id") in ("draft", "default")
+        and record["revision"] == revision and record["write_sequence"] < len(entries)
+    )
+    preparation = max(candidates, key=lambda record: record["write_sequence"], default=None)
+    if preparation is None or known.isdisjoint(training_requests(revision, preparation["decision_id"])):
+        return entries
+    requests, headers = _training_headers(study, spec, entries, preparation, development_sha256=development_sha256)
+    _verify_training_bodies([(identifier, header) for identifier, header in headers if not header.metadata["reads_target"]])
+    ownership = set(requests)
+    return [entry for entry in entries if entry["request_id"] not in ownership]
 
 
 def _legacy_look(study: Path, identifier: str) -> bool:

@@ -1,17 +1,21 @@
 """Walk the implemented journey steps against the public English T01 captures."""
 
 import json
+from pathlib import Path
+import statistics
 
 import pytest
 
 from _study_helpers import run_cli, run_json
 from test_decide_journey import first_pause
+from test_explore import STEP_NINE
 from test_journey_answer import answer_arguments
 from test_journey_read import REFERENCE
 from test_tabular_criterion_pause import _criterion_arguments, _reach_criterion, _select_current
 from test_tabular_init import initialize, inputs
 from test_tabular_split_pause import _advance, _authorize_split, _split_inputs
 
+from hypotrail import cli
 from hypotrail.core import decisions, explorations, lock, study_write, write_journal
 
 
@@ -76,8 +80,8 @@ def test_native_framing_walk_matches_first_six_kept_positions(tmp_path, monkeypa
     _walk_native_framing(tmp_path, monkeypatch)
 
 
-def test_native_preparation_matches_the_approved_draft_pause(tmp_path, monkeypatch):
-    study = _walk_native_framing(tmp_path, monkeypatch, horsepower=(10, 12, 11, 11, 100))
+def _adopt_drafted_preparation(tmp_path, monkeypatch, **export_options):
+    study = _walk_native_framing(tmp_path, monkeypatch, horsepower=(10, 12, 11, 11, 100), **export_options)
     code, advanced, err = _advance(study, write_journal.write_sequence(study), "synthetic-framing-draft")
     assert code == 0 and err == "", advanced
     preparation = _check_framing_pause(study, "08-preprocessing-pause.json", 8)
@@ -100,8 +104,98 @@ def test_native_preparation_matches_the_approved_draft_pause(tmp_path, monkeypat
     code, following, err = run_json("journey", "--study", study, "--part", "pause")
     assert code == 0 and err == ""
     assert following["write_sequence"] == before + 2
-    assert following["steps"]["current"] == {"step": "train_eda", "n": 9}
-    assert following["pause"]["kind"] == "blocked"
+    return study, following
+
+
+def test_native_preparation_matches_the_approved_draft_pause(tmp_path, monkeypatch):
+    _, following = _adopt_drafted_preparation(tmp_path, monkeypatch)
+    assert following["steps"]["current"]["step"] == "train_eda"
+    assert following["steps"]["current"]["n"] == 9
+    assert following["pause"] is None
+
+
+def test_native_training_resumes_with_a_new_parent_and_reaches_the_approved_read(tmp_path, monkeypatch):
+    targets = (12, 28, 25, 36, 44)
+    study, queued = _adopt_drafted_preparation(tmp_path, monkeypatch, target_values=targets)
+    assert queued["pause"] is None
+    before = write_journal.entries(study)
+    prior = len(before)
+    _check_framing_pause(study, "09-train_eda-run.json", 9, "--step", "train_eda")
+    chat = json.loads(REFERENCE.with_name("09-train_eda.chat.json").read_bytes())
+    progress = [part["text"] for part in chat[0]["parts"] if part["k"] == "eng" and part["text"].startswith("Next: ")]
+    real_child = cli._advance_child
+    attempted = []
+
+    def interrupted(arguments):
+        attempted.append(arguments)
+        if len(attempted) == 9:
+            return 3, {"ok": False, "error": {"code": "ARTIFACT_INTEGRITY", "message": "Synthetic interruption."}}
+        return real_child(arguments)
+
+    with monkeypatch.context() as work:
+        work.setattr(cli, "_advance_child", interrupted)
+        code, partial, _ = _advance(study, prior, "synthetic-training-first-parent")
+    assert code != 0 and partial["pause"] is None
+    assert [item["line"] for item in partial["ran"]] == progress[:8]
+    assert partial["write_sequence"] == prior + 16
+    code, fresh, err = run_json("journey", "--study", study, "--part", "pause")
+    assert code == 0 and err == "" and fresh["pause"] is None
+    assert fresh["ledger"]["target_looks"] == 7
+    assert len(fresh["steps"]["current"]["work"]["commands"]) == len(STEP_NINE) - 8
+    pinned = write_journal.entries(study)
+    location = study / explorations.record_path(pinned[-1]["written"][0]["id"])
+    read_bytes = Path.read_bytes
+
+    def guard_body(candidate):
+        assert candidate != location, "Check a known Step 9 pin before reading its target-free body"
+        return read_bytes(candidate)
+
+    with monkeypatch.context() as broken:
+        broken.setenv("HYPOTRAIL_TABULAR_DEV_SHA256", "0" * 64)
+        broken.setattr(Path, "read_bytes", guard_body)
+        code, refused, _ = run_json("journey", "--study", study, "--part", "pause")
+        assert code == 3 and refused["error"]["code"] == "ARTIFACT_INTEGRITY"
+    code, stale, _ = _advance(study, prior, "synthetic-training-stale-parent")
+    assert code != 0 and stale["error"]["code"] == "STUDY_CHANGED"
+    assert write_journal.entries(study) == pinned
+
+    code, completed, err = _advance(study, partial["write_sequence"], "synthetic-training-new-parent")
+    assert code == 0 and err == "", completed
+    assert [item["line"] for item in completed["ran"]] == progress[8:]
+    assert completed["not_run"] == [] and completed["details_line"] is None
+    code, read, err = run_json("journey", "--study", study, "--part", "pause")
+    assert code == 0 and err == "" and read["pause"] == completed["pause"]
+    assert read["ledger"]["target_looks"] == 7
+    assert read["steps"]["current"] == {"step": "train_eda", "n": 9}
+    assert read["pause"]["id"] == "train_eda" and read["pause"]["kind"] == "action"
+    kept = _check_framing_pause(study, "10-train_eda-read.json", 10, "--step", "train_eda")
+    assert read["pause"]["question"] == kept["pause"]["question"]
+    journal = write_journal.entries(study)
+    assert journal[:prior] == before and len(journal) == completed["write_sequence"] == prior + 2 * len(STEP_NINE)
+    summary_id = journal[prior + 1]["written"][0]["id"]
+    cited = [segment for segment in read["pause"]["explain"] if "record_id" in segment]
+    assert len(cited) == 2
+    for segment, field, value in zip(cited, ("mean", "sd"), (statistics.mean(targets), statistics.stdev(targets)), strict=True):
+        assert segment["record_id"] == summary_id and segment["path"] == f"values.{field}" and segment["format"] == "f2"
+        assert segment["value"] == pytest.approx(value) and segment["text"] == f"{value:.2f}"
+    for index, end in enumerate(journal[prior + 1::2]):
+        assert end["written"][1]["kind"] == ("target_look" if index < 7 else "exploration_without_target")
+    code, refused, _ = _advance(study, completed["write_sequence"], "synthetic-training-no-repeat")
+    assert code != 0 and refused["error"]["code"] == "NOTHING_TO_ADVANCE"
+    assert write_journal.entries(study) == journal
+
+    pause = read["pause"]
+    code, continued, err = run_json(
+        "decide", "--study", study, "--author", "proxy", "--source", "Synthetic test fixture",
+        "--question-id", "journey:train_eda", "--option-id", "continue", "--question", pause["question"],
+        "--option", pause["options"][0]["label"], "--request-id", "synthetic-training-read",
+        "--read-sequence", completed["write_sequence"], "--artifact", pause["cited_ids"][0],
+    )
+    assert code == 0 and err == "" and continued["decision"]["author"] == "proxy"
+    code, next_step, err = run_json("journey", "--study", study, "--part", "path")
+    assert code == 0 and err == ""
+    assert next_step["steps"]["current"] == {"step": "models", "n": 10}
+    assert next_step["steps"]["list"][8]["decision"]["decision_id"] == continued["decision"]["decision_id"]
 
 
 def _queue_structural_work(tmp_path, monkeypatch):
@@ -188,10 +282,10 @@ def test_native_quality_runs_without_a_picker_and_refreshes_to_preparation(tmp_p
     code, raw, err = run_cli("journey", "--study", study, "--part", "pause", "--json")
     assert code == 0 and err == "" and len(raw.encode("utf-8")) <= 6000
     routed = json.loads(raw)
-    assert code == 0 and (routed["pause"]["id"], routed["pause"]["kind"]) == ("train_eda", "blocked")
-    assert routed["steps"]["list"][7]["decision"]["decision_id"] == preparation["decision"]["decision_id"]
-    code, refused, _ = _advance(study, routed["write_sequence"], "synthetic-unwired-training-eda")
-    assert code != 0 and refused["error"]["code"] == "NOTHING_TO_ADVANCE"
+    assert code == 0 and routed["pause"] is None and routed["steps"]["current"]["step"] == "train_eda"
+    code, path, err = run_json("journey", "--study", study, "--part", "path")
+    assert code == 0 and err == "" and path["steps"]["list"][7]["decision"]["decision_id"] == preparation["decision"]["decision_id"]
+    assert len(routed["steps"]["current"]["work"]["commands"]) == 12
     code, replay, _ = run_json(*adopted)
     assert code == 0 and replay["replayed"] and replay["decision"] == preparation["decision"]
     assert write_journal.write_sequence(study) == len(committed) + 2

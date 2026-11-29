@@ -1180,14 +1180,14 @@ def _journey(args) -> int:
     pause = read["pause"] or {}
     if args.step == "current" and args.value is not None and (pause.get("id"), pause.get("kind")) != ("success_criterion", "decision"):
         args.journey_parser.error("The data card has no choice value")
-    if args.step == "structural_eda" and not pause:
+    if args.step in ("structural_eda", "train_eda") and not pause:
         args.journey_parser.error("That step is unavailable in this journey")
     payload = {"ok": True, **read}
-    if args.json and args.part == "pause" and args.step in ("current", "structural_eda") and read["steps"]["total"] > 1:
+    if args.json and args.part == "pause" and args.step in ("current", "structural_eda", "train_eda") and read["steps"]["total"] > 1:
         steps = read["steps"]
         current = (steps["current"] or {}).get("step")
         pause_kind = pause.get("kind")
-        if current == "success_criterion" and pause_kind in ("choice", "decision"):
+        if current == "train_eda" or (current == "success_criterion" and pause_kind in ("choice", "decision")):
             # Leave room for the full choice explanation within the chat read's byte limit.
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == current]}
         elif current in {"discover_data", "feature_availability", "structural_eda", "preprocessing"} or (
@@ -1339,7 +1339,7 @@ def _advance_view(study):
     workload = layout.tabular_workload_ref(spec)
     if workload is None:
         raise _advance_refusal("NO_JOURNEY", "This Study's Track does not serve a journey.")
-    return journey.read(study, spec, workload, part="pause", since=None, language="en")
+    return journey.read(study, spec, workload, part="pause", since=None, language="en", training_execution=True)
 
 
 def _advance_options(plan, *, exploration: tuple[str, str | None] | None = None):
@@ -1497,10 +1497,11 @@ def _journey_advance(args) -> int:
         sequence, journal = write_journal.since(args.study, args.read_sequence, include_previous=True)
         if sequence != args.read_sequence:
             write_journal.require_current(args.study, args.read_sequence)
-        child_requests, completed = training_progress(
+        verified = training_progress(
             args.study, spec, journal, preparation, development_sha256=os.environ.get(PIN_ENV),
         )
-        start = len(completed)
+        child_requests = verified.requests
+        start = len(verified.results)
         if start == len(planned):
             raise _advance_refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered.")
     text = work["text"]

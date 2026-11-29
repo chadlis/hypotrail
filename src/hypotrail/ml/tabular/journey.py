@@ -8,10 +8,12 @@ from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
 from ...core import artifacts, canonical, decisions, journey as guide, write_journal
-from ...core.cite import CitedSegment, Segment, fmt_number
+from ...core.cite import CitedSegment, CitedValue, Segment, Unavailable, fmt_number, parse_path
 from ..partitions import DEV, PUBLIC_CHECK
 from .development import PIN_ENV
-from .exploration_records import current_split, preparation_evidence, target_looks
+from .exploration_records import (
+    TRAIN_EXPLORATIONS, current_split, journal_before_training, preparation_evidence, target_looks, training_progress,
+)
 
 
 _CONTENT = Path(__file__).with_suffix("")
@@ -25,6 +27,7 @@ _SUCCESS_CRITERION = "success_criterion"
 _STRUCTURAL_EDA = "structural_eda"
 _STRUCTURAL_COLUMNS = ("horsepower",)
 _PREPARATION = "preprocessing"
+_TRAIN_EDA = "train_eda"
 _MODEL_VARIANT = "model_variant"
 _REVIEW_POSITIONS = {
     _FEATURE_AVAILABILITY: 3, _ERROR_METRIC: 5, _SUCCESS_CRITERION: 6, _PREPARATION: 8, _MODEL_VARIANT: 11,
@@ -95,6 +98,8 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
         return None
     if step == _STRUCTURAL_EDA and part == "pause" and value is None:
         return None
+    if step == _TRAIN_EDA and part == "pause" and value is None:
+        return None
     if step == _ERROR_METRIC and part == "pause" and value in (None, "mae", "rmse"):
         return None
     if step == _PREPARATION and part == "pause" and value in (None, "draft", "default"):
@@ -125,7 +130,7 @@ def declared_choice(pause: Mapping, option_id: str) -> dict | None:
 
 def _steps_after_data_card(
     status: Mapping, content: Mapping, copy: Mapping, *, split_result: str | None = None, criterion_ready: bool = False,
-    structural_results: Sequence[str] = (), preparation_ready: bool = False,
+    structural_results: Sequence[str] = (), preparation_ready: bool = False, training_results: Sequence[str] = (),
 ) -> dict:
     order = [
         {
@@ -149,6 +154,8 @@ def _steps_after_data_card(
         completion[_STRUCTURAL_EDA] = {"complete": True, "results": list(structural_results)}
     if preparation_ready:
         completion[_PREPARATION] = {"complete": True, "results": []}
+    if training_results:
+        completion[_TRAIN_EDA] = {"complete": len(training_results) == len(TRAIN_EXPLORATIONS), "results": list(training_results)}
     return guide.steps(status, order, content["moments"], completion)
 
 
@@ -178,6 +185,51 @@ def _structural_work(copy: Mapping) -> dict:
             {"command": "explore", "arguments": ["--analysis=distribution", "--column=horsepower"]},
         ],
     }
+
+
+def _training_work(copy: Mapping, start: int) -> dict:
+    return {
+        "text": [{"text": "\n".join(copy["progress"][start:])}],
+        "commands": [
+            {"command": "explore", "arguments": [f"--analysis={analysis}", *([f"--column={column}"] if column else [])]}
+            for analysis, column in TRAIN_EXPLORATIONS[start:]
+        ],
+    }
+
+
+def _training_resolver(summary: tuple[str, dict]):
+    identifier, record = summary
+    bindings = json.loads((_CONTENT / "slots.json").read_bytes())
+
+    def resolve(kind, name, source):
+        slot = bindings.get(name) if kind == "slot" and name == "eda.target_summary" else None
+        if slot is None or slot["read"] != "explore" or (slot["partition"], slot["analysis"]) != (record["partition"], record["analysis"]):
+            return Unavailable.MISSING
+        path = slot["paths"].get(source)
+        if path is None:
+            return Unavailable.MISSING
+        section, field = parse_path(path)
+        value = record[section].get(field)
+        if type(value) not in (int, float) or not isfinite(value):
+            return Unavailable.MISSING
+        return CitedValue(value, path, identifier)
+
+    return resolve
+
+
+def _completed_training_decision(study, spec, journal, request, question):
+    finished = next(
+        index for index, entry in enumerate(journal, 1)
+        if entry["request_id"] == request and entry.get("outcome") == write_journal.COMPLETED
+    )
+    latest, adopted = decisions.latest_applicable(study, f"journey:{_TRAIN_EDA}", verify_explorations=lambda _: set())
+    if (
+        adopted is not None and adopted is latest and finished < adopted["write_sequence"] < len(journal)
+        and adopted["option_id"] == "continue" and adopted["question"] == question
+        and adopted["option"] == "Let's continue" and adopted["cited_ids"] == [spec["revision"]]
+    ):
+        return {**adopted, "applies": True, "level": decisions.level(adopted)}
+    return None
 
 
 def _native_criterion_history(study: Path, declaration: Mapping, sequence: int) -> tuple[list[dict], str | None, tuple[str, ...]]:
@@ -224,7 +276,7 @@ def _applied_preparation(study, spec, declaration, evidence, steps, sequence):
 
 def read(
     study: Path, spec: Mapping, workload: Mapping, *, part: str, since: int | None, language: str,
-    step: str = "current", value: str | None = None, marked_preparation: bool = False,
+    step: str = "current", value: str | None = None, marked_preparation: bool = False, training_execution: bool = False,
 ) -> dict:
     """Read the framing pause from the frozen declaration and the Study's Write journal."""
     sequence, journal = write_journal.since(study, 0 if since is None else since, include_previous=True)
@@ -244,12 +296,17 @@ def read(
     }]
     # Check preparation's active evidence before projecting unrelated historical citations.
     if step == _PREPARATION:
-        context, templates = _preparation_review(study, spec, declaration, journal, value, marked_only=marked_preparation)
+        pin = os.environ.get(PIN_ENV)
+        framing = journal_before_training(study, spec, journal, development_sha256=pin) if pin and marked_preparation else journal
+        context, templates = _preparation_review(study, spec, declaration, framing, value, marked_only=marked_preparation)
     first_decisions = decisions.history(study, question_id=f"journey:{_DISCOVER_DATA}")
     steps = guide.steps({"decisions": first_decisions}, order, [moment], {_DISCOVER_DATA: {"complete": True, "results": []}})
     criterion_measure = None
     structural_evidence = None
-    native = step in ("current", _STRUCTURAL_EDA)
+    training_preparation = None
+    training_results = ()
+    training_summary = None
+    native = step in ("current", _STRUCTURAL_EDA, _TRAIN_EDA)
     if native and steps["current"] is not None:
         steps = _steps_after_data_card({"decisions": first_decisions}, content, copy["companion"])
     elif native:
@@ -267,8 +324,9 @@ def read(
             if adopted is not None and adopted is latest[_SPLIT] and adopted["option_id"] == "declared":
                 pin = os.environ.get(PIN_ENV)
                 criterion_history, observed_measure, preparation_columns = _native_criterion_history(study, declaration, sequence)
+                framing = journal_before_training(study, spec, journal, development_sha256=pin) if pin and preparation_columns else journal
                 result = current_split(
-                    study, spec, declaration, journal, development_sha256=pin, preparation_columns=preparation_columns,
+                    study, spec, declaration, framing, development_sha256=pin, preparation_columns=preparation_columns,
                 ) if pin else None
                 if result is not None:
                     framing_decisions.extend(criterion_history)
@@ -276,7 +334,7 @@ def read(
                 structural_results = []
                 if result is not None and preparation_columns:
                     structural_evidence = preparation_evidence(
-                        study, spec, journal, development_sha256=pin,
+                        study, spec, framing, development_sha256=pin,
                         distribution_columns=preparation_columns, marked_only=True,
                     )
                     if structural_evidence is not None:
@@ -294,10 +352,24 @@ def read(
                         confirmed = _applied_preparation(study, spec, declaration, structural_evidence, steps, sequence)
                         if confirmed is not None:
                             framing_decisions.append(confirmed)
+                            progress = training_progress(study, spec, journal, confirmed, development_sha256=pin)
+                            training_results = progress.results
+                            training_summary = progress.target_summary
+                            if len(training_results) == len(TRAIN_EXPLORATIONS):
+                                continued = _completed_training_decision(
+                                    study, spec, journal, progress.requests[-1], copy["training_work"]["read_question"],
+                                )
+                                if continued is not None:
+                                    framing_decisions.append(continued)
                             steps = _steps_after_data_card(
                                 {"decisions": framing_decisions}, content, copy["companion"], split_result=result,
                                 criterion_ready=True, structural_results=structural_results, preparation_ready=True,
+                                training_results=training_results,
                             )
+                            if len(training_results) < len(TRAIN_EXPLORATIONS):
+                                start = 0 if training_execution else len(training_results)
+                                steps["current"]["work"] = _training_work(copy["training_work"], start)
+                                training_preparation = confirmed
                     split = next(row for row in steps["list"] if row["step"] == _SPLIT)
                     split["panel_line"] = [{"text": copy["split_work"]["panel"]}]
                     if structural_results:
@@ -315,6 +387,19 @@ def read(
             # The historical run has an action descriptor but waits for no answer.
             context = {"question": content["engine"][_STRUCTURAL_EDA]["question"]}
             pause = guide.enrich(guide.pause(steps, spec["revision"], context), {}, lambda *_: None)
+    elif step == _TRAIN_EDA:
+        if current and current["step"] == _TRAIN_EDA:
+            approved = copy["training_work"]
+            review = steps
+            question = approved["run_question"]
+            if len(training_results) == len(TRAIN_EXPLORATIONS):
+                # The historical read records the pending Models position while the picker still answers Exploration.
+                review = {
+                    **steps, "current": {"step": "models", "n": current["n"] + 1},
+                    "list": [{**row, "state": "done"} if row["step"] == _TRAIN_EDA else row for row in steps["list"]],
+                }
+                question = approved["read_question"]
+            pause = guide.enrich(guide.pause(review, spec["revision"], {"question": question}), {}, lambda *_: None)
     elif step in _REVIEW_POSITIONS:
         review = {**steps, "current": {"step": step, "n": _REVIEW_POSITIONS[step]}, "total": len(content["engine"])}
         if step == _SUCCESS_CRITERION:
@@ -333,6 +418,7 @@ def read(
         pause = guide.enrich(frame, templates, lambda *_: None)
         pause["evidence"] = []
     elif part in ("pause", "all") and (current is None or "work" not in current):
+        resolver = lambda *_: None
         if current is None or current["step"] == _DISCOVER_DATA:
             term = glossary["development_rows"]
             explanation = content["steps"][_DISCOVER_DATA]
@@ -382,10 +468,19 @@ def read(
             )
         elif current["step"] == _PREPARATION and structural_evidence is not None:
             context, templates = _preparation_pause(study, spec, declaration, structural_evidence, None)
+        elif current["step"] == _TRAIN_EDA and len(training_results) == len(TRAIN_EXPLORATIONS):
+            approved = copy["training_work"]
+            explanation = content["steps"][_TRAIN_EDA]
+            context = {"question": approved["read_question"]}
+            templates = {
+                "digest": [approved["read_digest"]], "panel_line": approved["panel"],
+                "explain": [explanation[key] for key in ("context", "method", "interpretation")],
+            }
+            resolver = _training_resolver(training_summary)
         else:
             context = {"availability": "blocked"}
             templates = {}
-        pause = guide.enrich(guide.pause(steps, spec["revision"], context), templates, lambda *_: None)
+        pause = guide.enrich(guide.pause(steps, spec["revision"], context), templates, resolver)
         pause["evidence"] = []
     cards = []
     if part in ("cards", "all"):
@@ -396,6 +491,7 @@ def read(
         "write_sequence": sequence,
         "steps": steps,
         "pause": pause,
+        **({"training_preparation": training_preparation} if training_execution and training_preparation else {}),
         "cards": {"schema_version": "step-cards/1", "current": current["n"] if current else None, "total": steps["total"], "steps": cards},
         "todo": [],
         "since": changes if part in ("path", "all") else [],
