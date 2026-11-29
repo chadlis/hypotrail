@@ -428,6 +428,11 @@ def guide_limit_fields(item: Mapping[str, Sequence[str]], audience: Mapping[str,
     ])}
 
 
+def state_uncertain_feature_fields(availability: Mapping[str, str]) -> dict[str, str]:
+    """Bind recorded uncertain features kept by the availability Decision."""
+    return {"features": ", ".join(sorted(name for name, status in availability.items() if status == "uncertain_included"))}
+
+
 def activity_label_fields(
     spec: Mapping[str, str], base: str, column: str, ordinals: Mapping[str, str],
 ) -> dict[str, str | None]:

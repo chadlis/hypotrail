@@ -2261,6 +2261,16 @@ def test_diagnostics_copy_keeps_shared_text_and_regression_readings_without_scor
     }
 
 
+def test_state_limits_keep_the_original_out_of_fold_warning():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    limits = catalog["data"]["python"]["defensibility"]["limits"]
+    assert limits["validation_is_not_independent"] == (
+        "Out-of-fold predictions on the development rows are used to compare the models and the variant, so "
+        "they are development evidence, not independent evidence of future performance. Only the sealed final "
+        "test, opened once, is."
+    )
+
+
 def test_guide_recovery_explains_interruption_and_reconfirmation():
     from hypotrail.ml.tabular.journey import guide_interruption_fields, guide_limit_fields, remedy_decision_fields
 

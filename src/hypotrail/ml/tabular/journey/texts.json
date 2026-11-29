@@ -1281,7 +1281,12 @@
           "no_stale_figure": "No stale figure"
         },
         "not_alarm": "This is not an alarm: it is the list of what the study must gather by the end. It turns to a warning only when something is wrong (a decision to confirm again, a stale figure, an automatic decision to review).",
-        "limits_lead": "The study is defensible, with these limits:"
+        "limits_lead": "The study is defensible, with these limits:",
+        "limits": {
+          "public_data_already_explored": "The data were explored or published before this study; its rows are not unseen.",
+          "validation_is_not_independent": "Out-of-fold predictions on the development rows are used to compare the models and the variant, so they are development evidence, not independent evidence of future performance. Only the sealed final test, opened once, is.",
+          "uncertain_features_included": "These features are used although their availability at prediction time is uncertain: {features}."
+        }
       },
       "headlines": {
         "line": "{text}.",

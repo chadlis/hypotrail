@@ -1523,6 +1523,29 @@ def read_defensibility_copy(source: Source) -> dict:
     return ast.literal_eval(_english_branch(_assignments(source)["DEFENSIBILITY_NOTE"]))
 
 
+def read_state_limits(source: Source) -> dict[str, str]:
+    """Retain the regression development and declared-feature limitations."""
+    text = source.content.decode("utf-8")
+    nodes = list(ast.walk(ast.parse(text, source.path)))
+    compared, = [node for node in nodes if isinstance(node, ast.IfExp) and node.lineno == 2218]
+    if not _is_expression(compared.test, "task_of(state) == REGRESSION"):
+        raise ValueError("Unmapped out-of-fold limitation branch.")
+    comparison = {ast.dump(ast.Name(id="compared", ctx=ast.Load())): "compared"}
+    limits = _read_pinned_passages(source, {(2240, 30): "public_data_already_explored"}, {
+        2221: ("validation_is_not_independent", comparison),
+    })
+    limits["validation_is_not_independent"] = limits["validation_is_not_independent"].format(
+        compared=ast.literal_eval(compared.body),
+    )
+    uncertain, = [node for node in nodes if isinstance(node, ast.BinOp) and node.lineno == 2269
+                  and isinstance(node.right, ast.Constant)]
+    fields = _mapped_binding_fields(_JOURNEY_MODULE.read_bytes(), "state_uncertain_feature_fields", {
+        "', '.join(uncertain)": '", ".join(sorted(name for name, status in availability.items() if status == "uncertain_included"))',
+    })
+    limits["uncertain_features_included"] = named_template(_english(uncertain, text), fields)
+    return limits
+
+
 def read_path_headlines(junior: Source, panel: Source) -> dict[str, str]:
     """Read the regression headlines and English free-text Decision quotation."""
     constants = _assignments(junior)
@@ -2615,7 +2638,10 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                     **read_companion_figures(sources[f"{_ENGINE}/companion_env.py"]),
                 },
                 "progress": read_progress_copy(sources[f"{_ENGINE}/progress.py"]),
-                "defensibility": read_defensibility_copy(sources[f"{_ENGINE}/panel_digest.py"]),
+                "defensibility": {
+                    **read_defensibility_copy(sources[f"{_ENGINE}/panel_digest.py"]),
+                    "limits": read_state_limits(sources[f"{_ENGINE}/state.py"]),
+                },
                 "headlines": read_path_headlines(sources[f"{_ENGINE}/junior.py"], sources[f"{_ENGINE}/panel_digest.py"]),
                 "guidance": read_english_pairs(sources[f"{_ENGINE}/guidance.py"], "OPTION_LABELS"),
                 "availability": read_english_pairs(sources[f"{_ENGINE}/case_display.py"], "REASONS"),
