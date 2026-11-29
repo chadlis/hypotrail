@@ -1079,6 +1079,12 @@ def _read_pinned_passages(source: Source, literals: dict, templates: dict) -> di
     return copy
 
 
+def read_companion_figures(source: Source) -> dict[str, str]:
+    """Read the companion's English column-specific figure name."""
+    fields = read_binding_fields(_JOURNEY_MODULE.read_bytes(), "companion_figure_fields")
+    return _read_pinned_passages(source, {}, {390: ("column_figure", fields)})
+
+
 def read_opening_copy(source: Source) -> dict[str, str]:
     """Read the legacy regression wording for the final-test guard."""
     bindings = _JOURNEY_MODULE.read_bytes()
@@ -1825,7 +1831,10 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                     sources[f"{_ENGINE}/cmd_data.py"], sources[f"{_ENGINE}/assurance.py"], sources[f"{_ENGINE}/junior.py"],
                 ),
                 "preparation": read_preparation_copy(sources[f"{_ENGINE}/drafts.py"]),
-                "companion": read_companion_copy(sources[f"{_ENGINE}/companion_env.py"]),
+                "companion": {
+                    **read_companion_copy(sources[f"{_ENGINE}/companion_env.py"]),
+                    **read_companion_figures(sources[f"{_ENGINE}/companion_env.py"]),
+                },
                 "progress": read_progress_copy(sources[f"{_ENGINE}/progress.py"]),
                 "defensibility": read_defensibility_copy(sources[f"{_ENGINE}/panel_digest.py"]),
                 "guidance": read_english_pairs(sources[f"{_ENGINE}/guidance.py"], "OPTION_LABELS"),

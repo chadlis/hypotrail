@@ -1294,6 +1294,17 @@ def test_lesson_report_keeps_its_own_brief_and_variant_labels():
     assert engine["variant_names"]["fit.variant:2"] == "Second variant"
 
 
+def test_companion_figure_label_uses_the_legacy_activity_and_column():
+    from hypotrail.ml.tabular.journey import companion_figure_label
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    companion = catalog["data"]["python"]["companion"]
+    assert companion_figure_label("eda.distribution:weight", companion) == "Distribution · weight"
+    assert companion_figure_label("fit.variant:3", companion) == companion["figure_labels"]["variants"]
+    assert companion_figure_label("final_test.evaluation", companion) == companion["figure_labels"]["final_test"]
+    assert companion_figure_label("diag.final_test", companion) == companion["figure_labels"]["diagnostics"]
+
+
 def test_guide_remedy_copy_preserves_a_required_activity_and_replaced_proposal():
     from hypotrail.ml.tabular.journey import remedy_action_fields, remedy_activity_fields, remedy_decision_fields
 

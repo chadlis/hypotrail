@@ -1121,7 +1121,8 @@
           "path_step": "> 🧭 **Panel** · the path, {step}",
           "path_figure": "> 🧭 **Panel** · the path, {step} → {figure}",
           "tools": "> 🧭 **Panel** · Tools → {drawer}"
-        }
+        },
+        "column_figure": "{figure} · {column}"
       },
       "progress": {
         "started": "started",

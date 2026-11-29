@@ -194,6 +194,21 @@ def _guide_activity_words(activity: str | None, audience: Mapping[str, Mapping[s
     return f"{words} ({column})" if separator and column else words
 
 
+def companion_figure_fields(name: str, column: str) -> dict[str, str]:
+    """Bind the displayed figure label and its column."""
+    return {"figure": name, "column": column}
+
+
+def companion_figure_label(slot: str, copy: Mapping) -> str:
+    """Name an EDA card or the figure of a known activity."""
+    activity, _, column = str(slot).partition(":")
+    if activity.startswith("eda."):
+        name = copy["eda_card_labels"].get(activity, activity)
+        return copy["column_figure"].format_map(companion_figure_fields(name, column)) if column else name
+    group = {"split": "split", "fit.variant": "variants", "final_test.evaluation": "final_test"}.get(activity)
+    return copy["figure_labels"][group or ("diagnostics" if activity.startswith("diag.") else "models")]
+
+
 def remedy_activity_fields(activity: str, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
     """Bind the activity a prerequisite calls for."""
     return {"activity": _guide_activity_words(activity, audience)}
