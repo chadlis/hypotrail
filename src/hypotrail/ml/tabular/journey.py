@@ -419,6 +419,7 @@ def read(
         pause["evidence"] = []
     elif part in ("pause", "all") and (current is None or "work" not in current):
         resolver = lambda *_: None
+        facts = None
         if current is None or current["step"] == _DISCOVER_DATA:
             term = glossary["development_rows"]
             explanation = content["steps"][_DISCOVER_DATA]
@@ -471,16 +472,23 @@ def read(
         elif current["step"] == _TRAIN_EDA and len(training_results) == len(TRAIN_EXPLORATIONS):
             approved = copy["training_work"]
             explanation = content["steps"][_TRAIN_EDA]
+            term = glossary["target_distribution"]
+            example = term["cited_example"].replace("<unit>", declaration["target_unit"])
+            target = declaration["target_column"]
+            facts = {"target": approved["target_fact"] if target == "mpg" else target}
             context = {"question": approved["read_question"]}
             templates = {
                 "digest": [approved["read_digest"]], "panel_line": approved["panel"],
-                "explain": [explanation[key] for key in ("context", "method", "interpretation")],
+                "explain": [
+                    f'**{term["term"]}**: {term["definition"]} {example}',
+                    *(explanation[key] for key in ("context", "method", "interpretation", "consequence")),
+                ],
             }
             resolver = _training_resolver(training_summary)
         else:
             context = {"availability": "blocked"}
             templates = {}
-        pause = guide.enrich(guide.pause(steps, spec["revision"], context), templates, resolver)
+        pause = guide.enrich(guide.pause(steps, spec["revision"], context), templates, resolver, facts=facts)
         pause["evidence"] = []
     cards = []
     if part in ("cards", "all"):

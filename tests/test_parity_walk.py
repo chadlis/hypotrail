@@ -173,9 +173,15 @@ def test_native_training_resumes_with_a_new_parent_and_reaches_the_approved_read
     journal = write_journal.entries(study)
     assert journal[:prior] == before and len(journal) == completed["write_sequence"] == prior + 2 * len(STEP_NINE)
     summary_id = journal[prior + 1]["written"][0]["id"]
+    old_explain = [part["text"] for part in chat[-1]["explain"] if part["k"] == "eng"]
+    explanation = "".join(segment["text"] for segment in read["pause"]["explain"])
+    assert explanation.startswith(old_explain[0].partition(" [{")[0])
+    assert f"\n\n{old_explain[1]}\n\n{old_explain[2]}\n\n" in explanation
+    assert explanation.endswith(f"\n\n{old_explain[-1]}")
     cited = [segment for segment in read["pause"]["explain"] if "record_id" in segment]
-    assert len(cited) == 2
-    for segment, field, value in zip(cited, ("mean", "sd"), (statistics.mean(targets), statistics.stdev(targets)), strict=True):
+    assert len(cited) == 4
+    values = (statistics.mean(targets), statistics.stdev(targets))
+    for segment, field, value in zip(cited, ("mean", "sd") * 2, values * 2, strict=True):
         assert segment["record_id"] == summary_id and segment["path"] == f"values.{field}" and segment["format"] == "f2"
         assert segment["value"] == pytest.approx(value) and segment["text"] == f"{value:.2f}"
     for index, end in enumerate(journal[prior + 1::2]):

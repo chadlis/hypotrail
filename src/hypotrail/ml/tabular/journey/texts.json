@@ -1373,7 +1373,8 @@
         "panel": "> 🧭 **Panel** · the path, Quality → Distribution · origin",
         "run_question": "What do the development rows show about the distribution of the target and the special values? Each of these analyses is a look at the target: it reads the variable to predict, and every look is counted. The preparation is already decided, before these looks.",
         "read_question": "The exploration's charts are shown. Shall we move on to the models?",
-        "read_digest": "The exploration's charts are shown and no model is fitted yet. Read them, then say whether we move on to the models."
+        "read_digest": "The exploration's charts are shown and no model is fitted yet. Read them, then say whether we move on to the models.",
+        "target_fact": "mpg: city-cycle fuel efficiency in miles per gallon according to the source"
       },
       "guidance": {
         "adopt": "I adopt this decision",
