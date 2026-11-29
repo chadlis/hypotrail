@@ -751,6 +751,11 @@
       "after_study": {
         "handoff": "What comes next: the handoff pack collects your decisions, the cited results and the limits for a reviewer."
       },
+      "statements": {
+        "metric_observed": "Observed {metric} on {population}: {shown}.",
+        "comparison_observed": "Observed paired difference from {reference_model}: {shown}.",
+        "criterion_assessment": "Criterion assessment: {status} ({shown})."
+      },
       "companion": {
         "title": "Hypotrail study",
         "anchor_labels": {
@@ -1189,6 +1194,18 @@
           "used": "used",
           "validation": "validation · predicted in this round",
           "training": "training · the model learns from it",
+          "aria": {
+            "parameters": [
+              "k",
+              "n",
+              "col",
+              "sealed"
+            ],
+            "variants": {
+              "with_sealed": "Cross-validation with {k} folds: the {n} development rows in {k} blocks in the order of {col}; in each round one block is predicted by a model fitted on the others; the {sealed} sealed rows stay aside.",
+              "without_sealed": "Cross-validation with {k} folds: the {n} development rows in {k} blocks in the order of {col}; in each round one block is predicted by a model fitted on the others."
+            }
+          },
           "arrow": "→ each row is predicted once by a model that did not see it.",
           "illustrative": "Equal blocks drawn before the split is computed: the computed blocks replace them."
         },
@@ -1333,10 +1350,31 @@
           "median": "median",
           "q75": "high quartile",
           "max": "max",
+          "axis": {
+            "parameters": [
+              "target",
+              "unit",
+              "n"
+            ],
+            "variants": {
+              "with_unit": "{target} ({unit}) · {n} rows",
+              "without_unit": "{target} · {n} rows"
+            }
+          },
           "aria": "Distribution of the target on the development rows: range, quartiles and median"
         },
         "trend": {
           "overall": "overall mean",
+          "axis": {
+            "parameters": [
+              "col",
+              "k"
+            ],
+            "variants": {
+              "with_bins": "{col}, {k} bins from the lowest to the highest",
+              "without_bins": "{col}"
+            }
+          },
           "aria": {
             "template": "Mean of the target by bins of {col}, with intervals and the overall mean",
             "parameters": [

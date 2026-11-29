@@ -293,9 +293,6 @@ _PANEL_EXCLUSIONS = {
     },
     "stepcard": {
         "brief": {"pending", "fromPdf", "pages"},
-        "folds": {"aria"},
-        "summary": {"axis"},
-        "trend": {"axis"},
     },
     "lesson": {"read": {"curve"}},
     "figures": {
@@ -317,6 +314,71 @@ _PANEL_EXCLUSIONS = {
 }
 
 
+_COMPOUND_STEP_CARD_TEMPLATES = {
+    ("folds", "aria"): (
+        ("k", "n", "col", "sealed"), "sealed", ("with_sealed", "without_sealed"),
+    ),
+    ("summary", "axis"): (
+        ("target", "unit", "n"), ("&&", "unit", ("!==", "unit", "target")),
+        ("with_unit", "without_unit"),
+    ),
+    ("trend", "axis"): (
+        ("col", "k"), "k", ("with_bins", "without_bins"),
+    ),
+}
+_OPERATORS = {"AmpersandAmpersandToken": "&&", "ExclamationEqualsEqualsToken": "!=="}
+
+
+def _ungroup(node):
+    while node["kind"] == "group":
+        node = node["inner"]
+    return node
+
+
+def _condition(node):
+    node = _ungroup(node)
+    if node["kind"] == "reference":
+        return node["name"]
+    if node.get("type") == "BinaryExpression":
+        left, operator, right = node["children"]
+        name = _OPERATORS.get(operator.get("type"))
+        if name is not None:
+            return name, _condition(left), _condition(right)
+    raise ValueError("Unmapped compound Step Card condition.")
+
+
+def read_compound_stepcard_template(group, member, node):
+    """Compile the two text variants from one verified conditional AST."""
+    parameters, condition, variants = _COMPOUND_STEP_CARD_TEMPLATES[group, member]
+    if node["kind"] != "function" or tuple(node["parameters"]) != parameters:
+        raise ValueError("Unmapped compound Step Card template signature.")
+
+    def text(node, branch, *, conditional_allowed=True):
+        node = _ungroup(node)
+        kind = node["kind"]
+        if kind in ("string", "text"):
+            return node["value"].replace("{", "{{").replace("}", "}}")
+        if kind == "reference" and node["name"] in parameters:
+            return "{" + node["name"] + "}"
+        if kind == "template":
+            return "".join(text(part, branch, conditional_allowed=conditional_allowed)
+                           for part in node["parts"])
+        if kind == "slot":
+            return text(node["syntax"], branch, conditional_allowed=conditional_allowed)
+        if kind == "conditional" and conditional_allowed and _condition(node["condition"]) == condition:
+            visited.append(1)
+            return text(node[branch], branch, conditional_allowed=False)
+        raise ValueError("Unmapped compound Step Card template expression.")
+
+    outputs = {}
+    for branch, variant in zip(("yes", "no"), variants, strict=True):
+        visited = []
+        outputs[variant] = text(node["body"], branch)
+        if len(visited) != 1:
+            raise ValueError("Unmapped compound Step Card conditional branch.")
+    return {"parameters": list(parameters), "variants": outputs}
+
+
 def read_panel_copy(source: Source) -> dict:
     """Port the selected panel copy and templates driven by plain parameters."""
     name = PurePosixPath(source.path).stem
@@ -324,15 +386,17 @@ def read_panel_copy(source: Source) -> dict:
     namespace, = [entry["value"] for entry in catalog["exports"] if entry["name"] == name]
     excluded_members = _PANEL_EXCLUSIONS.get(name, {})
 
-    def convert(node: dict, excluded=frozenset()):
+    def convert(node: dict, path: tuple[str, ...], excluded=frozenset()):
+        if name == "stepcard" and path in _COMPOUND_STEP_CARD_TEMPLATES:
+            return read_compound_stepcard_template(*path, node)
         kind = node["kind"]
         if kind == "string":
             return node["value"]
         if kind == "array":
-            return [convert(item) for item in node["items"]]
+            return [convert(item, (*path, str(index))) for index, item in enumerate(node["items"])]
         if kind == "object":
             return {
-                entry["key"]: convert(entry["value"])
+                entry["key"]: convert(entry["value"], (*path, entry["key"]))
                 for entry in node["entries"] if entry["key"] not in excluded
             }
         if kind == "function" and node["body"]["kind"] == "template":
@@ -349,7 +413,7 @@ def read_panel_copy(source: Source) -> dict:
         raise ValueError("Unmapped panel template syntax.")
 
     return {
-        entry["key"]: convert(entry["value"], excluded_members.get(entry["key"], ()))
+        entry["key"]: convert(entry["value"], (entry["key"],), excluded_members.get(entry["key"], ()))
         for entry in namespace["entries"] if entry.get("key") in _PANEL_COPY[name]
     }
 
@@ -632,10 +696,7 @@ def read_after_study_copy(source: Source) -> dict[str, str]:
     """Read the English handoff sentence independently of the legacy export."""
     module = ast.parse(source.content, source.path)
     function, = [node for node in module.body if isinstance(node, ast.FunctionDef) and node.name == "junior_text"]
-    head, = [node.value for node in function.body if isinstance(node, ast.Assign)
-             and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
-             and node.targets[0].id == "head"]
-    return {"handoff": ast.literal_eval(head)}
+    return {"handoff": ast.literal_eval(_assigned_expression(function.body, "head"))}
 
 
 def _english_branch(node: ast.Dict) -> ast.expr:
@@ -720,6 +781,60 @@ def read_audience_copy(source: Source) -> dict[str, dict[str, str]]:
     }
 
 
+_STATEMENT_BINDINGS = {
+    "metric_observed": "metric_claim_fields",
+    "comparison_observed": "comparison_claim_fields",
+    "criterion_assessment": "criterion_claim_fields",
+}
+
+
+def _is_expression(node, expression):
+    return ast.dump(node) == ast.dump(ast.parse(expression, mode="eval").body)
+
+
+def _assigned_expression(statements, target):
+    values = [
+        item.value for item in statements
+        if isinstance(item, ast.Assign) and len(item.targets) == 1
+        and isinstance(item.targets[0], ast.Name) and item.targets[0].id == target
+    ]
+    if len(values) != 1:
+        raise ValueError(f"Unmapped statement assignment for {target}.")
+    return values[0]
+
+
+def read_statement_copy(source: Source) -> dict[str, str]:
+    """Extract the original English literals and verify their executable bindings."""
+    text_source = source.content.decode("utf-8")
+    bindings = _JOURNEY_MODULE.read_bytes()
+    tree = ast.parse(text_source, source.path)
+    render, = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "render"]
+    result = {}
+    for kind, binder in _STATEMENT_BINDINGS.items():
+        choices = [
+            node for node in ast.walk(render)
+            if isinstance(node, ast.If) and _is_expression(node.test, f"kind == {kind!r}")
+        ]
+        if len(choices) != 1:
+            raise ValueError(f"Unmapped statement branch for {kind}.")
+        branch = choices[0]
+        text = _assigned_expression(branch.body, "text")
+        if not isinstance(text, ast.IfExp) or not _is_expression(text.test, "language == 'fr'"):
+            raise ValueError(f"Unmapped statement language branch for {kind}.")
+
+        fields = read_binding_fields(bindings, binder)
+        if kind == "criterion_assessment":
+            # The legacy template references its immediately preceding local assignment.
+            status = _assigned_expression(branch.body, "status")
+            status_expression = ast.dump(status)
+            if status_expression not in fields:
+                raise ValueError("Unmapped criterion assessment status binding.")
+            fields[ast.dump(ast.Name(id="status", ctx=ast.Load()))] = fields.pop(status_expression)
+
+        result[kind] = named_template(_english(text.orelse, text_source), fields)
+    return result
+
+
 def static_catalogs(sources: list[Source]) -> dict[str, dict]:
     sources = {source.path: source for source in sources}
     catalogs = {kind: static_catalog(sources[f"{_CONTENT}/{kind}.yaml"]) for kind in _STATIC_FILES}
@@ -738,6 +853,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "duplicate_rows": read_duplicate_texts(sources[f"{_ENGINE}/junior.py"]),
                 "legacy_zero_copy": read_legacy_zero_copy(sources[f"{_ENGINE}/junior.py"]),
                 "after_study": read_after_study_copy(sources[f"{_ENGINE}/after_study.py"]),
+                "statements": read_statement_copy(sources[f"{_ENGINE}/statements.py"]),
                 "companion": read_companion_copy(sources[f"{_ENGINE}/companion_env.py"]),
                 "progress": read_progress_copy(sources[f"{_ENGINE}/progress.py"]),
                 "defensibility": read_defensibility_copy(sources[f"{_ENGINE}/panel_digest.py"]),

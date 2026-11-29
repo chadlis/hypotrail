@@ -150,7 +150,7 @@
                 "type": "object",
                 "required": [
                   "duplicate_rows", "companion", "progress", "defensibility", "guidance",
-                  "availability", "audience", "criterion", "legacy_zero_copy", "after_study"
+                  "availability", "audience", "criterion", "legacy_zero_copy", "after_study", "statements"
                 ],
                 "properties": {
                   "legacy_zero_copy": {

@@ -614,7 +614,7 @@ def test_panel_chart_copy_keeps_accessible_labels_and_simple_bindings():
         "clients/vscode-companion/media/copy/stepcard.js",
         b"HT.copy.stepcard = {"
         b"  obsPred: {aria: (model, hi) => `Observed against predicted, ${model}; up to ${hi}  `},"
-        b"  summary: {q25: 'low quartile', axis: n => `${unknown(n)} rows`},"
+        b"  summary: {q25: 'low quartile'},"
         b"  brief: {source: 'Use-case brief', pending: 'PDF import is excluded'}"
         b"};\n",
     )
@@ -735,3 +735,60 @@ def test_evidence_copy_preserves_regression_labels_and_omits_binary_and_notebook
         "fits": {"fit.linear": "Linear"},
         "purposes": {"out_of_fold_evaluation": "Model evaluation"},
     }
+
+
+def test_compound_chart_templates_keep_both_branches_and_exact_spacing():
+    from hypotrail.ml.tabular.journey import folds_aria_variant, summary_axis_variant, trend_axis_variant
+
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "clients/vscode-companion/media/copy/stepcard.js",
+        b"HT.copy.stepcard = {"
+        b"folds: {aria: (k, n, col, sealed) => `${k} folds${sealed ? `; ${sealed} sealed` : ''}.`},"
+        b"summary: {axis: (target, unit, n) => `${target}${unit && unit !== target ? ` (${unit})` : ''} - ${n} rows`},"
+        b"trend: {axis: (col, k) => (k ? `${col}, ${k} bins` : col)}"
+        b"};\n",
+    )
+    port = program["read_panel_copy"](source)
+    folds = port["folds"]["aria"]["variants"]
+    assert folds[folds_aria_variant("0")].format(k="five", sealed="0") == "five folds; 0 sealed."
+    assert folds[folds_aria_variant("")].format(k="five") == "five folds."
+    summary = port["summary"]["axis"]["variants"]
+    assert summary[summary_axis_variant("MPG", "mpg")].format(target="MPG", unit="mpg", n="six") == "MPG (mpg) - six rows"
+    assert summary[summary_axis_variant("MPG", "MPG")].format(target="MPG", n="six") == "MPG - six rows"
+    trend = port["trend"]["axis"]["variants"]
+    assert trend[trend_axis_variant("four")].format(col="Weight", k="four") == "Weight, four bins"
+    assert trend[trend_axis_variant("")].format(col="Weight") == "Weight"
+    changed = program["Source"](source.path, source.content.replace(b"sealed ?", b"some_other_value ?"))
+    with pytest.raises(ValueError, match="Unmapped compound Step Card"):
+        program["read_panel_copy"](changed)
+
+
+def test_statement_copy_is_bound_to_the_track_and_preserves_the_english_fallbacks():
+    from hypotrail.ml.tabular.journey import comparison_claim_fields, criterion_claim_fields, metric_claim_fields
+
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "framework/mlkit/study/statements.py",
+        b"def render(kind, language, statement, metric, shown):\n"
+        b"    if kind == 'metric_observed':\n"
+        b'        text = "French" if language == "fr" else f\'Observed {metric} on {statement.get("population", "the stated population")}: {shown}.\'\n'
+        b"    elif kind == 'comparison_observed':\n"
+        b'        text = "French" if language == "fr" else f\'Observed paired difference from {statement.get("reference_model")}: {shown}.\'\n'
+        b"    elif kind == 'criterion_assessment':\n"
+        b"        status = statement.get('status', 'undetermined')\n"
+        b'        text = "French" if language == "fr" else f\'Criterion assessment: {status} ({shown}).\'\n',
+    )
+    port = program["read_statement_copy"](source)
+    assert port["metric_observed"].format_map(metric_claim_fields({}, "MAE", "2.4 mpg")) == (
+        "Observed MAE on the stated population: 2.4 mpg."
+    )
+    assert port["comparison_observed"].format_map(comparison_claim_fields(
+        {"reference_model": "the mean reference"}, "-1.1 mpg",
+    )) == "Observed paired difference from the mean reference: -1.1 mpg."
+    assert port["criterion_assessment"].format_map(criterion_claim_fields({}, "2.4 mpg")) == (
+        "Criterion assessment: undetermined (2.4 mpg)."
+    )
+    changed = program["Source"](source.path, source.content.replace(b"{shown}", b"{another_number}", 1))
+    with pytest.raises(ValueError, match="Unmapped journey template"):
+        program["read_statement_copy"](changed)
