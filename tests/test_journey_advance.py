@@ -659,3 +659,39 @@ def test_structural_advance_rejects_a_mismatched_child_receipt(exploration_study
     assert code == 4 and reply["error"]["code"] == "INFRASTRUCTURE_FAILURE", reply
     assert reply["ran"] == [{"command": "explore", "line": STRUCTURAL_PROGRESS[0]}]
     assert_structural_entries(study)
+
+
+@pytest.mark.parametrize("replayed", [False, True], ids=["fresh", "replayed"])
+def test_structural_advance_requires_a_present_null_quality_column(exploration_study, monkeypatch, replayed):
+    study, _ = exploration_study
+    sequence = 2
+    if replayed:
+        code, payload, err = run_json(
+            "explore", "--study", study, "--analysis", "quality", "--request-id", "synthetic-advance-1",
+            "--read-sequence", sequence,
+        )
+        assert code == 0 and err == "" and not payload["replayed"], payload
+        sequence = 4
+    before = write_journal.entries(study)
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: structural_view(folder, [QUALITY, DISTRIBUTION]))
+    real_child = cli._advance_child
+    attempts = []
+
+    def incomplete_receipt(arguments):
+        attempts.append(arguments)
+        code, payload = real_child(arguments)
+        if code == 0 and payload["exploration"]["analysis"] == "quality":
+            assert payload["replayed"] == replayed
+            assert payload["exploration"].pop("column") is None
+        return code, payload
+
+    monkeypatch.setattr(cli, "_advance_child", incomplete_receipt)
+    code, reply, _ = advance(study, sequence=sequence)
+    assert code == 4 and reply["error"]["code"] == "INFRASTRUCTURE_FAILURE", reply
+    assert reply["ran"] == [] and reply["not_run"] == [DISTRIBUTION]
+    assert reply["refused"] == {"command": "explore", "started": True}
+    assert len(attempts) == 1 and "--analysis=quality" in attempts[0]
+    after = write_journal.entries(study)
+    assert after[:len(before)] == before and len(after) == 4
+    write = after[-1]["written"]
+    assert write[1] == {"kind": "exploration_without_target", "id": write[0]["id"]}

@@ -1437,6 +1437,7 @@ def _advance_sequence(study, sequence, prefix, values, reply):
             and expected and expected["id"] and expected in written
             and (kind != study_write.EXPLORATION or (
                 record.get("analysis") == values.get("--analysis") and record.get("column") == values.get("--column")
+                and (values.get("--analysis") == "split" or "column" in record)
                 and record.get("reads_target") is False
                 and written == [expected, {"kind": study_write.EXPLORATION_WITHOUT_TARGET, "id": expected["id"]}]
             ))
