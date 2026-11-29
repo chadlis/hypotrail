@@ -362,7 +362,7 @@ def build_parser() -> argparse.ArgumentParser:
     explore = commands.add_parser("explore", help="record a development analysis of a tabular Study")
     explore.add_argument("--study", required=True, type=Path, metavar="DIR")
     explore.add_argument("--analysis", required=True, metavar="NAME")
-    explore.add_argument("--column", metavar="C", help="the feature or time column to describe with distribution")
+    explore.add_argument("--column", metavar="C", help="the feature or time column for distribution or mean_by")
     explore.add_argument("--request-id", required=True, metavar="ID")
     _add_read_sequence(explore, required=True)
     explore.add_argument("--json", action="store_true", help="print one JSON object")

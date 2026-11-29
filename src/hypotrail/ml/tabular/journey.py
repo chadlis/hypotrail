@@ -8,6 +8,7 @@ from pathlib import Path
 from ...core import artifacts, canonical, decisions, journey as guide, write_journal
 from ...core.cite import CitedSegment, Segment, fmt_number
 from ..partitions import PUBLIC_CHECK
+from .exploration_records import target_looks
 
 
 _CONTENT = Path(__file__).with_suffix("")
@@ -49,9 +50,8 @@ def read(
     study: Path, spec: Mapping, workload: Mapping, *, part: str, since: int | None, language: str,
 ) -> dict:
     """Read the first step from the frozen declaration and the Study's Write journal."""
-    sequence, changes = (
-        (write_journal.write_sequence(study), []) if since is None else write_journal.since(study, since)
-    )
+    sequence, journal = write_journal.since(study, 0 if since is None else since, include_previous=True)
+    changes = [] if since is None else journal[since:]
     declaration = canonical.loads(artifacts.read_verified(study, workload))
     content = _catalog("steps")
     copy = _catalog("texts")["python"]
@@ -91,7 +91,7 @@ def read(
         "cards": {"schema_version": "step-cards/1", "current": current["n"] if current else None, "total": steps["total"], "steps": cards},
         "todo": [],
         "since": changes if part in ("path", "all") else [],
-        "ledger": {"target_looks": 0, "lines": []},
+        "ledger": {"target_looks": target_looks(study, journal), "lines": []},
         "deliverables": [],
         "pills": {
             "defensible": {"state": "pending", "points": []},
