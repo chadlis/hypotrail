@@ -1281,7 +1281,7 @@ def _journey_answer(args) -> int:
     )
     view = read_pause()
     step_id = record["question_id"].removeprefix("journey:")
-    step_name = next(step["name"] for step in view["steps"]["list"] if step["step"] == step_id)
+    step_name = journey.step_name(step_id)
     pause = view["pause"]
     if step_id == "success_criterion":
         card = journey.recorded_criterion(args.study, step_name, record)

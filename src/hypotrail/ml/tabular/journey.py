@@ -57,6 +57,11 @@ def _catalog(kind: str) -> dict:
     return json.loads((_CONTENT / f"{kind}.json").read_bytes())["data"]
 
 
+def step_name(step: str) -> str:
+    """Return the English name of a Track journey step."""
+    return _catalog("texts")["python"]["companion"]["step_names"][step]
+
+
 def _data_card(step: Mapping, card: Mapping, declaration: Mapping, data_copy: Mapping) -> dict:
     return {
         **{key: step[key] for key in ("step", "n", "name", "short", "moment", "state", "decision")},
