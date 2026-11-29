@@ -46,10 +46,11 @@ def authorize_export(monkeypatch, export):
     monkeypatch.setenv("HYPOTRAIL_TABULAR_DEV_SHA256", canonical.sha256_hex(export.read_bytes()))
 
 
-def execute(study, configuration="linear", *, partition="dev", sequence=2):
+def execute(study, configuration="linear", *, partition="dev", sequence=2, request_id=None, retry_of=None):
     return run_json(
         "run", "ml", "--study", study, "--config", configuration, "--partition", partition,
-        "--request-id", f"synthetic-{configuration}", "--read-sequence", str(sequence),
+        "--request-id", request_id or f"synthetic-{configuration}", "--read-sequence", str(sequence),
+        *(("--retry-of", retry_of) if retry_of else ()),
     )
 
 
@@ -252,3 +253,99 @@ def test_special_marker_indicator_follows_numeric_and_precedes_nominal_inputs():
     ]).tolist()
     assert math.isnan(first[0]) and first[1:] == [3, 1, "a"]
     assert second == [-math.log1p(3), 5, 0, "b"]
+
+
+def test_cli_runs_and_assesses_the_nested_ridge_variant(development_study):
+    from hypotrail.core import revisions
+
+    study, _ = development_study
+    code, payload, err = execute(study, "ridge_nested_cv")
+    assert code == 0, (payload, err)
+    config = payload["attempt"]["effective_config"]
+    assert config["study_revision"] == revisions.identity(layout.read_spec(study))
+    tuning = config["effective_parameters"]["tuning"]
+    assert tuning["metric"] == "mae" and tuning["seed"] == 20261020 and tuning["inner_folds"] == 3
+    assert [fold["fold"] for fold in tuning["per_fold"]] == [1, 2]
+    assert [fold["value"] for fold in tuning["per_fold"]] == [0.01, 0.01]
+
+    code, scored, err = run_json(
+        "assess", "--study", study, "--observations", payload["observation_set_id"],
+        "--scorer", "regression_mae_v1", "--references", "tabular_dev", "--read-sequence", "4",
+    )
+    assert code == 0, (scored, err)
+    assert scored["assessment"]["counts"]["scored"] == 6
+    metrics = {metric["id"]: metric["value"] for metric in scored["assessment"]["metrics"]}
+    assert metrics["mae"] == pytest.approx(6 * 0.01 / 3.01)
+
+
+def test_cli_variant_budget_refuses_a_fourth_before_writing_and_preserves_replays(development_study):
+    study, _ = development_study
+    records = []
+    for index, variant in enumerate(("ridge_nested_cv", "ridge_stronger", "ridge_weaker")):
+        code, payload, err = execute(study, variant, sequence=2 + 2 * index)
+        assert code == 0, (payload, err)
+        records.append(payload["attempt"]["attempt_id"])
+    code, before, err = run_json("status", "--study", study, "--since", "2")
+    assert code == 0 and before["write_sequence"] == 8, (before, err)
+    files = sorted(path.relative_to(study) for path in study.rglob("*") if path.is_file())
+
+    code, replay, err = execute(study, "ridge_nested_cv")
+    assert code == 0 and replay["replayed"] and replay["attempt"]["attempt_id"] == records[0], (replay, err)
+    code, refusal, _ = execute(study, "drop_group:Model", sequence=8)
+    assert code == 2
+    assert refusal["error"]["code"] == "VARIANT_BUDGET_EXHAUSTED"
+    assert refusal["error"]["details"] == {"limit": 3, "used": 3, "configuration": "drop_group:Model"}
+    assert run_json("status", "--study", study, "--since", "2")[1] == before
+    assert sorted(path.relative_to(study) for path in study.rglob("*") if path.is_file()) == files
+    assert sorted(layout.attempt_ids(study)) == sorted(records)
+
+    code, retry, err = execute(study, "ridge_weaker", sequence=8, request_id="weak-retry", retry_of=records[-1])
+    assert code == 0 and retry["attempt"]["retry_of"] == records[-1] and not retry["replayed"], (retry, err)
+    code, second_refusal, _ = execute(study, "drop_group:Model", sequence=10)
+    assert code == 2 and second_refusal["error"]["details"]["used"] == 3
+
+
+@pytest.mark.parametrize(("configuration", "alpha"), [("ridge_stronger", 10), ("ridge_weaker", 1)])
+def test_fixed_ridge_variants_apply_the_declared_penalty(configuration, alpha):
+    from hypotrail.ml.tabular.configuration import Preparation
+    from hypotrail.ml.tabular.run import predict_development
+
+    rows = tuple({"feature": item} for item in range(6))
+    targets = tuple(2 * item for item in range(6))
+    predictions = predict_development(rows, targets, (1, 1, 1, 2, 2, 2), configuration, Preparation(numeric=("feature",)))
+    expected = tuple(mean * 2 + (value - mean) * 2 * 3 / (3 + alpha) for value, mean in zip(range(6), (4, 4, 4, 1, 1, 1)))
+    assert predictions == pytest.approx(expected)
+
+
+def test_nested_ridge_does_not_tune_on_the_outer_validation_targets():
+    from hypotrail.ml.tabular.configuration import Preparation
+    from hypotrail.ml.tabular.run import predict_development
+
+    rows = tuple({"feature": item} for item in range(12))
+    folds = (1, 2, 3) * 4
+    targets = (3, 5, 6, 4, 8, 3, 15, 14, 10, 30, 27, 31)
+    changed = tuple(target + 1000 if fold == 2 else target for target, fold in zip(targets, folds, strict=True))
+    preparation = Preparation(numeric=("feature",))
+    before = predict_development(rows, targets, folds, "ridge_nested_cv", preparation)
+    after = predict_development(rows, changed, folds, "ridge_nested_cv", preparation)
+    assert after[1::3] == before[1::3]
+    assert after[::3] != before[::3]
+
+
+def test_cli_drop_group_removes_features_and_their_preparation(development_study):
+    study, _ = development_study
+    code, payload, err = execute(study, "drop_group:Engine")
+    assert code == 0, (payload, err)
+    declared = payload["attempt"]["effective_config"]["configuration"]["declared"]
+    assert declared["group"] == "Engine"
+    assert declared["preparation"] == {"numeric": ["weight"], "categorical": ["origin"], "log_transform": [], "missing_indicators": []}
+
+
+@pytest.mark.parametrize("group", ["unknown", "only"])
+def test_group_removal_requires_a_change_with_at_least_one_feature_left(group):
+    from hypotrail.ml.tabular.configuration import Preparation
+
+    available = {"role": "feature", "type": "numeric", "group": "only", "availability": {"value": "available_at_prediction"}}
+    declaration = {"target_column": "target", "columns": {"input": available, "target": {"role": "target"}}}
+    with pytest.raises(ValueError, match="available feature"):
+        Preparation.from_workload(declaration, dropped_group=group)

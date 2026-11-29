@@ -7,10 +7,13 @@ import uuid
 
 from jsonschema import Draft202012Validator
 
-from hypotrail.core import artifacts, canonical, contracts, revisions, study_write
+from hypotrail.core import artifacts, attempts, canonical, contracts, revisions, study_write
 from hypotrail.core import study as layout
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.tabular.memberships import validate_memberships
+
+
+SAMPLING_ROLE = "tabular_sampling"
 
 
 def _outside_git(path: Path) -> Path:
@@ -25,6 +28,18 @@ def _private_directory(study: Path) -> None:
         raise study_write.invalid_arguments("The tabular Study must be a directory accessible only to its owner.", study_write.INIT)
 
 
+def split_order_column(declared: dict) -> str | None:
+    """Return the explicit numeric time column for a Workload's ordered split."""
+    name = declared.get("split_order_column")
+    if name is not None:
+        column = declared["columns"].get(name, {})
+        if name == declared["target_column"] or column.get("role") != "time" or column.get("type") not in ("numeric", "integer"):
+            raise InvalidInputError(
+                "WORKLOAD_DECLARATION_INVALID", "The ordered split must name a numeric time column.", stage="config",
+            )
+    return name
+
+
 def _declaration(path: Path) -> dict:
     try:
         declared = canonical.loads((path / "workload.json").read_bytes())
@@ -33,6 +48,7 @@ def _declaration(path: Path) -> dict:
     schema = canonical.loads(Path(__file__).with_name("workload.schema.json").read_bytes())
     if not Draft202012Validator(schema).is_valid(declared):
         raise InvalidInputError("WORKLOAD_DECLARATION_INVALID", "The tabular Workload declaration is invalid.", stage="config")
+    split_order_column(declared)
     return declared
 
 
@@ -65,6 +81,7 @@ def init_study(workload: str, study: Path, examples: Path, memberships_file: Pat
                 layout.refuse_existing(study)
     declared = _declaration(examples / workload)
     memberships = _read_memberships(membership_path, declared["memberships"])
+    sampling = {"created_at": attempts.now(), "columns": list(declared["columns"])}
 
     brief = declared["brief"]
     target = brief["target_error"]
@@ -101,6 +118,10 @@ def init_study(workload: str, study: Path, examples: Path, memberships_file: Pat
             revisions.artifact_entry(
                 study, "memberships", None, "artifacts/memberships.csv", memberships,
                 media_type="text/csv", role="memberships",
+            ),
+            revisions.artifact_entry(
+                study, "sampling", None, "artifacts/sampling.json", canonical.dumps(sampling),
+                media_type="application/json", role=SAMPLING_ROLE,
             ),
         ]
         spec["revision"] = canonical.digest({key: value for key, value in spec.items() if key not in ("revision", "study_id")})

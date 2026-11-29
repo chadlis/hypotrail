@@ -13,6 +13,9 @@ from hypotrail.core.errors import IntegrityError
 from hypotrail.ml.partitions import DEV
 
 
+PIN_ENV = "HYPOTRAIL_TABULAR_DEV_SHA256"
+
+
 @dataclass(frozen=True)
 class Development:
     ids: tuple[str, ...]
@@ -22,9 +25,30 @@ class Development:
     population: dict
 
 
+@dataclass(frozen=True)
+class ProjectedDevelopment:
+    ids: tuple[str, ...]
+    folds: tuple[int, ...]
+    digest: str
+    population: dict
+    _packed: dict[str, dict[str, str]]
+    _columns: dict
+    _target: str
+
+    def cells(self, ids: tuple[str, ...], columns: tuple[str, ...]) -> tuple[dict, ...]:
+        """Decode and convert only the requested values from the verified CSV."""
+        try:
+            return tuple({
+                name: _value(_utf8(self._packed[row][name]), self._columns[name]["type"], target=name == self._target)
+                for name in columns
+            } for row in ids)
+        except (KeyError, ValueError):
+            raise _invalid_export() from None
+
+
 def _read_file(*, expected_digest: str | None = None) -> tuple[bytes, str]:
     origin = os.environ.get("HYPOTRAIL_TABULAR_DEV_FILE")
-    pin = os.environ.get("HYPOTRAIL_TABULAR_DEV_SHA256")
+    pin = os.environ.get(PIN_ENV)
     if not origin or not pin:
         raise IntegrityError("DATA_MISSING", "The pinned development export was not supplied.", stage="integrity")
     if expected_digest is not None and pin != expected_digest:
@@ -59,26 +83,46 @@ def _value(cell: str, kind: str, *, target: bool) -> float | str | None:
     return cell
 
 
-def read(study: Path, spec: dict, declaration: dict, *, expected_digest: str | None = None) -> Development:
-    """Verify the export's identity and exact development membership before conversion."""
+def assignments(study: Path, spec: dict) -> tuple[dict[str, str], dict]:
+    """Read the verified assignment and return only development IDs and fold labels."""
     population = next(entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == "memberships")
     memberships = artifacts.read_verified(study, population)
     assignments = csv.DictReader(io.StringIO(memberships.decode("utf-8"), newline=""))
-    expected = {row["row_id"]: row["fold"] for row in assignments if row["partition"] == DEV}
+    return {row["row_id"]: row["fold"] for row in assignments if row["partition"] == DEV}, population
+
+
+def _utf8(carrier: str) -> str:
+    return carrier.encode("latin-1").decode("utf-8")
+
+
+def _invalid_export() -> IntegrityError:
+    return IntegrityError("DATA_INTEGRITY", "The export does not match the declared development rows and folds.", stage="integrity")
+
+
+def project(study: Path, spec: dict, declaration: dict, *, expected_digest: str | None = None) -> ProjectedDevelopment:
+    """Verify the complete file and membership before making any value available."""
+    expected, population = assignments(study, spec)
     raw, digest = _read_file(expected_digest=expected_digest)
     columns = declaration["columns"]
-    target = declaration["target_column"]
     try:
-        reader = csv.DictReader(io.StringIO(raw.decode("utf-8"), newline=""), strict=True)
-        fields = reader.fieldnames or []
+        # CSV delimiters and quoting are ASCII. Keep every value's bytes reversible until selected.
+        reader = csv.DictReader(io.StringIO(raw.decode("latin-1"), newline=""), strict=True)
+        fields = [_utf8(field) for field in reader.fieldnames or []]
         if fields[:2] != ["row_id", "fold"] or len(set(fields)) != len(fields) or set(fields[2:]) != columns.keys():
             raise ValueError
+        reader.fieldnames = fields
         rows = list(reader)
-        if len(rows) != len(expected) or {row["row_id"]: row["fold"] for row in rows} != expected:
+        packed = {_utf8(row["row_id"]): row for row in rows if row["row_id"] is not None}
+        if len(rows) != len(expected) or {key: row["fold"] for key, row in packed.items()} != expected:
             raise ValueError
         if any(None in row or any(cell is None for cell in row.values()) for row in rows):
             raise ValueError
-        cells = tuple({name: _value(row[name], column["type"], target=name == target) for name, column in columns.items()} for row in rows)
     except (ValueError, csv.Error):
-        raise IntegrityError("DATA_INTEGRITY", "The export does not match the declared development rows and folds.", stage="integrity") from None
-    return Development(tuple(row["row_id"] for row in rows), tuple(int(row["fold"]) for row in rows), cells, digest, population)
+        raise _invalid_export() from None
+    return ProjectedDevelopment(tuple(packed), tuple(int(expected[key]) for key in packed), digest, population, packed, columns, declaration["target_column"])
+
+
+def read(study: Path, spec: dict, declaration: dict, *, expected_digest: str | None = None) -> Development:
+    """Read every field for fitting and Assessment of development results."""
+    export = project(study, spec, declaration, expected_digest=expected_digest)
+    return Development(export.ids, export.folds, export.cells(export.ids, tuple(declaration["columns"])), export.digest, export.population)
