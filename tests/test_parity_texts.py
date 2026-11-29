@@ -439,3 +439,51 @@ def test_panel_step_card_copy_refuses_an_unbound_template_expression():
     )
     with pytest.raises(ValueError, match="Unmapped panel template"):
         program["read_panel_step_card_copy"](source)
+
+
+def test_companion_copy_retains_names_and_the_exact_panel_line_prefix():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "framework/mlkit/study/companion_env.py",
+        b"TITLES = {'en': 'Title', 'fr': external()}\n"
+        b"ANCHOR_LABELS = {'en': {'now': 'Now'}}\n"
+        b"CONTENT_LABELS = {'en': {'done': 'Done', 'answer_rules': 'Legacy rule'}}\n"
+        b"DRAWER_LABELS = {'en': {'notions': ' My notions '}}\n"
+        b"STEP_LABELS = {'en': {'policy': 'Binary', 'split': ' Split '}}\n"
+        b"STEP_NAMES = {'en': {'policy': 'Binary', 'split': 'Split'}}\n"
+        b"EDA_CARD_LABELS = {'en': {'eda.target_rate': 'Binary', 'eda.mean_by': 'Mean'}}\n"
+        b"FIGURE_LABELS = {'en': {'split': 'the split'}}\n"
+        b"LINE_MARK = {'en': '> **Panel** : '}\n"
+        b"LINES = {'en': {'path_figure': LINE_MARK['en'] + '{step} to {figure}'}}\n",
+    )
+    copy = program["read_companion_copy"](source)
+    assert copy == {
+        "title": "Title",
+        "anchor_labels": {"now": "Now"},
+        "content_labels": {"done": "Done"},
+        "drawer_labels": {"notions": " My notions "},
+        "step_labels": {"split": " Split "},
+        "step_names": {"split": "Split"},
+        "eda_card_labels": {"eda.mean_by": "Mean"},
+        "figure_labels": {"split": "the split"},
+        "line_mark": "> **Panel** : ",
+        "lines": {"path_figure": "> **Panel** : {step} to {figure}"},
+    }
+
+
+def test_computation_copy_preserves_words_and_leaves_notebook_progress_out():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "framework/mlkit/study/progress.py",
+        b"STATES = {'en': ('started', 'running', 'done in', 'stopped after')}\n"
+        b"STEP_WORDS = {'en': {'fold': 'fold', 'grid': 'grid value'}}\n"
+        b"DELIVERABLES = {'en': 'The report and the notebook'}\n",
+    )
+    assert program["read_progress_copy"](source) == {
+        "started": "started",
+        "running": "running",
+        "done": "done in",
+        "stopped": "stopped after",
+        "fold": "fold",
+        "grid": "grid value",
+    }

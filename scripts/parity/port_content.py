@@ -325,15 +325,19 @@ def _cv_step_fields(node: ast.Dict) -> dict[str, dict[str, str]]:
     return {ast.literal_eval(key): _step_fields(value) for key, value in _dictionary_items(node)}
 
 
-def read_engine_step_texts(source: Source) -> dict[str, dict[str, str]]:
-    """Extract the text fields selected by the structural-first regression CV plan."""
+def _assignments(source: Source) -> dict[str, ast.expr]:
     tree = ast.parse(source.content, source.path)
-    declarations = {
+    return {
         statement.targets[0].id: statement.value
         for statement in tree.body
         if isinstance(statement, ast.Assign) and len(statement.targets) == 1
         and isinstance(statement.targets[0], ast.Name)
     }
+
+
+def read_engine_step_texts(source: Source) -> dict[str, dict[str, str]]:
+    """Extract the text fields selected by the structural-first regression CV plan."""
+    declarations = _assignments(source)
     steps = {}
     for step in declarations["REGRESSION_STEPS"].elts:
         if isinstance(step, ast.Subscript) and isinstance(step.value, ast.Name) and step.value.id == "STEPS":
@@ -461,6 +465,50 @@ def read_duplicate_texts(source: Source) -> dict[str, str]:
     }
 
 
+def _english_branch(node: ast.Dict) -> ast.expr:
+    branch, = [value for key, value in _dictionary_items(node) if ast.literal_eval(key) == "en"]
+    return branch
+
+
+_COMPANION_LABELS = {
+    "anchor_labels": (),
+    "content_labels": ("answer_rules",),
+    "drawer_labels": (),
+    "step_labels": ("policy",),
+    "step_names": ("policy",),
+    "eda_card_labels": ("eda.target_rate", "eda.rate_by"),
+    "figure_labels": (),
+}
+
+
+def read_companion_copy(source: Source) -> dict:
+    """Read the English labels and panel-line templates selected for the journey."""
+    constants = _assignments(source)
+    copy = {"title": ast.literal_eval(_english_branch(constants["TITLES"]))}
+    for key, excluded in _COMPANION_LABELS.items():
+        labels = ast.literal_eval(_english_branch(constants[key.upper()]))
+        copy[key] = {name: text for name, text in labels.items() if name not in excluded}
+
+    line_mark = ast.literal_eval(_english_branch(constants["LINE_MARK"]))
+    expected = ast.dump(ast.parse("LINE_MARK['en']", mode="eval").body)
+    lines = {}
+    for key, value in _dictionary_items(_english_branch(constants["LINES"])):
+        if not (isinstance(value, ast.BinOp) and isinstance(value.op, ast.Add)
+                and ast.dump(value.left) == expected):
+            raise ValueError("Unmapped panel-line syntax.")
+        lines[ast.literal_eval(key)] = line_mark + ast.literal_eval(value.right)
+    copy.update(line_mark=line_mark, lines=lines)
+    return copy
+
+
+def read_progress_copy(source: Source) -> dict[str, str]:
+    """Read the English state and calculation labels for computation progress."""
+    constants = _assignments(source)
+    states = ast.literal_eval(_english_branch(constants["STATES"]))
+    steps = ast.literal_eval(_english_branch(constants["STEP_WORDS"]))
+    return {**dict(zip(("started", "running", "done", "stopped"), states, strict=True)), **steps}
+
+
 def static_catalogs(sources: list[Source]) -> dict[str, dict]:
     sources = {source.path: source for source in sources}
     catalogs = {kind: static_catalog(sources[f"{_CONTENT}/{kind}.yaml"]) for kind in _STATIC_FILES}
@@ -475,7 +523,11 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 PurePosixPath(name).stem: select_content(name, read_english_yaml(sources[f"{_CONTENT}/{name}"]))
                 for name in _SELECTORS
             },
-            "python": {"duplicate_rows": read_duplicate_texts(sources[f"{_ENGINE}/junior.py"])},
+            "python": {
+                "duplicate_rows": read_duplicate_texts(sources[f"{_ENGINE}/junior.py"]),
+                "companion": read_companion_copy(sources[f"{_ENGINE}/companion_env.py"]),
+                "progress": read_progress_copy(sources[f"{_ENGINE}/progress.py"]),
+            },
             "panel": {"stepcard": read_panel_step_card_copy(sources[f"{_COPY}/stepcard.js"])},
         },
     }

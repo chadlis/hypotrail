@@ -741,6 +741,105 @@
         "none": "No two development rows are identical.",
         "grouped": "{rows} development rows form {groups} groups of identical rows. Each group is treated as one entity: its rows always stay together on one side of every split.",
         "ungrouped": "{rows} development rows form {groups} groups of identical rows."
+      },
+      "companion": {
+        "title": "Hypotrail study",
+        "anchor_labels": {
+          "now": "Now",
+          "todo": "To handle",
+          "path": "the path",
+          "path_ledger": "its ledger line",
+          "tools": "Tools",
+          "todo:execution": "the interrupted run",
+          "todo:deliverables": "the deliverables out of date",
+          "todo:checks": "the checks of the deliverables",
+          "todo:sources": "the changed sources",
+          "todo:integrity": "a result that failed its integrity check"
+        },
+        "content_labels": {
+          "data_card": "the data card",
+          "question": "the question waiting for you",
+          "review": "the decision to review",
+          "reopened": "the decision to confirm again",
+          "choice": "the options to choose from",
+          "hold": "your condition on hold",
+          "running": "the step being computed",
+          "blocked": "what the step waits for",
+          "done": "what the study can claim"
+        },
+        "drawer_labels": {
+          "data": "The data",
+          "whatif": "What if? (without deciding)",
+          "notions": "My notions",
+          "deliverables": "Deliverables"
+        },
+        "step_labels": {
+          "discover_data": "Data",
+          "prediction_time": "Moment",
+          "feature_availability": "Variables",
+          "split": "Split",
+          "error_metric": "Measure",
+          "success_criterion": "Criterion",
+          "structural_eda": "Quality",
+          "train_eda": "Explore",
+          "preprocessing": "Preparation",
+          "models": "Models",
+          "model_variant": "Variants",
+          "model_choice": "Choice",
+          "final_test": "Final test",
+          "conclusion": "Conclusion"
+        },
+        "step_names": {
+          "discover_data": "Data",
+          "prediction_time": "Prediction moment",
+          "feature_availability": "Available variables",
+          "split": "Split",
+          "error_metric": "Error measure",
+          "success_criterion": "Success criterion",
+          "structural_eda": "Quality check",
+          "preprocessing": "Preparation",
+          "train_eda": "Exploration",
+          "models": "Models",
+          "model_variant": "Variants",
+          "model_choice": "Model choice",
+          "final_test": "Final test",
+          "conclusion": "Conclusion"
+        },
+        "eda_card_labels": {
+          "eda.quality": "Data quality",
+          "eda.target_summary": "Target",
+          "eda.special_values": "Special values",
+          "eda.mean_by": "Target mean by group",
+          "eda.single_feature_signal": "Single-feature signal",
+          "eda.correlation": "Correlation",
+          "eda.distribution": "Distribution"
+        },
+        "figure_labels": {
+          "split": "the split",
+          "models": "the model comparison",
+          "variants": "the variants",
+          "diagnostics": "the diagnostics",
+          "final_test": "the final test result"
+        },
+        "line_mark": "> 🧭 **Panel** · ",
+        "lines": {
+          "now": "> 🧭 **Panel** · Now, {content}",
+          "todo": "> 🧭 **Panel** · To handle, {kind}",
+          "path": "> 🧭 **Panel** · the path, its ledger line",
+          "path_step": "> 🧭 **Panel** · the path, {step}",
+          "path_figure": "> 🧭 **Panel** · the path, {step} → {figure}",
+          "tools": "> 🧭 **Panel** · Tools → {drawer}"
+        }
+      },
+      "progress": {
+        "started": "started",
+        "running": "running",
+        "done": "done in",
+        "stopped": "stopped after",
+        "fold": "fold",
+        "grid": "grid value",
+        "penalty": "penalty",
+        "replicate": "bootstrap replicate"
       }
     },
     "panel": {

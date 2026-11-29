@@ -138,11 +138,8 @@
               },
               "python": {
                 "type": "object",
-                "required": ["duplicate_rows"],
-                "additionalProperties": {
-                  "type": "object",
-                  "additionalProperties": {"type": "string"}
-                }
+                "required": ["duplicate_rows", "companion", "progress"],
+                "additionalProperties": {"type": "object"}
               },
               "panel": {
                 "type": "object",
