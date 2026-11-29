@@ -1313,8 +1313,17 @@
         "limits_lead": "The study is defensible, with these limits:",
         "limits": {
           "public_data_already_explored": "The data were explored or published before this study; its rows are not unseen.",
+          "interrupted_executions": "An execution has an unknown outcome.",
+          "no_causality": "Associations in observational data do not show that acting on a variable would change the outcome.",
           "validation_is_not_independent": "Out-of-fold predictions on the development rows are used to compare the models and the variant, so they are development evidence, not independent evidence of future performance. Only the sealed final test, opened once, is.",
-          "uncertain_features_included": "These features are used although their availability at prediction time is uncertain: {features}."
+          "grouped_split_unsupported": "Rows that share a value of {column} can fall in several folds: this version does not group the folds by it, so the split reports how many group values the folds share instead of preventing it. A row predicted out of fold is then not independent of the rows of its group the model was fitted on.",
+          "inconclusive_without_choice": "The conclusion is inconclusive and no model is chosen: the study recommends nothing to act on yet; it records why and what would settle it.",
+          "uncertain_features_included": "These features are used although their availability at prediction time is uncertain: {features}.",
+          "missing_structure": {
+            "time_and_entity": "The data have no time column or entity identifier, so the study cannot check drift over time or repeated entities across partitions.",
+            "time": "The data have no time column and no declared order, so the study cannot check drift over time.",
+            "entity": "The data have no entity identifier, so the study cannot check whether the same entity appears in several partitions."
+          }
         }
       },
       "headlines": {
@@ -1400,6 +1409,7 @@
           "unnamed_interruption": "A run",
           "sealed_reconfirmation": "The final test is still sealed: none of its rows was read. You confirmed its opening, but what it rests on changed before it was opened, so it opens only once you confirm it again, in your own words, on the configuration the study now chooses.",
           "requires_step": "This step waits for an earlier step.",
+          "show_data_card": "First, look at the data with the assistant: what one row describes, the columns and what each one means, and {sample_rows_in_words} rows drawn at random. Nothing is decided at this step.",
           "read_exploration": "The exploration's charts are shown and no model is fitted yet. Read them, then say whether we move on to the models.",
           "done": "Every step of the plan is done. Before relying on the conclusion, read the limits the report lists.",
           "conclusion_outdated": "The conclusion was confirmed before a decision it summarizes changed, so its text may no longer describe the study; you will be asked to confirm it again.",
@@ -1415,7 +1425,11 @@
           "unconfirmed": "Not confirmed by you yet: {decisions}.",
           "delegated": "You delegated these to the assistant's recommended default, so they are not your own judgment: {decisions}.",
           "automatic_to_review": "Automatic study: not defensible until reviewed. The automatic mode decided these without your words; adopt or change each one in your own words: {decisions}.",
-          "open_holds": "You set a condition that is not resolved yet, so nothing it covers can be confirmed until your own words resolve it: {decisions}."
+          "open_holds": "You set a condition that is not resolved yet, so nothing it covers can be confirmed until your own words resolve it: {decisions}.",
+          "reconfirmation_reasons": {
+            "decision": "{decision} changed{suffix}",
+            "activity": "the code of {activity} changed"
+          }
         }
       },
       "criterion": {

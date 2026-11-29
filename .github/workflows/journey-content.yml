@@ -34,4 +34,5 @@ jobs:
           old="$RUNNER_TEMP/journey-content-source"
           git clone --quiet --filter=blob:none --no-checkout https://github.com/hypotrail/hypotrail.git "$old"
           uv run --locked --all-extras python scripts/parity/port_content.py \
-            --old-hypotrail "$old" --output src/hypotrail/ml/tabular/journey --check
+            --old-hypotrail "$old" --output src/hypotrail/ml/tabular/journey \
+            --manifest docs/parity/content-manifest.json --check

@@ -1726,7 +1726,7 @@ def read_defensibility_copy(source: Source) -> dict:
     return ast.literal_eval(_english_branch(_assignments(source)["DEFENSIBILITY_NOTE"]))
 
 
-def read_state_limits(source: Source) -> dict[str, str]:
+def read_state_limits(source: Source) -> dict:
     """Retain the regression development and declared-feature limitations."""
     text = source.content.decode("utf-8")
     nodes = list(ast.walk(ast.parse(text, source.path)))
@@ -1734,11 +1734,25 @@ def read_state_limits(source: Source) -> dict[str, str]:
     if not _is_expression(compared.test, "task_of(state) == REGRESSION"):
         raise ValueError("Unmapped out-of-fold limitation branch.")
     comparison = {ast.dump(ast.Name(id="compared", ctx=ast.Load())): "compared"}
-    limits = _read_pinned_passages(source, {(2240, 30): "public_data_already_explored"}, {
+    no_choice, = [node for node in nodes if isinstance(node, ast.IfExp) and node.lineno == 2293]
+    if not _is_expression(no_choice.test, "choice == 'policy'"):
+        raise ValueError("Unmapped inconclusive model-choice branch.")
+    no_choice_field = {ast.dump(ast.Name(id="what", ctx=ast.Load())): "unselected_model"}
+    group = _mapped_binding_fields(_JOURNEY_MODULE.read_bytes(), "draft_column_fields", {"group": "column"})
+    limits = _read_pinned_passages(source, {
+        (2240, 30): "public_data_already_explored",
+        (2331, 30): "interrupted_executions",
+        (2333, 26): "no_causality",
+    }, {
         2221: ("validation_is_not_independent", comparison),
+        2250: ("grouped_split_unsupported", group),
+        2295: ("inconclusive_without_choice", no_choice_field),
     })
     limits["validation_is_not_independent"] = limits["validation_is_not_independent"].format(
         compared=ast.literal_eval(compared.body),
+    )
+    limits["inconclusive_without_choice"] = limits["inconclusive_without_choice"].format(
+        unselected_model=ast.literal_eval(no_choice.orelse),
     )
     uncertain, = [node for node in nodes if isinstance(node, ast.BinOp) and node.lineno == 2269
                   and isinstance(node.right, ast.Constant)]
@@ -1746,6 +1760,9 @@ def read_state_limits(source: Source) -> dict[str, str]:
         "', '.join(uncertain)": '", ".join(sorted(name for name, status in availability.items() if status == "uncertain_included"))',
     })
     limits["uncertain_features_included"] = named_template(_english(uncertain, text), fields)
+    limits["missing_structure"] = _read_pinned_passages(source, {
+        2188: "time_and_entity", 2191: "time", 2194: "entity",
+    }, {})
     return limits
 
 
@@ -1998,7 +2015,7 @@ def read_audience_copy(source: Source) -> dict[str, dict[str, str]]:
     }
 
 
-def read_guide_status_copy(source: Source) -> dict[str, str]:
+def read_guide_status_copy(source: Source) -> dict:
     """Read the retained wait, hold, and completion wording of the English guide."""
     bindings = _JOURNEY_MODULE.read_bytes()
     hold = _mapped_binding_fields(bindings, "guide_hold_fields", {
@@ -2018,10 +2035,20 @@ def read_guide_status_copy(source: Source) -> dict[str, str]:
     text = source.content.decode("utf-8")
     tree = ast.parse(text, source.path)
     hold_message, = [node.value for node in ast.walk(tree) if isinstance(node, ast.Return) and node.lineno == 415]
-    return _read_pinned_passages(source, {
+    reasons = _read_pinned_passages(source, {}, {
+        239: ("decision", _mapped_binding_fields(bindings, "guide_decision_reason_fields", {
+            "decision_words(m.group(1))": "_guide_decision_words(decision, audience)",
+            "text[m.end():]": "suffix",
+        })),
+        244: ("activity", _mapped_binding_fields(bindings, "remedy_activity_fields", {
+            "activity_words(m.group(1))": "_guide_activity_words(activity, audience)",
+        })),
+    })
+    status = _read_pinned_passages(source, {
         290: "unnamed_interruption",
         311: "sealed_reconfirmation",
         350: "requires_step",
+        357: "show_data_card",
         367: "read_exploration",
         380: "done",
         419: "conclusion_outdated",
@@ -2040,7 +2067,12 @@ def read_guide_status_copy(source: Source) -> dict[str, str]:
         413: ("unconfirmed", limits),
         423: ("delegated", limits),
         427: ("automatic_to_review", limits),
-    }) | {"open_holds": named_template(_english(hold_message, text), hold_limit)}
+    })
+    introduction = status["show_data_card"]
+    if introduction.count("eight rows") != 1:
+        raise ValueError("Unmapped guide data-card preview count.")
+    status["show_data_card"] = introduction.replace("eight rows", "{sample_rows_in_words} rows")
+    return status | {"open_holds": named_template(_english(hold_message, text), hold_limit), "reconfirmation_reasons": reasons}
 
 
 def read_activity_variant_copy(source: Source) -> dict[str, str]:

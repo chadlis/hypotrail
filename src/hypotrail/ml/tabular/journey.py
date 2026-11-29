@@ -447,6 +447,13 @@ def guide_limit_fields(item: Mapping[str, Sequence[str]], audience: Mapping[str,
     ])}
 
 
+def guide_decision_reason_fields(
+    decision: str, suffix: str, audience: Mapping[str, Mapping[str, str]],
+) -> dict[str, str]:
+    """Bind the upstream Decision label and the recorded remainder of its reason."""
+    return {"decision": _guide_decision_words(decision, audience), "suffix": suffix}
+
+
 def state_uncertain_feature_fields(availability: Mapping[str, str]) -> dict[str, str]:
     """Bind recorded uncertain features kept by the availability Decision."""
     return {"features": ", ".join(sorted(name for name, status in availability.items() if status == "uncertain_included"))}

@@ -809,6 +809,19 @@ def test_statement_copy_is_bound_to_the_track_and_preserves_the_english_fallback
         program["read_statement_copy"](changed)
 
 
+def test_release_manifest_lists_reviewed_pinned_sources():
+    program = runpy.run_path(str(SCRIPT))
+    manifest = json.loads((SCRIPT.parents[2] / "docs/parity/content-manifest.json").read_bytes())
+    assert manifest["source_commit"] == program["LEGACY_COMMIT"]
+    paths = [entry["path"] for entry in manifest["sources"]]
+    assert len(paths) == 69
+    assert paths == sorted(set(paths))
+    for entry in manifest["sources"]:
+        assert len(bytes.fromhex(entry["sha256"])) == sha256().digest_size
+        assert entry["status"] in {"ported", "not in v1"}
+        assert entry["reason"].strip()
+
+
 def test_release_manifest_reuses_published_dispositions_without_a_second_map():
     program = runpy.run_path(str(SCRIPT))
     original = {"sources": [
@@ -2474,6 +2487,37 @@ def test_diagnostics_copy_keeps_shared_text_and_regression_readings_without_scor
         "mae": "Mean absolute error ",
         "byFeature": {"template": "Mean residual by {column}", "parameters": ["column"]},
     }
+
+
+def test_guide_data_card_and_structure_limits_keep_the_original_distinctions():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]
+    intro = copy["audience"]["guide_status"]["show_data_card"]
+    assert intro.format(sample_rows_in_words="eight") == (
+        "First, look at the data with the assistant: what one row describes, the columns and what each one means, "
+        "and eight rows drawn at random. Nothing is decided at this step."
+    )
+    structure = copy["defensibility"]["limits"]["missing_structure"]
+    assert structure["entity"] == (
+        "The data have no entity identifier, so the study cannot check whether the same entity appears in several partitions."
+    )
+    assert "cannot check drift over time" in structure["time"]
+
+
+def test_guide_reconfirmation_keeps_the_distinct_changes_and_limits():
+    from hypotrail.ml.tabular.journey import guide_decision_reason_fields, remedy_activity_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]
+    audience = copy["audience"]
+    reasons = audience["guide_status"]["reconfirmation_reasons"]
+    assert reasons["decision"].format_map(guide_decision_reason_fields(
+        "conclusion", " after review", audience,
+    )) == "the conclusion changed after review"
+    assert reasons["activity"].format_map(remedy_activity_fields("fit.linear", audience)) == "the code of the linear model changed"
+    assert copy["defensibility"]["limits"]["no_causality"] == (
+        "Associations in observational data do not show that acting on a variable would change the outcome."
+    )
 
 
 def test_state_limits_keep_the_original_out_of_fold_warning():
