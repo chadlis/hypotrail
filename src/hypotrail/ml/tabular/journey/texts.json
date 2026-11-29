@@ -1351,6 +1351,14 @@
         "endorsed": "endorsed",
         "restated": "restated",
         "evidence_values": {
+          "feature_availability": {
+            "cylinders": "available_at_prediction",
+            "displacement": "available_at_prediction",
+            "horsepower": "available_at_prediction",
+            "weight": "available_at_prediction",
+            "acceleration": "uncertain_excluded",
+            "origin": "available_at_prediction"
+          },
           "preprocessing": {
             "missing": "none",
             "caps": {},

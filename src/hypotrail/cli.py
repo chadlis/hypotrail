@@ -1181,7 +1181,12 @@ def _journey(args) -> int:
     return EXIT_OK
 
 
-_EVIDENCE_PROPOSAL_STEPS = ("preprocessing", "model_variant")
+_TYPED_PROPOSALS = {
+    "feature_availability": ('keep:[]',),
+    "error_metric": ("mae", "rmse"),
+    "preprocessing": ("draft", "default"),
+    "model_variant": ('variants:["ridge_nested_cv","ebm"]',),
+}
 
 
 def _journey_answer(args) -> int:
@@ -1231,7 +1236,7 @@ def _journey_answer(args) -> int:
             pause = read_pause()["pause"]
             selection = None
             if pause["id"] == args.pause and args.option == "adopt":
-                if pause["id"] in _EVIDENCE_PROPOSAL_STEPS:
+                if pause["id"] in _TYPED_PROPOSALS:
                     offered = (pause.get("value") or {}).get("id")
                     selected = args.value if args.value is not None else offered
                     if selected is not None:
@@ -1264,8 +1269,8 @@ def _journey_answer(args) -> int:
     pause = view["pause"]
     if step_id == "success_criterion":
         card = journey.recorded_criterion(args.study, step_name, record)
-    elif step_id in _EVIDENCE_PROPOSAL_STEPS:
-        card = journey.recorded_evidence_proposal(args.study, step_name, record)
+    elif step_id in _TYPED_PROPOSALS:
+        card = journey.recorded_proposal(args.study, step_name, record)
     else:
         card = guide.recorded_action(step_name, record)
     then = pause["then"]
@@ -1644,12 +1649,10 @@ def _criterion_reply(pause, selected, read_pause, *, persisted=False):
 
 def _replayed_journey_option(args, recorded):
     option_id = recorded.get("option_id")
-    if args.option == "adopt" and args.pause in _EVIDENCE_PROPOSAL_STEPS:
+    if args.option == "adopt" and args.pause in _TYPED_PROPOSALS:
         if recorded.get("question_id") != f"journey:{args.pause}" or args.value not in (None, option_id):
             return None
-        if args.pause == "preprocessing":
-            return option_id if option_id in ("draft", "default") else None
-        return option_id if option_id == 'variants:["ridge_nested_cv","ebm"]' else None
+        return option_id if option_id in _TYPED_PROPOSALS[args.pause] else None
     if args.value is None:
         return args.option
     if args.pause != "success_criterion" or args.option != "adopt":
@@ -1660,20 +1663,21 @@ def _replayed_journey_option(args, recorded):
 
 def _verified_journey_proposal(pause, option_id, read_pause):
     step = pause["id"]
-    if step not in _EVIDENCE_PROPOSAL_STEPS or pause["kind"] != "decision":
+    if pause["kind"] != "decision" or option_id not in _TYPED_PROPOSALS.get(step, ()):
         return None
     active = (pause.get("value") or {}).get("id")
-    compare_default = step == "preprocessing" and active == "draft" and option_id == "default"
-    if active is None or (active != option_id and not compare_default):
+    alternate = step == "error_metric" or (step == "preprocessing" and active == "draft" and option_id == "default")
+    if active not in _TYPED_PROPOSALS[step] or (active != option_id and not alternate):
         return None
-    proposal = read_pause(step=step, value=active if step == "preprocessing" else None)["pause"]
+    selectable = step in ("error_metric", "preprocessing")
+    proposal = read_pause(step=step, value=active if selectable else None)["pause"]
     if (
         proposal["kind"] != "decision" or proposal["question"] != pause["question"]
         or (proposal.get("value") or {}).get("id") != active
         or set(proposal["cited_ids"]) != set(pause["cited_ids"])
     ):
         return None
-    if compare_default:
+    if active != option_id:
         proposal = read_pause(step=step, value=option_id)["pause"]
     adopt = next((option for option in proposal["options"] if option["id"] == "adopt"), None)
     if (

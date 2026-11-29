@@ -477,10 +477,10 @@ def test_criterion_answer_returns_the_full_recorded_card_without_snapshot_writes
     assert command("status", "--study", study) == before
 
 
-@pytest.fixture(params=("preprocessing", "preprocessing_draft", "model_variant"))
+@pytest.fixture(params=("feature_availability", "error_metric", "rmse", "preprocessing", "preprocessing_draft", "model_variant"))
 def available_evidence_proposal(request):
     draft = request.param == "preprocessing_draft"
-    step = "preprocessing" if draft else request.param
+    step = {"preprocessing_draft": "preprocessing", "rmse": "error_metric"}.get(request.param, request.param)
     if step == "preprocessing":
         study, export = request.getfixturevalue("development_study")
         if draft:
@@ -488,22 +488,28 @@ def available_evidence_proposal(request):
         _structural_exploration(study, "quality")
         _structural_exploration(study, "distribution", column="horsepower")
         selected = ("--value", "default")
-    else:
+    elif step == "model_variant":
         study, *_ = request.getfixturevalue("assessed_study")
         selected = ()
+    else:
+        study, _ = request.getfixturevalue("development_study")
+        selected = ("--value", "rmse") if request.param == "rmse" else ()
     read = ("journey", "--study", study, "--part", "pause", "--step", step)
     reviewed = command(*read, *selected)
-    current = command(*read) if draft else reviewed
+    current = command(*read) if draft or request.param == "rmse" else reviewed
     if draft:
         assert current["pause"]["value"]["id"] == "draft"
         assert reviewed["pause"]["value"]["id"] == "default"
+    if request.param == "rmse":
+        assert current["pause"]["value"]["id"] == "mae"
+        assert reviewed["pause"]["value"]["id"] == "rmse"
     return step, study, current, reviewed
 
 
 def test_direct_typed_decision_binds_to_the_current_verified_proposal(available_evidence_proposal, monkeypatch):
     from hypotrail.ml.tabular import journey
 
-    step, study, _, reviewed = available_evidence_proposal
+    step, study, current, reviewed = available_evidence_proposal
     pause = reviewed["pause"]
     before = command("status", "--study", study)
     native_read = journey.read
@@ -518,13 +524,23 @@ def test_direct_typed_decision_binds_to_the_current_verified_proposal(available_
     assert code != 0 and "current journey step" in reply["error"]["message"]
 
     def read(*args, **kwargs):
-        return reviewed if kwargs.get("step", "current") == "current" else native_read(*args, **kwargs)
+        return current if kwargs.get("step", "current") == "current" else native_read(*args, **kwargs)
 
     # Confirm a real Study write through the direct Decision CLI, using a synthetic current frame.
     monkeypatch.setattr(journey, "read", read)
-    code, reply, _ = run_json(*base, *citations[:2], "--request-id", "synthetic-missing-citations")
+    wrong_citations = citations[:2] if len(citations) > 2 else (
+        "--artifact", layout.read_spec(study)["artifacts"][0]["artifact_id"],
+    )
+    code, reply, _ = run_json(*base, *wrong_citations, "--request-id", "synthetic-missing-citations")
     assert code != 0 and "must cite the current journey proposal" in reply["error"]["message"]
     assert command("status", "--study", study) == before
+
+    if step == "feature_availability":
+        code, reply, _ = run_json(
+            *base, *citations, "--option-id", 'keep:["acceleration"]', "--request-id", "synthetic-unbound-words",
+        )
+        assert code != 0 and "recordable option" in reply["error"]["message"]
+        assert command("status", "--study", study) == before
 
     if step == "preprocessing":
         from hypotrail.core import explorations, study_write
@@ -659,12 +675,15 @@ def test_chat_receipt_preserves_words_and_replays_without_reading_the_selected_p
         "--request-id", "synthetic-captured-step",
     )
     if current["pause"]["value"]["id"] == pause["value"]["id"]:
-        words = "caps" if step == "preprocessing" else "unpenalised"
+        words = {
+            "feature_availability": "uncertain", "error_metric": "metric",
+            "preprocessing": "caps", "model_variant": "unpenalised",
+        }[step]
         chat += ("--channel", "chat_relayed", "--words", words)
         basis, mode = "restated", "typed"
     else:
         words = pause["options"][0]["label"]
-        chat += ("--channel", "chat_choice", "--value", "default")
+        chat += ("--channel", "chat_choice", "--value", pause["value"]["id"])
         basis, mode = "endorsed", "picked"
     receipt = command(*chat)
     assert receipt["decision"]["words"]["texts"] == [words]

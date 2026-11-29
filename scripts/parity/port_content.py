@@ -2654,6 +2654,9 @@ def read_criterion_proposal_copy() -> dict[str, str]:
 
 def read_evidence_reply_values() -> dict:
     """Keep the old typed values' stable terms for recognizing restatements after replay."""
+    availability = _approved_capture(
+        "03-feature_availability-pause.change.json", "98486b7d3732f31a0af09f22ed3cf58cea88b477cf851d215863804c7990c255",
+    )["before_proposal"]["default_value"]
     preparation = _approved_capture(
         "08-preprocessing-pause.change.json", "7f6978c41ad65ffc9918e827b7ca1eb6c83652cf777b8e0a66c99087adff7029",
     )["before_proposal"]["alternatives"][0]["value"]
@@ -2667,7 +2670,7 @@ def read_evidence_reply_values() -> dict:
         raise ValueError("The approved fixed preparation activates rare-category grouping.")
     for variant in variants:
         variant["question"] = variant["question"].replace("horsepower and weight", "")
-    return {"preprocessing": preparation, "model_variant": {"variants": variants}}
+    return {"feature_availability": availability, "preprocessing": preparation, "model_variant": {"variants": variants}}
 
 
 def read_trial_bibliography(source: Source) -> dict[str, str]:

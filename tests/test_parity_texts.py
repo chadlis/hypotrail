@@ -1835,7 +1835,7 @@ def test_recorded_preparation_matches_the_normalized_old_proposal(tmp_path, monk
         "question": restatement + "\n\nAdopt this preparation?",
         "words": {"texts": [words], "channel": "chat_relayed"},
     }
-    assert f" · {basis} · " in journey.recorded_evidence_proposal(tmp_path, "Preparation", record)
+    assert f" · {basis} · " in journey.recorded_proposal(tmp_path, "Preparation", record)
 
 
 def test_preparation_cap_copy_binds_the_quantiles_from_the_effective_rule():
