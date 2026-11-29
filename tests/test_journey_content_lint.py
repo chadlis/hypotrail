@@ -24,7 +24,12 @@ _LEGACY_FIXED_COPY = {
 _OPEN_CARD_OPTIONS = re.compile(r"\b(?:MAE|RMSE|EBM|ridge|Explainable Boosting)\b", re.IGNORECASE)
 _MODEL_CHOICE_OPTIONS = re.compile(
     r"\b(?:linear model|mean baseline|predict(?:ing)? the mean|"
-    r"(?:first|second|third) variant|nested cross-validation|tree boosting)\b",
+    r"(?:first|second|third) variant|the variant(?=\s*·)|"
+    r"(?:weaker|stronger) regularisation|nested cross-validation|tree boosting)\b",
+    re.IGNORECASE,
+)
+_CONCLUSION_CHOICE_OPTIONS = re.compile(
+    r"\b(?:adopt the chosen model|keep the reference \(predict the mean\)|do not conclude \(inconclusive\))",
     re.IGNORECASE,
 )
 # D-396. Legacy step_cards.yaml at 4ef4925af0568dbf57ec02ed872a1af2b1f00b14,
@@ -97,6 +102,8 @@ def test_journey_content_conforms_to_its_schema_without_authored_digits(kind):
 def _invalid_conclusion(question_id, mode, text):
     if _DIRECTIVE.search(text) or _OPEN_CARD_OPTIONS.search(text):
         return True
+    if question_id.startswith("conclusion."):
+        return _CONCLUSION_CHOICE_OPTIONS.search(text) is not None
     return (
         question_id.startswith("choice.")
         and _MODEL_CHOICE_OPTIONS.search(text) is not None
@@ -120,17 +127,37 @@ def test_model_choice_exceptions_require_the_exact_text_and_branch():
         assert _invalid_conclusion("choice.best", "alone", wording)
 
 
-def test_conclusions_do_not_direct_a_choice():
-    cards = json.loads((_CONTENT / "step_cards.json").read_bytes())["data"]
-    readings = (
+def _conclusion_violations(cards):
+    readings = [
         (question_id, mode, reading["conclude"]["en"])
         for question_id, question in cards["questions"].items()
         for mode, reading in question["reading"].items()
-    )
-    assert [
+    ]
+    readings.extend(("conclusion.business", mode, copy["en"]) for mode, copy in cards["business"].items())
+    return [
         (question_id, mode) for question_id, mode, conclusion in readings
         if _invalid_conclusion(question_id, mode, conclusion)
-    ] == []
+    ]
+
+
+def test_conclusions_do_not_direct_a_choice():
+    cards = json.loads((_CONTENT / "step_cards.json").read_bytes())["data"]
+    assert _conclusion_violations(cards) == []
+
+
+@pytest.mark.parametrize(("question", "wording"), [
+    ("choice.best", "The variant · weaker regularisation has the lowest mean error."),
+    ("choice.best", "The variant · stronger regularisation has the lowest mean error."),
+    ("choice.best", 'The variant · without the group "weight" has the lowest mean error.'),
+    ("conclusion.beat", "Do not conclude (inconclusive)."),
+])
+def test_conclusions_cannot_name_open_choice_options(question, wording):
+    assert _invalid_conclusion(question, "default", wording)
+
+
+def test_business_suffixes_are_checked_as_part_of_the_conclusion():
+    cards = {"questions": {}, "business": {"met": {"en": "We recommend the current configuration."}}}
+    assert _conclusion_violations(cards) == [("conclusion.business", "met")]
 
 
 @pytest.mark.parametrize("wording", [
