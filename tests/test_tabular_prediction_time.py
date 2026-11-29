@@ -61,6 +61,7 @@ def test_current_prediction_time_matches_the_approved_english_pause(tmp_path, in
         }
         for option in old_pause["options"]
     ]
+    assert pause["value"]["id"] == "declared"
     assert "".join(segment["text"] for segment in pause["value"]["words"]) == old_pause["proposal_text"]
     assert "".join(segment["text"] for segment in pause["digest"]) == expected["junior_digest"]
     assert pause["cited_ids"] == [spec["revision"]]
