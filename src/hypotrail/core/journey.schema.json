@@ -137,12 +137,18 @@
                   "trials": {"type": "object"},
                   "trial_sentences": {
                     "type": "object",
-                    "required": ["budget", "feature_flag", "calibration_flag"],
+                    "required": [
+                      "budget", "feature_flag", "calibration_flag",
+                      "selection_pick", "selection_optimism", "family_exclusion"
+                    ],
                     "additionalProperties": false,
                     "properties": {
                       "budget": {"type": "string"},
                       "feature_flag": {"type": "string"},
-                      "calibration_flag": {"type": "string"}
+                      "calibration_flag": {"type": "string"},
+                      "selection_pick": {"type": "string"},
+                      "selection_optimism": {"type": "string"},
+                      "family_exclusion": {"type": "string"}
                     }
                   },
                   "diagnostic_checks": {"type": "object"},

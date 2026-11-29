@@ -3473,6 +3473,9 @@
         "interaction": "interaction"
       },
       "trial_sentences": {
+        "selection_pick": "{rule_label}: {pick_label} {picked_configuration}, {best_label} {best_configuration}. {rule_text} {one_se_source}",
+        "selection_optimism": "{optimism_label}: {estimate}. {optimism_text} {optimism_source}",
+        "family_exclusion": " ({excluded_label}: {excluded_reason})",
         "budget": "{label}: {used} {description} {maximum}.",
         "feature_flag": "{label}: {feature} (p {p_value})",
         "calibration_flag": "{label}: {slope}"

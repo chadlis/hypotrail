@@ -2757,7 +2757,7 @@ def read_report_title_copy(lesson: Source, cite: Source) -> dict[str, str]:
 
 
 def read_report_trial_sentences(source: Source) -> dict[str, str]:
-    """Read the budget and diagnostic sentences, without their report markup."""
+    """Read the trial sentences without their report markup."""
     text = source.content.decode("utf-8")
     functions = {node.name: node for node in ast.parse(text, source.path).body
                  if isinstance(node, ast.FunctionDef)}
@@ -2787,8 +2787,45 @@ def read_report_trial_sentences(source: Source) -> dict[str, str]:
             '_num(citer, rid, ["linear_checks", "calibration_slope", "slope"], "f2")': "slope",
         },
     )
+    selection_pick = sentence("_selection", '<p data-one-se="', 3, "report_trial_pick_fields", {
+        'e(lab["one_se"])': "rule_label",
+        'e(lab["pick"])': "pick_label",
+        'e(_name(pick.get("slot"), pick.get("words"), lab))': "picked_configuration",
+        'e(lab["best"])': "best_label",
+        'e(_name(best.get("slot"), best.get("words"), lab))': "best_configuration",
+        'e((one.get("texts") or {}).get(lang) or "")': "rule_text",
+        '_lit("message", one.get("source") or "")': "one_se_source",
+    })
+    selection_optimism = sentence(
+        "_selection", '<p data-optimism="estimate"><strong>', 1, "report_trial_optimism_fields", {
+            'e(lab["optimism"])': "optimism_label",
+            '_num(citer, rid, ["model_selection", "optimism", "estimate"], fmt)': "estimate",
+            'e((opt.get("texts") or {}).get(lang) or "")': "optimism_text",
+            '_lit("message", opt.get("source") or "")': "optimism_source",
+        },
+    )
+
+    def selection_text(markup: str) -> str:
+        visible = re.fullmatch(r'([^<>]+)</strong>([^<>]+)<span class="small">([^<>]+)</span></p>', markup)
+        if visible is None:
+            raise ValueError("Unmapped trial selection sentence markup.")
+        return "".join(visible.groups())
+
+    family_loop, = [node for node in functions["_shortlist"].body if isinstance(node, ast.For)]
+    exclusion = _assigned_expression(family_loop.body, "mark")
+    if (not isinstance(exclusion, ast.IfExp) or not _is_expression(exclusion.test, "f.get('allowed')")
+            or not _is_expression(exclusion.body, "''")):
+        raise ValueError("Unmapped trial shortlist exclusion condition.")
+    exclusion_fields = _mapped_binding_fields(bindings, "report_trial_exclusion_fields", {
+        'e(lab["excluded"])': "excluded_label",
+        'e(f.get("excluded_reason") or "")': 'family.get("excluded_reason") or ""',
+    })
+
     prefix, detail = re.fullmatch(r"([^<>]+)</strong>([^<>]+)", budget).groups()
     return {
+        "selection_pick": selection_text(selection_pick),
+        "selection_optimism": selection_text(selection_optimism),
+        "family_exclusion": named_template(_english(exclusion.orelse, text), exclusion_fields),
         "budget": prefix + detail,
         "feature_flag": re.fullmatch(r"([^<>]+)</li>", feature_flag).group(1),
         "calibration_flag": re.fullmatch(r"([^<>]+)</li>", calibration_flag).group(1),

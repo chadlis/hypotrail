@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 import json
 from math import isfinite
 
-from ...core.cite import fmt_number
+from ...core.cite import CitedSegment, Segment, fmt_number
 
 
 def duplicate_counts(out: Mapping[str, int]) -> dict[str, int]:
@@ -669,6 +669,39 @@ def report_trial_feature_flag_fields(
 def report_trial_calibration_flag_fields(label: str, slope: str) -> dict[str, str]:
     """Bind a calibration flag label and formatted evidence."""
     return {"label": label, "slope": slope}
+
+
+def report_trial_pick_fields(
+    rule_label: str, pick_label: str, picked_configuration: str, best_label: str,
+    best_configuration: str, rule_text: str, one_se_source: Sequence[Segment],
+) -> dict[str, str | Sequence[Segment]]:
+    """Bind the selected configurations and the rule's cited source."""
+    return {
+        "rule_label": rule_label,
+        "pick_label": pick_label,
+        "picked_configuration": picked_configuration,
+        "best_label": best_label,
+        "best_configuration": best_configuration,
+        "rule_text": rule_text,
+        "one_se_source": one_se_source,
+    }
+
+
+def report_trial_optimism_fields(
+    optimism_label: str, estimate: CitedSegment, optimism_text: str, optimism_source: Sequence[Segment],
+) -> dict[str, str | CitedSegment | Sequence[Segment]]:
+    """Bind the cited estimate and its separate methodological source."""
+    return {
+        "optimism_label": optimism_label,
+        "estimate": estimate,
+        "optimism_text": optimism_text,
+        "optimism_source": optimism_source,
+    }
+
+
+def report_trial_exclusion_fields(excluded_label: str, family: Mapping[str, str]) -> dict[str, str]:
+    """Bind the explanation for excluding a family from the shortlist."""
+    return {"excluded_label": excluded_label, "excluded_reason": family.get("excluded_reason") or ""}
 
 
 def variant_contingency_fields(
