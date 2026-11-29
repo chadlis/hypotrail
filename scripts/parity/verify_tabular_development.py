@@ -97,7 +97,10 @@ def replay_development(command, study, *, rows, unit):
 
 
 def match_reference(summary, expected):
-    """Match the public MAEs at reference precision and keep aggregate values only."""
-    actual = {name: f"{summary[name]['mae']:.2f}" for name in ("mean_baseline", "linear")}
-    _require(actual == expected)
+    """Check the pinned MAEs and return only aggregate values at reference precision."""
+    names = ("mean_baseline", "linear")
+    _require(set(expected) == set(names))
+    for name in names:
+        _require(math.isclose(summary[name]["mae"], float(expected[name]), abs_tol=1e-9, rel_tol=0))
+    actual = {name: f"{summary[name]['mae']:.2f}" for name in names}
     return {"development_rows": summary["development_rows"], **actual}
