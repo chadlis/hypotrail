@@ -60,7 +60,7 @@ def record_path(identifier: str) -> str:
     return f"{study_write.EXPLORATIONS_DIR}/{identifier}.json"
 
 
-def completed_writes(entries: Sequence[Mapping]) -> Iterator[ExplorationWrite]:
+def completed_writes(entries: Sequence[Mapping], *, require_exact_marks: bool = False) -> Iterator[ExplorationWrite]:
     """Project completed exploration writes and their explicit access marks."""
     for begin, end in zip(entries, entries[1:]):
         if (
@@ -76,7 +76,10 @@ def completed_writes(entries: Sequence[Mapping]) -> Iterator[ExplorationWrite]:
         marks = [item for item in written if item["kind"] in (study_write.TARGET_LOOK, study_write.EXPLORATION_WITHOUT_TARGET)]
         if not marks:
             yield ExplorationWrite(identifier, end["request_id"], None)
-        elif identifier is not None and len(marks) == 1 and marks[0]["id"] == identifier:
+        elif (
+            identifier is not None and len(marks) == 1 and marks[0]["id"] == identifier
+            and (not require_exact_marks or written == [{"kind": study_write.EXPLORATION, "id": identifier}, marks[0]])
+        ):
             yield ExplorationWrite(identifier, end["request_id"], marks[0]["kind"] == study_write.TARGET_LOOK)
         else:
             yield ExplorationWrite(None, end["request_id"], None)

@@ -12,7 +12,7 @@ from test_tabular_criterion_pause import _criterion_arguments, _reach_criterion,
 from test_tabular_init import initialize, inputs
 from test_tabular_split_pause import _advance, _authorize_split, _split_inputs
 
-from hypotrail.core import decisions, explorations, lock, write_journal
+from hypotrail.core import decisions, explorations, lock, study_write, write_journal
 
 
 def _check_framing_pause(study, name, n, *selectors):
@@ -164,20 +164,34 @@ def test_native_quality_runs_without_a_picker_and_refreshes_to_preparation(tmp_p
     assert write_journal.write_sequence(study) == len(committed) + 2
 
 
-@pytest.mark.parametrize("damage", ("pin", "body", "analysis"))
+@pytest.mark.parametrize("damage", ("pin", "body", "analysis", "extra_mark"))
 def test_native_quality_uses_only_authentic_current_structural_evidence(tmp_path, monkeypatch, damage):
     study = _queue_structural_work(tmp_path, monkeypatch)
-    code, response, err = run_json(
+    args = (
         "explore", "--study", study, "--analysis", "quality", "--request-id", "synthetic-native-quality-first",
         "--read-sequence", write_journal.write_sequence(study),
     )
+    original = study_write.Write.wrote
+
+    def mark_another_write(write, kind, identifier):
+        original(write, kind, identifier)
+        if kind == study_write.EXPLORATION_WITHOUT_TARGET:
+            original(write, "attempt", "synthetic-unrelated-write")
+
+    with monkeypatch.context() as changed:
+        if damage == "extra_mark":
+            changed.setattr(study_write.Write, "wrote", mark_another_write)
+        code, response, err = run_json(*args)
     assert code == 0 and err == ""
     exploration = response["exploration"]
     location = study / explorations.record_path(exploration["exploration_id"])
     payload = location.read_bytes()
-    if damage == "pin":
-        expected = json.loads(payload)["development_sha256"].encode()
-        location.write_bytes(payload.replace(expected, b"0" * 64, 1))
+    if damage in ("pin", "extra_mark"):
+        if damage == "pin":
+            expected = json.loads(payload)["development_sha256"].encode()
+            location.write_bytes(payload.replace(expected, b"0" * 64, 1))
+        else:
+            assert write_journal.entries(study)[-1]["written"][-1] == {"kind": "attempt", "id": "synthetic-unrelated-write"}
         verify_body = explorations.verify_body
 
         def check_other_bodies_only(header):
@@ -194,6 +208,45 @@ def test_native_quality_uses_only_authentic_current_structural_evidence(tmp_path
     code, refusal, _ = run_json("journey", "--study", study, "--part", "pause")
     assert code != 0 and refusal["error"]["code"] == "ARTIFACT_INTEGRITY"
     assert write_journal.entries(study) == before
+
+
+def test_native_preparation_writer_keeps_the_marked_evidence_of_its_offer(tmp_path, monkeypatch):
+    study = _queue_structural_work(tmp_path, monkeypatch)
+    code, advanced, err = _advance(study, write_journal.write_sequence(study), "synthetic-marked-quality-work")
+    assert code == 0 and err == "", advanced
+    original = study_write.Write.wrote
+
+    def legacy_exploration(write, kind, identifier):
+        if kind == study_write.EXPLORATION:
+            original(write, kind, identifier)
+
+    with monkeypatch.context() as legacy:
+        legacy.setattr(study_write.Write, "wrote", legacy_exploration)
+        code, later, err = run_json(
+            "explore", "--study", study, "--analysis", "quality", "--request-id", "synthetic-unmarked-quality",
+            "--read-sequence", advanced["write_sequence"],
+        )
+    assert code == 0 and err == "", later
+    unmarked = later["exploration"]["exploration_id"]
+    entries = write_journal.entries(study)
+    assert entries[-1]["written"] == [{"kind": "exploration", "id": unmarked}]
+
+    code, review, err = run_json("journey", "--study", study, "--part", "pause", "--step", "preprocessing")
+    assert code == 0 and err == "" and unmarked in review["pause"]["cited_ids"]
+    code, current, err = run_json("journey", "--study", study, "--part", "pause")
+    assert code == 0 and err == "" and current["pause"] == advanced["pause"]
+    pause = current["pause"]
+    arguments = (
+        "decide", "--study", study, "--author", "proxy", "--source", "Synthetic test fixture",
+        "--question-id", "journey:preprocessing", "--option-id", pause["value"]["id"],
+        "--question", pause["question"], "--option", pause["options"][0]["label"],
+        "--request-id", "synthetic-marked-preparation", "--read-sequence", current["write_sequence"],
+        *(arg for identifier in pause["cited_ids"] for arg in ("--artifact", identifier)),
+    )
+    code, adopted, err = run_json(*arguments)
+    assert code == 0 and err == "", adopted
+    assert adopted["decision"]["cited_ids"] == sorted(pause["cited_ids"])
+    assert write_journal.entries(study)[:-2] == entries
 
 
 def test_step_one_matches_the_kept_english_pause_and_records_its_continue_label(first_pause):

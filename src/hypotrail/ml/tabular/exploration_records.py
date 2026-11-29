@@ -70,7 +70,8 @@ def preparation_evidence(
     quality = ("quality", None)
     required = {quality, *(("distribution", column) for column in distribution_columns)}
     selected = {}
-    for write in reversed(tuple(explorations.completed_writes(entries))):
+    writes = explorations.completed_writes(entries, require_exact_marks=marked_only)
+    for write in reversed(tuple(writes)):
         if write.reads_target is True:
             continue
         if marked_only and write.identifier is not None and write.reads_target is None:
@@ -113,7 +114,8 @@ def current_split(
     membership = declaration["memberships"]
     # The split search crosses newer structural writes before the preparation read can check them.
     pending = {("quality", None), *(("distribution", column) for column in preparation_columns)} if preparation_columns else set()
-    for write in reversed(tuple(explorations.completed_writes(entries))):
+    writes = explorations.completed_writes(entries, require_exact_marks=bool(preparation_columns))
+    for write in reversed(tuple(writes)):
         if write.identifier is None:
             raise problem
         if write.reads_target is not False:

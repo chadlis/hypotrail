@@ -1242,12 +1242,12 @@ def _journey_answer(args) -> int:
     if read_sequence < 0:
         raise invalid
 
-    def read_pause(*, step="current", value=None):
+    def read_pause(*, step="current", value=None, **proof):
         current = layout.read_spec(args.study)
         evaluator.refuse_protected(current, stage="journey")
         return journey.read(
             args.study, current, layout.tabular_workload_ref(current), part="pause", since=None, language="en",
-            step=step, value=value,
+            step=step, value=value, **proof,
         )
 
     def prepare(recorded):
@@ -1728,7 +1728,8 @@ def _verified_journey_proposal(pause, option_id, read_pause):
     if active not in _TYPED_PROPOSALS[step] or (active != option_id and not alternate):
         return None
     selectable = step in ("error_metric", "preprocessing")
-    proposal = read_pause(step=step, value=active if selectable else None)["pause"]
+    proof = {"marked_preparation": True} if step == "preprocessing" else {}
+    proposal = read_pause(step=step, value=active if selectable else None, **proof)["pause"]
     if (
         proposal["kind"] != "decision" or proposal["question"] != pause["question"]
         or (proposal.get("value") or {}).get("id") != active
@@ -1736,7 +1737,7 @@ def _verified_journey_proposal(pause, option_id, read_pause):
     ):
         return None
     if active != option_id:
-        proposal = read_pause(step=step, value=option_id)["pause"]
+        proposal = read_pause(step=step, value=option_id, **proof)["pause"]
     adopt = next((option for option in proposal["options"] if option["id"] == "adopt"), None)
     if (
         proposal["id"] != step or proposal["kind"] != "decision" or adopt is None
@@ -1754,10 +1755,10 @@ def _journey_choice(study, spec, pause, option_id):
     from hypotrail.core import study as layout
     from hypotrail.ml.tabular import journey
 
-    def read_pause(*, step, value):
+    def read_pause(*, step, value, **proof):
         return journey.read(
             study, spec, layout.tabular_workload_ref(spec), part="pause", since=None, language="en",
-            step=step, value=value,
+            step=step, value=value, **proof,
         )
 
     if pause["id"] == "success_criterion":
