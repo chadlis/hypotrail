@@ -1282,7 +1282,7 @@ def read_panel_copy(source: Source) -> dict:
         for entry in variants["entries"]:
             if entry.get("key") == "budgetWhy":
                 copy["legacy_budget_note"] = convert(entry["value"], ("legacy_budget_note",))
-    if name == "junior" and "digestText" in copy:
+    if name == "junior" and any(entry.get("key") == "digestText" for entry in namespace["entries"]):
         copy.update(read_junior_panel_words(bindings))
     return copy
 
