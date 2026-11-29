@@ -163,7 +163,7 @@
                 "required": [
                   "duplicate_rows", "companion", "progress", "defensibility", "guidance",
                   "availability", "audience", "criterion", "legacy_zero_copy", "after_study", "statements",
-                  "sample_ledger", "automation", "pickers", "guide", "trials", "adoption"
+                  "sample_ledger", "automation", "pickers", "guide", "trials", "adoption", "preparation"
                 ],
                 "properties": {
                   "legacy_zero_copy": {

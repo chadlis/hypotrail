@@ -2,6 +2,8 @@
 
 from collections.abc import Mapping, Sequence
 
+from ...core.cite import fmt_number
+
 
 def duplicate_counts(out: Mapping[str, int]) -> dict[str, int]:
     """Bind the duplicate row and group counts from a quality result."""
@@ -186,3 +188,100 @@ def guide_criterion_status_fields(words: str, where: str) -> dict[str, str]:
 def report_model_fields(model_label: str) -> dict[str, str]:
     """Bind the report's displayed model name before HTML escaping."""
     return {"model": model_label}
+
+
+def variant_contingency_fields(
+    families: Sequence[str], flags: Sequence[Mapping[str, object]],
+) -> dict[str, str]:
+    """Bind the proposed families and recorded diagnostic flags."""
+    return {
+        "families": ", ".join(families),
+        "flags": ", ".join(f"{f.get('check')} ({f.get('feature') or 'all rows'})" for f in flags),
+    }
+
+
+def criterion_value_fields(error: str, value: Mapping[str, float]) -> dict[str, str | int]:
+    """Bind the error label and the rounded minimum reduction."""
+    return {"error": error, "minimum_percent": round(100 * value["min_share"])}
+
+
+def criterion_option_fields(f: float, unit: str | None) -> dict[str, str | int]:
+    """Bind the relative threshold and unit of a candidate criterion."""
+    return {
+        "minimum_percent": round(100 * f),
+        "unit_suffix": f" {unit}" if unit else "",
+        "maximum_ratio": fmt_number(1 - f, "f2"),
+    }
+
+
+def criterion_bar_fields(bar: float) -> dict[str, str]:
+    """Bind the formatted business bar from the Workload."""
+    return {"business_bar": fmt_number(bar, "f1")}
+
+
+def criterion_metric_fields(name: str) -> dict[str, str]:
+    """Bind the selected error measure to its population-specific label."""
+    return {"metric": name}
+
+
+def criterion_unit_fields(unit: str | None) -> dict[str, str]:
+    """Bind the unit of the target in the default criterion explanation."""
+    return {"unit": unit or "the unit of the target"}
+
+
+def draft_range_cap_fields(column: str, lower: float, upper: float) -> dict[str, str | float]:
+    """Bind the column and its effective cap quantiles."""
+    return {"column": column, "cap_lower": lower, "cap_upper": upper}
+
+
+def draft_tail_cap_fields(
+    column: str, top: float, q99: float, tail_quantile: float, lower: float, upper: float,
+) -> dict[str, str | int | float]:
+    """Bind an extreme-tail reason to the profile and preparation rule."""
+    return {
+        "column": column,
+        "maximum": top,
+        "quantile_value": q99,
+        "tail_percent": round(100 * tail_quantile),
+        "cap_lower": lower,
+        "cap_upper": upper,
+    }
+
+
+def _draft_number(value: int | float, format_name: str) -> str:
+    return fmt_number(value, format_name).rstrip("0").rstrip(".")
+
+
+def draft_missing_rule_fields(
+    k: int, n: int, share: float, minimum_share: float,
+) -> dict[str, str | int]:
+    """Bind the profile counts and effective missing-cell threshold."""
+    return {
+        "missing": k,
+        "rows": n,
+        "share_percent": _draft_number(100 * share, "f1"),
+        "comparison": "≥" if share >= minimum_share else "<",
+        "minimum_share_percent": round(100 * minimum_share),
+    }
+
+
+def draft_skew_rule_fields(skew: float, skew_limit: float) -> dict[str, str | float]:
+    """Bind the measured skewness and recorded threshold."""
+    return {
+        "skewness": _draft_number(float(skew), "f2"),
+        "comparison": "≥" if skew >= skew_limit else "<",
+        "skew_limit": skew_limit,
+    }
+
+
+def draft_tail_rule_fields(
+    top: float, bound: float, tail_multiplier: float, tail_quantile: float,
+) -> dict[str, str | float | int]:
+    """Bind the observed range and the effective extreme-tail rule."""
+    return {
+        "maximum": _draft_number(float(top), "f2"),
+        "comparison": ">" if top > bound else "≤",
+        "tail_multiplier": tail_multiplier,
+        "tail_percent": round(100 * tail_quantile),
+        "bound": _draft_number(float(bound), "f2"),
+    }

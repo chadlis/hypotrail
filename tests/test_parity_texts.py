@@ -1189,3 +1189,67 @@ def test_report_annex_keeps_labels_before_the_recorded_fields():
         "purposes_prefix": "Purposes recorded: ",
         "selection_prefix": "Validation rows used for selection: ",
     }
+
+
+def test_variant_explanation_keeps_the_recorded_family_and_diagnostic_fields():
+    from hypotrail.ml.tabular.journey import variant_contingency_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]["trials"]["contingency"]
+    assert copy["declared_after_evidence"] == (
+        "This challenger was declared after model evidence and is recorded as diagnostic-informed/data-contingent."
+    )
+    fields = variant_contingency_fields(
+        ["ebm", "hgb"], [{"check": "nonlinearity", "feature": "weight"}, {"check": "interaction"}],
+    )
+    assert copy["diagnostic_explanation"].format_map(fields) == (
+        "The family (ebm, hgb) is proposed after the diagnostics of the linear fit flagged: "
+        "nonlinearity (weight), interaction (all rows). Its comparison is data-contingent: "
+        "a trial chosen after seeing these rows."
+    )
+
+
+def test_criterion_option_and_summary_keep_the_pinned_regression_format():
+    from hypotrail.ml.tabular.journey import criterion_bar_fields, criterion_option_fields, criterion_value_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]["criterion"]
+    assert copy["candidate"].format_map(criterion_option_fields(0.1, "mpg")) == (
+        "10% less error: if the mean baseline errs by E mpg on average, "
+        "the model must err by at most 0.90 E mpg."
+    )
+    assert copy["relative_minimum"].format_map(criterion_value_fields("out-of-fold error", {"min_share": 0.2})) == (
+        "out-of-fold error at least 20% below the reference (predict the mean)"
+    )
+    assert copy["business_bar"].format_map(criterion_bar_fields(3.75)) == ", and at most 3.8 (business bar)"
+
+
+def test_preparation_cap_copy_binds_the_quantiles_from_the_effective_rule():
+    from hypotrail.ml.tabular.journey import draft_range_cap_fields, draft_tail_cap_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]["preparation"]
+    fields = draft_tail_cap_fields("weight", 3200, 2600, 0.99, 0.005, 0.995)
+    assert copy["extreme_tail"].format_map(fields) == (
+        "weight goes up to 3200 while 99 % of the rows are at or below 2600: "
+        "a few extreme values are capped at the training quantiles 0.005 and 0.995."
+    )
+    assert copy["outside_range"].format_map(draft_range_cap_fields("weight", 0.01, 0.99)) == (
+        "weight has values outside the range the case declares: capped at the training quantiles 0.01 and 0.99."
+    )
+    assert "0.005" not in copy["outside_range"]
+
+
+def test_preparation_verdicts_bind_effective_thresholds_and_preserve_formatting():
+    from hypotrail.ml.tabular.journey import draft_missing_rule_fields, draft_skew_rule_fields, draft_tail_rule_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]["preparation"]
+    assert copy["missing_check"].format_map(draft_missing_rule_fields(12, 100, 0.12, 0.05)) == (
+        "12 missing of 100 (12%) ≥ 5%"
+    )
+    assert copy["skew_check"].format_map(draft_skew_rule_fields(0.8, 1.0)) == "skewness 0.8 < 1"
+    assert copy["tail_check"].format_map(draft_tail_rule_fields(800, 600, 3, 0.99)) == "max 800 > 3 × q99 (600)"
+    assert copy["missing_check"].format_map(draft_missing_rule_fields(12, 100, 0.12, 0.2)) == (
+        "12 missing of 100 (12%) < 20%"
+    )

@@ -1294,19 +1294,19 @@ def read_guide_copy(source: Source) -> dict:
     return {
         "plan": ast.literal_eval(plan),
         "guided_proposal_tail": tail["value"],
-        "proposal": named_template(passages[1279], _guide_binding_fields(bindings, "guide_proposal_fields", {
+        "proposal": named_template(passages[1279], _mapped_binding_fields(bindings, "guide_proposal_fields", {
             "audience.decision_words(decision)": "_guide_decision_words(decision, audience)",
         })),
         "recommendation": named_template(passages[1267], read_binding_fields(bindings, "guide_recommendation_fields")),
-        "scheduled_activity": named_template(passages[1302], _guide_binding_fields(bindings, "guide_run_fields", {
+        "scheduled_activity": named_template(passages[1302], _mapped_binding_fields(bindings, "guide_run_fields", {
             "audience.activity_words(activity)": "_guide_activity_words(activity, audience)",
             "on": "''",
         })),
         "data_card": {
-            "sealed": named_template(passages[1228], _guide_binding_fields(bindings, "guide_sealed_count_fields", {
+            "sealed": named_template(passages[1228], _mapped_binding_fields(bindings, "guide_sealed_count_fields", {
                 "_int(holdout, lang)": 'f"{holdout:,}"',
             })),
-            "target": named_template(passages[1251], _guide_binding_fields(bindings, "guide_target_fields", {
+            "target": named_template(passages[1251], _mapped_binding_fields(bindings, "guide_target_fields", {
                 "positive": 'f" ({unit})" if unit else ""',
             })),
             "explanation": explanation["value"].replace("eight development rows", "{sample_rows_in_words} development rows"),
@@ -1321,13 +1321,42 @@ def read_guide_copy(source: Source) -> dict:
     }
 
 
-def _guide_binding_fields(bindings: bytes, name: str, expressions: dict[str, str]) -> dict[str, str]:
+def _mapped_binding_fields(bindings: bytes, name: str, expressions: dict[str, str]) -> dict[str, str]:
     fields = read_binding_fields(bindings, name)
     for legacy, ported in expressions.items():
         old = ast.dump(ast.parse(legacy, mode="eval").body)
         new = ast.dump(ast.parse(ported, mode="eval").body)
         fields[old] = fields.pop(new)
     return fields
+
+
+def read_criterion_copy(source: Source) -> dict[str, str]:
+    """Keep the regression criterion sentences and their original value formatting."""
+    bindings = _JOURNEY_MODULE.read_bytes()
+    passages = {entry["line"]: entry["english"] for entry in read_english_python(source)
+                if entry["line"] in (368, 376, 379, 381, 387, 529, 665)}
+    minimum = _mapped_binding_fields(bindings, "criterion_value_fields", {
+        "pct": 'round(100 * value["min_share"])',
+    })
+    relative_minimum = named_template(passages[368], minimum)
+    if relative_minimum != named_template(passages[381], minimum):
+        raise ValueError("The pinned regression criterion summaries differ.")
+    metric = read_binding_fields(bindings, "criterion_metric_fields")
+    return {
+        **read_selected_python_literals(source, _CRITERION_LITERALS),
+        "relative_minimum": relative_minimum,
+        "final_error": named_template(passages[376], metric),
+        "out_of_fold_metric_error": named_template(passages[379], metric),
+        "business_bar": named_template(passages[387], _mapped_binding_fields(bindings, "criterion_bar_fields", {
+            'format_value(bar, "f1", "en")': 'fmt_number(bar, "f1")',
+        })),
+        "candidate": named_template(passages[529], _mapped_binding_fields(bindings, "criterion_option_fields", {
+            "pct": "round(100 * f)",
+            "u": 'f" {unit}" if unit else ""',
+            "_num(1 - f, lang, 2)": 'fmt_number(1 - f, "f2")',
+        })),
+        "lead": named_template(passages[665], read_binding_fields(bindings, "criterion_unit_fields")),
+    }
 
 
 def read_trial_copy(source: Source) -> dict:
@@ -1358,11 +1387,67 @@ def read_trial_copy(source: Source) -> dict:
         "drop_group": named_template(_english(templates["drop_group"].body, text), bindings),
         "tuned": ast.literal_eval(templates["tuned"].body),
         "last_separator": ast.literal_eval(separator.body),
+        "contingency": read_trial_contingency_copy(functions["data_contingency"], text),
         "advice": {
             ast.literal_eval(key): ast.literal_eval(_english_branch(value))
             for key, value in _dictionary_items(constants["TEXTS"])
             if ast.literal_eval(key) != "draft.tuned.binary"
         },
+    }
+
+
+def read_trial_contingency_copy(function: ast.FunctionDef, source_text: str) -> dict[str, str]:
+    """Keep the diagnostic-informed proposal wording with its recorded fields."""
+    no_flags, = [node for node in function.body if isinstance(node, ast.If)
+                 and _is_expression(node.test, "informed and not flags")]
+
+    def message(statement: ast.Return) -> ast.expr:
+        value = statement.value.elts[1]
+        text, = [part for key, part in _dictionary_items(value) if ast.literal_eval(key) == "text"]
+        return text
+
+    named = ast.dump(_assigned_expression(function.body, "named"))
+    fields = read_binding_fields(_JOURNEY_MODULE.read_bytes(), "variant_contingency_fields")
+    fields[ast.dump(ast.Name(id="named", ctx=ast.Load()))] = fields.pop(named)
+    return {
+        "declared_after_evidence": ast.literal_eval(message(no_flags.body[0])),
+        "diagnostic_explanation": named_template(_english(message(function.body[-1]), source_text), fields),
+    }
+
+
+def read_preparation_copy(source: Source) -> dict[str, str]:
+    """Bind the reviewed preparation numerals to the effective rule and profile."""
+    bindings = _JOURNEY_MODULE.read_bytes()
+    passages = {entry["line"]: entry["english"] for entry in read_english_python(source)
+                if entry["line"] in (375, 385, 484, 494, 504)}
+    tail = named_template(passages[375], read_binding_fields(bindings, "draft_tail_cap_fields"))
+    outside = named_template(passages[385], read_binding_fields(bindings, "draft_range_cap_fields"))
+    missing = named_template(passages[484], _mapped_binding_fields(bindings, "draft_missing_rule_fields", {
+        "_num(100 * share, lang, 1)": '_draft_number(100 * share, "f1")',
+        '"≥" if share >= MISSING_MIN_SHARE else "<"': '"≥" if share >= minimum_share else "<"',
+    }))
+    skew = named_template(passages[494], _mapped_binding_fields(bindings, "draft_skew_rule_fields", {
+        "_num(float(skew), lang)": '_draft_number(float(skew), "f2")',
+        '"≥" if skew >= SKEW_LOG_MIN else "<"': '"≥" if skew >= skew_limit else "<"',
+    }))
+    tail_rule = named_template(passages[504], _mapped_binding_fields(bindings, "draft_tail_rule_fields", {
+        "_num(float(top), lang)": '_draft_number(float(top), "f2")',
+        "_num(float(bound), lang)": '_draft_number(float(bound), "f2")',
+    }))
+
+    def replace(copy: str, literal: str, fields: str) -> str:
+        if copy.count(literal) != 1:
+            raise ValueError("Unmapped preparation-rule numerals.")
+        return copy.replace(literal, fields)
+
+    quantiles = "0.005 and 0.995"
+    cap_fields = "{cap_lower:g} and {cap_upper:g}"
+    return {
+        "extreme_tail": replace(replace(tail, "99 %", "{tail_percent} %"), quantiles, cap_fields),
+        "outside_range": replace(outside, quantiles, cap_fields),
+        "missing_check": replace(missing, " 5%", " {minimum_share_percent}%"),
+        "skew_check": replace(skew, " 1", " {skew_limit:g}"),
+        "tail_check": replace(tail_rule, " 3 × q99 ", " {tail_multiplier:g} × q{tail_percent} "),
     }
 
 
@@ -1393,7 +1478,7 @@ def read_report_html_copy(source: Source) -> dict:
     model_headings, = [node for node in ast.walk(residuals) if isinstance(node, ast.JoinedStr)
                        and any(isinstance(part, ast.Constant) and ": mean residual</th>" in part.value
                                for part in node.values)]
-    fields = _guide_binding_fields(_JOURNEY_MODULE.read_bytes(), "report_model_fields", {
+    fields = _mapped_binding_fields(_JOURNEY_MODULE.read_bytes(), "report_model_fields", {
         "e(_model_name(m))": "model_label",
     })
     residual_model_columns = re.findall(headings, named_template(_english(model_headings, text), fields))
@@ -1463,6 +1548,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "guide": read_guide_copy(sources[f"{_ENGINE}/junior.py"]),
                 "trials": read_trial_copy(sources[f"{_ENGINE}/trials.py"]),
                 "adoption": read_adoption_copy(sources[f"{_ENGINE}/preconditions.py"]),
+                "preparation": read_preparation_copy(sources[f"{_ENGINE}/drafts.py"]),
                 "companion": read_companion_copy(sources[f"{_ENGINE}/companion_env.py"]),
                 "progress": read_progress_copy(sources[f"{_ENGINE}/progress.py"]),
                 "defensibility": read_defensibility_copy(sources[f"{_ENGINE}/panel_digest.py"]),
@@ -1472,7 +1558,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                     **read_audience_copy(sources[f"{_ENGINE}/audience.py"]),
                     "activity_variants": read_activity_variant_copy(sources[f"{_ENGINE}/audience.py"]),
                 },
-                "criterion": read_selected_python_literals(sources[f"{_ENGINE}/criterion.py"], _CRITERION_LITERALS),
+                "criterion": read_criterion_copy(sources[f"{_ENGINE}/criterion.py"]),
             },
             "panel": {name: read_panel_copy(sources[f"{_COPY}/{name}.js"]) for name in _PANEL_COPY},
         },

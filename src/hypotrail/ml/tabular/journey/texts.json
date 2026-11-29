@@ -892,6 +892,10 @@
         "drop_group": "without the group \"{group}\"",
         "tuned": "penalty chosen by nested cross-validation",
         "last_separator": " and ",
+        "contingency": {
+          "declared_after_evidence": "This challenger was declared after model evidence and is recorded as diagnostic-informed/data-contingent.",
+          "diagnostic_explanation": "The family ({families}) is proposed after the diagnostics of the linear fit flagged: {flags}. Its comparison is data-contingent: a trial chosen after seeing these rows."
+        },
         "advice": {
           "draft.tuned.regression": "Does a ridge penalty chosen by nested cross-validation predict with a smaller error than the unpenalised linear model?",
           "advice.budget_exhausted": "The budget of three variants is used: choose among the configurations compared; a new variant would be a fourth trial on the same rows.",
@@ -912,6 +916,13 @@
         "confirm": "Adopting rests on the final test: it measures the chosen configuration once, on rows nobody has looked at. Open the final test first, then conclude; you can also keep the baseline or conclude inconclusive now.",
         "open": "You confirmed the final test, but it is not opened yet, and adopting rests on its evaluation. It opens first, then you conclude; you can also keep the baseline or conclude inconclusive now.",
         "evidence": "Adopting rests on the final test's evaluation of the chosen configuration, which is missing or no longer current, and the final test is opened only once. What remains: keep the baseline or conclude inconclusive, saying why."
+      },
+      "preparation": {
+        "extreme_tail": "{column} goes up to {maximum:g} while {tail_percent} % of the rows are at or below {quantile_value:g}: a few extreme values are capped at the training quantiles {cap_lower:g} and {cap_upper:g}.",
+        "outside_range": "{column} has values outside the range the case declares: capped at the training quantiles {cap_lower:g} and {cap_upper:g}.",
+        "missing_check": "{missing} missing of {rows} ({share_percent}%) {comparison} {minimum_share_percent}%",
+        "skew_check": "skewness {skewness} {comparison} {skew_limit:g}",
+        "tail_check": "max {maximum} {comparison} {tail_multiplier:g} × q{tail_percent} ({bound})"
       },
       "companion": {
         "title": "Hypotrail study",
@@ -1099,7 +1110,13 @@
         "mae_term": "Mean absolute error (MAE)",
         "mae_explanation": "The average size of an error, in the unit of the target: every error weighs the same. The criterion is the share of the reference's (predict the mean) MAE the model must remove. Proposed by default: it reads directly in the unit of the target, and a few large errors do not dominate it.",
         "rmse_term": "Root mean squared error (RMSE)",
-        "rmse_explanation": "Also in the unit of the target, but each error is squared before the average, so large errors weigh more. Choose it if one big miss is much worse than several small ones."
+        "rmse_explanation": "Also in the unit of the target, but each error is squared before the average, so large errors weigh more. Choose it if one big miss is much worse than several small ones.",
+        "relative_minimum": "{error} at least {minimum_percent}% below the reference (predict the mean)",
+        "final_error": "error ({metric}) on the final test",
+        "out_of_fold_metric_error": "out-of-fold error ({metric})",
+        "business_bar": ", and at most {business_bar} (business bar)",
+        "candidate": "{minimum_percent}% less error: if the mean baseline errs by E{unit_suffix} on average, the model must err by at most {maximum_ratio} E{unit_suffix}.",
+        "lead": "The criterion is a share of the mean baseline's mean absolute error, in {unit}; the baseline's error is known once the models are fitted."
       }
     },
     "panel": {
