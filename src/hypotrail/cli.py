@@ -1125,7 +1125,11 @@ def _journey(args) -> int:
     if error := journey.argument_error(args.step, args.value):
         args.journey_parser.error(error)
     read = journey.read(args.study, spec, workload, part=args.part, since=args.since, language=args.lang)
-    _emit({"ok": True, **read}, args.json, read["steps"]["recap"])
+    payload = {"ok": True, **read}
+    if args.json and args.part == "pause" and args.step == "current" and read["steps"]["total"] > 1:
+        print(json.dumps(payload, separators=(",", ":")))
+    else:
+        _emit(payload, args.json, read["steps"]["recap"])
     return EXIT_OK
 
 

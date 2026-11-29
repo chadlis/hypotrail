@@ -43,7 +43,7 @@ uv run python -m hypotrail assess --study DIR --observations ID --scorer regress
 <p class="sub2">Read the accompanied journey</p>
 <div class="prose">
 <pre><code>uv run python -m hypotrail journey --study /path/to/private/study --part=pause --step=current --lang=en --json</code></pre>
-<p>The tabular Track serves its first step, the data card. The read uses the frozen Workload and the Study's Write journal. It takes no lock, writes nothing and records no Exposure. The pause JSON fits in 6,000 bytes. English (<code>en</code>) is the supported language.</p>
+<p>The tabular Track starts with the data card and shows the frozen Auto MPG prediction moment after the data-card Decision. The prediction moment is visible for review. The read uses the frozen Workload and the Study's Write journal. It takes no lock, writes nothing and records no Exposure. The pause JSON fits in 6,000 bytes. English (<code>en</code>) is the supported language.</p>
 <p>Choose <code>--part</code> from <code>pause</code>, <code>cards</code>, <code>path</code>, <code>glossary</code>, <code>whatif</code> and <code>all</code>. Use <code>--step=current</code> or <code>--step=discover_data</code>. With <code>--part=path</code> or <code>--part=all</code>, <code>--since N</code> includes journal entries after Write sequence N. <code>--value ID</code> selects a choice option when one is available. The data card has no choice value.</p>
 <p>Bike and Chinook Studies answer <code>UNSUPPORTED_CAPABILITY</code>. Their kept walks also use the name "journey" in <code>clients/vscode/test/cli/journey/</code>, <code>tests/_journey_states.py</code> and <code>scripts/e2e_journey.py</code>.</p>
 </div>

@@ -1336,6 +1336,10 @@
         "quoted_decision": "“{value}”",
         "model_changed_after_validation": "This model is proposed after you saw how the earlier one did on the validation rows: a change guided by those figures makes them slightly optimistic. It is recorded, not refused."
       },
+      "prediction_time_pause": {
+        "restatement": "You predict when the technical characteristics are fixed, before fuel efficiency is measured.",
+        "digest": "Proposal on the prediction moment: \"You predict when the technical characteristics are fixed, before fuel efficiency is measured.\" If it suits you, say that you adopt it; otherwise say what you change."
+      },
       "guidance": {
         "adopt": "I adopt this decision",
         "change": "Change something",
