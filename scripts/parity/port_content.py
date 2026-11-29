@@ -1191,7 +1191,25 @@ def read_junior_panel_words(bindings: dict) -> dict:
     }
 
 
-def read_panel_copy(source: Source) -> dict:
+_PANEL_REFERENCE_PATHS = {
+    "page": (("sample", "look"), ("howIntro",), ("footer",), ("deliverablesBody",), ("deliverablesFailed",)),
+    "eda": (("cv", "hint"),),
+    "lesson": (("read", "curve"),),
+}
+
+
+def _panel_reference_node(root: dict, path: tuple[str, ...]) -> dict | None:
+    node = root
+    for key in path:
+        if node["kind"] != "object":
+            raise ValueError("Unmapped legacy panel reference path.")
+        node = next((entry["value"] for entry in node["entries"] if entry.get("key") == key), None)
+        if node is None:
+            return None
+    return node
+
+
+def read_panel_copy(source: Source, *, include_reference_copy: bool = False) -> dict:
     """Port the selected panel copy and templates driven by plain parameters."""
     name = PurePosixPath(source.path).stem
     catalog = read_english_javascript(source)
@@ -1284,6 +1302,15 @@ def read_panel_copy(source: Source) -> dict:
                 copy["legacy_budget_note"] = convert(entry["value"], ("legacy_budget_note",))
     if name == "junior" and any(entry.get("key") == "digestText" for entry in namespace["entries"]):
         copy.update(read_junior_panel_words(bindings))
+    references = {}
+    reference_paths = _PANEL_REFERENCE_PATHS.get(name, ()) if include_reference_copy else ()
+    for path in reference_paths:
+        root = bindings.get("common", namespace) if name == "eda" else namespace
+        node = _panel_reference_node(root, path)
+        if node is not None:
+            references[".".join(path)] = convert(node, ("legacy_reference", *path))
+    if references:
+        copy["legacy_reference"] = references
     return copy
 
 
@@ -2912,7 +2939,8 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 },
                 "criterion": read_criterion_copy(sources[f"{_ENGINE}/criterion.py"]),
             },
-            "panel": {name: read_panel_copy(sources[f"{_COPY}/{name}.js"]) for name in _PANEL_COPY},
+            "panel": {name: read_panel_copy(sources[f"{_COPY}/{name}.js"], include_reference_copy=True)
+                      for name in _PANEL_COPY},
         },
     }
     return catalogs

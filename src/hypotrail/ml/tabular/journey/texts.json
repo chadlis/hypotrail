@@ -2577,7 +2577,38 @@
         "notionsNone": "No notion met yet.",
         "notionsReading": "Reading the notions...",
         "conceptCards": "Concept cards",
-        "inYourStudy": "In your study: "
+        "inYourStudy": "In your study: ",
+        "legacy_reference": {
+          "sample.look": {
+            "template": "these {n} values of {target} are seen now, and the study's ledger records it. The draw is fixed: the panel, the report and the notebook show the same rows; drawing others would be one more look.",
+            "parameters": [
+              "n",
+              "target"
+            ]
+          },
+          "howIntro": {
+            "parameters": [
+              "v1",
+              "v2",
+              "v3"
+            ],
+            "segments": [
+              "This panel reads the study through the hypotrail command line and keeps no state of its own. The chat, the report and the notebook stay complete without it.",
+              "Decisions are made in the chat only: the panel shows them, explains them and copies a ready question for the chat.",
+              "It can do three things to the study: run another chart on the training rows (from stage {v2}), regenerate the report and notebook (from stage {v1}), and export a handoff pack (stage {v3}). It never confirms, proposes, withdraws, fits, splits or evaluates.",
+              "Every figure is an engine value, its source in the hover. The language and the theme change this panel only."
+            ]
+          },
+          "footer": "The panel reads the study through the hypotrail command line. Decisions are made in the chat; the chat, the report and the notebook stay complete without it.",
+          "deliverablesBody": {
+            "template": "They date from revision {from}; the study is at revision {now}.",
+            "parameters": [
+              "from",
+              "now"
+            ]
+          },
+          "deliverablesFailed": "The last generation failed: the report and notebook may be incomplete."
+        }
       },
       "learn": {
         "title": "Learn & hand off",
@@ -3078,7 +3109,16 @@
           }
         },
         "copyQuestion": "Copy the question",
-        "inTheChat": "in the chat"
+        "inTheChat": "in the chat",
+        "legacy_reference": {
+          "read.curve": {
+            "steps": [
+              "Each point is a value the engine recorded; the points are joined in the order of the horizontal axis.",
+              "A vertical line marks a share chosen for the study."
+            ],
+            "attn": "A curve drawn on the rows used to choose is optimistic: read it again with the final test once it is open."
+          }
+        }
       },
       "core": {
         "why": "Why?",
@@ -5054,6 +5094,9 @@
             "loading": "Reading the data card...",
             "loadError": "The data card could not be read."
           }
+        },
+        "legacy_reference": {
+          "cv.hint": "Runs an engine EDA activity and records which rows were seen. Under cross-validation the same development rows also fit and measure the models, so each chart is one more look at them; the final-test rows are never read here. For free exploration, use your workbench notebook, marked as an experiment."
         }
       },
       "junior": {

@@ -1453,6 +1453,22 @@ def test_guide_recommendation_reasons_bind_the_proposed_options():
     )
 
 
+def test_panel_catalog_preserves_mixed_legacy_phrases_for_reference_comparison():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    panel = catalog["data"]["panel"]
+    page = panel["page"]
+    assert "look" not in page["sample"]
+    assert "howIntro" not in page
+    assert page["legacy_reference"]["sample.look"]["template"].format(n=8, target="mpg") == (
+        "these 8 values of mpg are seen now, and the study's ledger records it. The draw is fixed: the panel, "
+        "the report and the notebook show the same rows; drawing others would be one more look."
+    )
+    assert panel["eda"]["legacy_reference"]["cv.hint"].endswith(
+        "For free exploration, use your workbench notebook, marked as an experiment."
+    )
+    assert panel["lesson"]["legacy_reference"]["read.curve"]["steps"][1] == "A vertical line marks a share chosen for the study."
+
+
 def test_evidence_features_keeps_the_original_excluded_list_wording():
     from hypotrail.ml.tabular.journey import evidence_feature_count_fields, evidence_feature_count_variant
 
