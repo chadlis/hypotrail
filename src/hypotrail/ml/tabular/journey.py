@@ -480,12 +480,13 @@ def read(
                 and declaration["prediction_moment"] == _AUTO_MPG_PREDICTION_MOMENT
             )
             facts = {"target": approved["target_fact"] if approved_target else target}
+            interpretation = approved["interpretation"] if approved_target else explanation["interpretation"]
             context = {"question": approved["read_question"]}
             templates = {
                 "digest": [approved["read_digest"]], "panel_line": approved["panel"],
                 "explain": [
                     f'**{term["term"]}**: {term["definition"]} {example}',
-                    *(explanation[key] for key in ("context", "method", "interpretation", "consequence")),
+                    explanation["context"], explanation["method"], interpretation, explanation["consequence"],
                 ],
             }
             resolver = _training_resolver(training_summary)

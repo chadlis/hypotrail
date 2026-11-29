@@ -3132,6 +3132,7 @@ def _approved_training_work() -> dict:
     parts = [part["text"] for part in chat[0]["parts"] if part["k"] == "eng"]
     explanations = [part["text"] for part in chat[-1]["explain"] if part["k"] == "eng"]
     target = explanations[1].removeprefix("The target is: ").partition(". Exploration reads ")[0]
+    before_mean, between, after_sd = re.split(r"[0-9]+\.[0-9]+", explanations[3])
     action = read["summary"]["next_action"]
     return {
         "progress": [part for part in parts if part.startswith("Next: ")],
@@ -3140,6 +3141,10 @@ def _approved_training_work() -> dict:
         "read_question": action["pause"]["question"],
         "read_digest": action["junior_digest"],
         "target_fact": target,
+        "interpretation": (
+            f"{before_mean}{{{{slot:eda.target_summary:mean|f2}}}}{between}"
+            f"{{{{slot:eda.target_summary:sd|f2}}}}{after_sd}"
+        ),
     }
 
 

@@ -6,7 +6,7 @@ import statistics
 
 import pytest
 
-from _study_helpers import run_cli, run_json
+from _study_helpers import ROOT, run_cli, run_json
 from test_decide_journey import first_pause
 from test_explore import STEP_NINE
 from test_journey_answer import answer_arguments
@@ -179,15 +179,22 @@ def test_native_training_resumes_with_a_new_parent_and_reaches_the_approved_read
     assert explanation.startswith(old_explain[0].partition(" [{")[0])
     assert f"\n\n{old_explain[1]}\n\n{old_explain[2]}\n\n" in explanation
     assert explanation.endswith(f"\n\n{old_explain[-1]}")
+    values = (statistics.mean(targets), statistics.stdev(targets))
+    interpretation = old_explain[3].replace("23.53", f"{values[0]:.2f}", 1).replace("7.81", f"{values[1]:.2f}", 1)
+    assert explanation.split("\n\n")[3] == interpretation
     with monkeypatch.context() as altered:
         altered.setattr(journey, "_AUTO_MPG_PREDICTION_MOMENT", "Different synthetic prediction moment")
         code, changed, err = run_json("journey", "--study", study, "--part", "pause")
         assert code == 0 and err == ""
         changed_words = "".join(segment["text"] for segment in changed["pause"]["explain"])
         assert "The target is: mpg." in changed_words and old_explain[1] not in changed_words
+        source = json.loads((ROOT / "src/hypotrail/ml/tabular/journey/steps.json").read_bytes())
+        generic = source["data"]["steps"]["train_eda"]["interpretation"]
+        for name, value in zip(("mean", "sd"), values, strict=True):
+            generic = generic.replace(f"{{{{slot:eda.target_summary:{name}|f2}}}}", f"{value:.2f}")
+        assert changed_words.split("\n\n")[3] == generic
     cited = [segment for segment in read["pause"]["explain"] if "record_id" in segment]
     assert len(cited) == 4
-    values = (statistics.mean(targets), statistics.stdev(targets))
     for segment, field, value in zip(cited, ("mean", "sd") * 2, values * 2, strict=True):
         assert segment["record_id"] == summary_id and segment["path"] == f"values.{field}" and segment["format"] == "f2"
         assert segment["value"] == pytest.approx(value) and segment["text"] == f"{value:.2f}"
