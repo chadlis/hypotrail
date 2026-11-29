@@ -229,6 +229,89 @@ def automatic_run_context_fields(payload: Mapping[str, object]) -> dict[str, obj
     return {"revision": payload.get("revision"), "study": payload.get("study")}
 
 
+def automatic_sealed_count_fields(final: Mapping[str, int]) -> dict[str, str]:
+    """Bind the recorded size of the sealed Partition."""
+    return {"sealed_rows": fmt_number(final["rows"], "int")}
+
+
+def automatic_fold_range_fields(low: int, high: int) -> dict[str, str]:
+    """Bind the smallest and largest recorded fold sizes."""
+    return {"low_rows": fmt_number(low, "int"), "high_rows": fmt_number(high, "int")}
+
+
+def automatic_split_count_fields(folds: int, kind: str, each: str, total: int, sealed: str) -> dict[str, str]:
+    """Bind fold counts and wording from a recorded split."""
+    return {
+        "folds": fmt_number(folds, "int"),
+        "method_suffix": f" {kind}" if kind else "",
+        "rows_per_fold": each,
+        "development_rows": fmt_number(total, "int"),
+        "sealed_suffix": sealed,
+    }
+
+
+def _automatic_rows(count: int, copy: Mapping[str, str]) -> str:
+    label = copy["row" if count == 1 else "rows"]
+    return f'{fmt_number(count, "int")} {label}'
+
+
+def automatic_missing_fields(
+    with_missing: int, n: int, missing_cols: Sequence[str], copy: Mapping[str, str],
+) -> dict[str, str]:
+    """Bind the recorded missing-cell counts and affected columns."""
+    return {
+        "missing_rows": fmt_number(with_missing, "int"),
+        "rows": _automatic_rows(n, copy),
+        "columns": _join_guide_words(missing_cols),
+    }
+
+
+def automatic_quality_row_fields(count: int, copy: Mapping[str, str]) -> dict[str, str]:
+    """Bind a structural quality count with its singular or plural label."""
+    return {"rows": _automatic_rows(count, copy)}
+
+
+def automatic_outside_fields(outside: int) -> dict[str, str]:
+    """Bind the observed count outside the declared ranges."""
+    return {"outside": fmt_number(outside, "int")}
+
+
+def _automatic_flag_count(flags: Sequence[Mapping], copy: Mapping[str, str]) -> str:
+    count = len(flags)
+    label = copy["flag" if count == 1 else "flags"]
+    return f'{fmt_number(count, "int")} {label}'
+
+
+def automatic_diagnostic_fields(
+    flags: Sequence[Mapping], parts: Sequence[str], copy: Mapping[str, str],
+) -> dict[str, str]:
+    """Bind the count of recorded diagnostic flags and their descriptions."""
+    return {"count": _automatic_flag_count(flags, copy), "details": "; ".join(parts)}
+
+
+def automatic_refusal_fields(stopped: str, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the Decision at which the run stopped."""
+    return {"decision": _guide_decision_words(stopped, audience)}
+
+
+def automatic_review_queue_fields(
+    queue: Sequence[Mapping[str, str]], audience: Mapping[str, Mapping[str, str]],
+) -> dict[str, str]:
+    """Bind the count and labels of recorded Decisions awaiting review."""
+    return {
+        "count": fmt_number(len(queue), "int"),
+        "decisions": _join_guide_words([_guide_decision_words(item.get("decision_id"), audience) for item in queue]),
+    }
+
+
+def automatic_run_count_fields(steps: Sequence[Mapping[str, str]]) -> dict[str, str]:
+    """Bind counts derived from the recorded automatic run actions."""
+    return {
+        "decisions": fmt_number(sum(step.get("kind") == "await_user_words" for step in steps), "int"),
+        "computations": fmt_number(sum(step.get("kind") == "run" for step in steps), "int"),
+    }
+
+
 def _k_folds(action: Mapping[str, object]) -> int | None:
     recommended = action.get("recommended")
     for value in (action.get("default_value"), recommended.get("value") if isinstance(recommended, Mapping) else None):
