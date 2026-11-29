@@ -407,6 +407,56 @@ def test_direct_criterion_reply_binds_the_current_typed_choice(development_study
     assert replay["replayed"] and replay["decision"] == record
 
 
+@pytest.mark.parametrize(("words", "basis"), [
+    (None, "endorsed"),
+    ("Yes, I confirm this proposal.\n", "endorsed"),
+    ("Use twenty percent less error.\n", "restated"),
+    ("I adopt the threshold, which leaves eighty percent.", "restated"),
+])
+def test_criterion_answer_returns_the_full_recorded_card_without_snapshot_writes(development_study, monkeypatch, words, basis):
+    from hypotrail.ml.tabular import journey
+
+    study, _ = development_study
+    selector = ("journey", "--study", study, "--part", "pause", "--step", "success_criterion")
+    picker = command(*selector)
+    proposal = command(*selector, "--value", "0.2")["pause"]
+    before = command("status", "--study", study)
+    current = {**picker, "steps": {"list": [{"step": "success_criterion", "name": "Success criterion"}]}}
+    native_read = journey.read
+
+    def read(*args, **kwargs):
+        return current if kwargs.get("step", "current") == "current" else native_read(*args, **kwargs)
+
+    def capture_only(_study, *, prepare_answer, **_):
+        reply = prepare_answer(None)
+        assert reply["option_id"] == "mae_reduction:0.2"
+        assert reply["question"] == proposal["question"]
+        assert reply["option"] == proposal["options"][0]["label"]
+        return {**reply, "revision": layout.read_spec(study)["revision"]}, False
+
+    # The CLI only constructs the reply here. The fixture deliberately intercepts its writer.
+    monkeypatch.setattr(journey, "read", read)
+    monkeypatch.setattr(decisions, "decide", capture_only)
+    arguments = (
+        "journey", "answer", "--study", study, "--pause", "success_criterion", "--option", "adopt", "--value", "0.2",
+        "--request-id", "synthetic-captured-reply", "--read-sequence", picker["write_sequence"],
+    )
+    if words is None:
+        arguments += ("--channel", "chat_choice")
+        recorded_words, mode = proposal["options"][0]["label"], "picked"
+    else:
+        arguments += ("--channel", "chat_relayed", "--words", words)
+        recorded_words, mode = words, "typed"
+    receipt = command(*arguments)
+    restatement = proposal["options"][0]["description"]
+    assert receipt["recorded"] == (
+        f'Recorded · Success criterion · {restatement} · your words: "{recorded_words}" · {basis} · guided · '
+        f'{mode} in the chat, relayed, not authenticated'
+    )
+    assert receipt["decision"]["words"]["texts"] == [recorded_words]
+    assert command("status", "--study", study) == before
+
+
 def test_criterion_reads_both_measures_from_a_native_development_comparison(development_study, monkeypatch):
     from hypotrail.ml.tabular.journey import criterion_assessment, criterion_choices
 

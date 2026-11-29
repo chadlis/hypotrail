@@ -3126,6 +3126,15 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 },
                 "headlines": read_path_headlines(sources[f"{_ENGINE}/junior.py"], sources[f"{_ENGINE}/panel_digest.py"]),
                 "guidance": read_english_pairs(sources[f"{_ENGINE}/guidance.py"], "OPTION_LABELS"),
+                # Parity v1 §4.2 specifies the receipt around the old engine's value and basis.
+                "recorded_decision": {
+                    "card": 'Recorded · {step_name} · {restatement} · your words: "{words}" · {basis} · guided · '
+                            '{mode} in the chat, relayed, not authenticated',
+                    "picked": "picked",
+                    "typed": "typed",
+                    "endorsed": "endorsed",
+                    "restated": "restated",
+                },
                 "availability": read_english_pairs(sources[f"{_ENGINE}/case_display.py"], "REASONS"),
                 "audience": {
                     **read_audience_copy(sources[f"{_ENGINE}/audience.py"]),

@@ -1342,6 +1342,13 @@
         "explain": "Explain first",
         "continue": "Let's continue"
       },
+      "recorded_decision": {
+        "card": "Recorded · {step_name} · {restatement} · your words: \"{words}\" · {basis} · guided · {mode} in the chat, relayed, not authenticated",
+        "picked": "picked",
+        "typed": "typed",
+        "endorsed": "endorsed",
+        "restated": "restated"
+      },
       "availability": {
         "unknown": "availability at the prediction moment not documented",
         "not_available": "known after the prediction moment",

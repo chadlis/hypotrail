@@ -103,6 +103,21 @@ def recorded_action(step_name: str, record: Mapping) -> str:
     return f'Recorded · {step_name} · your words: "{text}" · endorsed · guided · {mode} in the chat, relayed, not authenticated'
 
 
+def recorded_decision(step_name: str, record: Mapping, value: Mapping, copy: Mapping[str, str]) -> str:
+    """Render the guided receipt from the recorded words and proposal."""
+    from hypotrail.core.journey_words import restates
+
+    words = record["words"]
+    messages = "\n".join(words["texts"])
+    restatement = record["question"].rsplit("\n\n", 1)[0]
+    picked = words["channel"] == "chat_choice"
+    basis = "restated" if not picked and restates(messages, restatement, value) else "endorsed"
+    return copy["card"].format(
+        step_name=step_name, restatement=restatement, words=messages,
+        basis=copy[basis], mode=copy["picked" if picked else "typed"],
+    )
+
+
 def step_decisions(history: Sequence[dict]) -> tuple[dict, dict]:
     """Index the latest recorded and the latest applicable Decision separately."""
     journey_decisions = [

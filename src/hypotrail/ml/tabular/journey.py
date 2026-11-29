@@ -1073,6 +1073,22 @@ def _criterion_context(workload: Mapping, measure: str, selected: str | None) ->
     )}
 
 
+def recorded_criterion(study: Path, step_name: str, record: Mapping) -> str:
+    """Render a criterion receipt using the Workload pinned by its Decision."""
+    from ...core import revisions, study as layout
+
+    original_spec = layout.read_spec(study)
+    if original_spec["revision"] != record["revision"]:
+        original_spec = next(spec for spec in revisions.revision_specs(study) if spec["revision"] == record["revision"])
+    workload = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(original_spec)))
+    metric = record["option_id"].split(":", 1)[0].removesuffix("_reduction")
+    value = next(
+        choice["value"] for choice in criterion_options(workload, metric)
+        if criterion_id(choice["value"]) == record["option_id"]
+    )
+    return guide.recorded_decision(step_name, record, value, _catalog("texts")["python"]["recorded_decision"])
+
+
 def applied_criterion(workload: Mapping, step_view: Mapping) -> _CriterionValue | None:
     """Resolve the applicable criterion from the core's read-time step view."""
     selected = {

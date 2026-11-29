@@ -1258,7 +1258,10 @@ def _journey_answer(args) -> int:
     step_id = record["question_id"].removeprefix("journey:")
     step_name = next(step["name"] for step in view["steps"]["list"] if step["step"] == step_id)
     pause = view["pause"]
-    card = guide.recorded_action(step_name, record)
+    card = (
+        journey.recorded_criterion(args.study, step_name, record) if step_id == "success_criterion"
+        else guide.recorded_action(step_name, record)
+    )
     then = pause["then"]
     panel_line = pause["panel_line"]
     _emit(
