@@ -1,4 +1,5 @@
 import importlib.util
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +12,18 @@ SPEC.loader.exec_module(worker)
 
 
 class ReplayTest(unittest.TestCase):
+    def test_journey_uses_trusted_discover_projector_and_checks_candidate_pause(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = subprocess.CompletedProcess([], 0, b"JOURNEY_MATCH\nJOURNEY_MISMATCH_DETECTED\n")
+            with patch.object(worker, "projector") as projector, patch.object(worker, "run", return_value=result) as run:
+                worker.cli_discover("a" * 40, root)
+                projector.assert_called_once_with("a" * 40, root, driver_root=worker.TRUSTED, screens={1: worker.SCREENS[1]})
+                arguments, = run.call_args.args
+                self.assertIn(worker.TRUSTED / "scripts/parity/verify_hosted_journey.py", arguments)
+                self.assertIn(worker.INPUTS / "candidate_pause", arguments)
+                self.assertIn("--probe-mismatch", arguments)
+
     def test_distinct_reference_and_control(self):
         calls = []
         vector = [dict(text='synthetic')]

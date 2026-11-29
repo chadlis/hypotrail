@@ -42,7 +42,8 @@ jobs:
     needs: admit
     if: >-
       needs.admit.outputs.candidate_sha != '' &&
-      (needs.admit.outputs.pull_request == '383' || needs.admit.outputs.pull_request == '379')
+      (needs.admit.outputs.pull_request == '383' || needs.admit.outputs.pull_request == '379' ||
+       needs.admit.outputs.pull_request == '393')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -82,7 +83,7 @@ jobs:
           gh api "repos/chadlis/hypotrail/actions/runs/$SOURCE_RUN/attempts/$SOURCE_ATTEMPT/jobs" >"$RUNNER_TEMP/parity-source-jobs.json"
           python -I trusted/scripts/parity/verify_ordinary_jobs.py "$RUNNER_TEMP/parity-source-jobs.json"
       - uses: actions/setup-node@v4
-        if: steps.component.outputs.profile == 'projector'
+        if: steps.component.outputs.profile == 'projector' || steps.component.outputs.profile == 'cli-discover'
         with:
           node-version: "22"
       - name: Compile the reviewed browser driver without credentials
@@ -91,11 +92,51 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npm run compile
+      - name: Compile the trusted browser driver without credentials
+        if: steps.component.outputs.profile == 'cli-discover'
+        working-directory: trusted/clients/vscode
+        run: |
+          npm ci --ignore-scripts
+          npm run compile
+      - uses: astral-sh/setup-uv@v6
+        if: steps.component.outputs.profile == 'cli-discover'
+        with:
+          enable-cache: false
+      - name: Install the locked core runtime from the trusted checkout
+        if: steps.component.outputs.profile == 'cli-discover'
+        working-directory: trusted
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/parity-candidate-runtime
+        run: uv sync --frozen --no-dev --no-install-project
       - name: Build the public offline worker image
         run: docker build --file trusted/scripts/parity/Hosted.Dockerfile --tag hypotrail-parity-worker trusted/scripts/parity
+      - name: Run the exact candidate CLI in a separate offline worker
+        if: steps.component.outputs.profile == 'cli-discover'
+        run: |
+          set -euo pipefail
+          umask 077
+          worker="parity-candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          trap 'docker rm -f "$worker" >/dev/null 2>&1 || true' EXIT
+          stage="$RUNNER_TEMP/parity-candidate-trusted"
+          install -Dm 0444 trusted/scripts/parity/run_hosted_journey.py "$stage/scripts/parity/run_hosted_journey.py"
+          install -Dm 0444 trusted/examples/auto_mpg/workload.json "$stage/examples/auto_mpg/workload.json"
+          if ! timeout --kill-after=10s 100s docker run --rm --init --name "$worker" \
+                --read-only --network none --cap-drop ALL --security-opt no-new-privileges \
+                --log-driver none --pids-limit 64 --memory 1g \
+                --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777 \
+                --user "$(id -u):$(id -g)" --env HOME=/tmp \
+                --mount "type=bind,source=$stage,target=/trusted,readonly" \
+                --mount "type=bind,source=$GITHUB_WORKSPACE/candidate/src,target=/candidate/src,readonly" \
+                --mount "type=bind,source=$RUNNER_TEMP/parity-candidate-runtime/lib/python3.13/site-packages,target=/usr/local/lib/python3.13/site-packages,readonly" \
+                hypotrail-parity-worker python -I -B /trusted/scripts/parity/run_hosted_journey.py \
+                >"$RUNNER_TEMP/parity-candidate-pause.json" 2>/dev/null; then
+            printf '%s\n' 'JOURNEY_CANDIDATE_REFUSED'
+            exit 1
+          fi
       - name: Verify that an absent credential blocks retrieval
         env:
           PARITY_LEARNING_READ_TOKEN: ""
+          PARITY_INPUT_PROFILE: ${{ steps.component.outputs.profile == 'cli-discover' && 'references' || 'all' }}
         run: |
           if diagnostic=$(python -I trusted/scripts/parity/fetch_private_inputs.py 2>&1); then
             exit 1
@@ -106,6 +147,7 @@ jobs:
       - name: Retrieve and verify only the approved private inputs
         env:
           PARITY_LEARNING_READ_TOKEN: ${{ secrets.PARITY_LEARNING_READ_TOKEN }}
+          PARITY_INPUT_PROFILE: ${{ steps.component.outputs.profile == 'cli-discover' && 'references' || 'all' }}
         run: python -I trusted/scripts/parity/fetch_private_inputs.py
       - name: Replay the component without credentials or network
         env:
@@ -114,7 +156,7 @@ jobs:
           set -euo pipefail
           scratch="$RUNNER_TEMP/parity-inputs"
           case "$PROFILE" in
-            projector)
+            projector|cli-discover)
               python -I - "$scratch" <<'PY'
           from hashlib import sha256
           import json
@@ -139,6 +181,11 @@ jobs:
           for file in "${files[@]}"; do
             mounts+=(--mount "type=bind,source=$scratch/$file,target=/inputs/$file,readonly")
           done
+          if [[ "$PROFILE" = cli-discover ]]; then
+            mounts+=(--mount "type=bind,source=$RUNNER_TEMP/parity-candidate-pause.json,target=/inputs/candidate_pause,readonly")
+          else
+            mounts+=(--mount "type=bind,source=$GITHUB_WORKSPACE/candidate,target=/candidate,readonly")
+          fi
           worker="parity-worker-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           trap 'docker rm -f "$worker" >/dev/null 2>&1 || true' EXIT
           if ! timeout --kill-after=10s 180s docker run --rm --init --name "$worker" \
@@ -148,7 +195,6 @@ jobs:
                 --user "$(id -u):$(id -g)" --env HOME=/tmp \
                 --env HYPOTRAIL_CHROME=/usr/local/bin/parity-chromium \
                 --mount "type=bind,source=$GITHUB_WORKSPACE/trusted,target=/trusted,readonly" \
-                --mount "type=bind,source=$GITHUB_WORKSPACE/candidate,target=/candidate,readonly" \
                 "${mounts[@]}" hypotrail-parity-worker \
                 python -I /trusted/scripts/parity/verify_hosted_component.py "$PROFILE" "$CANDIDATE_SHA" >/dev/null 2>&1; then
             printf '%s\n' 'COMPONENT_REFUSED'
@@ -157,13 +203,14 @@ jobs:
           printf '%s\n' 'COMPONENT_VERIFIED'
       - name: Remove the private runner scratch
         if: always()
-        run: rm -rf -- "$RUNNER_TEMP/parity-inputs"
+        run: rm -rf -- "$RUNNER_TEMP/parity-inputs" "$RUNNER_TEMP/parity-candidate-trusted" "$RUNNER_TEMP/parity-candidate-runtime" "$RUNNER_TEMP/parity-candidate-pause.json"
 
   verdict:
     needs: [admit, replay]
     if: >-
       always() && needs.admit.outputs.candidate_sha != '' &&
-      (needs.admit.outputs.pull_request == '383' || needs.admit.outputs.pull_request == '379')
+      (needs.admit.outputs.pull_request == '383' || needs.admit.outputs.pull_request == '379' ||
+       needs.admit.outputs.pull_request == '393')
     runs-on: ubuntu-latest
     permissions:
       statuses: write
@@ -179,6 +226,7 @@ jobs:
           case "$CANDIDATE_PR" in
             383) context='parity / hosted projector' ;;
             379) context='parity / hosted assignment' ;;
+            393) context='parity / hosted journey' ;;
             *) exit 1 ;;
           esac
           state=failure

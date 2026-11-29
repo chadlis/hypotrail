@@ -1,4 +1,4 @@
-"""Stage the three verified inputs in a new directory inside trusted runner scratch."""
+"""Stage verified inputs in a new directory inside trusted runner scratch."""
 
 import hashlib
 import http.client
@@ -11,6 +11,10 @@ import sys
 
 
 ROLES = ("french_reference", "english_twin", "t11_assignment")
+INPUT_PROFILES = {
+    "all": ROLES,
+    "references": ("french_reference", "english_twin"),
+}
 INDEX_LIMIT = 16 * 1024
 FILE_LIMIT = 32 * 1024 * 1024
 
@@ -62,7 +66,8 @@ def unique_keys(items):
     return result
 
 
-def stage(token, index_path, index_ref, index_sha256, destination, fetch=contents):
+def stage(token, index_path, index_ref, index_sha256, destination, fetch=contents, *, profile="all"):
+    require(profile in INPUT_PROFILES)
     require(matches(token, r"[!-~]+"))
     validate_path(index_path)
     # The trusted workflow selects this discovery branch and independently pins its index bytes.
@@ -89,7 +94,7 @@ def stage(token, index_path, index_ref, index_sha256, destination, fetch=content
         paths.add(entry["path"])
 
     payloads = {}
-    for role in ROLES:
+    for role in INPUT_PROFILES[profile]:
         entry = entries[role]
         payloads[role] = verified(entry["path"], entry["commit"], entry["sha256"], FILE_LIMIT)
     destination.mkdir(mode=0o700)
@@ -109,6 +114,7 @@ def main():
             os.environ.pop("PARITY_LEARNING_READ_TOKEN", ""),
             os.environ["PARITY_INDEX_PATH"], os.environ["PARITY_INDEX_REF"],
             os.environ["PARITY_INDEX_SHA256"], Path(os.environ["RUNNER_TEMP"]) / "parity-inputs",
+            profile=os.environ.get("PARITY_INPUT_PROFILE", "all"),
         )
     except Exception:
         print("Private input verification failed", file=sys.stderr)
