@@ -66,7 +66,11 @@ def test_current_prediction_time_matches_the_approved_english_pause(tmp_path, in
     ]
     assert pause["value"]["id"] == "declared"
     assert "".join(segment["text"] for segment in pause["value"]["words"]) == old_pause["proposal_text"]
-    assert "".join(segment["text"] for segment in pause["digest"]) == expected["junior_digest"]
+    transcript = json.loads(REFERENCE.with_name("02-prediction_time.chat.json").read_bytes())
+    proposal, = (part["text"] for turn in transcript for part in turn.get("parts", [])
+                 if part.get("text", "").startswith("Proposal on the "))
+    assert pause["proposal"] == [{"text": expected["junior_digest"]}] == [{"text": proposal}]
+    assert pause["digest"] == []
     assert pause["cited_ids"] == [spec["revision"]]
     assert write_journal.entries(folder) == entries
 

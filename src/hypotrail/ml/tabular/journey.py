@@ -453,7 +453,7 @@ def read(
             approved = copy["prediction_time_pause"]
             context = {"restatement": approved["restatement"]}
             templates = {
-                "digest": [approved["digest"]],
+                "proposal": approved["digest"],
                 "value": {"id": "declared", "words": approved["restatement"]},
                 "then": {"text": cards_copy[_PREDICTION_TIME]["next"]["en"], "commands": []},
             }
