@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 import json
 from math import isfinite
 from pathlib import Path
+from typing import NotRequired, TypedDict
 
 from ...core import artifacts, canonical, decisions, journey as guide, write_journal
 from ...core.cite import CitedSegment, Segment, fmt_number
@@ -12,6 +13,19 @@ from ..partitions import PUBLIC_CHECK
 
 _CONTENT = Path(__file__).with_suffix("")
 _DISCOVER_DATA = "discover_data"
+_CRITERION_SHARES = (0.05, 0.1, 0.2)
+
+
+class _CriterionValue(TypedDict):
+    metric: str
+    min_share: float
+    business_max_error: NotRequired[float]
+
+
+class _CriterionCandidate(TypedDict):
+    value: _CriterionValue
+    per_1000: None
+    text: str
 
 
 def _catalog(kind: str) -> dict:
@@ -899,6 +913,64 @@ def variant_contingency_fields(
         "families": ", ".join(families),
         "flags": ", ".join(f"{f.get('check')} ({f.get('feature') or 'all rows'})" for f in flags),
     }
+
+
+def feature_availability(
+    workload: Mapping, *, kept_uncertain: Sequence[str] = (),
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Return the kept features and the closed set of uncertain alternatives."""
+    target = workload["target_column"]
+    columns = {
+        name: column["availability"]["value"]
+        for name, column in workload["columns"].items()
+        if name != target and column["role"] == "feature"
+    }
+    uncertain = tuple(
+        name for name in workload["uncertain_columns"] if columns.get(name) in ("uncertain", "unknown")
+    )
+    selected = set(kept_uncertain)
+    if not selected.issubset(uncertain):
+        raise ValueError("Only a declared uncertain feature can be added to the available features.")
+    kept = tuple(name for name, status in columns.items() if status == "available_at_prediction" or name in selected)
+    return kept, uncertain
+
+
+def error_measure(workload: Mapping, adopted: str | None = None) -> str:
+    """Resolve the adopted measure or the suggested measure from the declaration."""
+    declared = workload["error_metrics"]
+    if adopted is None:
+        return "mae" if "mae" in declared else declared[0]
+    if adopted not in declared:
+        raise ValueError("The Decision must name a declared error measure.")
+    return adopted
+
+
+def error_measure_options(workload: Mapping) -> list[guide.Choice]:
+    """Offer only the measures this Workload declares, using the pinned terms."""
+    recommended = error_measure(workload)
+    words = _catalog("texts")["python"]["criterion"]
+    return [
+        {"id": measure, "label": words[f"{measure}_term"], "recommended": measure == recommended}
+        for measure in workload["error_metrics"]
+    ]
+
+
+def criterion_options(workload: Mapping, adopted_measure: str | None = None) -> list[_CriterionCandidate]:
+    """Offer the fixed minimums on the chosen measure and the brief's current-method bar."""
+    measure = error_measure(workload, adopted_measure)
+    business = workload["brief"]["current_method_error"]["value"]
+    template = _catalog("texts")["python"]["criterion"]["candidate"]
+    options = []
+    for share in _CRITERION_SHARES:
+        value: _CriterionValue = {"metric": f"{measure}_reduction", "min_share": share}
+        if business > 0:
+            value["business_max_error"] = float(business)
+        options.append({
+            "value": value,
+            "per_1000": None,
+            "text": template.format(**criterion_option_fields(share, workload["target_unit"])),
+        })
+    return options
 
 
 def criterion_value_fields(error: str, value: Mapping[str, float]) -> dict[str, str | int]:
