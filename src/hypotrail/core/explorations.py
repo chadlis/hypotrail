@@ -1,8 +1,9 @@
 """Verify the target-free exploration records requested as Study citations."""
 
 import re
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 from hypotrail.core import artifacts, canonical, comparison, evaluator, study as layout, study_write, write_journal
 from hypotrail.core.errors import IntegrityError, InvalidInputError
@@ -11,10 +12,31 @@ from hypotrail.core.errors import IntegrityError, InvalidInputError
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 _EXPLORATION_ID = re.compile(r"exploration-([0-9a-f]{64})")
 _LEGACY_STRUCTURAL = {"split", "quality", "distribution", "correlation"}
+_VALUES = b',"values":'
+_HEADER_LIMIT = 1024 * 1024
+_TEXT = rb'"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"'
+_HEADER = re.compile(
+    rb'\{"analysis":"(?P<analysis>[a-z_]+)","column":(?:null|' + _TEXT
+    + rb'),"development_sha256":(?:null|"[0-9a-f]{64}"),"membership_sha256":(?P<membership>"[0-9a-f]{64}")'
+    + rb',"partition":' + canonical.dumps(comparison.DEV)
+    + rb',"reads_target":false,"request_id":(?P<request>' + _TEXT
+    + rb'),"rows_read":(?:0|[1-9][0-9]*),"study_revision":(?P<revision>' + _TEXT + rb')' + _VALUES,
+)
 _FIELDS = {
     "analysis", "column", "development_sha256", "membership_sha256", "partition",
     "reads_target", "request_id", "rows_read", "study_revision",
 }
+
+
+class ExplorationWrite(NamedTuple):
+    identifier: str | None
+    request: str
+    reads_target: bool | None
+
+
+class VerifiedExploration(NamedTuple):
+    metadata: dict
+    data: bytes
 
 
 def record_path(identifier: str) -> str:
@@ -24,9 +46,8 @@ def record_path(identifier: str) -> str:
     return f"{study_write.EXPLORATIONS_DIR}/{identifier}.json"
 
 
-def _requests(entries: Sequence[dict], requested: set[str]) -> dict:
-    requests = {}
-    repeated = set()
+def completed_writes(entries: Sequence[Mapping]) -> Iterator[ExplorationWrite]:
+    """Project completed exploration writes and their explicit access marks."""
     for begin, end in zip(entries, entries[1:]):
         if (
             begin["phase"] != write_journal.BEGIN or end["phase"] != write_journal.END
@@ -37,57 +58,81 @@ def _requests(entries: Sequence[dict], requested: set[str]) -> dict:
             continue
         written = end["written"]
         identifiers = [item["id"] for item in written if item["kind"] == study_write.EXPLORATION]
-        if len(identifiers) != 1 or identifiers[0] not in requested:
-            continue
-        identifier = identifiers[0]
-        if identifier in requests:
-            repeated.add(identifier)
+        identifier = identifiers[0] if len(identifiers) == 1 else None
         marks = [item for item in written if item["kind"] in (study_write.TARGET_LOOK, study_write.EXPLORATION_WITHOUT_TARGET)]
-        if marks and marks != [{"kind": study_write.EXPLORATION_WITHOUT_TARGET, "id": identifier}]:
-            repeated.add(identifier)
-        requests[identifier] = end["request_id"], bool(marks)
-    return {identifier: proof for identifier, proof in requests.items() if identifier not in repeated}
+        if not marks:
+            yield ExplorationWrite(identifier, end["request_id"], None)
+        elif identifier is not None and len(marks) == 1 and marks[0]["id"] == identifier:
+            yield ExplorationWrite(identifier, end["request_id"], marks[0]["kind"] == study_write.TARGET_LOOK)
+        else:
+            yield ExplorationWrite(None, end["request_id"], None)
 
 
-def _record(study: Path, identifier: str, request: str, marked: bool, specs: dict) -> dict | None:
+def _read_header(location: Path, request: str) -> bytes | None:
+    limit = _HEADER_LIMIT + len(canonical.dumps(request))
+    prefix = bytearray()
+    # Do not prefetch any payload bytes while deciding which records may be opened.
+    with location.open("rb", buffering=0) as source:
+        for _ in range(limit):
+            byte = source.read(1)
+            if not byte:
+                break
+            prefix.extend(byte)
+            if prefix.endswith(_VALUES):
+                return bytes(prefix)
+    return None
+
+
+def verified_header(study: Path, write: ExplorationWrite, specs: Mapping) -> VerifiedExploration | None:
+    """Verify bytes and their journal-bound metadata before materializing any values."""
+    identifier, request, reads_target = write
+    if identifier is None or reads_target is True or _EXPLORATION_ID.fullmatch(identifier) is None:
+        return None
     try:
         location = artifacts.resolve(study, record_path(identifier))
         if location.resolve() != location or not location.is_file():
             return None
+        prefix = _read_header(location, request)
+        header = _HEADER.fullmatch(prefix) if prefix is not None else None
+        if header is None or header["request"] != canonical.dumps(request):
+            return None
+        if reads_target is None and header["analysis"].decode("ascii") not in _LEGACY_STRUCTURAL:
+            return None
+        spec = next((spec for revision, spec in specs.items() if canonical.dumps(revision) == header["revision"]), None)
+        memberships = [
+            canonical.dumps(entry["ref"]["sha256"]) for entry in spec["artifacts"] if entry["ref"]["role"] == "memberships"
+        ] if spec is not None else []
+        if memberships != [header["membership"]]:
+            return None
         data = location.read_bytes()
-        if canonical.sha256_hex(data) != identifier.removeprefix("exploration-"):
+        if not data.startswith(prefix) or canonical.sha256_hex(data) != identifier.removeprefix("exploration-"):
             return None
-        # The canonical writer stores "values" last. Check provenance before parsing its payload.
-        prefix, separation, _ = data.partition(b',"values":')
-        if not separation:
-            return None
-        metadata = canonical.loads(prefix + b"}")
+        metadata_bytes = prefix.removesuffix(_VALUES) + b"}"
+        metadata = canonical.loads(metadata_bytes)
         if not isinstance(metadata, dict) or metadata.keys() != _FIELDS:
             return None
-        if canonical.dumps(metadata) != prefix + b"}":
-            return None
-        analysis, revision, digest = (metadata[key] for key in ("analysis", "study_revision", "development_sha256"))
+        digest = metadata["development_sha256"]
         if (
-            metadata["partition"] != comparison.DEV or metadata["reads_target"] is not False
-            or metadata["request_id"] != request or type(metadata["rows_read"]) is not int or metadata["rows_read"] < 0
-            or not isinstance(analysis, str) or not analysis or not isinstance(revision, str)
-            or (metadata["column"] is not None and not isinstance(metadata["column"], str))
-            or (not marked and analysis not in _LEGACY_STRUCTURAL)
-            or not (isinstance(digest, str) and _DIGEST.fullmatch(digest) or digest is None and analysis == "split")
+            canonical.dumps(metadata) != metadata_bytes
+            or not (isinstance(digest, str) and _DIGEST.fullmatch(digest) or digest is None and metadata["analysis"] == "split")
         ):
             return None
-        spec = specs.get(revision)
-        memberships = [
-            entry["ref"]["sha256"] for entry in spec["artifacts"] if entry["ref"]["role"] == "memberships"
-        ] if spec is not None else []
-        if memberships != [metadata["membership_sha256"]]:
-            return None
-        record = canonical.loads(data)
-        if not isinstance(record.get("values"), dict) or canonical.dumps(record) != data:
-            return None
-        return record
-    except (OSError, RuntimeError, InvalidInputError):
+        return VerifiedExploration(metadata, data)
+    except (OSError, RuntimeError, IntegrityError, InvalidInputError):
         return None
+
+
+def structural_record(evidence: VerifiedExploration) -> dict | None:
+    """Materialize the aggregate only after its development access has been verified."""
+    if evidence.metadata["reads_target"]:
+        return None
+    try:
+        record = canonical.loads(evidence.data)
+        if isinstance(record.get("values"), dict) and canonical.dumps(record) == evidence.data:
+            return record
+    except InvalidInputError:
+        pass
+    return None
 
 
 def citations(
@@ -99,8 +144,16 @@ def citations(
         return {}
     journal = write_journal.entries(study) if entries is None else entries
     by_revision = {spec["revision"]: spec for spec in specs}
-    return {
-        identifier: record
-        for identifier, (request, marked) in _requests(journal, requested).items()
-        if (record := _record(study, identifier, request, marked, by_revision)) is not None
-    }
+    found, seen = {}, set()
+    for write in completed_writes(journal):
+        identifier = write.identifier
+        if identifier not in requested:
+            continue
+        if identifier not in seen:
+            evidence = verified_header(study, write, by_revision)
+            if evidence is not None and (record := structural_record(evidence)) is not None:
+                found[identifier] = record
+            seen.add(identifier)
+        else:
+            found.pop(identifier, None)
+    return found

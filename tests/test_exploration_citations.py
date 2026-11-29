@@ -1,16 +1,17 @@
+from io import BytesIO
 from pathlib import Path
 
 import pytest
 from test_explore import explore_cli
-from test_tabular_run import development_study
+from test_tabular_run import authorize_export, development_study
 
 from hypotrail.core import canonical, decisions, study as layout, study_write, write_journal
-from hypotrail.core.errors import HypotrailError
+from hypotrail.core.errors import HypotrailError, IntegrityError
 
 
-def _explore(study, analysis, column=None):
+def _explore(study, analysis, column=None, *, request_id=None):
     code, payload, err = explore_cli(
-        study, analysis, column=column, sequence=write_journal.write_sequence(study),
+        study, analysis, column=column, sequence=write_journal.write_sequence(study), request_id=request_id,
     )
     assert code == 0, (payload, err)
     return payload["exploration"]
@@ -85,14 +86,17 @@ def test_exploration_citations_do_not_open_a_record_in_a_protected_scope(develop
     assert citations(study, [receipt["exploration_id"]], [protected]) == {}
 
 
-@pytest.mark.parametrize("fault", ("no_end", "request", "digest", "symlink", "target", "membership", "malformed_id"))
+@pytest.mark.parametrize("fault", (
+    "no_end", "request", "digest", "symlink", "outside_symlink", "target", "legacy_target", "membership", "malformed_id",
+))
 def test_invalid_exploration_citations_do_not_start_a_decision(development_study, monkeypatch, fault):
     study, _ = development_study
-    receipt = _explore(study, "data_card" if fault == "target" else "quality")
+    receipt = _explore(study, "data_card" if fault in ("target", "legacy_target") else "quality")
     identifier = receipt["exploration_id"]
     sequence = write_journal.write_sequence(study)
     end_path = study / write_journal.JOURNAL_DIR / f"{sequence:06d}.json"
     path = study / receipt["artifact"]["path"]
+    legacy_header = None
 
     if fault == "no_end":
         end_path.unlink()
@@ -103,10 +107,17 @@ def test_invalid_exploration_citations_do_not_start_a_decision(development_study
         end_path.write_bytes(canonical.dumps(end))
     elif fault == "digest":
         path.write_bytes(b"deliberately invalid synthetic JSON")
-    elif fault == "symlink":
-        copy = path.with_name("synthetic-copy.json")
+    elif fault in ("symlink", "outside_symlink"):
+        copy = (path.parent if fault == "symlink" else study.parent) / "synthetic-copy.json"
         path.rename(copy)
         path.symlink_to(copy)
+    elif fault == "legacy_target":
+        end = canonical.loads(end_path.read_bytes())
+        end["written"] = [item for item in end["written"] if item["kind"] == study_write.EXPLORATION]
+        end_path.write_bytes(canonical.dumps(end))
+        prefix, separator, _ = path.read_bytes().partition(b',"values":')
+        assert separator
+        legacy_header = prefix + separator
     elif fault == "membership":
         record = canonical.loads(path.read_bytes())
         record["membership_sha256"] = "0" * 64
@@ -122,10 +133,13 @@ def test_invalid_exploration_citations_do_not_start_a_decision(development_study
         identifier = f"{identifier}/../synthetic-copy"
 
     original_read = Path.read_bytes
+    original_open = Path.open
     original_load = canonical.loads
 
     def read_bytes(candidate):
-        if candidate == path and fault in ("no_end", "request", "symlink", "target", "malformed_id"):
+        if candidate == path and fault in (
+            "no_end", "request", "symlink", "outside_symlink", "target", "legacy_target", "malformed_id",
+        ):
             pytest.fail("Unattested, target-reading or redirected evidence must not be opened.")
         return original_read(candidate)
 
@@ -134,10 +148,91 @@ def test_invalid_exploration_citations_do_not_start_a_decision(development_study
             pytest.fail("Unverified exploration bytes must not be parsed.")
         return original_load(raw)
 
+    class HeaderOnly(BytesIO):
+        def read(self, size=-1):
+            assert 0 <= size <= len(legacy_header) - self.tell()
+            return super().read(size)
+
+    def open_record(candidate, *args, **kwargs):
+        if candidate == path and legacy_header is not None:
+            return HeaderOnly(legacy_header)
+        return original_open(candidate, *args, **kwargs)
+
     monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    monkeypatch.setattr(Path, "open", open_record)
     monkeypatch.setattr(canonical, "loads", loads)
     with pytest.raises(HypotrailError) as caught:
         _cite(study, [identifier], sequence=sequence)
     assert caught.value.code == "CITED_ID_NOT_FOUND"
     assert write_journal.write_sequence(study) == sequence
 
+
+def test_preparation_evidence_finds_the_latest_required_records_in_the_given_prefix(
+    development_study, monkeypatch,
+):
+    from hypotrail.ml.tabular.exploration_records import preparation_evidence
+
+    study, export = development_study
+    pin = canonical.sha256_hex(export.read_bytes())
+    old = _explore(study, "quality", request_id="old-quality")
+    quality = _explore(study, "quality")
+    distribution = _explore(study, "distribution", "horsepower")
+    unrelated = _explore(study, "correlation")
+    target = _explore(study, "data_card")
+    captured = write_journal.entries(study)
+    after_prefix = _explore(study, "quality", request_id="later-quality")
+
+    old_path = study / old["artifact"]["path"]
+    old_path.write_bytes(b"irrelevant older bytes")
+    unrelated_bytes = (study / unrelated["artifact"]["path"]).read_bytes()
+    excluded = {study / receipt["artifact"]["path"] for receipt in (old, target, after_prefix)}
+    original_read, original_load = Path.read_bytes, canonical.loads
+
+    def read_bytes(path):
+        if path in excluded:
+            pytest.fail("The preparation read reached beyond its required current structural evidence.")
+        return original_read(path)
+
+    def loads(data):
+        if data == unrelated_bytes:
+            pytest.fail("Only metadata is required to skip an unrelated structural record.")
+        return original_load(data)
+
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    monkeypatch.setattr(canonical, "loads", loads)
+    monkeypatch.delenv("HYPOTRAIL_TABULAR_DEV_FILE")
+    monkeypatch.delenv("HYPOTRAIL_TABULAR_DEV_SHA256")
+    spec = layout.read_spec(study)
+    evidence = preparation_evidence(
+        study, spec, captured, development_sha256=pin, distribution_columns=("horsepower",),
+    )
+    assert evidence is not None
+    chosen_quality, distributions = evidence
+    assert chosen_quality[0] == quality["exploration_id"]
+    assert {column: proof[0] for column, proof in distributions.items()} == {"horsepower": distribution["exploration_id"]}
+
+
+@pytest.mark.parametrize("fault", ("missing_quality", "corrupt_structural", "different_source"))
+def test_preparation_does_not_fall_back_if_newer_evidence_cannot_be_verified(development_study, monkeypatch, fault):
+    from hypotrail.ml.tabular.exploration_records import preparation_evidence
+
+    study, export = development_study
+    pin = canonical.sha256_hex(export.read_bytes())
+    _explore(study, "quality")
+    _explore(study, "distribution", "horsepower")
+    if fault == "different_source":
+        with export.open("ab") as destination:
+            destination.write(b"\n")
+        authorize_export(monkeypatch, export)
+    purpose = "correlation" if fault == "corrupt_structural" else "quality"
+    newer = _explore(study, purpose, request_id=f"newer-{purpose}")
+    location = study / newer["artifact"]["path"]
+    if fault == "missing_quality":
+        location.unlink()
+    elif fault == "corrupt_structural":
+        location.write_bytes(b"unverified newer structural evidence")
+    with pytest.raises(IntegrityError, match="current preparation evidence"):
+        preparation_evidence(
+            study, layout.read_spec(study), write_journal.entries(study),
+            development_sha256=pin, distribution_columns=("horsepower",),
+        )
