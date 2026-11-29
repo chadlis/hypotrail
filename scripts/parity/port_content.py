@@ -1370,6 +1370,24 @@ def read_defensibility_copy(source: Source) -> dict:
     return ast.literal_eval(_english_branch(_assignments(source)["DEFENSIBILITY_NOTE"]))
 
 
+def read_path_headlines(junior: Source, panel: Source) -> dict[str, str]:
+    """Read the regression headlines and English free-text Decision quotation."""
+    constants = _assignments(junior)
+    headlines = ast.literal_eval(_english_branch(constants["HEADLINES"]))
+    text = panel.content.decode("utf-8")
+    function, = [node for node in ast.parse(text, panel.path).body
+                 if isinstance(node, ast.FunctionDef) and node.name == "_decision_words"]
+    quote, = [node for node in ast.walk(function) if isinstance(node, ast.IfExp)
+              and _is_expression(node.test, "lang == 'fr'")]
+    fields = read_binding_fields(_JOURNEY_MODULE.read_bytes(), "path_quoted_decision_fields")
+    changed = ast.literal_eval(_english_branch(constants["CHANGED_AFTER_VALIDATION_TEXT"]))
+    return {
+        **{key: value for key, value in headlines.items() if key not in {"precision", "target_rate"}},
+        "quoted_decision": named_template(_english(quote.orelse, text), fields),
+        "model_changed_after_validation": changed["model_choice"],
+    }
+
+
 def read_english_pairs(source: Source, declaration: str) -> dict[str, str]:
     """Select the original English strings from a dictionary of language pairs."""
     labels = _assignments(source)[declaration]
@@ -1834,6 +1852,7 @@ def read_guide_copy(source: Source) -> dict:
         },
         "decision_after_run": named_template(passages[1328], fields),
         "question_answered_by_run": named_template(passages[1330], fields),
+        "options_notes": ast.literal_eval(_english_branch(assignments["OPTIONS_NOTES"])),
         "step_limits": read_english_pairs(source, "STEP_LIMITS"),
         "decision_summary": read_decision_summaries(source, bindings),
     }
@@ -2197,6 +2216,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 },
                 "progress": read_progress_copy(sources[f"{_ENGINE}/progress.py"]),
                 "defensibility": read_defensibility_copy(sources[f"{_ENGINE}/panel_digest.py"]),
+                "headlines": read_path_headlines(sources[f"{_ENGINE}/junior.py"], sources[f"{_ENGINE}/panel_digest.py"]),
                 "guidance": read_english_pairs(sources[f"{_ENGINE}/guidance.py"], "OPTION_LABELS"),
                 "availability": read_english_pairs(sources[f"{_ENGINE}/case_display.py"], "REASONS"),
                 "audience": {

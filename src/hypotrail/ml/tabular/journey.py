@@ -11,6 +11,66 @@ def duplicate_counts(out: Mapping[str, int]) -> dict[str, int]:
     return {"rows": out["n_rows"], "groups": out["n_groups"]}
 
 
+def path_citable_headline(item: Mapping | None) -> tuple[Mapping, str] | None:
+    """Select a current, verified record and keep its evidence identifier."""
+    if item and item.get("current") and item.get("integrity") == "ok" and isinstance(item.get("values"), Mapping):
+        return item["values"], item["result_id"]
+    return None
+
+
+def _headline_number(value: object, fmt: str = "auto") -> str | None:
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and (
+        not isinstance(value, float) or isfinite(value)
+    ):
+        return fmt_number(value, fmt)
+    return None
+
+
+def path_quality_headline_fields(values: Mapping) -> dict[str, str] | None:
+    """Bind the checked development count and duplicate count."""
+    rows = _headline_number(values.get("n_rows"), "int")
+    duplicates = _headline_number((values.get("duplicates") or {}).get("n_rows"), "int")
+    return {"rows": rows, "duplicates": duplicates} if rows is not None and duplicates is not None else None
+
+
+def path_target_headline_fields(values: Mapping) -> dict[str, str] | None:
+    """Bind the recorded development target mean and its optional unit."""
+    mean = _headline_number(values.get("mean"))
+    unit = f' {values["unit"]}' if values.get("unit") else ""
+    return {"value": f"{mean}{unit}"} if mean is not None else None
+
+
+def path_model_headline_fields(values: Mapping, model: str | None, metric: str) -> dict[str, str] | None:
+    """Bind the chosen model's MAE and the baseline MAE from the same evidence."""
+    if not model or model == "fit.baseline":
+        return None
+    models = values.get("models") or {}
+    chosen = _headline_number((models.get(model) or {}).get("mae"))
+    baseline = _headline_number((models.get("fit.baseline") or {}).get("mae"))
+    unit = f' {values["unit"]}' if values.get("unit") else ""
+    if chosen is None or baseline is None:
+        return None
+    return {"metric": metric, "value": f"{chosen}{unit}", "baseline": f"{baseline}{unit}"}
+
+
+def path_headline_line_fields(value: str | None, figures: str | None, separator: str) -> dict[str, str] | None:
+    """Bind the headline with its opening capital and available recorded parts."""
+    if value is None and figures is None:
+        return None
+    text = separator.join(part for part in (value, figures) if part)
+    return {"text": text[:1].upper() + text[1:] if text[:1].islower() else text}
+
+
+def path_quoted_decision_fields(value: str) -> dict[str, str]:
+    """Bind a free-text Decision's words unchanged."""
+    return {"value": value}
+
+
+def guide_recommended_option_note(template: str, value: str, reason: str | None) -> str:
+    """Join the recommendation and its optional rationale in the original order."""
+    return " ".join(filter(None, (template.format(value=value), str(reason or "").strip())))
+
+
 def development_row_count(value: object) -> int | None:
     """Choose the data-card count branch when the Study supplies an integer."""
     return value if isinstance(value, int) else None

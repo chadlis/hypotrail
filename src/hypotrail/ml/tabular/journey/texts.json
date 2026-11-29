@@ -912,6 +912,11 @@
         },
         "decision_after_run": "Once it is done, you decide: {question}",
         "question_answered_by_run": "It answers this question: {question}",
+        "options_notes": {
+          "choice": "From the simplest to the most flexible; the order is not a recommendation.",
+          "recommended": "Recommended: {value}.",
+          "none": "No recommendation."
+        },
         "step_limits": {
           "frame": "Nothing is measured yet: these decisions fix the protocol before any model is fitted.",
           "structural_eda": "This check reads the development rows without the target: it is not a look at the target.",
@@ -1171,6 +1176,16 @@
         },
         "not_alarm": "This is not an alarm: it is the list of what the study must gather by the end. It turns to a warning only when something is wrong (a decision to confirm again, a stale figure, an automatic decision to review).",
         "limits_lead": "The study is defensible, with these limits:"
+      },
+      "headlines": {
+        "line": "{text}.",
+        "join": "; ",
+        "against": "{metric} {value} against {baseline} for the baseline",
+        "error": "mean absolute error",
+        "quality": "{rows} development rows checked, {duplicates} duplicated",
+        "target_mean": "mean target {value} on the explored rows",
+        "quoted_decision": "“{value}”",
+        "model_changed_after_validation": "This model is proposed after you saw how the earlier one did on the validation rows: a change guided by those figures makes them slightly optimistic. It is recorded, not refused."
       },
       "guidance": {
         "adopt": "I adopt this decision",
