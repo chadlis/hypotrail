@@ -3,8 +3,12 @@
 import warnings
 from collections.abc import Mapping, Sequence
 
+from hypotrail.ml.tabular.configuration import INNER_FOLDS, INNER_SEED, Preparation, choose_parameter
+
 
 FAMILY_GRIDS = {"ebm": (0, 3), "hgb": (2, 4)}
+_FAMILY_PARAMETERS = {"ebm": "interactions", "hgb": "max_depth"}
+_FIT_SEED = 0
 _FAMILIES = ("linear", "ebm", "hgb")
 
 
@@ -122,3 +126,32 @@ def fit_predict(family: str, train, target, evaluation, *, categorical: Sequence
         if family == "hgb":
             model.fit(learning, target)
         return np.asarray(model.predict(pending), dtype=float)
+
+
+def fit_development(family: str, rows, targets, membership, fold_ids, preparation: Preparation):
+    """Tune on each outer training subset and refit to predict its validation fold."""
+    import numpy as np
+
+    inputs = preparation.inputs(rows)
+    numeric_count = len(preparation.numeric)
+    marker_end = numeric_count + len(preparation.missing_indicators)
+    # The old design appends its special-value indicators after the original features.
+    inputs = np.concatenate((inputs[:, :numeric_count], inputs[:, marker_end:], inputs[:, numeric_count:marker_end]), axis=1)
+    categorical = tuple(range(numeric_count, numeric_count + len(preparation.categorical)))
+    values = FAMILY_GRIDS[family]
+
+    def predict(train, observed, evaluation, value):
+        return fit_predict(family, train, observed, evaluation, categorical=categorical, value=value, seed=_FIT_SEED)
+
+    predictions = np.empty_like(targets)
+    choices = []
+    for fold in fold_ids:
+        validation = membership == fold
+        train, observed = inputs[~validation], targets[~validation]
+        choice = choose_parameter(train, observed, values, predict)
+        choices.append({"fold": int(fold), **choice})
+        predictions[validation] = predict(train, observed, inputs[validation], choice["value"])
+    return predictions, {"seed": _FIT_SEED, "tuning": {
+        "parameter": _FAMILY_PARAMETERS[family], "values": values, "inner_folds": INNER_FOLDS,
+        "seed": INNER_SEED, "metric": "mae", "per_fold": choices,
+    }}

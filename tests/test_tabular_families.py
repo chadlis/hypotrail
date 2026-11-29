@@ -76,3 +76,36 @@ def test_each_family_fits_seeded_and_predicts_missing_and_unseen_categories(fami
     repeated = fit_predict(family, training, targets, evaluation, categorical=(1,), value=value, seed=17)
     assert result.shape == (3,) and np.isfinite(result).all()
     np.testing.assert_array_equal(result, repeated)
+
+
+def test_nested_family_preserves_legacy_feature_order_and_excludes_outer_validation(monkeypatch):
+    from hypotrail.ml.tabular import families
+    from hypotrail.ml.tabular.configuration import Preparation
+    from hypotrail.ml.tabular.run import predict_development
+
+    rows = tuple({"number": None if value % 3 == 0 else value, "category": f"level-{value}"} for value in range(12))
+    targets = tuple(float(value) for value in range(12))
+    folds = (1, 2, 3) * 4
+    calls = []
+
+    def inspect(family, train, target, evaluation, *, categorical, value, seed):
+        assert family == "ebm" and categorical == (1,) and value in (0, 3) and seed == 0
+        for matrix in (train, evaluation):
+            for number, category, missing in matrix:
+                item = int(category.removeprefix("level-"))
+                if item % 3 == 0:
+                    assert np.isnan(number) and missing == 1
+                else:
+                    assert number == pytest.approx(np.log1p(item)) and missing == 0
+        calls.append((len(train), len(evaluation)))
+        return np.full(len(evaluation), np.mean(target))
+
+    monkeypatch.setattr(families, "fit_predict", inspect)
+    preparation = Preparation(numeric=("number",), categorical=("category",), log_transform=("number",), missing_indicators=("number",))
+    before = predict_development(rows, targets, folds, "ebm", preparation)
+    changed = tuple(target + 1000 if fold == 2 else target for target, fold in zip(targets, folds, strict=True))
+    after = predict_development(rows, changed, folds, "ebm", preparation)
+    assert after[1::3] == before[1::3]
+    assert after[::3] != before[::3]
+    assert calls.count((8, 4)) == 6
+    assert len(calls) == 42

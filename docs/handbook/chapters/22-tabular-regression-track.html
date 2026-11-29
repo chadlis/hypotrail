@@ -90,5 +90,5 @@ uv run python -m hypotrail assess --study DIR --observations ID --scorer regress
 <p class="sub2" id="tabular-model-families">Model families</p>
 <div class="prose">
 <p>The tabular family shortlist starts with the linear model. The linear model's diagnostics can motivate an Explainable Boosting Machine or histogram gradient boosting. A declared interpretability requirement excludes histogram gradient boosting from the shortlist.</p>
-<p>The <code>ml</code> extra pins <code>interpret-core==0.7.3</code> for the Explainable Boosting Machine. Histogram gradient boosting uses scikit-learn. The family fits accept prepared training and evaluation rows. The Study's variant writer will supply those rows fold by fold.</p>
+<p>The <code>ml</code> extra pins <code>interpret-core==0.7.3</code> for the Explainable Boosting Machine. Histogram gradient boosting uses scikit-learn. Request a declared <code>ebm</code> or <code>hgb</code> with <code>run ml --config</code>. Within each outer training fold, a three-fold search picks interactions for <code>ebm</code> or tree depth for <code>hgb</code> by mean MAE. The writer refits the chosen model on those training rows and predicts the outer validation fold. The Attempt records the choices, and each family uses one place in the Study revision’s variant budget.</p>
 </div>
