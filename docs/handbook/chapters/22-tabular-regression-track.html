@@ -40,6 +40,13 @@ uv run python -m hypotrail assess --study DIR --observations ID --scorer regress
 <p><code>journey</code> counts the looks through the Write sequence it read. The end entry names the exploration and its access mark under the same ID. Replayed and unfinished requests add no look.</p>
 </div>
 
+<p class="sub2">Compare development Assessments</p>
+<div class="prose">
+<pre><code>uv run python -m hypotrail compare --study DIR --control ASSESSMENT_ID --candidate ASSESSMENT_ID --read-sequence N --json</code></pre>
+<p>Choose two Assessments of the same current development population, Scorer and References. The Comparison reads the saved Observations and References in their original row order. It resamples the same rows for both Configurations and keeps the declared seed, replicate count and level. The tabular record gives both MAE and RMSE with paired intervals, the relative reductions, and the mean residual for each Configuration. A development Comparison creates no Exposure.</p>
+<p>The Track derives each Configuration's errors on the frozen folds when read. The one-standard-error band adds the best Configuration's fold standard error to its pooled development error. Within that band the rule keeps the simplest Configuration by family, number of features, then penalty. A tie keeps the first Configuration in the comparison order, with the linear Configuration first.</p>
+</div>
+
 <p class="sub2">Read the accompanied journey</p>
 <div class="prose">
 <pre><code>uv run python -m hypotrail journey --study /path/to/private/study --part=pause --step=current --lang=en --json</code></pre>

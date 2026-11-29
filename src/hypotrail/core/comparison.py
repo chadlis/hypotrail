@@ -315,14 +315,15 @@ def declared_deviation_warnings(study: Path, control: dict, candidate: dict) -> 
 
 def compare(
     study, control_id: str, candidate_id: str, factor: str | None = None, *,
-    live_basis=None, read_sequence: int | None = None, run_tool: bool = False,
+    live_basis=None, read_sequence: int | None = None, run_tool: bool = False, tabular_compare=None,
 ) -> dict:
     """Write and return a Comparison of the Assessment `control_id` (Control) and `candidate_id` (Candidate).
 
     `factor` is the factor the request declares as the intentional one (agent Track only). Holds the Study's
     writer lock for the whole command: a second writer is refused at once. `live_basis` is a function of the
     Study's spec that returns the Track's `freeze_basis` of the Workload; it is called only for a Comparison of
-    `public_check` Items, to freeze the Workload's digests (see `hypotrail.core.exposure`).
+    `public_check` Items, to freeze the Workload's digests (see `hypotrail.core.exposure`). A supplied
+    `tabular_compare` prepares development-only tabular evidence under this same lock.
     """
     study = Path(study)
     study_write.check_read_sequence(study_write.COMPARE, read_sequence)
@@ -334,7 +335,9 @@ def compare(
         if protected:
             _check_factor(spec, factor)
         write.require_current()
-        return _compare_locked(study, write, control_id, candidate_id, factor, live_basis, run_tool=run_tool)
+        return _compare_locked(
+            study, write, control_id, candidate_id, factor, live_basis, run_tool=run_tool, tabular_compare=tabular_compare,
+        )
 
 
 def _check_factor(spec, factor):
@@ -404,20 +407,53 @@ def _ranking_pair(control: dict, candidate: dict) -> ranking_intervals.RankingPa
     )
 
 
-def _paired_deltas(study: Path, folder: str, pairs: list) -> dict:
+def _paired_deltas_bytes(pairs: list) -> bytes:
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
     writer.writerow(PAIRED_COLUMNS)
     for row_id, c_error, d_error in pairs:
         writer.writerow([row_id, repr(c_error), repr(d_error), repr(d_error - c_error)])
+    return out.getvalue().encode("utf-8")
+
+
+def publish_paired_deltas(study: Path, folder: str, pairs: list) -> dict:
     return artifacts.publish_bytes(
-        study, f"{folder}/paired_deltas.csv", out.getvalue().encode("utf-8"), media_type="text/csv", role="paired_deltas"
+        study, f"{folder}/paired_deltas.csv", _paired_deltas_bytes(pairs), media_type="text/csv", role="paired_deltas",
     )
 
 
-def _compare_locked(study: Path, write, control_id: str, candidate_id: str, factor: str | None, live_basis, *, run_tool: bool = False) -> dict:
-    control = _side(study, "control", control_id, run_tool=run_tool)
-    spec = control["study_spec"]
+def _compare_tabular(study: Path, write, spec: dict, control_id: str, candidate_id: str, prepare) -> dict:
+    record, population, pairs = prepare(study, spec, control_id, candidate_id)
+    comparison_id = record["comparison_id"]
+    folder = f"{layout.COMPARISONS_DIR}/{comparison_id}"
+    population_bytes = canonical.dumps(population)
+    paired_bytes = _paired_deltas_bytes(pairs)
+    population_ref = artifacts.ref_of_bytes(
+        f"{folder}/population.json", population_bytes, media_type="application/json", role="comparison_population",
+    )
+    paired_ref = artifacts.ref_of_bytes(
+        f"{folder}/paired_deltas.csv", paired_bytes, media_type="text/csv", role="paired_deltas",
+    )
+    record.update(population_ref=population_ref, paired_deltas_ref=paired_ref)
+    contracts.validate(record)
+    record_bytes = canonical.dumps(record)
+
+    write.begin()
+    for ref, data in ((population_ref, population_bytes), (paired_ref, paired_bytes)):
+        artifacts.publish_bytes(study, ref["path"], data, media_type=ref["media_type"], role=ref["role"])
+    artifacts.publish_bytes(study, f"{folder}/comparison.json", record_bytes, media_type="application/json", role="comparison")
+    write.wrote(study_write.COMPARISON, comparison_id)
+    return record
+
+
+def _compare_locked(
+    study: Path, write, control_id: str, candidate_id: str, factor: str | None, live_basis, *,
+    run_tool: bool = False, tabular_compare=None,
+) -> dict:
+    spec = layout.read_spec(study)
+    if tabular_compare is not None and layout.tabular_workload_ref(spec) is not None:
+        return _compare_tabular(study, write, spec, control_id, candidate_id, tabular_compare)
+    control = _side(study, "control", control_id, study_spec=spec, run_tool=run_tool)
     candidate = _side(study, "candidate", candidate_id, study_spec=spec, run_tool=run_tool)
     if evaluator.is_protected(spec):
         _read_side(study, control)
@@ -566,7 +602,7 @@ def _compare_locked(study: Path, write, control_id: str, candidate_id: str, fact
     write.begin()  # a Comparison of dev Items writes nothing before this; an Exposure began the command already
     population_ref = artifacts.publish_record(study, f"{folder}/population.json", population, role="comparison_population")
     write.wrote(study_write.COMPARISON, comparison_id)
-    paired_ref = None if ranking else _paired_deltas(study, folder, paired)
+    paired_ref = None if ranking else publish_paired_deltas(study, folder, paired)
     delta_record = {
         "metric": control["metric"]["id"], "value": delta, "unit": control["metric"]["unit"],
         "definition": RANKING_DELTA_DEFINITION if ranking else DELTA_DEFINITION,

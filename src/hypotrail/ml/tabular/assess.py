@@ -3,6 +3,7 @@
 import math
 import uuid
 from collections.abc import Sequence
+from itertools import chain
 from pathlib import Path
 
 from hypotrail.core import artifacts, canonical, contracts, evaluator, exposure, rescoring, revisions, scorers, study_write
@@ -17,22 +18,15 @@ STAGE = "assess"
 REFERENCES_ID = "tabular_dev"
 
 
-def _invalid_observations(stage: str) -> InvalidInputError:
+def _invalid_observations(stage=STAGE) -> InvalidInputError:
     return InvalidInputError(
         "OBSERVATIONS_INVALID", "The development Observations and References must match their frozen population.",
         stage=stage, details={"problem": "population_mismatch", "row_id": None},
     )
 
 
-def development_observation_record(study: Path, spec: dict, observation_set_id: str, *, stage: str) -> tuple[dict, dict, dict]:
-    """Check the recorded development provenance before opening any point data."""
-    found = layout.find_observation_set(study, observation_set_id)
-    if found is None:
-        raise InvalidInputError(
-            "OBSERVATION_SET_NOT_FOUND", "The Study keeps no Observation set with that ID.", stage=stage,
-            details={"observation_set_id": observation_set_id},
-        )
-    observation, manifest = found
+def development_sources(spec: dict, observation: dict, manifest: dict, *, stage=STAGE) -> tuple[dict, dict]:
+    """Verify development Observation provenance before opening point data."""
     partition = observation["provenance"].get("partition")
     config = manifest["effective_config"]
     declared_partition = config.get("partition")
@@ -55,12 +49,24 @@ def development_observation_record(study: Path, spec: dict, observation_set_id: 
         or [ref["path"] for ref in observation["raw_refs"]] != [f"{attempt_folder}/predictions.csv"]
     ):
         raise _invalid_observations(stage)
+    return references, population
+
+
+def development_observation_record(study: Path, spec: dict, observation_set_id: str, *, stage: str) -> tuple[dict, dict, dict]:
+    """Look up and verify development Observation provenance before opening point data."""
+    found = layout.find_observation_set(study, observation_set_id)
+    if found is None:
+        raise InvalidInputError(
+            "OBSERVATION_SET_NOT_FOUND", "The Study keeps no Observation set with that ID.", stage=stage,
+            details={"observation_set_id": observation_set_id},
+        )
+    observation, manifest = found
+    references, _ = development_sources(spec, observation, manifest, stage=stage)
     return observation, manifest, references
 
 
-def read_development_observations(study: Path, observation: dict, references: dict, *, stage: str) -> tuple[list, list, list]:
-    """Read a checked development pair and return row IDs, targets and predictions in the same order."""
-    expected = layout.expected_row_ids(study, observation["population_ref"], DEV)
+def development_values(study: Path, observation: dict, references: dict, expected: Sequence[str], *, stage=STAGE) -> tuple[dict, dict]:
+    """Read the verified predictions and targets in the Reference artifact's row order."""
     for ref in observation["raw_refs"]:
         artifacts.read_verified(study, ref)
     observations = csv_rows(artifacts.read_verified(study, observation["normalized_ref"]))
@@ -73,11 +79,21 @@ def read_development_observations(study: Path, observation: dict, references: di
     ):
         raise _invalid_observations(stage)
     try:
-        values = [float(observed[row_id]) for row_id in expected]
-        predictions = [float(predicted[row_id]) for row_id in expected]
+        # The Reference artifact keeps the fit's original positional order.
+        observed = {row_id: float(value) for row_id, value in observed.items()}
+        predicted = {row_id: float(predicted[row_id]) for row_id in observed}
     except (OverflowError, ValueError):
         raise _invalid_observations(stage) from None
-    return expected, values, predictions
+    if not all(map(math.isfinite, chain(observed.values(), predicted.values()))):
+        raise _invalid_observations(stage)
+    return observed, predicted
+
+
+def read_development_observations(study: Path, observation: dict, references: dict, *, stage: str) -> tuple[list, list, list]:
+    """Read aligned IDs, targets and predictions in canonical Assessment order."""
+    expected = layout.expected_row_ids(study, observation["population_ref"], DEV)
+    observed, predicted = development_values(study, observation, references, expected, stage=stage)
+    return expected, [observed[row_id] for row_id in expected], [predicted[row_id] for row_id in expected]
 
 
 def assess_locked(
@@ -100,7 +116,7 @@ def assess_locked(
     try:
         results = regression_metrics(values, predictions)
     except (OverflowError, ValueError):
-        raise _invalid_observations(STAGE) from None
+        raise _invalid_observations() from None
 
     size = len(expected)
     order = [scorer.metric_id, *(name for name in results if name != scorer.metric_id)]
