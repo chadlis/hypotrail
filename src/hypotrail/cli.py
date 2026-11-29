@@ -1188,7 +1188,7 @@ def _journey(args) -> int:
         if current == "success_criterion" and pause_kind in ("choice", "decision"):
             # Leave room for the full choice explanation within the chat read's byte limit.
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == current]}
-        elif current == "feature_availability" or (current, pause_kind) == ("error_metric", "decision"):
+        elif current in {"discover_data", "feature_availability"} or (current, pause_kind) == ("error_metric", "decision"):
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["state"] != "upcoming"]}
         print(json.dumps(payload, separators=(",", ":")))
     else:
@@ -1284,7 +1284,7 @@ def _journey_answer(args) -> int:
     )
     view = read_pause()
     step_id = record["question_id"].removeprefix("journey:")
-    step_name = next(step["name"] for step in view["steps"]["list"] if step["step"] == step_id)
+    step_name = journey.step_name(step_id)
     pause = view["pause"]
     if step_id == "success_criterion":
         card = journey.recorded_criterion(args.study, step_name, record)
@@ -1417,7 +1417,7 @@ def _advance_sequence(study, sequence, prefix, values, reply):
     request_id = values.get("--request-id")
     replayed = reply.get("replayed") is True
     if replayed:
-        if label != study_write.EXPLORE or values.get("--analysis") == "split":
+        if label != study_write.EXPLORE:
             return sequence
         history = write_journal.entries(study)
         entries = next((

@@ -19,7 +19,7 @@ def _continue_from_data_card(folder, inputs):
     code, first, err = run_json("journey", "--study", folder, "--part", "pause")
     assert code == 0 and err == ""
     assert first["steps"]["current"] == {"step": "discover_data", "n": 1}
-    assert first["steps"]["total"] == 1
+    assert first["steps"]["total"] == 14
     pause = first["pause"]
     code, response, err = run_json(
         "decide", "--study", folder, "--author", "proxy", "--source", "Synthetic test fixture",
@@ -233,6 +233,20 @@ def test_prediction_time_chat_adopts_and_replays_the_approved_proposal(tmp_path,
     code, repeated, err = run_json(*args)
     assert code == 0 and err == "" and repeated["replayed"]
     assert repeated["recorded"] == accepted["recorded"]
+    history = decisions.history
+
+    def with_stale_data_decision(study, *, question_id=None):
+        records = history(study, question_id=question_id)
+        if question_id == "journey:discover_data":
+            return [{**record, "applies": False} for record in records]
+        return records
+
+    with monkeypatch.context() as stale:
+        stale.setattr(decisions, "history", with_stale_data_decision)
+        code, historical, err = run_json(*args)
+        assert code == 0 and err == "" and historical["replayed"]
+        assert historical["recorded"] == accepted["recorded"]
+        assert historical["pause"]["id"] == "discover_data"
     code, reply, _ = run_json(*args, "--value", "synthetic-other-value")
     assert code != 0 and reply["error"]["code"] == "REQUEST_CONFLICT"
     assert write_journal.entries(folder) == entries

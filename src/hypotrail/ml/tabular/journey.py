@@ -58,6 +58,11 @@ def _catalog(kind: str) -> dict:
     return json.loads((_CONTENT / f"{kind}.json").read_bytes())["data"]
 
 
+def step_name(step: str) -> str:
+    """Return the English name of a Track journey step."""
+    return _catalog("texts")["python"]["companion"]["step_names"][step]
+
+
 def _data_card(step: Mapping, card: Mapping, declaration: Mapping, data_copy: Mapping) -> dict:
     return {
         **{key: step[key] for key in ("step", "n", "name", "short", "moment", "state", "decision")},
@@ -182,7 +187,9 @@ def read(
     first_decisions = decisions.history(study, question_id=f"journey:{_DISCOVER_DATA}")
     steps = guide.steps({"decisions": first_decisions}, order, [moment], {_DISCOVER_DATA: {"complete": True, "results": []}})
     criterion_measure = None
-    if step == "current" and steps["current"] is None:
+    if step == "current" and steps["current"] is not None:
+        steps = _steps_after_data_card({"decisions": first_decisions}, content, copy["companion"])
+    elif step == "current":
         prediction_decisions = decisions.history(study, question_id=f"journey:{_PREDICTION_TIME}")
         framing_decisions = [*first_decisions, *prediction_decisions]
         _, applicable = guide.step_decisions(prediction_decisions)
