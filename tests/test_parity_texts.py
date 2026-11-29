@@ -506,7 +506,7 @@ def test_guidance_copy_keeps_the_first_member_of_each_bilingual_option():
         b"OPTION_LABELS = {'adopt': (' I adopt this decision ', load_french()),"
         b" 'change': ('Change something', 'Modifier')}\n",
     )
-    assert program["read_guidance_copy"](source) == {
+    assert program["read_english_pairs"](source, "OPTION_LABELS") == {
         "adopt": " I adopt this decision ", "change": "Change something",
     }
 
@@ -686,4 +686,17 @@ def test_figures_keep_regression_titles_and_handoff_copy_without_azure():
         "residuals": {"scatterTitle": {"template": "Observed out of fold: {m}", "parameters": ["m"]}},
         "after": {"handoffLead": "Reviewer handoff"},
         "fallbackHeadlines": {"models": "Compared out of fold"},
+    }
+
+
+def test_availability_timeline_keeps_english_reasons_as_source_strings():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "framework/mlkit/study/case_display.py",
+        b"REASONS = {'unknown': (' Not documented ', load_french()),"
+        b" 'target': ('Measured after the moment', 'Mesure apres')}\n",
+    )
+    assert program["read_english_pairs"](source, "REASONS") == {
+        "unknown": " Not documented ",
+        "target": "Measured after the moment",
     }

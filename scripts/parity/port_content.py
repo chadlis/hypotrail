@@ -635,9 +635,9 @@ def read_defensibility_copy(source: Source) -> dict:
     return ast.literal_eval(_english_branch(_assignments(source)["DEFENSIBILITY_NOTE"]))
 
 
-def read_guidance_copy(source: Source) -> dict[str, str]:
-    """Select the original English labels for the fixed picker options."""
-    labels = _assignments(source)["OPTION_LABELS"]
+def read_english_pairs(source: Source, declaration: str) -> dict[str, str]:
+    """Select the original English strings from a dictionary of language pairs."""
+    labels = _assignments(source)[declaration]
     return {ast.literal_eval(key): ast.literal_eval(pair.elts[0]) for key, pair in _dictionary_items(labels)}
 
 
@@ -687,7 +687,8 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "companion": read_companion_copy(sources[f"{_ENGINE}/companion_env.py"]),
                 "progress": read_progress_copy(sources[f"{_ENGINE}/progress.py"]),
                 "defensibility": read_defensibility_copy(sources[f"{_ENGINE}/panel_digest.py"]),
-                "guidance": read_guidance_copy(sources[f"{_ENGINE}/guidance.py"]),
+                "guidance": read_english_pairs(sources[f"{_ENGINE}/guidance.py"], "OPTION_LABELS"),
+                "availability": read_english_pairs(sources[f"{_ENGINE}/case_display.py"], "REASONS"),
                 "audience": read_audience_copy(sources[f"{_ENGINE}/audience.py"]),
                 "criterion": read_selected_python_literals(sources[f"{_ENGINE}/criterion.py"], _CRITERION_LITERALS),
             },

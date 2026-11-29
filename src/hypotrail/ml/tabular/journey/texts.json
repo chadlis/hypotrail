@@ -859,6 +859,15 @@
         "explain": "Explain first",
         "continue": "Let's continue"
       },
+      "availability": {
+        "unknown": "availability at the prediction moment not documented",
+        "not_available": "known after the prediction moment",
+        "uncertain_excluded": "availability at the prediction moment uncertain",
+        "target": "the target, measured after the moment",
+        "group_id": "an identifier: a name does not carry over to another row",
+        "time": "orders the split, not a variable",
+        "other": "not a feature of the case"
+      },
       "audience": {
         "decision_words": {
           "prediction_time": "the prediction moment",

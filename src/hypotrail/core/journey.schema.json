@@ -149,7 +149,8 @@
               "python": {
                 "type": "object",
                 "required": [
-                  "duplicate_rows", "companion", "progress", "defensibility", "guidance", "audience", "criterion"
+                  "duplicate_rows", "companion", "progress", "defensibility", "guidance",
+                  "availability", "audience", "criterion"
                 ],
                 "additionalProperties": {"type": "object"}
               },
