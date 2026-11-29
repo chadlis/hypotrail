@@ -258,12 +258,18 @@ _CORE_COPY = {
     "problemsTitle", "notPromotedTitle", "recordedWords", "modalCancel", "close", "showValues",
     "hideValues", "small", "working",
 }
+_FIGURES_COPY = {
+    "lookAt", "figuresOf", "noChart", "reading", "frames", "quality", "residuals", "budget",
+    "perFold", "intervalKind", "devFinal", "conclusionParts", "after", "running", "runningWhat",
+    "limits", "fallbackHeadlines", "decidedBy", "decision", "figuresInPath",
+}
 _PANEL_COPY = {
     "stepcard": _STEP_CARD_COPY,
     "page": _PAGE_COPY,
     "learn": _LEARN_COPY,
     "lesson": _LESSON_COPY,
     "core": _CORE_COPY,
+    "figures": _FIGURES_COPY,
 }
 _PANEL_EXCLUSIONS = {
     "page": {
@@ -279,6 +285,16 @@ _PANEL_EXCLUSIONS = {
         "trend": {"axis"},
     },
     "lesson": {"read": {"curve"}},
+    "figures": {
+        "quality": {"concl"},
+        "after": {
+            "azureTitle", "azureLead", "azureFiles", "azureKinds", "azureFamilies", "azureModel",
+            "azureTemplate", "azureStatus", "azureMissing", "azureCloud", "azureFilesFold",
+            "azureButton", "azureHint", "azureNotSupported", "azureReading", "azureOut",
+            "azureDone", "exportPlanLater",
+        },
+        "fallbackHeadlines": {"discover_data"},
+    },
 }
 
 

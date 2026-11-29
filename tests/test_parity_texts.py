@@ -668,3 +668,22 @@ def test_lesson_chart_copy_retains_reading_order_and_guardrails():
         "read": {"histogram": {"steps": [" First  ", "Second"], "attn": "How to read it"}},
         "developmentRows": {"template": "{n} development rows", "parameters": ["n"]},
     }
+
+
+def test_figures_keep_regression_titles_and_handoff_copy_without_azure():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "clients/vscode-companion/media/copy/figures.js",
+        b"HT.copy.figures = {"
+        b" frames: {final: 'Final evidence'},"
+        b" residuals: {scatterTitle: m => `Observed out of fold: ${m}`},"
+        b" after: {handoffLead: 'Reviewer handoff', azureTitle: 'Azure ML export plan'},"
+        b" fallbackHeadlines: {discover_data: x => unknown(x), models: 'Compared out of fold'}"
+        b"};\n",
+    )
+    assert program["read_panel_copy"](source) == {
+        "frames": {"final": "Final evidence"},
+        "residuals": {"scatterTitle": {"template": "Observed out of fold: {m}", "parameters": ["m"]}},
+        "after": {"handoffLead": "Reviewer handoff"},
+        "fallbackHeadlines": {"models": "Compared out of fold"},
+    }

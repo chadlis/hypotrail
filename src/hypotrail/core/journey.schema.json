@@ -155,7 +155,7 @@
               },
               "panel": {
                 "type": "object",
-                "required": ["stepcard", "page", "learn", "lesson", "core"],
+                "required": ["stepcard", "page", "learn", "lesson", "core", "figures"],
                 "additionalProperties": {"type": "object"}
               }
             }
