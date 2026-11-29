@@ -431,7 +431,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     decide.add_argument(
         "--channel",
-        choices=["panel", "choice", "chat_relayed", "file_relayed"],
+        choices=["panel", "choice", "chat_relayed", "file_relayed", "chat_choice"],
         help="how the words reached the caller, as the caller declares it: chat_relayed when words are given without it; "
         "choice records the text of --option-id and takes no text; file_relayed, words the caller read from a file, needs --source",
     )
@@ -1194,6 +1194,16 @@ def _profile_lines(read: dict) -> list:
     ]
 
 
+def _journey_pause(study, spec):
+    from hypotrail.core import study as layout
+    from hypotrail.ml.tabular import journey
+
+    workload = layout.tabular_workload_ref(spec)
+    if workload is None:
+        return None
+    return journey.read(study, spec, workload, part="pause", since=None, language="en")["pause"]
+
+
 def _decide(args) -> int:
     from hypotrail.core import decisions
 
@@ -1211,6 +1221,7 @@ def _decide(args) -> int:
         words=args.words,
         channel=args.channel,
         by=args.by,
+        journey_pause=_journey_pause,
     )
     if evaluator.inside():
         receipt = {key: record[key] for key in ("kind", "schema_version", "decision_id", "author", "source", "option", "question", "cited_ids", "write_sequence")}

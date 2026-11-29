@@ -599,6 +599,6 @@ def test_the_channels_the_parser_offers_are_the_cores_and_the_contract_schemas_a
     decide = build_parser()._subparsers._group_actions[0].choices["decide"]
     [channel] = [action for action in decide._actions if "--channel" in action.option_strings]
     enum = contracts.schema()["$defs"]["DecisionRecordV2"]["properties"]["words"]["properties"]["channel"]["enum"]
-    assert list(channel.choices) == list(CHANNELS) == enum == ["panel", "choice", "chat_relayed", "file_relayed"]
+    assert list(channel.choices) == list(CHANNELS) == enum == ["panel", "choice", "chat_relayed", "file_relayed", "chat_choice"]
     chapter = (ROOT / "docs" / "handbook" / "chapters" / "17-decisions.html").read_text(encoding="utf-8")
-    assert "<code>--channel panel|choice|chat_relayed|file_relayed</code>" in chapter
+    assert "<code>--channel panel|choice|chat_relayed|file_relayed|chat_choice</code>" in chapter

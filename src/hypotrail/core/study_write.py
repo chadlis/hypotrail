@@ -62,6 +62,15 @@ def check_arguments(command: str, read_sequence, request_id) -> None:
         raise InvalidInputError("REQUEST_ID_EMPTY", "--request-id must not be empty", stage="request", details={})
 
 
+def has_recorded_request(study, request_id: str) -> bool:
+    """Check the request namespace before the lock. Resolve replay or conflict under the lock."""
+    return (
+        decisions.find_by_request(study, request_id) is not None
+        or layout.find_by_request(study, request_id) is not None
+        or deviations.find_by_request(study, request_id) is not None
+    )
+
+
 class Write:
     """What a writer holds while it works under the writer lock."""
 

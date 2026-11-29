@@ -5,7 +5,7 @@ import json
 from math import isfinite
 from pathlib import Path
 
-from ...core import artifacts, canonical, journey as guide, write_journal
+from ...core import artifacts, canonical, decisions, journey as guide, write_journal
 from ...core.cite import CitedSegment, Segment, fmt_number
 from ..partitions import PUBLIC_CHECK
 
@@ -62,10 +62,10 @@ def read(
         "short": copy["companion"]["step_labels"][_DISCOVER_DATA],
         "title": content["engine"][_DISCOVER_DATA]["title"],
         "moment": moment["id"],
-        "decision": False,
+        "decision": True,
         "depends_on": [],
     }]
-    steps = guide.steps({"decisions": []}, order, [moment], {_DISCOVER_DATA: {"complete": False, "results": []}})
+    steps = guide.steps({"decisions": decisions.history(study)}, order, [moment], {_DISCOVER_DATA: {"complete": True, "results": []}})
     card_copy = _catalog("step_cards")["steps"][_DISCOVER_DATA]
     glossary = _catalog("glossary")["terms"] if part in ("pause", "glossary", "all") else {}
     pause = None
@@ -81,13 +81,14 @@ def read(
     cards = []
     if part in ("cards", "all"):
         cards.append(_data_card(steps["list"][0], card_copy, declaration, copy["data_card_text"]))
+    current = steps["current"]
     return {
         "schema_version": "journey/1",
         "language": language,
         "write_sequence": sequence,
         "steps": steps,
         "pause": pause,
-        "cards": {"schema_version": "step-cards/1", "current": 1, "total": steps["total"], "steps": cards},
+        "cards": {"schema_version": "step-cards/1", "current": current["n"] if current else None, "total": steps["total"], "steps": cards},
         "todo": [],
         "since": changes if part in ("path", "all") else [],
         "ledger": {"target_looks": 0, "lines": []},
