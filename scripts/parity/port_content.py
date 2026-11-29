@@ -298,6 +298,10 @@ _EVIDENCE_COPY = {
     "trials", "trialsWhy", "finalEvidenceTitle", "finalNotYet", "finalAbsent", "finalStale",
     "finalModels", "finalCriterion", "criterionStatus", "interval", "to", "close",
     "idLine", "fullId", "copyId", "copyFallback", "sourceStatus", "impact", "exposure", "intervalTitle",
+    "developmentTitle", "scheme", "schemeWhy", "grouped", "sharedGroups",
+    "spreadTitle", "spreadColumns", "spreadWhy", "measures", "variantTitle",
+    "variantKind", "variantDifference", "variantModels", "variantSentence",
+    "diagnosticsTitle", "diagnosticsLead", "diagnosticsWhere", "diag",
 }
 _DECISIONS_COPY = {
     "trialsTitle", "proposedValue", "details", "availability", "evidenceChip", "slotWords",
@@ -373,6 +377,8 @@ _PANEL_EXCLUSIONS = {
         "reference": {"binary"},
         "purposes": {"validation_policy_selection", "out_of_fold_policy_selection"},
         "purposeWords": {"validation_policy_selection", "out_of_fold_policy_selection"},
+        "scheme": {"kfold_stratified"},
+        "measures": {"roc_auc", "average_precision"},
     },
     "decisions": {
         "slotWords": {"policy.evaluation"},
@@ -398,6 +404,12 @@ _PANEL_EXCLUSIONS = {
     },
 }
 _PANEL_SUBSECTIONS = {
+    ("evidence", "diag"): {
+        "noneDevelopment", "rows", "finalSealed", "finalPending", "afterOpening", "modelTitle",
+        "also", "segments", "coefficients", "regression",
+    },
+    ("evidence", "diag", "rows"): {"out_of_fold", "final_test"},
+    ("evidence", "diag", "segments"): {"small"},
     ("figures", "whatif"): {"calm", "open"},
     ("figures", "diagrams"): {"partition", "folds", "pipeline", "oneSe", "ledger"},
     ("figures", "diagrams", "partition", "methods"): {"quantile_stratified"},
@@ -462,6 +474,16 @@ _COMPOUND_PANEL_TEMPLATES = {
     ("evidence", "intervalTitle"): (
         ("metric", "level"), "level", ("with_level", "without_level"),
     ),
+    ("evidence", "variantKind"): (
+        ("kind", "strength", "group"), ("===", "strength", ("string", "weak")),
+        ("weaker_penalty", "stronger_penalty"),
+    ),
+    ("evidence", "variantDifference"): (
+        ("metric", "rule"), "rule", ("with_rule", "without_rule"),
+    ),
+    ("evidence", "variantModels"): (
+        ("metric", "rule"), "rule", ("with_rule", "without_rule"),
+    ),
     ("junior", "finalTest", "sealed"): (
         ("rows", "method"), ("lookup", "METHOD", "method"),
         ("quantile_stratified", "without_method"),
@@ -505,7 +527,7 @@ def read_compound_panel_template(path, node, *, method_words=None):
     parameters, condition, variants = _COMPOUND_PANEL_TEMPLATES[path]
     label = {
         "stepcard": "Step Card", "eda": "EDA", "decisions": "Decision history",
-        "evidence": "final evidence", "junior": "sealed final test",
+        "evidence": "evidence", "junior": "sealed final test",
     }.get(path[0], "panel")
     if node["kind"] != "function" or tuple(node["parameters"]) != parameters:
         raise ValueError(f"Unmapped compound {label} template signature.")
@@ -923,6 +945,35 @@ def read_evidence_exposure(node: dict) -> dict[str, str]:
     return {"separator": match[1]}
 
 
+def read_development_variant_kind(node: dict) -> dict:
+    """Retain the old penalty, dropped-group, and fallback sentences."""
+    error = "Unmapped development evidence variant kind."
+    if node["kind"] != "function" or node["parameters"] != ["kind", "strength", "group"]:
+        raise ValueError(error)
+
+    def choose(branch, kind):
+        branch = _ungroup(branch)
+        if (branch["kind"] != "conditional"
+                or _condition(branch["condition"], "development evidence") != ("===", "kind", ("string", kind))):
+            raise ValueError(error)
+        return branch["yes"], branch["no"]
+
+    regularised, remaining = choose(node["body"], "regularisation")
+    dropped, fallback = choose(remaining, "drop_group")
+    result = read_compound_panel_template(("evidence", "variantKind"), {**node, "body": regularised})
+    result["variants"]["without_group"] = _panel_template_text(dropped, ["group"])
+    result["variants"]["other"] = _panel_template_text(fallback, [])
+    return result
+
+
+def read_regression_variant_heading(path: tuple[str, ...], node: dict) -> dict:
+    """Select the heading for a regression comparison, whose rule is null."""
+    template = read_compound_panel_template(path, node)["variants"]["without_rule"]
+    if "{rule}" in template:
+        raise ValueError("Unmapped development evidence regression heading.")
+    return {"parameters": ["metric"], "template": template}
+
+
 def read_panel_copy(source: Source) -> dict:
     """Port the selected panel copy and templates driven by plain parameters."""
     name = PurePosixPath(source.path).stem
@@ -946,6 +997,10 @@ def read_panel_copy(source: Source) -> dict:
             return read_lesson_interval_conclusion(node)
         if qualified == ("evidence", "beforeItem", "choice"):
             return read_final_test_choice(node)
+        if qualified == ("evidence", "variantKind"):
+            return read_development_variant_kind(node)
+        if qualified in (("evidence", "variantDifference"), ("evidence", "variantModels")):
+            return read_regression_variant_heading(qualified, node)
         if qualified == ("junior", "finalTest", "sealed"):
             return read_sealed_final_test(node, bindings["METHOD"])
         if qualified in _COMPOUND_PANEL_TEMPLATES:

@@ -100,6 +100,13 @@ def sealed_final_test_variant(method: str | None) -> str:
     return "quantile_stratified" if method == "quantile_stratified" else "without_method"
 
 
+def development_variant_description(kind: str | None, strength: str | None) -> str:
+    """Choose the wording for the compared variant's declared kind and strength."""
+    if kind == "regularisation":
+        return "weaker_penalty" if strength == "weak" else "stronger_penalty"
+    return "without_group" if kind == "drop_group" else "other"
+
+
 def sample_note_fields(sample_rows_in_words: str, discover_step: int) -> dict[str, str | int]:
     """Bind the displayed sample count and the position of its journey step."""
     return {"sample_rows_in_words": sample_rows_in_words, "discover_step": discover_step}
