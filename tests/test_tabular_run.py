@@ -211,3 +211,44 @@ def test_assessment_refuses_unaligned_or_non_finite_values(targets, predictions)
 
     with pytest.raises(ValueError):
         regression_metrics(targets, predictions)
+
+
+def test_linear_cli_retains_the_declared_marker_in_addition_to_imputing(development_study, monkeypatch):
+    study, export = development_study
+    with export.open(encoding="utf-8", newline="") as source:
+        rows = list(csv.DictReader(source))
+    for row in rows:
+        if row["row_id"] in {"dev-2", "dev-5"}:
+            row["horsepower"] = ""
+            row["mpg"] = str(int(row["mpg"]) + 9)
+    with export.open("w", encoding="utf-8", newline="") as target:
+        writer = csv.DictWriter(target, list(rows[0]), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    authorize_export(monkeypatch, export)
+
+    code, payload, err = execute(study)
+    assert code == 0, (payload, err)
+    config = payload["attempt"]["effective_config"]["configuration"]["declared"]
+    code, scored, err = run_json(
+        "assess", "--study", study, "--observations", payload["observation_set_id"], "--scorer", "regression_mae_v1",
+        "--references", "tabular_dev", "--read-sequence", "4",
+    )
+    assert code == 0, (scored, err)
+    assert {metric["id"]: metric["value"] for metric in scored["assessment"]["metrics"]} == pytest.approx(
+        {"mae": 0, "rmse": 0, "mean_residual": 0}, abs=1e-12,
+    )
+    assert config["preparation"]["missing_indicators"] == ["horsepower"]
+
+
+def test_special_marker_indicator_follows_numeric_and_precedes_nominal_inputs():
+    from hypotrail.ml.tabular.configuration import Preparation
+
+    preparation = Preparation(
+        numeric=("power", "weight"), categorical=("origin",), log_transform=("power",), missing_indicators=("power",),
+    )
+    first, second = preparation.inputs([
+        {"power": None, "weight": 3, "origin": "a"}, {"power": -3, "weight": 5, "origin": "b"},
+    ]).tolist()
+    assert math.isnan(first[0]) and first[1:] == [3, 1, "a"]
+    assert second == [-math.log1p(3), 5, 0, "b"]

@@ -17,7 +17,8 @@
   "target_unit": "mpg",
   "prediction_moment": "When technical characteristics are fixed, before measuring fuel efficiency",
   "preparation": {
-    "log_transform": ["horsepower"]
+    "log_transform": ["horsepower"],
+    "missing_indicators": ["horsepower"]
   },
   "columns": {
     "mpg": {
