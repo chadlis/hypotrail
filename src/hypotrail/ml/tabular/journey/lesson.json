@@ -3472,6 +3472,11 @@
         "main": "feature",
         "interaction": "interaction"
       },
+      "trial_sentences": {
+        "budget": "{label}: {used} {description} {maximum}.",
+        "feature_flag": "{label}: {feature} (p {p_value})",
+        "calibration_flag": "{label}: {slope}"
+      },
       "diagnostic_checks": {
         "nonlinearity": "a shape the linear model does not follow",
         "interaction": "a score whose effect differs by group (an interaction)",

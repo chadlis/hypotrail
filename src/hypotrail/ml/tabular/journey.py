@@ -270,6 +270,25 @@ def report_model_fields(model_label: str) -> dict[str, str]:
     return {"model": model_label}
 
 
+def report_trial_budget_fields(
+    label: str, description: str, budget: Mapping[str, int],
+) -> dict[str, str | int | None]:
+    """Bind the label and counts from a recorded variant budget."""
+    return {"label": label, "description": description, "used": budget.get("used"), "maximum": budget.get("max")}
+
+
+def report_trial_feature_flag_fields(
+    label: str, check: Mapping[str, str], p_value: str,
+) -> dict[str, str]:
+    """Bind a diagnostic label, feature name, and formatted evidence."""
+    return {"label": label, "feature": check.get("feature", ""), "p_value": p_value}
+
+
+def report_trial_calibration_flag_fields(label: str, slope: str) -> dict[str, str]:
+    """Bind a calibration flag label and formatted evidence."""
+    return {"label": label, "slope": slope}
+
+
 def variant_contingency_fields(
     families: Sequence[str], flags: Sequence[Mapping[str, object]],
 ) -> dict[str, str]:
