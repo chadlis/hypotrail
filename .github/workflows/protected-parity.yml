@@ -1,0 +1,189 @@
+name: Protected parity components
+
+on:
+  workflow_run:
+    workflows: [tests]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: parity-components-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  admit:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id &&
+      (github.event.workflow_run.event == 'push' ||
+       github.event.workflow_run.event == 'pull_request')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      candidate_sha: ${{ steps.admit.outputs.candidate_sha }}
+      pull_request: ${{ steps.admit.outputs.pull_request }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify the source workflow and internal candidate
+        id: admit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TRUSTED_REPOSITORY_ID: ${{ github.event.repository.id }}
+          TRUSTED_WORKFLOW_ID: "404731841"
+        run: python -I scripts/parity/admit_workflow.py
+
+  replay:
+    needs: admit
+    if: >-
+      needs.admit.outputs.candidate_sha != '' &&
+      (needs.admit.outputs.pull_request == '383' || needs.admit.outputs.pull_request == '379')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: read
+    env:
+      CANDIDATE_SHA: ${{ needs.admit.outputs.candidate_sha }}
+      CANDIDATE_PR: ${{ needs.admit.outputs.pull_request }}
+      TRUSTED_SHA: ${{ github.sha }}
+      SOURCE_RUN: ${{ github.event.workflow_run.id }}
+      SOURCE_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      PARITY_INDEX_REF: parity-ci-inputs-v1
+      PARITY_INDEX_PATH: parity-inputs-v1.json
+      PARITY_INDEX_SHA256: 514e91987a36b6a2b09d4472be05e199a2c56b142044cebcaeb92f87b2d94485
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: trusted
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.admit.outputs.candidate_sha }}
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the reviewed component checkout
+        id: component
+        run: |
+          profile=$(python -I trusted/scripts/parity/verify_hosted_checkout.py candidate "$TRUSTED_SHA" "$CANDIDATE_SHA" "$CANDIDATE_PR")
+          printf 'profile=%s\n' "$profile" >>"$GITHUB_OUTPUT"
+      - name: Verify both exact-source ordinary CI jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ && "$SOURCE_ATTEMPT" =~ ^[0-9]+$ ]]
+          gh api "repos/chadlis/hypotrail/actions/runs/$SOURCE_RUN/attempts/$SOURCE_ATTEMPT/jobs" >"$RUNNER_TEMP/parity-source-jobs.json"
+          python -I trusted/scripts/parity/verify_ordinary_jobs.py "$RUNNER_TEMP/parity-source-jobs.json"
+      - uses: actions/setup-node@v4
+        if: steps.component.outputs.profile == 'projector'
+        with:
+          node-version: "22"
+      - name: Compile the reviewed browser driver without credentials
+        if: steps.component.outputs.profile == 'projector'
+        working-directory: candidate/clients/vscode
+        run: |
+          npm ci --ignore-scripts
+          npm run compile
+      - name: Build the public offline worker image
+        run: docker build --file trusted/scripts/parity/Hosted.Dockerfile --tag hypotrail-parity-worker trusted/scripts/parity
+      - name: Verify that an absent credential blocks retrieval
+        env:
+          PARITY_LEARNING_READ_TOKEN: ""
+        run: |
+          if python -I trusted/scripts/parity/fetch_private_inputs.py >/dev/null 2>&1; then
+            exit 1
+          fi
+          test ! -e "$RUNNER_TEMP/parity-inputs"
+          printf '%s\n' 'MISSING_CREDENTIAL_REFUSED'
+      - name: Retrieve and verify only the approved private inputs
+        env:
+          PARITY_LEARNING_READ_TOKEN: ${{ secrets.PARITY_LEARNING_READ_TOKEN }}
+        run: python -I trusted/scripts/parity/fetch_private_inputs.py
+      - name: Replay the component without credentials or network
+        env:
+          PROFILE: ${{ steps.component.outputs.profile }}
+        run: |
+          set -euo pipefail
+          scratch="$RUNNER_TEMP/parity-inputs"
+          case "$PROFILE" in
+            projector)
+              python -I - "$scratch" <<'PY'
+          from hashlib import sha256
+          import json
+          from pathlib import Path
+          import sys
+
+          root = Path(sys.argv[1])
+          pins = {label + "_sha256": sha256((root / name).read_bytes()).hexdigest()
+                  for label, name in (("french", "french_reference"), ("english", "english_twin"))}
+          (root / "reference_pins.json").write_text(json.dumps(pins), encoding="utf-8")
+          PY
+              files=(french_reference english_twin reference_pins.json)
+              ;;
+            assignment)
+              files=(t11_assignment)
+              ;;
+            *)
+              exit 1
+              ;;
+          esac
+          mounts=()
+          for file in "${files[@]}"; do
+            mounts+=(--mount "type=bind,source=$scratch/$file,target=/inputs/$file,readonly")
+          done
+          worker="parity-worker-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          trap 'docker rm -f "$worker" >/dev/null 2>&1 || true' EXIT
+          if ! timeout --kill-after=10s 180s docker run --rm --init --name "$worker" \
+                --read-only --network none --cap-drop ALL --security-opt no-new-privileges \
+                --log-driver none --pids-limit 256 --memory 4g \
+                --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m,mode=1777 \
+                --user "$(id -u):$(id -g)" --env HOME=/tmp \
+                --env HYPOTRAIL_CHROME=/usr/local/bin/parity-chromium \
+                --mount "type=bind,source=$GITHUB_WORKSPACE/trusted,target=/trusted,readonly" \
+                --mount "type=bind,source=$GITHUB_WORKSPACE/candidate,target=/candidate,readonly" \
+                "${mounts[@]}" hypotrail-parity-worker \
+                python -I /trusted/scripts/parity/verify_hosted_component.py "$PROFILE" "$CANDIDATE_SHA" >/dev/null 2>&1; then
+            printf '%s\n' 'COMPONENT_REFUSED'
+            exit 1
+          fi
+          printf '%s\n' 'COMPONENT_VERIFIED'
+      - name: Remove the private runner scratch
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/parity-inputs"
+
+  verdict:
+    needs: [admit, replay]
+    if: >-
+      always() && needs.admit.outputs.candidate_sha != '' &&
+      (needs.admit.outputs.pull_request == '383' || needs.admit.outputs.pull_request == '379')
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CANDIDATE_SHA: ${{ needs.admit.outputs.candidate_sha }}
+      CANDIDATE_PR: ${{ needs.admit.outputs.pull_request }}
+      OUTCOME: ${{ needs.replay.result }}
+    steps:
+      - name: Record the fixed component verdict on the exact source commit
+        run: |
+          [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          case "$CANDIDATE_PR" in
+            383) context='parity / hosted projector' ;;
+            379) context='parity / hosted assignment' ;;
+            *) exit 1 ;;
+          esac
+          state=failure
+          if [ "$OUTCOME" = success ]; then state=success; fi
+          gh api --method POST "repos/chadlis/hypotrail/statuses/$CANDIDATE_SHA" \
+            -f state="$state" -f context="$context" \
+            -f description='Protected component verification' \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+          test "$state" = success
