@@ -390,16 +390,21 @@ def test_direct_criterion_reply_binds_the_current_typed_choice(development_study
     study, _ = development_study
     selector = ("journey", "--study", study, "--part", "pause", "--step", "success_criterion")
     picker = command(*selector)
-    selected = command(*selector, "--value", "0.2")["pause"]
+    twenty_percent = command(*selector, "--value", "0.2")
+    selected = twenty_percent["pause"]
     native_read = journey.read
-    args = (
-        "decide", "--study", study, "--author", "proxy", "--source", "Synthetic test fixture",
-        "--question-id", "journey:success_criterion",
-        "--question", selected["question"], "--option", selected["options"][0]["label"],
-        "--artifact", selected["cited_ids"][0], "--read-sequence", picker["write_sequence"],
-    )
+
+    def decision_args(proposed, option_id, request_id):
+        pause = proposed["pause"]
+        return (
+            "decide", "--study", study, "--author", "proxy", "--source", "Synthetic test fixture",
+            "--question-id", "journey:success_criterion", "--option-id", option_id,
+            "--question", pause["question"], "--option", pause["options"][0]["label"],
+            "--artifact", pause["cited_ids"][0], "--read-sequence", proposed["write_sequence"], "--request-id", request_id,
+        )
+
     before = command("status", "--study", study)
-    code, response, _ = run_json(*args, "--option-id", "mae_reduction:0.2", "--request-id", "not-current-criterion")
+    code, response, _ = run_json(*decision_args(twenty_percent, "mae_reduction:0.2", "not-current-criterion"))
     assert code != 0 and "current journey step" in response["error"]["message"]
 
     # Supply a synthetic current picker for this writer test. T17 does not serve the whole journey.
@@ -410,21 +415,40 @@ def test_direct_criterion_reply_binds_the_current_typed_choice(development_study
 
     monkeypatch.setattr(journey, "read", read_current)
     for invalid_id in ("0.2", "rmse_reduction:0.2"):
-        code, response, _ = run_json(*args, "--option-id", invalid_id, "--request-id", "bad-criterion")
+        code, response, _ = run_json(*decision_args(twenty_percent, invalid_id, "bad-criterion"))
         assert code != 0 and "recordable option" in response["error"]["message"]
     assert command("status", "--study", study) == before
 
-    accepted = (*args, "--option-id", "mae_reduction:0.2", "--request-id", "typed-proxy-criterion")
+    initial = decision_args(command(*selector, "--value", "0.1"), "mae_reduction:0.1", "typed-proxy-initial-criterion")
+    first = command(*initial)["decision"]
+    assert first["option_id"] == "mae_reduction:0.1"
+
+    def applied():
+        history = command("status", "--study", study)["decisions"]
+        _, latest = guide.step_decisions(history)
+        return journey.applied_criterion(auto_mpg(), {"list": [
+            {"step": "success_criterion", "decision": latest["success_criterion"]},
+        ]})
+
+    assert applied() == journey.criterion_choices(auto_mpg())[1]["value"]
+    accepted = decision_args(command(*selector, "--value", "0.2"), "mae_reduction:0.2", "typed-proxy-criterion")
     record = command(*accepted)["decision"]
     assert record["option_id"] == "mae_reduction:0.2"
     assert record["option"] == selected["options"][0]["label"]
     assert record["question"] == selected["question"]
     assert record["cited_ids"] == selected["cited_ids"]
     assert record["author"] == "proxy"
+    assert record["write_sequence"] > first["write_sequence"]
+    assert applied() == journey.criterion_choices(auto_mpg())[2]["value"]
 
     monkeypatch.setattr(journey, "read", native_read)
+    before_replay = command("status", "--study", study)
+    older_replay = command(*initial)
+    assert older_replay["replayed"] and older_replay["decision"] == first
     replay = command(*accepted)
     assert replay["replayed"] and replay["decision"] == record
+    assert command("status", "--study", study) == before_replay
+    assert applied() == journey.criterion_choices(auto_mpg())[2]["value"]
 
 
 @pytest.mark.parametrize(("words", "basis"), [
