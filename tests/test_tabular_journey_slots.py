@@ -8,7 +8,8 @@ from test_explore import explore_cli
 from test_tabular_run import development_study
 
 from hypotrail.core import artifacts, canonical
-from hypotrail.core.cite import CitedValue, Unavailable, fill, parse_path
+from hypotrail.core.cite import Unavailable, fill
+from hypotrail.core.errors import IntegrityError
 
 
 _CATALOG = Path(__file__).resolve().parents[1] / "src" / "hypotrail" / "ml" / "tabular" / "journey"
@@ -35,6 +36,8 @@ def test_early_slots_only_name_paths_used_by_the_pinned_catalog():
 
 
 def test_slots_bind_completed_cli_artifacts_to_their_record_ids(development_study):
+    from hypotrail.ml.tabular.journey_slots import exploration_resolver
+
     study, _ = development_study
     slots = _slots()
     records = {}
@@ -53,15 +56,7 @@ def test_slots_bind_completed_cli_artifacts_to_their_record_ids(development_stud
                    for record in entry["written"] if record["kind"] == "exploration"]
     assert journal_ids == [receipt["exploration_id"] for receipt, _ in records.values()]
 
-    def resolve(kind, legacy, path):
-        if kind != "slot" or legacy not in slots or path not in slots[legacy]["paths"]:
-            return Unavailable.MISSING
-        selector = slots[legacy]
-        actual = selector["paths"][path]
-        receipt, value = records[legacy]
-        for key in parse_path(actual):
-            value = value[key]
-        return CitedValue(value, actual, receipt[selector["record_id"]])
+    resolve = exploration_resolver(status["study"]["revision"], records)
 
     static = json.loads((_CATALOG / "steps.json").read_bytes())["data"]["steps"]
     for step, legacy, paths, readings in (
@@ -77,3 +72,50 @@ def test_slots_bind_completed_cli_artifacts_to_their_record_ids(development_stud
 
     assert fill("{{slot:split:partitions.train.n_rows|int}}", resolve, slots=slots) == [{"text": "Not executed yet."}]
     assert fill("{{slot:fit.linear:validation.mae|f2}}", resolve, slots=slots) == [{"text": "Not executed yet."}]
+
+
+def test_resolver_distinguishes_missing_current_stale_and_unsupported_evidence(development_study):
+    from hypotrail.ml.tabular.journey_slots import exploration_resolver
+
+    study, _ = development_study
+    code, payload, err = explore_cli(study, "split", sequence=2)
+    assert code == 0, (payload, err)
+    receipt = payload["exploration"]
+    record = canonical.loads(artifacts.read_verified(study, receipt["artifact"]))
+    revision = record["study_revision"]
+    candidates = {"split": (receipt, record)}
+    assert exploration_resolver(revision, {})("slot", "split", "folds") is Unavailable.MISSING
+    stale = exploration_resolver("f" * 64, candidates)
+    assert fill("{{slot:split:folds|int}}", stale) == [{"text": "Stale, not cited."}]
+    current = exploration_resolver(revision, candidates)
+    assert current("slot", "split", "folds").record_id == receipt["exploration_id"]
+    assert current("slot", "split", "values.folds") is Unavailable.MISSING
+    assert current("slot", "split", "../values.folds") is Unavailable.MISSING
+    assert current("r", receipt["exploration_id"], "values.folds") is Unavailable.MISSING
+    protected = exploration_resolver(revision, {"split": ({}, {"partition": "public_check"})})
+    assert protected("slot", "split", "folds") is Unavailable.MISSING
+
+
+def test_resolver_refuses_inconsistent_or_nonnumeric_exploration_records(development_study):
+    from hypotrail.ml.tabular.journey_slots import exploration_resolver
+
+    def selected(receipt, record):
+        return exploration_resolver(revision, {"split": (receipt, record)})("slot", "split", "folds")
+
+    study, _ = development_study
+    code, payload, err = explore_cli(study, "split", sequence=2)
+    assert code == 0, (payload, err)
+    receipt = payload["exploration"]
+    record = canonical.loads(artifacts.read_verified(study, receipt["artifact"]))
+    revision = record["study_revision"]
+    with pytest.raises(IntegrityError, match="selected exploration"):
+        selected(receipt, {**record, "values": {**record["values"], "folds": 3}})
+    wrong_analysis = {**record, "analysis": "quality"}
+    with pytest.raises(IntegrityError, match="selected exploration"):
+        selected({**receipt, "exploration_id": f"exploration-{canonical.digest(wrong_analysis)}"}, wrong_analysis)
+    for bad in (float("nan"), float("inf")):
+        with pytest.raises(IntegrityError, match="selected exploration"):
+            selected(receipt, {**record, "values": {"folds": bad}})
+    for values in ({"folds": True}, {"folds": "2"}, {"folds": None}, {}, {"partition": "public_check", "folds": 2}):
+        altered = {**record, "values": values}
+        assert selected({**receipt, "exploration_id": f"exploration-{canonical.digest(altered)}"}, altered) is Unavailable.MISSING
