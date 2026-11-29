@@ -8,7 +8,7 @@ from test_tabular_init import inputs, members_ref
 from test_tabular_prediction_time import _continue_from_data_card, _prediction_time_arguments
 
 from hypotrail.core import artifacts, canonical, decisions, lock, write_journal
-from hypotrail.core.errors import EXIT_INTEGRITY_REFUSED
+from hypotrail.core.errors import EXIT_INTEGRITY_REFUSED, IntegrityError
 from hypotrail.core.study import tabular_workload_ref
 from hypotrail.ml.tabular import journey
 
@@ -145,6 +145,42 @@ def test_feature_counts_are_unavailable_without_a_source_and_refuse_a_corrupt_on
     assert code == EXIT_INTEGRITY_REFUSED and response["error"]["code"] == "ARTIFACT_INTEGRITY"
     assert err.startswith("ARTIFACT_INTEGRITY")
     assert write_journal.entries(study) == before
+
+
+def test_feature_counts_reject_a_mislabeled_ref_before_reading_it(at_features, monkeypatch):
+    study, spec = at_features
+    role = "tabular_feature_availability"
+    altered = {
+        **spec,
+        "artifacts": [
+            {**entry, "ref": {**entry["ref"], "path": "artifacts/unrelated.json"}}
+            if entry["ref"]["role"] == role else entry
+            for entry in spec["artifacts"]
+        ],
+    }
+    read_verified = artifacts.read_verified
+
+    def guarded_read(folder, ref):
+        assert ref["role"] != role, "The mismatched reference must be rejected before opening it"
+        return read_verified(folder, ref)
+
+    monkeypatch.setattr(artifacts, "read_verified", guarded_read)
+    with pytest.raises(IntegrityError) as caught:
+        journey.read(study, altered, tabular_workload_ref(altered), part="pause", since=None, language="en")
+    assert caught.value.code == "ARTIFACT_INTEGRITY"
+
+
+def test_feature_counts_reject_an_internal_link_to_another_artifact(at_features):
+    study, spec = at_features
+    feature, = (entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == "tabular_feature_availability")
+    file = study / feature["path"]
+    unrelated = study / "artifacts" / "synthetic-unrelated.json"
+    unrelated.write_bytes(file.read_bytes())
+    file.unlink()
+    file.symlink_to(unrelated)
+    code, response, err = run_json("journey", "--study", study, "--part", "pause")
+    assert code == EXIT_INTEGRITY_REFUSED and response["error"]["code"] == "ARTIFACT_INTEGRITY"
+    assert err.startswith("ARTIFACT_INTEGRITY")
 
 
 def test_feature_explanation_uses_the_fallback_for_a_different_declared_source(tmp_path, inputs):

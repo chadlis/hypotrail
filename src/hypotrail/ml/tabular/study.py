@@ -1,6 +1,7 @@
 """Freeze the declared Workload and its private membership assignment at init."""
 
 from collections import Counter
+from collections.abc import Mapping
 import os
 from pathlib import Path
 import stat
@@ -16,6 +17,8 @@ from hypotrail.ml.tabular.memberships import validate_memberships
 
 SAMPLING_ROLE = "tabular_sampling"
 FEATURE_AVAILABILITY_ROLE = "tabular_feature_availability"
+_FEATURE_AVAILABILITY_PATH = "artifacts/feature-availability.json"
+_FEATURE_AVAILABILITY_PREFIX = "feature-availability"
 
 
 def feature_availability_snapshot(declared: dict) -> dict:
@@ -31,6 +34,49 @@ def feature_availability_snapshot(declared: dict) -> dict:
         "uncertain": counts["unknown"] + counts["uncertain"],
         "doubtful_columns": sorted(name for name, value in timings.items() if value in ("unknown", "uncertain")),
     }
+
+
+def _availability_integrity() -> IntegrityError:
+    return IntegrityError(
+        "ARTIFACT_INTEGRITY", "The feature availability artifact does not match the frozen Workload.",
+        stage="artifact",
+    )
+
+
+def _verify_availability_file(study: Path, expected: bytes, *, allow_missing: bool = False) -> None:
+    path = study / _FEATURE_AVAILABILITY_PATH
+    if path.parent.is_symlink() or path.is_symlink():
+        raise _availability_integrity()
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        with os.fdopen(os.open(path, flags), "rb") as source:
+            info = os.fstat(source.fileno())
+            if (
+                not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size != len(expected)
+                or source.read(len(expected) + 1) != expected
+            ):
+                raise _availability_integrity()
+    except FileNotFoundError:
+        if not allow_missing:
+            raise _availability_integrity() from None
+    except OSError:
+        raise _availability_integrity() from None
+
+
+def feature_availability_source(study: Path, spec: Mapping, snapshot: dict) -> str | None:
+    """Verify the fixed metadata artifact against the frozen Workload before citing it."""
+    entries = [entry for entry in spec["artifacts"] if entry["ref"]["role"] == FEATURE_AVAILABILITY_ROLE]
+    if not entries:
+        return None
+    payload = canonical.dumps(snapshot)
+    ref = artifacts.ref_of_bytes(
+        _FEATURE_AVAILABILITY_PATH, payload, media_type="application/json", role=FEATURE_AVAILABILITY_ROLE,
+    )
+    identifier = layout.short_id(_FEATURE_AVAILABILITY_PREFIX, ref["sha256"])
+    if entries != [{"artifact_id": identifier, "ref": ref, "version": 1}]:
+        raise _availability_integrity()
+    _verify_availability_file(study, payload)
+    return identifier
 
 
 def _outside_git(path: Path) -> Path:
@@ -99,6 +145,7 @@ def init_study(workload: str, study: Path, examples: Path, memberships_file: Pat
     declared = _declaration(examples / workload)
     memberships = _read_memberships(membership_path, declared["memberships"])
     sampling = {"created_at": attempts.now(), "columns": list(declared["columns"])}
+    feature_availability = canonical.dumps(feature_availability_snapshot(declared))
 
     brief = declared["brief"]
     target = brief["target_error"]
@@ -125,6 +172,7 @@ def init_study(workload: str, study: Path, examples: Path, memberships_file: Pat
     with study_write.locked(study, study_write.INIT) as write:
         if (study / layout.STUDY_FILE).exists():
             layout.refuse_existing(study)
+        _verify_availability_file(study, feature_availability, allow_missing=True)
         write.begin()
         workload_role = layout.TABULAR_WORKLOAD_ROLE
         spec["artifacts"] = [
@@ -141,8 +189,7 @@ def init_study(workload: str, study: Path, examples: Path, memberships_file: Pat
                 media_type="application/json", role=SAMPLING_ROLE,
             ),
             revisions.artifact_entry(
-                study, "feature-availability", None, "artifacts/feature-availability.json",
-                canonical.dumps(feature_availability_snapshot(declared)),
+                study, _FEATURE_AVAILABILITY_PREFIX, None, _FEATURE_AVAILABILITY_PATH, feature_availability,
                 media_type="application/json", role=FEATURE_AVAILABILITY_ROLE,
             ),
         ]

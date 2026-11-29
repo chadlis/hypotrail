@@ -9,13 +9,12 @@ from typing import Literal, NotRequired, TypedDict
 
 from ...core import artifacts, canonical, decisions, explorations, journey as guide, write_journal
 from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fmt_number, parse_path
-from ...core.errors import IntegrityError
 from ..partitions import DEV, PUBLIC_CHECK
 from .development import PIN_ENV
 from .exploration_records import (
     TRAIN_EXPLORATIONS, current_split, journal_before_training, preparation_evidence, target_looks, training_progress,
 )
-from .study import FEATURE_AVAILABILITY_ROLE, feature_availability_snapshot
+from .study import feature_availability_snapshot, feature_availability_source
 
 
 _CONTENT = Path(__file__).with_suffix("")
@@ -600,16 +599,11 @@ def _feature_review(spec, workload) -> tuple[guide.PauseContext, guide.PauseTemp
 
 def _feature_digest(study, spec, declaration, guide_copy) -> tuple[list[str], dict[str, NamedValue]]:
     expected = feature_availability_snapshot(declaration)
-    counts = next((entry for entry in spec["artifacts"] if entry["ref"]["role"] == FEATURE_AVAILABILITY_ROLE), None)
+    record_id = feature_availability_source(study, spec, expected)
     values: dict[str, NamedValue] = {"doubtful_columns": ", ".join(expected["doubtful_columns"][:8])}
-    if counts is not None:
-        if artifacts.read_verified(study, counts["ref"]) != canonical.dumps(expected):
-            raise IntegrityError(
-                "ARTIFACT_INTEGRITY", "The feature availability counts differ from the frozen Workload.",
-                stage="artifact",
-            )
+    if record_id is not None:
         values.update({
-            key: CitedValue(expected[key], key, counts["artifact_id"], "int")
+            key: CitedValue(expected[key], key, record_id, "int")
             for key in ("available", "unavailable", "uncertain")
         })
     summary = guide_copy["decision_summary"]
