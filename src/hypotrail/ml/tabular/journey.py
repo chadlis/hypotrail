@@ -110,16 +110,17 @@ def read(
         "decision": True,
         "depends_on": [],
     }]
-    history = decisions.history(study)
-    steps = guide.steps({"decisions": history}, order, [moment], {_DISCOVER_DATA: {"complete": True, "results": []}})
+    first_decisions = decisions.history(study, question_id=f"journey:{_DISCOVER_DATA}")
+    steps = guide.steps({"decisions": first_decisions}, order, [moment], {_DISCOVER_DATA: {"complete": True, "results": []}})
     card_copy = _catalog("step_cards")["steps"][_DISCOVER_DATA]
     glossary = _catalog("glossary")["terms"] if part in ("pause", "glossary", "all") else {}
     pause = None
     if step in _REVIEW_POSITIONS:
         review = {**steps, "current": {"step": step, "n": _REVIEW_POSITIONS[step]}, "total": len(content["engine"])}
         if step == _SUCCESS_CRITERION:
-            _, applied = guide.step_decisions(history)
-            spoken = applied.get("error_metric")
+            measure_history = decisions.history(study, question_id=f"journey:{_ERROR_METRIC}")
+            _, applied = guide.step_decisions(measure_history)
+            spoken = applied.get(_ERROR_METRIC)
             measure = error_measure(declaration, spoken["option_id"] if spoken is not None else None)
             context = _criterion_context(declaration, measure, value)
             templates: guide.PauseTemplates = {}
@@ -131,7 +132,7 @@ def read(
         elif step == _ERROR_METRIC:
             context, templates = _measure_review(declaration, value)
         elif step == _PREPARATION:
-            context, templates = _preparation_review(study, spec, declaration, history, journal, value)
+            context, templates = _preparation_review(study, spec, declaration, journal, value)
         else:
             context, templates = _variant_review(study, spec, declaration)
         frame = guide.pause(review, spec["revision"], context)
@@ -197,7 +198,7 @@ def _measure_review(workload, selected) -> tuple[guide.PauseContext, guide.Pause
     return {"restatement": proposal}, {"value": {"id": measure, "words": proposal}}
 
 
-def _preparation_review(study, spec, workload, history, journal, selected) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+def _preparation_review(study, spec, workload, journal, selected) -> tuple[guide.PauseContext, guide.PauseTemplates]:
     from .development import PIN_ENV
     from .exploration_records import preparation_evidence
     from .study import SAMPLING_ROLE
@@ -212,8 +213,9 @@ def _preparation_review(study, spec, workload, history, journal, selected) -> tu
     quality, distributions = evidence
     sample = next((entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == SAMPLING_ROLE), None)
     order = canonical.loads(artifacts.read_verified(study, sample))["columns"] if sample is not None else None
+    feature_history = decisions.history(study, question_id=f"journey:{_FEATURE_AVAILABILITY}")
     draft = preprocessing_draft(
-        workload, quality, distributions, kept_uncertain=applied_uncertain_features(workload, history), column_order=order,
+        workload, quality, distributions, kept_uncertain=applied_uncertain_features(workload, feature_history), column_order=order,
     )
     copy = _catalog("texts")["python"]["preparation"]
     decision_id = selected or ("draft" if draft["drafted"] else "default")

@@ -115,7 +115,7 @@ def read_selection(study: Path, spec: dict, declaration: Mapping) -> dict:
 
     evaluator.refuse_protected(spec, stage="journey")
     manifests = [layout.read_manifest(study, identifier) for identifier in layout.attempt_ids(study)]
-    adopted = applied_variants(declaration, decisions.history(study))
+    adopted = applied_variants(declaration, decisions.history(study, question_id="journey:model_variant"))
     pair = _development_assessments(study, revisions.identity(spec), manifests)
     if len(pair) != 2:
         return {"draft": (), "adopted": adopted, "cited_ids": (), "nonlinear_features": ()}

@@ -604,6 +604,24 @@ def _structural_exploration(study, analysis, *, column=None, request_id=None):
     return result["exploration"]["exploration_id"]
 
 
+def test_preparation_preview_refuses_stale_evidence_before_body_reads(development_study, monkeypatch):
+    from hypotrail.core import explorations
+    from hypotrail.ml.tabular.development import PIN_ENV
+
+    study, _ = development_study
+    quality = _structural_exploration(study, "quality")
+    distribution = _structural_exploration(study, "distribution", column="horsepower")
+    _record_synthetic_choice(study, "preprocessing", "draft", evidence=(quality, distribution))
+    monkeypatch.setenv(PIN_ENV, "f" * 64)
+
+    def unexpected_body(*args, **kwargs):
+        pytest.fail("Do not read stale structural evidence bodies in a current preparation preview")
+
+    monkeypatch.setattr(explorations, "verify_body", unexpected_body)
+    code, response, _ = run_json("journey", "--study", study, "--part", "pause", "--step", "preprocessing")
+    assert code != 0 and response["error"]["code"] == "ARTIFACT_INTEGRITY"
+
+
 def test_adopted_preparation_changes_native_fit_and_preserves_the_fixed_missing_indicator(development_study, monkeypatch):
     from hypotrail.ml.tabular import configuration
     from hypotrail.ml.tabular.diagnostics import read_development
