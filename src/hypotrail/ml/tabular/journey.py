@@ -117,3 +117,13 @@ def _k_folds(action: Mapping[str, object]) -> int | None:
 def split_question_fields(action: Mapping[str, object]) -> dict[str, int | None]:
     """Bind the fold count in the proposed cross-validation question."""
     return {"folds": _k_folds(action)}
+
+
+def question_follow_up_fields(junior_message: str) -> dict[str, str]:
+    """Bind the original question that follows a run."""
+    return {"question": junior_message}
+
+
+def dropped_group_fields(variant: Mapping[str, str]) -> dict[str, str | None]:
+    """Bind the group named in the variant's recorded options."""
+    return {"group": variant.get("group")}

@@ -446,6 +446,178 @@ def read_compound_stepcard_template(group, member, node):
     return {"parameters": list(parameters), "variants": outputs}
 
 
+_EDA_COMMON_COPY = {
+    "eyebrows", "requestEyebrow", "bannerWhy", "otherLabel", "targetOf", "stats", "statTerms",
+    "zeroLabel", "zeroRows", "zeroFinding", "logAxis", "linearAxis", "logWhy", "missingLabel",
+    "specialsChart", "roles", "corr", "explorationTitle", "qualityTitle", "sealedRows", "noFinalTest",
+    "intervalHead", "intervalLegend", "answers", "signalTitle", "signalR2", "signalChart", "level",
+    "signalExcluded", "leakTitle", "availabilityWords", "noDecision", "leakExcluded", "leakKept",
+    "leakUndecided", "bannerLead", "bannerText", "rowsSeen", "train", "validation", "development",
+    "validationModels", "loading", "loadError", "loadErrorDetail", "retry", "updating", "empty",
+    "stale", "chipLabel", "specialTitle", "specialTable", "columnHead", "codeHead", "meaningHead",
+    "rowsHead", "shareHead", "groupHead", "smallHead", "countsSummary", "other", "small", "rows",
+    "overall", "distributionTitle", "distributionChart", "groupsChart", "numericLine", "specialsLine",
+    "distributionHatch", "requestTitle", "variable", "chart", "run", "working", "showIt",
+    "notAvailable", "notAtPrediction", "nothingToRequest", "recorded", "distribution",
+    "distributionOnTrain",
+}
+_EDA_CV_COPY = {
+    "eyebrows", "targetOf", "explorationTitle", "bannerLead", "validationModels", "run",
+    "distributionOnTrain",
+}
+_EDA_EYEBROWS = {
+    "targetSummary", "special", "meanBy", "signal", "correlation", "distribution",
+}
+_EDA_DATA_COPY = {
+    "eyebrow", "structural", "oneRowIs", "notStated", "developmentRows", "allRowsLabel",
+    "columnsLabel", "finalTestLabel", "sealedWord", "targetLead", "targetLater", "sealed",
+    "missingCell", "excludedTitle", "excludedLegend", "dictionaryTitle", "dictionaryCaption",
+    "columns", "examples", "special", "rows", "values", "types", "availability", "yourDecision",
+    "notDocumented", "factStatus", "target", "loading", "loadError",
+}
+_EDA_QUALITY_COPY = {
+    "eyebrow", "chipMissing", "chipDuplicates", "chipNoMissing", "chipNoRepeat", "chipNoRare",
+    "chipOutside", "chipInRange", "read", "missingSome", "together", "duplicatesSome", "rareSome",
+    "rareMore", "rangesTitle", "rangesCaption", "lowest", "highest", "outside", "noneOutside",
+    "outsideCounts",
+}
+_EDA_TARGET_COPY = {
+    "looksLead", "looksText", "bandHead", "bandLegend", "leakQuestion", "oneMoreLook",
+}
+
+
+def _eda_selected(node: dict, fields: set[str]) -> dict:
+    if node["kind"] != "object":
+        raise ValueError("Unmapped EDA copy object.")
+    entries = [entry for entry in node["entries"] if entry.get("key") in fields]
+    result = {entry["key"]: entry["value"] for entry in entries}
+    if len(result) != len(entries):
+        raise ValueError("Duplicate selected EDA copy field.")
+    return result
+
+
+def _eda_object(fields: dict) -> dict:
+    return {"kind": "object", "entries": [{"key": key, "value": value} for key, value in fields.items()]}
+
+
+def _eda_reference(node: dict, name: str) -> bool:
+    return node["kind"] == "reference" and node["name"] == name
+
+
+def _eda_string(node: dict, text: str) -> bool:
+    return node["kind"] == "string" and node["value"] == text
+
+
+def _eda_call_arguments(node: dict, name: str) -> list[dict]:
+    if node.get("type") == "CallExpression":
+        function, *arguments = node["children"]
+        if _eda_reference(function, name):
+            return arguments
+    return []
+
+
+def _eda_factory_body(bindings: dict, name: str, argument: str) -> dict:
+    factory = bindings[name]
+    if factory["kind"] != "function" or factory["parameters"] != [argument]:
+        raise ValueError(f"Unmapped EDA {name} copy factory.")
+    body = factory["body"]
+    if body["kind"] == "group":
+        body = body["inner"]
+    return body
+
+
+def _eda_target_phrase(node: dict) -> dict:
+    if node["kind"] != "template":
+        raise ValueError("Unmapped EDA target wording.")
+    parts = []
+    for part in node["parts"]:
+        if part["kind"] == "text":
+            parts.append(part["value"])
+        elif part["kind"] == "slot" and _eda_reference(part["syntax"], "word"):
+            parts.append("target")
+        else:
+            raise ValueError("Unmapped EDA target wording.")
+    return {"kind": "string", "value": "".join(parts)}
+
+
+def _eda_data_copy(bindings: dict) -> dict:
+    fields = _eda_selected(_eda_factory_body(bindings, "data", "task"), _EDA_DATA_COPY)
+    for key in ("structural", "targetLater"):
+        if key not in fields:
+            continue
+        variant = fields[key]
+        if (variant["kind"] != "conditional"
+                or variant["condition"].get("type") != "BinaryExpression"):
+            raise ValueError("Unmapped EDA regression text condition.")
+        task, operator, regression = variant["condition"]["children"]
+        if (not _eda_reference(task, "task") or operator.get("type") != "EqualsEqualsEqualsToken"
+                or not _eda_string(regression, "regression")):
+            raise ValueError("Unmapped EDA regression text condition.")
+        fields[key] = variant["yes"]
+    if "availability" in fields:
+        if not _eda_reference(fields["availability"], "AVAILABILITY"):
+            raise ValueError("Unmapped EDA data availability copy.")
+        fields["availability"] = bindings["AVAILABILITY"]
+    return _eda_object(fields)
+
+
+def _eda_named_copy(bindings: dict) -> dict:
+    named = _eda_selected(_eda_factory_body(bindings, "named", "word"), _EDA_TARGET_COPY | {"quality"})
+    arguments = _eda_call_arguments(named.pop("quality"), "quality")
+    if len(arguments) != 1 or not _eda_reference(arguments[0], "word"):
+        raise ValueError("Unmapped EDA quality copy composition.")
+    quality = _eda_selected(_eda_factory_body(bindings, "quality", "word"), _EDA_QUALITY_COPY)
+    if "eyebrow" in quality:
+        quality["eyebrow"] = _eda_target_phrase(quality["eyebrow"])
+    return {"quality": _eda_object(quality), **{key: _eda_target_phrase(value) for key, value in named.items()}}
+
+
+def _eda_cv_copy(common: dict, cv: dict) -> dict:
+    if cv["kind"] != "object":
+        raise ValueError("Unmapped EDA CV copy object.")
+    spreads = [entry["spread"] for entry in cv["entries"] if "spread" in entry]
+    if (len(spreads) != 1 or "spread" not in cv["entries"][0]
+            or spreads[0].get("type") != "PropertyAccessExpression"):
+        raise ValueError("Unmapped EDA CV copy composition.")
+    base, member = spreads[0]["children"]
+    if not _eda_reference(base, "common") or not _eda_reference(member, "cv"):
+        raise ValueError("Unmapped EDA CV copy composition.")
+    shared_cv = _eda_selected(common, {"cv"})["cv"]
+    return _eda_selected(shared_cv, _EDA_CV_COPY) | _eda_selected(cv, _EDA_CV_COPY)
+
+
+def compose_eda_regression(node: dict, bindings: dict, direct_fields: set[str]) -> list[dict]:
+    """Apply the pinned regression spread order and its effective CV overlay."""
+    direct = _eda_selected(node, direct_fields)
+    spreads = [entry["spread"] for entry in node["entries"] if "spread" in entry]
+    if not any(_eda_reference(spread, "common") or _eda_call_arguments(spread, "named") for spread in spreads):
+        return _eda_object(direct)["entries"]
+    if len(spreads) != 2 or not _eda_reference(spreads[0], "common"):
+        raise ValueError("Unmapped EDA regression copy spreads.")
+    named_arguments = _eda_call_arguments(spreads[1], "named")
+    if len(named_arguments) != 1 or not _eda_string(named_arguments[0], "target"):
+        raise ValueError("Unmapped EDA regression target copy.")
+    if not all("spread" in entry for entry in node["entries"][:2]):
+        raise ValueError("Unmapped EDA regression copy order.")
+    reviewed = _eda_selected(node, {"data", "cv"})
+    data_arguments = _eda_call_arguments(reviewed["data"], "data")
+    if len(data_arguments) != 1 or not _eda_string(data_arguments[0], "regression"):
+        raise ValueError("Unmapped EDA regression data-card copy.")
+
+    common = bindings["common"]
+    base = _eda_selected(common, _EDA_COMMON_COPY) | _eda_named_copy(bindings) | direct
+    if "availabilityWords" in base:
+        if not _eda_reference(base["availabilityWords"], "AVAILABILITY"):
+            raise ValueError("Unmapped EDA availability words.")
+        base["availabilityWords"] = bindings["AVAILABILITY"]
+    cv = _eda_cv_copy(common, reviewed["cv"])
+    base_eyebrows = base.pop("eyebrows", _eda_object({}))
+    cv_eyebrows = cv.pop("eyebrows", _eda_object({}))
+    eyebrows = _eda_selected(base_eyebrows, _EDA_EYEBROWS) | _eda_selected(cv_eyebrows, _EDA_EYEBROWS)
+    fields = base | cv | {"eyebrows": _eda_object(eyebrows), "data": _eda_data_copy(bindings)}
+    return _eda_object(fields)["entries"]
+
+
 def read_panel_copy(source: Source) -> dict:
     """Port the selected panel copy and templates driven by plain parameters."""
     name = PurePosixPath(source.path).stem
@@ -470,7 +642,7 @@ def read_panel_copy(source: Source) -> dict:
         if kind == "object":
             members = node["entries"]
             if name == "eda" and path == ("regression",):
-                members = [entry for entry in members if entry.get("key") in _EDA_REGRESSION_COPY]
+                members = compose_eda_regression(node, bindings, _EDA_REGRESSION_COPY)
             if name == "junior" and path == ("nextMove",):
                 members = [entry for entry in members if entry.get("key") == "engineLabel"]
             return {
@@ -840,6 +1012,13 @@ def read_english_pairs(source: Source, declaration: str) -> dict[str, str]:
     return {ast.literal_eval(key): ast.literal_eval(pair.elts[0]) for key, pair in _dictionary_items(labels)}
 
 
+def read_adoption_copy(source: Source) -> dict[str, str]:
+    """Read the English final-test precondition messages for adopting a model."""
+    messages = _assignments(source)["ADOPTION_MESSAGES"]
+    return {ast.literal_eval(key): ast.literal_eval(_english_branch(value))
+            for key, value in _dictionary_items(messages)}
+
+
 _AUDIENCE_LABELS = {
     "decision_words": ("policy",),
     "step_words": (),
@@ -1038,6 +1217,62 @@ def read_junior_pickers(source: Source) -> dict:
     }
 
 
+def read_guide_copy(source: Source) -> dict:
+    """Read the plan recap, guided proposal, and run follow-up wording."""
+    assignments = _assignments(source)
+    plan, = [value for key, value in _dictionary_items(assignments["PLAN_RECAP_WORDS"])
+             if isinstance(key, ast.Name) and key.id == "EN"]
+    fields = read_binding_fields(_JOURNEY_MODULE.read_bytes(), "question_follow_up_fields")
+    passages = {entry["line"]: entry["english"] for entry in read_english_python(source)
+               if entry["line"] in (1286, 1328, 1330)}
+    tail = passages[1286]
+    if tail["kind"] != "literal":
+        raise ValueError("Unmapped guided proposal tail.")
+    return {
+        "plan": ast.literal_eval(plan),
+        "guided_proposal_tail": tail["value"],
+        "decision_after_run": named_template(passages[1328], fields),
+        "question_answered_by_run": named_template(passages[1330], fields),
+        "step_limits": read_english_pairs(source, "STEP_LIMITS"),
+    }
+
+
+def read_trial_copy(source: Source) -> dict:
+    """Select the regression variant labels and comparison advice."""
+    text = source.content.decode("utf-8")
+    functions = {node.name: node for node in ast.parse(text, source.path).body
+                 if isinstance(node, ast.FunctionDef)}
+    variants = functions["variant_words"]
+    language_tables = [node for node in ast.walk(variants) if isinstance(node, ast.Dict)
+                       and any(isinstance(key, ast.Constant) and key.value == "en" for key in node.keys)]
+    regularisation, = language_tables
+    templates = {
+        kind: next(node.body[0].value for node in variants.body
+                   if isinstance(node, ast.If) and _is_expression(node.test, f"kind == {kind!r}"))
+        for kind in ("drop_group", "tuned")
+    }
+    if any(not isinstance(node, ast.IfExp) or not _is_expression(node.test, "lang == 'en'")
+           for node in templates.values()):
+        raise ValueError("Unmapped variant language branch.")
+    separator = _assigned_expression(functions["value_words"].body, "sep")
+    if not isinstance(separator, ast.IfExp) or not _is_expression(separator.test, "_lang(language) == 'en'"):
+        raise ValueError("Unmapped variant list separator.")
+    bindings = read_binding_fields(_JOURNEY_MODULE.read_bytes(), "dropped_group_fields")
+    constants = _assignments(source)
+    return {
+        "family": ast.literal_eval(_english_branch(constants["FAMILY_WORDS"])),
+        "regularisation": ast.literal_eval(_english_branch(regularisation)),
+        "drop_group": named_template(_english(templates["drop_group"].body, text), bindings),
+        "tuned": ast.literal_eval(templates["tuned"].body),
+        "last_separator": ast.literal_eval(separator.body),
+        "advice": {
+            ast.literal_eval(key): ast.literal_eval(_english_branch(value))
+            for key, value in _dictionary_items(constants["TEXTS"])
+            if ast.literal_eval(key) != "draft.tuned.binary"
+        },
+    }
+
+
 def static_catalogs(sources: list[Source]) -> dict[str, dict]:
     sources = {source.path: source for source in sources}
     catalogs = {kind: static_catalog(sources[f"{_CONTENT}/{kind}.yaml"]) for kind in _STATIC_FILES}
@@ -1060,6 +1295,9 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "sample_ledger": {"note": read_sample_note(sources[f"{_ENGINE}/exposure.py"])},
                 "automation": read_automation_copy(sources[f"{_ENGINE}/automation_words.py"]),
                 "pickers": read_junior_pickers(sources[f"{_ENGINE}/junior.py"]),
+                "guide": read_guide_copy(sources[f"{_ENGINE}/junior.py"]),
+                "trials": read_trial_copy(sources[f"{_ENGINE}/trials.py"]),
+                "adoption": read_adoption_copy(sources[f"{_ENGINE}/preconditions.py"]),
                 "companion": read_companion_copy(sources[f"{_ENGINE}/companion_env.py"]),
                 "progress": read_progress_copy(sources[f"{_ENGINE}/progress.py"]),
                 "defensibility": read_defensibility_copy(sources[f"{_ENGINE}/panel_digest.py"]),

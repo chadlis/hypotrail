@@ -929,3 +929,107 @@ def test_picker_copy_keeps_regression_verdicts_and_binds_the_split_fold_count():
         "Do you evaluate with this 5-fold cross-validation?"
     )
     assert split_question_fields({"default_value": {"folds": 1}}) == {"folds": None}
+
+
+def test_guide_copy_keeps_plan_words_and_non_training_handoff():
+    from hypotrail.ml.tabular.journey import question_follow_up_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    guide = catalog["data"]["python"]["guide"]
+    assert guide["plan"]["lead"] == "The plan, in order: "
+    assert guide["plan"]["current"].format(step="Data", n=1, total=14) == (
+        "Current step: Data (1 of 14)."
+    )
+    assert guide["guided_proposal_tail"] == "If it suits you, say that you adopt it; otherwise say what you change."
+    assert guide["decision_after_run"].format_map(question_follow_up_fields("Which model do you choose?")) == (
+        "Once it is done, you decide: Which model do you choose?"
+    )
+
+
+def test_trial_copy_keeps_regression_family_and_group_labels():
+    from hypotrail.ml.tabular.journey import dropped_group_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    trials = catalog["data"]["python"]["trials"]
+    assert trials["family"]["ebm"] == "an Explainable Boosting Machine"
+    assert trials["regularisation"]["weak"] == "weaker regularisation"
+    assert trials["drop_group"].format_map(dropped_group_fields({"group": "Engine"})) == (
+        'without the group "Engine"'
+    )
+    assert "draft.tuned.binary" not in trials["advice"]
+    assert trials["last_separator"] == " and "
+
+
+_EDA_COMPOSITION_FIXTURE = b"""const AVAILABILITY = {kept: " Available "};
+const data = task => ({
+  structural: task === 'regression' ? ' no target figure ' : 'no outcome read',
+  targetLater: task === 'regression' ? 'Target distribution' : 'Outcome rate',
+  availability: AVAILABILITY,
+  dictionaryTitle: n => `Dictionary (${n})`,
+  rowsTitle: 'Unseeded sample',
+  meaningsLabel: 'Choose French',
+  unrelated: forbidden(),
+});
+const quality = word => ({
+  eyebrow: ` Quality, no ${word} `,
+  chipNoMissing: 'No missing cell',
+  chipRare: n => forbidden(n),
+});
+const named = word => ({
+  quality: quality(word),
+  looksLead: ` Looks at the ${word} so far: `,
+  unrelated: forbidden(),
+});
+const common = {
+  eyebrows: {targetSummary: 'Training', correlation: 'Predictors', targetRate: 'Binary'},
+  explorationTitle: 'Training rows',
+  bannerLead: 'Base banner',
+  hint: 'Use the old workbench',
+  cv: {
+    eyebrows: {targetSummary: ' Development ', targetRate: 'Still binary'},
+    explorationTitle: 'Development rows',
+    hint: 'Use the old workbench in CV',
+  },
+};
+HT.copy.eda = {
+  binary: {summaryTerm: 'Binary only'},
+  regression: {
+    ...common,
+    ...named('target'),
+    data: data('regression'),
+    summaryTerm: ' Regression text ',
+    cv: {
+      ...common.cv,
+      explorationTitle: 'Override development rows',
+      requestQuestion: activity => forbidden(activity),
+    },
+  },
+};
+"""
+
+
+def test_eda_composition_preserves_effective_cv_words_and_source_spacing():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "clients/vscode-companion/media/copy/eda.js", _EDA_COMPOSITION_FIXTURE,
+    )
+    copy = program["read_panel_copy"](source)["regression"]
+    assert copy["looksLead"] == " Looks at the target so far: "
+    assert copy["explorationTitle"] == "Override development rows"
+    assert copy["eyebrows"] == {"targetSummary": " Development ", "correlation": "Predictors"}
+    assert copy["data"]["structural"] == " no target figure "
+    assert copy["data"]["availability"] == {"kept": " Available "}
+    assert copy["quality"]["eyebrow"] == " Quality, no target "
+    assert not {"hint", "cv", "requestQuestion"}.intersection(copy)
+    changed = program["Source"](source.path, source.content.replace(b"named('target')", b"named('outcome')"))
+    with pytest.raises(ValueError, match="Unmapped EDA"):
+        program["read_panel_copy"](changed)
+
+
+def test_adoption_precondition_copy_keeps_english_evidence_refusal():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "framework/mlkit/study/preconditions.py",
+        b"ADOPTION_MESSAGES = {'evidence': {'en': '  Final evidence is missing.  ', 'fr': unavailable()}}\n",
+    )
+    assert program["read_adoption_copy"](source) == {"evidence": "  Final evidence is missing.  "}
