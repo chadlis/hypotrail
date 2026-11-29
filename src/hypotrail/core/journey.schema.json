@@ -179,7 +179,7 @@
                   "duplicate_rows", "companion", "progress", "defensibility", "guidance",
                   "availability", "audience", "criterion", "legacy_zero_copy", "after_study", "statements",
                   "sample_ledger", "automation", "pickers", "guide", "trials", "adoption",
-                  "opening", "remedy", "activity_labels", "data_drawer", "preparation", "handoff", "headlines"
+                  "opening", "remedy", "activity_labels", "data_drawer", "data_card_text", "preparation", "handoff", "headlines"
                 ],
                 "properties": {
                   "legacy_zero_copy": {

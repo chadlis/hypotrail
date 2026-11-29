@@ -215,6 +215,44 @@ def automatic_reference_fields(base: tuple[str, str]) -> dict[str, str]:
     return {"reference_figure": base[1]}
 
 
+def _automatic_model_label(label: str) -> str:
+    first = label[:2]
+    if len(first) != 2 or not first.isalpha() or not first.isupper():
+        label = label[:1].lower() + label[1:]
+    return label.replace(" · ", ", ")
+
+
+def automatic_comparison_fields(m: Mapping[str, float], values: Mapping[str, str], label: str) -> dict[str, str]:
+    """Bind the formatted comparison evidence and model label for one Configuration."""
+    return {
+        "mae": fmt_number(m["mae"], "f2"),
+        "unit": f' {values["unit"]}' if values.get("unit") else "",
+        "model": _automatic_model_label(label),
+    }
+
+
+def _guide_model_words(slot: str | None, audience: Mapping[str, Mapping[str, str]]) -> str:
+    return audience["model_words"].get(str(slot), " ".join(str(slot).replace("fit.", "").split("_")))
+
+
+def automatic_one_se_fields(one_se: Mapping[str, str], audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the model retained by the rule and the best model on average."""
+    return {
+        "picked_model": _guide_model_words(one_se["pick"], audience),
+        "best_model": _guide_model_words(one_se.get("best"), audience),
+    }
+
+
+def automatic_one_se_variant(one_se: Mapping[str, str]) -> str:
+    """Show a distinct best model when the selection record names one."""
+    return "with_best" if one_se.get("best") and one_se["best"] != one_se["pick"] else "picked_only"
+
+
+def automatic_best_fields(label: str, other: tuple[str, str]) -> dict[str, str]:
+    """Bind the competing model label and formatted figure."""
+    return {"model": _automatic_model_label(label), "figure": other[1]}
+
+
 def automatic_next_review_fields(first: str) -> dict[str, str]:
     """Bind the first decision waiting for review."""
     return {"first_decision": first}
@@ -373,6 +411,23 @@ def guide_hold_fields(action: Mapping[str, str], audience: Mapping[str, Mapping[
     }
 
 
+def guide_interruption_fields(action: Mapping[str, str], audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the described activity from the interrupted action."""
+    return {"activity": _guide_activity_words(action.get("activity"), audience)}
+
+
+def guide_acknowledgement_fields(named: str) -> dict[str, str]:
+    """Bind the named or unnamed interruption label to the acknowledgement."""
+    return {"interruption": named}
+
+
+def guide_limit_fields(item: Mapping[str, Sequence[str]], audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the Decisions listed on a recorded limit."""
+    return {"decisions": _join_guide_words([
+        _guide_decision_words(decision, audience) for decision in item.get("decisions") or []
+    ])}
+
+
 def activity_label_fields(
     spec: Mapping[str, str], base: str, column: str, ordinals: Mapping[str, str],
 ) -> dict[str, str | None]:
@@ -494,6 +549,16 @@ def guide_sealed_count_fields(holdout: int) -> dict[str, str]:
 def data_drawer_partition_fields(final: Mapping[str, int]) -> dict[str, int | None]:
     """Bind the declared Partition count shown in the data drawer."""
     return {"sealed_rows": final.get("rows")}
+
+
+def card_twins_fields(duplicates: Mapping[str, int]) -> dict[str, int | None]:
+    """Bind the count of development rows sharing all feature values."""
+    return {"rows": duplicates.get("identical_feature_rows")}
+
+
+def card_group_fields(g: Mapping[str, int | str]) -> dict[str, int | str | None]:
+    """Bind the structural counts for a declared grouping column."""
+    return {"column": g["column"], "groups": g.get("groups"), "rows": g.get("rows_in_repeated_groups")}
 
 
 def guide_prediction_time_fields(fact: Mapping[str, str]) -> dict[str, str]:

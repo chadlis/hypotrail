@@ -1632,6 +1632,24 @@ def read_activity_label_copy(source: Source) -> dict:
     }
 
 
+def read_data_card_text(data: Source, junior: Source) -> dict:
+    """Read the full data card's English labels and structural warning templates."""
+    labels = _english_branch(_assignments(data)["TEXT_WORDS"])
+    passages = {entry["line"]: entry["english"] for entry in read_english_python(junior)
+                if entry["line"] in (537, 548)}
+    bindings = _JOURNEY_MODULE.read_bytes()
+    return {
+        "labels": ast.literal_eval(labels),
+        "identical_features": named_template(passages[537], _mapped_binding_fields(bindings, "card_twins_fields", {
+            "twins": 'duplicates.get("identical_feature_rows")',
+        })),
+        "declared_group": named_template(passages[548], _mapped_binding_fields(bindings, "card_group_fields", {
+            "n": 'g.get("groups")',
+            "rows": 'g.get("rows_in_repeated_groups")',
+        })),
+    }
+
+
 def read_data_drawer_copy(data: Source, assurance: Source, junior: Source) -> dict[str, str]:
     """Read the retained data drawer note, group fallback and sealed Partition line."""
     tree = ast.parse(assurance.content, assurance.path)
@@ -1690,16 +1708,39 @@ def read_guide_status_copy(source: Source) -> dict[str, str]:
     required = _mapped_binding_fields(bindings, "guide_requires_fields", {
         "needed": '_join_guide_words([_guide_decision_words(decision, audience) for decision in action.get("requires") or []])',
     })
+    interruption = 'activity_words(action.get("activity"))'
+    activity = '_guide_activity_words(action.get("activity"), audience)'
+    named_limit = '_join_guide_words([_guide_decision_words(decision, audience) for decision in item.get("decisions") or []])'
+    limits = _mapped_binding_fields(bindings, "guide_limit_fields", {"named": named_limit})
+    hold_limit = _mapped_binding_fields(bindings, "guide_limit_fields", {
+        "join(decision_words(d) for d in item.get('decisions') or [])": named_limit,
+    })
+    text = source.content.decode("utf-8")
+    tree = ast.parse(text, source.path)
+    hold_message, = [node.value for node in ast.walk(tree) if isinstance(node, ast.Return) and node.lineno == 415]
     return _read_pinned_passages(source, {
+        290: "unnamed_interruption",
+        311: "sealed_reconfirmation",
         350: "requires_step",
         367: "read_exploration",
         380: "done",
         419: "conclusion_outdated",
+        435: "stale_results",
     }, {
+        278: ("outcome_unknown", _mapped_binding_fields(bindings, "guide_interruption_fields", {interruption: activity})),
+        289: ("named_interruption", _mapped_binding_fields(bindings, "guide_interruption_fields", {
+            'activity_words(action["activity"])': activity,
+        })),
+        291: ("acknowledge_interruption", read_binding_fields(bindings, "guide_acknowledgement_fields")),
+        301: ("automatic_review", read_binding_fields(bindings, "remedy_prompt_fields")),
+        320: ("reconfirm", hold),
         328: ("await_words", hold),
         340: ("resolve_hold", hold),
         349: ("requires_decisions", required),
-    })
+        413: ("unconfirmed", limits),
+        423: ("delegated", limits),
+        427: ("automatic_to_review", limits),
+    }) | {"open_holds": named_template(_english(hold_message, text), hold_limit)}
 
 
 def read_activity_variant_copy(source: Source) -> dict[str, str]:
@@ -1823,6 +1864,14 @@ _AUTOMATIC_TEMPLATES = {
     801: ("study", "automatic_run_context_fields"),
 }
 _AUTOMATIC_COUNT_TEMPLATES = {
+    399: ("comparison_item", "automatic_comparison_fields", {
+        '_num(m["mae"], lang)': 'fmt_number(m["mae"], "f2")',
+        "unit": 'f\' {values["unit"]}\' if values.get("unit") else ""',
+        "model_name(view, slot)": "_automatic_model_label(label)",
+    }),
+    695: ("best_on_average", "automatic_best_fields", {
+        "model_name(view, best)": "_automatic_model_label(label)",
+    }),
     286: ("sealed_count", "automatic_sealed_count_fields", {
         '_int(final["rows"], lang)': 'fmt_number(final["rows"], "int")',
     }),
@@ -1876,7 +1925,8 @@ def read_automation_copy(source: Source, decision_source: Source) -> dict:
     bindings = _JOURNEY_MODULE.read_bytes()
     result = {}
     fields = {}
-    for entry in read_english_python(source):
+    english = read_english_python(source)
+    for entry in english:
         line = entry["line"]
         expression = entry["english"]
         literal = _AUTOMATIC_LITERALS.get((line, entry["column"]), _AUTOMATIC_LITERALS.get(line))
@@ -1900,6 +1950,19 @@ def read_automation_copy(source: Source, decision_source: Source) -> dict:
     )
     if result.keys() != expected:
         raise ValueError("Missing pinned automatic mode copy.")
+    rule, = [entry["english"] for entry in english if entry["line"] == 413]
+    if (rule["kind"] != "add" or rule["right"]["kind"] != "if"
+            or rule["right"]["condition"] != "best and best != one_se['pick']"):
+        raise ValueError("Unmapped automatic selection rule branch.")
+    models = _mapped_binding_fields(bindings, "automatic_one_se_fields", {
+        'audience.model_words(one_se["pick"], lang)': '_guide_model_words(one_se["pick"], audience)',
+        "audience.model_words(best, lang)": '_guide_model_words(one_se.get("best"), audience)',
+    })
+    selection_prefix = named_template(rule["left"], models)
+    result["selection_rule"] = {
+        "with_best": selection_prefix + named_template(rule["right"]["then"], models),
+        "picked_only": selection_prefix + named_template(rule["right"]["else"], models),
+    }
     for declaration, group in _AUTOMATIC_PAIRS.items():
         result[group] = read_english_pairs(source, declaration)
     result["fold_kinds"] = {"kfold_quantile": read_english_pairs(source, "FOLD_WORDS")["kfold_quantile"]}
@@ -2492,6 +2555,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "data_drawer": read_data_drawer_copy(
                     sources[f"{_ENGINE}/cmd_data.py"], sources[f"{_ENGINE}/assurance.py"], sources[f"{_ENGINE}/junior.py"],
                 ),
+                "data_card_text": read_data_card_text(sources[f"{_ENGINE}/cmd_data.py"], sources[f"{_ENGINE}/junior.py"]),
                 "preparation": read_preparation_copy(sources[f"{_ENGINE}/drafts.py"]),
                 "companion": {
                     **read_companion_copy(sources[f"{_ENGINE}/companion_env.py"]),

@@ -2210,6 +2210,53 @@ def test_diagnostics_copy_keeps_shared_text_and_regression_readings_without_scor
     }
 
 
+def test_guide_recovery_explains_interruption_and_reconfirmation():
+    from hypotrail.ml.tabular.journey import guide_interruption_fields, guide_limit_fields, remedy_decision_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    audience = catalog["data"]["python"]["audience"]
+    status = audience["guide_status"]
+    interruption = status["outcome_unknown"].format_map(guide_interruption_fields({"activity": "fit.linear"}, audience))
+    assert interruption.startswith("A " "run of the linear model stopped before it finished, and its outcome is unknown.")
+    assert status["reconfirm"].format_map(remedy_decision_fields("conclusion", audience)) == (
+        "Your answer on the conclusion must be confirmed again: something it depends on changed after you confirmed it."
+    )
+    assert status["unconfirmed"].format_map(guide_limit_fields(
+        {"decisions": ["split", "conclusion"]}, audience,
+    )) == "Not confirmed by you yet: the split and the conclusion."
+    assert status["sealed_reconfirmation"].startswith("The final test is still sealed: none of its rows was read.")
+
+
+def test_full_data_card_keeps_the_structural_warnings_and_group_counts():
+    from hypotrail.ml.tabular.journey import card_group_fields, card_twins_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    card = catalog["data"]["python"]["data_card_text"]
+    assert card["labels"]["development"].format(rows=300, columns=8) == "Development rows: 300, columns: 8"
+    assert card["identical_features"].format_map(card_twins_fields({"identical_feature_rows": 2})) == (
+        "2 development rows are identical to another row on every column that describes them (their target may "
+        "differ): split apart, a row is predicted from its twin."
+    )
+    assert card["declared_group"].format_map(card_group_fields(
+        {"column": "production year", "groups": 12, "rows_in_repeated_groups": 295},
+    )) == "production year: 12 distinct values; 295 rows share their value with another row, so the folds can put a group on both sides."
+
+
+def test_automatic_model_explanation_preserves_the_two_distinct_model_names():
+    from hypotrail.ml.tabular.journey import automatic_comparison_fields, automatic_one_se_fields, automatic_one_se_variant
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]
+    auto = copy["automation"]
+    one_se = {"pick": "fit.baseline", "best": "fit.linear"}
+    assert auto["selection_rule"][automatic_one_se_variant(one_se)].format_map(
+        automatic_one_se_fields(one_se, copy["audience"]),
+    ) == " The one-standard-error rule keeps the mean baseline; the best on average is the linear model."
+    assert auto["comparison_item"].format_map(automatic_comparison_fields(
+        {"mae": 2.5}, {"unit": "mpg"}, "The second variant · EBM",
+    )) == "2.50 mpg for the second variant, EBM"
+
+
 def test_automatic_computation_text_reads_counts_from_the_result_fields():
     from hypotrail.ml.tabular.journey import (
         automatic_fold_range_fields,
