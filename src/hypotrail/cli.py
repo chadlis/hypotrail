@@ -1309,6 +1309,7 @@ _ADVANCE_COMMAND_OPTIONS = {
     ("compare",): {"--control", "--candidate", "--factor"},
     ("explore",): {"--analysis", "--request-id"},
 }
+_STRUCTURAL_ADVANCE = (("quality", None), ("distribution", "horsepower"))
 _ADVANCE_LIVE_OPTIONS = (
     "--partition", "--repeats", "--model", "--cases", "--episode-cost-limit-usd", "--price-list",
 )
@@ -1330,13 +1331,13 @@ def _advance_view(study):
     return journey.read(study, spec, workload, part="pause", since=None, language="en")
 
 
-def _advance_options(plan):
+def _advance_options(plan, *, structural: tuple[str, str | None] | None = None):
     if not isinstance(plan, dict):
         raise _advance_refusal("ARGUMENTS_NOT_VALID", "A planned command requires a command and its arguments.")
     command = plan.get("command")
     if command == "import":
         raise _advance_refusal("IMPORT_REFUSED", "A person starts an Import directly.")
-    if command not in ("run", "assess", "compare", "explore"):
+    if command not in ("run", "assess", "compare", "explore") or (structural is not None and command != "explore"):
         raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")
     arguments = plan.get("arguments")
     if not isinstance(arguments, list) or any(not isinstance(argument, str) for argument in arguments):
@@ -1362,13 +1363,14 @@ def _advance_options(plan):
     if command == "run" and prefix not in _ADVANCE_COMMAND_OPTIONS:
         raise _advance_refusal("ARGUMENTS_NOT_VALID", "A planned run requires the ml or agent Track.")
     arguments = arguments[1:] if command == "run" else arguments
+    allowed = {"--analysis", "--column"} if structural is not None else _ADVANCE_COMMAND_OPTIONS[prefix]
     options = []
     words = iter(arguments)
     for argument in words:
         name, equals, value = argument.partition("=")
         if not name.startswith("-"):
             raise _advance_refusal("ARGUMENTS_NOT_VALID", "A planned option requires a name.")
-        if name not in _ADVANCE_COMMAND_OPTIONS[prefix]:
+        if name not in allowed:
             raise _advance_refusal("OPTION_NOT_ALLOWED", "The journey cannot pass that option to this command.")
         if not equals:
             value = next(words, None)
@@ -1378,7 +1380,7 @@ def _advance_options(plan):
     values = dict(options)
     if len(values) != len(options):
         raise _advance_refusal("OPTION_REPEATED", "A planned option is repeated.")
-    if command == "explore" and values.get("--analysis") != "split":
+    if command == "explore" and (values.get("--analysis"), values.get("--column")) != (structural or ("split", None)):
         raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")
     partition = re.sub(r"[\s_-]", "", values.get("--partition", "")).lower()
     if partition == "heldout":
@@ -1408,11 +1410,20 @@ def _advance_child(arguments):
 def _advance_sequence(study, sequence, prefix, values, reply):
     from hypotrail.core import study_write, write_journal
 
-    if reply.get("replayed") is True:
-        return sequence
-    _, entries = write_journal.since(study, sequence)
     label = " ".join(prefix)
     request_id = values.get("--request-id")
+    replayed = reply.get("replayed") is True
+    if replayed:
+        if label != study_write.EXPLORE or values.get("--analysis") == "split":
+            return sequence
+        history = write_journal.entries(study)
+        entries = next((
+            (begin, end) for begin, end in zip(history, history[1:])
+            if end["command"] == label and end["request_id"] == request_id
+            and end.get("outcome") == write_journal.COMPLETED
+        ), ())
+    else:
+        _, entries = write_journal.since(study, sequence)
     if len(entries) >= 2:
         begin, end = entries[:2]
         kind = {"run": "attempt", "assess": "assessment", "compare": "comparison", "explore": study_write.EXPLORATION}[prefix[0]]
@@ -1427,12 +1438,14 @@ def _advance_sequence(study, sequence, prefix, values, reply):
             and end["outcome"] == "completed"
             and expected and expected["id"] and expected in written
             and (kind != study_write.EXPLORATION or (
-                record.get("analysis") == "split" and record.get("reads_target") is False
+                record.get("analysis") == values.get("--analysis") and record.get("column") == values.get("--column")
+                and (values.get("--analysis") == "split" or "column" in record)
+                and record.get("reads_target") is False
                 and written == [expected, {"kind": study_write.EXPLORATION_WITHOUT_TARGET, "id": expected["id"]}]
             ))
             and (observation is None or {"kind": "observation_set", "id": observation} in written)
         ):
-            return sequence + 2
+            return sequence if replayed else sequence + 2
     raise HypotrailError("INFRASTRUCTURE_FAILURE", "The command's write could not be verified. Read the Study again.", stage="infrastructure")
 
 
@@ -1444,6 +1457,9 @@ def _journey_advance(args) -> int:
     planned = work.get("commands", [])
     if pause.get("kind") in ("decision", "choice") or not planned:
         raise _advance_refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered.")
+    structural = view.get("pause") is None and current.get("step") == "structural_eda"
+    if structural and (not isinstance(planned, list) or len(planned) != len(_STRUCTURAL_ADVANCE)):
+        raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")
     if not args.request_id.strip():
         raise _advance_refusal("ARGUMENTS_NOT_VALID", "Give a request ID for the advance.")
     text = work["text"]
@@ -1464,7 +1480,7 @@ def _journey_advance(args) -> int:
     for index, plan in enumerate(planned):
         started = False
         try:
-            prefix, values = _advance_options(plan)
+            prefix, values = _advance_options(plan, structural=_STRUCTURAL_ADVANCE[index] if structural else None)
             command = prefix[0]
             if command in ("run", "explore"):
                 values.setdefault("--request-id", f"{args.request_id}-{index + 1}")
