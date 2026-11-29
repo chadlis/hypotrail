@@ -31,6 +31,7 @@ TARGET_ANALYSES = ("target_summary", "special_values", "mean_by")
 COLUMN_ANALYSES = ("distribution", "mean_by")
 ANALYSES = ("data_card", "split", "quality", "distribution", "correlation", *TARGET_ANALYSES)
 MEDIA_TYPE = "application/json"
+_WORDED_KEYS = {"question", "note", "warnings", "binning", "text"}
 
 
 @dataclass(frozen=True)
@@ -313,6 +314,19 @@ def _is_feature_or_time(declaration: Mapping, column: str | None) -> bool:
     return column != declaration["target_column"] and declaration["columns"].get(column, {}).get("role") in ("feature", "time")
 
 
+def _development_words(value, key: str | None = None):
+    """Use the cross-validation wording from eda.py at 4ef4925 on rendered copy fields."""
+    if isinstance(value, str):
+        if key in _WORDED_KEYS:
+            return value.replace("the training rows", "the development rows").replace("training rows", "development rows")
+        return value
+    if isinstance(value, dict):
+        return {name: _development_words(part, name if name in _WORDED_KEYS else key) for name, part in value.items()}
+    if isinstance(value, list):
+        return [_development_words(part, key) for part in value]
+    return value
+
+
 def _target_values(analysis: str, declaration: Mapping, source: DevelopmentView, column: str | None) -> dict:
     target, unit, columns = declaration["target_column"], declaration["target_unit"], declaration["columns"]
     markers = {}
@@ -331,7 +345,7 @@ def _target_values(analysis: str, declaration: Mapping, source: DevelopmentView,
         result = target_exploration.special_values(target, unit, values, markers, [row[1:] for row in rows])
     else:
         result = target_exploration.mean_by(target, unit, values, column, columns[column], [row[1] for row in rows])
-    return {"values": result, "rows_read": len(rows), "reads_target": True}
+    return {"values": _development_words(result), "rows_read": len(rows), "reads_target": True}
 
 
 def compute(

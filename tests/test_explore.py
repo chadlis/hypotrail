@@ -565,3 +565,32 @@ def test_cli_target_projection_refuses_non_development_membership_before_recordi
     code, response, err = explore_cli(study, "target_summary", sequence=2)
     assert code != 0 and response["error"]["code"] == "DATA_INTEGRITY", (response, err)
     assert sentinel not in (json.dumps(response) + err).encode() and study_bytes(study) == before
+
+
+def test_cli_target_artifacts_use_development_copy_and_preserve_values(target_analysis_study, monkeypatch):
+    study, export = target_analysis_study
+    with export.open(encoding="utf-8", newline="") as source:
+        reader = csv.DictReader(source)
+        fields, rows = reader.fieldnames, list(reader)
+    for row in rows[::2]:
+        row["origin"] = "the training rows"
+    with export.open("w", encoding="utf-8", newline="") as destination:
+        writer = csv.DictWriter(destination, fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    monkeypatch.setenv("HYPOTRAIL_TABULAR_DEV_SHA256", canonical.sha256_hex(export.read_bytes()))
+    results = []
+    for sequence, analysis, column in ((2, "target_summary", None), (4, "special_values", None), (6, "mean_by", "origin")):
+        code, payload, err = explore_cli(study, analysis, sequence=sequence, column=column)
+        assert code == 0, (payload, err)
+        results.append(canonical.loads(artifacts.read_verified(study, payload["exploration"]["artifact"]))["values"])
+    summary, markers, means = results
+    assert summary["question"] == "How is the target distributed among the development rows?"
+    assert summary["note"] == "Distribution of the target on development rows, in its unit. The mean is what the baseline predicts for every row."
+    assert markers["question"] == "How many development rows carry each special value, and how does the target look among them?"
+    assert markers["note"] == "Counts on development rows. A missing-value marker is imputed by the model, with an indicator column for a numeric variable."
+    assert means["note"] == "Mean target by group on development rows: associations, not effects of the variable."
+    assert means["warnings"][1] == "origin = the development rows: only 5 development rows; its mean is too noisy to read on its own."
+    assert "among the development rows 19 times" in means["null_band"]["note"]
+    assert means["null_band"]["chart"]["statistic"] == "spread between the largest and the smallest group value among groups of at least 30 training rows"
+    assert [(group["value"], group["mean"]) for group in means["groups"]] == [("1", 6.5), ("the training rows", 5.5)]
