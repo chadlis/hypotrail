@@ -1,0 +1,82 @@
+"""Verify the reviewed public closure for a hosted parity component."""
+
+import argparse
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+
+PROFILES = {
+    "383": (
+        "projector",
+        {
+            "clients/vscode/test/reference-project.test.ts": "aa2967147fc475d007202df3ad330e1278be55a8",
+            "docs/parity/README.md": "0f04acedefbd366ebacc815de5a26e985b7f0858",
+            "scripts/parity/project_reference.cjs": "2869963f76361140bdfe8232419beeb392934ea8",
+        },
+    ),
+    "379": (
+        "assignment",
+        {
+            "docs/adr/0011-the-tabular-regression-track.md": "7b58d0b50a8ca5ad976240b90c2330cf1682a463",
+            "docs/handbook/chapters/22-tabular-regression-track.html": "ca30461071355a6bfae34c9b68921101183faaac",
+            "docs/handbook/handbook.html": "bac7ed23152666dbf00464a303e93a801e3eebb9",
+            "examples/auto_mpg/workload.json": "4e2cb5e1b56c81cee5697413071cde66589ab0ac",
+            "src/hypotrail/ml/tabular/__init__.py": "658adf1d63d43211da767d24db009409b8dc6476",
+            "src/hypotrail/ml/tabular/memberships.py": "b9dbecb0b6c01eb76aac5e30506484370f14ad29",
+            "src/hypotrail/ml/tabular/workload.schema.json": "1650af3ff0117ba59b4e2cbe043e5d79f3d85a01",
+            "tests/test_tabular_declaration.py": "c085b08ee28e626740ace1f0398bafb6aa31e13f",
+        },
+    ),
+}
+_SHA = re.compile(r"[0-9a-f]{40}")
+
+
+def git(candidate, *args):
+    return subprocess.run(
+        ["git", "-C", str(candidate), *args],
+        check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30,
+    ).stdout
+
+
+def verified_profile(candidate: Path, base_sha: str, head_sha: str, pull: str) -> str:
+    """Use a reviewed profile only with the exact same-repository checkout."""
+    if pull not in PROFILES or not _SHA.fullmatch(base_sha) or not _SHA.fullmatch(head_sha):
+        raise ValueError("Hosted candidate is not admitted")
+    name, files = PROFILES[pull]
+    if git(candidate, "rev-parse", "HEAD").decode().strip() != head_sha:
+        raise ValueError("Hosted candidate checkout is not exact")
+    git(candidate, "merge-base", "--is-ancestor", base_sha, head_sha)
+    diff = git(candidate, "diff", "--name-only", "--no-renames", "--no-ext-diff", "-z", base_sha, head_sha, "--")
+    if set(diff.split(b"\0")) != {b"", *(path.encode() for path in files)}:
+        raise ValueError("Hosted candidate scope is not reviewed")
+    for path, digest in files.items():
+        expected = f"100644 blob {digest}\t{path}\0".encode()
+        if git(candidate, "ls-tree", "-z", head_sha, "--", path) != expected:
+            raise ValueError("Hosted candidate tree differs from the reviewed files")
+        file = candidate / path
+        if file.is_symlink() or not file.is_file():
+            raise ValueError("Hosted candidate working file is unavailable")
+        if git(candidate, "hash-object", "--no-filters", "--", path).decode().strip() != digest:
+            raise ValueError("Hosted candidate working bytes differ from the reviewed files")
+    return name
+
+
+def main():
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument("candidate", type=Path)
+    parser.add_argument("base_sha")
+    parser.add_argument("head_sha")
+    parser.add_argument("pull")
+    args = parser.parse_args()
+    try:
+        print(verified_profile(args.candidate, args.base_sha, args.head_sha, args.pull))
+    except (ValueError, OSError, subprocess.SubprocessError):
+        print("Hosted candidate verification failed", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
