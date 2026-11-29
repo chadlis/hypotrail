@@ -1349,7 +1349,28 @@
         "picked": "picked",
         "typed": "typed",
         "endorsed": "endorsed",
-        "restated": "restated"
+        "restated": "restated",
+        "evidence_values": {
+          "preprocessing": {
+            "missing": "none",
+            "caps": {},
+            "log_transform": [],
+            "motivated_by": []
+          },
+          "model_variant": {
+            "variants": [
+              {
+                "kind": "tuned",
+                "question": "Does a ridge penalty chosen by nested cross-validation predict with a smaller error than the unpenalised linear model?"
+              },
+              {
+                "kind": "family",
+                "family": "ebm",
+                "question": "Does a readable non-linear model predict with a smaller error by following what the linear model misses: the shape of ?"
+              }
+            ]
+          }
+        }
       },
       "availability": {
         "unknown": "availability at the prediction moment not documented",

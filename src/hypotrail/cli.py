@@ -1181,6 +1181,9 @@ def _journey(args) -> int:
     return EXIT_OK
 
 
+_EVIDENCE_PROPOSAL_STEPS = ("preprocessing", "model_variant")
+
+
 def _journey_answer(args) -> int:
     from hypotrail.core import decisions, journey as guide, requests
     from hypotrail.core import study as layout
@@ -1227,8 +1230,13 @@ def _journey_answer(args) -> int:
         if recorded is None:
             pause = read_pause()["pause"]
             selection = None
-            if pause["id"] == args.pause and args.option == "adopt" and args.value is not None:
-                selection = _criterion_reply(pause, args.value, read_pause)
+            if pause["id"] == args.pause and args.option == "adopt":
+                if pause["id"] in _EVIDENCE_PROPOSAL_STEPS:
+                    offered = (pause.get("value") or {}).get("id")
+                    if offered is not None and args.value in (None, offered):
+                        selection = _verified_journey_proposal(pause, offered, read_pause)
+                elif args.value is not None:
+                    selection = _criterion_reply(pause, args.value, read_pause)
             if selection is None:
                 option = guide.answer_option(pause, args.pause, args.option, args.value)
                 question, citations = pause["question"], pause["cited_ids"]
@@ -1236,14 +1244,9 @@ def _journey_answer(args) -> int:
                 question, option, citations = (selection[key] for key in ("question", "option", "cited_ids"))
                 option_id = selection["option_id"]
         else:
-            if args.value is not None:
-                option_id = recorded.get("option_id")
-                if (
-                    question_id != "journey:success_criterion" or args.option != "adopt"
-                    or not re.fullmatch(r"(?:mae|rmse)_reduction:(?:0\.05|0\.1|0\.2)", option_id or "")
-                    or option_id.split(":", 1)[1] != args.value
-                ):
-                    raise requests.conflict_between_decisions(args.request_id, recorded["decision_id"], ["option_id"])
+            option_id = _replayed_journey_option(args, recorded)
+            if option_id is None:
+                raise requests.conflict_between_decisions(args.request_id, recorded["decision_id"], ["option_id"])
             question, option, citations = (recorded[key] for key in ("question", "option", "cited_ids"))
         return {
             "question": question, "option": option, "author": "human", "source": None, "cited_ids": sorted(set(citations)),
@@ -1258,10 +1261,12 @@ def _journey_answer(args) -> int:
     step_id = record["question_id"].removeprefix("journey:")
     step_name = next(step["name"] for step in view["steps"]["list"] if step["step"] == step_id)
     pause = view["pause"]
-    card = (
-        journey.recorded_criterion(args.study, step_name, record) if step_id == "success_criterion"
-        else guide.recorded_action(step_name, record)
-    )
+    if step_id == "success_criterion":
+        card = journey.recorded_criterion(args.study, step_name, record)
+    elif step_id in _EVIDENCE_PROPOSAL_STEPS:
+        card = journey.recorded_evidence_proposal(step_name, record)
+    else:
+        card = guide.recorded_action(step_name, record)
     then = pause["then"]
     panel_line = pause["panel_line"]
     _emit(
@@ -1636,9 +1641,25 @@ def _criterion_reply(pause, selected, read_pause, *, persisted=False):
     }
 
 
+def _replayed_journey_option(args, recorded):
+    option_id = recorded.get("option_id")
+    if args.option == "adopt" and args.pause in _EVIDENCE_PROPOSAL_STEPS:
+        if recorded.get("question_id") != f"journey:{args.pause}" or args.value not in (None, option_id):
+            return None
+        if args.pause == "preprocessing":
+            return option_id if option_id in ("draft", "default") else None
+        return option_id if option_id == 'variants:["ridge_nested_cv","ebm"]' else None
+    if args.value is None:
+        return args.option
+    if args.pause != "success_criterion" or args.option != "adopt":
+        return None
+    criterion = re.fullmatch(r"(?:mae|rmse)_reduction:(0\.05|0\.1|0\.2)", option_id or "")
+    return option_id if criterion and criterion[1] == args.value else None
+
+
 def _verified_journey_proposal(pause, option_id, read_pause):
     step = pause["id"]
-    if step not in ("preprocessing", "model_variant") or pause["kind"] != "decision":
+    if step not in _EVIDENCE_PROPOSAL_STEPS or pause["kind"] != "decision":
         return None
     if (pause.get("value") or {}).get("id") != option_id:
         return None

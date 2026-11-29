@@ -2601,12 +2601,16 @@ def read_criterion_copy(source: Source) -> dict[str, str]:
 
 
 
-def _approved_proposal(filename: str, digest: str) -> str:
+def _approved_capture(filename: str, digest: str) -> dict:
     references = Path(__file__).resolve().parents[2] / "tests/fixtures/parity/reference-en"
     raw = (references / filename).read_bytes()
     if hashlib.sha256(raw).hexdigest() != digest:
         raise ValueError(f"The approved English capture changed: {filename}")
-    return json.loads(raw)["summary"]["next_action"]["pause"]["proposal_text"]
+    return json.loads(raw)
+
+
+def _approved_proposal(filename: str, digest: str) -> str:
+    return _approved_capture(filename, digest)["summary"]["next_action"]["pause"]["proposal_text"]
 
 
 def _proposal_slot(filename: str, digest: str, captured: str, field: str) -> str:
@@ -2646,6 +2650,24 @@ def read_criterion_proposal_copy() -> dict[str, str]:
         templates[f"{name}_proposal"] = body.replace("mean absolute error", "{metric}") + "{business}."
         templates[f"{name}_proposal_business"] = separator + "{business_bar} {unit}"
     return templates
+
+
+def read_evidence_reply_values() -> dict:
+    """Keep the old typed values' stable terms for recognizing restatements after replay."""
+    preparation = _approved_capture(
+        "08-preprocessing-pause.change.json", "7f6978c41ad65ffc9918e827b7ca1eb6c83652cf777b8e0a66c99087adff7029",
+    )["before_proposal"]["alternatives"][0]["value"]
+    variants = _approved_capture(
+        "12-model_variant-pause.change.json", "773fbcc4040eaa1d1af7f85318acbba49dbb5d5c8e07fdfeb5d5ee592928786a",
+    )["before_proposal"]["default_value"]["variants"]
+    # The names of the actual features are already in the recorded restatement.
+    # The old receipt's provenance IDs are unnecessary to classify those words.
+    preparation["motivated_by"] = []
+    if preparation.pop("rare_category_min_rows") != 0:
+        raise ValueError("The approved fixed preparation activates rare-category grouping.")
+    for variant in variants:
+        variant["question"] = variant["question"].replace("horsepower and weight", "")
+    return {"preprocessing": preparation, "model_variant": {"variants": variants}}
 
 
 def read_trial_bibliography(source: Source) -> dict[str, str]:
@@ -3157,6 +3179,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                     "typed": "typed",
                     "endorsed": "endorsed",
                     "restated": "restated",
+                    "evidence_values": read_evidence_reply_values(),
                 },
                 "availability": read_english_pairs(sources[f"{_ENGINE}/case_display.py"], "REASONS"),
                 "audience": {

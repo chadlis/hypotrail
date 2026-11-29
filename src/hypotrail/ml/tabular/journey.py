@@ -1193,6 +1193,16 @@ def recorded_criterion(study: Path, step_name: str, record: Mapping) -> str:
     return guide.recorded_decision(step_name, record, value, _catalog("texts")["python"]["recorded_decision"])
 
 
+def recorded_evidence_proposal(step_name: str, record: Mapping) -> str:
+    """Render an approved evidence-bound reply without reading development evidence on replay."""
+    copy = _catalog("texts")["python"]["recorded_decision"]
+    step = record["question_id"].removeprefix("journey:")
+    value = copy["evidence_values"][step]
+    if step == _PREPARATION:
+        value = {**value, "rare_category_min_rows": 0}
+    return guide.recorded_decision(step_name, record, value, copy)
+
+
 def applied_criterion(workload: Mapping, step_view: Mapping) -> _CriterionValue | None:
     """Resolve the applicable criterion from the core's read-time step view."""
     selected = {

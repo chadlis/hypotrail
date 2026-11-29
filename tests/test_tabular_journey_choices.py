@@ -477,10 +477,9 @@ def test_criterion_answer_returns_the_full_recorded_card_without_snapshot_writes
     assert command("status", "--study", study) == before
 
 
-@pytest.mark.parametrize("step", ["preprocessing", "model_variant"])
-def test_direct_typed_decision_binds_to_the_current_verified_proposal(request, monkeypatch, step):
-    from hypotrail.ml.tabular import journey
-
+@pytest.fixture(params=("preprocessing", "model_variant"))
+def available_evidence_proposal(request):
+    step = request.param
     if step == "preprocessing":
         study, _ = request.getfixturevalue("development_study")
         _structural_exploration(study, "quality")
@@ -490,6 +489,13 @@ def test_direct_typed_decision_binds_to_the_current_verified_proposal(request, m
         study, *_ = request.getfixturevalue("assessed_study")
         selected = ()
     reviewed = command("journey", "--study", study, "--part", "pause", "--step", step, *selected)
+    return step, study, reviewed
+
+
+def test_direct_typed_decision_binds_to_the_current_verified_proposal(available_evidence_proposal, monkeypatch):
+    from hypotrail.ml.tabular import journey
+
+    step, study, reviewed = available_evidence_proposal
     pause = reviewed["pause"]
     before = command("status", "--study", study)
     native_read = journey.read
@@ -540,6 +546,60 @@ def test_direct_typed_decision_binds_to_the_current_verified_proposal(request, m
     monkeypatch.setattr(journey, "read", native_read)
     replayed = command(*arguments)
     assert replayed["replayed"] and replayed["decision"] == accepted["decision"]
+
+
+
+def test_typed_chat_receipt_preserves_words_and_replays_without_new_evidence(available_evidence_proposal, monkeypatch):
+    from hypotrail.ml.tabular import journey
+
+    step, study, reviewed = available_evidence_proposal
+    pause = reviewed["pause"]
+    native_read = journey.read
+    before_chat = command("status", "--study", study)
+    captured = {**reviewed, "steps": {"list": [{"step": step, "name": "Synthetic step"}]}}
+    record = None
+
+    def capture_only(_study, *, prepare_answer, **_):
+        nonlocal record
+        prepared = prepare_answer(record)
+        if record is not None:
+            assert all(record[key] == value for key, value in prepared.items())
+            return record, True
+        assert prepared["option_id"] == pause["value"]["id"]
+        assert prepared["question"] == pause["question"]
+        assert prepared["cited_ids"] == sorted(pause["cited_ids"])
+        record = {**prepared, "decision_id": "synthetic-captured", "revision": layout.read_spec(study)["revision"]}
+        return record, False
+
+    def read_chat(*args, **kwargs):
+        return captured if kwargs.get("step", "current") == "current" else native_read(*args, **kwargs)
+
+    monkeypatch.setattr(journey, "read", read_chat)
+    monkeypatch.setattr(decisions, "decide", capture_only)
+    words = "caps" if step == "preprocessing" else "unpenalised"
+    chat = (
+        "journey", "answer", "--study", study, "--pause", step, "--option", "adopt",
+        "--channel", "chat_relayed", "--words", words, "--read-sequence", before_chat["write_sequence"],
+        "--request-id", "synthetic-captured-step",
+    )
+    receipt = command(*chat)
+    assert receipt["decision"]["words"]["texts"] == [words]
+    assert receipt["recorded"] == (
+        f'Recorded · Synthetic step · {pause["options"][0]["description"]} · your words: "{words}" · restated · guided · '
+        'typed in the chat, relayed, not authenticated'
+    )
+
+    def no_selected_reread(*args, **kwargs):
+        if kwargs.get("step", "current") != "current":
+            pytest.fail("An exact typed answer replay must not read the approval again")
+        return captured
+
+    monkeypatch.setattr(journey, "read", no_selected_reread)
+    repeated = command(*chat)
+    assert repeated["replayed"] and repeated["recorded"] == receipt["recorded"]
+    code, conflict, _ = run_json(*chat, "--value", "synthetic-other-value")
+    assert code != 0 and conflict["error"]["code"] == "REQUEST_CONFLICT"
+    assert command("status", "--study", study) == before_chat
 
 
 def test_criterion_reads_both_measures_from_a_native_development_comparison(development_study, monkeypatch):
