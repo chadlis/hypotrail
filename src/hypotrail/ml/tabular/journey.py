@@ -396,6 +396,7 @@ def read(
                         start = 0 if training_execution else structural_completed or 0
                         steps["current"]["work"] = _structural_work(copy["structural_work"], start)
     current = steps["current"]
+    look_count = target_looks(study, journal)
     cards_copy = _catalog("step_cards")["steps"]
     card_copy = cards_copy[_DISCOVER_DATA]
     glossary = _catalog("glossary")["terms"] if part in ("pause", "glossary", "all") else {}
@@ -438,6 +439,7 @@ def read(
     elif part in ("pause", "all") and (current is None or "work" not in current):
         resolver = lambda *_: None
         facts = None
+        values = None
         if current is None or current["step"] == _DISCOVER_DATA:
             term = glossary["development_rows"]
             explanation = content["steps"][_DISCOVER_DATA]
@@ -453,7 +455,7 @@ def read(
             approved = copy["prediction_time_pause"]
             context = {"restatement": approved["restatement"]}
             templates = {
-                "digest": [approved["digest"]],
+                "proposal": approved["digest"],
                 "value": {"id": "declared", "words": approved["restatement"]},
                 "then": {"text": cards_copy[_PREDICTION_TIME]["next"]["en"], "commands": []},
             }
@@ -473,11 +475,31 @@ def read(
                 if declaration["data_source"] == _AUTO_MPG_DATA_SOURCE:
                     facts = {"observation_unit": approved["feature_observation_unit"]}
         elif current["step"] == _SPLIT and _approved_split(spec, declaration):
-            approved = copy["split_pause"]
-            context = {"restatement": approved["restatement"]}
+            restatement = copy["split_pause"]["restatement"]
+            guide_copy = copy["guide"]
+            reasons = guide_copy["recommendation_reasons"]
+            reason = guide_copy["recommendation"].format(reason=reasons["split"] + reasons["split_folds"])
+            term = glossary["cross_validation"]
+            explanation = content["steps"][_SPLIT]
+            context = {"restatement": restatement}
             templates = {
-                "digest": [approved["digest"]],
-                "value": {"id": "declared", "words": approved["restatement"]},
+                "digest": [
+                    guide_copy["decision_summary"]["cv_with_count"], reason, guide_copy["data_card"]["sealed"],
+                ],
+                "value": {"id": "declared", "words": restatement},
+                "proposal": _guided_proposal(_SPLIT, restatement, copy),
+                "explain": [
+                    f'**{term["term"]}**: {term["definition"]}',
+                    *(explanation[key] for key in ("context", "method", "consequence")),
+                ],
+            }
+            workload_id = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
+            counts = declaration["memberships"]
+            # These are frozen declaration counts, available before the split or final test runs.
+            values = {
+                "development_rows": CitedValue(counts["dev"], "memberships.dev", workload_id, "int"),
+                "folds": CitedValue(counts["folds"], "memberships.folds", workload_id, "int"),
+                "sealed_rows": CitedValue(counts[PUBLIC_CHECK], f"memberships.{PUBLIC_CHECK}", workload_id, "int"),
             }
         elif current["step"] == _ERROR_METRIC and _approved_error_metric(declaration):
             context, templates = _measure_review(declaration, None)
@@ -493,7 +515,7 @@ def read(
                 criterion_measure, content["steps"][_SUCCESS_CRITERION], glossary[_SUCCESS_CRITERION],
             )
         elif current["step"] == _PREPARATION and structural_evidence is not None:
-            context, templates = _preparation_pause(study, spec, declaration, structural_evidence, None)
+            context, templates = _preparation_pause(study, spec, declaration, structural_evidence, None, look_count=look_count)
             if "restatement" in context:
                 term = glossary["data_contingent_decision"]
                 preparation = content["steps"][_PREPARATION]
@@ -526,7 +548,7 @@ def read(
         else:
             context = {"availability": "blocked"}
             templates = {}
-        pause = guide.enrich(guide.pause(steps, spec["revision"], context), templates, resolver, facts=facts)
+        pause = guide.enrich(guide.pause(steps, spec["revision"], context), templates, resolver, facts=facts, values=values)
         pause["evidence"] = []
     cards = []
     if part in ("cards", "all"):
@@ -542,7 +564,7 @@ def read(
         "cards": {"schema_version": "step-cards/1", "current": current["n"] if current else None, "total": steps["total"], "steps": cards},
         "todo": [],
         "since": changes if part in ("path", "all") else [],
-        "ledger": {"target_looks": target_looks(study, journal), "lines": []},
+        "ledger": {"target_looks": look_count, "lines": []},
         "deliverables": [],
         "pills": {
             "defensible": {"state": "pending", "points": []},
@@ -593,7 +615,9 @@ def _preparation_review(
     return _preparation_pause(study, spec, workload, evidence, selected)
 
 
-def _preparation_pause(study, spec, workload, evidence, selected) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+def _preparation_pause(
+    study, spec, workload, evidence, selected, *, look_count: int | None = None,
+) -> tuple[guide.PauseContext, guide.PauseTemplates]:
     from .study import SAMPLING_ROLE
 
     quality, distributions = evidence
@@ -603,17 +627,28 @@ def _preparation_pause(study, spec, workload, evidence, selected) -> tuple[guide
     draft = preprocessing_draft(
         workload, quality, distributions, kept_uncertain=applied_uncertain_features(workload, feature_history), column_order=order,
     )
-    copy = _catalog("texts")["python"]["preparation"]
+    copy = _catalog("texts")["python"]
     decision_id = selected or ("draft" if draft["drafted"] else "default")
     reasons = draft["reasons"]
     if decision_id == "default":
         proposal = draft["alternatives"][0]["why"]
     elif len(reasons) == 1 and reasons[0]["rule"] == "signed_log":
-        proposal = copy["signed_log_proposal"].format(feature=reasons[0]["column"])
+        proposal = copy["preparation"]["signed_log_proposal"].format(feature=reasons[0]["column"])
     else:
         return {"availability": "blocked"}, {}
     cited_ids = [quality[0], *(identifier for identifier, _ in distributions.values())]
-    return {"restatement": proposal, "cited_ids": cited_ids}, {"value": {"id": decision_id, "words": proposal}}
+    templates: guide.PauseTemplates = {"value": {"id": decision_id, "words": proposal}}
+    if look_count is not None and decision_id == "draft":
+        summary = copy["guide"]["decision_summary"]
+        digest = [
+            summary["preprocessing"].format(training_population=summary["training_folds"]),
+            copy["guide"]["recommendation"].format(**guide_recommendation_fields(draft)),
+            copy["preparation"]["pipeline"].format(inactive=0, active=1),
+        ]
+        if look_count == 0:
+            digest.append(summary["preparation_without_target_look"])
+        templates["digest"] = digest
+    return {"restatement": proposal, "cited_ids": cited_ids}, templates
 
 
 def _variant_review(study, spec, workload) -> tuple[guide.PauseContext, guide.PauseTemplates]:

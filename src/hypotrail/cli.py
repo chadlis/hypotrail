@@ -1194,7 +1194,7 @@ def _journey(args) -> int:
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == current]}
         elif current in {"discover_data", "feature_availability", "structural_eda", "preprocessing"} or (
             current, pause_kind
-        ) == ("error_metric", "decision"):
+        ) in {("error_metric", "decision"), ("split", "decision")}:
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["state"] != "upcoming"]}
         print(json.dumps(payload, separators=(",", ":")))
     else:
