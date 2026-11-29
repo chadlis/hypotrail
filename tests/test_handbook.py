@@ -5826,7 +5826,7 @@ def test_the_copilot_tools_table_of_chapter_18_equals_the_manifest_both_ways(pag
     tools = {(row["data-tool"], row["data-reference"], row["data-activation"]) for row in rows if "data-reference" in row}
     inputs = {(row["data-tool"], row["data-input"], row["data-required"]) for row in rows if "data-input" in row}
     expected_tools, expected_inputs = copilot_rows_of_the_manifest()
-    assert len(expected_tools) == 3 and len(expected_inputs) == 17
+    assert len(expected_tools) == 4 and len(expected_inputs) == 19
     assert sorted(tools - expected_tools) == [] and sorted(expected_tools - tools) == []
     assert sorted(inputs - expected_inputs) == [] and sorted(expected_inputs - inputs) == []
     assert len(rows) == len(tools) + len(inputs)
@@ -5844,9 +5844,9 @@ def test_the_prose_of_the_copilot_tools_section_restates_no_value_of_its_table(p
     assert found == []
 
 
-def test_the_readme_names_the_three_copilot_tools():
+def test_the_readme_names_the_four_copilot_tools():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    for name in ("hypotrail_read_study", "hypotrail_decide", "hypotrail_run"):
+    for name in ("hypotrail_read_study", "hypotrail_decide", "hypotrail_run", "hypotrail_advance"):
         assert re.search(rf"`{name}`", readme), name
 
 
@@ -5969,12 +5969,12 @@ def test_the_template_names_both_kinds_of_decider(page):
         assert f"`{author}`" in template, author
 
 
-# The run tool, which the template does not name: the template stays as it was (chadlis/hypotrail#281, "Out of scope": "any change to
+# The tools omitted from the legacy instructions: the template stays as it was (chadlis/hypotrail#281, "Out of scope": "any change to
 # `hypotrail_decide` or `clients/vscode/copilot-instructions.md`").
-NOT_IN_THE_TEMPLATE = {"hypotrail_run"}
+NOT_IN_THE_TEMPLATE = {"hypotrail_run", "hypotrail_advance"}
 
 
-def test_the_tools_the_template_names_are_the_tools_the_manifest_contributes_but_the_run_tool_both_ways(page):
+def test_the_tools_the_template_names_are_the_contributed_legacy_read_and_decision_tools_both_ways(page):
     named = set(re.findall(r"hypotrail_[a-z_]+", instructions_template(page)))
     manifest = json.loads((CLIENT / "package.json").read_text(encoding="utf-8"))
     contributed = {entry["name"] for entry in manifest["contributes"]["languageModelTools"]} - NOT_IN_THE_TEMPLATE

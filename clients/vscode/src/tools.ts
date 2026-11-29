@@ -438,3 +438,5 @@ export const runTool: vscode.LanguageModelTool<RunInput> = {
     return answer(runAnswer(checked.args, await runCommand(ROOT, checked.args)));
   },
 };
+
+export { studyOf };

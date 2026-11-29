@@ -12,7 +12,7 @@ export type Cause = "not_started" | "timeout" | "too_large" | "no_json" | "incon
 
 export type Outcome =
   | { outcome: "success"; object: Record<string, unknown> }
-  | { outcome: "refusal"; exit_code: number; error: unknown }
+  | { outcome: "refusal"; exit_code: number; error: unknown; object?: Record<string, unknown> }
   | { outcome: "no_answer"; cause: Cause; exit_code: number | null; object?: Record<string, unknown>; note?: string }
   | { outcome: "client_refusal"; missing: string[] };
 
@@ -30,6 +30,16 @@ export function readStudy(root: string, study: string, since?: number): Promise<
   const args = contract.read_arguments
     .filter((argument) => since !== undefined || !argument.includes("{n}"))
     .map((argument) => argument.replace("{path}", study).replace("{n}", String(since)));
+  return start(root, args, contract.read_timeout_ms);
+}
+
+export type JourneyPart = "pause" | "cards" | "path" | "glossary";
+
+export function readJourney(root: string, study: string, part: JourneyPart, step?: string, value?: string): Promise<Outcome> {
+  const args = ["journey", `--study=${study}`, `--part=${part}`];
+  if (step !== undefined) args.push(`--step=${step}`);
+  if (value !== undefined) args.push(`--value=${value}`);
+  args.push("--json");
   return start(root, args, contract.read_timeout_ms);
 }
 
@@ -63,19 +73,19 @@ export function readTrackLesson(root: string, track: LessonTrack): Promise<Outco
   return start(root, args, contract.read_timeout_ms);
 }
 
-function start(root: string, args: string[], timeout: number, env?: NodeJS.ProcessEnv): Promise<Outcome> {
+function start(root: string, args: string[], timeout: number, env?: NodeJS.ProcessEnv, keepRefusal = false): Promise<Outcome> {
   const childEnv = { ...process.env, ...env };
   delete childEnv.GITHUB_ACTIONS;
   delete childEnv.GITHUB_WORKFLOW_REF;
   return new Promise((resolve) => {
     execFile(contract.program, [...contract.first_arguments, ...args], { cwd: root, timeout, maxBuffer: contract.max_buffer_bytes, env: childEnv }, (error, stdout) => {
-      resolve(outcomeOf(error as ExecError, String(stdout)));
+      resolve(outcomeOf(error as ExecError, String(stdout), keepRefusal));
     });
   });
 }
 
 // Text on stderr decides nothing: a refusal of the argument parser prints its usage there, and a success may print a warning.
-function outcomeOf(error: ExecError, stdout: string): Outcome {
+function outcomeOf(error: ExecError, stdout: string, keepRefusal: boolean): Outcome {
   if (error) {
     if (error.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") return noAnswer("too_large", null);
     if (error.killed === true) return noAnswer("timeout", null);
@@ -86,7 +96,9 @@ function outcomeOf(error: ExecError, stdout: string): Outcome {
   const object = parsedObject(stdout);
   if (object === undefined) return noAnswer("no_json", exitCode);
   if (exitCode === 0 && object.ok === true) return { outcome: "success", object };
-  if (exitCode !== 0 && object.ok === false) return { outcome: "refusal", exit_code: exitCode, error: object.error };
+  if (exitCode !== 0 && object.ok === false) {
+    return { outcome: "refusal", exit_code: exitCode, error: object.error, ...(keepRefusal ? { object } : {}) };
+  }
   return { outcome: "no_answer", cause: "inconsistent", exit_code: exitCode, object };
 }
 
@@ -147,6 +159,12 @@ export async function recordDecision(root: string, study: string, decision: Deci
   ];
   const outcome = await start(root, args, contract.write_timeout_ms);
   return outcome.outcome === "no_answer" ? { ...outcome, note: contract.write_no_answer_words } : outcome;
+}
+
+// A refusal can still report earlier completed writers, so keep its whole output object.
+export function advanceJourney(root: string, study: string, readSequence: number, requestId: string): Promise<Outcome> {
+  const args = ["journey", "advance", `--study=${study}`, `--read-sequence=${readSequence}`, `--request-id=${requestId}`, "--json"];
+  return start(root, args, contract.write_timeout_ms, { HYPOTRAIL_RUN_TOOL: "1" }, true);
 }
 
 // Starts one command of the run tool, with the arguments the tool built after the first ones, and the write's limits. One call starts at
