@@ -1541,6 +1541,50 @@ def test_lesson_report_trial_sentences_keep_punctuation_and_recorded_fields():
     )) == "scores too extreme or too flat (calibration slope): 0.72"
 
 
+def test_lesson_report_selection_and_exclusion_preserve_text_and_citations():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/lesson.json").read_bytes())
+    engine = catalog["data"]["engine"]
+    words = engine["trial_sentences"]
+    labels = engine["trials"]
+    assert words["selection_pick"] == (
+        "{rule_label}: {pick_label} {picked_configuration}, {best_label} {best_configuration}. "
+        "{rule_text} {one_se_source}"
+    )
+    assert words["selection_optimism"] == "{optimism_label}: {estimate}. {optimism_text} {optimism_source}"
+    assert words["family_exclusion"] == " ({excluded_label}: {excluded_reason})"
+
+    from hypotrail.ml.tabular import journey
+
+    citations = [
+        {"text": "Example citation ("},
+        {"text": "23", "value": 23, "path": "bibliography.first_page", "record_id": "method", "format": "int"},
+        {"text": ")"},
+    ]
+    pick = journey.report_trial_pick_fields(
+        labels["one_se"], labels["pick"], "the candidate", labels["best"], "Explainable Boosting Machine",
+        "The rule keeps the simplest configuration.", citations,
+    )
+    assert pick["one_se_source"] is citations
+    assert words["selection_pick"].format_map({**pick, "one_se_source": "[source]"}) == (
+        "One-standard-error rule: pick the candidate, best mean Explainable Boosting Machine. "
+        "The rule keeps the simplest configuration. [source]"
+    )
+    estimate = {
+        "text": "0.14", "value": 0.14, "record_id": "comparison",
+        "path": "model_selection.optimism.estimate", "format": "f2",
+    }
+    optimism = journey.report_trial_optimism_fields(labels["optimism"], estimate, "Average gap.", citations)
+    assert optimism["estimate"] is estimate
+    assert optimism["optimism_source"] is citations
+    assert words["selection_optimism"].format_map({
+        **optimism, "estimate": "[estimate]", "optimism_source": "[source]",
+    }) == "Approximate selection optimism: [estimate]. Average gap. [source]"
+    exclusion = journey.report_trial_exclusion_fields(labels["excluded"], {
+        "excluded_reason": "the case requires an interpretable model",
+    })
+    assert words["family_exclusion"].format_map(exclusion) == " (Excluded: the case requires an interpretable model)"
+
+
 def test_lesson_report_table_and_annex_copy_keep_the_source_boundaries():
     from hypotrail.ml.tabular.journey import report_model_fields
 
