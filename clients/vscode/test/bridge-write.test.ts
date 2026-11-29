@@ -46,11 +46,11 @@ test("a success of decide gives back the CLI's object, decision and replayed inc
 });
 
 // Each export of the bridge, marked true when calling it starts a process.
-const EXPORTS: Record<string, boolean> = { checkoutRoot: false, readStudy: true, readFigures: true, readProfile: true, readLesson: true, readTrackLesson: true, isLessonTrack: false, recordDecision: true, newRequestId: false, missingInputs: false };
+const EXPORTS: Record<string, boolean> = { checkoutRoot: false, readStudy: true, readJourney: true, readFigures: true, readProfile: true, readLesson: true, readTrackLesson: true, isLessonTrack: false, recordDecision: true, newRequestId: false, missingInputs: false };
 // The starter of the run tool, which starts the arguments the tool built: its commands are those of the tool's own contract.
 const RUN_STARTER = "runCommand";
 
-test("the bridge's exports are the test's list and the run tool's starter, both ways, and its other starters start only the commands of contract.json", async (t) => {
+test("the bridge's exports are the test's list and the run tool's starter, both ways, and its other starters start only their documented commands", async (t) => {
   assert.deepEqual(Object.keys(bridge).sort(), [...Object.keys(EXPORTS), RUN_STARTER].sort());
   const calls = recorder(t, exit(0, kept("status-success.out")));
   const exported = bridge as unknown as Record<string, (...args: unknown[]) => unknown>;
@@ -59,13 +59,16 @@ test("the bridge's exports are the test's list and the run tool's starter, both 
     if (name === "readTrackLesson") {
       await exported[name](ROOT, "temporal_regression");
       assert.deepEqual(calls[before].args, [...FIRST, "lesson", "--track=temporal_regression", "--json"]);
+    } else if (name === "readJourney") {
+      await exported[name](ROOT, STUDY, "pause", "current");
+      assert.deepEqual(calls[before].args, [...FIRST, "journey", `--study=${STUDY}`, "--part=pause", "--step=current", "--json"]);
     } else {
       await exported[name](ROOT, STUDY, DECISION);
     }
     assert.equal(calls.length - before, starts ? 1 : 0, name);
   }
   const commands = new Set(calls.map((call) => call.args[call.args.indexOf("hypotrail") + 1]));
-  assert.deepEqual([...commands].sort(), [...contract.reads, ...contract.writes].sort());
+  assert.deepEqual([...commands].sort(), [...contract.reads, ...contract.writes, "journey"].sort());
 });
 
 test("the run tool's starter starts the arguments it is given whole, after the first ones, with the write's limits, no shell, and once", async (t) => {
