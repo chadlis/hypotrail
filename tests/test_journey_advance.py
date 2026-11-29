@@ -11,9 +11,10 @@ from _study_helpers import run_json
 from test_explore import STEP_NINE, exploration_study, explore_cli, target_analysis_study
 from test_journey_answer import snapshot
 from test_tabular_init import initialize, inputs
+from test_tabular_journey_choices import _record_synthetic_choice
 
 from hypotrail import cli
-from hypotrail.core import data, lock, state, study_write, write_journal
+from hypotrail.core import canonical, data, lock, state, study_write, write_journal
 from hypotrail.core.errors import HypotrailError
 
 
@@ -714,6 +715,108 @@ def train_view(study, commands=TRAIN_COMMANDS, *, step="train_eda", with_pause=F
         "pause": {"kind": "action", "then": work} if with_pause else None,
         "steps": {"current": {"step": step, "work": work}},
     }
+
+
+def test_training_advance_resumes_only_the_verified_suffix_with_a_new_request(target_analysis_study, monkeypatch):
+    study, _ = target_analysis_study
+    preparation = _record_synthetic_choice(study, "preprocessing", "default")
+    initial = write_journal.write_sequence(study)
+
+    def active_plan(folder):
+        if write_journal.write_sequence(folder) == initial + 2 * len(STEP_NINE):
+            return plan_view(folder, [], next_after=initial + 2 * len(STEP_NINE))
+        view = train_view(folder, finish=False)
+        view["training_preparation"] = preparation
+        return view
+
+    monkeypatch.setattr(cli, "_advance_view", active_plan)
+    real_child = cli._advance_child
+    attempted = []
+
+    def interrupt(arguments):
+        attempted.append(arguments)
+        if len(attempted) == 8:
+            return 3, {"ok": False, "error": REFUSAL}
+        return real_child(arguments)
+
+    with monkeypatch.context() as interrupted:
+        interrupted.setattr(cli, "_advance_child", interrupt)
+        code, first, _ = advance(study, sequence=initial)
+    assert code != 0 and first["not_run"] == TRAIN_COMMANDS[8:]
+    assert [entry["line"] for entry in first["ran"]] == TRAIN_PROGRESS[:7]
+    assert first["write_sequence"] == initial + 14
+    initial_work = write_journal.entries(study)
+
+    retried = []
+
+    def observe(arguments):
+        retried.append(arguments)
+        return real_child(arguments)
+
+    monkeypatch.setattr(cli, "_advance_child", observe)
+    code, resumed, err = run_json(
+        "journey", "advance", "--study", study, "--read-sequence", first["write_sequence"],
+        "--request-id", "synthetic-different-parent",
+    )
+    assert code == 0 and err == "", resumed
+    assert [entry["line"] for entry in resumed["ran"]] == TRAIN_PROGRESS[7:]
+    assert resumed["not_run"] == [] and resumed["details_line"] is None and resumed["pause"]["id"] == "synthetic-next"
+    assert len(retried) == 5
+    assert next(arg for arg in attempted[-1] if arg.startswith("--request-id=")) == next(
+        arg for arg in retried[0] if arg.startswith("--request-id=")
+    )
+    journal = write_journal.entries(study)
+    assert journal[:len(initial_work)] == initial_work
+    assert len(journal) == resumed["write_sequence"] == initial + 24
+    assert sum(item["kind"] == "target_look" for entry in journal for item in entry.get("written", [])) == 7
+
+
+@pytest.mark.parametrize("damage", ["pin", "analysis", "gap", "marker", "extra", "body"])
+def test_training_advance_refuses_ineligible_or_damaged_prefix(target_analysis_study, monkeypatch, damage):
+    study, _ = target_analysis_study
+    preparation = _record_synthetic_choice(study, "preprocessing", "default")
+    identity = canonical.digest([preparation["revision"], preparation["decision_id"]])
+    index = 2 if damage == "gap" else 1
+    request = f"journey-train-eda-{identity}-{index}"
+    analysis = "special_values" if damage in ("analysis", "gap") else "target_summary"
+    code, reply, err = explore_cli(study, analysis, sequence=4, request_id=request)
+    assert code == 0 and err == "", reply
+    journal = write_journal.entries(study)
+    from hypotrail.core.explorations import record_path
+
+    path = study / record_path(reply["exploration"]["exploration_id"])
+    read_bytes = Path.read_bytes
+    if damage == "body":
+        path.write_bytes(path.read_bytes() + b"\n")
+
+    def guarded_read(candidate):
+        assert damage == "body" or candidate != path, "An ineligible Development receipt reached a full body read"
+        return read_bytes(candidate)
+
+    def captured(folder, sequence, **options):
+        current, entries = since(folder, sequence, **options)
+        if damage in ("marker", "extra") and entries[-1]["request_id"] == request:
+            exploration, mark = entries[-1]["written"]
+            written = [exploration, {**mark, "kind": "exploration_without_target"}] if damage == "marker" else [
+                exploration, mark, {"kind": "attempt", "id": "synthetic-unrelated-attempt"},
+            ]
+            return current, [*entries[:-1], {**entries[-1], "written": written}]
+        return current, entries
+
+    def never_run(_arguments):
+        pytest.fail("A malformed known training receipt must stop the plan")
+
+    with monkeypatch.context() as guard:
+        if damage == "pin":
+            guard.setenv("HYPOTRAIL_TABULAR_DEV_SHA256", "0" * 64)
+        since = write_journal.since
+        guard.setattr(write_journal, "since", captured)
+        guard.setattr(Path, "read_bytes", guarded_read)
+        guard.setattr(cli, "_advance_view", lambda folder: {**train_view(folder, finish=False), "training_preparation": preparation})
+        guard.setattr(cli, "_advance_child", never_run)
+        code, refusal, _ = advance(study, sequence=6)
+    assert code == 3 and refusal["error"]["code"] == "ARTIFACT_INTEGRITY"
+    assert write_journal.entries(study) == journal
 
 
 def test_advance_runs_the_ordered_development_explorations_and_replays_without_data(target_analysis_study, monkeypatch):

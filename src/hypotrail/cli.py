@@ -1320,13 +1320,6 @@ _ADVANCE_COMMAND_OPTIONS = {
 }
 _ADVANCE_EXPLORATIONS = {
     "structural_eda": (("quality", None), ("distribution", "horsepower")),
-    "train_eda": (
-        ("target_summary", None), ("special_values", None),
-        ("mean_by", "cylinders"), ("mean_by", "displacement"), ("mean_by", "horsepower"),
-        ("mean_by", "weight"), ("mean_by", "origin"), ("correlation", None),
-        ("distribution", "cylinders"), ("distribution", "displacement"),
-        ("distribution", "weight"), ("distribution", "origin"),
-    ),
 }
 _ADVANCE_LIVE_OPTIONS = (
     "--partition", "--repeats", "--model", "--cases", "--episode-cost-limit-usd", "--price-list",
@@ -1478,6 +1471,10 @@ def _advance_sequence(study, sequence, prefix, values, reply):
 
 
 def _journey_advance(args) -> int:
+    from hypotrail.core import study as layout, write_journal
+    from hypotrail.ml.tabular.development import PIN_ENV
+    from hypotrail.ml.tabular.exploration_records import TRAIN_EXPLORATIONS, training_progress
+
     view = _advance_view(args.study)
     pause = view.get("pause") or {}
     current = (view.get("steps") or {}).get("current") or {}
@@ -1485,11 +1482,27 @@ def _journey_advance(args) -> int:
     planned = work.get("commands", [])
     if pause.get("kind") in ("decision", "choice") or not planned:
         raise _advance_refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered.")
-    exploration = _ADVANCE_EXPLORATIONS.get(current.get("step")) if view.get("pause") is None else None
+    autonomous = view.get("pause") is None
+    training = autonomous and current.get("step") == "train_eda"
+    exploration = TRAIN_EXPLORATIONS if training else _ADVANCE_EXPLORATIONS.get(current.get("step")) if autonomous else None
     if exploration is not None and (not isinstance(planned, list) or len(planned) != len(exploration)):
         raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")
     if not args.request_id.strip():
         raise _advance_refusal("ARGUMENTS_NOT_VALID", "Give a request ID for the advance.")
+    child_requests = ()
+    start = 0
+    preparation = view.get("training_preparation") if training else None
+    if preparation is not None:
+        spec = layout.read_spec(args.study)
+        sequence, journal = write_journal.since(args.study, args.read_sequence, include_previous=True)
+        if sequence != args.read_sequence:
+            write_journal.require_current(args.study, args.read_sequence)
+        child_requests, completed = training_progress(
+            args.study, spec, journal, preparation, development_sha256=os.environ.get(PIN_ENV),
+        )
+        start = len(completed)
+        if start == len(planned):
+            raise _advance_refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered.")
     text = work["text"]
     progress = text if isinstance(text, str) else "".join(segment["text"] for segment in text)
     lines = progress.splitlines()
@@ -1502,16 +1515,17 @@ def _journey_advance(args) -> int:
         )
     sequence, previous = args.read_sequence, {}
     ran, details = [], []
-    not_run = list(planned)
+    not_run = planned[start:]
     error, exit_code = None, EXIT_OK
     refused = None
-    for index, plan in enumerate(planned):
+    for index, plan in enumerate(not_run, start):
         started = False
         try:
             prefix, values = _advance_options(plan, exploration=exploration[index] if exploration is not None else None)
             command = prefix[0]
             if command in ("run", "explore"):
-                values.setdefault("--request-id", f"{args.request_id}-{index + 1}")
+                request = child_requests[index] if child_requests else f"{args.request_id}-{index + 1}"
+                values.setdefault("--request-id", request)
             if command == "assess" and "attempt" in previous:
                 observation = previous.get("observation_set_id")
                 if not observation:
@@ -1559,6 +1573,12 @@ def _journey_advance(args) -> int:
         except (HypotrailError, OSError):
             pass  # Keep the last verified view and the original refusal.
     pause = view.get("pause")
+    if child_requests and error is None and (not_run or pause is None):
+        failure = HypotrailError(
+            "INFRASTRUCTURE_FAILURE", "The development exploration did not reach its next pause. Read the Study again.",
+            stage="infrastructure",
+        )
+        error, exit_code = failure.to_dict(), failure.exit_code
     panel_line = (pause or {}).get("panel_line")
     if panel_line is None and ran and not not_run and error is None:
         finished = (view.get("steps") or {}).get("list", [])
