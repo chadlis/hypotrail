@@ -382,9 +382,9 @@ def _explore_locked(study: Path, write: study_write.Write, analysis: str, column
     if workload_ref is None:
         raise InvalidInputError("UNSUPPORTED_CAPABILITY", "This Study's Track does not support tabular exploration.", stage="study")
     identity = {"study_revision": spec["revision"], "analysis": analysis, "column": column}
-    if (recorded := write.replay_exploration()) is not None:
-        return _replay(study, recorded, request_id, identity), True
-    write.require_current()
+    recorded = write.replay_record(lambda identifier: _replay(study, identifier, request_id, identity))
+    if recorded is not None:
+        return recorded, True
 
     declaration = canonical.loads(artifacts.read_verified(study, workload_ref))
     if analysis == "distribution":

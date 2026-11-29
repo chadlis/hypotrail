@@ -137,23 +137,30 @@ class Write:
         if (identifier := _find_exploration(self.study, self.request_id)) is not None:
             raise requests.conflict_with_an_exploration(self.request_id, identifier)
 
-    def replay_decision(self, check_recorded):
-        """The decision recorded under the `request_id`, after `check_recorded(recorded)`, or None for a new request.
-
-        For a new request, a `request_id` that names an Attempt or a Declared deviation is refused, then the write sequence is checked.
-        """
-        recorded = decisions.find_by_request(self.study, self.request_id)
+    def replay_record(self, read_recorded):
+        """Read a recorded Decision or exploration, or check a new request's namespace and Write sequence."""
+        command = self._journal.command
+        if command == DECIDE:
+            find_recorded = decisions.find_by_request
+        elif command == EXPLORE:
+            find_recorded = _find_exploration
+        else:
+            raise ValueError("This writer does not replay a Decision or an exploration.")
+        recorded = find_recorded(self.study, self.request_id)
         if recorded is not None:
-            check_recorded(recorded)
-            return recorded
+            return read_recorded(recorded)
         attempt = layout.find_by_request(self.study, self.request_id)
         if attempt is not None:
-            raise requests.conflict_with_an_attempt(self.request_id, attempt["attempt_id"])
+            raise requests.conflict_with_an_attempt(self.request_id, attempt["attempt_id"], command)
+        if command == EXPLORE:
+            decision = decisions.find_by_request(self.study, self.request_id)
+            if decision is not None:
+                raise requests.conflict_with_a_decision(self.request_id, decision["decision_id"])
         self._refuse_a_declared_deviation()
-        self._refuse_an_exploration()
-        write_journal.require_current(self.study, self.read_sequence)
+        if command == DECIDE:
+            self._refuse_an_exploration()
+        self.require_current()
         return None
-
 
     def replay_deviation(self, check_recorded):
         """The Declared deviation recorded under the `request_id`, after `check_recorded(recorded)`, or None for a new request.
@@ -172,17 +179,6 @@ class Write:
             raise requests.conflict_with_a_decision(self.request_id, decision["decision_id"])
         self._refuse_an_exploration()
         write_journal.require_current(self.study, self.read_sequence)
-        return None
-
-    def replay_exploration(self) -> str | None:
-        """Return the completed exploration ID or check the remaining request namespace."""
-        if (recorded := _find_exploration(self.study, self.request_id)) is not None:
-            return recorded
-        if (attempt := layout.find_by_request(self.study, self.request_id)) is not None:
-            raise requests.conflict_with_an_attempt(self.request_id, attempt["attempt_id"], EXPLORE)
-        if (decision := decisions.find_by_request(self.study, self.request_id)) is not None:
-            raise requests.conflict_with_a_decision(self.request_id, decision["decision_id"])
-        self._refuse_a_declared_deviation()
         return None
 
 
