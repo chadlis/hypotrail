@@ -748,6 +748,9 @@
         "discover_with_count": ": {development_rows:,} rows.",
         "discover_without_count": "."
       },
+      "after_study": {
+        "handoff": "What comes next: the handoff pack collects your decisions, the cited results and the limits for a reviewer."
+      },
       "companion": {
         "title": "Hypotrail study",
         "anchor_labels": {
@@ -2120,6 +2123,201 @@
         },
         "decision": "Decision: ",
         "figuresInPath": "Its figures"
+      },
+      "evidence": {
+        "resultsTitle": "Results",
+        "filterLabel": "Which results",
+        "filters": {
+          "current": "Current",
+          "stale": "Stale",
+          "all": "All"
+        },
+        "staleBadge": "stale",
+        "integrityBadge": "integrity error",
+        "notCited": "Not cited",
+        "empty": {
+          "current": "No current result yet.",
+          "stale": "No stale result.",
+          "all": "The study has no result yet."
+        },
+        "truncated": "Older results are not listed.",
+        "more": {
+          "template": "{n} more results are not shown here.",
+          "parameters": [
+            "n"
+          ]
+        },
+        "detailTitle": "Result detail",
+        "choose": "Choose a result to see where its figures come from.",
+        "readingDetail": "Reading this result...",
+        "reading": "Reading the study's evidence...",
+        "updating": "Updating...",
+        "loadError": "The evidence could not be read.",
+        "showList": "Show the list of results",
+        "retry": "Retry",
+        "fullId": "Full id",
+        "copyId": "Select the id",
+        "copyFallback": "The id is highlighted: copy it with the keyboard.",
+        "facts": {
+          "evaluatedOn": "Evaluated on",
+          "headline": "Result",
+          "features": "Features",
+          "preprocessing": "Preprocessing",
+          "code": "Code",
+          "exposure": "Exposure"
+        },
+        "rows": {
+          "template": "{n} rows",
+          "parameters": [
+            "n"
+          ]
+        },
+        "fingerprintMatches": {
+          "template": "{modules} · fingerprint matches",
+          "parameters": [
+            "modules"
+          ]
+        },
+        "codeChangedSince": {
+          "template": "{modules} · code changed since: {changed}",
+          "parameters": [
+            "modules",
+            "changed"
+          ]
+        },
+        "showInReport": "Show in report",
+        "notInReport": "This result is not cited in the current report",
+        "askAgent": "Ask the agent about this",
+        "staleTitle": "Why this result is stale",
+        "codeChanged": {
+          "template": "code changed: {modules}",
+          "parameters": [
+            "modules"
+          ]
+        },
+        "upstreamNotCurrent": {
+          "template": "computed from a result that is not current: {ids}",
+          "parameters": [
+            "ids"
+          ]
+        },
+        "sourcesChanged": "the case or dataset file changed",
+        "uncertaintyTitle": "Uncertainty",
+        "oneSide": "On these rows the interval stays on one side of zero.",
+        "includesZero": "The interval includes zero: on these rows the difference could be chance.",
+        "bootstrap": {
+          "template": "Paired bootstrap, {replicates} replicates, {level} level.",
+          "parameters": [
+            "replicates",
+            "level"
+          ]
+        },
+        "differenceTitle": {
+          "template": "{metric} difference: {candidate} minus {reference}",
+          "parameters": [
+            "metric",
+            "candidate",
+            "reference"
+          ]
+        },
+        "difference": {
+          "template": "{candidate} − {reference}",
+          "parameters": [
+            "candidate",
+            "reference"
+          ]
+        },
+        "metrics": {
+          "mae": "MAE",
+          "rmse": "RMSE"
+        },
+        "fits": {
+          "fit.linear": "linear model",
+          "fit.variant": "variant",
+          "fit.variant:2": "second variant",
+          "fit.variant:3": "third variant"
+        },
+        "reference": {
+          "regression": "reference (predict the mean)"
+        },
+        "lineageTitle": "Lineage",
+        "lineageIntro": "What this result depends on, and what would go stale if it changed.",
+        "lineageChoose": "Choose a result to see its lineage.",
+        "lineageLabel": {
+          "template": "Lineage of {slot}",
+          "parameters": [
+            "slot"
+          ]
+        },
+        "kinds": {
+          "source": "source",
+          "decision": "decision",
+          "result": "result",
+          "artifact": "deliverable"
+        },
+        "status": {
+          "ok": "up to date",
+          "changed": "changed since recorded",
+          "current": "current",
+          "stale": "stale",
+          "confirmed": "your decision",
+          "reconfirm_required": "needs your reconfirmation",
+          "not_rendered": "not rendered",
+          "failed": "failed"
+        },
+        "yourDecision": "your decision",
+        "noImpact": "No recorded change of a decision would make this result stale.",
+        "showTable": "Show as a table",
+        "hideTable": "Hide the table",
+        "nodesCaption": "Lineage steps, in order",
+        "edgesCaption": "Lineage links",
+        "nodeColumns": {
+          "name": "Step",
+          "kind": "Kind",
+          "status": "Status"
+        },
+        "edgeColumns": {
+          "from": "From",
+          "to": "To",
+          "role": "Role"
+        },
+        "ledgerTitle": "Exposure ledger: which rows were seen, and why",
+        "ledgerColumns": {
+          "purpose": "Purpose",
+          "partition": "Partition",
+          "rows": "Rows",
+          "activities": "Recorded by"
+        },
+        "ledgerEmpty": "No row of the dataset has been read yet.",
+        "purposes": {
+          "structural_inspection": "Structural inspection",
+          "train_eda": "EDA",
+          "train_fit": "Model fitting",
+          "validation_model_evaluation": "Model evaluation",
+          "sealed": "Sealed, not read",
+          "cross_validated_fit": "Model fitting, fold by fold",
+          "out_of_fold_evaluation": "Model evaluation on out-of-fold predictions",
+          "final_evaluation": "Final test, measured once",
+          "development_diagnostics": "Diagnostics of the models"
+        },
+        "purposeWords": {
+          "structural_inspection": "Types, missing values and categories were read; no outcome was compared.",
+          "train_eda": "Charts and summaries read the outcome on these rows.",
+          "train_fit": "A model learned from these rows.",
+          "validation_model_evaluation": "Models were compared on these rows, so they helped to choose.",
+          "sealed": "Set aside when the study was created. Nobody has read them.",
+          "cross_validated_fit": "Each fold was predicted by a model that learned from the other folds.",
+          "out_of_fold_evaluation": "Models were compared on predictions of rows they did not learn from; these rows still helped to choose.",
+          "final_evaluation": "The chosen configuration was measured once on these rows.",
+          "development_diagnostics": "The models' predictions on these rows were examined (errors, calibration, coefficients); nothing was chosen."
+        },
+        "partitions": {
+          "development": "development rows",
+          "final_test": "final test",
+          "validation": "validation rows",
+          "train": "training rows",
+          "all": "all rows"
+        }
       }
     }
   }

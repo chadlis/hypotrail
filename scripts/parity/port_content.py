@@ -263,6 +263,18 @@ _FIGURES_COPY = {
     "perFold", "intervalKind", "devFinal", "conclusionParts", "after", "running", "runningWhat",
     "limits", "fallbackHeadlines", "decidedBy", "decision", "figuresInPath",
 }
+_EVIDENCE_COPY = {
+    "resultsTitle", "filterLabel", "filters", "staleBadge", "integrityBadge", "notCited",
+    "empty", "truncated", "more", "detailTitle", "choose", "readingDetail", "reading",
+    "updating", "loadError", "showList", "retry", "fullId", "copyId", "copyFallback", "facts",
+    "rows", "fingerprintMatches", "codeChangedSince", "showInReport", "notInReport", "askAgent",
+    "staleTitle", "codeChanged", "upstreamNotCurrent", "sourcesChanged", "uncertaintyTitle",
+    "oneSide", "includesZero", "bootstrap", "differenceTitle", "difference", "metrics", "fits",
+    "reference", "lineageTitle", "lineageIntro", "lineageChoose", "lineageLabel", "kinds",
+    "status", "yourDecision", "noImpact", "showTable", "hideTable", "nodesCaption",
+    "edgesCaption", "nodeColumns", "edgeColumns", "ledgerTitle", "ledgerColumns",
+    "ledgerEmpty", "purposes", "purposeWords", "partitions",
+}
 _PANEL_COPY = {
     "stepcard": _STEP_CARD_COPY,
     "page": _PAGE_COPY,
@@ -270,6 +282,7 @@ _PANEL_COPY = {
     "lesson": _LESSON_COPY,
     "core": _CORE_COPY,
     "figures": _FIGURES_COPY,
+    "evidence": _EVIDENCE_COPY,
 }
 _PANEL_EXCLUSIONS = {
     "page": {
@@ -294,6 +307,12 @@ _PANEL_EXCLUSIONS = {
             "azureDone", "exportPlanLater",
         },
         "fallbackHeadlines": {"discover_data"},
+    },
+    "evidence": {
+        "fits": {"fit.logistic"},
+        "reference": {"binary"},
+        "purposes": {"validation_policy_selection", "out_of_fold_policy_selection"},
+        "purposeWords": {"validation_policy_selection", "out_of_fold_policy_selection"},
     },
 }
 
@@ -609,6 +628,16 @@ def read_legacy_zero_copy(source: Source) -> dict[str, str]:
     }
 
 
+def read_after_study_copy(source: Source) -> dict[str, str]:
+    """Read the English handoff sentence independently of the legacy export."""
+    module = ast.parse(source.content, source.path)
+    function, = [node for node in module.body if isinstance(node, ast.FunctionDef) and node.name == "junior_text"]
+    head, = [node.value for node in function.body if isinstance(node, ast.Assign)
+             and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+             and node.targets[0].id == "head"]
+    return {"handoff": ast.literal_eval(head)}
+
+
 def _english_branch(node: ast.Dict) -> ast.expr:
     branch, = [value for key, value in _dictionary_items(node) if ast.literal_eval(key) == "en"]
     return branch
@@ -708,6 +737,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
             "python": {
                 "duplicate_rows": read_duplicate_texts(sources[f"{_ENGINE}/junior.py"]),
                 "legacy_zero_copy": read_legacy_zero_copy(sources[f"{_ENGINE}/junior.py"]),
+                "after_study": read_after_study_copy(sources[f"{_ENGINE}/after_study.py"]),
                 "companion": read_companion_copy(sources[f"{_ENGINE}/companion_env.py"]),
                 "progress": read_progress_copy(sources[f"{_ENGINE}/progress.py"]),
                 "defensibility": read_defensibility_copy(sources[f"{_ENGINE}/panel_digest.py"]),

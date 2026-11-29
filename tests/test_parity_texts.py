@@ -700,3 +700,38 @@ def test_availability_timeline_keeps_english_reasons_as_source_strings():
         "unknown": " Not documented ",
         "target": "Measured after the moment",
     }
+
+
+def test_after_study_copy_keeps_the_handoff_sentence_and_omits_azure():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "framework/mlkit/study/after_study.py",
+        b"def junior_text(supported, reason, words, lang):\n"
+        b"    if lang == 'fr':\n"
+        b"        head = 'French'\n"
+        b"        return head\n"
+        b"    head = ('  Reviewer ' 'handoff.  ')\n"
+        b"    tail = f'Azure ML export: {reason}'\n"
+        b"    return head + tail\n",
+    )
+    assert program["read_after_study_copy"](source) == {"handoff": "  Reviewer handoff.  "}
+
+
+def test_evidence_copy_preserves_regression_labels_and_omits_binary_and_notebook_copy():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "clients/vscode-companion/media/copy/evidence.js",
+        b"HT.copy.evidence = {"
+        b" includesZero: '  The interval includes zero.  ',"
+        b" reference: {binary: 'Baseline', regression: 'Reference'},"
+        b" fits: {'fit.linear': 'Linear', 'fit.logistic': 'Logistic'},"
+        b" purposes: {out_of_fold_evaluation: 'Model evaluation', validation_policy_selection: 'Rule selection'},"
+        b" showInNotebook: 'Show in notebook'"
+        b"};\n",
+    )
+    assert program["read_panel_copy"](source) == {
+        "includesZero": "  The interval includes zero.  ",
+        "reference": {"regression": "Reference"},
+        "fits": {"fit.linear": "Linear"},
+        "purposes": {"out_of_fold_evaluation": "Model evaluation"},
+    }
