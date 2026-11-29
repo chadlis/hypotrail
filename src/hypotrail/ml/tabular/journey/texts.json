@@ -841,6 +841,18 @@
         "penalty": "penalty",
         "replicate": "bootstrap replicate"
       },
+      "defensibility": {
+        "meaning": "Defensible means the study can support its conclusion before a reviewer: every decision taken in your words, the model chosen by you, the final test opened once, the conclusion written, and no stale figure.",
+        "checklist": {
+          "framing_in_your_words": "The framing decisions, taken in your words",
+          "model_chosen_by_you": "The model, chosen by you",
+          "final_test_opened_once": "The final test, opened once",
+          "conclusion_written": "The conclusion, written",
+          "no_stale_figure": "No stale figure"
+        },
+        "not_alarm": "This is not an alarm: it is the list of what the study must gather by the end. It turns to a warning only when something is wrong (a decision to confirm again, a stale figure, an automatic decision to review).",
+        "limits_lead": "The study is defensible, with these limits:"
+      },
       "guidance": {
         "adopt": "I adopt this decision",
         "change": "Change something",
@@ -895,6 +907,13 @@
         "cv_method_words": {
           "kfold_quantile": "stratified on target quantiles"
         }
+      },
+      "criterion": {
+        "out_of_fold_error": "out-of-fold error",
+        "mae_term": "Mean absolute error (MAE)",
+        "mae_explanation": "The average size of an error, in the unit of the target: every error weighs the same. The criterion is the share of the reference's (predict the mean) MAE the model must remove. Proposed by default: it reads directly in the unit of the target, and a few large errors do not dominate it.",
+        "rmse_term": "Root mean squared error (RMSE)",
+        "rmse_explanation": "Also in the unit of the target, but each error is squared before the average, so large errors weigh more. Choose it if one big miss is much worse than several small ones."
       }
     },
     "panel": {

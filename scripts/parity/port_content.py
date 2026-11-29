@@ -188,6 +188,22 @@ def read_english_python(source: Source) -> list[dict]:
     return records
 
 
+def read_selected_python_literals(source: Source, selection: dict[int, str]) -> dict[str, str]:
+    """Read literal English arguments for explicitly reviewed source locations."""
+    result = {}
+    for entry in read_english_python(source):
+        line = entry["line"]
+        if line not in selection or entry["english"]["kind"] != "literal":
+            continue
+        name = selection[line]
+        if name in result:
+            raise ValueError(f"Ambiguous pinned literal at {source.path}:{line}.")
+        result[name] = entry["english"]["value"]
+    if result.keys() != set(selection.values()):
+        raise ValueError(f"Pinned literal not found in {source.path}.")
+    return result
+
+
 def read_english_javascript(source: Source) -> dict:
     """Parse the panel copy without loading it as a JavaScript program."""
     if _source_kind(source.path) != "javascript":
@@ -472,10 +488,12 @@ def named_template(node: dict, fields: dict[str, str]) -> str:
         return node["value"].replace("{", "{{").replace("}", "}}")
     if kind == "template":
         return "".join(named_template(part, fields) for part in node["parts"])
-    if kind == "hole" and node["format"] is None and node["conversion"] is None:
+    if kind == "hole":
         expression = ast.dump(ast.parse(node["expression"], mode="eval").body)
         if expression in fields:
-            return "{" + fields[expression] + "}"
+            conversion = "!" + node["conversion"] if node["conversion"] is not None else ""
+            format_spec = ":" + named_template(node["format"], fields) if node["format"] is not None else ""
+            return "{" + fields[expression] + conversion + format_spec + "}"
     raise ValueError("Unmapped journey template syntax.")
 
 
@@ -537,6 +555,11 @@ def read_progress_copy(source: Source) -> dict[str, str]:
     return {**dict(zip(("started", "running", "done", "stopped"), states, strict=True)), **steps}
 
 
+def read_defensibility_copy(source: Source) -> dict:
+    """Read the English defensibility note and checklist labels."""
+    return ast.literal_eval(_english_branch(_assignments(source)["DEFENSIBILITY_NOTE"]))
+
+
 def read_guidance_copy(source: Source) -> dict[str, str]:
     """Select the original English labels for the fixed picker options."""
     labels = _assignments(source)["OPTION_LABELS"]
@@ -551,6 +574,13 @@ _AUDIENCE_LABELS = {
     "model_words": ("fit.logistic",),
     "verdict_words": ("adopt_policy",),
     "cv_method_words": ("kfold_stratified", "temporal_folds"),
+}
+_CRITERION_LITERALS = {
+    365: "out_of_fold_error",
+    445: "mae_term",
+    446: "mae_explanation",
+    459: "rmse_term",
+    461: "rmse_explanation",
 }
 
 
@@ -581,8 +611,10 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "duplicate_rows": read_duplicate_texts(sources[f"{_ENGINE}/junior.py"]),
                 "companion": read_companion_copy(sources[f"{_ENGINE}/companion_env.py"]),
                 "progress": read_progress_copy(sources[f"{_ENGINE}/progress.py"]),
+                "defensibility": read_defensibility_copy(sources[f"{_ENGINE}/panel_digest.py"]),
                 "guidance": read_guidance_copy(sources[f"{_ENGINE}/guidance.py"]),
                 "audience": read_audience_copy(sources[f"{_ENGINE}/audience.py"]),
+                "criterion": read_selected_python_literals(sources[f"{_ENGINE}/criterion.py"], _CRITERION_LITERALS),
             },
             "panel": {name: read_panel_copy(sources[f"{_COPY}/{name}.js"]) for name in _PANEL_COPY},
         },
@@ -615,7 +647,10 @@ def main() -> int:
     files = {output / f"{kind}.json": catalog for kind, catalog in catalogs.items()}
     if args.manifest:
         dispositions, destination = args.manifest
-        files[destination.resolve()] = source_manifest(sources, json.loads(dispositions.read_bytes()))
+        destination = destination.resolve()
+        if destination in {file.resolve() for file in files}:
+            parser.error("The manifest must use a separate output file.")
+        files[destination] = source_manifest(sources, json.loads(dispositions.read_bytes()))
     for destination in files:
         if destination.resolve().is_relative_to(old):
             parser.error("The pinned legacy repository is read-only.")

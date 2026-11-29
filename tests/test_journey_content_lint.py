@@ -13,7 +13,7 @@ _CONTENT = _ROOT / "ml" / "tabular" / "journey"
 _CATALOGS = tuple(sorted(_CONTENT.glob("*.json")))
 _SLOT = re.compile(
     r"\{\{(?:(?:fact|slot|r):[^{}]+|[a-zA-Z_]\w*)\}\}"
-    r"|(?<!\{)\{[a-zA-Z_]\w*(?::[^{}]+)?\}(?!\})"
+    r"|(?<!\{)\{[a-zA-Z_]\w*(?:![ars])?(?::[^{}]+)?\}(?!\})"
 )
 _DIGIT = re.compile(r"[0-9]")
 _OPEN_CARD_OPTIONS = re.compile(r"\b(?:MAE|RMSE|EBM|ridge|Explainable Boosting)\b", re.IGNORECASE)

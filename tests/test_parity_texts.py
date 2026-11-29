@@ -552,3 +552,47 @@ def test_panel_page_and_learning_copy_omit_out_of_scope_ui():
         "cardStep": {"template": "Step: {name}", "parameters": ["name"]},
         "exportButton": "Export",
     }
+
+
+def test_named_template_keeps_python_conversion_and_formatting():
+    import ast
+
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "framework/mlkit/study/criterion.py",
+        b"_t(lang, f'{point:g} from {measure!r}', 'French')\n",
+    )
+    record, = program["read_english_python"](source)
+    fields = {ast.dump(ast.parse(name, mode="eval").body): name for name in ("point", "measure")}
+    template = program["named_template"](record["english"], fields)
+    assert template == "{point:g} from {measure!r}"
+    assert template.format(point=8.125, measure="Relative error") == "8.125 from 'Relative error'"
+
+
+def test_pinned_python_literal_selection_rejects_dynamic_copy():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "framework/mlkit/study/criterion.py",
+        b"_t(lang, '  Metric  ', 'French')\n_t(lang, f'{shape}', 'French')\n",
+    )
+    assert program["read_selected_python_literals"](source, {1: "criterion"}) == {
+        "criterion": "  Metric  ",
+    }
+    with pytest.raises(ValueError, match="Pinned literal not found"):
+        program["read_selected_python_literals"](source, {2: "criterion"})
+
+
+def test_defensibility_copy_keeps_the_checklist_and_explanation_verbatim():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "framework/mlkit/study/panel_digest.py",
+        b"DEFENSIBILITY_NOTE = {'en': {'meaning': '  Exact  ',"
+        b" 'checklist': {'final_test_opened_once': 'The final test, opened once'},"
+        b" 'not_alarm': 'Still pending', 'limits_lead': 'Limits:'}, 'fr': not_needed()}\n",
+    )
+    assert program["read_defensibility_copy"](source) == {
+        "meaning": "  Exact  ",
+        "checklist": {"final_test_opened_once": "The final test, opened once"},
+        "not_alarm": "Still pending",
+        "limits_lead": "Limits:",
+    }

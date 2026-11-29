@@ -138,7 +138,9 @@
               },
               "python": {
                 "type": "object",
-                "required": ["duplicate_rows", "companion", "progress", "guidance", "audience"],
+                "required": [
+                  "duplicate_rows", "companion", "progress", "defensibility", "guidance", "audience", "criterion"
+                ],
                 "additionalProperties": {"type": "object"}
               },
               "panel": {
