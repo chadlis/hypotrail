@@ -13,7 +13,7 @@ from hypotrail.core import study as layout
 from hypotrail.core.errors import InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 from hypotrail.ml.study import MODE
-from hypotrail.ml.tabular import development, variants
+from hypotrail.ml.tabular import development, families, variants
 from hypotrail.ml.tabular.configuration import (
     INNER_FOLDS, INNER_SEED, RIDGE_ALPHA, RIDGE_GRID, Preparation, choose_ridge,
 )
@@ -47,7 +47,7 @@ def run_locked(
             stage="metrics", details={"partition": partition},
         )
     declaration = canonical.loads(artifacts.read_verified(study, workload_ref))
-    variant = variants.declared_linear_variant(declaration, config_id)
+    variant = variants.declared_variant(declaration, config_id)
     if config_id not in ("mean_baseline", "linear") and variant is None:
         raise InvalidInputError(
             "CONFIGURATION_NOT_DECLARED", "The Workload has no such Configuration.",
@@ -182,6 +182,8 @@ def _fit_development(
             }}
         elif alpha is not None:
             parameters = {"alpha": alpha}
+    elif configuration in variants.MODEL_FAMILIES and preparation is not None:
+        predictions, parameters = families.fit_development(configuration, rows, observed, membership, fold_ids, preparation)
     else:
-        raise ValueError("Unknown development Configuration or missing linear preparation.")
+        raise ValueError("Unknown development Configuration or missing preparation.")
     return tuple(predictions.tolist()), parameters

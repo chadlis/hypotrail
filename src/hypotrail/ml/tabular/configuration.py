@@ -97,18 +97,26 @@ class Preparation:
         return Pipeline([("prepare", prepare), ("model", estimator)])
 
 
-def choose_ridge(preparation: Preparation, inputs: np.ndarray, targets: np.ndarray) -> dict:
-    """Select the penalty on the outer training rows in the export's source order."""
+def choose_parameter(inputs: np.ndarray, targets: np.ndarray, values: Sequence, predict) -> dict:
+    """Select a grid value on the outer training rows in the export's source order."""
     splits = list(KFold(n_splits=INNER_FOLDS, shuffle=True, random_state=INNER_SEED).split(inputs))
-    best, best_error = RIDGE_GRID[0], float("inf")
+    best, best_error = values[0], float("inf")
     scores = []
-    for alpha in RIDGE_GRID:
+    for value in values:
         errors = []
         for train, validation in splits:
-            pipeline = preparation.pipeline(alpha).fit(inputs[train], targets[train])
-            errors.append(float(np.mean(np.abs(targets[validation] - pipeline.predict(inputs[validation])))))
+            prediction = predict(inputs[train], targets[train], inputs[validation], value)
+            errors.append(float(np.mean(np.abs(targets[validation] - prediction))))
         mean = sum(errors) / len(errors)
-        scores.append({"value": alpha, "mean": mean})
+        scores.append({"value": value, "mean": mean})
         if mean < best_error - 1e-12:
-            best, best_error = alpha, mean
+            best, best_error = value, mean
     return {"value": best, "inner_scores": scores}
+
+
+def choose_ridge(preparation: Preparation, inputs: np.ndarray, targets: np.ndarray) -> dict:
+    """Select the penalty using the declared linear pipeline on each inner split."""
+    def predict(train, observed, evaluation, alpha):
+        return preparation.pipeline(alpha).fit(train, observed).predict(evaluation)
+
+    return choose_parameter(inputs, targets, RIDGE_GRID, predict)
