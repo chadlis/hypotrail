@@ -856,6 +856,19 @@
           "done": "Every step of the plan is done."
         },
         "guided_proposal_tail": "If it suits you, say that you adopt it; otherwise say what you change.",
+        "proposal": "Proposal on {decision}: \"{restatement}\"",
+        "recommendation": "Recommended: {reason}",
+        "next_run": "Next: {activity}, run without asking you{on}.",
+        "data_card": {
+          "sealed": "The holdout (final test), {sealed_rows} rows, stays sealed and is opened once at the end.",
+          "target": "The target is {target}{target_suffix}.",
+          "explanation": "The data card shows what one row describes, the columns grouped with their meaning, and {sample_rows_in_words} development rows drawn at random, target included: a look at the target, counted in the exposure ledger. Nothing is decided at this step."
+        },
+        "criterion_status": {
+          "final": "on the holdout (final test)",
+          "development": "on the development set",
+          "line": "The success criterion is {status} {population}."
+        },
         "decision_after_run": "Once it is done, you decide: {question}",
         "question_answered_by_run": "It answers this question: {question}",
         "step_limits": {
@@ -1074,6 +1087,11 @@
         "cv_method_words": {
           "kfold_quantile": "stratified on target quantiles",
           "temporal_folds": "folds in time order"
+        },
+        "activity_variants": {
+          "2": "the second variant model",
+          "3": "the third variant model",
+          "fallback": "an analysis"
         }
       },
       "criterion": {

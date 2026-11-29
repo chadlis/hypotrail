@@ -3408,6 +3408,79 @@
       "residuals_by_heading": "Residuals by period",
       "chosen_model": "Chosen model",
       "proposed_model": "Proposed model"
+    },
+    "engine": {
+      "brief": {
+        "title": "The use case",
+        "problem": "The problem",
+        "decision": "The decision helped",
+        "objective": "The objective",
+        "production": "In production",
+        "data_provenance": "Where the data come from",
+        "users_and_cost_of_error": "Who uses it, and what an error costs",
+        "out_of_scope_and_risks": "Out of scope and risks",
+        "links": "What it changes for the study"
+      },
+      "trials": {
+        "heading": "Variants and model families",
+        "intro": "The candidate model and the variants you named, compared on the same folds. Each variant is one trial of the budget; the final test is not affected by this choice.",
+        "budget": "Variant budget",
+        "budget_text": "variants confirmed out of",
+        "shortlist": "Which model families are worth a trial?",
+        "flags": "What the diagnostics of the linear model flagged",
+        "no_flags": "Nothing was flagged.",
+        "excluded": "Excluded",
+        "selection": "The configurations compared fold by fold",
+        "metric": {
+          "mae": "Out-of-fold MAE by fold (mean, standard error)"
+        },
+        "cols": [
+          "Configuration",
+          "Question",
+          "Mean",
+          "Standard error",
+          "Difference with the candidate (± one standard error)",
+          "Within one standard error of the best"
+        ],
+        "one_se": "One-standard-error rule",
+        "pick": "pick",
+        "best": "best mean",
+        "optimism": "Approximate selection optimism",
+        "advice": "Advice",
+        "tuning": "Hyperparameter chosen in each outer fold (nested cross-validation)",
+        "tuning_cols": [
+          "Configuration",
+          "Parameter",
+          "Fold",
+          "Value chosen"
+        ],
+        "ebm": "Shape functions of the Explainable Boosting Machine",
+        "ebm_cols": [
+          "Term",
+          "Kind",
+          "Importance"
+        ],
+        "hgb": "Permutation importance of the gradient boosting model (out of fold)",
+        "hgb_cols": [
+          "Input column",
+          "Importance"
+        ],
+        "pending": "No evaluation compares the variants yet: the comparison appears once the variants are fitted and evaluated.",
+        "candidate": "the candidate",
+        "yes": "yes",
+        "no": "no",
+        "main": "feature",
+        "interaction": "interaction"
+      },
+      "diagnostic_checks": {
+        "nonlinearity": "a shape the linear model does not follow",
+        "interaction": "a score whose effect differs by group (an interaction)",
+        "calibration_slope": "scores too extreme or too flat (calibration slope)"
+      },
+      "variant_names": {
+        "fit.variant:2": "Second variant",
+        "fit.variant:3": "Third variant"
+      }
     }
   }
 }

@@ -137,3 +137,47 @@ def eda_rare_category_variant(displayed_count: str) -> str:
 def eda_request_question_variant(activity: str) -> str:
     """Choose the wording for a distribution or target mean request."""
     return "distribution" if activity == "eda.distribution" else "mean_by"
+
+
+def _guide_decision_words(decision: str, audience: Mapping[str, Mapping[str, str]]) -> str:
+    return (audience["decision_words"].get(decision) or audience["step_words"].get(decision)
+            or " ".join(str(decision).split("_")))
+
+
+def _guide_activity_words(activity: str | None, audience: Mapping[str, Mapping[str, str]]) -> str:
+    base, separator, column = str(activity or "").partition(":")
+    variants = audience["activity_variants"]
+    if base == "fit.variant" and column in ("2", "3"):
+        return variants[column]
+    words = audience["activity_words"].get(base, variants["fallback"])
+    return f"{words} ({column})" if separator and column else words
+
+
+def guide_proposal_fields(decision: str, label: str, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the Decision and its recorded restatement to the proposal wording."""
+    return {"decision": _guide_decision_words(decision, audience), "restatement": label}
+
+
+def guide_recommendation_fields(rec: Mapping[str, str]) -> dict[str, str]:
+    """Bind the reason for the Track's recommendation."""
+    return {"reason": rec["why"]}
+
+
+def guide_run_fields(activity: str | None, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the activity wording for a tabular run before the next pause."""
+    return {"activity": _guide_activity_words(activity, audience), "on": ""}
+
+
+def guide_sealed_count_fields(holdout: int) -> dict[str, str]:
+    """Bind the formatted size of the sealed Partition without reading its rows."""
+    return {"sealed_rows": f"{holdout:,}"}
+
+
+def guide_target_fields(target: str, unit: str | None) -> dict[str, str]:
+    """Bind the target and optional unit from the Workload."""
+    return {"target": target, "target_suffix": f" ({unit})" if unit else ""}
+
+
+def guide_criterion_status_fields(words: str, where: str) -> dict[str, str]:
+    """Bind the recorded criterion status with its evaluation population."""
+    return {"status": words, "population": where}

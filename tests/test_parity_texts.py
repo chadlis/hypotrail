@@ -1103,3 +1103,61 @@ def test_lesson_findings_keep_bound_numbers_separate_from_words():
             "corrNone": "No pair reaches the flag level.",
         },
     }
+
+
+def test_guide_proposal_and_next_run_keep_the_original_decision_and_activity_words():
+    from hypotrail.ml.tabular.journey import guide_proposal_fields, guide_recommendation_fields, guide_run_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]
+    guide = copy["guide"]
+    audience = copy["audience"]
+    assert guide["proposal"].format_map(guide_proposal_fields("prediction_time", "Use the known columns.", audience)) == (
+        'Proposal on the prediction moment: "Use the known columns."'
+    )
+    assert guide["next_run"].format_map(guide_run_fields("eda.distribution:weight", audience)) == (
+        "Next: the distribution of a column (weight), run without asking you."
+    )
+    assert guide["next_run"].format_map(guide_run_fields("fit.variant:2", audience)) == (
+        "Next: the second variant model, run without asking you."
+    )
+    assert guide["recommendation"].format_map(guide_recommendation_fields({"why": "Use the fixed plan."})) == (
+        "Recommended: Use the fixed plan."
+    )
+
+
+def test_data_card_copy_keeps_sealed_count_target_and_sample_wording():
+    from hypotrail.ml.tabular.journey import guide_sealed_count_fields, guide_target_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    card = catalog["data"]["python"]["guide"]["data_card"]
+    assert card["sealed"].format_map(guide_sealed_count_fields(1200)) == (
+        "The holdout (final test), 1,200 rows, stays sealed and is opened once at the end."
+    )
+    assert card["target"].format_map(guide_target_fields("weight", "kg")) == "The target is weight (kg)."
+    assert card["target"].format_map(guide_target_fields("weight", "")) == "The target is weight."
+    assert "eight development rows" in card["explanation"].format(sample_rows_in_words="eight")
+    assert "six development rows" in card["explanation"].format(sample_rows_in_words="six")
+
+
+def test_criterion_status_copy_keeps_the_population_and_original_warning():
+    from hypotrail.ml.tabular.journey import guide_criterion_status_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]
+    criterion = copy["guide"]["criterion_status"]
+    assert criterion["line"].format_map(guide_criterion_status_fields(
+        copy["legacy_zero_copy"]["uncertain"], criterion["development"],
+    )) == "The success criterion is uncertain (its confidence interval includes 0) on the development set."
+    assert criterion["final"] == "on the holdout (final test)"
+
+
+def test_lesson_report_keeps_its_own_brief_and_variant_labels():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/lesson.json").read_bytes())
+    engine = catalog["data"]["engine"]
+    assert engine["brief"]["decision"] == "The decision helped"
+    assert engine["brief"]["data_provenance"] == "Where the data come from"
+    assert engine["trials"]["metric"] == {"mae": "Out-of-fold MAE by fold (mean, standard error)"}
+    assert "legacy" not in engine["trials"]
+    assert engine["diagnostic_checks"]["nonlinearity"] == "a shape the linear model does not follow"
+    assert engine["variant_names"]["fit.variant:2"] == "Second variant"

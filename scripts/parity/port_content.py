@@ -1089,6 +1089,22 @@ def read_audience_copy(source: Source) -> dict[str, dict[str, str]]:
     }
 
 
+def read_activity_variant_copy(source: Source) -> dict[str, str]:
+    """Read the English special activity labels and unknown-activity fallback."""
+    tree = ast.parse(source.content, source.path)
+    function, = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "activity_words"]
+    variants, = [node for node in function.body if isinstance(node, ast.If)
+                 and _is_expression(node.test, "base == 'fit.variant' and column in ('2', '3')")]
+    variant_labels = variants.body[-1].value
+    if not isinstance(variant_labels, ast.Subscript) or not _is_expression(variant_labels.slice, "column"):
+        raise ValueError("Unmapped activity variant labels.")
+    words = _assigned_expression(function.body, "words")
+    fallback = words.orelse
+    if not isinstance(fallback, ast.Call) or not _is_expression(fallback.func, "ACTIVITY_WORDS.get"):
+        raise ValueError("Unmapped activity wording fallback.")
+    return {**ast.literal_eval(variant_labels.value), "fallback": ast.literal_eval(fallback.args[1])}
+
+
 _STATEMENT_BINDINGS = {
     "metric_observed": "metric_claim_fields",
     "comparison_observed": "comparison_claim_fields",
@@ -1265,19 +1281,53 @@ def read_guide_copy(source: Source) -> dict:
     assignments = _assignments(source)
     plan, = [value for key, value in _dictionary_items(assignments["PLAN_RECAP_WORDS"])
              if isinstance(key, ast.Name) and key.id == "EN"]
-    fields = read_binding_fields(_JOURNEY_MODULE.read_bytes(), "question_follow_up_fields")
+    bindings = _JOURNEY_MODULE.read_bytes()
+    fields = read_binding_fields(bindings, "question_follow_up_fields")
     passages = {entry["line"]: entry["english"] for entry in read_english_python(source)
-               if entry["line"] in (1286, 1328, 1330)}
+               if entry["line"] in (1013, 1228, 1251, 1253, 1267, 1279, 1286, 1302, 1328, 1330)}
     tail = passages[1286]
     if tail["kind"] != "literal":
         raise ValueError("Unmapped guided proposal tail.")
+    explanation = passages[1253]
+    if explanation["kind"] != "literal" or explanation["value"].count("eight development rows") != 1:
+        raise ValueError("Unmapped data-card sample explanation.")
     return {
         "plan": ast.literal_eval(plan),
         "guided_proposal_tail": tail["value"],
+        "proposal": named_template(passages[1279], _guide_binding_fields(bindings, "guide_proposal_fields", {
+            "audience.decision_words(decision)": "_guide_decision_words(decision, audience)",
+        })),
+        "recommendation": named_template(passages[1267], read_binding_fields(bindings, "guide_recommendation_fields")),
+        "next_run": named_template(passages[1302], _guide_binding_fields(bindings, "guide_run_fields", {
+            "audience.activity_words(activity)": "_guide_activity_words(activity, audience)",
+            "on": "''",
+        })),
+        "data_card": {
+            "sealed": named_template(passages[1228], _guide_binding_fields(bindings, "guide_sealed_count_fields", {
+                "_int(holdout, lang)": 'f"{holdout:,}"',
+            })),
+            "target": named_template(passages[1251], _guide_binding_fields(bindings, "guide_target_fields", {
+                "positive": 'f" ({unit})" if unit else ""',
+            })),
+            "explanation": explanation["value"].replace("eight development rows", "{sample_rows_in_words} development rows"),
+        },
+        "criterion_status": {
+            **read_selected_python_literals(source, {1007: "final", 1009: "development"}),
+            "line": named_template(passages[1013], read_binding_fields(bindings, "guide_criterion_status_fields")),
+        },
         "decision_after_run": named_template(passages[1328], fields),
         "question_answered_by_run": named_template(passages[1330], fields),
         "step_limits": read_english_pairs(source, "STEP_LIMITS"),
     }
+
+
+def _guide_binding_fields(bindings: bytes, name: str, expressions: dict[str, str]) -> dict[str, str]:
+    fields = read_binding_fields(bindings, name)
+    for legacy, ported in expressions.items():
+        old = ast.dump(ast.parse(legacy, mode="eval").body)
+        new = ast.dump(ast.parse(ported, mode="eval").body)
+        fields[old] = fields.pop(new)
+    return fields
 
 
 def read_trial_copy(source: Source) -> dict:
@@ -1316,10 +1366,30 @@ def read_trial_copy(source: Source) -> dict:
     }
 
 
+def read_report_engine_copy(narrative: Source, trials: Source, html: Source) -> dict:
+    """Read the report-specific brief and comparison labels authored outside YAML."""
+    brief = ast.literal_eval(_english_branch(_assignments(narrative)["BRIEF_LABELS"]))
+    trials_constants = _assignments(trials)
+    labels = ast.literal_eval(_english_branch(trials_constants["LABELS"]))
+    labels.pop("legacy")
+    labels["metric"] = {"mae": labels["metric"]["mae"]}
+    return {
+        "brief": brief,
+        "trials": labels,
+        "diagnostic_checks": ast.literal_eval(_english_branch(trials_constants["CHECK_WORDS"])),
+        "variant_names": ast.literal_eval(_assignments(html)["MODEL_NAMES_EXTRA"]),
+    }
+
+
 def static_catalogs(sources: list[Source]) -> dict[str, dict]:
     sources = {source.path: source for source in sources}
     catalogs = {kind: static_catalog(sources[f"{_CONTENT}/{kind}.yaml"]) for kind in _STATIC_FILES}
     catalogs["lesson"] = lesson_catalog(sources[f"{_CONTENT}/lesson.yaml"], sources[f"{_CONTENT}/report.yaml"])
+    catalogs["lesson"]["data"]["engine"] = read_report_engine_copy(
+        sources[f"{_ENGINE}/render_narrative.py"],
+        sources[f"{_ENGINE}/render_trials.py"],
+        sources[f"{_ENGINE}/render_html.py"],
+    )
     catalogs["steps"]["data"]["engine"] = read_engine_step_texts(sources[f"{_ENGINE}/state.py"])
     catalogs["texts"] = {
         "schema_version": "journey-content/1",
@@ -1346,7 +1416,10 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "defensibility": read_defensibility_copy(sources[f"{_ENGINE}/panel_digest.py"]),
                 "guidance": read_english_pairs(sources[f"{_ENGINE}/guidance.py"], "OPTION_LABELS"),
                 "availability": read_english_pairs(sources[f"{_ENGINE}/case_display.py"], "REASONS"),
-                "audience": read_audience_copy(sources[f"{_ENGINE}/audience.py"]),
+                "audience": {
+                    **read_audience_copy(sources[f"{_ENGINE}/audience.py"]),
+                    "activity_variants": read_activity_variant_copy(sources[f"{_ENGINE}/audience.py"]),
+                },
                 "criterion": read_selected_python_literals(sources[f"{_ENGINE}/criterion.py"], _CRITERION_LITERALS),
             },
             "panel": {name: read_panel_copy(sources[f"{_COPY}/{name}.js"]) for name in _PANEL_COPY},
