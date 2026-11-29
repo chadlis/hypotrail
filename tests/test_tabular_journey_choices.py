@@ -1,11 +1,14 @@
+import csv
 import json
+import math
 from pathlib import Path
 
 import pytest
 from _study_helpers import EXAMPLES, run_json
-from test_tabular_comparison import assess, command, compare
+from test_explore import explore_cli
+from test_tabular_comparison import assess, command, compare, observations
 from test_tabular_init import initialize, tabular_inputs
-from test_tabular_run import development_study, execute
+from test_tabular_run import authorize_export, development_study, execute
 
 from hypotrail.core import artifacts, canonical, decisions, journey as guide, study as layout
 from hypotrail.core.errors import IntegrityError
@@ -412,17 +415,17 @@ def test_criterion_state_obeys_the_old_threshold_and_interval_rule(point, low, h
     assert criterion_assessment(value, None, configuration="linear")["status"] == "not_assessed"
 
 
-def _record_synthetic_feature_selection(study, option_id):
+def _record_synthetic_choice(study, step, option_id, *, evidence=()):
     status = command("status", "--study", study)
     revision = layout.read_spec(study)["revision"]
     # Supply a typed answer from the test fixture without changing which pauses the CLI serves.
     record, replayed = decisions.decide(
-        study, author="proxy", request_id=f'synthetic-availability-{status["write_sequence"]}',
+        study, author="proxy", request_id=f'synthetic-{step}-{status["write_sequence"]}',
         read_sequence=status["write_sequence"],
         prepare_answer=lambda _: {
-            "question": "Which synthetic features will be kept?", "option": "Synthetic feature selection",
-            "author": "proxy", "source": "Synthetic test fixture", "cited_ids": [revision],
-            "question_id": "journey:feature_availability", "option_id": option_id, "words": None,
+            "question": "Which synthetic value will be kept?", "option": "Synthetic choice",
+            "author": "proxy", "source": "Synthetic test fixture", "cited_ids": sorted([revision, *evidence]),
+            "question_id": f"journey:{step}", "option_id": option_id, "words": None,
         },
     )
     assert not replayed
@@ -447,7 +450,7 @@ def test_native_fit_and_diagnostics_agree_on_applied_uncertain_features(developm
     from hypotrail.ml.tabular.diagnostics import read_development
 
     study, _ = development_study
-    _record_synthetic_feature_selection(study, 'keep:["acceleration"]')
+    _record_synthetic_choice(study, "feature_availability", 'keep:["acceleration"]')
     _, baseline = assess(study, "mean_baseline")
     fitted, linear = assess(study, "linear")
     resolved = fitted["effective_config"]["configuration"]["declared"]["preparation"]
@@ -457,7 +460,7 @@ def test_native_fit_and_diagnostics_agree_on_applied_uncertain_features(developm
     arguments = {"linear_assessment_id": linear["assessment_id"], "baseline_assessment_id": baseline["assessment_id"]}
     assert "acceleration" in {item["column"] for item in read_development(study, **arguments)["by_feature"]}
 
-    _record_synthetic_feature_selection(study, "keep:[]")
+    _record_synthetic_choice(study, "feature_availability", "keep:[]")
     monkeypatch.delenv("HYPOTRAIL_TABULAR_DEV_FILE")
     monkeypatch.delenv("HYPOTRAIL_TABULAR_DEV_SHA256")
     with pytest.raises(IntegrityError, match="recorded features"):
@@ -468,7 +471,7 @@ def test_fit_refuses_a_feature_choice_outside_the_frozen_alternatives_before_exp
     from hypotrail.ml.tabular import development
 
     study, _ = development_study
-    _record_synthetic_feature_selection(study, 'keep:["mpg"]')
+    _record_synthetic_choice(study, "feature_availability", 'keep:["mpg"]')
     current = command("status", "--study", study)["write_sequence"]
 
     def unexpected_read(*args):
@@ -478,3 +481,95 @@ def test_fit_refuses_a_feature_choice_outside_the_frozen_alternatives_before_exp
     code, refused, _ = execute(study, sequence=current)
     assert code == 2 and refused["error"]["code"] == "WORKLOAD_DECLARATION_INVALID"
     assert command("status", "--study", study)["write_sequence"] == current
+
+
+def _structural_exploration(study, analysis, *, column=None, request_id=None):
+    sequence = command("status", "--study", study)["write_sequence"]
+    code, result, err = explore_cli(study, analysis, sequence=sequence, column=column, request_id=request_id)
+    assert code == 0, (result, err)
+    return result["exploration"]["exploration_id"]
+
+
+def test_adopted_preparation_changes_native_fit_and_preserves_the_fixed_missing_indicator(development_study, monkeypatch):
+    from hypotrail.ml.tabular import configuration
+    from hypotrail.ml.tabular.diagnostics import read_development
+
+    study, export = development_study
+    with export.open(newline="") as source:
+        rows = list(csv.DictReader(source))
+    for row, horsepower in zip(rows, [10, 12, 11, 11, 12, 100], strict=True):
+        row["horsepower"] = horsepower
+        row["mpg"] = 2 + 3 * math.log1p(horsepower)
+    with export.open("w", newline="") as target:
+        writer = csv.DictWriter(target, rows[0].keys())
+        writer.writeheader()
+        writer.writerows(rows)
+    authorize_export(monkeypatch, export)
+
+    legacy, _ = assess(study, "linear")
+    quality = _structural_exploration(study, "quality")
+    distribution = _structural_exploration(study, "distribution", column="horsepower")
+    _record_synthetic_choice(study, "preprocessing", "draft", evidence=(quality, distribution))
+    sequence = command("status", "--study", study)["write_sequence"]
+    code, adopted, err = execute(study, sequence=sequence, request_id="synthetic-adopted-draft")
+    assert code == 0, (adopted, err)
+    declared = adopted["attempt"]["effective_config"]["configuration"]["declared"]["preparation"]
+    assert declared["log_transform"] == []
+    assert declared["missing_indicators"] == ["horsepower"]
+    assert declared["fold_preparation"]["log_transform"] == ["horsepower"]
+    assert declared["fold_preparation"]["motivated_by"] == [quality]
+    assert declared["fold_preparation"]["cited_explorations"] == sorted([quality, distribution])
+    assert observations(study, adopted["attempt"]) == pytest.approx(observations(study, legacy))
+
+    original_prepare = configuration.prepare_fold
+    for family in ("ridge_nested_cv", "hgb"):
+        splits = []
+
+        def observe_splits(training, evaluation, *args, **kwargs):
+            splits.append((len(training), len(evaluation)))
+            return original_prepare(training, evaluation, *args, **kwargs)
+
+        with monkeypatch.context() as nested:
+            nested.setattr(configuration, "prepare_fold", observe_splits)
+            sequence = command("status", "--study", study)["write_sequence"]
+            code, nested_fit, err = execute(study, family, sequence=sequence)
+        assert code == 0, (nested_fit, err)
+        assert set(splits) == {(2, 1), (3, 3)} and splits.count((3, 3)) == 2
+
+    _, baseline = assess(study, "mean_baseline")
+    draft_assessment = command(
+        "assess", "--study", study, "--observations", adopted["observation_set_id"],
+        "--scorer", "regression_mae_v1", "--references", "tabular_dev",
+        "--read-sequence", command("status", "--study", study)["write_sequence"],
+    )["assessment"]
+    assert read_development(
+        study, linear_assessment_id=draft_assessment["assessment_id"], baseline_assessment_id=baseline["assessment_id"],
+    )["unit"] == "mpg"
+
+    _record_synthetic_choice(study, "preprocessing", "default", evidence=(quality, distribution))
+    sequence = command("status", "--study", study)["write_sequence"]
+    code, unchanged, err = execute(study, sequence=sequence, request_id="synthetic-default-preparation")
+    assert code == 0, (unchanged, err)
+    declared = unchanged["attempt"]["effective_config"]["configuration"]["declared"]["preparation"]
+    assert declared["log_transform"] == declared["fold_preparation"]["log_transform"] == []
+    assert declared["missing_indicators"] == ["horsepower"]
+    assert observations(study, unchanged["attempt"]) != pytest.approx(observations(study, adopted["attempt"]))
+
+
+def test_fit_refuses_a_preparation_that_cites_superseded_structural_evidence(development_study, monkeypatch):
+    from hypotrail.ml.tabular import development
+
+    study, _ = development_study
+    quality = _structural_exploration(study, "quality")
+    distribution = _structural_exploration(study, "distribution", column="horsepower")
+    _record_synthetic_choice(study, "preprocessing", "draft", evidence=(quality, distribution))
+    _structural_exploration(study, "quality", request_id="synthetic-newer-quality")
+    sequence = command("status", "--study", study)["write_sequence"]
+
+    def unexpected_read(*args):
+        pytest.fail("A stale preparation must be refused before reading development values.")
+
+    monkeypatch.setattr(development, "read", unexpected_read)
+    code, refused, _ = execute(study, sequence=sequence)
+    assert code != 0 and refused["error"]["code"] == "ARTIFACT_INTEGRITY"
+    assert command("status", "--study", study)["write_sequence"] == sequence

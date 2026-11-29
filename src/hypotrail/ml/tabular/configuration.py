@@ -1,7 +1,8 @@
 """Build the declared linear preparation before fitting a development fold."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
+import os
 from pathlib import Path
 
 import numpy as np
@@ -12,8 +13,13 @@ from sklearn.model_selection import KFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from hypotrail.core import decisions
-from hypotrail.ml.tabular.journey import applied_uncertain_features, feature_availability
+from hypotrail.core import artifacts, canonical, decisions, explorations, journey as guide, write_journal
+from hypotrail.core.errors import IntegrityError
+from hypotrail.ml.tabular.development import PIN_ENV
+from hypotrail.ml.tabular.exploration_records import preparation_evidence
+from hypotrail.ml.tabular.fold_preparation import prepare_fold
+from hypotrail.ml.tabular.journey import applied_uncertain_features, feature_availability, preprocessing_draft
+from hypotrail.ml.tabular.study import SAMPLING_ROLE
 
 
 RIDGE_ALPHA = {"ridge_stronger": 10.0, "ridge_weaker": 1.0}
@@ -22,12 +28,55 @@ INNER_FOLDS = 3
 INNER_SEED = 20261020
 
 
+def _preparation_problem() -> IntegrityError:
+    return IntegrityError(
+        "ARTIFACT_INTEGRITY", "The adopted preparation requires current verified development evidence.", stage="artifact",
+    )
+
+
+def _adopted_preparation(study: Path, spec: dict, workload: Mapping, decision: dict, kept: Sequence[str]) -> dict:
+    pick = decision["option_id"]
+    if pick not in ("draft", "default"):
+        raise ValueError("The Decision must name the drafted or default preparation.")
+    pin = os.environ.get(PIN_ENV)
+    cited = {identifier for identifier in decision["cited_ids"] if identifier.startswith("exploration-")}
+    entries = write_journal.entries(study)
+    purposes = {}
+    for write in explorations.completed_writes(entries):
+        if write.identifier not in cited:
+            continue
+        header = explorations.read_header(study, write, {spec["revision"]: spec})
+        if header is None or not pin or header.metadata["development_sha256"] != pin:
+            raise _preparation_problem()
+        purposes[write.identifier] = header.metadata["analysis"], header.metadata["column"]
+    if purposes.keys() != cited:
+        raise _preparation_problem()
+    columns = [column for analysis, column in purposes.values() if analysis == "distribution" and column is not None]
+    if (
+        list(purposes.values()).count(("quality", None)) != 1
+        or len(purposes) != len(columns) + 1 or len(set(columns)) != len(columns)
+    ):
+        raise _preparation_problem()
+    evidence = preparation_evidence(study, spec, entries, development_sha256=pin, distribution_columns=columns)
+    if evidence is None:
+        raise _preparation_problem()
+    quality, distributions = evidence
+    if {quality[0], *(record_id for record_id, _ in distributions.values())} != cited:
+        raise _preparation_problem()
+    sampling = next((entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == SAMPLING_ROLE), None)
+    order = canonical.loads(artifacts.read_verified(study, sampling))["columns"] if sampling is not None else None
+    proposed = preprocessing_draft(workload, quality, distributions, kept_uncertain=kept, column_order=order)
+    plan = proposed["value"] if pick == "draft" else proposed["alternatives"][0]["value"]
+    return {**plan, "cited_explorations": sorted(cited)}
+
+
 @dataclass(frozen=True)
 class Preparation:
     numeric: tuple[str, ...] = ()
     categorical: tuple[str, ...] = ()
     log_transform: tuple[str, ...] = ()
     missing_indicators: tuple[str, ...] = ()
+    fold_preparation: dict | None = None
 
     def __post_init__(self):
         columns = self.numeric + self.categorical
@@ -65,10 +114,43 @@ class Preparation:
         )
 
     @classmethod
-    def from_study(cls, study: Path, workload: Mapping, *, dropped_group: str | None = None) -> "Preparation":
+    def from_study(cls, study: Path, spec: dict, workload: Mapping, *, dropped_group: str | None = None) -> "Preparation":
         """Resolve the adopted inputs of this Study, with the Workload default before adoption."""
-        selected = applied_uncertain_features(workload, decisions.history(study))
-        return cls.from_workload(workload, dropped_group=dropped_group, kept_uncertain=selected)
+        history = decisions.history(study)
+        selected = applied_uncertain_features(workload, history)
+        declared = cls.from_workload(workload, dropped_group=dropped_group, kept_uncertain=selected)
+        recorded, applied = guide.step_decisions(history)
+        chosen = applied.get("preprocessing")
+        if chosen is not None:
+            folded = _adopted_preparation(study, spec, workload, chosen, selected)
+            return replace(declared, log_transform=(), fold_preparation=folded)
+        previous = recorded.get("preprocessing")
+        if previous is not None and previous["revision"] == spec["revision"]:
+            raise _preparation_problem()
+        return declared
+
+    def manifest(self) -> dict:
+        """Describe the effective inputs without adding a field to earlier preparation records."""
+        declared = asdict(self)
+        if self.fold_preparation is None:
+            declared.pop("fold_preparation")
+        return declared
+
+    def fitting_rows(self, rows: Sequence[Mapping]) -> np.ndarray:
+        """Keep chosen transformations with their eventual training split."""
+        return self.inputs(rows) if self.fold_preparation is None else np.asarray(rows, dtype=object)
+
+    def prepared_pair(self, training, evaluation) -> tuple["Preparation", np.ndarray, np.ndarray]:
+        """Apply the adopted preparation once, learning only from these training rows."""
+        if self.fold_preparation is None:
+            return self, training, evaluation
+        features = dict.fromkeys(self.numeric, "numeric")
+        features.update(dict.fromkeys(self.categorical, "category"))
+        train, validation, fitted = prepare_fold(
+            training, evaluation, features, self.fold_preparation, special_missing=self.missing_indicators,
+        )
+        design = replace(self, numeric=(*self.numeric, *fitted["missing_indicators"]), log_transform=(), fold_preparation=None)
+        return design, design.inputs(train), design.inputs(validation)
 
     def inputs(self, rows: Sequence[Mapping[str, float | str | None]]) -> np.ndarray:
         """Convert normalized cells and apply transforms independent of the training fold."""
@@ -126,6 +208,7 @@ def choose_parameter(inputs: np.ndarray, targets: np.ndarray, values: Sequence, 
 def choose_ridge(preparation: Preparation, inputs: np.ndarray, targets: np.ndarray) -> dict:
     """Select the penalty using the declared linear pipeline on each inner split."""
     def predict(train, observed, evaluation, alpha):
-        return preparation.pipeline(alpha).fit(train, observed).predict(evaluation)
+        design, fitted, pending = preparation.prepared_pair(train, evaluation)
+        return design.pipeline(alpha).fit(fitted, observed).predict(pending)
 
     return choose_parameter(inputs, targets, RIDGE_GRID, predict)
