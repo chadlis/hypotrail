@@ -2048,6 +2048,58 @@ def test_guide_options_note_preserves_recommendation_reason_and_neutral_choices(
     assert guide_recommended_option_note(notes["recommended"], "the linear model", None) == "Recommended: the linear model."
 
 
+def test_full_card_keeps_observation_and_dictionary_lines_and_sample_branches():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    card = catalog["data"]["python"]["data_card_text"]
+    assert card["observation"] == "{label}: {observation}"
+
+    from hypotrail.ml.tabular.journey import (
+        card_availability_fields,
+        card_development_fields,
+        card_dictionary_group_fields,
+        card_observation_fields,
+        card_sample_caption_fields,
+        card_sample_caption_variant,
+        card_sample_header,
+        card_sample_row,
+        card_special_fields,
+        card_statistics_fields,
+        data_drawer_partition_fields,
+    )
+
+    labels = card["labels"]
+    assert card["observation"].format_map(card_observation_fields({}, labels)) == "One row: not stated by the case"
+    unit = {"value": "row", "texts": {"en": "One observation"}}
+    assert card["observation"].format_map(card_observation_fields(unit, labels)) == "One row: One observation"
+    assert labels["development"].format_map(card_development_fields({"rows": 5, "columns": 2})) == (
+        "Development rows: 5, columns: 2"
+    )
+    assert card["dictionary_group"].format_map(card_dictionary_group_fields({"group": " Measurements "})) == (
+        "##  Measurements "
+    )
+    availability = {"value": "not_available", "status": "documented_fact", "source": "After dispatch"}
+    assert card["availability"].format_map(card_availability_fields(availability, labels)) == (
+        "    availability (case): not_available [documented_fact] - After dispatch"
+    )
+    special = {"value": "?", "meaning": "not measured", "n_rows": 1}
+    assert card["special"].format_map(card_special_fields(special, labels)) == "    special value '?': not measured (1 rows)"
+    assert card["statistics"].format_map(card_statistics_fields({"n_missing": 1, "n_distinct": 2, "examples": ["?", 3]})) == (
+        "    missing 1, distinct 2, examples '?', 3"
+    )
+    assert card["sealed_partition"].format_map(data_drawer_partition_fields({"rows": 7})) == (
+        "7 rows are set aside as the final test and stay sealed: nothing here reads them."
+    )
+    rows = {"n_rows": 1, "seed": "example", "target_shown": False}
+    assert labels[card_sample_caption_variant(rows)].format_map(card_sample_caption_fields(rows)) == (
+        "1 development rows drawn at random, seed example; their target is shown once a write records the look:"
+    )
+    assert card_sample_caption_variant({**rows, "exposure": {"withheld": "split_confirmed"}}) == "withheld"
+    assert card_sample_caption_variant({**rows, "target_shown": True, "exposure": {"withheld": True}}) == "first"
+    assert card_sample_header(["height", "width"], labels["row"], card["row_separator"]) == "row | height | width"
+    synthetic_row = {"row_key": "demo", "values": {"width": 3, "height": "?"}}
+    assert card_sample_row(synthetic_row, ["height", "width"], card["row_separator"]) == "demo | ? | 3"
+
+
 def test_seeded_panel_sample_uses_the_original_optional_unit_default():
     from hypotrail.ml.tabular.journey import panel_sample_caption_fields
 

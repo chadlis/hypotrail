@@ -1855,8 +1855,8 @@ def read_activity_label_copy(source: Source) -> dict:
 
 
 def read_data_card_text(data: Source, junior: Source) -> dict:
-    """Read the full data card's English labels and structural warning templates."""
-    labels = _english_branch(_assignments(data)["TEXT_WORDS"])
+    """Read the English wording of the full development data card."""
+    labels = ast.literal_eval(_english_branch(_assignments(data)["TEXT_WORDS"]))
     passages = {entry["line"]: entry["english"] for entry in read_english_python(junior)
                 if entry["line"] in (537, 548)}
     bindings = _JOURNEY_MODULE.read_bytes()
@@ -1874,10 +1874,45 @@ def read_data_card_text(data: Source, junior: Source) -> dict:
     variable = _mapped_binding_fields(bindings, "card_variable_fields", {
         "unit_text": 'f\', {v["unit"]}\' if v["unit"] else ""', "shown": 'v["description"]',
     }) | separator
-    description = _read_pinned_passages(data, {}, {449: ("target", target), 459: ("variable", variable)})
+    observation = _mapped_binding_fields(bindings, "card_observation_fields", {
+        'w["one_row"]': 'labels["one_row"]',
+        'say(unit, unit.get("value")) or w["not_stated"]': '_card_english(unit, unit.get("value")) or labels["not_stated"]',
+    }) | separator
+    group = _mapped_binding_fields(bindings, "card_dictionary_group_fields", {
+        'say(g, g["group"])': '_card_english(g, g["group"])',
+    })
+    availability = _mapped_binding_fields(bindings, "card_availability_fields", {
+        'w["availability"]': 'labels["availability"]', 'say(a, a["source"])': '_card_english(a, a["source"])',
+    }) | separator
+    special = _mapped_binding_fields(bindings, "card_special_fields", {
+        'w["special"]': 'labels["special"]', 'w["rows"]': 'labels["rows"]',
+        'say(s, s["meaning"])': '_card_english(s, s["meaning"])',
+    }) | separator
+    sealed = _mapped_binding_fields(bindings, "data_drawer_partition_fields", {'final["rows"]': 'final.get("rows")'})
+    description = _read_pinned_passages(data, {}, {
+        97: ("sealed_partition", sealed), 436: ("observation", observation),
+        449: ("target", target), 455: ("dictionary_group", group), 459: ("variable", variable),
+        464: ("availability", availability), 467: ("special", special),
+    })
+    stats, header, row = (next(node.value.args[0] for node in ast.walk(text) if isinstance(node, ast.Expr)
+                              and node.lineno == line) for line in (469, 476, 478))
+    error = "Unmapped full data card statistics or sample separator."
+    if not (isinstance(stats, ast.BinOp) and isinstance(stats.op, ast.Add)
+            and isinstance(stats.left, ast.Call) and isinstance(stats.left.func, ast.Attribute)
+            and stats.left.func.attr == "join" and len(stats.left.args) == 1
+            and _is_expression(stats.left.func.value, "w['missing'].format(missing=v['n_missing'], distinct=v['n_distinct'])")):
+        raise ValueError(error)
+    indent, end = ast.literal_eval(stats.left.args[0])
+    if end or not all(isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "join"
+                      for node in (header, row)) or ast.dump(header.func.value) != ast.dump(row.func.value):
+        raise ValueError(error)
+    fields = read_binding_fields(bindings, "card_statistics_fields")
+    examples = named_template(_english(stats.right, data.content.decode("utf-8")), fields)
     return {
-        "labels": ast.literal_eval(labels),
+        "labels": labels,
         **{name: template.replace("{separator}", english_separator) for name, template in description.items()},
+        "statistics": indent + labels["missing"] + examples,
+        "row_separator": ast.literal_eval(header.func.value),
         "identical_features": named_template(passages[537], _mapped_binding_fields(bindings, "card_twins_fields", {
             "twins": 'duplicates.get("identical_feature_rows")',
         })),
