@@ -2338,6 +2338,66 @@
               "."
             ]
           },
+          "zero": {
+            "parameters": [
+              "label",
+              "v",
+              "side"
+            ],
+            "selector": "side",
+            "variants": {
+              "above": [
+                {
+                  "parameter": "label"
+                },
+                ": ",
+                {
+                  "parameter": "v"
+                },
+                ", entirely above zero."
+              ],
+              "below": [
+                {
+                  "parameter": "label"
+                },
+                ": ",
+                {
+                  "parameter": "v"
+                },
+                ", entirely below zero."
+              ],
+              "across": [
+                {
+                  "parameter": "label"
+                },
+                ": ",
+                {
+                  "parameter": "v"
+                },
+                ", across zero: these rows cannot tell the two apart."
+              ],
+              "none": [
+                {
+                  "parameter": "label"
+                },
+                ": ",
+                {
+                  "parameter": "v"
+                },
+                "."
+              ]
+            },
+            "fallback": [
+              {
+                "parameter": "label"
+              },
+              ": ",
+              {
+                "parameter": "v"
+              },
+              "."
+            ]
+          },
           "outsideBand": {
             "template": " {k} of {n} groups lie outside the grey band.",
             "parameters": [

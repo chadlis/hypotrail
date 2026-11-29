@@ -1,6 +1,7 @@
 """Named text bindings for the tabular Study journey."""
 
 from collections.abc import Mapping, Sequence
+from math import isfinite
 
 from ...core.cite import fmt_number
 
@@ -50,6 +51,16 @@ def summary_axis_variant(target: str, unit: str) -> str:
 
 def trend_axis_variant(k: str) -> str:
     return "with_bins" if k else "without_bins"
+
+
+def lesson_interval_conclusion_variant(low: int | float | None, high: int | float | None) -> str:
+    """Select the chart's interval wording from its recorded bounds."""
+    if not all(type(bound) in (int, float) and (not isinstance(bound, float) or isfinite(bound))
+               for bound in (low, high)):
+        return "none"
+    if low > 0:
+        return "above"
+    return "below" if high < 0 else "across"
 
 
 def sample_note_fields(sample_rows_in_words: str, discover_step: int) -> dict[str, str | int]:
