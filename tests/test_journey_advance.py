@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from _study_helpers import run_json
-from test_explore import exploration_study
+from test_explore import STEP_NINE, exploration_study, explore_cli, target_analysis_study
 from test_journey_answer import snapshot
 from test_tabular_init import initialize, inputs
 
@@ -695,3 +695,132 @@ def test_structural_advance_requires_a_present_null_quality_column(exploration_s
     assert after[:len(before)] == before and len(after) == 4
     write = after[-1]["written"]
     assert write[1] == {"kind": "exploration_without_target", "id": write[0]["id"]}
+
+
+TRAIN_COMMANDS = [
+    {"command": "explore", "arguments": [f"--analysis={analysis}", *([f"--column={column}"] if column else [])]}
+    for analysis, column in STEP_NINE
+]
+TRAIN_PROGRESS = [f"Synthetic exploration activity {index}." for index in range(len(STEP_NINE))]
+
+
+def train_view(study, commands=TRAIN_COMMANDS, *, step="train_eda", with_pause=False, finish=True):
+    sequence = write_journal.write_sequence(study)
+    if finish and sequence == 2 + 2 * len(TRAIN_COMMANDS):
+        return plan_view(study, [], next_after=sequence)
+    work = {"commands": commands, "text": "\n".join(TRAIN_PROGRESS)}
+    return {
+        "write_sequence": sequence,
+        "pause": {"kind": "action", "then": work} if with_pause else None,
+        "steps": {"current": {"step": step, "work": work}},
+    }
+
+
+def test_advance_runs_the_ordered_development_explorations_and_replays_without_data(target_analysis_study, monkeypatch):
+    study, export = target_analysis_study
+    monkeypatch.setattr(cli, "_advance_view", train_view)
+    real_child = cli._advance_child
+    receipts = []
+
+    def observe_child(arguments):
+        code, payload = real_child(arguments)
+        assert code == 0, payload
+        receipts.append((payload["exploration"], payload["replayed"]))
+        return code, payload
+
+    monkeypatch.setattr(cli, "_advance_child", observe_child)
+    code, reply, err = advance(study)
+    assert code == 0 and err == "", reply
+    assert reply["ran"] == [{"command": "explore", "line": line} for line in TRAIN_PROGRESS]
+    assert reply["not_run"] == [] and reply["details_line"] is None
+    assert reply["pause"]["id"] == "synthetic-next" and reply["write_sequence"] == 26
+    before = write_journal.entries(study)
+    assert len(receipts) == 12 and len(before) == 26
+    for index, ((analysis, column), (receipt, replayed)) in enumerate(zip(STEP_NINE, receipts), 1):
+        reads_target = index <= 7
+        assert not replayed and "values" not in receipt
+        assert (receipt["analysis"], receipt["column"], receipt["reads_target"]) == (analysis, column, reads_target)
+        begin, end = before[2 * index:2 * index + 2]
+        assert begin["command"] == end["command"] == "explore"
+        assert (begin["phase"], end["phase"], end["outcome"]) == ("begin", "end", "completed")
+        assert begin["request_id"] == end["request_id"] == f"synthetic-advance-{index}"
+        identifier = receipt["exploration_id"]
+        assert end["written"] == [
+            {"kind": "exploration", "id": identifier},
+            {"kind": "target_look" if reads_target else "exploration_without_target", "id": identifier},
+        ]
+    _, view, _ = run_json("journey", "--study", study, "--part", "path")
+    assert view["ledger"]["target_looks"] == 7
+
+    export.unlink()
+    original = [receipt for receipt, _ in receipts]
+    receipts.clear()
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: train_view(folder, finish=False))
+    code, replay, err = advance(study, sequence=26)
+    assert code == 0 and err == "" and replay["write_sequence"] == 26, replay
+    assert replay["ran"] == reply["ran"] and replay["not_run"] == []
+    assert receipts == [(receipt, True) for receipt in original]
+    assert write_journal.entries(study) == before
+
+
+@pytest.mark.parametrize(("step", "commands", "with_pause", "refusal"), (
+    ("split", TRAIN_COMMANDS, False, "COMMAND_NOT_ALLOWED"),
+    ("train_eda", TRAIN_COMMANDS, True, "COMMAND_NOT_ALLOWED"),
+    ("train_eda", TRAIN_COMMANDS[:-1], False, "COMMAND_NOT_ALLOWED"),
+    ("train_eda", [TRAIN_COMMANDS[1], TRAIN_COMMANDS[0], *TRAIN_COMMANDS[2:]], False, "COMMAND_NOT_ALLOWED"),
+    ("train_eda", [{"command": "explore", "arguments": ["--analysis=target_summary", "--partition=public_check"]},
+                   *TRAIN_COMMANDS[1:]], False, "PUBLIC_CHECK_REFUSED"),
+))
+def test_advance_refuses_unapproved_development_exploration_plans(study, monkeypatch, step, commands, with_pause, refusal):
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: train_view(folder, commands, step=step, with_pause=with_pause))
+    assert_refused_without_a_write(study, monkeypatch, refusal)
+
+
+def test_advance_rejects_a_wrong_late_column_after_verified_progress(target_analysis_study, monkeypatch):
+    study, _ = target_analysis_study
+    wrong = {"command": "explore", "arguments": ["--analysis=distribution", "--column=horsepower"]}
+    plan = [*TRAIN_COMMANDS[:-1], wrong]
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: train_view(folder, plan))
+    code, refusal, _ = advance(study)
+
+    assert code == 2 and refusal["error"]["code"] == "COMMAND_NOT_ALLOWED", refusal
+    assert refusal["ran"] == [{"command": "explore", "line": line} for line in TRAIN_PROGRESS[:-1]]
+    assert refusal["not_run"] == [wrong] and refusal["refused"] == {"command": "explore", "started": False}
+    assert refusal["write_sequence"] == write_journal.write_sequence(study) == 24
+
+
+@pytest.mark.parametrize("replayed", [False, True], ids=["fresh", "replayed"])
+def test_advance_rejects_a_target_analysis_with_the_wrong_journal_marker(target_analysis_study, monkeypatch, replayed):
+    study, _ = target_analysis_study
+    monkeypatch.setattr(cli, "_advance_view", train_view)
+    sequence = 2
+    if replayed:
+        code, payload, err = explore_cli(study, "target_summary", sequence=sequence, request_id="synthetic-advance-1")
+        assert code == 0 and err == "" and not payload["replayed"], payload
+        sequence = 4
+    before = write_journal.entries(study)
+    actual_since, actual_entries = write_journal.since, write_journal.entries
+
+    def wrong_marker(entries):
+        end = entries[-1]
+        if end.get("request_id") != "synthetic-advance-1":
+            return entries
+        exploration, target = end["written"]
+        assert target["kind"] == "target_look"
+        return [*entries[:-1], {**end, "written": [exploration, {**target, "kind": "exploration_without_target"}]}]
+
+    def wrong_since(folder, since):
+        current, entries = actual_since(folder, since)
+        return current, wrong_marker(entries)
+
+    with monkeypatch.context() as changed:
+        if replayed:
+            changed.setattr(write_journal, "entries", lambda folder: wrong_marker(actual_entries(folder)))
+        else:
+            changed.setattr(write_journal, "since", wrong_since)
+        code, refusal, _ = advance(study, sequence=sequence)
+    assert code == 4 and refusal["error"]["code"] == "INFRASTRUCTURE_FAILURE", refusal
+    assert refusal["ran"] == [] and refusal["not_run"] == TRAIN_COMMANDS[1:]
+    assert refusal["refused"] == {"command": "explore", "started": True}
+    after = write_journal.entries(study)
+    assert len(after) == 4 and after[:len(before)] == before
