@@ -17,6 +17,7 @@ from test_tabular_split_pause import _advance, _authorize_split, _split_inputs
 
 from hypotrail import cli
 from hypotrail.core import decisions, explorations, lock, study_write, write_journal
+from hypotrail.ml.tabular import journey
 
 
 def _check_framing_pause(study, name, n, *selectors):
@@ -178,6 +179,12 @@ def test_native_training_resumes_with_a_new_parent_and_reaches_the_approved_read
     assert explanation.startswith(old_explain[0].partition(" [{")[0])
     assert f"\n\n{old_explain[1]}\n\n{old_explain[2]}\n\n" in explanation
     assert explanation.endswith(f"\n\n{old_explain[-1]}")
+    with monkeypatch.context() as altered:
+        altered.setattr(journey, "_AUTO_MPG_PREDICTION_MOMENT", "Different synthetic prediction moment")
+        code, changed, err = run_json("journey", "--study", study, "--part", "pause")
+        assert code == 0 and err == ""
+        changed_words = "".join(segment["text"] for segment in changed["pause"]["explain"])
+        assert "The target is: mpg." in changed_words and old_explain[1] not in changed_words
     cited = [segment for segment in read["pause"]["explain"] if "record_id" in segment]
     assert len(cited) == 4
     values = (statistics.mean(targets), statistics.stdev(targets))

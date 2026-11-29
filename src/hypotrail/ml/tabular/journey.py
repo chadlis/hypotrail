@@ -475,7 +475,11 @@ def read(
             term = glossary["target_distribution"]
             example = term["cited_example"].replace("<unit>", declaration["target_unit"])
             target = declaration["target_column"]
-            facts = {"target": approved["target_fact"] if target == "mpg" else target}
+            approved_target = (
+                spec["workload"] == "auto_mpg" and target == "mpg" and declaration["target_unit"] == "mpg"
+                and declaration["prediction_moment"] == _AUTO_MPG_PREDICTION_MOMENT
+            )
+            facts = {"target": approved["target_fact"] if approved_target else target}
             context = {"question": approved["read_question"]}
             templates = {
                 "digest": [approved["read_digest"]], "panel_line": approved["panel"],
