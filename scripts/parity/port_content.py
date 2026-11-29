@@ -253,6 +253,9 @@ _PAGE_COPY = {
     "marks", "flags", "badges", "phaseDone", "basis", "inProgress", "yourWords", "noReason",
     "reasonGiven", "source", "history", "seeFigure", "resultLine", "fitLine", "whereFrom",
     "fromPanelLine", "computedLine", "noFigure", "askStep",
+    "delegatedScope", "sourceResults", "staleResult", "staleBadge", "devColumn", "finalColumn",
+    "notionsIntro", "notionsNone", "notionsReading", "conceptCards", "inYourStudy",
+    "deliverablesOne", "deliverablesFailedOne", "notGeneratedYet", "regenerate", "askInChat",
     "automation", "ledger",
 }
 _LEARN_COPY = {
@@ -353,7 +356,9 @@ _PANEL_EXCLUSIONS = {
         "contents": {"answer_rules"},
         "tasks": {"binary"},
         "activities": {"fit.logistic", "policy.evaluation"},
-        "frame": {"training", "development", "final", "sandbox", "afterFinal"},
+        "frame": {"training", "development", "sandbox", "afterFinal"},
+        "deliverablesOne": {"notebook"},
+        "deliverablesFailedOne": {"notebook"},
         "facts": {"rows"},
         "sample": {"firstRows", "look"},
         "automation": {"demo"},
@@ -427,6 +432,12 @@ _COMPOUND_PANEL_TEMPLATES = {
     ),
     ("page", "sinceCount"): (
         ("n", "shown"), ("===", "n", ("number", "1")), ("one", "several"),
+    ),
+    ("page", "sourceResults"): (
+        ("n", "shown"), ("===", "n", ("number", "1")), ("one", "several"),
+    ),
+    ("page", "staleResult"): (
+        ("slot", "reason"), "reason", ("with_reason", "without_reason"),
     ),
     ("page", "ledger", "looks"): (
         ("n", "shown"), ("===", "n", ("number", "1")), ("one", "several"),

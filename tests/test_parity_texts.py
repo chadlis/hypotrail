@@ -1437,6 +1437,34 @@ def test_page_ledger_and_automation_keep_the_original_scope():
     assert "demo" not in page["automation"]
 
 
+def test_page_tail_keeps_path_provenance_and_report_only_controls():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    page = catalog["data"]["panel"]["page"]
+    assert page["delegatedScope"]["template"].format(scope="this decision") == " (this decision)"
+    assert page["sourceResults"]["variants"]["one"] == "one result"
+    assert page["sourceResults"]["variants"]["several"].format(shown="1,234") == "1,234 results"
+    assert page["staleBadge"] == "Stale"
+    stale = page["staleResult"]["variants"]
+    assert stale["without_reason"].format(slot="evaluate.regression") == "evaluate.regression: stale. Not cited."
+    assert stale["with_reason"].format(slot="evaluate.regression", reason="data changed") == (
+        "evaluate.regression: stale, data changed. Not cited."
+    )
+    assert page["devColumn"] == "Development (used to choose)"
+    assert page["finalColumn"] == "Final test (read once)"
+    assert page["frame"]["final"] == "Final test · measured once"
+    assert page["notionsIntro"] == (
+        "The notions met so far, with their definition and your study's example. At the end, it is a sheet to keep."
+    )
+    assert page["notionsNone"] == "No notion met yet."
+    assert page["notionsReading"] == "Reading the notions..."
+    assert page["deliverablesOne"] == {"report": "Report out of date"}
+    assert page["deliverablesFailedOne"] == {"report": "Report generation failed"}
+    assert page["notGeneratedYet"] == "Not generated yet: the study produces them later in the journey."
+    assert page["regenerate"] == "Regenerate"
+    assert page["askInChat"] == "Ask for it in the chat."
+    assert {"deliverablesBody", "deliverablesItem", "deliverablesFailed", "notRendered"}.isdisjoint(page)
+
+
 def test_companion_figure_label_uses_the_legacy_activity_and_column():
     from hypotrail.ml.tabular.journey import companion_figure_label
 
