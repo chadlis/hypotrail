@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from hypotrail.core import artifacts, canonical, requests, study_write
+from hypotrail.core import artifacts, canonical, explorations, requests, revisions, study_write, write_journal
 from hypotrail.core import study as layout
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
@@ -398,7 +398,41 @@ def _receipt(identifier: str, record: dict, ref: dict) -> dict:
     }
 
 
+def _check_replay_identity(record: Mapping, identity: Mapping, request_id: str, identifier: str) -> None:
+    requested_pin = os.environ.get(development.PIN_ENV) if record["development_sha256"] is not None else None
+    differs = [key for key, value in identity.items() if record[key] != value]
+    if requested_pin and record["development_sha256"] != requested_pin:
+        differs.append("development_sha256")
+    if differs:
+        raise requests.conflict_with_an_exploration(request_id, identifier, differs)
+
+
+def _replay_target(study: Path, identifier: str, request_id: str, identity: dict) -> dict:
+    problem = IntegrityError("ARTIFACT_INTEGRITY", "The recorded exploration could not be verified.", stage="artifact")
+    matches = [write for write in explorations.completed_writes(write_journal.entries(study)) if write.request == request_id]
+    if len(matches) != 1 or matches[0].identifier != identifier:
+        raise problem
+    write, = matches
+    specs = {spec["revision"]: spec for spec in revisions.revision_specs(study)}
+    header = explorations.read_header(study, write, specs, expected_target=write.reads_target is True)
+    if header is None:
+        raise problem
+    _check_replay_identity(header.metadata, identity, request_id, identifier)
+    if write.reads_target is not True or (evidence := explorations.verify_body(header)) is None:
+        raise problem
+    try:
+        record = canonical.loads(evidence.data)
+    except InvalidInputError:
+        raise problem from None
+    if not isinstance(record.get("values"), dict) or canonical.dumps(record) != evidence.data:
+        raise problem
+    ref = artifacts.ref_of_bytes(record_path(identifier), evidence.data, media_type=MEDIA_TYPE, role=study_write.EXPLORATION)
+    return _receipt(identifier, record, ref)
+
+
 def _replay(study: Path, identifier: str, request_id: str, identity: dict) -> dict:
+    if identity["analysis"] in TARGET_ANALYSES:
+        return _replay_target(study, identifier, request_id, identity)
     path = record_path(identifier)
     if not artifacts.resolve(study, path).is_file():
         raise IntegrityError("ARTIFACT_INTEGRITY", "The recorded exploration is missing.", stage="artifact")
@@ -406,12 +440,7 @@ def _replay(study: Path, identifier: str, request_id: str, identity: dict) -> di
     if identifier != f"exploration-{ref['sha256']}":
         raise IntegrityError("ARTIFACT_INTEGRITY", "The recorded exploration does not match its ID.", stage="artifact")
     record = canonical.loads(artifacts.read_verified(study, ref))
-    requested_pin = os.environ.get(development.PIN_ENV) if record["development_sha256"] is not None else None
-    differs = [key for key, value in identity.items() if record[key] != value]
-    if requested_pin and record["development_sha256"] != requested_pin:
-        differs.append("development_sha256")
-    if differs:
-        raise requests.conflict_with_an_exploration(request_id, identifier, differs)
+    _check_replay_identity(record, identity, request_id, identifier)
     return _receipt(identifier, record, ref)
 
 
