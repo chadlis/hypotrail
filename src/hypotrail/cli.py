@@ -1414,7 +1414,7 @@ def _advance_sequence(study, sequence, prefix, values, reply):
     request_id = values.get("--request-id")
     replayed = reply.get("replayed") is True
     if replayed:
-        if label != study_write.EXPLORE or values.get("--analysis") == "split":
+        if label != study_write.EXPLORE:
             return sequence
         history = write_journal.entries(study)
         entries = next((

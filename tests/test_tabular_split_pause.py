@@ -12,7 +12,7 @@ from test_tabular_prediction_time import _continue_from_data_card, _prediction_t
 from test_tabular_run import authorize_export
 
 from hypotrail import cli
-from hypotrail.core import decisions, explorations, lock, write_journal
+from hypotrail.core import decisions, explorations, lock, study_write, write_journal
 
 
 REFERENCE = ROOT / "tests/fixtures/parity/reference-en/04-split-pause.json"
@@ -354,6 +354,41 @@ def _assert_refreshed_answer_replay(study, queued, command, progress, monkeypatc
     assert reply["pause"] is None and reply["panel_line"] is None
     assert reply["then"] == {"text": [{"text": progress}], "commands": [command]}
     assert reply["recorded"].startswith("Recorded · ")
+
+
+def test_split_advance_refuses_a_replay_without_the_non_target_marker(tmp_path, monkeypatch):
+    study, spec = _reach_split(tmp_path)
+    _authorize_split(tmp_path, monkeypatch)
+    code, recorded, err = run_json(*_adoption(study, spec, _read(study)))
+    assert code == 0 and err == "", recorded
+    queued = _read(study)
+    arguments = (
+        "explore", "--study", study, "--analysis", "split", "--request-id", "synthetic-split-advance-1",
+        "--read-sequence", queued["write_sequence"],
+    )
+    wrote = study_write.Write.wrote
+
+    def legacy_exploration(write, kind, identifier):
+        if kind == study_write.EXPLORATION:
+            wrote(write, kind, identifier)
+
+    with monkeypatch.context() as legacy:
+        legacy.setattr(study_write.Write, "wrote", legacy_exploration)
+        code, created, err = run_json(*arguments)
+    assert code == 0 and err == "" and not created["replayed"], created
+    entries = write_journal.entries(study)
+    assert entries[-1]["written"] == [{"kind": "exploration", "id": created["exploration"]["exploration_id"]}]
+    code, replay, err = run_json(*arguments)
+    assert code == 0 and err == "" and replay == {**created, "replayed": True}, replay
+
+    waiting = _read(study)
+    assert waiting["steps"]["current"] == queued["steps"]["current"]
+    code, refusal, _ = _advance(study, waiting["write_sequence"])
+    assert code == 4 and refusal["error"]["code"] == "INFRASTRUCTURE_FAILURE", refusal
+    assert refusal["refused"] == {"command": "explore", "started": True}
+    assert refusal["ran"] == [] and refusal["panel_line"] is None
+    assert write_journal.entries(study) == entries
+    assert _read(study) == waiting
 
 
 @pytest.mark.parametrize("damage", (None, "pin", "body", "target"))
