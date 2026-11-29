@@ -353,7 +353,7 @@ def _assessment_observation(study, spec, workload, configuration, assessment_id)
 def _recorded_features(study: Path, spec: dict, declaration: dict, linear_config: dict) -> dict[str, str]:
     """Check the fitted features and read their frozen display order."""
     try:
-        expected = Preparation.from_workload(declaration)
+        expected = Preparation.from_study(study, declaration)
         preparation = linear_config["configuration"]["declared"]["preparation"]
         numeric, categorical = preparation["numeric"], preparation["categorical"]
         if (

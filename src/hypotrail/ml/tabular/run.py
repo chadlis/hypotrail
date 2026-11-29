@@ -63,7 +63,7 @@ def run_locked(
     try:
         preparation = (
             None if config_id == "mean_baseline"
-            else Preparation.from_workload(declaration, dropped_group=declared.get("group"))
+            else Preparation.from_study(study, declaration, dropped_group=declared.get("group"))
         )
     except ValueError as error:
         raise InvalidInputError("WORKLOAD_DECLARATION_INVALID", str(error), stage="config") from None

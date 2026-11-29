@@ -103,7 +103,7 @@ def recorded_action(step_name: str, record: Mapping) -> str:
     return f'Recorded · {step_name} · your words: "{text}" · endorsed · guided · {mode} in the chat, relayed, not authenticated'
 
 
-def _step_decisions(history: Sequence[dict]) -> tuple[dict, dict]:
+def step_decisions(history: Sequence[dict]) -> tuple[dict, dict]:
     """Index the latest recorded and the latest applicable Decision separately."""
     journey_decisions = [
         row for row in history if (row.get("question_id") or "").startswith("journey:")
@@ -155,7 +155,7 @@ def steps(
     current result IDs, for every step. The core derives each Decision and the
     position without changing any input.
     """
-    recorded, applicable = _step_decisions(status["decisions"])
+    recorded, applicable = step_decisions(status["decisions"])
     rows = []
     current = None
     moment_steps: dict[str, list[str]] = {moment["id"]: [] for moment in moments}

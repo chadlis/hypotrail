@@ -941,13 +941,41 @@ def feature_availability(
         for name in order if name != target and declared[name]["role"] == "feature"
     }
     uncertain = tuple(
-        name for name in workload["uncertain_columns"] if columns.get(name) in ("uncertain", "unknown")
+        name for name in workload.get("uncertain_columns", ()) if columns.get(name) in ("uncertain", "unknown")
     )
     selected = set(kept_uncertain)
     if not selected.issubset(uncertain):
         raise ValueError("Only a declared uncertain feature can be added to the available features.")
     kept = tuple(name for name, status in columns.items() if status == "available_at_prediction" or name in selected)
     return kept, uncertain
+
+
+def feature_choice_id(workload: Mapping, kept_uncertain: Sequence[str]) -> str:
+    """Encode the chosen subset of the declared uncertain features."""
+    _, uncertain = feature_availability(workload, kept_uncertain=kept_uncertain)
+    selected = [name for name in uncertain if name in kept_uncertain]
+    return f'keep:{canonical.dumps(selected).decode("utf-8")}'
+
+
+def applied_uncertain_features(workload: Mapping, history: Sequence[dict]) -> tuple[str, ...]:
+    """Read the current uncertain-feature subset from the applicable Decision."""
+    _, applicable = guide.step_decisions(history)
+    choice = applicable.get("feature_availability")
+    if choice is None:
+        return ()
+    option_id = choice["option_id"]
+    error = "The Decision must name a declared uncertain feature selection."
+    if not isinstance(option_id, str) or not option_id.startswith("keep:"):
+        raise ValueError(error)
+    try:
+        selected = json.loads(option_id.removeprefix("keep:"))
+    except ValueError:
+        raise ValueError(error) from None
+    if not isinstance(selected, list) or not all(isinstance(name, str) for name in selected):
+        raise ValueError(error)
+    if option_id != feature_choice_id(workload, selected):
+        raise ValueError(error)
+    return tuple(selected)
 
 
 def error_measure(workload: Mapping, adopted: str | None = None) -> str:

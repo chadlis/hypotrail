@@ -5,9 +5,10 @@ import pytest
 from _study_helpers import EXAMPLES
 from test_tabular_comparison import assess, command, compare
 from test_tabular_init import initialize, tabular_inputs
-from test_tabular_run import development_study
+from test_tabular_run import development_study, execute
 
-from hypotrail.core import artifacts, canonical, journey as guide, study as layout
+from hypotrail.core import artifacts, canonical, decisions, journey as guide, study as layout
+from hypotrail.core.errors import IntegrityError
 
 
 _REFERENCE = Path(__file__).parent / "fixtures" / "parity" / "reference-en"
@@ -373,3 +374,71 @@ def test_criterion_state_obeys_the_old_threshold_and_interval_rule(point, low, h
     assert judged["status"] == outcome
     assert judged["business_met"] is False
     assert criterion_assessment(value, None, configuration="linear")["status"] == "not_assessed"
+
+
+def _record_synthetic_feature_selection(study, option_id):
+    status = command("status", "--study", study)
+    revision = layout.read_spec(study)["revision"]
+    # Supply a typed answer from the test fixture without changing which pauses the CLI serves.
+    record, replayed = decisions.decide(
+        study, author="proxy", request_id=f'synthetic-availability-{status["write_sequence"]}',
+        read_sequence=status["write_sequence"],
+        prepare_answer=lambda _: {
+            "question": "Which synthetic features will be kept?", "option": "Synthetic feature selection",
+            "author": "proxy", "source": "Synthetic test fixture", "cited_ids": [revision],
+            "question_id": "journey:feature_availability", "option_id": option_id, "words": None,
+        },
+    )
+    assert not replayed
+    assert decisions.history(study)[-1]["applies"]
+    return record
+
+
+def test_native_fit_keeps_frozen_preparation_without_an_adopted_decision(development_study):
+    study, _ = development_study
+    assert decisions.history(study) == []
+    code, result, err = execute(study)
+    assert code == 0, (result, err)
+    assert result["attempt"]["effective_config"]["configuration"]["declared"]["preparation"] == {
+        "numeric": ["cylinders", "displacement", "horsepower", "weight"],
+        "categorical": ["origin"],
+        "log_transform": ["horsepower"],
+        "missing_indicators": ["horsepower"],
+    }
+
+
+def test_native_fit_and_diagnostics_agree_on_applied_uncertain_features(development_study, monkeypatch):
+    from hypotrail.ml.tabular.diagnostics import read_development
+
+    study, _ = development_study
+    _record_synthetic_feature_selection(study, 'keep:["acceleration"]')
+    _, baseline = assess(study, "mean_baseline")
+    fitted, linear = assess(study, "linear")
+    resolved = fitted["effective_config"]["configuration"]["declared"]["preparation"]
+    assert "acceleration" in resolved["numeric"]
+    assert resolved["log_transform"] == ["horsepower"]
+    assert resolved["missing_indicators"] == ["horsepower"]
+    arguments = {"linear_assessment_id": linear["assessment_id"], "baseline_assessment_id": baseline["assessment_id"]}
+    assert "acceleration" in {item["column"] for item in read_development(study, **arguments)["by_feature"]}
+
+    _record_synthetic_feature_selection(study, "keep:[]")
+    monkeypatch.delenv("HYPOTRAIL_TABULAR_DEV_FILE")
+    monkeypatch.delenv("HYPOTRAIL_TABULAR_DEV_SHA256")
+    with pytest.raises(IntegrityError, match="recorded features"):
+        read_development(study, **arguments)
+
+
+def test_fit_refuses_a_feature_choice_outside_the_frozen_alternatives_before_export(development_study, monkeypatch):
+    from hypotrail.ml.tabular import development
+
+    study, _ = development_study
+    _record_synthetic_feature_selection(study, 'keep:["mpg"]')
+    current = command("status", "--study", study)["write_sequence"]
+
+    def unexpected_read(*args):
+        pytest.fail("An invalid choice must be refused before reading the development export.")
+
+    monkeypatch.setattr(development, "read", unexpected_read)
+    code, refused, _ = execute(study, sequence=current)
+    assert code == 2 and refused["error"]["code"] == "WORKLOAD_DECLARATION_INVALID"
+    assert command("status", "--study", study)["write_sequence"] == current

@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 from sklearn.compose import ColumnTransformer
@@ -10,6 +11,9 @@ from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.model_selection import KFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+from hypotrail.core import decisions
+from hypotrail.ml.tabular.journey import applied_uncertain_features, feature_availability
 
 
 RIDGE_ALPHA = {"ridge_stronger": 10.0, "ridge_weaker": 1.0}
@@ -36,17 +40,16 @@ class Preparation:
             raise ValueError("Missing indicators require distinct numeric feature columns.")
 
     @classmethod
-    def from_workload(cls, workload: Mapping, *, dropped_group: str | None = None) -> "Preparation":
+    def from_workload(
+        cls, workload: Mapping, *, dropped_group: str | None = None, kept_uncertain: Sequence[str] = (),
+    ) -> "Preparation":
         """Prepare the declared features available at prediction time."""
         columns = workload["columns"]
         target = columns.get(workload["target_column"])
         if target is None or target["role"] != "target":
             raise ValueError("The declared target must name a target column.")
-        features = {
-            name: column["type"]
-            for name, column in columns.items()
-            if column["role"] == "feature" and column["availability"]["value"] == "available_at_prediction"
-        }
+        available, _ = feature_availability(workload, kept_uncertain=kept_uncertain)
+        features = {name: columns[name]["type"] for name in available}
         removed = set()
         if dropped_group is not None:
             removed = {name for name in features if columns[name].get("group") == dropped_group}
@@ -60,6 +63,12 @@ class Preparation:
             log_transform=tuple(name for name in preparation.get("log_transform", ()) if name not in removed),
             missing_indicators=tuple(name for name in preparation.get("missing_indicators", ()) if name not in removed),
         )
+
+    @classmethod
+    def from_study(cls, study: Path, workload: Mapping, *, dropped_group: str | None = None) -> "Preparation":
+        """Resolve the adopted inputs of this Study, with the Workload default before adoption."""
+        selected = applied_uncertain_features(workload, decisions.history(study))
+        return cls.from_workload(workload, dropped_group=dropped_group, kept_uncertain=selected)
 
     def inputs(self, rows: Sequence[Mapping[str, float | str | None]]) -> np.ndarray:
         """Convert normalized cells and apply transforms independent of the training fold."""
