@@ -6,10 +6,10 @@ import uuid
 from collections.abc import Sequence
 from pathlib import Path
 
-from hypotrail.core import artifacts, canonical, comparison, contracts, evaluator, exposure, revisions, study_write
+from hypotrail.core import artifacts, canonical, comparison, evaluator, exposure, revisions
 from hypotrail.core import study as layout
 from hypotrail.core.errors import IntegrityError, InvalidInputError
-from hypotrail.ml.assess import csv_rows
+from hypotrail.ml.assess import csv_rows, per_item_csv
 from hypotrail.ml.partitions import DEV
 from hypotrail.ml.study import MODE
 from hypotrail.ml.tabular import intervals
@@ -50,12 +50,33 @@ def _side(study: Path, spec: dict, assessment_id: str) -> dict:
         or not isinstance(datasets.get("dataset"), str) or len(datasets["dataset"]) != 64
     ):
         raise _invalid_comparison()
-    metric = assessment["metrics"][0]
-    if metric["id"] not in intervals.METRICS or metric["status"] != "scored":
+    per_item_ref = assessment["per_item_ref"]
+    if (
+        per_item_ref["path"] != f"{layout.ASSESSMENTS_DIR}/{assessment_id}/per_item.csv"
+        or per_item_ref["role"] != "per_item" or per_item_ref["media_type"] != "text/csv"
+    ):
         raise _invalid_comparison()
+    counts = assessment["counts"]
+    size = counts["expected"]
+    metrics = assessment["metrics"]
+    if (
+        size < 1 or any(counts[key] != size for key in ("attempted", "produced", "scored"))
+        or counts["unscored"] != 0 or counts["errored"] != 0
+        or counts["correct"] is not None or counts["incorrect"] is not None
+        or not metrics or metrics[0]["id"] not in intervals.METRICS
+        or any(metric["status"] != "scored" or metric["denominator"] != size for metric in metrics)
+    ):
+        raise _invalid_comparison()
+    for ref in (per_item_ref, references, observation["normalized_ref"], *observation["raw_refs"]):
+        try:
+            location = artifacts.resolve(study, ref["path"])
+            if location.resolve() != location:
+                raise _invalid_comparison()
+        except (OSError, RuntimeError):
+            raise _invalid_comparison() from None
     return {
         "assessment": assessment, "observation": observation, "manifest": manifest, "references": references,
-        "population": population, "dataset": datasets["dataset"], "configuration": name, "metric": metric,
+        "population": population, "dataset": datasets["dataset"], "configuration": name, "metric": metrics[0],
     }
 
 
@@ -70,8 +91,22 @@ def _checked_pair(study: Path, spec: dict, control_id: str, candidate_id: str) -
     return control, candidate, checks
 
 
+def _check_sizes(size: int, *sides: dict) -> None:
+    if any(side["assessment"]["counts"]["expected"] != size for side in sides):
+        raise _invalid_comparison()
+
+
 def _points(study: Path, side: dict, expected: Sequence[str]) -> tuple[dict, dict]:
-    return development_values(study, side["observation"], side["references"], expected, stage=comparison.STAGE)
+    recorded = artifacts.read_verified(study, side["assessment"]["per_item_ref"])
+    targets, predictions = development_values(study, side["observation"], side["references"], expected, stage=comparison.STAGE)
+    # The native Assessment uses canonical Item order, independent of fit order.
+    canonical_scores = per_item_csv(
+        (row, "produced", "scored", abs(targets[row] - predictions[row]), None)
+        for row in sorted(expected)
+    )
+    if recorded != canonical_scores:
+        raise _invalid_comparison()
+    return targets, predictions
 
 
 def _bootstrap(control: dict, candidate: dict, targets: dict, predictions: dict, resampling: dict) -> dict:
@@ -94,12 +129,15 @@ def _bootstrap(control: dict, candidate: dict, targets: dict, predictions: dict,
     }
 
 
-def compare_locked(study: Path, write: study_write.Write, spec: dict, control_id: str, candidate_id: str) -> dict:
-    """Record paired dev errors under the same lock and sequence guard as other Comparisons."""
+def prepare_comparison(
+    study: Path, spec: dict, control_id: str, candidate_id: str,
+) -> tuple[dict, dict, list[tuple[str, float, float]]]:
+    """Prepare paired dev errors from verified Assessments while the caller holds the Study lock."""
     evaluator.refuse_protected(spec, stage="study")
     control, candidate, checks = _checked_pair(study, spec, control_id, candidate_id)
     workload = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
     expected = layout.expected_row_ids(study, control["population"], DEV)
+    _check_sizes(len(expected), control, candidate)
     targets, left = _points(study, control, expected)
     other_targets, right = _points(study, candidate, expected)
     if list(other_targets.items()) != list(targets.items()):
@@ -109,7 +147,6 @@ def compare_locked(study: Path, write: study_write.Write, spec: dict, control_id
     checks.extend({"check": name, "passed": True, "reason": None} for name in ("items", "mode", "coverage"))
 
     comparison_id = str(uuid.uuid4())
-    folder = f"{layout.COMPARISONS_DIR}/{comparison_id}"
     count = len(expected)
     population = {
         "partition": DEV, "row_ids": expected, "count": count,
@@ -138,13 +175,7 @@ def compare_locked(study: Path, write: study_write.Write, spec: dict, control_id
         "limitations": ["These out-of-fold development errors were used to compare Configurations.", environment_sentence],
         **exposure.marks(study, [control["manifest"], candidate["manifest"]], [control["assessment"], candidate["assessment"]]),
     }
-    write.begin()
-    record["population_ref"] = artifacts.publish_record(study, f"{folder}/population.json", population, role="comparison_population")
-    record["paired_deltas_ref"] = comparison.publish_paired_deltas(study, folder, pair)
-    contracts.validate(record)
-    artifacts.publish_record(study, f"{folder}/comparison.json", record, role="comparison")
-    write.wrote(study_write.COMPARISON, comparison_id)
-    return record
+    return record, population, pair
 
 
 def _complexity(side: dict) -> tuple[int, int, int]:
@@ -201,6 +232,7 @@ def selection(study: Path, comparison_ids: Sequence[str], *, metric: str = "mae"
     sides = {"linear": sides["linear"], **sides}
     rows = csv_rows(artifacts.read_verified(study, baseline["population"]))
     folds = {row["row_id"]: int(row["fold"]) for row in rows if row["partition"] == DEV}
+    _check_sizes(len(folds), baseline, *sides.values())
     targets, _ = _points(study, baseline, tuple(folds))
     predictions = {}
     for name, side in sides.items():

@@ -8,6 +8,7 @@ from _study_helpers import run_json
 from test_tabular_run import authorize_export, development_study, execute
 
 from hypotrail.core import artifacts, canonical, study as layout
+from hypotrail.core.errors import IntegrityError
 
 
 def command(*args):
@@ -145,3 +146,73 @@ def test_tabular_compare_refuses_stale_and_conflicting_metadata_before_point_rea
     assert code and refused["error"]["code"] == refusal
     assert command("status", "--study", study)["write_sequence"] == current
     assert not layout.comparison_records(study)
+
+
+@pytest.mark.parametrize(("alteration", "refusal"), [
+    ("missing", "ARTIFACT_MISSING"),
+    ("wrong_digest", "ARTIFACT_INTEGRITY"),
+    ("wrong_path", "DATA_INTEGRITY"),
+    ("alias", "DATA_INTEGRITY"),
+    ("unscored_and_missing", "DATA_INTEGRITY"),
+    ("wrong_size", "DATA_INTEGRITY"),
+    ("wrong_membership", "DATA_INTEGRITY"),
+    ("wrong_status", "DATA_INTEGRITY"),
+    ("wrong_error", "DATA_INTEGRITY"),
+])
+def test_tabular_comparison_and_selection_require_verified_assessment_items(development_study, monkeypatch, alteration, refusal):
+    from hypotrail.ml.tabular.comparison import selection
+
+    study, _ = development_study
+    _, control = assess(study, "mean_baseline")
+    _, candidate = assess(study, "linear")
+    monkeypatch.delenv("HYPOTRAIL_TABULAR_DEV_FILE")
+    monkeypatch.delenv("HYPOTRAIL_TABULAR_DEV_SHA256")
+    sequence = command("status", "--study", study)["write_sequence"]
+    comparison_id = command(*compare(study, control, candidate, sequence))["comparison"]["comparison_id"]
+    current = sequence + 2
+    assessment_path = study / layout.ASSESSMENTS_DIR / candidate["assessment_id"] / "assessment.json"
+    per_item = study / candidate["per_item_ref"]["path"]
+    if alteration == "wrong_path":
+        candidate["per_item_ref"] = control["per_item_ref"]
+    elif alteration == "alias":
+        other_path = study / "synthetic-unrelated.csv"
+        per_item.rename(other_path)
+        per_item.symlink_to(other_path)
+    elif alteration in ("missing", "unscored_and_missing"):
+        per_item.unlink()
+        if alteration == "unscored_and_missing":
+            candidate["counts"].update(scored=0, unscored=6)
+    elif alteration == "wrong_size":
+        candidate["counts"].update(expected=5, attempted=5, produced=5, scored=5)
+        for metric in candidate["metrics"]:
+            metric["denominator"] = 5
+    else:
+        data = per_item.read_bytes()
+        replace = {
+            "wrong_digest": (b"dev-1", b"dev-9"),
+            "wrong_membership": (b"dev-1", b"synthetic-final"),
+            "wrong_status": (b",scored,", b",unscored,"),
+            "wrong_error": (b",0.0,\n", b",42.0,\n"),
+        }[alteration]
+        assert replace[0] in data
+        changed = data.replace(*replace, 1)
+        per_item.write_bytes(changed)
+        if alteration != "wrong_digest":
+            candidate["per_item_ref"].update(sha256=canonical.sha256_hex(changed), size_bytes=len(changed))
+    assessment_path.write_bytes(canonical.dumps(candidate))
+
+    if alteration in ("wrong_path", "alias", "unscored_and_missing", "wrong_size"):
+        read_verified = artifacts.read_verified
+
+        def only_metadata(study, ref):
+            assert ref["role"] not in ("references", "observations", "predictions", "per_item")
+            return read_verified(study, ref)
+
+        monkeypatch.setattr(artifacts, "read_verified", only_metadata)
+    code, refused, err = run_json(*compare(study, control, candidate, current))
+    with pytest.raises(IntegrityError) as selection_error:
+        selection(study, [comparison_id])
+    assert code and refused["error"]["code"] == selection_error.value.code == refusal
+    assert "synthetic-final" not in json.dumps(refused) + err
+    assert command("status", "--study", study)["write_sequence"] == current
+    assert [record["comparison_id"] for record in layout.comparison_records(study)] == [comparison_id]

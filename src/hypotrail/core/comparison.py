@@ -323,7 +323,7 @@ def compare(
     writer lock for the whole command: a second writer is refused at once. `live_basis` is a function of the
     Study's spec that returns the Track's `freeze_basis` of the Workload; it is called only for a Comparison of
     `public_check` Items, to freeze the Workload's digests (see `hypotrail.core.exposure`). A supplied
-    `tabular_compare` handles development-only tabular Comparisons under this same lock.
+    `tabular_compare` prepares development-only tabular evidence under this same lock.
     """
     study = Path(study)
     study_write.check_read_sequence(study_write.COMPARE, read_sequence)
@@ -418,13 +418,26 @@ def publish_paired_deltas(study: Path, folder: str, pairs: list) -> dict:
     )
 
 
+def _compare_tabular(study: Path, write, spec: dict, control_id: str, candidate_id: str, prepare) -> dict:
+    record, population, pairs = prepare(study, spec, control_id, candidate_id)
+    comparison_id = record["comparison_id"]
+    folder = f"{layout.COMPARISONS_DIR}/{comparison_id}"
+    write.begin()
+    record["population_ref"] = artifacts.publish_record(study, f"{folder}/population.json", population, role="comparison_population")
+    record["paired_deltas_ref"] = publish_paired_deltas(study, folder, pairs)
+    contracts.validate(record)
+    artifacts.publish_record(study, f"{folder}/comparison.json", record, role="comparison")
+    write.wrote(study_write.COMPARISON, comparison_id)
+    return record
+
+
 def _compare_locked(
     study: Path, write, control_id: str, candidate_id: str, factor: str | None, live_basis, *,
     run_tool: bool = False, tabular_compare=None,
 ) -> dict:
     spec = layout.read_spec(study)
     if tabular_compare is not None and layout.tabular_workload_ref(spec) is not None:
-        return tabular_compare(study, write, spec, control_id, candidate_id)
+        return _compare_tabular(study, write, spec, control_id, candidate_id, tabular_compare)
     control = _side(study, "control", control_id, study_spec=spec, run_tool=run_tool)
     candidate = _side(study, "candidate", candidate_id, study_spec=spec, run_tool=run_tool)
     if evaluator.is_protected(spec):

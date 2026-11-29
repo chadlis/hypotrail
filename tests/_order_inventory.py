@@ -214,7 +214,7 @@ SKIPPED_CALLS = {
     "compare Assessment": ("_side", {
         "layout.read_spec": SPEC_READ,
         "layout.tabular_workload_ref": "it selects the adapter from already validated Study metadata",
-        "tabular_compare": "the adapter branch is unreachable on the Bike Study used by this probe",
+        "_compare_tabular": "the adapter branch is unreachable on the Bike Study used by this probe",
     }),
     "recover Attempt": ("layout.attempt_ids", {}),
     "report examples": ("exposure.record", {

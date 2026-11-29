@@ -906,10 +906,10 @@ def _profile_read(examples_dir):
 def _compare(args) -> int:
     from hypotrail.core import agent_comparison, comparison, intervals
 
-    def tabular_compare(study, write, spec, control, candidate):
-        from hypotrail.ml.tabular.comparison import compare_locked
+    def tabular_compare(study, spec, control, candidate):
+        from hypotrail.ml.tabular.comparison import prepare_comparison
 
-        return compare_locked(study, write, spec, control, candidate)
+        return prepare_comparison(study, spec, control, candidate)
 
     record = comparison.compare(
         args.study, args.control, args.candidate, args.factor, live_basis=_live_basis(args.examples_dir),
