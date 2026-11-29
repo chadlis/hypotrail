@@ -58,6 +58,7 @@ a later Assessment, and no decision that applies cites it. Each comes with the o
 """
 
 import contextlib
+from functools import partial
 import re
 import uuid
 from pathlib import Path
@@ -451,17 +452,14 @@ def decide(
         "question": question, "option": option, "author": author, "source": source, "cited_ids": sorted(set(cited_ids)),
         "question_id": question_id, "option_id": option_id, "words": recorded_words,
     }
+    check_new_request = None
     if journey_reply:
         evaluator.refuse_protected(spec, stage=STAGE)
-        # A replay reaches the existing exact-identity check even after the step is done.
-        if not study_write.has_recorded_request(study, request_id):
-            try:
-                _check_journey_reply(study, spec, wanted, journey_pause)
-            except InvalidInputError:
-                # The reply can have been recorded while the pause was being read.
-                if not study_write.has_recorded_request(study, request_id):
-                    raise
-    with study_write.locked(study, study_write.DECIDE, request_id, read_sequence=read_sequence, evaluator_stage=STAGE) as write:
+        check_new_request = partial(_check_journey_reply, study, spec, wanted, journey_pause)
+    with study_write.locked(
+        study, study_write.DECIDE, request_id, read_sequence=read_sequence, evaluator_stage=STAGE,
+        check_new_request=check_new_request,
+    ) as write:
         return _decide_locked(study, write, wanted, request_id, read_sequence, journey_pause)
 
 

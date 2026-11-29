@@ -102,20 +102,20 @@ def test_reusing_a_request_with_a_different_option_is_a_request_conflict(first_p
 def test_a_matching_reply_recorded_before_the_pause_read_is_replayed(first_pause, monkeypatch):
     folder, read = first_pause
     arguments = (*decide_arguments(folder, read), "--channel", "chat_choice", "--words", "Let's continue")
-    real_lookup = study_write.has_recorded_request
+    real_lookup = study_write._has_recorded_request
     first_record = {}
 
     def intervening_request(study, request_id):
         already_recorded = real_lookup(study, request_id)
         if not already_recorded:
             with monkeypatch.context() as nested:
-                nested.setattr(study_write, "has_recorded_request", real_lookup)
+                nested.setattr(study_write, "_has_recorded_request", real_lookup)
                 code, result, err = run_json(*arguments)
                 assert code == 0 and err == ""
                 first_record.update(result["decision"])
         return already_recorded
 
-    monkeypatch.setattr(study_write, "has_recorded_request", intervening_request)
+    monkeypatch.setattr(study_write, "_has_recorded_request", intervening_request)
     code, result, err = run_json(*arguments)
     assert code == 0 and err == ""
     assert result["replayed"] and result["decision"] == first_record
