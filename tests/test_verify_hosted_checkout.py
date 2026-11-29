@@ -66,7 +66,7 @@ class ClosureTest(unittest.TestCase):
             self.verify(pull="405")
 
     def test_downstream_profiles_pin_the_ebm_runtime_only(self):
-        for number, profile in (("420", "tabular-ebm"), ("418", "tabular-diagnostics")):
+        for number, profile in (("420", "tabular-ebm"), ("418", "tabular-diagnostics"), ("421", "tabular-comparison")):
             with self.subTest(profile=profile):
                 self.name, self.files = checkout.PROFILES[number]
                 self.assertEqual({"pyproject.toml", "uv.lock"}.issubset(self.files), number == "420")
