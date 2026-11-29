@@ -803,7 +803,7 @@ TOOLS = {
         "toolReferenceName": "hypotrailRun",
         "properties": {
             "study": {"type": "string"},
-            "command": {"type": "string", "enum": ["run", "import", "assess", "compare", "profile", "report"]},
+            "command": {"type": "string", "enum": ["run", "import", "assess", "compare", "profile", "report", "explore"]},
             "arguments": {"type": "array", "items": {"type": "string"}},
             "read_sequence": {"type": "integer", "minimum": 0},
         },
