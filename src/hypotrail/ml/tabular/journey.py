@@ -7,7 +7,8 @@ from pathlib import Path
 
 from ...core import artifacts, canonical, journey as guide, write_journal
 from ...core.cite import CitedSegment, Segment, fmt_number
-from ...core.errors import InvalidInputError
+from ...core.study_write import invalid_arguments
+from ..partitions import PUBLIC_CHECK
 
 
 _CONTENT = Path(__file__).with_suffix("")
@@ -42,11 +43,9 @@ def read(
 ) -> dict:
     """Read the first step from the frozen declaration and the Study's Write journal."""
     if step not in ("current", _DISCOVER_DATA):
-        raise InvalidInputError("INVALID_ARGUMENTS", "That step is unavailable in this journey", stage="config")
+        raise invalid_arguments("That step is unavailable in this journey", "journey")
     if value is not None:
-        raise InvalidInputError("INVALID_ARGUMENTS", "The data card has no choice value", stage="config")
-    if fault := write_journal.read_sequence_fault(since):
-        raise InvalidInputError("INVALID_ARGUMENTS", fault.replace("--read-sequence", "--since"), stage="config")
+        raise invalid_arguments("The data card has no choice value", "journey")
     sequence, changes = (
         (write_journal.write_sequence(study), []) if since is None else write_journal.since(study, since)
     )
@@ -93,7 +92,7 @@ def read(
         "pills": {
             "defensible": {"state": "pending", "points": []},
             "mode": "guided",
-            "final_test": {"state": "sealed", "rows": declaration["memberships"]["public_check"], "exposures": 0},
+            "final_test": {"state": "sealed", "rows": declaration["memberships"][PUBLIC_CHECK], "exposures": 0},
         },
         "glossary": glossary if part in ("glossary", "all") else {},
         "predictions": [],

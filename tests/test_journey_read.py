@@ -119,7 +119,7 @@ def test_unsupported_tracks_refuse_journey(study, domain, workload):
     (("--value", "undeclared"), "INVALID_ARGUMENTS", "has no choice value"),
     (("--lang", "fr"), "INVALID_ARGUMENTS", "argument --lang: invalid choice"),
     (("--part", "unknown"), "INVALID_ARGUMENTS", "argument --part: invalid choice"),
-    (("--since", "-1"), "INVALID_ARGUMENTS", "--since takes a non-negative integer"),
+    (("--since", "-1"), "INVALID_ARGUMENTS", "takes a non-negative integer"),
     (("--since", "3"), "WRITE_SEQUENCE_AHEAD", "above the Study's"),
 ])
 def test_invalid_selectors_refuse(study, args, refusal, message):
