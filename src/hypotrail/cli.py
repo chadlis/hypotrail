@@ -1437,10 +1437,14 @@ def _advance_sequence(study, sequence, prefix, values, reply, *, allow_replay=Tr
     label = " ".join(prefix)
     request_id = values.get("--request-id")
     replayed = reply.get("replayed") is True
+    current = sequence
     if replayed:
         if label != study_write.EXPLORE:
             return sequence
-        history = write_journal.entries(study)
+        if allow_replay:
+            history = write_journal.entries(study)
+        else:
+            current, history = write_journal.since(study, sequence, include_previous=True)
         entries = next((
             (begin, end) for begin, end in zip(history, history[1:])
             if end["command"] == label and end["request_id"] == request_id
@@ -1467,7 +1471,8 @@ def _advance_sequence(study, sequence, prefix, values, reply, *, allow_replay=Tr
             if not replayed or allow_replay:
                 return sequence if replayed else sequence + 2
             # Planned work already excludes verified receipts from its read sequence.
-            write_journal.require_current(study, sequence)
+            if current > sequence:
+                raise write_journal.study_changed(sequence, current, history[sequence:])
     raise HypotrailError("INFRASTRUCTURE_FAILURE", "The command's write could not be verified. Read the Study again.", stage="infrastructure")
 
 

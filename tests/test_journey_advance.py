@@ -15,6 +15,7 @@ from test_tabular_journey_choices import _record_synthetic_choice
 
 from hypotrail import cli
 from hypotrail.core import canonical, data, lock, state, study_write, write_journal
+from hypotrail.core import study as layout
 from hypotrail.core.errors import HypotrailError
 
 
@@ -771,8 +772,10 @@ def test_training_advance_resumes_only_the_verified_suffix_with_a_new_request(ta
     assert sum(item["kind"] == "target_look" for entry in journal for item in entry.get("written", [])) == 7
 
 
-@pytest.mark.parametrize("raced_slot", [0, 1])
-def test_training_advance_reports_an_unexpected_replay_as_a_stale_read(target_analysis_study, monkeypatch, raced_slot):
+@pytest.mark.parametrize(("raced_slot", "later_write"), [(0, False), (1, False), (0, True)])
+def test_training_advance_reports_an_unexpected_replay_as_a_stale_read(
+    target_analysis_study, monkeypatch, raced_slot, later_write,
+):
     study, _ = target_analysis_study
     preparation = _record_synthetic_choice(study, "preprocessing", "default")
     initial = write_journal.write_sequence(study)
@@ -784,7 +787,20 @@ def test_training_advance_reports_an_unexpected_replay_as_a_stale_read(target_an
         return {**view, "training_preparation": preparation}
 
     real_child = cli._advance_child
+    real_names = layout.record_names
     calls = []
+    listings = 0
+
+    def append_after_listing(folder, directory):
+        nonlocal listings
+        names = real_names(folder, directory)
+        if directory == write_journal.JOURNAL_DIR:
+            listings += 1
+            if listings == 2:
+                with lock.writer_lock(study), write_journal.writing(study, study_write.COMPARE) as writer:
+                    writer.begin()
+                    writer.wrote("comparison", "synthetic-second-intervening-comparison")
+        return names
 
     def interleave(arguments):
         slot = len(calls)
@@ -795,6 +811,8 @@ def test_training_advance_reports_an_unexpected_replay_as_a_stale_read(target_an
         code, reply = real_child(arguments)
         if slot == raced_slot:
             assert code == 0 and reply["replayed"], reply
+            if later_write:
+                monkeypatch.setattr(layout, "record_names", append_after_listing)
         return code, reply
 
     monkeypatch.setattr(cli, "_advance_view", read_plan)
@@ -807,11 +825,14 @@ def test_training_advance_reports_an_unexpected_replay_as_a_stale_read(target_an
     assert [item["line"] for item in reply["ran"]] == TRAIN_PROGRESS[:raced_slot]
     assert reply["not_run"] == TRAIN_COMMANDS[raced_slot + 1:]
     assert reply["refused"] == {"command": "explore", "started": True}
-    assert reply["error"]["details"]["read_sequence"] == before_race
-    assert reply["error"]["details"]["write_sequence"] == views[-1] == reply["write_sequence"] == after_race
+    details = reply["error"]["details"]
+    assert details["read_sequence"] == before_race
+    assert details["write_sequence"] == after_race
+    assert reply["write_sequence"] == views[-1] >= after_race
     assert len(calls) == raced_slot + 1
     journal = write_journal.entries(study)
-    assert len(journal) == after_race
+    assert details["writes_since"] == journal[before_race:after_race]
+    assert len(journal) == after_race + (2 if later_write else 0)
     assert sum(item["kind"] == "target_look" for entry in journal for item in entry.get("written", [])) == raced_slot + 1
 
 
