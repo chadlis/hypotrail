@@ -3446,6 +3446,7 @@
           ]
         },
         "trialsWhy": "Each model or variant tried on the same rows is one more chance to find a good figure by luck. The count is a disclosure: the more configurations, the more optimistic the best development figure.",
+        "developmentTitle": "Development evidence · used to choose",
         "finalEvidenceTitle": "Final evidence · measured once",
         "finalNotYet": "Nothing is measured on the final test yet.",
         "finalAbsent": "No final test in this study.",
@@ -3466,7 +3467,179 @@
         },
         "interval": " (interval ",
         "to": " to ",
-        "close": ")"
+        "close": ")",
+        "scheme": {
+          "kfold_quantile": {
+            "template": "Cross-validation in {k} folds, each with the same share of each range of the target.",
+            "parameters": [
+              "k"
+            ]
+          },
+          "temporal_folds": {
+            "template": "Cross-validation in {k} folds of consecutive rows in time order. Each fold is predicted from the other folds, later ones included: this shows stability across periods, not a forecast.",
+            "parameters": [
+              "k"
+            ]
+          }
+        },
+        "schemeWhy": "Every development row is predicted once, by a model that did not learn from it, so every row serves both to fit and to measure.",
+        "grouped": {
+          "template": "Identical records are kept in one fold: {groups} groups, {divided} divided.",
+          "parameters": [
+            "groups",
+            "divided"
+          ]
+        },
+        "sharedGroups": {
+          "template": "{n} values of {column} appear in several folds; their rows are not fully independent.",
+          "parameters": [
+            "n",
+            "column"
+          ]
+        },
+        "spreadTitle": "Spread across folds",
+        "spreadColumns": {
+          "model": "Model",
+          "metric": "Measure",
+          "mean": "Mean ± sd",
+          "range": "Lowest – highest fold"
+        },
+        "spreadWhy": "A wide spread means the figure depends on which rows are measured; a single split would have shown only one of these values.",
+        "measures": {
+          "mae": "MAE",
+          "rmse": "RMSE"
+        },
+        "variantTitle": "The variant against the candidate",
+        "variantKind": {
+          "parameters": [
+            "kind",
+            "strength",
+            "group"
+          ],
+          "variants": {
+            "weaker_penalty": "The variant is the candidate with less regularisation.",
+            "stronger_penalty": "The variant is the candidate with more regularisation.",
+            "without_group": "The variant is the candidate without the group of variables \"{group}\".",
+            "other": "The variant changes one thing in the candidate."
+          }
+        },
+        "variantDifference": {
+          "parameters": [
+            "metric"
+          ],
+          "template": "{metric}: variant minus candidate"
+        },
+        "variantModels": {
+          "parameters": [
+            "metric"
+          ],
+          "template": "{metric} of each model on the same rows"
+        },
+        "variantSentence": {
+          "one_side": "On these rows the paired difference stays on one side of zero.",
+          "includes_zero": "The paired difference includes zero: the variant and the candidate could be equally good.",
+          "undefined": "The paired difference is not defined on these rows."
+        },
+        "diagnosticsTitle": "Diagnostics",
+        "diagnosticsLead": "How the models behave beyond one figure: who is acted on by mistake, how the scores rank and how honest they are, and where the errors fall. Computed by the engine when the assistant runs them in the chat.",
+        "diagnosticsWhere": {
+          "development": "Development evidence · used to choose",
+          "final": "Final evidence · the final test"
+        },
+        "diag": {
+          "noneDevelopment": "No current development diagnostic.",
+          "rows": {
+            "out_of_fold": {
+              "template": "On the out-of-fold predictions of {n} development rows.",
+              "parameters": [
+                "n"
+              ]
+            },
+            "final_test": {
+              "template": "On {n} final-test rows, measured once.",
+              "parameters": [
+                "n"
+              ]
+            }
+          },
+          "finalSealed": "The final test has no diagnostics yet: it is sealed, and opening it is a chat act.",
+          "finalPending": "The final test is opened, but its diagnostics have not been computed yet. The assistant runs them in the chat.",
+          "afterOpening": "Computed after the final test was opened, on development rows: still development evidence.",
+          "modelTitle": {
+            "template": "The {name}",
+            "parameters": [
+              "name"
+            ]
+          },
+          "also": {
+            "template": "Also: {names}",
+            "parameters": [
+              "names"
+            ]
+          },
+          "segments": {
+            "small": "small"
+          },
+          "coefficients": {
+            "caption": {
+              "template": "The {k} largest of {n} coefficients, with their bootstrap intervals",
+              "parameters": [
+                "k",
+                "n"
+              ]
+            },
+            "columns": {
+              "term": "Term",
+              "value": "Coefficient",
+              "interval": "Interval",
+              "zero": "Zero"
+            },
+            "excludes": "excludes zero",
+            "includes": "includes zero",
+            "note": {
+              "template": "{r} bootstrap refits of the model on prepared rows; the intervals are conditional on the preparation. A coefficient is an association, not an effect.",
+              "parameters": [
+                "r"
+              ]
+            }
+          },
+          "regression": {
+            "mae": "Mean absolute error ",
+            "rmse": ", root mean squared error ",
+            "mean": "Residuals: mean ",
+            "sd": ", standard deviation ",
+            "skew": ", skewness ",
+            "kurt": ", excess kurtosis ",
+            "byPrediction": "Mean residual by range of the prediction (observed − predicted)",
+            "around": {
+              "template": "around {x}",
+              "parameters": [
+                "x"
+              ]
+            },
+            "spreadOk": "The spread of the errors does not change much with the prediction: ",
+            "spreadFlag": "The spread of the errors changes with the prediction, so one interval does not fit every row: ",
+            "corr": "correlation ",
+            "ratio": ", spread ratio top to bottom ",
+            "qq": "Are the residuals close to a normal distribution?",
+            "qqX": "normal quantile",
+            "qqY": "residual quantile (standardised)",
+            "qqDiagonal": "normal",
+            "qqWhy": "Normality is checked on the residuals after the fit, not on the data before it.",
+            "byFeature": {
+              "template": "Mean residual by {column}",
+              "parameters": [
+                "column"
+              ]
+            },
+            "columns": {
+              "value": "Group",
+              "n": "Rows",
+              "mean": "Mean residual"
+            },
+            "noTransform": "No target transform: the predictions are on the scale of the target, so no retransformation is needed."
+          }
+        }
       },
       "decisions": {
         "trialsTitle": "Before you answer: the trial budget and the family shortlist",

@@ -1878,3 +1878,92 @@ def test_sealed_final_test_keeps_the_recorded_method_and_absence_branches():
     changed = blob.replace(b"${METHOD[method]}`", b"${OTHERMETHOD[method]}`")
     with pytest.raises(ValueError, match="Unmapped compound sealed final test"):
         program["read_panel_copy"](program["Source"](path, changed))
+
+
+def test_development_evidence_ports_cv_and_variant_wording_for_regression():
+    from hypotrail.ml.tabular.journey import development_variant_description
+
+    program = runpy.run_path(str(SCRIPT))
+    path = "clients/vscode-companion/media/copy/evidence.js"
+    blob = (
+        b"HT.copy.evidence = {"
+        b"developmentTitle: 'Development evidence used to choose',"
+        b"scheme: {kfold_stratified: k => `Scoring ${k}`,"
+        b"  kfold_quantile: k => `Cross-validation in ${k} folds by target range.`,"
+        b"  temporal_folds: k => `Cross-validation in ${k} folds in time order.`},"
+        b"schemeSplit: 'Legacy single split', sharedGroups: (n, column) => `${n} values of ${column}`,"
+        b"measures: {roc_auc: 'AUC', average_precision: 'Average precision', mae: 'MAE', rmse: 'RMSE'},"
+        b"variantKind: (kind, strength, group) => (kind === 'regularisation'"
+        b"  ? `The variant is the candidate ${strength === 'weak' ? 'with less regularisation' : 'with more regularisation'}.`"
+        b"  : kind === 'drop_group' ? `The variant is the candidate without the group of variables \"${group}\".`"
+        b"  : 'The variant changes one thing in the candidate.'),"
+        b"variantDifference: (metric, rule) => `${metric}: variant minus candidate${rule ? ` \xc2\xb7 ${rule}` : ''}`,"
+        b"variantModels: (metric, rule) => `${metric} of each model on the same rows${rule ? ` \xc2\xb7 ${rule}` : ''}`,"
+        b"rankingTitle: 'Ranking quality (AUC) on the same rows'"
+        b"};\n"
+    )
+    copy = program["read_panel_copy"](program["Source"](path, blob))
+    assert copy["developmentTitle"] == "Development evidence used to choose"
+    assert copy["scheme"] == {
+        "kfold_quantile": {
+            "template": "Cross-validation in {k} folds by target range.", "parameters": ["k"],
+        },
+        "temporal_folds": {
+            "template": "Cross-validation in {k} folds in time order.", "parameters": ["k"],
+        },
+    }
+    assert "schemeSplit" not in copy and "rankingTitle" not in copy
+    assert copy["measures"] == {"mae": "MAE", "rmse": "RMSE"}
+    assert copy["sharedGroups"] == {"template": "{n} values of {column}", "parameters": ["n", "column"]}
+    variant = copy["variantKind"]
+    assert variant["parameters"] == ["kind", "strength", "group"]
+    assert variant["variants"][development_variant_description("regularisation", "weak")] == (
+        "The variant is the candidate with less regularisation."
+    )
+    assert variant["variants"][development_variant_description("regularisation", "strong")] == (
+        "The variant is the candidate with more regularisation."
+    )
+    assert variant["variants"][development_variant_description("drop_group", None)].format(group="vehicles") == (
+        'The variant is the candidate without the group of variables "vehicles".'
+    )
+    assert variant["variants"][development_variant_description("tuned", None)] == (
+        "The variant changes one thing in the candidate."
+    )
+    assert copy["variantDifference"] == {"template": "{metric}: variant minus candidate", "parameters": ["metric"]}
+    assert copy["variantModels"] == {"template": "{metric} of each model on the same rows", "parameters": ["metric"]}
+
+    changed = blob.replace(b"kind === 'drop_group'", b"kind !== 'drop_group'")
+    with pytest.raises(ValueError, match="Unmapped development evidence variant"):
+        program["read_panel_copy"](program["Source"](path, changed))
+
+
+def test_diagnostics_copy_keeps_shared_text_and_regression_readings_without_scoring():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "clients/vscode-companion/media/copy/evidence.js",
+        b"HT.copy.evidence = {diagnosticsTitle: 'Diagnostics', diagnosticsLead: ' Shared scoring and regression wording ',"
+        b"diagnosticsWhere: {development: 'Development evidence', final: 'Final evidence'}, diag: {"
+        b"rows: {out_of_fold: n => `On ${n} out-of-fold rows.`, validation: n => `Validation ${n}.`,"
+        b"final_test: n => `On ${n} final-test rows.`},"
+        b"segments: {small: 'small', notDefined: 'Scoring only'},"
+        b"modelTitle: name => `The ${name}`, atRule: rule => unmapped(rule),"
+        b"confusion: {question: 'Scoring only'}, calibration: {question: 'Scoring only'},"
+        b"coefficients: {caption: (k, n) => `The ${k} largest of ${n} coefficients`, excludes: 'excludes zero'},"
+        b"regression: {mae: 'Mean absolute error ', byFeature: column => `Mean residual by ${column}`}"
+        b"}};\n",
+    )
+    copy = program["read_panel_copy"](source)
+    assert copy["diagnosticsLead"] == " Shared scoring and regression wording "
+    assert copy["diagnosticsWhere"] == {"development": "Development evidence", "final": "Final evidence"}
+    diag = copy["diag"]
+    assert set(diag) == {"rows", "segments", "modelTitle", "coefficients", "regression"}
+    assert diag["rows"] == {
+        "out_of_fold": {"template": "On {n} out-of-fold rows.", "parameters": ["n"]},
+        "final_test": {"template": "On {n} final-test rows.", "parameters": ["n"]},
+    }
+    assert diag["segments"] == {"small": "small"}
+    assert diag["coefficients"]["excludes"] == "excludes zero"
+    assert diag["regression"] == {
+        "mae": "Mean absolute error ",
+        "byFeature": {"template": "Mean residual by {column}", "parameters": ["column"]},
+    }
