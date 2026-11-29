@@ -8,6 +8,28 @@ import sys
 
 
 PROFILES = {
+    "421": (
+        "tabular-comparison",
+        {
+            "README.md": "62b126560dfab20bfe09f9ab552c89a51ccf5ae8",
+            "docs/handbook/chapters/07-comparison.html": "75c3a72600713f5d0bcdf51c70509c7a28f222dd",
+            "docs/handbook/chapters/22-tabular-regression-track.html": "fab89ca66340192f78c1d8978f64532ab9daa153",
+            "docs/handbook/handbook.html": "210257b813850fdd32d1bcad0316130de88c9c83",
+            "src/hypotrail/cli.py": "072614ae5639d2babc2d7ac4acf4b3f49255a153",
+            "src/hypotrail/core/artifacts.py": "d8d5286c3a44c9b699b0f85b14b0142736689846",
+            "src/hypotrail/core/comparison.py": "8adb3bbfd135c2d0c072f031c9297781a466abce",
+            "src/hypotrail/core/contracts.schema.json": "fb065af5deba2f8f5c781fe93c0f17abb66e7168",
+            "src/hypotrail/ml/tabular/assess.py": "3ba060929788afa4343a25e68346c96f6953cc45",
+            "src/hypotrail/ml/tabular/comparison.py": "3f99f7fcb7a233569a7b81e78eacf0829bafe2ae",
+            "src/hypotrail/ml/tabular/intervals.py": "aefb5eb98daec2f01a2f7b4bbca6d2571b986dd9",
+            "tests/_order_inventory.py": "fea2bfc0189159e5eebae22e1a9b69f9ccb75fd4",
+            "tests/test_contracts.py": "1fb651ac37a452cee2f0eb04ba60146d1220840b",
+            "tests/test_handbook.py": "89f972f076eb52a290a10e6ea47cd68cef12b3c9",
+            "tests/test_tabular_comparison.py": "ef3e8d828ff75779d36e4254f28c0e068a4309d2",
+            "tests/test_tabular_init.py": "35a1c399a68d8981ede8db23827d6e1acaaa3694",
+            "tests/test_tabular_intervals.py": "8912ef6eee536ed7a11c9bde103634e5c0423c79",
+        },
+    ),
     "420": (
         "tabular-ebm",
         {
