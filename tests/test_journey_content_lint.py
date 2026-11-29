@@ -11,7 +11,10 @@ from jsonschema import Draft202012Validator
 _ROOT = Path(__file__).resolve().parents[1] / "src" / "hypotrail"
 _CONTENT = _ROOT / "ml" / "tabular" / "journey"
 _CATALOGS = tuple(sorted(_CONTENT.glob("*.json")))
-_SLOT = re.compile(r"\{\{(?:fact|slot|r):[^{}]+\}\}|(?<!\{)\{[a-zA-Z_]\w*(?::[^{}]+)?\}(?!\})")
+_SLOT = re.compile(
+    r"\{\{(?:(?:fact|slot|r):[^{}]+|[a-zA-Z_]\w*)\}\}"
+    r"|(?<!\{)\{[a-zA-Z_]\w*(?::[^{}]+)?\}(?!\})"
+)
 _DIGIT = re.compile(r"[0-9]")
 _OPEN_CARD_OPTIONS = re.compile(r"\b(?:MAE|RMSE|EBM|ridge|Explainable Boosting)\b", re.IGNORECASE)
 _DIRECTIVE = re.compile(
@@ -39,6 +42,8 @@ def test_journey_content_conforms_to_its_schema_without_authored_digits(path):
     violations = [
         ".".join(location)
         for location, text in _strings(content["data"])
+        if not (location[:2] in (("yaml", "activities"), ("yaml", "drafts"))
+                and location[-1] in {"fmt", "path"})
         if _DIGIT.search(_SLOT.sub("", text))
     ]
     assert violations == []

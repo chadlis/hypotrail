@@ -278,3 +278,136 @@ def test_manifest_checks_all_reviewed_dispositions_and_binds_them_to_source_byte
     incomplete = {**dispositions, sources[0].path: ("pending", "No selection yet.")}
     with pytest.raises(ValueError, match="Unresolved release disposition"):
         program["source_manifest"](sources, incomplete, revision)
+
+
+@pytest.fixture
+def select_content():
+    return runpy.run_path(str(SCRIPT))["select_content"]
+
+
+def test_cv_activities_replace_specs_and_relabel_only_labels(select_content):
+    raw = {
+        "regression_activities": {
+            "split": {"label": "Old"},
+            "fit.linear": {"nested": [{"label": "Training", "key": "Training"}]},
+        },
+        "regression_cv_activities": {"split": {"label": "Folds"}},
+        "regression_metrics": ["mae"],
+        "cv_labels": {"Training": "Development"},
+        "policy_metrics": ["Binary"],
+    }
+    assert select_content("activities.yaml", raw) == {
+        "activities": {
+            "split": {"label": "Folds"},
+            "fit.linear": {"nested": [{"label": "Development", "key": "Training"}]},
+        },
+        "regression_metrics": ["mae"],
+    }
+    assert raw["regression_activities"]["fit.linear"]["nested"][0]["label"] == "Training"
+
+
+def test_digest_excludes_binary_entries_and_applies_regression_activity_copy(select_content):
+    raw = {
+        "decisions": {"policy": "Binary", "split": "Shared"},
+        "activities": {"fit.logistic": "Binary", "fit.baseline": "Old", "eda.quality": "Shared"},
+        "regression": {"activities": {"fit.baseline": "Mean"}},
+        "templates": {"result_added_rules": "Binary", "confirmed": "  Done  "},
+        "junior_templates": {"result_replaced_rules": "Binary", "other": "Shared"},
+        "activity_fallback": "Fallback",
+        "slot_with_column": "Slot",
+        "junior_causes": {},
+        "effects": {},
+        "causes": {},
+    }
+    assert select_content("digest.yaml", raw) == {
+        "decisions": {"split": "Shared"},
+        "activities": {"eda.quality": "Shared", "fit.baseline": "Mean"},
+        "templates": {"confirmed": "  Done  "},
+        "junior_templates": {"other": "Shared"},
+        "activity_fallback": "Fallback",
+        "slot_with_column": "Slot",
+        "junior_causes": {},
+        "effects": {},
+        "causes": {},
+    }
+
+
+def test_drafts_select_cv_reasoning_and_matching_figure_metadata(select_content):
+    row = {"restatement": "Holdout", "restatement_cv": "  CV {{n}}  ", "rationale": "Why"}
+    raw = {
+        "drafts": {"policy": {}, "model_choice": {"fit.linear": row, "fit.baseline": row}},
+        "figures": {"policy": {}, "model_choice": {"n": {"fmt": "int"}}},
+    }
+    assert select_content("drafts.yaml", raw) == {
+        "drafts": {"model_choice": {
+            model: {"restatement_cv": "  CV {{n}}  ", "rationale": "Why"}
+            for model in ("fit.linear", "fit.baseline")
+        }},
+        "figures": {"model_choice": {"n": {"fmt": "int"}}},
+    }
+
+
+def test_evidence_selects_cv_headlines_and_regression_diagnostics(select_content):
+    raw = {
+        "changes": {"policy.parameter": "Binary", "policy.rule_type": "Binary", "split": "Shared"},
+        "regression_headlines": {"diag.regression": "Diagnostic", "diag.final_test": "Final", "split": "Old"},
+        "regression_cv_headlines": {"split": "Folds"},
+    }
+    assert select_content("evidence.yaml", raw) == {
+        "headlines": {"diag.regression": "Diagnostic", "diag.final_test": "Final", "split": "Folds"},
+        "changes": {"split": "Shared"},
+    }
+
+
+def test_named_python_templates_match_source_and_track_bindings():
+    import ast
+    from inspect import getsource
+    from string import Formatter
+
+    from hypotrail.ml.tabular.journey import duplicate_counts
+
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "framework/mlkit/study/junior.py",
+        b"def duplicates_line(out, group_policy, lang):\n"
+        + b"\n" * 512
+        + b"    if not out.get('n_groups'):\n"
+        b"        return _t(lang, '  None {here}.  ', 'French')\n"
+        b"    if group_policy:\n"
+        b"        pass\n"
+        b"        return _t(lang, f'{out[\"n_rows\"]} rows in {out[\"n_groups\"]} groups. Kept together.', 'French')\n"
+        + b"\n" * 6
+        + b"    return _t(lang, f'{out[\"n_rows\"]} rows in {out[\"n_groups\"]} groups.', 'French')\n",
+    )
+    data = program["read_duplicate_texts"](source)
+    calls = {
+        node.lineno: node.args[1] for node in ast.walk(ast.parse(source.content))
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_t"
+    }
+    assert data["none"].encode() == calls[515].value.encode()
+    result, = (node for node in ast.parse(getsource(duplicate_counts)).body[0].body
+               if isinstance(node, ast.Return))
+    binder = result.value
+    expressions = {key.value: value for key, value in zip(binder.keys, binder.values, strict=True)}
+    for name, line in (("grouped", 518), ("ungrouped", 525)):
+        restored = []
+        for literal, field, format_spec, conversion in Formatter().parse(data[name]):
+            if literal:
+                restored.append(ast.Constant(literal))
+            if field is not None:
+                assert format_spec == "" and conversion is None
+                restored.append(ast.FormattedValue(expressions[field], -1, None))
+        assert ast.dump(ast.JoinedStr(restored)) == ast.dump(calls[line])
+    values = duplicate_counts({"n_rows": 17, "n_groups": 4})
+    assert data["ungrouped"].format_map(values) == "17 rows in 4 groups."
+
+
+def test_named_template_rejects_an_unmapped_expression():
+    program = runpy.run_path(str(SCRIPT))
+    with pytest.raises(ValueError, match="Unmapped journey template"):
+        program["named_template"]({
+            "kind": "hole",
+            "expression": "out.get('n_rows')",
+            "conversion": None,
+            "format": None,
+        }, {})

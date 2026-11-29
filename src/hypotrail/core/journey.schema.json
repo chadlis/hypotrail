@@ -6,7 +6,7 @@
   "properties": {
     "schema_version": {"const": "journey-content/1"},
     "language": {"const": "en"},
-    "kind": {"enum": ["glossary", "learn", "step_cards", "steps", "lesson"]},
+    "kind": {"enum": ["glossary", "learn", "step_cards", "steps", "lesson", "texts"]},
     "data": {"type": "object"}
   },
   "allOf": [
@@ -118,6 +118,32 @@
             "properties": {
               "lesson": {"type": "object", "minProperties": 1},
               "report": {"type": "object", "minProperties": 1}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"kind": {"const": "texts"}}},
+      "then": {
+        "properties": {
+          "data": {
+            "required": ["yaml", "python"],
+            "additionalProperties": false,
+            "properties": {
+              "yaml": {
+                "type": "object",
+                "required": ["activities", "digest", "drafts", "evidence"],
+                "additionalProperties": {"type": "object"}
+              },
+              "python": {
+                "type": "object",
+                "required": ["duplicate_rows"],
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": {"type": "string"}
+                }
+              }
             }
           }
         }

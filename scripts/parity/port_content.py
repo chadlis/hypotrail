@@ -329,11 +329,117 @@ def read_engine_step_texts(source: Source) -> dict[str, dict[str, str]]:
     return dict(sorted(steps.items()))
 
 
+def _relabel(node, replacements):
+    if isinstance(node, list):
+        return [_relabel(item, replacements) for item in node]
+    if isinstance(node, dict):
+        return {
+            key: replacements.get(value, value)
+            if key == "label" and isinstance(value, str)
+            else _relabel(value, replacements)
+            for key, value in node.items()
+        }
+    return node
+
+
+def _activities(source):
+    specs = {**source["regression_activities"], **source["regression_cv_activities"]}
+    return {
+        "activities": _relabel(specs, source["cv_labels"]),
+        "regression_metrics": source["regression_metrics"],
+    }
+
+
+def _digest(source):
+    shared = {"split", "eda.special_values", "eda.distribution", "eda.quality", "eda.single_feature_signal"}
+    output = {key: source[key] for key in ("activity_fallback", "slot_with_column", "junior_causes", "effects", "causes")}
+    output["decisions"] = {k: v for k, v in source["decisions"].items() if k != "policy"}
+    output["activities"] = {k: v for k, v in source["activities"].items() if k in shared}
+    output["activities"].update(source["regression"]["activities"])
+    for key in ("templates", "junior_templates"):
+        output[key] = {k: v for k, v in source[key].items() if k not in {"result_added_rules", "result_replaced_rules"}}
+    return output
+
+
+def _drafts(source):
+    models = source["drafts"]["model_choice"]
+    return {
+        "drafts": {"model_choice": {
+            model: {field: models[model][field] for field in ("restatement_cv", "rationale")}
+            for model in ("fit.linear", "fit.baseline")
+        }},
+        "figures": {"model_choice": source["figures"]["model_choice"]},
+    }
+
+
+def _evidence(source):
+    diagnostics = {key: source["regression_headlines"][key] for key in ("diag.regression", "diag.final_test")}
+    return {
+        "headlines": {**diagnostics, **source["regression_cv_headlines"]},
+        "changes": {k: v for k, v in source["changes"].items() if k not in {"policy.parameter", "policy.rule_type"}},
+    }
+
+
+_SELECTORS = {"activities.yaml": _activities, "digest.yaml": _digest, "drafts.yaml": _drafts, "evidence.yaml": _evidence}
+
+
+def select_content(filename: str, source: dict) -> dict:
+    """Return the selected mapping for an exact YAML basename, preserving decoded strings."""
+    return _SELECTORS[filename](source)
+
+
+_DUPLICATE_PASSAGES = {515: "none", 518: "grouped", 525: "ungrouped"}
+_DUPLICATE_FIELDS = {
+    ast.dump(ast.parse(expression, mode="eval").body): field
+    for expression, field in (('out["n_rows"]', "rows"), ('out["n_groups"]', "groups"))
+}
+
+
+def named_template(node: dict, fields: dict[str, str]) -> str:
+    """Keep each literal segment and replace a reviewed expression with its field name."""
+    kind = node["kind"]
+    if kind == "literal":
+        return node["value"].replace("{", "{{").replace("}", "}}")
+    if kind == "template":
+        return "".join(named_template(part, fields) for part in node["parts"])
+    if kind == "hole" and node["format"] is None and node["conversion"] is None:
+        expression = ast.dump(ast.parse(node["expression"], mode="eval").body)
+        if expression in fields:
+            return "{" + fields[expression] + "}"
+    raise ValueError("Unmapped journey template syntax.")
+
+
+def read_duplicate_texts(source: Source) -> dict[str, str]:
+    passages = {
+        entry["line"]: entry["english"] for entry in read_english_python(source)
+        if entry["line"] in _DUPLICATE_PASSAGES
+    }
+    if passages.keys() != _DUPLICATE_PASSAGES.keys():
+        raise ValueError("The pinned duplicate-row copy is incomplete.")
+    return {
+        name: node["value"] if node["kind"] == "literal" else named_template(node, _DUPLICATE_FIELDS)
+        for line, name in _DUPLICATE_PASSAGES.items()
+        for node in (passages[line],)
+    }
+
+
 def static_catalogs(sources: list[Source]) -> dict[str, dict]:
     sources = {source.path: source for source in sources}
     catalogs = {kind: static_catalog(sources[f"{_CONTENT}/{kind}.yaml"]) for kind in _STATIC_FILES}
     catalogs["lesson"] = lesson_catalog(sources[f"{_CONTENT}/lesson.yaml"], sources[f"{_CONTENT}/report.yaml"])
     catalogs["steps"]["data"]["engine"] = read_engine_step_texts(sources[f"{_ENGINE}/state.py"])
+    catalogs["texts"] = {
+        "schema_version": "journey-content/1",
+        "language": "en",
+        "kind": "texts",
+        "data": {
+            "yaml": {
+                PurePosixPath(name).stem: select_content(name, read_english_yaml(sources[f"{_CONTENT}/{name}"]))
+                for name in _SELECTORS
+            },
+            "python": {"duplicate_rows": read_duplicate_texts(sources[f"{_ENGINE}/junior.py"])},
+        },
+    }
     return catalogs
 
 
