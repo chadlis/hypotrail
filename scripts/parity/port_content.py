@@ -260,7 +260,7 @@ _LEARN_COPY = {
 _LESSON_COPY = {
     "atThisStep", "inThisStudy", "keep", "defSep", "learnMore", "next", "andThen", "tags",
     "folds", "guide", "frames", "none", "rowsOf", "developmentRows", "finalRows",
-    "read", "whatifBias", "steps", "copyQuestion", "inTheChat",
+    "read", "whatifBias", "steps", "concl", "copyQuestion", "inTheChat",
 }
 _CORE_COPY = {
     "why", "sourceWord", "legendInterval", "legendSmall", "binFrom", "binTo", "rowsWord",
@@ -340,7 +340,7 @@ _PANEL_EXCLUSIONS = {
     "stepcard": {
         "brief": {"pending", "fromPdf", "pages"},
     },
-    "lesson": {"read": {"curve"}},
+    "lesson": {"read": {"curve"}, "concl": {"zero"}},
     "figures": {
         "quality": {"concl"},
         "after": {
@@ -381,19 +381,28 @@ _PANEL_EXCLUSIONS = {
 }
 
 
-_COMPOUND_STEP_CARD_TEMPLATES = {
-    ("folds", "aria"): (
+_COMPOUND_PANEL_TEMPLATES = {
+    ("stepcard", "folds", "aria"): (
         ("k", "n", "col", "sealed"), "sealed", ("with_sealed", "without_sealed"),
     ),
-    ("summary", "axis"): (
+    ("stepcard", "summary", "axis"): (
         ("target", "unit", "n"), ("&&", "unit", ("!==", "unit", "target")),
         ("with_unit", "without_unit"),
     ),
-    ("trend", "axis"): (
+    ("stepcard", "trend", "axis"): (
         ("col", "k"), "k", ("with_bins", "without_bins"),
     ),
+    ("eda", "regression", "quality", "chipRare"): (
+        ("n",), ("===", "n", ("string", "1")), ("one", "several"),
+    ),
+    ("eda", "regression", "requestQuestion"): (
+        ("activity", "column"), ("===", "activity", ("string", "eda.distribution")),
+        ("distribution", "mean_by"),
+    ),
 }
-_OPERATORS = {"AmpersandAmpersandToken": "&&", "ExclamationEqualsEqualsToken": "!=="}
+_OPERATORS = {
+    "AmpersandAmpersandToken": "&&", "ExclamationEqualsEqualsToken": "!==", "EqualsEqualsEqualsToken": "===",
+}
 
 
 def _ungroup(node):
@@ -402,23 +411,26 @@ def _ungroup(node):
     return node
 
 
-def _condition(node):
+def _condition(node, label):
     node = _ungroup(node)
     if node["kind"] == "reference":
         return node["name"]
+    if node["kind"] == "string":
+        return "string", node["value"]
     if node.get("type") == "BinaryExpression":
         left, operator, right = node["children"]
         name = _OPERATORS.get(operator.get("type"))
         if name is not None:
-            return name, _condition(left), _condition(right)
-    raise ValueError("Unmapped compound Step Card condition.")
+            return name, _condition(left, label), _condition(right, label)
+    raise ValueError(f"Unmapped compound {label} condition.")
 
 
-def read_compound_stepcard_template(group, member, node):
+def read_compound_panel_template(path, node):
     """Compile the two text variants from one verified conditional AST."""
-    parameters, condition, variants = _COMPOUND_STEP_CARD_TEMPLATES[group, member]
+    parameters, condition, variants = _COMPOUND_PANEL_TEMPLATES[path]
+    label = "Step Card" if path[0] == "stepcard" else "EDA"
     if node["kind"] != "function" or tuple(node["parameters"]) != parameters:
-        raise ValueError("Unmapped compound Step Card template signature.")
+        raise ValueError(f"Unmapped compound {label} template signature.")
 
     def text(node, branch, *, conditional_allowed=True):
         node = _ungroup(node)
@@ -432,17 +444,17 @@ def read_compound_stepcard_template(group, member, node):
                            for part in node["parts"])
         if kind == "slot":
             return text(node["syntax"], branch, conditional_allowed=conditional_allowed)
-        if kind == "conditional" and conditional_allowed and _condition(node["condition"]) == condition:
+        if kind == "conditional" and conditional_allowed and _condition(node["condition"], label) == condition:
             visited.append(1)
             return text(node[branch], branch, conditional_allowed=False)
-        raise ValueError("Unmapped compound Step Card template expression.")
+        raise ValueError(f"Unmapped compound {label} template expression.")
 
     outputs = {}
     for branch, variant in zip(("yes", "no"), variants, strict=True):
         visited = []
         outputs[variant] = text(node["body"], branch)
         if len(visited) != 1:
-            raise ValueError("Unmapped compound Step Card conditional branch.")
+            raise ValueError(f"Unmapped compound {label} conditional branch.")
     return {"parameters": list(parameters), "variants": outputs}
 
 
@@ -459,11 +471,11 @@ _EDA_COMMON_COPY = {
     "overall", "distributionTitle", "distributionChart", "groupsChart", "numericLine", "specialsLine",
     "distributionHatch", "requestTitle", "variable", "chart", "run", "working", "showIt",
     "notAvailable", "notAtPrediction", "nothingToRequest", "recorded", "distribution",
-    "distributionOnTrain",
+    "distributionOnTrain", "signalLegend", "leakLine", "noLeak", "together", "notAtPredictionHint",
 }
 _EDA_CV_COPY = {
     "eyebrows", "targetOf", "explorationTitle", "bannerLead", "validationModels", "run",
-    "distributionOnTrain",
+    "distributionOnTrain", "requestQuestion",
 }
 _EDA_EYEBROWS = {
     "targetSummary", "special", "meanBy", "signal", "correlation", "distribution",
@@ -476,7 +488,7 @@ _EDA_DATA_COPY = {
     "notDocumented", "factStatus", "target", "loading", "loadError",
 }
 _EDA_QUALITY_COPY = {
-    "eyebrow", "chipMissing", "chipDuplicates", "chipNoMissing", "chipNoRepeat", "chipNoRare",
+    "eyebrow", "chipMissing", "chipDuplicates", "chipRare", "chipNoMissing", "chipNoRepeat", "chipNoRare",
     "chipOutside", "chipInRange", "read", "missingSome", "together", "duplicatesSome", "rareSome",
     "rareMore", "rangesTitle", "rangesCaption", "lowest", "highest", "outside", "noneOutside",
     "outsideCounts",
@@ -618,6 +630,36 @@ def compose_eda_regression(node: dict, bindings: dict, direct_fields: set[str]) 
     return _eda_object(fields)["entries"]
 
 
+def _panel_template_text(node, parameters, *, regression_metric=False):
+    node = _ungroup(node)
+    kind = node["kind"]
+    if kind in {"text", "string"}:
+        return node["value"].replace("{", "{{").replace("}", "}}")
+    if kind == "template":
+        return "".join(_panel_template_text(part, parameters, regression_metric=regression_metric)
+                       for part in node["parts"])
+    if kind == "slot":
+        expression = node["syntax"]
+        if expression["kind"] == "reference" and expression["name"] in parameters:
+            return "{" + expression["name"] + "}"
+        if (regression_metric and expression["kind"] == "conditional"
+                and _condition(expression["condition"], "EDA") == ("===", "metric", ("string", "AUC"))):
+            return _panel_template_text(expression["no"], parameters)
+        raise ValueError("Unmapped panel template expression.")
+    if node.get("type") == "BinaryExpression":
+        left, operator, right = node["children"]
+        if operator.get("type") == "PlusToken":
+            return _panel_template_text(left, parameters) + _panel_template_text(right, parameters)
+    raise ValueError("Unmapped panel template syntax.")
+
+
+def _panel_template_segment(node, parameters, *, regression_metric=False):
+    node = _ungroup(node)
+    if node["kind"] == "reference" and node["name"] in parameters:
+        return {"parameter": node["name"]}
+    return _panel_template_text(node, parameters, regression_metric=regression_metric)
+
+
 def read_panel_copy(source: Source) -> dict:
     """Port the selected panel copy and templates driven by plain parameters."""
     name = PurePosixPath(source.path).stem
@@ -627,8 +669,9 @@ def read_panel_copy(source: Source) -> dict:
     bindings = {binding["name"]: binding["value"] for binding in catalog["bindings"]}
 
     def convert(node: dict, path: tuple[str, ...], excluded=frozenset()):
-        if name == "stepcard" and path in _COMPOUND_STEP_CARD_TEMPLATES:
-            return read_compound_stepcard_template(*path, node)
+        qualified = (name, *path)
+        if qualified in _COMPOUND_PANEL_TEMPLATES:
+            return read_compound_panel_template(qualified, node)
         if name == "junior" and len(path) == 1 and path[0] in _JUNIOR_STATIC_BINDINGS:
             reference = _JUNIOR_STATIC_BINDINGS[path[0]]
             if node["kind"] != "reference" or node["name"] != reference:
@@ -649,17 +692,17 @@ def read_panel_copy(source: Source) -> dict:
                 entry["key"]: convert(entry["value"], (*path, entry["key"]))
                 for entry in members if entry["key"] not in excluded
             }
-        if kind == "function" and node["body"]["kind"] == "template":
+        if kind == "function":
             parameters = node["parameters"]
-            parts = []
-            for part in node["body"]["parts"]:
-                if part["kind"] == "text":
-                    parts.append(part["value"].replace("{", "{{").replace("}", "}}"))
-                elif part.get("expression") in parameters and part["syntax"]["kind"] == "reference":
-                    parts.append("{" + part["expression"] + "}")
-                else:
-                    raise ValueError("Unmapped panel template expression.")
-            return {"template": "".join(parts), "parameters": parameters}
+            body = _ungroup(node["body"])
+            if body["kind"] == "array":
+                regression_metric = qualified == ("eda", "regression", "leakLine")
+                return {
+                    "parameters": parameters,
+                    "segments": [_panel_template_segment(item, parameters, regression_metric=regression_metric)
+                                 for item in body["items"]],
+                }
+            return {"template": _panel_template_text(body, parameters), "parameters": parameters}
         raise ValueError("Unmapped panel template syntax.")
 
     return {

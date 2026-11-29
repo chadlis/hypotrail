@@ -973,7 +973,7 @@ const data = task => ({
 const quality = word => ({
   eyebrow: ` Quality, no ${word} `,
   chipNoMissing: 'No missing cell',
-  chipRare: n => forbidden(n),
+  chipRare: n => (n === '1' ? ' one rare category ' : `${n} rare categories`),
 });
 const named = word => ({
   quality: quality(word),
@@ -1001,7 +1001,9 @@ HT.copy.eda = {
     cv: {
       ...common.cv,
       explorationTitle: 'Override development rows',
-      requestQuestion: activity => forbidden(activity),
+      requestQuestion: (activity, column) => (activity === 'eda.distribution'
+        ? `Distribution of ${column} in development rows?`
+        : `Mean by ${column}?`),
     },
   },
 };
@@ -1020,10 +1022,29 @@ def test_eda_composition_preserves_effective_cv_words_and_source_spacing():
     assert copy["data"]["structural"] == " no target figure "
     assert copy["data"]["availability"] == {"kept": " Available "}
     assert copy["quality"]["eyebrow"] == " Quality, no target "
-    assert not {"hint", "cv", "requestQuestion"}.intersection(copy)
+    assert not {"hint", "cv"}.intersection(copy)
     changed = program["Source"](source.path, source.content.replace(b"named('target')", b"named('outcome')"))
     with pytest.raises(ValueError, match="Unmapped EDA"):
         program["read_panel_copy"](changed)
+
+
+def test_eda_quality_and_request_question_preserve_the_original_choice_of_copy():
+    from hypotrail.ml.tabular.journey import eda_rare_category_variant, eda_request_question_variant
+
+    program = runpy.run_path(str(SCRIPT))
+    path = "clients/vscode-companion/media/copy/eda.js"
+    copy = program["read_panel_copy"](program["Source"](path, _EDA_COMPOSITION_FIXTURE))["regression"]
+    rare = copy["quality"]["chipRare"]["variants"]
+    assert rare[eda_rare_category_variant("1")] == " one rare category "
+    assert rare[eda_rare_category_variant("4")].format(n="4") == "4 rare categories"
+    questions = copy["requestQuestion"]["variants"]
+    assert questions[eda_request_question_variant("eda.distribution")].format(column="Weight") == (
+        "Distribution of Weight in development rows?"
+    )
+    assert questions[eda_request_question_variant("eda.mean_by")].format(column="Weight") == "Mean by Weight?"
+    changed = _EDA_COMPOSITION_FIXTURE.replace(b"n === '1'", b"n === '2'")
+    with pytest.raises(ValueError, match="Unmapped compound EDA"):
+        program["read_panel_copy"](program["Source"](path, changed))
 
 
 def test_adoption_precondition_copy_keeps_english_evidence_refusal():
@@ -1033,3 +1054,52 @@ def test_adoption_precondition_copy_keeps_english_evidence_refusal():
         b"ADOPTION_MESSAGES = {'evidence': {'en': '  Final evidence is missing.  ', 'fr': unavailable()}}\n",
     )
     assert program["read_adoption_copy"](source) == {"evidence": "  Final evidence is missing.  "}
+
+
+def test_eda_chart_explanations_keep_their_number_insertion_boundaries():
+    program = runpy.run_path(str(SCRIPT))
+    path = "clients/vscode-companion/media/copy/eda.js"
+    source = _EDA_COMPOSITION_FIXTURE.replace(
+        b"  bannerLead: 'Base banner',",
+        b"  bannerLead: 'Base banner',\n"
+        b"  signalLegend: () => ['Uses ', ' folds.'],\n"
+        b"  noLeak: () => ['Nothing reaches ', '.'],\n"
+        b"  together: (a, b) => [`${a} and ${b} are the same `, ' rows.'],\n"
+        b"  leakLine: metric => [` reaches ${metric === 'AUC' ? 'an AUC' : 'an R\xc2\xb2'} of `, '.'],\n"
+        b"  notAtPredictionHint: name => `${name} is excluded. ` + 'Read its chart.',",
+    )
+    copy = program["read_panel_copy"](program["Source"](path, source))["regression"]
+    assert copy["signalLegend"] == {"parameters": [], "segments": ["Uses ", " folds."]}
+    assert copy["noLeak"] == {"parameters": [], "segments": ["Nothing reaches ", "."]}
+    assert copy["together"] == {
+        "parameters": ["a", "b"], "segments": ["{a} and {b} are the same ", " rows."],
+    }
+    assert copy["leakLine"] == {"parameters": ["metric"], "segments": [" reaches an R² of ", "."]}
+    assert copy["notAtPredictionHint"] == {
+        "parameters": ["name"], "template": "{name} is excluded. Read its chart.",
+    }
+    changed = source.replace(b"metric === 'AUC'", b"metric !== 'AUC'")
+    with pytest.raises(ValueError, match="Unmapped panel template"):
+        program["read_panel_copy"](program["Source"](path, changed))
+
+
+def test_lesson_findings_keep_bound_numbers_separate_from_words():
+    program = runpy.run_path(str(SCRIPT))
+    source = program["Source"](
+        "clients/vscode-companion/media/copy/lesson.js",
+        b"HT.copy.lesson = {concl: {"
+        b"  histogram: (lo, hi, n) => ['The fullest range runs from ', lo, ' to ', hi, ', with ', n, ' rows.'],"
+        b"  zero: side => unmapped(side),"
+        b"  corrNone: 'No pair reaches the flag level.'"
+        b"}};\n",
+    )
+    assert program["read_panel_copy"](source) == {
+        "concl": {
+            "histogram": {
+                "parameters": ["lo", "hi", "n"],
+                "segments": ["The fullest range runs from ", {"parameter": "lo"}, " to ", {"parameter": "hi"},
+                             ", with ", {"parameter": "n"}, " rows."],
+            },
+            "corrNone": "No pair reaches the flag level.",
+        },
+    }

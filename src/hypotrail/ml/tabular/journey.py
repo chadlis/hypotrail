@@ -127,3 +127,13 @@ def question_follow_up_fields(junior_message: str) -> dict[str, str]:
 def dropped_group_fields(variant: Mapping[str, str]) -> dict[str, str | None]:
     """Bind the group named in the variant's recorded options."""
     return {"group": variant.get("group")}
+
+
+def eda_rare_category_variant(displayed_count: str) -> str:
+    """Use the singular wording when the displayed count is one."""
+    return "one" if displayed_count == "1" else "several"
+
+
+def eda_request_question_variant(activity: str) -> str:
+    """Choose the wording for a distribution or target mean request."""
+    return "distribution" if activity == "eda.distribution" else "mean_by"

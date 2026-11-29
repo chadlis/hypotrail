@@ -33,9 +33,13 @@ def _strings(value, path=()):
     if isinstance(value, str):
         yield path, value
     elif isinstance(value, dict):
+        if (path[:1] == ("panel",) and path[-2:-1] == ("segments",)
+                and value.keys() == {"parameter"} and isinstance(value["parameter"], str)
+                and re.fullmatch(r"[A-Za-z_]\w*", value["parameter"])):
+            return
         for name, child in value.items():
             if (path[:1] == ("panel",) and name == "parameters"
-                    and set(value) in ({"parameters", "template"}, {"parameters", "variants"})
+                    and set(value) in ({"parameters", "template"}, {"parameters", "variants"}, {"parameters", "segments"})
                     and isinstance(child, list)
                     and all(isinstance(item, str) and re.fullmatch(r"[A-Za-z_]\w*", item) for item in child)):
                 continue
