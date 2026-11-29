@@ -362,7 +362,7 @@ def build_parser() -> argparse.ArgumentParser:
     explore = commands.add_parser("explore", help="record a development analysis of a tabular Study")
     explore.add_argument("--study", required=True, type=Path, metavar="DIR")
     explore.add_argument("--analysis", required=True, metavar="NAME")
-    explore.add_argument("--column", metavar="C", help="the feature or time column to describe with distribution")
+    explore.add_argument("--column", metavar="C", help="the feature or time column for distribution or mean_by")
     explore.add_argument("--request-id", required=True, metavar="ID")
     _add_read_sequence(explore, required=True)
     explore.add_argument("--json", action="store_true", help="print one JSON object")
@@ -915,8 +915,14 @@ def _profile_read(examples_dir):
 def _compare(args) -> int:
     from hypotrail.core import agent_comparison, comparison, intervals
 
+    def tabular_compare(study, spec, control, candidate):
+        from hypotrail.ml.tabular.comparison import prepare_comparison
+
+        return prepare_comparison(study, spec, control, candidate)
+
     record = comparison.compare(
-        args.study, args.control, args.candidate, args.factor, live_basis=_live_basis(args.examples_dir), read_sequence=args.read_sequence, run_tool=_from_run_tool()
+        args.study, args.control, args.candidate, args.factor, live_basis=_live_basis(args.examples_dir),
+        read_sequence=args.read_sequence, run_tool=_from_run_tool(), tabular_compare=tabular_compare,
     )
     if evaluator.inside():
         from hypotrail.report import ranking

@@ -10,7 +10,7 @@ The [acceptance grid](docs/handbook/handbook.html#acceptance-grid) tracks T01–
 
 ## Install
 
-Needs [uv](https://docs.astral.sh/uv/) and Python 3.13.
+Needs [uv](https://docs.astral.sh/uv/) and Python 3.13. The `ml` extra includes the pinned `interpret-core==0.7.3` estimator for the tabular Track.
 
 The supported install is a checkout with `uv sync`: the commands below find the Workloads in its `examples/`. No Workload is packaged in the wheel, so any other install passes `--examples-dir` with the directory (a checkout's `examples/` or a copy); without it, such an install is refused before anything is written. A checkout already holds the verified Bike and Chinook data. A copy that lacks a data file acquires it with `data fetch` (below): the file comes from its lock's URL, is checked against the lock, and a file that is already there is left or refused, never replaced (to acquire it again, remove it first).
 
@@ -37,6 +37,8 @@ uv run python -m hypotrail status --study runs/bike --json                 # the
 
 `assess` takes two ids that the commands before it print: `OBSERVATION_SET_ID` is the Observation set ID that `run ml`, `import ml`, `run agent` and `import agent` print at the end of their line, after `Observation set`, and under `observation_set_id` with `--json`; `REFERENCES_ID` is the References ID that, for Bike and Chinook, `init` and `init --new-revision` print at the end of theirs, after `references_id`, and under `references_id` with `--json`.
 
+The same `compare` command compares two tabular Assessments on development folds. [Tabular regression Track](docs/handbook/handbook.html#tabular-regression-track)
+
 Every command that writes to an existing Study takes `--read-sequence N`, the write sequence its author read (`write_sequence` of `status --json`). A new write made on an older sequence is refused with `STUDY_CHANGED`. `decide`, `review import` and `explore` require the flag. `init` that creates a Study takes none. `report` compares it when its page records an Exposure or the evaluator reads a protected ranking Study. `status --study runs/bike --since N --json` gives the same object as `status --json` plus `writes_since`, the write-journal entries after write sequence N. A value above the Study's is refused with `WRITE_SEQUENCE_AHEAD`. The contract between a client and the CLI is [ADR 0004](docs/adr/0004-panel-cli-contract.md).
 
 Use `uv run python -m hypotrail review import --study DIR --receipt FILE --read-sequence N --json` to keep the evaluator's aggregate receipt in an ordinary ranking Study. Each evaluator Decision has one immutable receipt in the Study. The owner can then use "Record" in the panel to confirm the displayed proxy verdict in their own words.
@@ -48,6 +50,8 @@ A Comparison carries an interval on its delta, resampled over the unit its Workl
 An [Auto MPG Study](docs/handbook/handbook.html#tabular-regression-track) starts with a private memberships file outside Git. Keep the Study outside Git as well. Read its first journey pause with `python -m hypotrail journey --study DIR --part=pause --json`. Use `journey answer` to record a reply using the pause's ID, option and Write sequence. Use `journey advance` to run the Study's planned work between pauses. Run `explore --study DIR --analysis split --request-id ID --read-sequence N` with the pinned development export to record the development fold counts and year ranges.
 
 In the protected development proof, `run ml` records out-of-fold predictions for the mean baseline and linear Configurations. `assess` reports MAE, RMSE and mean residual in the target unit.
+
+`explore --analysis target_summary` records a look at the development target. `journey --json` reports the recorded look count.
 
 The ranking Track compares two development Assessments of the same Items. A declared evaluator job can also assess and compare the held-out Partition and export its aggregate report. Both paths use the same recall difference, paired entity interval, and counts of usable draws and date omissions.
 

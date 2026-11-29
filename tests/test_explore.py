@@ -7,7 +7,7 @@ import pytest
 from _study_helpers import EXAMPLES, run_json
 from test_tabular_init import initialize
 
-from hypotrail.core import artifacts, attempts, canonical, study as layout
+from hypotrail.core import artifacts, attempts, canonical, study as layout, study_write, write_journal
 
 
 DECLARATION = {
@@ -286,7 +286,11 @@ def test_cli_records_steps_one_four_and_seven_from_projected_development_cells(e
     assert [entry["phase"] for entry in status["writes_since"]] == ["begin", "end"] * 5
     assert all(entry["command"] == "explore" for entry in status["writes_since"])
     assert [entry["written"] for entry in status["writes_since"][1::2]] == [
-        [{"kind": "exploration", "id": identifier}] for identifier in identifiers
+        [
+            {"kind": "exploration", "id": identifier},
+            {"kind": "target_look" if record["reads_target"] else "exploration_without_target", "id": identifier},
+        ]
+        for identifier, record in zip(identifiers, records, strict=True)
     ]
 
 
@@ -372,3 +376,221 @@ def test_cli_replays_the_same_analysis_and_refuses_request_reuse(exploration_stu
     )
     assert code != 0 and conflict["error"]["code"] == "REQUEST_CONFLICT", (conflict, err)
     assert layout.attempt_ids(study) == [] and study_bytes(study) == before
+
+
+STEP_NINE = (
+    ("target_summary", None), ("special_values", None),
+    ("mean_by", "cylinders"), ("mean_by", "displacement"), ("mean_by", "horsepower"),
+    ("mean_by", "weight"), ("mean_by", "origin"), ("correlation", None),
+    ("distribution", "cylinders"), ("distribution", "displacement"), ("distribution", "weight"),
+    ("distribution", "origin"),
+)
+
+
+@pytest.fixture
+def target_analysis_study(exploration_study, monkeypatch):
+    study, export = exploration_study
+    raw = export.read_bytes().replace(b"\xff", b"3.5")
+    export.write_bytes(raw)
+    monkeypatch.setenv("HYPOTRAIL_TABULAR_DEV_SHA256", canonical.sha256_hex(raw))
+    return study, export
+
+
+def test_cli_step_nine_counts_each_look_and_replay_counts_once(target_analysis_study, monkeypatch):
+    from hypotrail.ml.tabular import development
+
+    study, export = target_analysis_study
+    code, sample, err = explore_cli(study, "data_card", sequence=2)
+    assert code == 0, (sample, err)
+    receipts = []
+    for index, (analysis, column) in enumerate(STEP_NINE):
+        sequence = 4 + index * 2
+        code, payload, err = explore_cli(study, analysis, sequence=sequence, column=column, request_id=f"step-9-{index}")
+        assert code == 0, (payload, err)
+        receipt = payload["exploration"]
+        assert (receipt["analysis"], receipt["column"], receipt["reads_target"]) == (analysis, column, index < 7)
+        assert "values" not in receipt and "synthetic-final" not in json.dumps(payload) + err
+        receipts.append(receipt)
+        before = study_bytes(study)
+        with monkeypatch.context() as scope:
+            def disallow_data(*args, **kwargs):
+                pytest.fail("The journey ledger opened a data file")
+
+            resolve = artifacts.resolve
+
+            def resolve_journal_only(folder, relative):
+                if str(relative).startswith("explorations/"):
+                    disallow_data()
+                return resolve(folder, relative)
+
+            scope.setattr(development, "project", disallow_data)
+            scope.setattr(development, "assignments", disallow_data)
+            scope.setattr(artifacts, "resolve", resolve_journal_only)
+            code, journey, err = run_json("journey", "--study", study, "--part", "path", "--since", sequence)
+        assert code == 0, (journey, err)
+        assert journey["write_sequence"] == sequence + 2 and len(journey["since"]) == 2
+        assert journey["ledger"]["target_looks"] == min(index + 2, 8)
+        assert study_bytes(study) == before
+
+    target, specials, *rest = [canonical.loads(artifacts.read_verified(study, receipt["artifact"]))["values"] for receipt in receipts]
+    assert target["mean"] == 6 and target["median"] == 6 and target["unit"] == "mpg"
+    assert specials["special_values"][0]["column"] == "horsepower"
+    assert specials["special_values"][0]["mean_target"] == 3.5
+    assert rest[0]["groups"][0]["value"] == "4" and rest[0]["overall_mean"] == 6
+
+    export.unlink()
+    before = study_bytes(study)
+    code, replay, err = explore_cli(study, "target_summary", sequence=4, request_id="step-9-0")
+    assert code == 0 and replay["replayed"] and replay["exploration"] == receipts[0], (replay, err)
+    _, journey, _ = run_json("journey", "--study", study, "--part", "path")
+    assert journey["ledger"]["target_looks"] == 8 and study_bytes(study) == before
+    _, status, _ = run_json("status", "--study", study)
+    assert status["exposures"]["recorded_in_this_study"] == 0 and not status["attempts"]
+
+
+def test_journey_counts_legacy_explorations_from_a_bounded_header(exploration_study, monkeypatch):
+    study, export = exploration_study
+    wrote = study_write.Write.wrote
+    with monkeypatch.context() as scope:
+        scope.setattr(study_write.Write, "wrote", lambda write, kind, identifier: wrote(write, kind, identifier) if kind == "exploration" else None)
+        for analysis, sequence in (("data_card", 2), ("quality", 4)):
+            code, payload, err = explore_cli(study, analysis, sequence=sequence)
+            assert code == 0, (payload, err)
+    export.unlink()
+    original_open = type(study).open
+
+    def watch_legacy(file, *args, **kwargs):
+        handle = original_open(file, *args, **kwargs)
+        if file.parent.name != "explorations":
+            return handle
+        assert kwargs.get("buffering") == 0
+
+        class Header:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                handle.close()
+
+            def read(self, size):
+                offset = handle.tell()
+                assert 0 < size <= 32 and offset + size <= 37
+                return handle.read(size)
+
+        return Header()
+
+    monkeypatch.setattr(type(study), "open", watch_legacy)
+    code, journey, err = run_json("journey", "--study", study, "--part", "path")
+    assert code == 0 and journey["ledger"]["target_looks"] == 1, (journey, err)
+
+
+def test_journey_bounds_looks_to_the_captured_write_sequence(exploration_study, monkeypatch):
+    study, _ = exploration_study
+    code, payload, err = explore_cli(study, "data_card", sequence=2, request_id="first-sample")
+    assert code == 0, (payload, err)
+    captured = layout.record_names
+    pending = True
+
+    def snapshot(folder, directory):
+        nonlocal pending
+        names = captured(folder, directory)
+        if pending and directory == write_journal.JOURNAL_DIR:
+            pending = False
+            code, payload, err = explore_cli(study, "data_card", sequence=4, request_id="later-sample")
+            assert code == 0, (payload, err)
+        return names
+
+    monkeypatch.setattr(layout, "record_names", snapshot)
+    code, journey, err = run_json("journey", "--study", study, "--part", "path", "--since", 2)
+    assert code == 0 and journey["write_sequence"] == 4 and journey["ledger"]["target_looks"] == 1, (journey, err)
+    assert [entry["request_id"] for entry in journey["since"]] == ["first-sample", "first-sample"]
+    code, journey, err = run_json("journey", "--study", study, "--part", "path")
+    assert code == 0 and journey["write_sequence"] == 6 and journey["ledger"]["target_looks"] == 2, (journey, err)
+
+
+def test_journey_ignores_incomplete_and_duplicate_target_look_marks(exploration_study):
+    study, _ = exploration_study
+    code, payload, err = explore_cli(study, "data_card", sequence=2)
+    assert code == 0, (payload, err)
+    identifier = payload["exploration"]["exploration_id"]
+    with write_journal.writing(study, "explore", "duplicate") as writing:
+        writing.begin()
+        writing.wrote("exploration", identifier)
+        writing.wrote("target_look", identifier)
+    with pytest.raises(SystemExit), write_journal.writing(study, "explore", "unfinished") as writing:
+        writing.begin()
+        writing.wrote("exploration", "exploration-" + "1" * 64)
+        writing.wrote("target_look", "exploration-" + "1" * 64)
+        raise SystemExit
+    code, journey, err = run_json("journey", "--study", study, "--part", "path")
+    assert code == 0 and journey["write_sequence"] == 7 and journey["ledger"]["target_looks"] == 1, (journey, err)
+
+
+def test_target_mean_by_replays_the_legacy_quantile_labels_intervals_and_shuffle_band():
+    from hypotrail.ml.tabular.explore import compute
+
+    declaration = {
+        **DECLARATION, "target_unit": "mpg", "columns": {
+            **DECLARATION["columns"], "power": {
+                **DECLARATION["columns"]["power"], "unit": "synthetic units",
+                "special_missing": {"value": "?", "meaning": "Missing value."},
+            },
+        },
+    }
+    rows = {f"L{i}": {"power": float(i) if i <= 15 else None, "target": float(3 * i)} for i in range(1, 18)}
+    source, calls = projected(rows, target_allowed=True)
+    result = compute("mean_by", declaration, source, column="power")
+    assert calls == [(tuple(rows), ("target", "power"))] and result["reads_target"] is True
+    values = result["values"]
+    assert values["binning"] == "5 development quantile bins"
+    assert [(group["value"], group["n_rows"], group["mean"]) for group in values["groups"]] == [
+        ("1 to 3 synthetic units", 3, 6), ("4 to 6 synthetic units", 3, 15), ("7 to 9 synthetic units", 3, 24),
+        ("10 to 12 synthetic units", 3, 33), ("13 to 15 synthetic units", 3, 42), ("? (special value)", 2, 49.5),
+    ]
+    assert values["groups"][0]["interval"]["method"] == "t"
+    assert values["groups"][0]["interval"]["low"] == pytest.approx(-1.452413135158637)
+    assert values["groups"][0]["null_band"] == {"low": 11, "high": 40}
+    assert values["null_band"]["seed"] == 20261019 and values["null_band"]["shuffles"] == 19
+    chart = values["null_band"]["chart"]
+    assert (chart["observed"], chart["null_min"], chart["null_max"], chart["outside"]) == (43.5, 11.5, 34.5, True)
+
+
+def test_cli_target_projection_refuses_non_development_membership_before_recording(target_analysis_study, monkeypatch):
+    study, export = target_analysis_study
+    sentinel = b"private-synthetic-target-sentinel"
+    raw = export.read_bytes().replace(b"L3,2,", b"synthetic-final,2,").replace(b"3.5,", sentinel + b",")
+    export.write_bytes(raw)
+    monkeypatch.setenv("HYPOTRAIL_TABULAR_DEV_SHA256", canonical.sha256_hex(raw))
+    before = study_bytes(study)
+    code, response, err = explore_cli(study, "target_summary", sequence=2)
+    assert code != 0 and response["error"]["code"] == "DATA_INTEGRITY", (response, err)
+    assert sentinel not in (json.dumps(response) + err).encode() and study_bytes(study) == before
+
+
+def test_cli_target_artifacts_use_development_copy_and_preserve_values(target_analysis_study, monkeypatch):
+    study, export = target_analysis_study
+    with export.open(encoding="utf-8", newline="") as source:
+        reader = csv.DictReader(source)
+        fields, rows = reader.fieldnames, list(reader)
+    for row in rows[::2]:
+        row["origin"] = "the training rows"
+    with export.open("w", encoding="utf-8", newline="") as destination:
+        writer = csv.DictWriter(destination, fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    monkeypatch.setenv("HYPOTRAIL_TABULAR_DEV_SHA256", canonical.sha256_hex(export.read_bytes()))
+    results = []
+    for sequence, analysis, column in ((2, "target_summary", None), (4, "special_values", None), (6, "mean_by", "origin")):
+        code, payload, err = explore_cli(study, analysis, sequence=sequence, column=column)
+        assert code == 0, (payload, err)
+        results.append(canonical.loads(artifacts.read_verified(study, payload["exploration"]["artifact"]))["values"])
+    summary, markers, means = results
+    assert summary["question"] == "How is the target distributed among the development rows?"
+    assert summary["note"] == "Distribution of the target on development rows, in its unit. The mean is what the baseline predicts for every row."
+    assert markers["question"] == "How many development rows carry each special value, and how does the target look among them?"
+    assert markers["note"] == "Counts on development rows. A missing-value marker is imputed by the model, with an indicator column for a numeric variable."
+    assert means["note"] == "Mean target by group on development rows: associations, not effects of the variable."
+    assert means["warnings"][1] == "origin = the development rows: only 5 development rows; its mean is too noisy to read on its own."
+    assert "among the development rows 19 times" in means["null_band"]["note"]
+    assert means["null_band"]["chart"]["statistic"] == "spread between the largest and the smallest group value among groups of at least 30 training rows"
+    assert [(group["value"], group["mean"]) for group in means["groups"]] == [("1", 6.5), ("the training rows", 5.5)]

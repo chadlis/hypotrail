@@ -65,6 +65,21 @@ class ClosureTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.verify(pull="405")
 
+    def test_downstream_profiles_pin_the_ebm_runtime_only(self):
+        for number, profile in (("420", "tabular-ebm"), ("418", "tabular-diagnostics"), ("421", "tabular-comparison")):
+            with self.subTest(profile=profile):
+                self.name, self.files = checkout.PROFILES[number]
+                self.assertEqual({"pyproject.toml", "uv.lock"}.issubset(self.files), number == "420")
+                for name in self.files:
+                    file = self.candidate / name
+                    file.parent.mkdir(parents=True, exist_ok=True)
+                    file.touch()
+                self.assertEqual(self.verify(pull=number), profile)
+                self.override["diff"] = b"extra.py\0"
+                with self.assertRaises(ValueError):
+                    self.verify(pull=number)
+                self.override.clear()
+
     def test_unreviewed_pull_or_invalid_sha_is_refused_before_git(self):
         with patch.object(checkout, "git") as git:
             for head, pull in ((HEAD, "77"), ("wrong", "383")):

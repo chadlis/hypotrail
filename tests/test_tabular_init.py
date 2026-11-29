@@ -6,7 +6,7 @@ import pytest
 from _study_helpers import EXAMPLES, run_cli, run_json
 
 from hypotrail.core import artifacts, canonical, contracts
-from hypotrail.core.errors import EXIT_INVALID_INPUT
+from hypotrail.core.errors import EXIT_INVALID_INPUT, EXIT_LOCK_OR_CONFLICT
 
 
 MEMBERSHIPS = b"row_id,partition,fold\nsynthetic-dev-a,dev,1\nsynthetic-dev-b,dev,2\nsynthetic-private-key,public_check,\n"
@@ -183,22 +183,22 @@ def test_figures_serves_a_synthetic_comparison_on_the_tabular_study(tmp_path, in
     ]
 
 
-@pytest.mark.parametrize(("command", "arguments", "lookup", "refusal"), [
-    ("assess", ("--observations", "unused", "--scorer", "regression_mae_v1", "--references", "unused"), "find_observation_set", "REFERENCES_NOT_FOUND"),
-    ("compare", ("--control", "unused", "--candidate", "unused"), "find_assessment", "UNSUPPORTED_CAPABILITY"),
+@pytest.mark.parametrize(("command", "arguments", "lookup", "refusal", "exit_code"), [
+    ("assess", ("--observations", "unused", "--scorer", "regression_mae_v1", "--references", "unused"), "find_observation_set", "REFERENCES_NOT_FOUND", EXIT_INVALID_INPUT),
+    ("compare", ("--control", "unused", "--candidate", "unused", "--read-sequence", "1"), "find_assessment", "STUDY_CHANGED", EXIT_LOCK_OR_CONFLICT),
 ])
-def test_assessment_and_comparison_writers_refuse_before_looking_up_artifacts(tmp_path, inputs, monkeypatch, command, arguments, lookup, refusal):
+def test_writers_refuse_invalid_references_or_stale_sequence_before_looking_up_artifacts(tmp_path, inputs, monkeypatch, command, arguments, lookup, refusal, exit_code):
     from hypotrail.core import study as layout
 
     study = tmp_path / "study"
     initialize(inputs, study)
 
     def forbidden(*args):
-        pytest.fail("The unsupported writer looked for a record")
+        pytest.fail("The refused writer looked for a record")
 
     monkeypatch.setattr(layout, lookup, forbidden)
     code, payload, _ = run_json(command, "--study", study, *arguments)
-    assert code == EXIT_INVALID_INPUT and payload["error"]["code"] == refusal
+    assert code == exit_code and payload["error"]["code"] == refusal
     code, status, _ = run_json("status", "--study", study)
     assert code == 0 and status["write_sequence"] == 2
     assert status["attempts"] == status["assessments"] == status["comparisons"] == []

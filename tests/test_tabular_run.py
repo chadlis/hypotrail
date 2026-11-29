@@ -349,3 +349,53 @@ def test_group_removal_requires_a_change_with_at_least_one_feature_left(group):
     declaration = {"target_column": "target", "columns": {"input": available, "target": {"role": "target"}}}
     with pytest.raises(ValueError, match="available feature"):
         Preparation.from_workload(declaration, dropped_group=group)
+
+
+@pytest.mark.parametrize(("family", "parameter", "values", "expected_mae"), [
+    ("ebm", "interactions", [0, 3], 4.000016064762949),
+    ("hgb", "max_depth", [2, 4], 6),
+])
+def test_cli_runs_and_assesses_declared_model_families(development_study, family, parameter, values, expected_mae):
+    from hypotrail.core import revisions
+
+    study, export = development_study
+    code, payload, err = execute(study, family)
+    assert code == 0, (payload, err)
+    attempt = payload["attempt"]
+    assert attempt["item_counts"] == {"produced": 6, "failed": 0, "missing": 0}
+    config = attempt["effective_config"]
+    assert config["configuration"]["declared"]["kind"] == family
+    assert config["study_revision"] == revisions.identity(layout.read_spec(study))
+    tuning = config["effective_parameters"]["tuning"]
+    assert {name: tuning[name] for name in ("parameter", "values", "inner_folds", "seed", "metric")} == {
+        "parameter": parameter, "values": values, "inner_folds": 3, "seed": 20261020, "metric": "mae",
+    }
+    assert [fold["fold"] for fold in tuning["per_fold"]] == [1, 2]
+    assert [fold["value"] for fold in tuning["per_fold"]] == [values[0], values[0]]
+    assert all([score["value"] for score in fold["inner_scores"]] == values for fold in tuning["per_fold"])
+    assert str(export) not in json.dumps(payload) + err
+
+    code, replay, err = execute(study, family)
+    assert code == 0 and replay["replayed"] and replay["attempt"]["attempt_id"] == attempt["attempt_id"], (replay, err)
+    code, scored, err = run_json(
+        "assess", "--study", study, "--observations", payload["observation_set_id"],
+        "--scorer", "regression_mae_v1", "--references", "tabular_dev", "--read-sequence", "4",
+    )
+    assert code == 0, (scored, err)
+    assert scored["assessment"]["counts"]["scored"] == 6
+    metrics = {metric["id"]: metric["value"] for metric in scored["assessment"]["metrics"]}
+    # The expected values come from the pinned old engine on this synthetic Study.
+    assert metrics["mae"] == pytest.approx(expected_mae)
+    assert "synthetic-final" not in json.dumps(scored) + err
+
+
+def test_cli_model_families_use_the_shared_variant_budget(development_study):
+    study, _ = development_study
+    for index, variant in enumerate(("ridge_stronger", "ebm", "hgb")):
+        code, payload, err = execute(study, variant, sequence=2 + 2 * index)
+        assert code == 0, (payload, err)
+    before = run_json("status", "--study", study, "--since", "2")[1]
+    code, refusal, _ = execute(study, "ridge_weaker", sequence=8)
+    assert code == 2 and refusal["error"]["code"] == "VARIANT_BUDGET_EXHAUSTED"
+    assert refusal["error"]["details"] == {"limit": 3, "used": 3, "configuration": "ridge_weaker"}
+    assert run_json("status", "--study", study, "--since", "2")[1] == before
