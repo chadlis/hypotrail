@@ -3,13 +3,102 @@
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from hypotrail.core import artifacts, evaluator, explorations, revisions, study_write, write_journal
-from hypotrail.core.errors import IntegrityError
+from hypotrail.core import artifacts, canonical, evaluator, explorations, revisions, study_write, write_journal
+from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.core.explorations import record_path
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 
 
 _LEGACY_ANALYSES = {b"data_card", b"split", b"quality", b"distribution", b"correlation"}
+TRAIN_EXPLORATIONS = (
+    ("target_summary", None), ("special_values", None),
+    ("mean_by", "cylinders"), ("mean_by", "displacement"), ("mean_by", "horsepower"),
+    ("mean_by", "weight"), ("mean_by", "origin"), ("correlation", None),
+    ("distribution", "cylinders"), ("distribution", "displacement"),
+    ("distribution", "weight"), ("distribution", "origin"),
+)
+
+
+def training_requests(revision: str, decision: str) -> tuple[str, ...]:
+    """Derive the child request IDs for an adopted training exploration."""
+    identity = canonical.digest([revision, decision])
+    return tuple(f"journey-train-eda-{identity}-{index}" for index in range(1, len(TRAIN_EXPLORATIONS) + 1))
+
+
+def training_progress(
+    study: Path, spec: Mapping, entries: Sequence[Mapping], preparation: Mapping, *, development_sha256: str | None,
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Authenticate the completed prefix owned by the current Preparation Decision."""
+    from .explore import TARGET_ANALYSES
+
+    evaluator.refuse_protected(spec, stage="artifact")
+    problem = IntegrityError("ARTIFACT_INTEGRITY", "The development exploration could not be verified.", stage="artifact")
+    position = preparation["write_sequence"]
+    decision = preparation["decision_id"]
+    revision = spec["revision"]
+    if (
+        not development_sha256 or preparation["revision"] != revision
+        or preparation["question_id"] != "journey:preprocessing" or preparation["option_id"] not in ("draft", "default")
+        or not 1 <= position < len(entries)
+    ):
+        raise problem
+    begin, end = entries[position - 1:position + 1]
+    if (
+        begin["phase"] != write_journal.BEGIN or end["phase"] != write_journal.END
+        or begin["command"] != study_write.DECIDE or end["command"] != study_write.DECIDE
+        or begin["request_id"] != end["request_id"] or end["request_id"] != preparation["request_id"]
+        or end.get("outcome") != write_journal.COMPLETED or end["written"] != [{"kind": study_write.DECISION, "id": decision}]
+    ):
+        raise problem
+
+    requests = training_requests(revision, decision)
+    expected = set(requests)
+    related = [(index, entry) for index, entry in enumerate(entries) if entry["request_id"] in expected]
+    if len(related) % 2:
+        raise problem
+    accepted = []
+    for (start, begin), (stop, end) in zip(related[::2], related[1::2]):
+        index = len(accepted)
+        if (
+            index == len(requests) or start <= position or stop != start + 1
+            or begin["phase"] != write_journal.BEGIN or end["phase"] != write_journal.END
+            or begin["command"] != study_write.EXPLORE or end["command"] != study_write.EXPLORE
+            or begin["request_id"] != requests[index] or end["request_id"] != requests[index]
+        ):
+            raise problem
+        written = end["written"]
+        if end["outcome"] in (write_journal.REFUSED, write_journal.FAILED) and not written:
+            continue
+        analysis, column = TRAIN_EXPLORATIONS[index]
+        reads_target = analysis in TARGET_ANALYSES
+        mark = study_write.TARGET_LOOK if reads_target else study_write.EXPLORATION_WITHOUT_TARGET
+        if (
+            end["outcome"] != write_journal.COMPLETED or len(written) != 2
+            or written[0]["kind"] != study_write.EXPLORATION
+            or written[1] != {"kind": mark, "id": written[0]["id"]}
+        ):
+            raise problem
+        accepted.append((explorations.ExplorationWrite(written[0]["id"], requests[index], reads_target), analysis, column))
+
+    headers = []
+    for write, analysis, column in accepted:
+        header = explorations.read_header(study, write, {revision: spec}, expected_target=write.reads_target)
+        if header is None or (header.metadata["analysis"], header.metadata["column"], header.metadata["development_sha256"]) != (
+            analysis, column, development_sha256,
+        ):
+            raise problem
+        headers.append(header)
+    for header in headers:
+        evidence = explorations.verify_body(header)
+        if evidence is None:
+            raise problem
+        try:
+            record = canonical.loads(evidence.data)
+        except InvalidInputError:
+            raise problem from None
+        if not isinstance(record.get("values"), dict) or canonical.dumps(record) != evidence.data:
+            raise problem
+    return requests, tuple(write.identifier for write, _, _ in accepted)
 
 
 def _legacy_look(study: Path, identifier: str) -> bool:
