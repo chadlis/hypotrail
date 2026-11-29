@@ -366,7 +366,7 @@ def build_parser() -> argparse.ArgumentParser:
     journey.add_argument("--since", type=_read_sequence_value, metavar="N")
     journey.add_argument("--lang", choices=("en",), default="en")
     journey.add_argument("--json", action="store_true", help="print one JSON object")
-    journey.set_defaults(handler=_journey)
+    journey.set_defaults(handler=_journey, journey_parser=journey)
 
     lesson = commands.add_parser(
         "lesson",
@@ -1080,9 +1080,9 @@ def _journey(args) -> int:
             stage="study",
             details={"command": "journey", "study_domain": spec["domain"]},
         )
-    read = journey.read(
-        args.study, spec, workload, part=args.part, step=args.step, value=args.value, since=args.since, language=args.lang,
-    )
+    if error := journey.argument_error(args.step, args.value):
+        args.journey_parser.error(error)
+    read = journey.read(args.study, spec, workload, part=args.part, since=args.since, language=args.lang)
     _emit({"ok": True, **read}, args.json, read["steps"]["recap"])
     return EXIT_OK
 

@@ -7,7 +7,6 @@ from pathlib import Path
 
 from ...core import artifacts, canonical, journey as guide, write_journal
 from ...core.cite import CitedSegment, Segment, fmt_number
-from ...core.study_write import invalid_arguments
 from ..partitions import PUBLIC_CHECK
 
 
@@ -37,15 +36,19 @@ def _data_card(step: Mapping, card: Mapping, declaration: Mapping, data_copy: Ma
     }
 
 
+def argument_error(step: str, value: str | None) -> str | None:
+    """Explain which selector the first step cannot serve."""
+    if step not in ("current", _DISCOVER_DATA):
+        return "That step is unavailable in this journey"
+    if value is not None:
+        return "The data card has no choice value"
+    return None
+
+
 def read(
-    study: Path, spec: Mapping, workload: Mapping, *, part: str, step: str,
-    value: str | None, since: int | None, language: str,
+    study: Path, spec: Mapping, workload: Mapping, *, part: str, since: int | None, language: str,
 ) -> dict:
     """Read the first step from the frozen declaration and the Study's Write journal."""
-    if step not in ("current", _DISCOVER_DATA):
-        raise invalid_arguments("That step is unavailable in this journey", "journey")
-    if value is not None:
-        raise invalid_arguments("The data card has no choice value", "journey")
     sequence, changes = (
         (write_journal.write_sequence(study), []) if since is None else write_journal.since(study, since)
     )
