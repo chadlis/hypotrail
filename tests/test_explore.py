@@ -7,7 +7,7 @@ import pytest
 from _study_helpers import EXAMPLES, run_json
 from test_tabular_init import initialize
 
-from hypotrail.core import artifacts, attempts, canonical, study as layout, study_write, write_journal
+from hypotrail.core import artifacts, attempts, canonical, revisions, study as layout, study_write, write_journal
 
 
 DECLARATION = {
@@ -446,6 +446,118 @@ def test_cli_step_nine_counts_each_look_and_replay_counts_once(target_analysis_s
     assert journey["ledger"]["target_looks"] == 8 and study_bytes(study) == before
     _, status, _ = run_json("status", "--study", study)
     assert status["exposures"]["recorded_in_this_study"] == 0 and not status["attempts"]
+
+
+@pytest.mark.parametrize(("ineligible", "differs"), (
+    ("pin", ["development_sha256"]), ("revision", ["study_revision"]),
+    ("analysis", ["analysis", "column"]), ("column", ["column"]), ("structural", ["analysis", "column"]),
+    ("partition", None), ("header access", None), ("journal access", None), ("missing mark", None), ("orphaned end", None),
+    ("reverse", ["analysis", "column"]), ("reverse wrong mark", None), ("reverse missing mark", None),
+    ("extra written item", None), ("reordered written items", None),
+))
+def test_target_replay_refuses_ineligible_evidence_before_reading_its_body(target_analysis_study, monkeypatch, ineligible, differs):
+    study, export = target_analysis_study
+    recorded_analysis, recorded_column = ("quality", None) if ineligible == "structural" else ("mean_by", "horsepower")
+    code, first, err = explore_cli(study, recorded_analysis, column=recorded_column, sequence=2, request_id="replay")
+    assert code == 0, (first, err)
+    record = study / first["exploration"]["artifact"]["path"]
+    export.unlink()
+    analysis, column = "mean_by", "horsepower"
+    if ineligible == "pin":
+        monkeypatch.setenv("HYPOTRAIL_TABULAR_DEV_SHA256", "0" * 64)
+    elif ineligible == "revision":
+        earlier = study / revisions.revision_path(1)
+        earlier.parent.mkdir(parents=True)
+        spec = layout.read_spec(study)
+        earlier.write_bytes(canonical.dumps(spec))
+        (study / layout.STUDY_FILE).write_bytes(canonical.dumps({**spec, "revision_number": 2, "revision": "0" * 64}))
+    elif ineligible == "analysis":
+        analysis, column = "target_summary", None
+    elif ineligible == "column":
+        column = "weight"
+    elif ineligible.startswith("reverse"):
+        analysis, column = "quality", None
+    elif ineligible in ("partition", "header access"):
+        previous, invalid = (b'"partition":"dev"', b'"partition":"public_check"') if ineligible == "partition" else (
+            b'"reads_target":true', b'"reads_target":false',
+        )
+        raw = record.read_bytes()
+        assert previous in raw
+        record.write_bytes(raw.replace(previous, invalid, 1))
+
+    before = study_bytes(study)
+    with monkeypatch.context() as scope:
+        if ineligible == "orphaned end":
+            journal = write_journal.entries(study)
+            journal[-2] = {**journal[-2], "request_id": "another-request"}
+            scope.setattr(write_journal, "entries", lambda _study: journal)
+        elif ineligible in ("journal access", "missing mark", "reverse wrong mark", "reverse missing mark"):
+            journal = write_journal.entries(study)
+            marker = journal[-1]["written"].pop()
+            assert marker["kind"] == study_write.TARGET_LOOK
+            if ineligible in ("journal access", "reverse wrong mark"):
+                journal[-1]["written"].append({**marker, "kind": study_write.EXPLORATION_WITHOUT_TARGET})
+            scope.setattr(write_journal, "entries", lambda _study: journal)
+        elif ineligible in ("extra written item", "reordered written items"):
+            journal = write_journal.entries(study)
+            if ineligible == "extra written item":
+                journal[-1]["written"].append({"kind": "revision", "id": "synthetic-unrelated"})
+            else:
+                journal[-1]["written"].reverse()
+            scope.setattr(write_journal, "entries", lambda _study: journal)
+        read_bytes = type(record).read_bytes
+
+        def guard(path):
+            assert path != record, "An ineligible target exploration reached a full body read."
+            return read_bytes(path)
+
+        scope.setattr(type(record), "read_bytes", guard)
+        code, refusal, err = explore_cli(study, analysis, column=column, sequence=2, request_id="replay")
+    assert code != 0, (refusal, err)
+    if differs is None:
+        assert refusal["error"]["code"] == "ARTIFACT_INTEGRITY"
+    else:
+        assert refusal["error"]["code"] == "REQUEST_CONFLICT"
+        assert refusal["error"]["details"]["differs"] == differs
+    assert study_bytes(study) == before
+
+
+@pytest.mark.parametrize("keep_pin", (False, True))
+def test_target_replay_authenticates_a_matching_body_without_the_export(target_analysis_study, monkeypatch, keep_pin):
+    study, export = target_analysis_study
+    code, first, err = explore_cli(study, "target_summary", sequence=2)
+    assert code == 0, (first, err)
+    record = study / first["exploration"]["artifact"]["path"]
+    export.unlink()
+    if not keep_pin:
+        monkeypatch.delenv("HYPOTRAIL_TABULAR_DEV_SHA256")
+    before = study_bytes(study)
+    code, replay, err = explore_cli(study, "target_summary", sequence=2)
+    assert code == 0 and replay["replayed"] and replay["exploration"] == first["exploration"], (replay, err)
+    assert study_bytes(study) == before
+    record.write_bytes(record.read_bytes() + b" ")
+    code, refusal, err = explore_cli(study, "target_summary", sequence=2)
+    assert code != 0 and refusal["error"]["code"] == "ARTIFACT_INTEGRITY", (refusal, err)
+    assert write_journal.write_sequence(study) == 4
+
+
+@pytest.mark.parametrize("analysis", ("data_card", "quality"))
+def test_legacy_unmarked_exploration_receipts_still_replay(target_analysis_study, monkeypatch, analysis):
+    study, export = target_analysis_study
+    wrote = study_write.Write.wrote
+    with monkeypatch.context() as scope:
+        def write_without_access_marker(write, kind, identifier):
+            if kind == study_write.EXPLORATION:
+                wrote(write, kind, identifier)
+
+        scope.setattr(study_write.Write, "wrote", write_without_access_marker)
+        code, first, err = explore_cli(study, analysis, sequence=2)
+    assert code == 0, (first, err)
+    export.unlink()
+    before = study_bytes(study)
+    code, replay, err = explore_cli(study, analysis, sequence=2)
+    assert code == 0 and replay["replayed"] and replay["exploration"] == first["exploration"], (replay, err)
+    assert study_bytes(study) == before
 
 
 def test_journey_counts_legacy_explorations_from_a_bounded_header(exploration_study, monkeypatch):

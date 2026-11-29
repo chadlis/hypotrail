@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from hypotrail.core import artifacts, canonical, requests, study_write
+from hypotrail.core import artifacts, canonical, explorations, requests, revisions, study_write, write_journal
 from hypotrail.core import study as layout
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
@@ -399,19 +399,47 @@ def _receipt(identifier: str, record: dict, ref: dict) -> dict:
 
 
 def _replay(study: Path, identifier: str, request_id: str, identity: dict) -> dict:
-    path = record_path(identifier)
-    if not artifacts.resolve(study, path).is_file():
-        raise IntegrityError("ARTIFACT_INTEGRITY", "The recorded exploration is missing.", stage="artifact")
-    ref = artifacts.ref_of_existing(study, path, media_type=MEDIA_TYPE, role=study_write.EXPLORATION)
-    if identifier != f"exploration-{ref['sha256']}":
-        raise IntegrityError("ARTIFACT_INTEGRITY", "The recorded exploration does not match its ID.", stage="artifact")
-    record = canonical.loads(artifacts.read_verified(study, ref))
-    requested_pin = os.environ.get(development.PIN_ENV) if record["development_sha256"] is not None else None
-    differs = [key for key, value in identity.items() if record[key] != value]
-    if requested_pin and record["development_sha256"] != requested_pin:
+    problem = IntegrityError("ARTIFACT_INTEGRITY", "The recorded exploration could not be verified.", stage="artifact")
+    entries = write_journal.entries(study)
+    matches = [write for write in explorations.completed_writes(entries) if write.request == request_id]
+    if len(matches) != 1 or matches[0].identifier != identifier:
+        raise problem
+    write, = matches
+    if write.reads_target is not None:
+        mark = study_write.TARGET_LOOK if write.reads_target else study_write.EXPLORATION_WITHOUT_TARGET
+        expected = [{"kind": study_write.EXPLORATION, "id": identifier}, {"kind": mark, "id": identifier}]
+        completed = [
+            entry["written"] for entry in entries
+            if entry["command"] == study_write.EXPLORE and entry["request_id"] == request_id
+            and entry.get("outcome") == write_journal.COMPLETED
+        ]
+        if completed != [expected]:
+            raise problem
+    specs = {spec["revision"]: spec for spec in revisions.revision_specs(study)}
+    header = explorations.read_header(study, write, specs, expected_target=write.reads_target is True)
+    if header is None and write.reads_target is None:
+        header = explorations.read_header(study, write, specs, expected_target=True)
+    if header is None:
+        raise problem
+
+    metadata = header.metadata
+    requested_pin = os.environ.get(development.PIN_ENV) if metadata["development_sha256"] is not None else None
+    differs = [key for key, value in identity.items() if metadata[key] != value]
+    if requested_pin and metadata["development_sha256"] != requested_pin:
         differs.append("development_sha256")
     if differs:
         raise requests.conflict_with_an_exploration(request_id, identifier, differs)
+
+    reads_target = identity["analysis"] in ("data_card", *TARGET_ANALYSES)
+    if metadata["reads_target"] != reads_target or (evidence := explorations.verify_body(header)) is None:
+        raise problem
+    try:
+        record = canonical.loads(evidence.data)
+    except InvalidInputError:
+        raise problem from None
+    if not isinstance(record.get("values"), dict) or canonical.dumps(record) != evidence.data:
+        raise problem
+    ref = artifacts.ref_of_bytes(record_path(identifier), evidence.data, media_type=MEDIA_TYPE, role=study_write.EXPLORATION)
     return _receipt(identifier, record, ref)
 
 
