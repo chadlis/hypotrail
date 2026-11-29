@@ -19,3 +19,9 @@
 <pre><code>uv run python -m hypotrail init --workload auto_mpg --memberships-file /path/to/private/assignment.csv --study /path/to/private/study</code></pre>
 <p>Initialization validates and freezes the canonical Workload declaration and memberships. It requires neither the dataset nor References. Use <code>status</code> to inspect the new Study, which starts with zero Attempts and zero Exposures. The existing <code>figures</code> and <code>report</code> commands can read it. Study-level <code>profile</code> and <code>lesson</code> are unsupported for this Track.</p>
 </div>
+
+<table class="tbl" id="tabular-declaration-codes">
+<thead><tr><th>Code</th><th>When</th><th>Exit</th><th>Stage</th><th>Details</th></tr></thead>
+<tbody>
+<tr data-code="WORKLOAD_DECLARATION_INVALID" data-exit="2" data-stage="config" data-details=""><td><code>WORKLOAD_DECLARATION_INVALID</code></td><td>The tabular Workload declaration fails validation during Study creation.</td><td>2</td><td><code>config</code></td><td>None</td></tr>
+</tbody></table>

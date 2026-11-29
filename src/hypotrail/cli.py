@@ -563,14 +563,14 @@ def _data_fetch(args) -> int:
 
 
 def _init(args) -> int:
-    from hypotrail.core import data
+    from hypotrail.core import data, study_write
     from hypotrail.core.study import declared_track
 
     if (args.partition == evaluator.HELD_OUT) != evaluator.inside() or (args.partition is not None and args.new_revision):
         raise evaluator.refusal("study")
     if args.new_revision:
         if args.memberships_file is not None:
-            raise InvalidInputError("INVALID_ARGUMENTS", "--memberships-file applies only when creating a tabular Study.", stage="config")
+            raise study_write.invalid_arguments("--memberships-file applies only when creating a tabular Study.", study_write.INIT)
         return _new_revision(args)
     if args.read_sequence is not None:
         raise InvalidInputError(
@@ -608,7 +608,7 @@ def _init(args) -> int:
         _emit({"ok": True, "study": spec}, args.json, human)
         return EXIT_OK
     if args.memberships_file is not None:
-        raise InvalidInputError("INVALID_ARGUMENTS", "--memberships-file is for tabular regression Workloads.", stage="config")
+        raise study_write.invalid_arguments("--memberships-file is for tabular regression Workloads.", study_write.INIT)
     if track == "tool_using_agent":
         from hypotrail.agentic import study
     else:

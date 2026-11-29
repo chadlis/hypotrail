@@ -70,7 +70,7 @@ def declared_track(workload_dir: Path):
 
 def tabular_workload_ref(spec: dict) -> dict | None:
     """The frozen Workload declaration that distinguishes tabular and temporal regression."""
-    return next((entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == TABULAR_WORKLOAD_ROLE), None)
+    return next((entry["ref"] for entry in spec.get("artifacts", ()) if entry["ref"]["role"] == TABULAR_WORKLOAD_ROLE), None)
 
 
 def require_domain(spec: dict, domain: str, command: str) -> None:

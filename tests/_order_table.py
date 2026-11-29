@@ -11,11 +11,12 @@ REPLAYED = "replayed"
 # One row per writer call made with the lock held, with the expected exit code and code. A row gives STUDY_LOCKED when its arguments pass every
 # check before the lock: the lock is the refusal. The exception is `init --read-sequence`: `init` that creates a Study is called without
 # `--read-sequence`, which it refuses with INVALID_ARGUMENTS, and the row `init --read-sequence` is called with the lock held and gets that
-# refusal. The two Tracks of `init`, of `init --new-revision` and of `assess` are separate code, so each has its row. `deviation empty text`
+# refusal. The Track-specific implementations of `init`, `init --new-revision` and `assess` are separate code, so each has its row. `deviation empty text`
 # is refused by an argument check of `deviation` before the lock is asked for, so it gets its own code with the lock held.
 LOCK_HELD = {
     "init --read-sequence": ("init", 2, "INVALID_ARGUMENTS"),
     "init": ("init", 6, "STUDY_LOCKED"),
+    "init tabular": ("init", 6, "STUDY_LOCKED"),
     "init agent": ("init", 6, "STUDY_LOCKED"),
     "init --new-revision": ("init --new-revision", 6, "STUDY_LOCKED"),
     "init --new-revision agent": ("init --new-revision", 6, "STUDY_LOCKED"),

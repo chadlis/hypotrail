@@ -1,5 +1,6 @@
 """Ticket #31: Partitions and memberships from the Workload's declared dates."""
 
+import ast
 import csv
 import json
 import random
@@ -151,7 +152,18 @@ def test_overlapping_partitions_are_refused(tmp_path):
 def test_adds_no_cli_command():
     from hypotrail import cli
 
-    assert "memberships" not in Path(cli.__file__).read_text()
+    source = Path(cli.__file__).read_text()
+    assert "write_memberships" not in source
+    calls = [
+        node for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in {"add_parser", "add_argument"}
+        and any(isinstance(arg, ast.Constant) and isinstance(arg.value, str) and "memberships" in arg.value for arg in node.args)
+    ]
+    flag, = calls
+    assert flag.func.attr == "add_argument" and ast.unparse(flag.func.value) == "init"
+    assert [arg.value for arg in flag.args] == ["--memberships-file"]
 
 
 GAP_DATES = [d for d in DATES if d != "2020-03-10"]

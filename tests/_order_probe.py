@@ -8,6 +8,7 @@ Each Study a call works on is built once (a template folder) and copied for ever
 
 import atexit
 import contextlib
+import hashlib
 import json
 import shutil
 import sys
@@ -21,7 +22,7 @@ from _import_helpers import ready
 from _ranking_helpers import initialize, write_build
 from _report_tracks import TRACKS
 from _run_agent_helpers import MODEL, fixture
-from _study_helpers import examples_copy, init_study, run_json, run_ml
+from _study_helpers import EXAMPLES, examples_copy, init_study, run_json, run_ml
 from test_run_ml import killed
 from test_write_sequence import seq
 
@@ -300,18 +301,20 @@ def inspect_is_not_installed():
     return unittest.mock.patch.dict(sys.modules, {"inspect_ai": None})
 
 
-def new_study(tmp_path, *, workload="bike_day", examples=None, around=None, read_sequence=False):
+def new_study(tmp_path, *, workload="bike_day", examples=None, around=None, read_sequence=False, memberships_file=None):
     """An `init` that creates a Study of `workload` in a folder whose lock another process holds: `(study, call)`.
 
     The folder holds the (empty) lock file already, so the files of the Study are the same before and after the call. `init` that creates a
     Study takes no `--read-sequence`: `call` ignores the value it is given, unless `read_sequence` passes the option (which `init` refuses).
     """
     study = Path(tmp_path) / "fresh"
-    study.mkdir()
+    study.mkdir(mode=0o700 if memberships_file is not None else 0o777)
     (study / "writer.lock").touch()
 
     def call(read):
         argv = ["init", "--workload", workload, "--study", study, *(["--examples-dir", examples] if examples else [])]
+        if memberships_file is not None:
+            argv += ["--memberships-file", memberships_file]
         if read_sequence:
             argv += ["--read-sequence", read]
         with around() if around else contextlib.nullcontext():
@@ -325,6 +328,19 @@ def new_bike_study(tmp_path, *, edit=None, spoil=False, around=None, read_sequen
     if spoil:
         flipped(examples / "bike_day" / "data" / "day.csv")
     return new_study(tmp_path, examples=examples, around=around, read_sequence=read_sequence)
+
+
+def new_tabular_study(tmp_path):
+    examples = tmp_path / "examples"
+    workload = examples / "auto_mpg" / "workload.json"
+    workload.parent.mkdir(parents=True)
+    declared = json.loads((EXAMPLES / "auto_mpg" / "workload.json").read_bytes())
+    rows = b"row_id,partition,fold\nprobe-a,dev,1\nprobe-b,dev,2\nprobe-c,public_check,\n"
+    declared["memberships"] = {"sha256": hashlib.sha256(rows).hexdigest(), "dev": 2, "public_check": 1, "folds": 2}
+    workload.write_text(json.dumps(declared), encoding="utf-8")
+    memberships = tmp_path / "probe.csv"
+    memberships.write_bytes(rows)
+    return new_study(tmp_path, workload="auto_mpg", examples=examples, memberships_file=memberships)
 
 
 def new_chinook_study(tmp_path, *, edit=None, spoil=False):
@@ -355,6 +371,7 @@ def with_a_key_the_track_does_not_know(declaration):
 LOCK_HELD = {
     "init --read-sequence": lambda tmp_path: new_bike_study(tmp_path, read_sequence=True),
     "init": lambda tmp_path: new_bike_study(tmp_path),
+    "init tabular": new_tabular_study,
     "init agent": lambda tmp_path: new_chinook_study(tmp_path),
     "init --new-revision agent": of("init --new-revision", world="chinook"),
     "assess agent": of("assess", world="chinook", **{"--scorer": "chinook_contract_v1"}),

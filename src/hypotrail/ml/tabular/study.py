@@ -16,20 +16,20 @@ from hypotrail.ml.tabular.memberships import validate_memberships
 def _outside_git(path: Path) -> Path:
     resolved = path.resolve()
     if any((parent / ".git").exists() for parent in (resolved, *resolved.parents)):
-        raise InvalidInputError("INVALID_ARGUMENTS", "Keep the tabular Study and its memberships file outside Git.", stage="config")
+        raise study_write.invalid_arguments("Keep the tabular Study and its memberships file outside Git.", study_write.INIT)
     return resolved
 
 
 def _private_directory(study: Path) -> None:
     if not study.is_dir() or study.stat().st_mode & 0o077:
-        raise InvalidInputError("INVALID_ARGUMENTS", "The tabular Study must be a directory accessible only to its owner.", stage="config")
+        raise study_write.invalid_arguments("The tabular Study must be a directory accessible only to its owner.", study_write.INIT)
 
 
 def _declaration(path: Path) -> dict:
     try:
         declared = canonical.loads((path / "workload.json").read_bytes())
     except OSError:
-        raise InvalidInputError("DATA_MISSING", "The tabular Workload declaration is unreadable.", stage="config") from None
+        raise IntegrityError("DATA_MISSING", "The tabular Workload declaration is unreadable.", stage="integrity") from None
     schema = canonical.loads(Path(__file__).with_name("workload.schema.json").read_bytes())
     if not Draft202012Validator(schema).is_valid(declared):
         raise InvalidInputError("WORKLOAD_DECLARATION_INVALID", "The tabular Workload declaration is invalid.", stage="config")
@@ -55,7 +55,7 @@ def _read_memberships(path: Path, pin: dict) -> bytes:
 def init_study(workload: str, study: Path, examples: Path, memberships_file: Path | None) -> dict:
     """Check the declaration and private input before creating revision one."""
     if memberships_file is None:
-        raise InvalidInputError("INVALID_ARGUMENTS", "Give --memberships-file for the tabular Workload.", stage="config")
+        raise study_write.invalid_arguments("Give --memberships-file for the tabular Workload.", study_write.INIT)
     study = _outside_git(study)
     membership_path = _outside_git(memberships_file)
     if study.exists():
