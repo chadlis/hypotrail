@@ -224,7 +224,7 @@ def _applied_preparation(study, spec, declaration, evidence, steps, sequence):
 
 def read(
     study: Path, spec: Mapping, workload: Mapping, *, part: str, since: int | None, language: str,
-    step: str = "current", value: str | None = None,
+    step: str = "current", value: str | None = None, marked_preparation: bool = False,
 ) -> dict:
     """Read the framing pause from the frozen declaration and the Study's Write journal."""
     sequence, journal = write_journal.since(study, 0 if since is None else since, include_previous=True)
@@ -244,7 +244,7 @@ def read(
     }]
     # Check preparation's active evidence before projecting unrelated historical citations.
     if step == _PREPARATION:
-        context, templates = _preparation_review(study, spec, declaration, journal, value)
+        context, templates = _preparation_review(study, spec, declaration, journal, value, marked_only=marked_preparation)
     first_decisions = decisions.history(study, question_id=f"journey:{_DISCOVER_DATA}")
     steps = guide.steps({"decisions": first_decisions}, order, [moment], {_DISCOVER_DATA: {"complete": True, "results": []}})
     criterion_measure = None
@@ -437,11 +437,13 @@ def _measure_review(workload, selected) -> tuple[guide.PauseContext, guide.Pause
     return {"restatement": proposal}, {"value": {"id": measure, "words": proposal}}
 
 
-def _preparation_review(study, spec, workload, journal, selected) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+def _preparation_review(
+    study, spec, workload, journal, selected, *, marked_only=False,
+) -> tuple[guide.PauseContext, guide.PauseTemplates]:
     pin = os.environ.get(PIN_ENV)
     distribution_columns = workload.get("preparation", {}).get("log_transform", ())
     evidence = preparation_evidence(
-        study, spec, journal, development_sha256=pin, distribution_columns=distribution_columns,
+        study, spec, journal, development_sha256=pin, distribution_columns=distribution_columns, marked_only=marked_only,
     ) if pin else None
     if evidence is None:
         return {"availability": "blocked"}, {}
