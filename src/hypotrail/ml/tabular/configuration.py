@@ -13,7 +13,7 @@ from sklearn.model_selection import KFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from hypotrail.core import artifacts, canonical, decisions, explorations, journey as guide, write_journal
+from hypotrail.core import artifacts, canonical, decisions, explorations, revisions, write_journal
 from hypotrail.core.errors import IntegrityError
 from hypotrail.ml.tabular.development import PIN_ENV
 from hypotrail.ml.tabular.exploration_records import preparation_evidence
@@ -116,17 +116,35 @@ class Preparation:
     @classmethod
     def from_study(cls, study: Path, spec: dict, workload: Mapping, *, dropped_group: str | None = None) -> "Preparation":
         """Resolve the adopted inputs of this Study, with the Workload default before adoption."""
-        history = decisions.history(study)
+        def verify_current_explorations(identifiers):
+            if not identifiers:
+                return set()
+            headers = explorations.citation_headers(study, identifiers, revisions.revision_specs(study))
+            if headers.keys() != identifiers:
+                return set()
+            pin = os.environ.get(PIN_ENV)
+            if not pin or any(
+                header.metadata["study_revision"] != spec["revision"] or header.metadata["development_sha256"] != pin
+                for header in headers.values()
+            ):
+                raise _preparation_problem()
+            return {
+                identifier for identifier, header in headers.items()
+                if (body := explorations.verify_body(header)) is not None
+                and explorations.structural_record(body) is not None
+            }
+
+        previous, chosen = decisions.latest_applicable(
+            study, "journey:preprocessing", verify_explorations=verify_current_explorations,
+        )
+        if chosen is None and previous is not None and previous["revision"] == spec["revision"]:
+            raise _preparation_problem()
+        history = decisions.history(study, question_id="journey:feature_availability")
         selected = applied_uncertain_features(workload, history)
         declared = cls.from_workload(workload, dropped_group=dropped_group, kept_uncertain=selected)
-        recorded, applied = guide.step_decisions(history)
-        chosen = applied.get("preprocessing")
         if chosen is not None:
             folded = _adopted_preparation(study, spec, workload, chosen, selected)
             return replace(declared, log_transform=(), fold_preparation=folded)
-        previous = recorded.get("preprocessing")
-        if previous is not None and previous["revision"] == spec["revision"]:
-            raise _preparation_problem()
         return declared
 
     def manifest(self) -> dict:

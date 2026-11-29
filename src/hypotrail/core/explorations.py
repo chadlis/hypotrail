@@ -209,10 +209,10 @@ def structural_record(evidence: VerifiedExploration) -> dict | None:
     return None
 
 
-def citations(
+def citation_headers(
     study: Path, identifiers: Collection[str], specs: Sequence[dict], *, entries: Sequence[dict] | None = None,
-) -> dict[str, dict]:
-    """Return only requested, completed and verified exploration records."""
+) -> dict[str, ExplorationHeader]:
+    """Read eligible headers of the requested journaled explorations."""
     requested = {identifier for identifier in identifiers if _EXPLORATION_ID.fullmatch(identifier)}
     if not requested or not specs or evaluator.is_protected(specs[-1]) or layout.tabular_workload_ref(specs[-1]) is None:
         return {}
@@ -224,13 +224,19 @@ def citations(
         if identifier not in requested:
             continue
         if identifier not in seen:
-            header = read_header(study, write, by_revision)
-            if (
-                header is not None and (evidence := verify_body(header)) is not None
-                and (record := structural_record(evidence)) is not None
-            ):
-                found[identifier] = record
+            if (header := read_header(study, write, by_revision)) is not None:
+                found[identifier] = header
             seen.add(identifier)
         else:
             found.pop(identifier, None)
     return found
+
+
+def citations(
+    study: Path, identifiers: Collection[str], specs: Sequence[dict], *, entries: Sequence[dict] | None = None,
+) -> dict[str, dict]:
+    """Return only requested, completed and verified exploration records."""
+    return {
+        identifier: record for identifier, header in citation_headers(study, identifiers, specs, entries=entries).items()
+        if (evidence := verify_body(header)) is not None and (record := structural_record(evidence)) is not None
+    }
