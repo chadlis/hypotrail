@@ -389,17 +389,27 @@ def _is_journey_question(question_id) -> bool:
     return isinstance(question_id, str) and question_id.startswith("journey:")
 
 
-def _check_journey_reply(study, spec, wanted, journey_pause) -> None:
+def _check_journey_reply(study, spec, wanted, journey_pause, journey_choice) -> None:
     pause = journey_pause(study, spec) if journey_pause is not None else None
     if pause is None or not pause["id"] or wanted["question_id"] != f"journey:{pause['id']}":
         raise _invalid("--question-id must name the current journey step")
     option_id = wanted["option_id"]
-    offered = next((entry for entry in pause["options"] if entry["id"] == option_id), None)
-    if pause["kind"] != "action" or option_id != "continue" or offered is None:
-        raise _invalid("--option-id must name a recordable option of the current journey pause")
-    if wanted["question"] != pause["question"]:
+    selection = (
+        journey_choice(study, spec, pause, option_id)
+        if journey_choice is not None and pause["kind"] in ("choice", "decision") else None
+    )
+    if selection is not None:
+        question, option = selection["question"], selection["option"]
+        if set(selection["cited_ids"]) != set(wanted["cited_ids"]):
+            raise _invalid("--artifact must cite the current journey proposal")
+    else:
+        offered = next((entry for entry in pause["options"] if entry["id"] == option_id), None)
+        if pause["kind"] != "action" or option_id != "continue" or offered is None:
+            raise _invalid("--option-id must name a recordable option of the current journey pause")
+        question, option = pause["question"], offered["label"]
+    if wanted["question"] != question:
         raise _invalid("--question must match the text of the current journey question")
-    if wanted["option"] != offered["label"]:
+    if wanted["option"] != option:
         raise _invalid("--option must match the label of the current journey option")
 
 
@@ -419,12 +429,14 @@ def decide(
     channel: str | None = None,
     by: str | None = None,
     journey_pause=None,
+    journey_choice=None,
     prepare_answer=None,
 ) -> tuple[dict, bool]:
     """Record (or replay) one decision under the Study's writer lock; return the record and whether it was recorded already.
 
     `words` lists `("text", TEXT)` for a `--words` and `("file", PATH)` for a `--words-file`, in the order given.
     `journey_pause` reads the current pause for a supported Study and returns None for other Tracks.
+    `journey_choice` resolves a typed option against the current pause, if that Track offers one.
     `prepare_answer` builds the journey answer identity from the live pause or an already recorded Decision.
     """
     study = Path(study)
@@ -443,12 +455,12 @@ def decide(
         check_new_request = None
         if _is_journey_question(question_id):
             evaluator.refuse_protected(spec, stage=STAGE)
-            check_new_request = partial(_check_journey_reply, study, spec, wanted, journey_pause)
+            check_new_request = partial(_check_journey_reply, study, spec, wanted, journey_pause, journey_choice)
     with study_write.locked(
         study, study_write.DECIDE, request_id, read_sequence=read_sequence, evaluator_stage=STAGE,
         check_new_request=check_new_request,
     ) as write:
-        return _decide_locked(study, write, wanted, request_id, read_sequence, journey_pause)
+        return _decide_locked(study, write, wanted, request_id, read_sequence, journey_pause, journey_choice)
 
 
 def _decision_input(study, question, option, author, source, cited_ids, question_id, option_id, words, channel, by):
@@ -476,7 +488,7 @@ def _decision_input(study, question, option, author, source, cited_ids, question
     }
 
 
-def _decide_locked(study: Path, write, wanted, request_id: str, read_sequence: int, journey_pause) -> tuple[dict, bool]:
+def _decide_locked(study: Path, write, wanted, request_id: str, read_sequence: int, journey_pause, journey_choice) -> tuple[dict, bool]:
     prepared = callable(wanted)
 
     def read_recorded(recorded: dict) -> dict:
@@ -501,7 +513,7 @@ def _decide_locked(study: Path, write, wanted, request_id: str, read_sequence: i
             details={"ids": unknown},
         )
     if not prepared and _is_journey_question(wanted["question_id"]):
-        _check_journey_reply(study, spec, wanted, journey_pause)
+        _check_journey_reply(study, spec, wanted, journey_pause, journey_choice)
     if wanted["question_id"] == ranking_reviews.QUESTION_ID:
         ranking_reviews.require_confirmation(study, spec, wanted)
     decision_id = str(uuid.uuid4())

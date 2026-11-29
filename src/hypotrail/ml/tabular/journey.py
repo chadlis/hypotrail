@@ -48,6 +48,21 @@ def argument_error(step: str, value: str | None) -> str | None:
     return None
 
 
+def prediction_time_choice(pause: Mapping, option_id: str) -> dict | None:
+    """Resolve the declared prediction moment only from its current Decision pause."""
+    if (
+        pause["id"] != _PREDICTION_TIME or pause["kind"] != "decision"
+        or option_id != "declared" or (pause.get("value") or {}).get("id") != option_id
+    ):
+        return None
+    adopt = next((option for option in pause["options"] if option["id"] == "adopt"), None)
+    if adopt is None:
+        return None
+    return {
+        "question": pause["question"], "option": adopt["label"], "cited_ids": pause["cited_ids"], "option_id": option_id,
+    }
+
+
 def _steps_after_data_card(status: Mapping, content: Mapping, copy: Mapping) -> dict:
     order = [
         {

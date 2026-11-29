@@ -1546,6 +1546,12 @@ def _journey_pause(study, spec):
     return journey.read(study, spec, workload, part="pause", since=None, language="en")["pause"]
 
 
+def _journey_choice(_study, _spec, pause, option_id):
+    from hypotrail.ml.tabular import journey
+
+    return journey.prediction_time_choice(pause, option_id)
+
+
 def _decide(args) -> int:
     from hypotrail.core import decisions
 
@@ -1564,6 +1570,7 @@ def _decide(args) -> int:
         channel=args.channel,
         by=args.by,
         journey_pause=_journey_pause,
+        journey_choice=_journey_choice,
     )
     if evaluator.inside():
         receipt = {key: record[key] for key in ("kind", "schema_version", "decision_id", "author", "source", "option", "question", "cited_ids", "write_sequence")}

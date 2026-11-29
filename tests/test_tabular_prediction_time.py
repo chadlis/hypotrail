@@ -1,5 +1,6 @@
 """Check the prediction moment pause after a native data-card Decision."""
 
+from contextlib import contextmanager
 import json
 
 from _study_helpers import ROOT, run_cli, run_json
@@ -68,28 +69,129 @@ def test_current_prediction_time_matches_the_approved_english_pause(tmp_path, in
     assert write_journal.entries(folder) == entries
 
 
-def test_prediction_time_pause_cannot_record_a_decision(tmp_path, inputs):
+def _prediction_time_arguments(folder, read, **overrides):
+    pause = read["pause"]
+    fields = {
+        "question-id": "journey:prediction_time", "option-id": "declared", "question": pause["question"],
+        "option": pause["options"][0]["label"], "artifact": pause["cited_ids"][0],
+        "request-id": "synthetic-prediction-time-decide", "read-sequence": read["write_sequence"],
+    }
+    fields.update(overrides)
+    return (
+        "decide", "--study", folder, "--author", "proxy", "--source", "Synthetic test fixture",
+        *(arg for name, value in fields.items() for arg in (f"--{name}", value)),
+    )
+
+
+def test_default_prediction_time_uses_the_existing_proxy_writer(tmp_path, inputs):
     folder = tmp_path / "study"
     spec = _continue_from_data_card(folder, inputs)
+    code, read, err = run_json("journey", "--study", folder, "--part", "pause")
+    assert code == 0 and err == ""
+    entries = write_journal.entries(folder)
+    pause = read["pause"]
+    assert pause["id"] == "prediction_time" and pause["value"]["id"] == "declared"
+
+    args = _prediction_time_arguments(folder, read)
+    code, output, err = run_json(*args)
+    assert code == 0 and err == ""
+    recorded = output["decision"]
+    assert not output["replayed"]
+    assert {
+        key: recorded[key]
+        for key in ("author", "question_id", "option_id", "question", "option", "cited_ids", "revision", "words")
+    } == {
+        "author": "proxy", "question_id": "journey:prediction_time", "option_id": "declared",
+        "question": pause["question"], "option": "I adopt this decision",
+        "cited_ids": [spec["revision"]], "revision": spec["revision"], "words": None,
+    }
+    written = write_journal.entries(folder)
+    assert written[:-2] == entries
+    assert [entry["phase"] for entry in written[-2:]] == ["begin", "end"]
+    assert all(entry["command"] == "decide" for entry in written[-2:])
+
+    code, current, err = run_json("journey", "--study", folder, "--part", "pause")
+    assert code == 0 and err == ""
+    assert current["steps"]["list"][1]["state"] == "done"
+    assert current["steps"]["list"][1]["decision"]["decision_id"] == recorded["decision_id"]
+    assert current["pause"]["id"] == "feature_availability" and current["pause"]["kind"] == "blocked"
+
+    code, replay, err = run_json(*args)
+    assert code == 0 and err == ""
+    assert replay == {**output, "replayed": True}
+    code, conflict, _ = run_json(*_prediction_time_arguments(folder, read, option="Synthetic different label"))
+    assert code != 0 and conflict["error"]["code"] == "REQUEST_CONFLICT"
+    code, off_current, _ = run_json(*_prediction_time_arguments(folder, read, **{
+        "request-id": "synthetic-prediction-time-off-current", "read-sequence": current["write_sequence"],
+    }))
+    assert code != 0 and "current journey step" in off_current["error"]["message"]
+    assert write_journal.entries(folder) == written
+
+
+def test_prediction_time_rejects_wrong_value_text_citations_and_stale_sequence(tmp_path, inputs):
+    folder = tmp_path / "study"
+    spec = _continue_from_data_card(folder, inputs)
+    code, read, err = run_json("journey", "--study", folder, "--part", "pause")
+    assert code == 0 and err == ""
+    entries = write_journal.entries(folder)
+    workload_id = next(item["artifact_id"] for item in spec["artifacts"] if item["ref"]["role"] == "tabular_workload")
+    for fields, message in (
+        ({"option-id": "adopt"}, "recordable option"),
+        ({"question": "Synthetic different question"}, "text of the current journey question"),
+        ({"option": "Synthetic different label"}, "label of the current journey option"),
+        ({"artifact": workload_id}, "must cite the current journey proposal"),
+    ):
+        code, reply, _ = run_json(*_prediction_time_arguments(folder, read, **fields))
+        assert code != 0 and reply["error"]["code"] == "INVALID_ARGUMENTS"
+        assert message in reply["error"]["message"]
+        assert write_journal.entries(folder) == entries
+
+    code, reply, _ = run_json(*_prediction_time_arguments(folder, read, **{"read-sequence": read["write_sequence"] - 2}))
+    assert code != 0 and reply["error"]["code"] == "STUDY_CHANGED"
+    assert write_journal.entries(folder) == entries
+
+
+def test_prediction_time_chat_cannot_record_a_decision(tmp_path, inputs):
+    folder = tmp_path / "study"
+    _continue_from_data_card(folder, inputs)
     code, read, err = run_json("journey", "--study", folder, "--part", "pause")
     assert code == 0 and err == ""
     pause = read["pause"]
     assert pause["id"] == "prediction_time"
     entries = write_journal.entries(folder)
-
-    code, reply, _ = run_json(
-        "decide", "--study", folder, "--author", "proxy", "--source", "Synthetic test fixture",
-        "--question-id", "journey:prediction_time", "--option-id", pause["value"]["id"], "--question", pause["question"],
-        "--option", pause["options"][0]["label"], "--artifact", spec["revision"],
-        "--request-id", "synthetic-prediction-time-decide", "--read-sequence", read["write_sequence"],
-    )
-    assert code != 0 and "recordable option" in reply["error"]["message"]
     code, reply, _ = run_json(
         "journey", "answer", "--study", folder, "--pause", pause["id"], "--option", "adopt", "--channel", "chat_choice",
         "--request-id", "synthetic-prediction-time-adopt", "--read-sequence", read["write_sequence"],
     )
     assert code != 0 and reply["error"]["code"] == "OPTION_NOT_OFFERED"
     assert write_journal.entries(folder) == entries
+
+
+def test_prediction_time_is_rechecked_after_acquiring_the_writer_lock(tmp_path, inputs, monkeypatch):
+    folder = tmp_path / "study"
+    _continue_from_data_card(folder, inputs)
+    code, read, err = run_json("journey", "--study", folder, "--part", "pause")
+    assert code == 0 and err == ""
+    real_lock = lock.writer_lock
+    before = write_journal.entries(folder)
+
+    @contextmanager
+    def intervene(study):
+        with monkeypatch.context() as nested:
+            nested.setattr(lock, "writer_lock", real_lock)
+            code, accepted, err = run_json(*_prediction_time_arguments(folder, read))
+            assert code == 0 and err == "" and not accepted["replayed"]
+        with real_lock(study):
+            yield
+
+    monkeypatch.setattr(lock, "writer_lock", intervene)
+    code, refused, _ = run_json(*_prediction_time_arguments(folder, read, **{
+        "request-id": "synthetic-interleaved-prediction-time",
+        "read-sequence": read["write_sequence"] + 2,
+    }))
+    assert code != 0 and "current journey step" in refused["error"]["message"]
+    assert write_journal.entries(folder)[:-2] == before
+    assert write_journal.write_sequence(folder) == read["write_sequence"] + 2
 
 
 def test_unbound_prediction_moment_remains_blocked(tmp_path, inputs):
