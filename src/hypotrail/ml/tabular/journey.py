@@ -438,6 +438,7 @@ def read(
     elif part in ("pause", "all") and (current is None or "work" not in current):
         resolver = lambda *_: None
         facts = None
+        values = None
         if current is None or current["step"] == _DISCOVER_DATA:
             term = glossary["development_rows"]
             explanation = content["steps"][_DISCOVER_DATA]
@@ -473,11 +474,31 @@ def read(
                 if declaration["data_source"] == _AUTO_MPG_DATA_SOURCE:
                     facts = {"observation_unit": approved["feature_observation_unit"]}
         elif current["step"] == _SPLIT and _approved_split(spec, declaration):
-            approved = copy["split_pause"]
-            context = {"restatement": approved["restatement"]}
+            restatement = copy["split_pause"]["restatement"]
+            guide_copy = copy["guide"]
+            reasons = guide_copy["recommendation_reasons"]
+            reason = guide_copy["recommendation"].format(reason=reasons["split"] + reasons["split_folds"])
+            term = glossary["cross_validation"]
+            explanation = content["steps"][_SPLIT]
+            context = {"restatement": restatement}
             templates = {
-                "digest": [approved["digest"]],
-                "value": {"id": "declared", "words": approved["restatement"]},
+                "digest": [
+                    guide_copy["decision_summary"]["cv_with_count"], reason, guide_copy["data_card"]["sealed"],
+                ],
+                "value": {"id": "declared", "words": restatement},
+                "proposal": _guided_proposal(_SPLIT, restatement, copy),
+                "explain": [
+                    f'**{term["term"]}**: {term["definition"]}',
+                    *(explanation[key] for key in ("context", "method", "consequence")),
+                ],
+            }
+            workload_id = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
+            counts = declaration["memberships"]
+            # These are frozen declaration counts, available before the split or final test runs.
+            values = {
+                "development_rows": CitedValue(counts["dev"], "memberships.dev", workload_id, "int"),
+                "folds": CitedValue(counts["folds"], "memberships.folds", workload_id, "int"),
+                "sealed_rows": CitedValue(counts[PUBLIC_CHECK], f"memberships.{PUBLIC_CHECK}", workload_id, "int"),
             }
         elif current["step"] == _ERROR_METRIC and _approved_error_metric(declaration):
             context, templates = _measure_review(declaration, None)
@@ -526,7 +547,7 @@ def read(
         else:
             context = {"availability": "blocked"}
             templates = {}
-        pause = guide.enrich(guide.pause(steps, spec["revision"], context), templates, resolver, facts=facts)
+        pause = guide.enrich(guide.pause(steps, spec["revision"], context), templates, resolver, facts=facts, values=values)
         pause["evidence"] = []
     cards = []
     if part in ("cards", "all"):

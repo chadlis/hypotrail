@@ -12,18 +12,21 @@ from test_tabular_prediction_time import _continue_from_data_card, _prediction_t
 from test_tabular_run import authorize_export
 
 from hypotrail import cli
-from hypotrail.core import decisions, explorations, lock, study_write, write_journal
+from hypotrail.core import decisions, explorations, exposure, lock, study_write, write_journal
+from hypotrail.core import study as layout
 
 
 REFERENCE = ROOT / "tests/fixtures/parity/reference-en/04-split-pause.json"
+CHAT = REFERENCE.with_name("04-split.chat.json")
 
 
-def _split_inputs(tmp_path, *, folds=5, order="model_year", metric_fields=None):
+def _split_inputs(tmp_path, *, folds=5, order="model_year", metric_fields=None, development_rows=None, sealed_rows=1):
     examples, workload, memberships = tabular_inputs(tmp_path, ordered_split=order is not None)
+    development_rows = folds if development_rows is None else development_rows
     rows = [
         "row_id,partition,fold",
-        *(f"synthetic-development-{fold},dev,{fold}" for fold in range(1, folds + 1)),
-        "synthetic-sealed-membership,public_check,",
+        *(f"synthetic-development-{index + 1},dev,{index % folds + 1}" for index in range(development_rows)),
+        *(f"synthetic-sealed-membership-{index + 1},public_check," for index in range(sealed_rows)),
     ]
     payload = ("\n".join(rows) + "\n").encode()
     declaration = json.loads(workload.read_bytes())
@@ -32,7 +35,7 @@ def _split_inputs(tmp_path, *, folds=5, order="model_year", metric_fields=None):
             declaration["columns"][order] = declaration["columns"]["model_year"]
         declaration["split_order_column"] = order
     declaration["memberships"] = {
-        "sha256": hashlib.sha256(payload).hexdigest(), "dev": folds, "public_check": 1, "folds": folds,
+        "sha256": hashlib.sha256(payload).hexdigest(), "dev": development_rows, "public_check": sealed_rows, "folds": folds,
     }
     declaration.update(metric_fields or {})
     workload.write_text(json.dumps(declaration), encoding="utf-8")
@@ -40,11 +43,9 @@ def _split_inputs(tmp_path, *, folds=5, order="model_year", metric_fields=None):
     return examples, workload, memberships
 
 
-def _reach_split(tmp_path, *, folds=5, order="model_year", metric_fields=None):
+def _reach_split(tmp_path, **declaration):
     study = tmp_path / "study"
-    spec = _continue_from_data_card(
-        study, _split_inputs(tmp_path / "inputs", folds=folds, order=order, metric_fields=metric_fields),
-    )
+    spec = _continue_from_data_card(study, _split_inputs(tmp_path / "inputs", **declaration))
     for arguments in (_prediction_time_arguments, _feature_arguments):
         code, answer, err = run_json(*arguments(study, _read(study)))
         assert code == 0 and err == ""
@@ -52,11 +53,15 @@ def _reach_split(tmp_path, *, folds=5, order="model_year", metric_fields=None):
     return study, spec
 
 
-def test_current_split_matches_the_approved_pause_without_opening_memberships(tmp_path, monkeypatch):
-    study, spec = _reach_split(tmp_path)
+@pytest.mark.parametrize(("development_rows", "sealed_rows"), ((318, 80), (13, 7)))
+def test_current_split_matches_the_approved_pause_without_opening_memberships(
+    tmp_path, monkeypatch, development_rows, sealed_rows,
+):
+    study, spec = _reach_split(tmp_path, development_rows=development_rows, sealed_rows=sealed_rows)
     (study / members_ref(spec)["path"]).unlink()
     (tmp_path / "inputs/examples/auto_mpg/workload.json").unlink()
     before = write_journal.entries(study)
+    exposures = exposure.entries(study)
 
     def fail_lock(*_args, **_kwargs):
         pytest.fail("Reading the split must not take or probe the Study lock")
@@ -67,6 +72,7 @@ def test_current_split_matches_the_approved_pause_without_opening_memberships(tm
     assert code == 0 and err == ""
     read = json.loads(output)
     expected = json.loads(REFERENCE.read_bytes())["summary"]["next_action"]
+    chat = json.loads(CHAT.read_bytes())
     old_pause = expected["pause"]
     assert read["steps"]["current"] == {"step": "split", "n": 4}
     assert read["steps"]["recap"] == expected["plan_recap"]
@@ -84,22 +90,41 @@ def test_current_split_matches_the_approved_pause_without_opening_memberships(tm
     ]
     assert pause["value"]["id"] == "declared"
     assert "".join(segment["text"] for segment in pause["value"]["words"]) == old_pause["proposal_text"]
-    assert "".join(segment["text"] for segment in pause["digest"]) == expected["junior_digest"]
+    proposal = "".join(segment["text"] for segment in pause["proposal"])
+    assert proposal == expected["junior_digest"] == chat[1]["parts"][1]["text"]
+    reference_evidence = chat[0]["parts"][1]["text"]
+    assert "".join(segment["text"] for segment in pause["digest"]) == reference_evidence.replace(
+        "318 rows", f"{development_rows} rows",
+    ).replace("80 rows", f"{sealed_rows} rows")
+    workload_ref = layout.tabular_workload_ref(spec)
+    workload_id, = [entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload_ref]
+    assert [segment for segment in pause["digest"] if "record_id" in segment] == [
+        {"text": str(value), "path": f"memberships.{field}", "record_id": workload_id, "value": value, "format": "int"}
+        for field, value in (("dev", development_rows), ("folds", 5), ("folds", 5), ("public_check", sealed_rows))
+    ]
+    assert pause["recommended"] is None
+    assert "".join(segment["text"] for segment in pause["explain"]) == "\n\n".join(
+        part["text"] for part in chat[2]["explain"] if part["k"] == "eng"
+    )
     assert pause["cited_ids"] == [spec["revision"]]
     assert pause["then"] is None
     assert len(output.encode("utf-8")) <= 6000
 
     reached = read["steps"]
-    assert len(reached["list"]) == reached["total"] == 14
-    assert [(row["step"], row["state"]) for row in reached["list"][:4]] == [
+    assert reached["total"] == 14
+    assert [(row["step"], row["state"]) for row in reached["list"]] == [
         ("discover_data", "done"), ("prediction_time", "done"), ("feature_availability", "done"), ("split", "current"),
     ]
-    for part in ("path", "all"):
-        complete = _read(study, part)["steps"]
+    path = _read(study, "path")
+    full = _read(study, "all")
+    assert full["pause"] == pause
+    for complete in (path["steps"], full["steps"]):
         assert len(complete["list"]) == complete["total"] == 14
-        assert reached == complete
+        assert complete == path["steps"]
+        assert reached == {**complete, "list": complete["list"][:4]}
         assert complete["list"][3]["results"] == []
     assert write_journal.entries(study) == before
+    assert exposure.entries(study) == exposures
 
 
 @pytest.mark.parametrize(("folds", "order"), ((2, "model_year"), (5, None), (5, "synthetic_other_year")))
