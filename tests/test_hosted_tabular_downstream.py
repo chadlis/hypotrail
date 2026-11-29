@@ -1,0 +1,47 @@
+from contextlib import contextmanager
+import runpy
+from pathlib import Path
+
+import pytest
+
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts" / "parity"
+
+
+@pytest.fixture
+def downstream():
+    return runpy.run_path(str(SCRIPTS / "run_hosted_tabular_downstream.py"))["replay"]
+
+
+def test_unknown_profile_refuses_before_staging(downstream, monkeypatch):
+    def forbidden(*args):
+        pytest.fail("An unadmitted profile must not stage inputs.")
+
+    monkeypatch.setitem(downstream.__globals__, "verified_study", forbidden)
+    with pytest.raises(ValueError):
+        downstream("final-test", *([None] * 5))
+
+
+@pytest.mark.parametrize(("profile", "function", "verdict"), [
+    ("tabular-ebm", "replay_ebm", "T15B_EBM_PASS"),
+    ("tabular-diagnostics", "replay_flags", "T15C_FLAGS_PASS"),
+])
+def test_verified_context_supplies_only_fixed_profile_verdict(downstream, monkeypatch, profile, function, verdict):
+    command, reader, study = object(), object(), object()
+
+    @contextmanager
+    def verified(*args):
+        assert args == ("source", "workload", "assignment", "export", "pin")
+        yield command, reader, study, {"development_rows": 318, "folds": 5}, "mpg"
+
+    def check(*args, **kwargs):
+        assert args == ((command, study) if profile == "tabular-ebm" else (command, reader, study))
+        assert kwargs == {"rows": 318, "folds": 5, "unit": "mpg"}
+        return verdict
+
+    monkeypatch.setitem(downstream.__globals__, "verified_study", verified)
+    monkeypatch.setitem(downstream.__globals__, function, check)
+    assert downstream(profile, "source", "workload", "assignment", "export", "pin") == verdict
+    monkeypatch.setitem(downstream.__globals__, function, lambda *args, **kwargs: "unbounded output")
+    with pytest.raises(ValueError):
+        downstream(profile, "source", "workload", "assignment", "export", "pin")
