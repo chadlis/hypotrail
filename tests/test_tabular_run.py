@@ -10,11 +10,13 @@ from hypotrail.core import artifacts, canonical, study as layout
 
 
 @pytest.fixture
-def development_study(tmp_path, monkeypatch):
+def development_study(tmp_path, monkeypatch, request):
     examples = tmp_path / "examples"
     directory = examples / "auto_mpg"
     directory.mkdir(parents=True)
     declaration = json.loads((EXAMPLES / "auto_mpg" / "workload.json").read_bytes())
+    if getattr(request, "param", False):
+        declaration["columns"]["mpg"] = dict(declaration["columns"]["horsepower"])
     memberships = ("row_id,partition,fold\n" + "".join(
         f"dev-{item},dev,{(item - 1) // 3 + 1}\n" for item in range(1, 7)
     ) + "synthetic-final,public_check,\n").encode()
@@ -120,6 +122,17 @@ def test_non_development_partition_refuses_before_reading_export(development_stu
     export.unlink()
     code, payload, _ = execute(study, partition="public_check")
     assert code != 0 and payload["error"]["code"] == "PUBLIC_CHECK_REFUSED"
+    assert layout.attempt_ids(study) == []
+
+
+@pytest.mark.parametrize("development_study", [True], indirect=True)
+def test_linear_refuses_a_target_declared_as_a_feature_before_reading_development(development_study):
+    study, export = development_study
+    export.unlink()
+
+    code, payload, _ = execute(study)
+
+    assert code != 0 and payload["error"]["code"] == "WORKLOAD_DECLARATION_INVALID"
     assert layout.attempt_ids(study) == []
 
 

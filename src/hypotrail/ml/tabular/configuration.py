@@ -27,9 +27,13 @@ class Preparation:
     @classmethod
     def from_workload(cls, workload: Mapping) -> "Preparation":
         """Prepare the declared features available at prediction time."""
+        columns = workload["columns"]
+        target = columns.get(workload["target_column"])
+        if target is None or target["role"] != "target":
+            raise ValueError("The declared target must name a target column.")
         features = {
             name: column["type"]
-            for name, column in workload["columns"].items()
+            for name, column in columns.items()
             if column["role"] == "feature" and column["availability"]["value"] == "available_at_prediction"
         }
         return cls(
