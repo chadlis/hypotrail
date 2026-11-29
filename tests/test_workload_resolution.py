@@ -280,12 +280,13 @@ def test_every_command_the_parser_defines_either_takes_the_flag_or_reads_no_work
         for action in children:
             for name, child in action.choices.items():
                 walk(child, [*path, name])
-        if not children and path:
+        if path and (not children or parser.get_default("handler") is not None):
             leaves.add(" ".join(path))
 
     walk(cli.build_parser(), [])
     # A new command must appear in the Workload list or in this inventory of commands that operate without one.
     # `review import` reads the aggregate receipt and the ordinary Study only.
     assert leaves - _parsers_taking_the_flag() == {
-        "status", "figures", "journey", "lesson", "recover", "data fetch", "decide", "deviation", "review import", "numbers check",
+        "status", "figures", "journey", "journey answer", "lesson", "recover", "data fetch", "decide", "deviation", "review import",
+        "numbers check",
     }

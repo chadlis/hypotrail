@@ -4162,14 +4162,14 @@ def test_no_chapter_or_the_readme_calls_the_campaign_later_work_or_waiting_for_t
 
 
 def parser_commands():
-    """Every command the parser defines, a command that has sub-commands standing for its leaves (`run agent`, `data fetch`)."""
+    """Every executable command, including parents with a default command such as `journey`."""
     from hypotrail.cli import build_parser
 
     names = []
 
     def walk(parser, prefix):
         subparsers = [a for a in parser._actions if isinstance(a, argparse._SubParsersAction)]
-        if not subparsers:
+        if prefix and (not subparsers or parser.get_default("handler") is not None):
             names.append(prefix)
         for action in subparsers:
             for name, child in action.choices.items():
@@ -4183,7 +4183,7 @@ def test_the_commands_the_parser_defines_equal_the_rows_of_the_commands_index_an
     # #88 I: a command added to the parser without its handbook row fails; so does a row whose chapter does not describe it.
     rows = attrs_of(page, "commands-index", "data-command")
     assert sorted(rows) == sorted(parser_commands())
-    assert len(parser_commands()) == 21
+    assert len(parser_commands()) == 22
     assert rows["decide"]["data-chapter"] == "decisions"  # #109 Tightened H: the new chapter describes it
     assert rows["deviation"]["data-chapter"] == "decisions"
     assert rows["figures"]["data-chapter"] == "decisions"
@@ -4191,6 +4191,19 @@ def test_the_commands_the_parser_defines_equal_the_rows_of_the_commands_index_an
         section = re.search(rf'<section id="{re.escape(row["data-chapter"])}".*?</section>', page, re.S)
         assert section, command
         assert f"hypotrail {command}" in section.group(0), (command, row["data-chapter"])
+
+
+def test_the_journey_answer_table_lists_exactly_the_parser_flags_and_semantic_requirements(page):
+    answer = _command_parser(["journey", "answer"])
+    [row] = attrs_of(page, "journey-answer-command", "data-command").values()
+    required = words(row["data-required"])
+    optional = words(row["data-optional"])
+    flags = {flag for action in answer._actions for flag in action.option_strings} - {"-h", "--help"}
+    assert required == {"--study", "--pause", "--option", "--channel", "--read-sequence", "--request-id"}
+    assert optional == {"--value", "--words", "--json"}
+    assert required | optional == flags
+    # The handler checks required values after Study and Track validation.
+    assert not any(action.required for action in answer._actions)
 
 
 RECORD_TABLES = {  # each record definition of the contract schema: where the handbook lists its fields
@@ -4983,7 +4996,7 @@ def test_the_declared_deviation_keys_table_of_chapter_17_equals_the_keys_status_
     assert keys == set(row) == set(contracts.schema()["$defs"]["DeclaredDeviationRecord"]["properties"]) | {"withdrawn", "withdrawn_by"}
 
 
-def test_the_readme_sentence_that_lists_the_commands_names_every_leaf_command_of_the_parser_but_spike_live():
+def test_the_readme_sentence_that_lists_the_commands_names_every_executable_command_of_the_parser_but_spike_live():
     """`spike` is the parser of the "feasibility spike entry points" (`cli.py`), not a product command, so the sentence does not name `spike live`."""
     line = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()[6]
     sentence = next(part for part in re.split(r"(?<=\.)\s+", line) if part.startswith("`init` creates a Study"))

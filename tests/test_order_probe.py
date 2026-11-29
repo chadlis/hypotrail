@@ -305,9 +305,9 @@ def test_the_table_parser_fails_on_a_check_that_appears_twice():
 
 WRITER, NON_WRITER = "Study writer", "non-writer"
 
-# A leaf command of `build_parser()` writes to a Study or does not. `init` is one leaf: it creates a Study, or adds a revision to one
+# An executable command of `build_parser()` writes to a Study or does not. `init` is one command: it creates a Study, or adds a revision to one
 # (`--new-revision`). `data fetch` writes to a folder that is no Study, `spike live` to its `--out`.
-LEAF_COMMANDS = {
+COMMAND_KINDS = {
     "data verify": NON_WRITER,
     "data fetch": NON_WRITER,
     "init": WRITER,
@@ -322,6 +322,7 @@ LEAF_COMMANDS = {
     "figures": NON_WRITER,
     "profile": NON_WRITER,
     "journey": NON_WRITER,
+    "journey answer": WRITER,
     "lesson": NON_WRITER,
     "decide": WRITER,
     "deviation": WRITER,
@@ -332,25 +333,28 @@ LEAF_COMMANDS = {
 }
 
 
-def leaf_commands(parser, path=()):
-    """The command lines of the parser that take no further command, as `data verify` or `status`."""
+def executable_commands(parser, path=()):
+    """Yield leaves and parents with a default command, such as the bare journey read."""
     sub = [action for action in parser._actions if isinstance(action, argparse._SubParsersAction)]
-    if not sub:
+    if path and (not sub or parser.get_default("handler") is not None):
         yield " ".join(path)
-        return
-    for name, child in sub[0].choices.items():
-        yield from leaf_commands(child, (*path, name))
+    for action in sub:
+        for name, child in action.choices.items():
+            yield from executable_commands(child, (*path, name))
 
 
 def leaf_of(writer):
     return writer.replace(" --new-revision", "")
 
 
-def test_every_leaf_command_of_the_parser_is_classified_and_every_classified_command_is_a_leaf():
-    assert set(leaf_commands(build_parser())) == set(LEAF_COMMANDS)
+def test_every_executable_command_of_the_parser_is_classified_and_every_classified_command_is_executable():
+    assert set(executable_commands(build_parser())) == set(COMMAND_KINDS)
 
 
 def test_the_study_writers_of_the_list_are_the_writers_the_probe_calls():
     probed = {leaf_of(writer) for table in (LOCK_HELD, CHECKS_BEFORE_THE_LOCK) for writer, _, _ in table.values()}
     probed |= {leaf_of(writer) for writer, _, _, _ in UNDER_THE_LOCK.values()}
-    assert {command for command, kind in LEAF_COMMANDS.items() if kind == WRITER} == probed
+    # The journey front door runs the same writer and records the same journal command.
+    journal_commands = {"journey answer": "decide"}
+    assert COMMAND_KINDS["journey answer"] == WRITER
+    assert {journal_commands.get(command, command) for command, kind in COMMAND_KINDS.items() if kind == WRITER} == probed

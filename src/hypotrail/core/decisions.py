@@ -58,6 +58,7 @@ a later Assessment, and no decision that applies cites it. Each comes with the o
 """
 
 import contextlib
+from collections.abc import Sequence
 from functools import partial
 import re
 import uuid
@@ -405,11 +406,11 @@ def _check_journey_reply(study, spec, wanted, journey_pause) -> None:
 def decide(
     study,
     *,
-    question: str,
-    option: str,
+    question: str = "",
+    option: str = "",
     author: str,
-    source: str | None,
-    cited_ids: list,
+    source: str | None = None,
+    cited_ids: Sequence[str] = (),
     request_id: str,
     read_sequence: int,
     question_id: str | None = None,
@@ -418,11 +419,13 @@ def decide(
     channel: str | None = None,
     by: str | None = None,
     journey_pause=None,
+    prepare_answer=None,
 ) -> tuple[dict, bool]:
     """Record (or replay) one decision under the Study's writer lock; return the record and whether it was recorded already.
 
     `words` lists `("text", TEXT)` for a `--words` and `("file", PATH)` for a `--words-file`, in the order given.
     `journey_pause` reads the current pause for a supported Study and returns None for other Tracks.
+    `prepare_answer` builds the journey answer identity from the live pause or an already recorded Decision.
     """
     study = Path(study)
     study_write.check_arguments(study_write.DECIDE, read_sequence, request_id)
@@ -430,6 +433,25 @@ def decide(
         raise _invalid(f"the author of a decision is one of {', '.join(AUTHORS)}, not {author!r}")
     if read_sequence is None:
         raise _invalid("a decision is made on the write sequence its author read: --read-sequence is required")
+    if prepare_answer is not None:
+        spec = layout.read_spec(study)
+        evaluator.refuse_protected(spec, stage=STAGE)
+        wanted = prepare_answer
+        check_new_request = partial(prepare_answer, None)
+    else:
+        spec, wanted = _decision_input(study, question, option, author, source, cited_ids, question_id, option_id, words, channel, by)
+        check_new_request = None
+        if _is_journey_question(question_id):
+            evaluator.refuse_protected(spec, stage=STAGE)
+            check_new_request = partial(_check_journey_reply, study, spec, wanted, journey_pause)
+    with study_write.locked(
+        study, study_write.DECIDE, request_id, read_sequence=read_sequence, evaluator_stage=STAGE,
+        check_new_request=check_new_request,
+    ) as write:
+        return _decide_locked(study, write, wanted, request_id, read_sequence, journey_pause)
+
+
+def _decision_input(study, question, option, author, source, cited_ids, question_id, option_id, words, channel, by):
     if not cited_ids:
         raise _invalid("a decision cites at least one id: --artifact is required")
     for field, value in (("question", question), ("option", option)):
@@ -448,24 +470,18 @@ def decide(
             evaluator.refuse_protected(spec, stage=STAGE)
     recorded_words = _words(word_inputs, author=author, option=option, option_id=option_id, channel=channel, by=by, source=source)
     spec = layout.read_spec(study)  # a folder that is no Study is refused before a lock file is created in it
-    wanted = {
+    return spec, {
         "question": question, "option": option, "author": author, "source": source, "cited_ids": sorted(set(cited_ids)),
         "question_id": question_id, "option_id": option_id, "words": recorded_words,
     }
-    check_new_request = None
-    if journey_reply:
-        evaluator.refuse_protected(spec, stage=STAGE)
-        check_new_request = partial(_check_journey_reply, study, spec, wanted, journey_pause)
-    with study_write.locked(
-        study, study_write.DECIDE, request_id, read_sequence=read_sequence, evaluator_stage=STAGE,
-        check_new_request=check_new_request,
-    ) as write:
-        return _decide_locked(study, write, wanted, request_id, read_sequence, journey_pause)
 
 
-def _decide_locked(study: Path, write, wanted: dict, request_id: str, read_sequence: int, journey_pause) -> tuple[dict, bool]:
+def _decide_locked(study: Path, write, wanted, request_id: str, read_sequence: int, journey_pause) -> tuple[dict, bool]:
+    prepared = callable(wanted)
+
     def check_recorded(recorded: dict) -> None:
-        differs = [field for field in IDENTITY_FIELDS if recorded.get(field) != wanted[field]]
+        requested = wanted(recorded) if prepared else wanted
+        differs = [field for field in IDENTITY_FIELDS if recorded.get(field) != requested[field]]
         if differs:
             raise requests.conflict_between_decisions(request_id, recorded["decision_id"], differs)
 
@@ -473,7 +489,9 @@ def _decide_locked(study: Path, write, wanted: dict, request_id: str, read_seque
     if recorded is not None:
         return recorded, True
     spec = layout.read_spec(study)  # read under the lock, after the stale check
-    unknown = sorted(set(wanted["cited_ids"]) - held_ids(study))
+    held = held_ids(study)
+    wanted = wanted(None) if prepared else wanted
+    unknown = sorted(set(wanted["cited_ids"]) - held)
     if unknown:
         raise InvalidInputError(
             "CITED_ID_NOT_FOUND",
@@ -481,7 +499,7 @@ def _decide_locked(study: Path, write, wanted: dict, request_id: str, read_seque
             stage=STAGE,
             details={"ids": unknown},
         )
-    if _is_journey_question(wanted["question_id"]):
+    if not prepared and _is_journey_question(wanted["question_id"]):
         _check_journey_reply(study, spec, wanted, journey_pause)
     if wanted["question_id"] == ranking_reviews.QUESTION_ID:
         ranking_reviews.require_confirmation(study, spec, wanted)
