@@ -8,6 +8,36 @@ import sys
 
 
 PROFILES = {
+    "420": (
+        "tabular-ebm",
+        {
+            "README.md": "ee19abe84505760ca3333c5c538c922525ab30ca",
+            "docs/handbook/chapters/22-tabular-regression-track.html": "69b784afecff688b82b6ff445399c141c9ec763c",
+            "docs/handbook/handbook.html": "0097d7652428ed39eab84d88e14ed38bd07e0664",
+            "pyproject.toml": "5e3e73fbf7ed4720e32fc882e04cb95ed1e1f966",
+            "src/hypotrail/ml/tabular/configuration.py": "8fe9da0bfef7e46234111dbeafef9758f9b95fa5",
+            "src/hypotrail/ml/tabular/families.py": "0806b40e1687452f52155d7563043b1d178fa6eb",
+            "src/hypotrail/ml/tabular/run.py": "e4bd72b6846082b098bbbb2291a139286f734d42",
+            "src/hypotrail/ml/tabular/variants.py": "48ee021b376bd9a8451a8d3805acc329d5d4ffe8",
+            "tests/test_architecture.py": "aeda1f7b2f71fe7651a443941205520a15317d0c",
+            "tests/test_environment.py": "f99f5545c07593d191994b03294b73c1dc1c601e",
+            "tests/test_library_boundary.py": "cb54741556d0ff0ec0d3534021d0b703e357042d",
+            "tests/test_tabular_families.py": "0f30249eece73b127887ff09d308d4a692f6e598",
+            "tests/test_tabular_run.py": "d867df22026dd9d07802527df6adf5e80c5a033e",
+            "tests/test_tabular_variants.py": "88e3b3b42422c4308912e369ee81cb8c8a066c7e",
+            "uv.lock": "60b78299d9376b59ef468c5d7db3fca721bc700a",
+        },
+    ),
+    "418": (
+        "tabular-diagnostics",
+        {
+            "examples/auto_mpg/workload.json": "986e0c6c009c8926a651cb487a525dec8572089c",
+            "src/hypotrail/ml/tabular/assess.py": "a4dee2078e981295fec82cfeb58570a2bb39a6e5",
+            "src/hypotrail/ml/tabular/development.py": "218f08ae46923cbb8824e5a72f07a1fa252d249b",
+            "src/hypotrail/ml/tabular/diagnostics.py": "28ddfe63fbb148584cf081011709e0a290760d71",
+            "tests/test_tabular_diagnostics.py": "1edd8fa1cfedb11d15e8b7d9ad767287c6834883",
+        },
+    ),
     "405": (
         "tabular-development",
         {
