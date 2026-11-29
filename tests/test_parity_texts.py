@@ -1643,6 +1643,33 @@ def test_preparation_verdicts_bind_effective_thresholds_and_preserve_formatting(
     )
 
 
+def test_preparation_verdict_line_keeps_check_and_parameter_order():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]["preparation"]
+    assert copy["quality_verdict"]["line"] == "{column}: {checks}: {outcome}."
+
+    from hypotrail.ml.tabular.journey import (
+        draft_missing_rule_fields,
+        draft_quality_verdict_line,
+        draft_skew_rule_fields,
+    )
+
+    checks = [
+        {"words": copy["missing_check"].format_map(draft_missing_rule_fields(12, 100, 0.12, 0.05))},
+        {"words": copy["skew_check"].format_map(draft_skew_rule_fields(1.5, 1.0))},
+    ]
+    assert draft_quality_verdict_line("weight", checks, ["missing", "log_transform", "missing"], copy) == (
+        "weight: 12 missing of 100 (12%) ≥ 5%, skewness 1.5 ≥ 1: "
+        "drafted: a missing-value indicator column, a signed log."
+    )
+    assert draft_quality_verdict_line("weight", checks, [], copy) == (
+        "weight: 12 missing of 100 (12%) ≥ 5%, skewness 1.5 ≥ 1: no change."
+    )
+    assert draft_quality_verdict_line("origin", checks[:1], ["caps", "rare_category_min_rows"], copy) == (
+        "origin: 12 missing of 100 (12%) ≥ 5%: drafted: caps at the training quantiles, its rare categories grouped."
+    )
+
+
 def test_preparation_reasons_preserve_the_observed_counts_and_defaults():
     from hypotrail.ml.tabular.journey import draft_group_fields, draft_imputation_fields, draft_rare_fields
 

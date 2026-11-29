@@ -2336,6 +2336,50 @@ def read_trial_contingency_copy(function: ast.FunctionDef, source_text: str) -> 
     }
 
 
+def read_quality_verdict_copy(source: Source, bindings: bytes) -> dict:
+    """Read the retained column verdict punctuation and parameter labels."""
+    text = source.content.decode("utf-8")
+    tree = ast.parse(text, source.path)
+    function, = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "quality_verdicts"]
+    loop, = [node for node in function.body if isinstance(node, ast.For) and _is_expression(node.iter, "order")]
+    words = _assigned_expression(loop.body, "words")
+    outcome = _assigned_expression(loop.body, "outcome")
+    error = "Unmapped preparation verdict wording."
+    if not (isinstance(outcome, ast.IfExp) and _is_expression(outcome.test, "given")
+            and isinstance(outcome.body, ast.BinOp) and isinstance(outcome.body.op, ast.Add)):
+        raise ValueError(error)
+    joins = (words, outcome.body.right)
+    if not all(isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "join"
+               for node in joins):
+        raise ValueError(error)
+    check_separator, parameter_separator = (node.func.value for node in joins)
+    if not isinstance(check_separator, ast.IfExp) or not _is_expression(check_separator.test, "lang != FR"):
+        raise ValueError(error)
+
+    line, = [node for node in ast.walk(loop) if isinstance(node, ast.JoinedStr)]
+    parts = []
+    for part in line.values:
+        if isinstance(part, ast.FormattedValue) and isinstance(part.value, ast.Call):
+            call = part.value
+            if not (_is_expression(call.func, "_t") and len(call.args) == 3 and not call.keywords
+                    and _is_expression(call.args[0], "lang")):
+                raise ValueError(error)
+            parts.append(call.args[1])
+        else:
+            parts.append(part)
+    fields = read_binding_fields(bindings, "_draft_quality_verdict_fields")
+    parameter_words = {}
+    for key, localized in _dictionary_items(_assignments(source)["PARAMETER_WORDS"]):
+        english, = [value for language, value in _dictionary_items(localized) if _is_expression(language, "EN")]
+        parameter_words[ast.literal_eval(key)] = ast.literal_eval(english)
+    return {
+        "line": named_template(_english(ast.JoinedStr(values=parts), text), fields),
+        "check_separator": ast.literal_eval(check_separator.body),
+        "parameter_separator": ast.literal_eval(parameter_separator),
+        "parameter_words": parameter_words,
+    }
+
+
 def read_preparation_copy(source: Source) -> dict:
     """Bind the reviewed preparation numerals to the effective rule and profile."""
     bindings = _JOURNEY_MODULE.read_bytes()
@@ -2417,6 +2461,7 @@ def read_preparation_copy(source: Source) -> dict:
         "range_check": named_template(passages[514], read_binding_fields(bindings, "draft_outside_fields")),
         "rare_check_some": named_template(rare["then"], rare_fields),
         "rare_check_none": named_template(rare["else"], rare_fields),
+        "quality_verdict": read_quality_verdict_copy(source, bindings),
         "summary": {rule: named_template(passages[summary_lines[rule]], summary_fields)
                     for rule in ast.literal_eval(constants["RULES"])},
         "prepared_recommendation": recommendation,

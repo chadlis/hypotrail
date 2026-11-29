@@ -789,6 +789,24 @@ def draft_summary_column_fields(columns: str) -> dict[str, str]:
     return {"columns": columns}
 
 
+def _draft_quality_verdict_fields(column: str, words: str, outcome: str) -> dict[str, str]:
+    return {"column": column, "checks": words, "outcome": outcome}
+
+
+def draft_quality_verdict_line(
+    column: str, checks: Sequence[Mapping[str, str]], parameters: Sequence[str], copy: Mapping,
+) -> str:
+    """Fill a column verdict from its checked evidence and drafted parameters."""
+    verdict = copy["quality_verdict"]
+    words = verdict["check_separator"].join(check["words"] for check in checks)
+    outcome = copy["no_change"]
+    if parameters:
+        labels = verdict["parameter_words"]
+        named = (labels.get(parameter, parameter) for parameter in dict.fromkeys(parameters))
+        outcome = copy["drafted_prefix"] + verdict["parameter_separator"].join(named)
+    return verdict["line"].format_map(_draft_quality_verdict_fields(column, words, outcome))
+
+
 def _draft_summary(reasons: Sequence[Mapping[str, str]], summary_copy: Mapping[str, str]) -> str:
     by_rule: dict[str, list[str]] = {}
     for reason in reasons:

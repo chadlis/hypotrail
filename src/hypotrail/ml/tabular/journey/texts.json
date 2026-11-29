@@ -1150,6 +1150,17 @@
         "range_check": "{outside} values outside the declared range",
         "rare_check_some": "{count} categories under {threshold} rows",
         "rare_check_none": "no category under {threshold} rows",
+        "quality_verdict": {
+          "line": "{column}: {checks}: {outcome}.",
+          "check_separator": ", ",
+          "parameter_separator": ", ",
+          "parameter_words": {
+            "log_transform": "a signed log",
+            "caps": "caps at the training quantiles",
+            "missing": "a missing-value indicator column",
+            "rare_category_min_rows": "its rare categories grouped"
+          }
+        },
         "summary": {
           "rare_categories": "rare categories grouped ({columns}; the setting applies to every categorical column)",
           "missing_indicator": "a missing-value indicator for {columns}",
