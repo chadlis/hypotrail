@@ -1638,3 +1638,41 @@ def test_seeded_panel_sample_uses_the_original_optional_unit_default():
     assert caption.format_map(panel_sample_caption_fields("8", "318", "observations")) == (
         "Preview · 8 observations drawn at random among the 318 development rows"
     )
+
+
+def test_decision_history_preserves_provenance_and_proposal_variants():
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["panel"]["decisions"]
+    assert copy["basis"]["variants"] == {
+        "standing": "delegated (standing)",
+        "this_decision": "delegated (this decision)",
+        "delegated": "delegated",
+        "explicit": "explicit",
+        "other": "{basis}",
+    }
+
+    from hypotrail.ml.tabular.journey import (
+        panel_decision_basis_variant,
+        panel_proposal_status_fields,
+        panel_proposal_status_variant,
+        panel_superseded_variant,
+    )
+
+    basis = copy["basis"]["variants"]
+    assert basis[panel_decision_basis_variant("delegated_default", None)] == "delegated"
+    assert basis[panel_decision_basis_variant("delegated_default", "this_decision")] == "delegated (this decision)"
+    assert basis[panel_decision_basis_variant("endorsed", None)].format(basis="endorsed") == "endorsed"
+    assert copy["channelWords"]["variants"]["choice"] == "chosen as an option in the chat"
+    assert copy["channelWords"]["fallback"].format(channel="api") == "api"
+    assert copy["decisionNames"]["success_criterion"] == "the success criterion"
+    assert "policy" not in copy["decisionNames"]
+    assert copy["correction"] == "Your later correction, in your words: "
+    assert copy["supersededAt"]["variants"][panel_superseded_variant(None)] == "superseded"
+    assert copy["supersededAt"]["variants"][panel_superseded_variant(0)].format(rev=0) == "superseded at revision 0"
+    status = copy["proposalStatus"]["variants"]
+    for reason in (None, "", "closed"):
+        assert status[panel_proposal_status_variant("closed", reason)] == "{status}"
+    reason = "another_proposal_adopted"
+    assert status[panel_proposal_status_variant("closed", reason)].format_map(
+        panel_proposal_status_fields("closed", reason),
+    ) == "closed · another proposal adopted"

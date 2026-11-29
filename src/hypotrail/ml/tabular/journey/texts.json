@@ -3098,6 +3098,18 @@
           "report": "report"
         },
         "and": " and ",
+        "decisionNames": {
+          "prediction_time": "the prediction moment",
+          "feature_availability": "the available variables",
+          "split": "the split",
+          "error_metric": "the error measure",
+          "success_criterion": "the success criterion",
+          "preprocessing": "the data preparation",
+          "model_variant": "the variant to compare",
+          "final_test": "the opening of the final test",
+          "model_choice": "the model choice",
+          "conclusion": "the conclusion"
+        },
         "supersedesOpen": "It replaces the proposal that is open now.",
         "blockedTitle": "If you confirm it in the chat now, the engine will refuse it:",
         "effectsMissing": "The impact preview is not available.",
@@ -3108,6 +3120,19 @@
           "Your words",
           "How"
         ],
+        "basis": {
+          "parameters": [
+            "basis",
+            "scope"
+          ],
+          "variants": {
+            "standing": "delegated (standing)",
+            "this_decision": "delegated (this decision)",
+            "delegated": "delegated",
+            "explicit": "explicit",
+            "other": "{basis}"
+          }
+        },
         "basisChannel": {
           "template": "{basisText} · {channel}",
           "parameters": [
@@ -3129,6 +3154,17 @@
           "automatic": "The automatic mode chosen at launch recorded the engine's value, without your words. Adopt it or change it in your own words, in the chat.",
           "explicit": "Recorded in your own words before the guided rule named the kinds of answer."
         },
+        "channelWords": {
+          "parameters": [
+            "channel"
+          ],
+          "variants": {
+            "webview": "in this panel",
+            "chat": "in the chat",
+            "choice": "chosen as an option in the chat"
+          },
+          "fallback": "{channel}"
+        },
         "noReason": "no reason given",
         "concern": "Point raised by the agent before you confirmed, kept by you: ",
         "correction": "Your later correction, in your words: ",
@@ -3139,9 +3175,28 @@
           ]
         },
         "superseded": "superseded",
+        "supersededAt": {
+          "parameters": [
+            "rev"
+          ],
+          "variants": {
+            "without_revision": "superseded",
+            "with_revision": "superseded at revision {rev}"
+          }
+        },
         "noHistory": "No confirmation is recorded yet.",
         "notAuthenticated": "Recorded words, not an authenticated signature.",
         "unconfirmedTitle": "Proposals that were not confirmed",
+        "proposalStatus": {
+          "parameters": [
+            "status",
+            "reason_words"
+          ],
+          "variants": {
+            "with_reason": "{status} · {reason_words}",
+            "status_only": "{status}"
+          }
+        },
         "historyError": "The decision history could not be read.",
         "retry": "Retry"
       },
