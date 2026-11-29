@@ -196,9 +196,9 @@ def target_looks(study: Path, entries: Sequence[Mapping]) -> int:
 
 def preparation_evidence(
     study: Path, spec: dict, entries: Sequence[Mapping], *, development_sha256: str,
-    distribution_columns: Sequence[str], marked_only: bool = False,
+    distribution_columns: Sequence[str], marked_only: bool = False, allow_partial: bool = False,
 ) -> tuple[tuple[str, dict], dict[str, tuple[str, dict]]] | None:
-    """Resolve the current verified target-free analyses in a captured journal prefix."""
+    """Resolve current target-free analyses or retain a verified Quality prefix for resumption."""
     evaluator.refuse_protected(spec, stage="artifact")
     problem = IntegrityError("ARTIFACT_INTEGRITY", "The current preparation evidence could not be verified.", stage="artifact")
     retained_specs = {kept["revision"]: kept for kept in revisions.revision_specs(study)}
@@ -234,8 +234,10 @@ def preparation_evidence(
         selected[purpose] = (write.identifier, record)
         required.remove(purpose)
         if not required:
-            return selected[quality], {name: selected["distribution", name] for name in distribution_columns}
-    return None
+            break
+    if quality not in selected or (required and not allow_partial):
+        return None
+    return selected[quality], {name: selected["distribution", name] for name in distribution_columns if ("distribution", name) in selected}
 
 
 def current_split(

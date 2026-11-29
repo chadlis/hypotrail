@@ -311,6 +311,70 @@ def test_native_quality_runs_without_a_picker_and_refreshes_to_preparation(tmp_p
     assert write_journal.write_sequence(study) == len(committed) + 2
 
 
+def test_native_quality_resumes_only_the_pending_distribution(tmp_path, monkeypatch):
+    study = _queue_structural_work(tmp_path, monkeypatch)
+    first_sequence = write_journal.write_sequence(study)
+    chat = json.loads(REFERENCE.with_name("07-structural_eda.chat.json").read_bytes())
+    quality, distribution, panel = (part["text"] for part in chat[0]["parts"] if part["k"] == "eng")
+    real_child = cli._advance_child
+
+    def interrupt_distribution(arguments):
+        if "--analysis=distribution" in arguments:
+            return 3, {"ok": False, "error": {"code": "ARTIFACT_INTEGRITY", "message": "Synthetic interruption."}}
+        return real_child(arguments)
+
+    with monkeypatch.context() as interruption:
+        interruption.setattr(cli, "_advance_child", interrupt_distribution)
+        code, partial, _ = _advance(study, first_sequence, "synthetic-first-quality-parent")
+    assert code != 0 and partial["pause"] is None
+    assert partial["ran"] == [{"command": "explore", "line": quality}]
+    assert partial["write_sequence"] == first_sequence + 2
+    pinned = write_journal.entries(study)
+
+    code, read, err = run_json("journey", "--study", study, "--part", "pause")
+    assert code == 0 and err == "" and read["pause"] is None
+    assert "structural_completed" not in read
+    descriptor = _check_framing_pause(study, "07-structural_eda-run.json", 7, "--step", "structural_eda")
+    assert descriptor["write_sequence"] == read["write_sequence"]
+    assert read["steps"]["current"]["work"] == {
+        "text": [{"text": distribution}],
+        "commands": [{"command": "explore", "arguments": ["--analysis=distribution", "--column=horsepower"]}],
+    }
+
+    code, stale, _ = _advance(study, first_sequence, "synthetic-stale-quality-parent")
+    assert code != 0 and stale["error"]["code"] == "STUDY_CHANGED"
+    assert write_journal.entries(study) == pinned
+    code, completed, err = _advance(study, partial["write_sequence"], "synthetic-continue-quality-parent")
+    assert code == 0 and err == "", completed
+    assert completed["ran"] == [{"command": "explore", "line": distribution}]
+    assert completed["not_run"] == [] and completed["write_sequence"] == first_sequence + 4
+    assert completed["panel_line"] == [{"text": panel}]
+    assert (completed["pause"]["id"], completed["pause"]["kind"]) == ("preprocessing", "decision")
+    journal = write_journal.entries(study)
+    assert journal[:len(pinned)] == pinned and len(journal) == first_sequence + 4
+    for entry in (pinned[-1], journal[-1]):
+        mark, access = entry["written"]
+        assert access == {"kind": "exploration_without_target", "id": mark["id"]}
+
+
+def test_native_quality_does_not_resume_a_write_before_the_criterion(tmp_path, monkeypatch):
+    study, _ = _reach_criterion(tmp_path, monkeypatch, "mae")
+    code, looked, err = run_json(
+        "explore", "--study", study, "--analysis", "quality", "--request-id", "synthetic-earlier-quality",
+        "--read-sequence", write_journal.write_sequence(study),
+    )
+    assert code == 0 and err == "", looked
+    selected = _select_current(study, "0.1")
+    code, recorded, err = run_json(*_criterion_arguments(study, selected))
+    assert code == 0 and err == "" and recorded["decision"]["author"] == "proxy"
+
+    code, read, err = run_json("journey", "--study", study, "--part", "pause")
+    assert code == 0 and err == "" and read["pause"] is None
+    assert [item["arguments"] for item in read["steps"]["current"]["work"]["commands"]] == [
+        ["--analysis=quality"], ["--analysis=distribution", "--column=horsepower"],
+    ]
+
+
 @pytest.mark.parametrize("damage", ("pin", "body", "analysis", "extra_mark"))
 def test_native_quality_uses_only_authentic_current_structural_evidence(tmp_path, monkeypatch, damage):
     study = _queue_structural_work(tmp_path, monkeypatch)

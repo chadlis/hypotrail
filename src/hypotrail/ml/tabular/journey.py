@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
-from ...core import artifacts, canonical, decisions, journey as guide, write_journal
+from ...core import artifacts, canonical, decisions, explorations, journey as guide, write_journal
 from ...core.cite import CitedSegment, CitedValue, Segment, Unavailable, fmt_number, parse_path
 from ..partitions import DEV, PUBLIC_CHECK
 from .development import PIN_ENV
@@ -177,13 +177,15 @@ def _split_work(copy: Mapping) -> dict:
     }
 
 
-def _structural_work(copy: Mapping) -> dict:
+def _structural_work(copy: Mapping, start: int) -> dict:
+    lines = (copy["quality"], copy["distribution"])
+    commands = [
+        {"command": "explore", "arguments": ["--analysis=quality"]},
+        {"command": "explore", "arguments": ["--analysis=distribution", "--column=horsepower"]},
+    ]
     return {
-        "text": [{"text": f'{copy["quality"]}\n{copy["distribution"]}'}],
-        "commands": [
-            {"command": "explore", "arguments": ["--analysis=quality"]},
-            {"command": "explore", "arguments": ["--analysis=distribution", "--column=horsepower"]},
-        ],
+        "text": [{"text": "\n".join(lines[start:])}],
+        "commands": commands[start:],
     }
 
 
@@ -303,6 +305,7 @@ def read(
     steps = guide.steps({"decisions": first_decisions}, order, [moment], {_DISCOVER_DATA: {"complete": True, "results": []}})
     criterion_measure = None
     structural_evidence = None
+    structural_completed = None
     training_preparation = None
     training_results = ()
     training_summary = None
@@ -333,13 +336,23 @@ def read(
                     criterion_measure = observed_measure
                 structural_results = []
                 if result is not None and preparation_columns:
-                    structural_evidence = preparation_evidence(
+                    available = preparation_evidence(
                         study, spec, framing, development_sha256=pin,
-                        distribution_columns=preparation_columns, marked_only=True,
+                        distribution_columns=preparation_columns, marked_only=True, allow_partial=True,
                     )
-                    if structural_evidence is not None:
-                        quality, distributions = structural_evidence
-                        structural_results = [quality[0], *(identifier for identifier, _ in distributions.values())]
+                    if available is not None:
+                        quality, distributions = available
+                        if len(distributions) == len(preparation_columns):
+                            structural_evidence = available
+                            structural_results = [quality[0], *(identifier for identifier, _ in distributions.values())]
+                        else:
+                            _, applicable = guide.step_decisions(criterion_history)
+                            after_criterion = journal[applicable[_SUCCESS_CRITERION]["write_sequence"] + 1:]
+                            if any(
+                                write.identifier == quality[0] and write.reads_target is False
+                                for write in explorations.completed_writes(after_criterion, require_exact_marks=True)
+                            ):
+                                structural_completed = 1
                 steps = _steps_after_data_card(
                     {"decisions": framing_decisions}, content, copy["companion"],
                     split_result=result, criterion_ready=criterion_measure is not None,
@@ -376,7 +389,8 @@ def read(
                         structural = next(row for row in steps["list"] if row["step"] == _STRUCTURAL_EDA)
                         structural["panel_line"] = [{"text": copy["structural_work"]["panel"]}]
                     elif preparation_columns and steps["current"]["step"] == _STRUCTURAL_EDA:
-                        steps["current"]["work"] = _structural_work(copy["structural_work"])
+                        start = 0 if training_execution else structural_completed or 0
+                        steps["current"]["work"] = _structural_work(copy["structural_work"], start)
     current = steps["current"]
     cards_copy = _catalog("step_cards")["steps"]
     card_copy = cards_copy[_DISCOVER_DATA]
@@ -504,6 +518,7 @@ def read(
         "write_sequence": sequence,
         "steps": steps,
         "pause": pause,
+        **({"structural_completed": structural_completed} if training_execution and structural_completed else {}),
         **({"training_preparation": training_preparation} if training_execution and training_preparation else {}),
         "cards": {"schema_version": "step-cards/1", "current": current["n"] if current else None, "total": steps["total"], "steps": cards},
         "todo": [],

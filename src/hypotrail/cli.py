@@ -1498,13 +1498,18 @@ def _journey_advance(args) -> int:
     if not args.request_id.strip():
         raise _advance_refusal("ARGUMENTS_NOT_VALID", "Give a request ID for the advance.")
     child_requests = ()
-    start = 0
+    resuming_quality = autonomous and current.get("step") == "structural_eda" and view.get("structural_completed") == 1
+    start = 1 if resuming_quality else 0
     preparation = view.get("training_preparation") if training else None
-    if preparation is not None:
-        spec = layout.read_spec(args.study)
+    if preparation is not None or resuming_quality:
         sequence, journal = write_journal.since(args.study, args.read_sequence, include_previous=True)
         if sequence != args.read_sequence:
             raise write_journal.study_changed(args.read_sequence, sequence, journal[args.read_sequence:])
+        if resuming_quality and sequence != view["write_sequence"]:
+            observed = view["write_sequence"]
+            raise write_journal.study_changed(observed, sequence, journal[observed:])
+    if preparation is not None:
+        spec = layout.read_spec(args.study)
         verified = training_progress(
             args.study, spec, journal, preparation, development_sha256=os.environ.get(PIN_ENV),
         )
@@ -1512,6 +1517,7 @@ def _journey_advance(args) -> int:
         start = len(verified.results)
         if start == len(planned):
             raise _advance_refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered.")
+    verified_prefix = bool(child_requests) or resuming_quality
     text = work["text"]
     progress = text if isinstance(text, str) else "".join(segment["text"] for segment in text)
     lines = progress.splitlines()
@@ -1558,7 +1564,10 @@ def _journey_advance(args) -> int:
                 error = reply["error"]
                 refused = {"command": command, "started": started}
                 break
-            sequence = _advance_sequence(args.study, sequence, prefix, values, reply, allow_replay=not child_requests)
+            sequence = _advance_sequence(
+                args.study, sequence, prefix, values, reply,
+                allow_replay=not verified_prefix,
+            )
             previous = reply
             ran.append({"command": command, "line": lines[index]})
             if command == "run":
@@ -1581,10 +1590,10 @@ def _journey_advance(args) -> int:
             view = _advance_view(args.study)
         except (HypotrailError, OSError):
             pass  # Keep the last verified view and the original refusal.
-        if child_requests and error["code"] == "STUDY_CHANGED":
+        if verified_prefix and error["code"] == "STUDY_CHANGED":
             sequence = max(view["write_sequence"], error["details"].get("write_sequence", sequence))
     pause = view.get("pause")
-    if child_requests and error is None and (not_run or pause is None):
+    if verified_prefix and error is None and (not_run or pause is None):
         failure = HypotrailError(
             "INFRASTRUCTURE_FAILURE", "The development exploration did not reach its next pause. Read the Study again.",
             stage="infrastructure",
