@@ -1180,7 +1180,10 @@ def _journey(args) -> int:
     payload = {"ok": True, **read}
     if args.json and args.part == "pause" and args.step == "current" and read["steps"]["total"] > 1:
         steps = read["steps"]
-        if (steps["current"] or {}).get("step") == "feature_availability":
+        current = (steps["current"] or {}).get("step")
+        if current == "feature_availability" or (
+            current == "error_metric" and (read["pause"] or {}).get("kind") == "decision"
+        ):
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["state"] != "upcoming"]}
         print(json.dumps(payload, separators=(",", ":")))
     else:

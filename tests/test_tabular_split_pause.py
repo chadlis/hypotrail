@@ -18,7 +18,7 @@ from hypotrail.core import decisions, explorations, lock, write_journal
 REFERENCE = ROOT / "tests/fixtures/parity/reference-en/04-split-pause.json"
 
 
-def _split_inputs(tmp_path, *, folds=5, order="model_year"):
+def _split_inputs(tmp_path, *, folds=5, order="model_year", metric_fields=None):
     examples, workload, memberships = tabular_inputs(tmp_path, ordered_split=order is not None)
     rows = [
         "row_id,partition,fold",
@@ -34,14 +34,17 @@ def _split_inputs(tmp_path, *, folds=5, order="model_year"):
     declaration["memberships"] = {
         "sha256": hashlib.sha256(payload).hexdigest(), "dev": folds, "public_check": 1, "folds": folds,
     }
+    declaration.update(metric_fields or {})
     workload.write_text(json.dumps(declaration), encoding="utf-8")
     memberships.write_bytes(payload)
     return examples, workload, memberships
 
 
-def _reach_split(tmp_path, *, folds=5, order="model_year"):
+def _reach_split(tmp_path, *, folds=5, order="model_year", metric_fields=None):
     study = tmp_path / "study"
-    spec = _continue_from_data_card(study, _split_inputs(tmp_path / "inputs", folds=folds, order=order))
+    spec = _continue_from_data_card(
+        study, _split_inputs(tmp_path / "inputs", folds=folds, order=order, metric_fields=metric_fields),
+    )
     for arguments in (_prediction_time_arguments, _feature_arguments):
         code, answer, err = run_json(*arguments(study, _read(study)))
         assert code == 0 and err == ""
@@ -240,7 +243,7 @@ def test_current_split_adoption_advances_real_target_free_work(tmp_path, monkeyp
     assert advanced["panel_line"] == [{"text": panel}]
     assert advanced["not_run"] == [] and advanced["details_line"] is None
     assert advanced["write_sequence"] == queued["write_sequence"] + 2
-    assert advanced["pause"]["kind"] == "blocked" and advanced["pause"]["id"] == "error_metric"
+    assert advanced["pause"]["kind"] == "decision" and advanced["pause"]["id"] == "error_metric"
     assert advanced["pause"]["panel_line"] is None
     after_split = write_journal.entries(study)
     assert after_split[:len(after_decision)] == after_decision
@@ -316,7 +319,7 @@ def test_earlier_current_split_evidence_must_verify(tmp_path, monkeypatch, damag
     code, output, err = run_json("journey", "--study", study, "--part", "pause")
     if damage is None:
         assert code == 0 and err == "", output
-        assert output["pause"]["kind"] == "blocked" and output["pause"]["id"] == "error_metric"
+        assert output["pause"]["kind"] == "decision" and output["pause"]["id"] == "error_metric"
         assert output["steps"]["list"][3]["results"] == [identifier]
     else:
         assert code != 0 and output["error"]["code"] == "ARTIFACT_INTEGRITY", output
