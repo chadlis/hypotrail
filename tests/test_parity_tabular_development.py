@@ -1,6 +1,9 @@
 """The hosted verifier checks development identity before a candidate sees the export."""
 
 import hashlib
+import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -84,3 +87,41 @@ def test_hosted_worker_rejects_a_wrong_reference_value(development_study, monkey
     assert match_reference(report, {"mean_baseline": "6.00", "linear": "0.00"}) == {"development_rows": 6, "mean_baseline": "6.00", "linear": "0.00"}
     with pytest.raises(ValueError, match="^Development export verification failed$"):
         match_reference(report, {"mean_baseline": "6.00", "linear": "0.01"})
+
+
+def hosted_worker(tmp_path, export, *, source=None, linear="0.00"):
+    return subprocess.run(
+        [sys.executable, "-I", SCRIPTS / "run_hosted_tabular.py",
+         source or SCRIPTS.parents[1] / "src", tmp_path / "examples/auto_mpg/workload.json",
+         tmp_path / "assignment.csv", export, hashlib.sha256(export.read_bytes()).hexdigest(),
+         "6.00", linear],
+        capture_output=True, text=True, timeout=60, check=False,
+    )
+
+
+def test_offline_worker_emits_only_the_reference_aggregates(tmp_path, development_study):
+    _, export = development_study
+    result = hosted_worker(tmp_path, export)
+    assert result.returncode == 0
+    assert json.loads(result.stdout) == {"development_rows": 6, "mean_baseline": "6.00", "linear": "0.00"}
+    assert result.stderr == ""
+
+
+def test_offline_worker_refuses_wrong_result_without_details(tmp_path, development_study):
+    _, export = development_study
+    result = hosted_worker(tmp_path, export, linear="0.01")
+    assert (result.returncode, result.stdout, result.stderr) == (1, "", "TABULAR_DEVELOPMENT_REFUSED\n")
+
+
+def test_offline_worker_checks_membership_before_candidate_import(tmp_path, development_study):
+    _, export = development_study
+    export.write_bytes(export.read_bytes().replace(b"dev-6,", b"synthetic-final,"))
+    candidate = tmp_path / "candidate"
+    package = candidate / "hypotrail"
+    package.mkdir(parents=True)
+    (package / "__init__.py").touch()
+    marker = tmp_path / "candidate-started"
+    (package / "cli.py").write_text(f"from pathlib import Path\nPath({str(marker)!r}).touch()\n")
+    result = hosted_worker(tmp_path, export, source=candidate)
+    assert (result.returncode, result.stdout, result.stderr) == (1, "", "TABULAR_DEVELOPMENT_REFUSED\n")
+    assert not marker.exists()
