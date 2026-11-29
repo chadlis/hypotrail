@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 import json
 from math import isfinite
 from pathlib import Path
-from typing import NotRequired, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 from ...core import artifacts, canonical, decisions, journey as guide, write_journal
 from ...core.cite import CitedSegment, Segment, fmt_number
@@ -27,6 +27,15 @@ class _CriterionCandidate(TypedDict):
     value: _CriterionValue
     per_1000: None
     text: str
+
+
+class _CriterionAssessment(TypedDict):
+    status: Literal["met", "not_met", "uncertain", "not_assessed"]
+    result_id: str | None
+    gain: float | None
+    low: float | None
+    high: float | None
+    business_met: bool | None
 
 
 def _catalog(kind: str) -> dict:
@@ -978,6 +987,76 @@ def criterion_options(workload: Mapping, adopted_measure: str | None = None) -> 
             "text": template.format(**criterion_option_fields(share, unit)),
         })
     return options
+
+
+def _criterion_id(value: _CriterionValue) -> str:
+    return f'{value["metric"]}:{value["min_share"]}'
+
+
+def criterion_choices(workload: Mapping, adopted_measure: str | None = None) -> list[guide.Choice]:
+    """Give each closed criterion value an ID that names its measure and minimum."""
+    return [
+        {
+            "id": _criterion_id(choice["value"]), "label": choice["text"],
+            "value": choice["value"], "recommended": choice["value"]["min_share"] == 0.1,
+        }
+        for choice in criterion_options(workload, adopted_measure)
+    ]
+
+
+def applied_criterion(workload: Mapping, step_view: Mapping) -> _CriterionValue | None:
+    """Resolve the applicable criterion from the core's read-time step view."""
+    selected = {
+        step["step"]: step["decision"]["option_id"]
+        for step in step_view["list"] if step["decision"] is not None
+    }
+    chosen = selected.get("success_criterion")
+    if chosen is None:
+        return None
+    measure = error_measure(workload, selected.get("error_metric"))
+    for choice in criterion_options(workload, measure):
+        value = choice["value"]
+        if _criterion_id(value) == chosen:
+            return value
+    # A change of measure reopens the criterion. The old minimum stays on its original scale.
+    if any(chosen == f"{other}_reduction:{share}" for other in workload["error_metrics"] for share in _CRITERION_SHARES):
+        return None
+    raise ValueError("The Decision must name a declared success criterion.")
+
+
+def criterion_assessment(
+    criterion: _CriterionValue | None, comparison: Mapping | None, *, configuration: str,
+) -> _CriterionAssessment:
+    """Judge a criterion from the current development Comparison's verified aggregate."""
+    result: _CriterionAssessment = {
+        "status": "not_assessed", "result_id": None, "gain": None,
+        "low": None, "high": None, "business_met": None,
+    }
+    if criterion is None or comparison is None or (tabular := comparison.get("tabular")) is None:
+        return result
+    models = tabular["models"]
+    candidate = models["candidate"]
+    if models["control"]["configuration"] != "mean_baseline" or candidate["configuration"] != configuration:
+        return result
+
+    metric = criterion["metric"].removesuffix("_reduction")
+    bar = criterion.get("business_max_error")
+    error = candidate.get(metric)
+    if bar is not None and type(error) in (int, float) and isfinite(error):
+        result.update(business_met=error <= bar + 1e-12, result_id=comparison["comparison_id"])
+
+    interval = tabular["relative_reductions"][metric]
+    gain, low, high = (interval[key] for key in ("point", "low", "high"))
+    if not all(type(value) in (int, float) and isfinite(value) for value in (gain, low, high)) or low > high:
+        return result
+    if gain < criterion["min_share"] - 1e-12:
+        result["status"] = "not_met"
+    elif low <= 0 <= high:
+        result["status"] = "uncertain"
+    else:
+        result["status"] = "met"
+    result.update(gain=gain, low=low, high=high, result_id=comparison["comparison_id"])
+    return result
 
 
 def criterion_value_fields(error: str, value: Mapping[str, float]) -> dict[str, str | int]:

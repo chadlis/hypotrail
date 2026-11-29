@@ -3,9 +3,11 @@ from pathlib import Path
 
 import pytest
 from _study_helpers import EXAMPLES
+from test_tabular_comparison import assess, command, compare
 from test_tabular_init import initialize, tabular_inputs
+from test_tabular_run import development_study
 
-from hypotrail.core import artifacts, canonical
+from hypotrail.core import artifacts, canonical, journey as guide, study as layout
 
 
 _REFERENCE = Path(__file__).parent / "fixtures" / "parity" / "reference-en"
@@ -236,3 +238,138 @@ def test_supplied_source_order_must_cover_the_declared_columns_once():
     for invalid in (order[:-1], (*order, order[0]), (*order[:-1], "undeclared")):
         with pytest.raises(ValueError, match="each declared column exactly once"):
             feature_availability(workload, column_order=invalid)
+
+
+def test_applied_criterion_reopens_only_model_choice_and_conclusion(development_study):
+    from hypotrail.ml.tabular.journey import applied_criterion, criterion_choices
+
+    study, _ = development_study
+    status = command("status", "--study", study)
+    spec = layout.read_spec(study)
+    workload = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
+    options = criterion_choices(workload)
+    captured = json.loads((_REFERENCE / "06-success_criterion-pause.change.json").read_bytes())
+    assert [option["value"] for option in options] == [
+        item["value"] for item in captured["before_proposal"]["criterion_options"]["candidates"]
+    ]
+    assert [option["label"] for option in options] == [
+        item["text"] for item in captured["before_proposal"]["criterion_options"]["candidates"]
+    ]
+    assert [option["id"] for option in options if option["recommended"]] == ["mae_reduction:0.1"]
+
+    names = (
+        "discover_data", "prediction_time", "feature_availability", "split", "error_metric",
+        "success_criterion", "structural_eda", "preprocessing", "train_eda", "models",
+        "model_variant", "model_choice", "final_test", "conclusion",
+    )
+    dependencies = {
+        "success_criterion": ["error_metric"],
+        "model_choice": ["error_metric", "success_criterion"],
+        "final_test": ["model_choice"],
+        "conclusion": ["success_criterion", "model_choice", "final_test"],
+    }
+    order = [
+        {
+            "step": name, "name": name, "short": name, "title": name, "moment": "synthetic-plan",
+            "decision": name not in ("structural_eda", "models"), "depends_on": dependencies.get(name, []),
+        }
+        for name in names
+    ]
+    moments = [{"id": "synthetic-plan", "title": "Synthetic plan"}]
+    complete = {name: {"complete": True, "results": []} for name in names}
+    # Simulate the Decisions as status rows. The synthetic Study has no final-test Exposure.
+    def decision(step, option_id, sequence, *, applies=True):
+        return {
+            "question_id": f"journey:{step}", "decision_id": f"decision-{sequence}",
+            "option_id": option_id, "option": "Synthetic Decision words",
+            "write_sequence": sequence, "applies": applies, "level": "relayed",
+        }
+
+    rows = [
+        decision(name, {"error_metric": "mae", "success_criterion": "mae_reduction:0.1"}.get(name, "synthetic"), 4 + 2 * i)
+        for i, name in enumerate(names) if order[i]["decision"]
+    ]
+    default = guide.steps({**status, "decisions": rows}, order, moments, complete)
+    assert default["current"] is None
+    assert applied_criterion(workload, default) == options[1]["value"]
+
+    changed = decision("success_criterion", "mae_reduction:0.2", 34)
+    view = guide.steps({**status, "decisions": [changed, *rows]}, order, moments, complete)
+    assert applied_criterion(workload, view) == options[2]["value"]
+    assert [(step["n"], step["step"]) for step in view["list"] if step["reopened"]] == [
+        (12, "model_choice"), (14, "conclusion"),
+    ]
+    assert view["current"] == {"step": "model_choice", "n": 12}
+    stale = decision("success_criterion", "mae_reduction:0.05", 36, applies=False)
+    view = guide.steps({**status, "decisions": [stale, changed, *rows]}, order, moments, complete)
+    assert applied_criterion(workload, view) == options[2]["value"]
+    assert command("status", "--study", study) == status
+
+
+def test_changing_measure_requires_a_matching_criterion_decision():
+    from hypotrail.ml.tabular.journey import applied_criterion, criterion_choices
+
+    workload = auto_mpg()
+    step_view = {"list": [
+        {"step": "error_metric", "reopened": False, "decision": {"option_id": "rmse"}},
+        {"step": "success_criterion", "reopened": True, "decision": {"option_id": "mae_reduction:0.1"}},
+    ]}
+    assert applied_criterion(workload, step_view) is None
+    step_view["list"][1].update(reopened=False, decision={"option_id": "rmse_reduction:0.1"})
+    assert applied_criterion(workload, step_view) == criterion_choices(workload, "rmse")[1]["value"]
+    step_view["list"][1]["decision"] = {"option_id": "rmse_reduction:0.3"}
+    with pytest.raises(ValueError, match="declared success criterion"):
+        applied_criterion(workload, step_view)
+
+
+def test_criterion_reads_both_measures_from_a_native_development_comparison(development_study, monkeypatch):
+    from hypotrail.ml.tabular.journey import criterion_assessment, criterion_choices
+
+    study, _ = development_study
+    _, control = assess(study, "mean_baseline")
+    _, candidate = assess(study, "linear")
+    sequence = command("status", "--study", study)["write_sequence"]
+    comparison = command(*compare(study, control, candidate, sequence))["comparison"]
+    monkeypatch.delenv("HYPOTRAIL_TABULAR_DEV_FILE")
+    monkeypatch.delenv("HYPOTRAIL_TABULAR_DEV_SHA256")
+
+    # Re-open the kept aggregate after removing access to the synthetic export.
+    status = command("status", "--study", study)
+    record, = layout.comparison_records(study)
+    assert record == comparison
+    for measure in ("mae", "rmse"):
+        criterion = criterion_choices(auto_mpg(), measure)[1]["value"]
+        judged = criterion_assessment(criterion, record, configuration="linear")
+        relative = record["tabular"]["relative_reductions"][measure]
+        assert judged == {
+            "status": "met", "result_id": record["comparison_id"],
+            "gain": relative["point"], "low": relative["low"], "high": relative["high"],
+            "business_met": True if measure == "mae" else None,
+        }
+    assert criterion_assessment(criterion, record, configuration="ebm")["status"] == "not_assessed"
+    assert command("status", "--study", study) == status
+
+
+@pytest.mark.parametrize(("point", "low", "high", "outcome"), [
+    (0.1, 0.03, 0.35, "met"),
+    (0.09, 0.03, 0.35, "not_met"),
+    (0.09, -0.01, 0.35, "not_met"),
+    (0.11, 0.0, 0.35, "uncertain"),
+    (None, None, None, "not_assessed"),
+    (0.11, 0.35, 0.1, "not_assessed"),
+])
+def test_criterion_state_obeys_the_old_threshold_and_interval_rule(point, low, high, outcome):
+    from hypotrail.ml.tabular.journey import criterion_assessment
+
+    record = {
+        "comparison_id": "synthetic-comparison",
+        "tabular": {
+            "models": {"control": {"configuration": "mean_baseline"}, "candidate": {"configuration": "linear", "mae": 5}},
+            "relative_reductions": {"mae": {"point": point, "low": low, "high": high}},
+        },
+    }
+    value = {"metric": "mae_reduction", "min_share": 0.1, "business_max_error": 4.5}
+    judged = criterion_assessment(value, record, configuration="linear")
+    assert judged["status"] == outcome
+    assert judged["business_met"] is False
+    assert criterion_assessment(value, None, configuration="linear")["status"] == "not_assessed"
