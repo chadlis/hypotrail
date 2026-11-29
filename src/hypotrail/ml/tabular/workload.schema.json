@@ -105,6 +105,7 @@
       "properties": {
         "type": {"enum": ["numeric", "integer", "category", "string"]},
         "role": {"enum": ["feature", "target", "identifier", "group_id", "time"]},
+        "group": {"$ref": "#/$defs/text"},
         "special_missing": {
           "description": "A source marker represented by an empty cell in the development export.",
           "type": "object",
