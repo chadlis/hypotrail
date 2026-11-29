@@ -59,7 +59,7 @@ a later Assessment, and no decision that applies cites it. Each comes with the o
 """
 
 import contextlib
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from functools import partial
 import re
 import uuid
@@ -268,19 +268,42 @@ def _evidence_change(record: dict, *, assessments: dict, comparisons: dict, orde
     return {"state": min((line["state"] for line in lines), key=EVIDENCE_STATES.index), "lines": lines}
 
 
-def history(study) -> list:
-    """The Study's decisions in the order they were recorded, each with every field `decide` recorded, `applies`, `reasons` and `evidence_change` (read only)."""
-    study = Path(study)
-    recorded = records(study)
-    if not recorded:
-        return []
-    shared = {
-        "held": held_ids(study, requested={identifier for record in recorded for identifier in record["cited_ids"]}),
+def _applicability_inputs(study: Path, requested: Collection[str] = ()) -> dict:
+    return {
+        "held": held_ids(study, requested=requested),
         "revision": layout.read_spec(study)["revision"],
         "assessments": {record["assessment_id"]: record for record in layout.assessment_records(study)},
         "comparisons": {record["comparison_id"]: record for record in layout.comparison_records(study)},
         "order": write_journal.assessment_order(study),
     }
+
+
+def latest_applicable(
+    study: Path, question_id: str, *, verify_explorations: Callable[[Collection[str]], Collection[str]],
+) -> tuple[dict | None, dict | None]:
+    """Read the latest recorded and applicable Decision for a restricted evidence consumer."""
+    candidates = [record for record in records(study) if record["question_id"] == question_id]
+    if not candidates:
+        return None, None
+    shared = _applicability_inputs(study)
+    held = shared.pop("held")
+    for record in reversed(candidates):
+        cited = {identifier for identifier in record["cited_ids"] if identifier.startswith("exploration-")}
+        if _reasons(record, held=held | cited, **shared):
+            continue
+        if cited <= set(verify_explorations(cited)):
+            return candidates[-1], record
+    return candidates[-1], None
+
+
+def history(study, *, question_id: str | None = None) -> list:
+    """Describe recorded Decisions and their applicability, optionally for one question."""
+    study = Path(study)
+    recorded = [record for record in records(study) if question_id is None or record["question_id"] == question_id]
+    if not recorded:
+        return []
+    requested = {identifier for record in recorded for identifier in record["cited_ids"]}
+    shared = _applicability_inputs(study, requested)
     rows = []
     for record in recorded:
         reasons = _reasons(record, **shared)
