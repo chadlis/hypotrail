@@ -16,6 +16,7 @@
   "target_column": "mpg",
   "target_unit": "mpg",
   "prediction_moment": "When technical characteristics are fixed, before measuring fuel efficiency",
+  "split_order_column": "model_year",
   "preparation": {
     "log_transform": ["horsepower"],
     "missing_indicators": ["horsepower"]
@@ -44,6 +45,7 @@
       "type": "numeric",
       "role": "feature",
       "group": "Engine",
+      "unit": "cubic inches (assumed)",
       "availability": {
         "value": "available_at_prediction",
         "status": "scenario_assumption",
@@ -54,6 +56,13 @@
       "type": "numeric",
       "role": "feature",
       "group": "Engine",
+      "unit": "horsepower (assumed)",
+      "special_missing": {
+        "value": "?",
+        "meaning": "Missing value.",
+        "status": "observed",
+        "source": "data/auto-mpg.names:44 documents 6 missing horsepower values; structural inspection of data/auto-mpg.data shows that they are written \"?\""
+      },
       "availability": {
         "value": "available_at_prediction",
         "status": "scenario_assumption",
@@ -64,6 +73,7 @@
       "type": "numeric",
       "role": "feature",
       "group": "Body and performance",
+      "unit": "pounds (assumed)",
       "availability": {
         "value": "available_at_prediction",
         "status": "scenario_assumption",
