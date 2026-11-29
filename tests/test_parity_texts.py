@@ -1808,6 +1808,36 @@ def test_criterion_proposal_templates_reproduce_the_approved_english_pauses():
         ) == expected.removesuffix(business + ".") + "."
 
 
+@pytest.mark.parametrize(("words", "basis"), (
+    ("I adopt this.", "endorsed"),
+    ("I adopt this; contingent.", "restated"),
+    ("I adopt this; target looks before.", "restated"),
+    ("I adopt this; seven.", "restated"),
+    ("I adopt this; eight.", "endorsed"),
+))
+def test_recorded_preparation_matches_the_normalized_old_proposal(tmp_path, monkeypatch, words, basis):
+    from hypotrail.core import write_journal
+    from hypotrail.ml.tabular import journey
+
+    def look(position):
+        identifier = f"exploration-{position:064x}"
+        return {
+            "command": "explore", "outcome": "completed", "written": [
+                {"kind": "exploration", "id": identifier}, {"kind": "target_look", "id": identifier},
+            ],
+        }
+
+    reference = SCRIPT.parents[2] / "tests/fixtures/parity/reference-en/08-preprocessing-pause.change.json"
+    restatement = json.loads(reference.read_bytes())["pause"]["proposal_text"]
+    monkeypatch.setattr(write_journal, "entries", lambda study: [look(i) for i in range(1, 9)])
+    record = {
+        "question_id": "journey:preprocessing", "option_id": "default", "write_sequence": 8,
+        "question": restatement + "\n\nAdopt this preparation?",
+        "words": {"texts": [words], "channel": "chat_relayed"},
+    }
+    assert f" · {basis} · " in journey.recorded_evidence_proposal(tmp_path, "Preparation", record)
+
+
 def test_preparation_cap_copy_binds_the_quantiles_from_the_effective_rule():
     from hypotrail.ml.tabular.journey import draft_range_cap_fields, draft_tail_cap_fields
 

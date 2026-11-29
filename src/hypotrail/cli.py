@@ -1264,7 +1264,7 @@ def _journey_answer(args) -> int:
     if step_id == "success_criterion":
         card = journey.recorded_criterion(args.study, step_name, record)
     elif step_id in _EVIDENCE_PROPOSAL_STEPS:
-        card = journey.recorded_evidence_proposal(step_name, record)
+        card = journey.recorded_evidence_proposal(args.study, step_name, record)
     else:
         card = guide.recorded_action(step_name, record)
     then = pause["then"]
