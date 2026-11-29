@@ -65,11 +65,14 @@ def read(
     }]
     steps = guide.steps({"decisions": []}, order, [moment], {_DISCOVER_DATA: {"complete": False, "results": []}})
     card_copy = _catalog("step_cards")["steps"][_DISCOVER_DATA]
+    glossary = _catalog("glossary")["terms"] if part in ("pause", "glossary", "all") else {}
     pause = None
     if part in ("pause", "all"):
+        term = glossary["development_rows"]
+        explanation = content["steps"][_DISCOVER_DATA]
         frame = guide.pause(steps, spec["revision"], {"question": copy["pickers"]["questions"]["data_card"]})
         pause = guide.enrich(frame, {
-            "explain": [card_copy["more"]["en"]],
+            "explain": [term["term"], term["definition"], *(explanation[key] for key in ("context", "method", "interpretation"))],
             "then": {"text": card_copy["next"]["en"], "commands": []},
         }, lambda *_: None)
         pause["evidence"] = []
@@ -84,7 +87,7 @@ def read(
         "pause": pause,
         "cards": {"schema_version": "step-cards/1", "current": 1, "total": steps["total"], "steps": cards},
         "todo": [],
-        "since": changes,
+        "since": changes if part in ("path", "all") else [],
         "ledger": {"target_looks": 0, "lines": []},
         "deliverables": [],
         "pills": {
@@ -92,7 +95,7 @@ def read(
             "mode": "guided",
             "final_test": {"state": "sealed", "rows": declaration["memberships"]["public_check"], "exposures": 0},
         },
-        "glossary": _catalog("glossary")["terms"] if part in ("glossary", "all") else {},
+        "glossary": glossary if part in ("glossary", "all") else {},
         "predictions": [],
         "whatif": None,
         "after": None,
