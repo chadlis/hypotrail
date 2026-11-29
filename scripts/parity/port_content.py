@@ -1216,7 +1216,7 @@ _AUTOMATIC_PAIRS = {
 }
 
 
-def read_automation_copy(source: Source) -> dict:
+def read_automation_copy(source: Source, decision_source: Source) -> dict:
     """Check the selected legacy passages against the Track's actual bindings."""
     bindings = _JOURNEY_MODULE.read_bytes()
     result = {}
@@ -1240,6 +1240,13 @@ def read_automation_copy(source: Source) -> dict:
         raise ValueError("Missing pinned automatic mode copy.")
     for declaration, group in _AUTOMATIC_PAIRS.items():
         result[group] = read_english_pairs(source, declaration)
+    restatement, = [entry["english"] for entry in read_english_python(decision_source) if entry["line"] == 196]
+    result["decision"] = {
+        "restatement": named_template(restatement, _mapped_binding_fields(bindings, "automatic_decision_fields", {
+            "words": "_guide_decision_words(decision, audience)",
+        })),
+        **read_selected_python_literals(decision_source, {204: "rationale"}),
+    }
     return result
 
 
@@ -1264,12 +1271,28 @@ def read_junior_pickers(source: Source) -> dict:
     """Read the regression questions and fixed verdict labels from the old guide."""
     questions = read_selected_python_literals(source, _JUNIOR_QUESTIONS)
     split, = [entry["english"] for entry in read_english_python(source) if entry["line"] == 946]
-    fields = read_binding_fields(_JOURNEY_MODULE.read_bytes(), "split_question_fields")
+    bindings = _JOURNEY_MODULE.read_bytes()
+    fields = read_binding_fields(bindings, "split_question_fields")
     questions["split_folds"] = named_template(split, fields)
     verdicts = read_english_pairs(source, "VERDICT_LABELS")
-    keep = _assignments(source)["REGRESSION_KEEP_LABEL"]
+    constants = _assignments(source)
+    keep = constants["REGRESSION_KEEP_LABEL"]
+    ordinal, = [value for key, value in _dictionary_items(constants["_ORDINAL_VARIANTS"])
+                if _is_expression(key, "EN")]
+    text = source.content.decode("utf-8")
+    model_label, = [node for node in ast.parse(text, source.path).body
+                    if isinstance(node, ast.FunctionDef) and node.name == "_model_label"]
+    variant, = [node.value for node in ast.walk(model_label) if isinstance(node, ast.Return)
+                and isinstance(node.value, ast.JoinedStr)]
     return {
         "questions": questions,
+        "model_variant": {
+            **read_selected_python_literals(source, {1362: "single"}),
+            "ordered": ast.literal_eval(ordinal),
+            "detail": named_template(_english(variant, text), _mapped_binding_fields(bindings, "guide_model_variant_fields", {
+                "trials.variant_words(variants[index - 1], lang)": "change",
+            })),
+        },
         "verdicts": {
             "adopt_model": verdicts["adopt_model"],
             "keep_baseline": ast.literal_eval(keep.elts[0]),
@@ -1279,6 +1302,7 @@ def read_junior_pickers(source: Source) -> dict:
 
 
 _DECISION_SUMMARY_LITERALS = {
+    1024: "preparation_without_target_look",
     1040: "prediction_time",
     1052: "feature_availability",
     1091: "train_validation_split",
@@ -1331,8 +1355,10 @@ def read_guide_copy(source: Source) -> dict:
              if isinstance(key, ast.Name) and key.id == "EN"]
     bindings = _JOURNEY_MODULE.read_bytes()
     fields = read_binding_fields(bindings, "question_follow_up_fields")
-    passages = {entry["line"]: entry["english"] for entry in read_english_python(source)
+    english = read_english_python(source)
+    passages = {entry["line"]: entry["english"] for entry in english
                if entry["line"] in (1013, 1228, 1251, 1253, 1267, 1279, 1286, 1302, 1328, 1330)}
+    met, not_met = [entry["english"]["value"] for entry in english if entry["line"] == 1010]
     tail = passages[1286]
     if tail["kind"] != "literal":
         raise ValueError("Unmapped guided proposal tail.")
@@ -1361,6 +1387,8 @@ def read_guide_copy(source: Source) -> dict:
         },
         "criterion_status": {
             **read_selected_python_literals(source, {1007: "final", 1009: "development"}),
+            "met": met,
+            "not_met": not_met,
             "line": named_template(passages[1013], read_binding_fields(bindings, "guide_criterion_status_fields")),
         },
         "decision_after_run": named_template(passages[1328], fields),
@@ -1632,7 +1660,9 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "after_study": read_after_study_copy(sources[f"{_ENGINE}/after_study.py"]),
                 "statements": read_statement_copy(sources[f"{_ENGINE}/statements.py"]),
                 "sample_ledger": {"note": read_sample_note(sources[f"{_ENGINE}/exposure.py"])},
-                "automation": read_automation_copy(sources[f"{_ENGINE}/automation_words.py"]),
+                "automation": read_automation_copy(
+                    sources[f"{_ENGINE}/automation_words.py"], sources[f"{_ENGINE}/automation.py"],
+                ),
                 "pickers": read_junior_pickers(sources[f"{_ENGINE}/junior.py"]),
                 "guide": read_guide_copy(sources[f"{_ENGINE}/junior.py"]),
                 "trials": read_trial_copy(sources[f"{_ENGINE}/trials.py"]),

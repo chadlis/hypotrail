@@ -822,6 +822,10 @@
           "not_met": "not met",
           "uncertain": "uncertain",
           "not_assessed": "not assessed"
+        },
+        "decision": {
+          "restatement": "Automatic decision on {decision}: the engine's value, recorded by the automatic mode chosen at launch, to review in your own words at the end.",
+          "rationale": "Recorded by the automatic mode with the value the engine drafts or recommends, or by its fixed rule where it recommends nothing; never the junior's words."
         }
       },
       "pickers": {
@@ -840,6 +844,15 @@
           "final_test": "Do you open the holdout (final test) now, once?",
           "conclusion": "What do you conclude, for which use, and with which limits?",
           "split_folds": "Do you evaluate with this {folds}-fold cross-validation?"
+        },
+        "model_variant": {
+          "single": "The variant",
+          "ordered": [
+            "The first variant",
+            "The second variant",
+            "The third variant"
+          ],
+          "detail": "{label} · {change}"
         },
         "verdicts": {
           "adopt_model": "Adopt the chosen model",
@@ -867,6 +880,8 @@
         "criterion_status": {
           "final": "on the holdout (final test)",
           "development": "on the development set",
+          "met": "met",
+          "not_met": "not met",
           "line": "The success criterion is {status} {population}."
         },
         "decision_after_run": "Once it is done, you decide: {question}",
@@ -879,6 +894,7 @@
           "final": "The final test measures the chosen configuration once, on rows no choice used: it is the study's independent evidence. It does not establish the performance on later periods or other data, nor a causal effect."
         },
         "decision_summary": {
+          "preparation_without_target_look": "Look at the target: an analysis that reads the variable to predict. None has come before this preparation, so it is not data-contingent.",
           "prediction_time": "Prediction time: the moment when the score is computed and acted on. Only information known at that moment may enter the model; anything recorded later would leak the outcome.",
           "feature_availability": "Feature availability: whether a column is known at the prediction moment. A column known only later is leakage: it makes the model look better on past data than it can be in use.",
           "train_validation_split": "Training set and validation set: the models learn on the training set and are compared on the validation set, rows they did not see. The split is fixed before any look at the outcome.",

@@ -1152,6 +1152,34 @@ def test_criterion_status_copy_keeps_the_population_and_original_warning():
     assert criterion["final"] == "on the holdout (final test)"
 
 
+def test_automatic_decision_explains_where_the_recorded_value_came_from():
+    from hypotrail.ml.tabular.journey import automatic_decision_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]
+    automatic = copy["automation"]["decision"]
+    assert automatic["restatement"].format_map(automatic_decision_fields("prediction_time", copy["audience"])) == (
+        "Automatic decision on the prediction moment: the engine's value, recorded by the "
+        "automatic mode chosen at launch, to review in your own words at the end."
+    )
+    assert automatic["rationale"] == (
+        "Recorded by the automatic mode with the value the engine drafts or recommends, or by its fixed "
+        "rule where it recommends nothing; never the junior's words."
+    )
+
+
+def test_model_picker_preserves_the_variant_label_with_its_own_change():
+    from hypotrail.ml.tabular.journey import guide_model_variant_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    picker = catalog["data"]["python"]["pickers"]["model_variant"]
+    assert picker["single"] == "The variant"
+    assert picker["ordered"] == ["The first variant", "The second variant", "The third variant"]
+    assert picker["detail"].format_map(guide_model_variant_fields(
+        picker["ordered"][1], "an Explainable Boosting Machine (EBM)",
+    )) == "The second variant · an Explainable Boosting Machine (EBM)"
+
+
 def test_guide_decision_summaries_keep_legacy_words_and_bind_study_facts():
     from hypotrail.ml.tabular.journey import (
         guide_availability_fields,

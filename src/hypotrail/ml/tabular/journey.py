@@ -146,6 +146,11 @@ def _guide_decision_words(decision: str, audience: Mapping[str, Mapping[str, str
             or " ".join(str(decision).split("_")))
 
 
+def automatic_decision_fields(decision: str, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the Decision label shown when an automatic value is recorded."""
+    return {"decision": _guide_decision_words(decision, audience)}
+
+
 def _guide_activity_words(activity: str | None, audience: Mapping[str, Mapping[str, str]]) -> str:
     base, separator, column = str(activity or "").partition(":")
     variants = audience["activity_variants"]
@@ -204,6 +209,11 @@ def guide_preprocessing_fields(where: str) -> dict[str, str]:
 def guide_variant_count_fields(trials: int) -> dict[str, int]:
     """Bind the count of recorded comparisons of configurations."""
     return {"trials": trials}
+
+
+def guide_model_variant_fields(head: str, change: str) -> dict[str, str]:
+    """Bind the variant's label and the description of its recorded change."""
+    return {"label": head, "change": change}
 
 
 def guide_target_fields(target: str, unit: str | None) -> dict[str, str]:
