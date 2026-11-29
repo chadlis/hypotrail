@@ -1187,8 +1187,10 @@ def _journey(args) -> int:
         steps = read["steps"]
         current = (steps["current"] or {}).get("step")
         pause_kind = pause.get("kind")
-        if current == "train_eda" or (current == "success_criterion" and pause_kind in ("choice", "decision")):
-            # Leave room for the full choice explanation within the chat read's byte limit.
+        if current == "train_eda" or (current, pause_kind) in {
+            ("success_criterion", "choice"), ("success_criterion", "decision"), ("preprocessing", "decision"),
+        }:
+            # Leave room for the full explanation within the chat read's byte limit.
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == current]}
         elif current in {"discover_data", "feature_availability", "structural_eda", "preprocessing"} or (
             current, pause_kind

@@ -85,11 +85,33 @@ def _adopt_drafted_preparation(tmp_path, monkeypatch, **export_options):
     study = _walk_native_framing(tmp_path, monkeypatch, horsepower=(10, 12, 11, 11, 100), **export_options)
     code, advanced, err = _advance(study, write_journal.write_sequence(study), "synthetic-framing-draft")
     assert code == 0 and err == "", advanced
-    preparation = _check_framing_pause(study, "08-preprocessing-pause.json", 8)
+    entries = write_journal.entries(study)
+
+    def unexpected_lock(*_args, **_kwargs):
+        pytest.fail("Reading the preparation must not take or probe the Study lock")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(lock, "writer_lock", unexpected_lock)
+        patch.setattr(lock, "is_held", unexpected_lock)
+        preparation = _check_framing_pause(study, "08-preprocessing-pause.json", 8)
+        code, explicit, err = run_json("journey", "--study", study, "--part", "pause", "--step", "preprocessing")
+        assert code == 0 and err == "", explicit
+        code, path, err = run_json("journey", "--study", study, "--part", "path")
+        assert code == 0 and err == "", path
+    assert write_journal.entries(study) == entries
     pause = preparation["pause"]
     assert pause == advanced["pause"] and pause["value"]["id"] == "draft"
+    chat = json.loads(REFERENCE.with_name("08-preprocessing.chat.json").read_bytes())
+    proposal, = (part["text"] for part in chat[1]["parts"] if part["k"] == "eng")
+    explain = "\n\n".join(part["text"] for part in chat[2]["explain"] if part["k"] == "eng")
+    assert "".join(segment["text"] for segment in pause["proposal"] or ()) == proposal
+    assert "".join(segment["text"] for segment in pause["explain"]) == explain
+    assert explicit["pause"]["proposal"] is None and explicit["pause"]["explain"] == []
     revision = decisions.records(study)[0]["revision"]
-    quality = preparation["steps"]["list"][6]
+    path_steps = path["steps"]["list"]
+    assert len(path_steps) == 14
+    assert preparation["steps"]["list"] == [path_steps[7]]
+    quality = path_steps[6]
     assert len(quality["results"]) == 2
     assert set(pause["cited_ids"]) == {revision, *quality["results"]}
     before = write_journal.write_sequence(study)
@@ -279,6 +301,17 @@ def test_native_quality_runs_without_a_picker_and_refreshes_to_preparation(tmp_p
     assert completed["state"] == "done" and completed["results"] == [entry["written"][0]["id"] for entry in ends]
     assert decisions.records(study) == recorded
     committed = write_journal.entries(study)
+    code, raw, err = run_cli("journey", "--study", study, "--part", "pause", "--json")
+    assert code == 0 and err == "" and len(raw.encode("utf-8")) <= 6000
+    preparation_read = json.loads(raw)
+    assert preparation_read["pause"] == advanced["pause"]
+    assert preparation_read["pause"]["value"]["id"] == "default"
+    assert preparation_read["steps"]["list"] == [next_read["steps"]["list"][7]]
+    selector = ("journey", "--study", study, "--part", "pause", "--step", "preprocessing", "--value", "default")
+    code, explicit, err = run_cli(*selector, "--json")
+    assert code == 0 and err == ""
+    explicit_read = json.loads(explicit)
+    assert explicit_read["pause"]["proposal"] is None and explicit_read["pause"]["explain"] == []
     code, refused, _ = _advance(study, advanced["write_sequence"], "synthetic-repeat-quality")
     assert code != 0 and refused["error"]["code"] == "NOTHING_TO_ADVANCE"
     assert write_journal.entries(study) == committed
@@ -303,6 +336,9 @@ def test_native_quality_runs_without_a_picker_and_refreshes_to_preparation(tmp_p
     assert code == 0 and err == "" and len(raw.encode("utf-8")) <= 6000
     routed = json.loads(raw)
     assert code == 0 and routed["pause"] is None and routed["steps"]["current"]["step"] == "train_eda"
+    code, explicit_off_current, err = run_cli(*selector, "--json")
+    assert code == 0 and err == ""
+    assert json.loads(explicit_off_current) == {**explicit_read, "write_sequence": routed["write_sequence"]}
     code, path, err = run_json("journey", "--study", study, "--part", "path")
     assert code == 0 and err == "" and path["steps"]["list"][7]["decision"]["decision_id"] == preparation["decision"]["decision_id"]
     assert len(routed["steps"]["current"]["work"]["commands"]) == 12
