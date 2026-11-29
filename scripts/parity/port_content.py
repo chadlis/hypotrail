@@ -1064,10 +1064,23 @@ def read_adoption_copy(source: Source) -> dict[str, str]:
             for key, value in _dictionary_items(messages)}
 
 
+def _read_pinned_passages(source: Source, literals: dict, templates: dict) -> dict[str, str]:
+    text = source.content.decode("utf-8")
+    nodes = list(ast.walk(ast.parse(text, source.path)))
+    copy = {}
+    for location, key in literals.items():
+        line, column = location if isinstance(location, tuple) else (location, None)
+        value, = [node for node in nodes if isinstance(node, ast.Constant) and node.lineno == line
+                  and (column is None or node.col_offset == column)]
+        copy[key] = ast.literal_eval(value)
+    for line, (key, fields) in templates.items():
+        value, = [node for node in nodes if isinstance(node, ast.JoinedStr) and node.lineno == line]
+        copy[key] = named_template(_english(value, text), fields)
+    return copy
+
+
 def read_opening_copy(source: Source) -> dict[str, str]:
     """Read the legacy regression wording for the final-test guard."""
-    text = source.content.decode("utf-8")
-    tree = ast.parse(text, source.path)
     bindings = _JOURNEY_MODULE.read_bytes()
     literals = {
         100: "engine_changed",
@@ -1087,14 +1100,45 @@ def read_opening_copy(source: Source) -> dict[str, str]:
                 "_join_guide_words([_guide_decision_words(decision, audience) for decision in again])",
         })),
     }
-    copy = {"sealed": ast.literal_eval(_english_branch(_assignments(source)["NOT_READ"]))}
-    for line, key in literals.items():
-        value, = [node for node in ast.walk(tree) if isinstance(node, ast.Constant) and node.lineno == line]
-        copy[key] = ast.literal_eval(value)
-    for line, (key, fields) in templates.items():
-        value, = [node for node in ast.walk(tree) if isinstance(node, ast.JoinedStr) and node.lineno == line]
-        copy[key] = named_template(_english(value, text), fields)
-    return copy
+    return {
+        "sealed": ast.literal_eval(_english_branch(_assignments(source)["NOT_READ"])),
+        **_read_pinned_passages(source, literals, templates),
+    }
+
+
+def read_remedy_copy(source: Source) -> dict[str, str]:
+    """Read the guide's retained regression prerequisite and proposal wording."""
+    bindings = _JOURNEY_MODULE.read_bytes()
+    activity = _mapped_binding_fields(bindings, "remedy_activity_fields", {
+        "audience.activity_words(activity)": "_guide_activity_words(activity, audience)",
+    })
+    decision = _mapped_binding_fields(bindings, "remedy_decision_fields", {
+        "audience.decision_words(decision)": "_guide_decision_words(decision, audience)",
+    })
+    prompt = read_binding_fields(bindings, "remedy_prompt_fields")
+    return _read_pinned_passages(source, {
+        309: "final_test_first",
+        357: "before_final_test",
+        (365, 48): "before_next_step",
+        (394, 60): "no_result",
+        400: "dependency_changed",
+        403: "engine_changed",
+        (404, 57): "outdated_result",
+    }, {
+        361: ("before_decision", decision),
+        364: ("before_activity", activity),
+        424: ("performs_activity", _mapped_binding_fields(bindings, "remedy_activity_fields", {
+            "words": "_guide_activity_words(activity, audience)",
+        })),
+        427: ("perform_prerequisite", _mapped_binding_fields(bindings, "remedy_action_fields", {
+            "_why(state, slot, item, lang)": "reason",
+        })),
+        471: ("decide_first", prompt),
+        475: ("decision_question", prompt),
+        532: ("proposal_updated", prompt),
+        539: ("variant_diagnostic_updated", prompt),
+        583: ("proposal_replaced", prompt),
+    })
 
 
 def read_activity_label_copy(source: Source) -> dict:
@@ -1691,6 +1735,38 @@ def read_report_html_copy(source: Source) -> dict:
     }
 
 
+def read_report_title_copy(lesson: Source, cite: Source) -> dict[str, str]:
+    """Read the report's document and citation titles separately from markup."""
+    text = lesson.content.decode("utf-8")
+    functions = {node.name: node for node in ast.parse(text, lesson.path).body
+                 if isinstance(node, ast.FunctionDef)}
+    short = _english(functions["_short_titles"].body[-1].value.args[0].body, text)
+    tag, *attribute = short["parts"]
+    if tag["kind"] != "hole" or tag["expression"] != "m.group(0)":
+        raise ValueError("Unmapped short citation title placement.")
+    short["parts"] = attribute
+    cite_text = cite.content.decode("utf-8")
+    citer, = [node for node in ast.parse(cite_text, cite.path).body
+              if isinstance(node, ast.ClassDef) and node.name == "Citer"]
+    num, = [node for node in citer.body if isinstance(node, ast.FunctionDef) and node.name == "num"]
+    full = _assigned_expression(num.body, "title")
+    bindings = _JOURNEY_MODULE.read_bytes()
+    short_fields = _mapped_binding_fields(bindings, "report_citation_fields", {"m.group(1)[:12]": "result_id[:12]"})
+    full_fields = _mapped_binding_fields(bindings, "report_citation_fields", {
+        "html.escape(rid)": "result_id",
+        "html.escape(path)": "path",
+    })
+    document_fields = _mapped_binding_fields(bindings, "report_document_title_fields", {
+        'view["case"].get("id", "")': "workload_id",
+    })
+    pattern = r' title="([^"]+)"'
+    return {
+        "citation_short": re.fullmatch(pattern, named_template(short, short_fields)).group(1),
+        "citation_full": re.fullmatch(pattern, named_template(_english(full.body, cite_text), full_fields)).group(1),
+        "document": named_template(_english(_assigned_expression(functions["edition"].body, "title"), text), document_fields),
+    }
+
+
 def read_report_engine_copy(narrative: Source, trials: Source, html: Source) -> dict:
     """Read the report-specific brief and comparison labels authored outside YAML."""
     brief = ast.literal_eval(_english_branch(_assignments(narrative)["BRIEF_LABELS"]))
@@ -1716,6 +1792,9 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
         sources[f"{_ENGINE}/render_trials.py"],
         sources[f"{_ENGINE}/render_html.py"],
     )
+    catalogs["lesson"]["data"]["engine"]["titles"] = read_report_title_copy(
+        sources[f"{_ENGINE}/render_lesson.py"], sources[f"{_ENGINE}/cite.py"],
+    )
     catalogs["steps"]["data"]["engine"] = read_engine_step_texts(sources[f"{_ENGINE}/state.py"])
     catalogs["texts"] = {
         "schema_version": "journey-content/1",
@@ -1740,6 +1819,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "trials": read_trial_copy(sources[f"{_ENGINE}/trials.py"]),
                 "adoption": read_adoption_copy(sources[f"{_ENGINE}/preconditions.py"]),
                 "opening": read_opening_copy(sources[f"{_ENGINE}/opening.py"]),
+                "remedy": read_remedy_copy(sources[f"{_ENGINE}/feasibility.py"]),
                 "activity_labels": read_activity_label_copy(sources[f"{_ENGINE}/texts.py"]),
                 "data_drawer": read_data_drawer_copy(
                     sources[f"{_ENGINE}/cmd_data.py"], sources[f"{_ENGINE}/assurance.py"], sources[f"{_ENGINE}/junior.py"],

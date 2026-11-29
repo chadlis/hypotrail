@@ -1294,6 +1294,39 @@ def test_lesson_report_keeps_its_own_brief_and_variant_labels():
     assert engine["variant_names"]["fit.variant:2"] == "Second variant"
 
 
+def test_guide_remedy_copy_preserves_a_required_activity_and_replaced_proposal():
+    from hypotrail.ml.tabular.journey import remedy_action_fields, remedy_activity_fields, remedy_decision_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())
+    copy = catalog["data"]["python"]
+    remedy = copy["remedy"]
+    audience = copy["audience"]
+    activity = remedy["performs_activity"].format_map(remedy_activity_fields("fit.linear", audience))
+    assert activity == "the engine first " "runs the linear model"
+    fields = remedy_action_fields(remedy["before_final_test"], activity, remedy["no_result"])
+    assert remedy["perform_prerequisite"].format_map(fields) == (
+        "Before the final test can be opened, the engine first " "runs the linear model: "
+        "there is no result yet. It asks nothing of you."
+    )
+    assert remedy["proposal_replaced"].format_map(remedy_decision_fields("model_choice", audience)) == (
+        "The proposal on the model choice was made before something it rests on changed, so it can no longer "
+        "be adopted as it is. It is proposed to you again, then you say whether you adopt it."
+    )
+
+
+def test_lesson_report_preserves_both_citation_titles_and_the_document_title():
+    from hypotrail.ml.tabular.journey import report_citation_fields, report_document_title_fields
+
+    catalog = json.loads((SCRIPT.parents[2] / "src/hypotrail/ml/tabular/journey/lesson.json").read_bytes())
+    titles = catalog["data"]["engine"]["titles"]
+    fields = report_citation_fields("123456789abcdef0", "scores.mae")
+    assert titles["citation_short"].format_map(fields) == "result 123456789abc"
+    assert titles["citation_full"].format_map(fields) == "result 123456789abcdef0 · scores.mae"
+    assert titles["document"].format_map(report_document_title_fields(
+        {"title": "The Study"}, "example-workload",
+    )) == "The Study · example-workload"
+
+
 def test_lesson_report_table_and_annex_copy_keep_the_source_boundaries():
     from hypotrail.ml.tabular.journey import report_model_fields
 

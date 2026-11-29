@@ -966,6 +966,24 @@
         "refresh_results": "First run again: {results}.",
         "reconfirm_decisions": "Then confirm again: {decisions}."
       },
+      "remedy": {
+        "final_test_first": "The final test opens first.",
+        "before_final_test": "before the final test can be opened",
+        "before_next_step": "before the next step",
+        "no_result": "there is no result yet",
+        "dependency_changed": "the result is out of date: something it rests on changed",
+        "engine_changed": "the engine's code that computed the result changed since",
+        "outdated_result": "the result is no longer current",
+        "before_decision": "before you are asked about {decision}",
+        "before_activity": "before {activity} can run",
+        "performs_activity": "the engine first runs {activity}",
+        "perform_prerequisite": "{goal}, {action}: {reason}. It asks nothing of you.",
+        "decide_first": "{goal}, {decision} comes first.",
+        "decision_question": "{lead} {question}",
+        "proposal_updated": "The value of {decision} no longer fits as it is: it is proposed to you again, updated, then you say whether you adopt it.",
+        "variant_diagnostic_updated": "{initial_decision} cites a development diagnostic that was computed again since: it is proposed to you again citing the current diagnostic, then you say whether you adopt it.",
+        "proposal_replaced": "The proposal on {decision} was made before something it rests on changed, so it can no longer be adopted as it is. It is proposed to you again, then you say whether you adopt it."
+      },
       "activity_labels": {
         "ordinals": {
           "2": "second",

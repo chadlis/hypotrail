@@ -194,6 +194,32 @@ def _guide_activity_words(activity: str | None, audience: Mapping[str, Mapping[s
     return f"{words} ({column})" if separator and column else words
 
 
+def remedy_activity_fields(activity: str, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the activity a prerequisite calls for."""
+    return {"activity": _guide_activity_words(activity, audience)}
+
+
+def remedy_decision_fields(decision: str, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
+    """Bind the Decision named in a prerequisite or proposal."""
+    return {"decision": _guide_decision_words(decision, audience)}
+
+
+def remedy_action_fields(goal_words: str, does: str, reason: str) -> dict[str, str]:
+    """Bind a required activity and its reason before the planned action."""
+    return {"goal": goal_words[:1].upper() + goal_words[1:], "action": does, "reason": reason}
+
+
+def remedy_prompt_fields(goal_words: str, words: str, lead: str, out: Mapping[str, str]) -> dict[str, str]:
+    """Bind a prerequisite Decision and the original question that follows it."""
+    return {
+        "goal": goal_words[:1].upper() + goal_words[1:],
+        "decision": words,
+        "lead": lead,
+        "question": out["junior_message"],
+        "initial_decision": words[:1].upper() + words[1:],
+    }
+
+
 def guide_proposal_fields(decision: str, label: str, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
     """Bind the Decision and its recorded restatement to the proposal wording."""
     return {"decision": _guide_decision_words(decision, audience), "restatement": label}
@@ -268,6 +294,16 @@ def guide_criterion_status_fields(words: str, where: str) -> dict[str, str]:
 def report_model_fields(model_label: str) -> dict[str, str]:
     """Bind the report's displayed model name before HTML escaping."""
     return {"model": model_label}
+
+
+def report_citation_fields(result_id: str, path: str) -> dict[str, str]:
+    """Bind a citation's full locator and its display identifier."""
+    return {"result_id": result_id, "short_id": result_id[:12], "path": path}
+
+
+def report_document_title_fields(labels: Mapping[str, str], workload_id: str) -> dict[str, str]:
+    """Bind the report title and identifier of its Workload."""
+    return {"title": labels["title"], "workload_id": workload_id}
 
 
 def variant_contingency_fields(

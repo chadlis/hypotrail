@@ -3511,6 +3511,11 @@
           "purposes_prefix": "Purposes recorded: ",
           "selection_prefix": "Validation rows used for selection: "
         }
+      },
+      "titles": {
+        "citation_short": "result {short_id}",
+        "citation_full": "result {result_id} · {path}",
+        "document": "{title} · {workload_id}"
       }
     }
   }

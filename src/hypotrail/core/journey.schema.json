@@ -130,14 +130,19 @@
               "report": {"type": "object", "minProperties": 1},
               "engine": {
                 "type": "object",
-                "required": ["brief", "trials", "diagnostic_checks", "variant_names", "html"],
+                "required": ["brief", "trials", "diagnostic_checks", "variant_names", "html", "titles"],
                 "additionalProperties": false,
                 "properties": {
                   "brief": {"type": "object"},
                   "trials": {"type": "object"},
                   "diagnostic_checks": {"type": "object"},
                   "variant_names": {"type": "object"},
-                  "html": {"type": "object"}
+                  "html": {"type": "object"},
+                  "titles": {
+                    "type": "object",
+                    "required": ["citation_short", "citation_full", "document"],
+                    "additionalProperties": {"type": "string"}
+                  }
                 }
               }
             }
@@ -164,7 +169,7 @@
                   "duplicate_rows", "companion", "progress", "defensibility", "guidance",
                   "availability", "audience", "criterion", "legacy_zero_copy", "after_study", "statements",
                   "sample_ledger", "automation", "pickers", "guide", "trials", "adoption",
-                  "opening", "activity_labels", "data_drawer", "preparation"
+                  "opening", "remedy", "activity_labels", "data_drawer", "preparation"
                 ],
                 "properties": {
                   "legacy_zero_copy": {
