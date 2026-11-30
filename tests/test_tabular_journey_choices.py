@@ -1043,3 +1043,60 @@ def test_fit_refuses_a_preparation_that_cites_superseded_structural_evidence(dev
     code, refused, _ = execute(study, sequence=sequence)
     assert code != 0 and refused["error"]["code"] == "ARTIFACT_INTEGRITY"
     assert command("status", "--study", study)["write_sequence"] == sequence
+
+
+@pytest.mark.parametrize(("count", "mae", "shown"), [(80, 2.881, "2.88"), (75.0, 3.456, "3.46")])
+def test_linear_conclusion_copy_cites_verified_final_aggregates(count, mae, shown):
+    from hypotrail.ml.tabular.journey import _linear_conclusion_copy
+    from hypotrail.ml.tabular.models_records import CompletedFinal
+
+    workload = auto_mpg()
+    workload["memberships"]["public_check"] = count
+    opening = CompletedFinal("synthetic-opening", ("candidate", "control", "synthetic-final"), 20, "snapshot")
+    comparison = {
+        "comparison_id": "synthetic-final",
+        "tabular": {
+            "models": {"control": {"configuration": "mean_baseline"}, "candidate": {"configuration": "linear", "mae": mae}},
+        },
+    }
+    criterion = {"metric": "mae_reduction", "min_share": 0.2}
+    result = {"status": "met", "result_id": "synthetic-final", "gain": 0.4, "low": 0.1, "high": 0.6, "business_met": None}
+
+    def render():
+        return _linear_conclusion_copy(workload, "synthetic-workload", opening, criterion, result, comparison)
+
+    restatement, option = render()
+    assert "".join(segment["text"] for segment in restatement) == (
+        f"You adopt the linear model: on the final test it is off by {shown} mpg on average "
+        "and the criterion fixed in advance is met, with its limits."
+    )
+    assert "".join(segment["text"] for segment in option) == (
+        f"On the {int(count)} rows of the final test, set aside before any look, the linear model is off by "
+        f"{shown} mpg on average. The criterion fixed in advance is met. The study says nothing about cars "
+        "more recent than these data, nor about why: weight is associated with fuel efficiency, nothing more."
+    )
+    error = {
+        "text": shown, "record_id": "synthetic-final", "path": "tabular.models.candidate.mae",
+        "value": mae, "format": "f2",
+    }
+    assert [item for item in restatement if "record_id" in item] == [error]
+    assert [item for item in option if "record_id" in item] == [{
+        "text": str(int(count)), "record_id": "synthetic-workload", "path": "memberships.public_check",
+        "value": count, "format": "int",
+    }, error]
+
+    for obj, key, wrong in [
+        (comparison, "comparison_id", "development-comparison"),
+        (workload["memberships"], "public_check", 2.5),
+        (workload["data_source"], "sha256", "different-dataset"),
+        (workload, "target_unit", "km/l"),
+        (criterion, "metric", "rmse_reduction"),
+        (result, "status", "uncertain"),
+        (result, "result_id", "development-comparison"),
+        (comparison["tabular"]["models"]["candidate"], "configuration", "ridge"),
+        (comparison["tabular"]["models"]["candidate"], "mae", float("nan")),
+    ]:
+        original = obj[key]
+        obj[key] = wrong
+        assert render() is None
+        obj[key] = original

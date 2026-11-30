@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal, NamedTuple, NotRequired, TypedDict
 
 from ...core import artifacts, canonical, decisions, evaluator, explorations, journey as guide, requests, study_write, write_journal
-from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fmt_number, parse_path
+from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fill, fmt_number, parse_path
 from ...core.errors import IntegrityError, InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
 from . import models_records
@@ -1416,6 +1416,53 @@ def _model_choice_explanation(checked: Mapping, declaration: Mapping, *, workloa
         return CitedValue(value, path, reference["comparison_id"], "f2")
 
     return templates, {"intended_use": intent.removesuffix(".")}, resolve
+
+
+def _linear_conclusion_copy(
+    declaration: Mapping, workload_id: str, opening: models_records.CompletedFinal,
+    criterion: _CriterionValue, assessment: _CriterionAssessment, comparison: Mapping,
+) -> tuple[list[Segment], list[Segment]] | None:
+    """Render the approved adoption proposal from already verified final evidence."""
+    comparison_id = opening.citations[2]
+    if (
+        declaration.get("data_source") != _AUTO_MPG_DATA_SOURCE or declaration.get("target_unit") != "mpg"
+        or criterion["metric"] != "mae_reduction" or assessment["status"] != "met"
+        or assessment["result_id"] != comparison_id or comparison.get("comparison_id") != comparison_id
+    ):
+        return None
+    sealed = declaration["memberships"][PUBLIC_CHECK]
+    tabular = comparison.get("tabular")
+    if tabular is None:
+        return None
+    models = tabular["models"]
+    candidate = models["candidate"]
+    mae = candidate.get("mae")
+    if (
+        type(sealed) not in (int, float) or not isfinite(sealed) or sealed <= 0 or int(sealed) != sealed
+        or models["control"]["configuration"] != "mean_baseline" or candidate["configuration"] != "linear"
+        or type(mae) not in (int, float) or not isfinite(mae) or mae < 0
+    ):
+        return None
+
+    values: dict[str, NamedValue] = {
+        "sealed": CitedValue(sealed, f"memberships.{PUBLIC_CHECK}", workload_id, "int"),
+        "mae": CitedValue(mae, "tabular.models.candidate.mae", comparison_id, "f2"),
+    }
+    # The restatement and option text come from the approved v2 Step 14 reproduction.
+    restatement = (
+        "You adopt the linear model: on the final test it is off by {mae} mpg on average "
+        "and the criterion fixed in advance is met, with its limits."
+    )
+    option = (
+        "On the {sealed} rows of the final test, set aside before any look, the linear model is off by {mae} mpg "
+        "on average. The criterion fixed in advance is met. The study says nothing about cars more recent than "
+        "these data, nor about why: weight is associated with fuel efficiency, nothing more."
+    )
+
+    def resolve(*_):
+        return Unavailable.MISSING
+
+    return fill(restatement, resolve, values=values), fill(option, resolve, values=values)
 
 
 def _variant_review(study, spec, workload) -> tuple[guide.PauseContext, guide.PauseTemplates]:
