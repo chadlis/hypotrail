@@ -52,8 +52,18 @@ def at(stage):
     STAGE[0] = stage
 
 
+# The exact stages the replay passes through; protected-parity.yml accepts only these.
+STAGES = frozenset({
+    "inputs", *(f"state-{n:02d}" for n in range(1, 11)), *(f"decide-{n:02d}" for n in (1, 2, 3, 4, 5, 6, 8)),
+    "advance-split", "advance-structural_eda", "advance-train_eda",
+})
+CAUSE_NAMES = ("mismatch", "timeout", "exit", "output", "shape", "other")
+
+
 def diagnosis(error):
     cause = next((name for kinds, name in CAUSES if isinstance(error, kinds)), "other")
+    if STAGE[0] not in STAGES or cause not in CAUSE_NAMES:
+        return None
     return f"T19_FRAMING_FAILED stage={STAGE[0]} cause={cause}"
 
 
@@ -225,8 +235,9 @@ def main(argv):
         if operation == "probe":
             raise ValueError("The deliberate mismatch was not detected")
     except Exception as error:
-        if argv[:1] == ["replay"]:
-            print(diagnosis(error))
+        line = diagnosis(error) if argv[:1] == ["replay"] else None
+        if line is not None:
+            print(line)
         print("T19_FRAMING_MISMATCH" if isinstance(error, FramingMismatch) else "T19_FRAMING_REFUSED", file=sys.stderr)
         return 1
     print("T19_FRAMING_PASS")

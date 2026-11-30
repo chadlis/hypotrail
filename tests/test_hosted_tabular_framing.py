@@ -243,3 +243,18 @@ def main():
     verified = worker.__globals__["verified_study"]
     with verified(source, workload, assignment, export, hashlib.sha256(payload).hexdigest(), nested_cli=True) as (command, *_):
         assert command("journey") == {"ok": True, "nested": "Reviewed module", "user_site_loaded": False}
+
+
+def test_the_worker_emits_only_the_enumerated_stages_and_causes(worker):
+    names = worker.__globals__
+    assert names["STAGES"] == {
+        "inputs", *(f"state-{n:02d}" for n in range(1, 11)), "decide-01", "decide-02", "decide-03", "decide-04",
+        "decide-05", "decide-06", "decide-08", "advance-split", "advance-structural_eda", "advance-train_eda",
+    }
+    assert names["CAUSE_NAMES"] == ("mismatch", "timeout", "exit", "output", "shape", "other")
+    names["at"]("state-11")
+    assert names["diagnosis"](ValueError()) is None
+    names["at"]("advance-train_eda")
+    assert names["diagnosis"](subprocess.TimeoutExpired(["synthetic"], 90)) == (
+        "T19_FRAMING_FAILED stage=advance-train_eda cause=timeout"
+    )
