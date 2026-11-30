@@ -50,14 +50,6 @@ function relay(object: Record<string, unknown>): string {
   const progress = (Array.isArray(object.ran) ? object.ran : [])
     .map((item: unknown) => record(item)?.line)
     .filter((line): line is string => typeof line === "string");
-  const after = object.panel_line_after;
-  if (typeof after === "number" && Number.isInteger(after) && after > 0 && after <= progress.length &&
-      Array.isArray(object.panel_line)) {
-    const panel = object.panel_line.map((segment: unknown) => record(segment)?.text);
-    if (panel.length && panel.every((part) => typeof part === "string")) {
-      progress.splice(after, 0, panel.join(""));
-    }
-  }
   return [...progress, JSON.stringify(object)].join("\n");
 }
 
