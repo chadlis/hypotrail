@@ -11,7 +11,7 @@ from ...core import artifacts, canonical, decisions, explorations, journey as gu
 from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fmt_number, parse_path
 from ...core.errors import IntegrityError, InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
-from . import final_test
+from . import claims, final_test
 from .development import PIN_ENV
 from .exploration_records import (
     TRAIN_EXPLORATIONS, current_split, journal_before_training, preparation_evidence, target_looks, training_progress,
@@ -693,6 +693,7 @@ def read(
             # The conclusion's text is recorded as the Decision's option (spec v2 §4.2), beside the restatement.
             pause["conclusion_text"] = conclusion_text
         pause["evidence"] = []
+    final_pill = _final_test_pill(study, declaration, comparison)
     cards = []
     if part in ("cards", "all"):
         cards.append(_data_card(steps["list"][0], card_copy, declaration, copy["data_card_text"]))
@@ -710,14 +711,16 @@ def read(
         "ledger": {"target_looks": target_looks(study, journal) if look_count is None else look_count, "lines": []},
         "deliverables": [],
         "pills": {
-            "defensible": {"state": "pending", "points": []},
+            # The chat's read (`--part pause`) keeps its bound: the limits and points come with the path's parts.
+            "defensible": claims.defensible(steps, declaration, final_pill, copy, detailed=part in ("path", "all")),
             "mode": "guided",
-            "final_test": _final_test_pill(study, declaration, comparison),
+            "final_test": final_pill,
         },
         "glossary": glossary if part in ("glossary", "all") else {},
         "predictions": [],
         "whatif": None,
         "after": None,
+        "claims": claims.claims(study, steps, declaration, comparison) if part in ("path", "all") else None,
     }
 
 

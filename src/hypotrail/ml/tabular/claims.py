@@ -1,0 +1,227 @@
+"""Defensibility and claims of a tabular Study (T19c), derived at read from its records.
+
+`defensible` is the journey read's `pills.defensible`: the old engine's limits of `not_yet_defensible`, in the
+summary's order, each with its severity, the pill's state and count, and the five ordered points of its checklist.
+It is ported from the pinned old engine (`4ef4925`): `state.not_yet_defensible` and `view._governance_limits` for the
+limits, `view.SUMMARY_PRIORITY` for their order, `audience.LIMIT_SEVERITY` and `panel_digest.defensibility` /
+`checklist` for the severities, the state, the count and the points. The texts are the old junior texts, ported into
+`journey/texts.json` (`python.defensibility.limits`, `python.audience.guide_status`).
+
+`claims` is the end's table "What the study can claim": the conclusion as recorded, each Configuration's development
+and final-test error with its interval, the chosen one's difference from the reference, and the criterion on each
+side, as the old panel's `devFinal` (`views/figures.js`) drew them from the digest's evidence and
+`criterion_configurations`. It is null until the conclusion's Decision applies.
+
+Every figure is a cited cell of a Comparison record (record ID and path), formatted here: a client formats no number.
+"""
+
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+from ...core import decisions
+from ...core.cite import fmt_number
+
+# The decisions of a regression study, in the old engine's order (`state.decision_ids`).
+DECISIONS = (
+    "prediction_time", "feature_availability", "split", "error_metric", "success_criterion", "preprocessing",
+    "model_variant", "model_choice", "final_test", "conclusion",
+)
+# `view.SUMMARY_PRIORITY`: the summary's order of the limits; an id it does not list keeps its place after them.
+SUMMARY_PRIORITY = (
+    "sources_changed", "interrupted_executions", "automatic_decisions_to_review", "final_test_opened_automatically",
+    "open_holds", "changed_after_final_test", "final_test_opening_interrupted", "verdict_contradicts_criterion",
+    "verdict_keeps_baseline_against_criterion", "conclusion_outdated", "result_integrity", "adopted_rule_not_evaluated",
+    "capacity_exceeds_validation", "small_validation_partition", "code_changed", "stale_results",
+    "inconclusive_without_choice", "delegated_decisions", "unconfirmed_decisions", "uncertain_features_included",
+    "high_cardinality_grouping", "delayed_labels_excluded", "validation_is_not_independent", "final_test_sealed",
+)
+BLOCKING, CAVEAT, NOT_FINAL, CONTEXT = "blocking", "caveat", "not_final", "context"
+# `audience.LIMIT_SEVERITY`; an id it does not list is a caveat.
+LIMIT_SEVERITY = {
+    "sources_changed": BLOCKING, "result_integrity": BLOCKING, "interrupted_executions": BLOCKING,
+    "stale_results": BLOCKING, "code_changed": BLOCKING, "automatic_decisions_to_review": BLOCKING,
+    "open_holds": BLOCKING, "conclusion_outdated": BLOCKING, "changed_after_final_test": BLOCKING,
+    "final_test_opening_interrupted": BLOCKING, "inconclusive_without_choice": BLOCKING,
+    "adopted_rule_not_evaluated": BLOCKING, "verdict_contradicts_criterion": BLOCKING,
+    "uncertain_features_included": CAVEAT, "delegated_decisions": CAVEAT, "small_validation_partition": CAVEAT,
+    "capacity_exceeds_validation": CAVEAT, "high_cardinality_grouping": CAVEAT, "grouped_split_unsupported": CAVEAT,
+    "delayed_labels_excluded": CAVEAT, "capacity_assumed_for_exercise": CAVEAT,
+    "verdict_keeps_baseline_against_criterion": CAVEAT, "data_contingent_preprocessing": CAVEAT,
+    "final_test_opened_automatically": CAVEAT,
+    "unconfirmed_decisions": NOT_FINAL, "final_test_sealed": NOT_FINAL, "validation_is_not_independent": NOT_FINAL,
+    "public_data_already_explored": CONTEXT, "no_time_or_entity_identifier": CONTEXT, "no_causality": CONTEXT,
+    "workbench_not_tracked": CONTEXT,
+}
+# `panel_digest.CHECKLIST_IDS`, in order.
+POINTS = ("framing_in_your_words", "model_chosen_by_you", "final_test_opened_once", "conclusion_written", "no_stale_figure")
+_METRIC = "mae"  # the old end table reads the MAE of a regression study (`devFinal`, `metricId`)
+_BASELINE = "mean_baseline"
+
+
+def _join(words: Sequence[str]) -> str:
+    """`audience.join` in English."""
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
+
+
+def _limits(steps: Mapping, declaration: Mapping, final_test: Mapping, copy: Mapping) -> list[dict]:
+    """The limits, in the order `state.not_yet_defensible` then `view._governance_limits` give them."""
+    rows = {row["step"]: row for row in steps["list"]}
+    texts = copy["defensibility"]["limits"]
+    status = copy["audience"]["guide_status"]
+    items = []
+    unconfirmed = [step for step in DECISIONS if step in rows and rows[step]["decision"] is None]
+    if unconfirmed:
+        # Blocking when one of them was reopened (`panel_digest._severity`): it waits for a new answer.
+        items.append({
+            "id": "unconfirmed_decisions",
+            "text": status["unconfirmed"].format(decisions=_join([copy["audience"]["decision_words"][d] for d in unconfirmed])),
+            "blocking": any(rows[step]["reopened"] for step in unconfirmed),
+        })
+    # The split is a cross-validation once the declared folds are proposed or adopted: the old engine read the split's
+    # value, proposed at its pause or confirmed after it.
+    split = rows.get("split")
+    folds = bool(declaration["memberships"].get("folds")) and split is not None and (
+        split["decision"] is not None or split["state"] == "current"
+    )
+    words = texts if folds else texts["partition"]
+    items.append({"id": "validation_is_not_independent", "text": words["validation_is_not_independent"]})
+    # The Workload names a published dataset: its rows were explored or published before this Study (the old case
+    # declared that prior exposure).
+    if declaration["data_source"].get("dataset_id"):
+        items.append({"id": "public_data_already_explored", "text": texts["public_data_already_explored"]})
+    group = next((name for name, column in declaration["columns"].items() if column.get("role") == "group_id"), None)
+    if group is not None:
+        items.append({"id": "grouped_split_unsupported", "text": words["grouped_split_unsupported"].format(column=group)})
+    # The old engine made the development diagnostics of the Models step stale when the Variants Decision was first
+    # confirmed ("model_variant confirmed for the first time"), and kept them listed once recomputed. A stale result
+    # reaches the person only when a Decision's value names it (`state.cited_stale_results`).
+    variants, models = rows.get("model_variant"), rows.get("models")
+    stale = set(models["results"]) if variants and variants["decision"] is not None and models and models["results"] else set()
+    if stale:
+        cited = any(row["decision"] is not None and row["decision"]["option_id"] in stale for row in steps["list"])
+        items.append({"id": "stale_results", "text": status["stale_results"], "blocking": cited, "cited": cited})
+    items.append({"id": "no_causality", "text": texts["no_causality"]})
+    items.append({"id": "workbench_not_tracked", "text": texts["workbench_not_tracked"]})
+    if final_test["state"] == "sealed":
+        items.append({"id": "final_test_sealed", "text": texts["final_test_sealed"]})
+    rank = {name: index for index, name in enumerate(SUMMARY_PRIORITY)}
+    return sorted(items, key=lambda item: rank.get(item["id"], len(SUMMARY_PRIORITY)))
+
+
+def _severity(item: Mapping) -> str:
+    if item["id"] == "stale_results":
+        return BLOCKING if item["cited"] else CAVEAT
+    if item.get("blocking"):
+        return BLOCKING
+    return LIMIT_SEVERITY.get(item["id"], CAVEAT)
+
+
+def defensible(steps: Mapping, declaration: Mapping, final_test: Mapping, copy: Mapping, *, detailed: bool = True) -> dict:
+    """`pills.defensible`: `{state, count, items, points}` from the step view, the Workload and the final-test pill.
+
+    `state` is `warn` while a limit blocks, `limits` once every step is done, `pending` before; `count` counts the
+    caveats at the end, else every limit that is not context. Without `detailed`, `items` and `points` are empty.
+    """
+    limits = _limits(steps, declaration, final_test, copy)
+    items = [{"id": item["id"], "severity": _severity(item), "text": item["text"]} for item in limits]
+    severities = [item["severity"] for item in items]
+    state = "warn" if BLOCKING in severities else "limits" if steps["current"] is None else "pending"
+    count = severities.count(CAVEAT) if state == "limits" else sum(severity != CONTEXT for severity in severities)
+    stale_cited = any(item["id"] == "stale_results" and item["cited"] for item in limits)
+    done = {
+        # The old checklist read `basis` at the top of each Decision of its view (`panel_digest._own_words`), where
+        # the view keeps it under `confirmation` (`view._decisions`): these three points never tick in the approved
+        # reference, and the port keeps them so.
+        "framing_in_your_words": False,
+        "model_chosen_by_you": False,
+        "final_test_opened_once": final_test["state"] in ("opened", "changed"),
+        "conclusion_written": False,
+        "no_stale_figure": not stale_cited,
+    }
+    if not detailed:
+        return {"state": state, "count": count, "items": [], "points": []}
+    return {"state": state, "count": count, "items": items, "points": [{"id": point, "done": done[point]} for point in POINTS]}
+
+
+def _number(value: float, signed: bool = False) -> str:
+    return f'{"+" if signed and value > 0 else ""}{fmt_number(value, "f2")}'
+
+
+def _cell(record: Mapping, side: str) -> dict:
+    """One error with its interval: `point [low ; high]`, cited to its Comparison."""
+    model = record["tabular"]["models"][side]
+    value, interval = model[_METRIC], model["intervals"][_METRIC]
+    return {
+        "text": f'{_number(value)} [{_number(interval["low"])} ; {_number(interval["high"])}]',
+        "value": value, "low": interval["low"], "high": interval["high"],
+        "path": f"tabular.models.{side}.{_METRIC}", "record_id": record["comparison_id"], "format": "f2",
+    }
+
+
+def _difference(record: Mapping) -> dict:
+    """The candidate's error minus the reference's, with its paired interval."""
+    delta = record["tabular"]["differences"][_METRIC]
+    return {
+        "text": f'{_number(delta["point"], True)} [{_number(delta["low"], True)} ; {_number(delta["high"], True)}]',
+        "value": delta["point"], "low": delta["low"], "high": delta["high"],
+        "path": f"tabular.differences.{_METRIC}.point", "record_id": record["comparison_id"], "format": "f2",
+    }
+
+
+def _criterion(criterion: Mapping | None, record: Mapping, configuration: str) -> dict:
+    """The criterion on one side: its status and its bound, the reference's error less the minimum share."""
+    from .journey import criterion_assessment
+
+    status = criterion_assessment(criterion, record, configuration=configuration)["status"]
+    reference = record["tabular"]["models"]["control"][_METRIC]
+    minimum = criterion["min_share"] if criterion is not None else None
+    bound = None if minimum is None else reference * (1 - minimum)
+    return {"status": status, "bound": None if bound is None else {
+        "text": _number(bound), "value": bound, "reference": reference, "minimum": minimum,
+        "path": f"tabular.models.control.{_METRIC}", "record_id": record["comparison_id"], "format": "f2",
+    }}
+
+
+def claims(study: Path, steps: Mapping, declaration: Mapping, comparison: Mapping | None) -> dict | None:
+    """"What the study can claim" once the conclusion's Decision applies, else null."""
+    from ...core import study as layout
+    from .journey import applied_criterion
+
+    rows = {row["step"]: row for row in steps["list"]}
+    concluded = rows.get("conclusion", {}).get("decision")
+    if comparison is None or comparison.get("conclusion") is None or concluded is None:
+        return None
+    decision = next(
+        row for row in decisions.history(study, question_id="journey:conclusion")
+        if row["decision_id"] == concluded["decision_id"]
+    )
+    records = {record["comparison_id"]: record for record in layout.comparison_records(study)}
+    chosen = comparison["conclusion"]["configuration"]
+    # The candidates in the order the study fitted them, the linear model then the variants (`devFinal` keeps it).
+    compared = comparison["choice"]["by_candidate"]
+    development = {name: records[compared[name]] for name in ("linear", *comparison["choice"]["variants"])}
+    final = records[comparison["conclusion"]["comparison"]]
+    configurations = [
+        {"configuration": name, "chosen": name == chosen, "development": _cell(record, "candidate"),
+         "final": _cell(final, "candidate") if name == chosen else None}
+        for name, record in development.items()
+    ]
+    configurations.append({
+        "configuration": _BASELINE, "chosen": False, "development": _cell(development[chosen], "control"),
+        "final": _cell(final, "control"),
+    })
+    criterion = applied_criterion(declaration, steps)
+    return {
+        "conclusion": {
+            "decision_id": decision["decision_id"], "verdict": decision["option_id"], "text": decision["option"],
+            "channel": decision["words"]["channel"],
+        },
+        "metric": _METRIC,
+        "unit": declaration["target_unit"],
+        "configurations": configurations,
+        "difference": {"configuration": chosen, "development": _difference(development[chosen]), "final": _difference(final)},
+        "criterion": {
+            "development": _criterion(criterion, development[chosen], chosen),
+            "final": _criterion(criterion, final, chosen),
+        },
+    }

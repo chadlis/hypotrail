@@ -133,6 +133,7 @@
   ],
   "total": 14
  },
+ "claims": null,
  "deliverables": [],
  "glossary": {
   "baseline": {
@@ -364,7 +365,71 @@
  "pause": null,
  "pills": {
   "defensible": {
-   "points": [],
+   "count": 5,
+   "items": [
+    {
+     "id": "stale_results",
+     "severity": "caveat",
+     "text": "Some results are out of date and are computed again before they are cited."
+    },
+    {
+     "id": "unconfirmed_decisions",
+     "severity": "not_final",
+     "text": "Not confirmed by you yet: the model choice, the opening of the final test and the conclusion."
+    },
+    {
+     "id": "validation_is_not_independent",
+     "severity": "not_final",
+     "text": "Out-of-fold predictions on the development rows are used to compare the models and the variant, so they are development evidence, not independent evidence of future performance. Only the sealed final test, opened once, is."
+    },
+    {
+     "id": "final_test_sealed",
+     "severity": "not_final",
+     "text": "The final test is still sealed: every figure so far is development evidence, measured on rows used to explore, fit, and choose."
+    },
+    {
+     "id": "public_data_already_explored",
+     "severity": "context",
+     "text": "The data were explored or published before this study; its rows are not unseen."
+    },
+    {
+     "id": "grouped_split_unsupported",
+     "severity": "caveat",
+     "text": "Rows that share a value of car_name can fall in several folds: this version does not group the folds by it, so the split reports how many group values the folds share instead of preventing it. A row predicted out of fold is then not independent of the rows of its group the model was fitted on."
+    },
+    {
+     "id": "no_causality",
+     "severity": "context",
+     "text": "Associations in observational data do not show that acting on a variable would change the outcome."
+    },
+    {
+     "id": "workbench_not_tracked",
+     "severity": "context",
+     "text": "Experiments in the notebook workbench are not recorded and are not decisions."
+    }
+   ],
+   "points": [
+    {
+     "done": false,
+     "id": "framing_in_your_words"
+    },
+    {
+     "done": false,
+     "id": "model_chosen_by_you"
+    },
+    {
+     "done": false,
+     "id": "final_test_opened_once"
+    },
+    {
+     "done": false,
+     "id": "conclusion_written"
+    },
+    {
+     "done": true,
+     "id": "no_stale_figure"
+    }
+   ],
    "state": "pending"
   },
   "final_test": {
