@@ -10,7 +10,8 @@ import { renderHtml } from "../src/journey/html";
 import { CHROME, startChrome } from "./chrome";
 import { excluding, hasClass, value, type DomRecord } from "./parity-harness";
 import { CATALOG, STATES, glossaryTerms, learnPage, learningState, project } from "./journey-learn";
-import { panelOf, settle, workspace } from "./panel-harness";
+import { keptObject, panelOf, settle, success, workspace } from "./panel-harness";
+import { recorder } from "./recorder";
 import * as stub from "./vscode-stub";
 
 // The map's ids that only a binary (scoring) study's glossary holds (spec 5.2: left out of a regression Track, listed here).
@@ -91,8 +92,8 @@ test("a hover shows the term, its definition, the Study's filled example and the
   await page.evaluate(`document.querySelector('[data-term="exposure"]').dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))`);
   assert.equal(await page.evaluate(`document.querySelectorAll('[role="tooltip"]').length`), 0);
   // The marked word is a button that keeps its text; the hover holds no markup from the study.
-  assert.deepEqual(await page.evaluate(`(() => { const b = document.querySelector('[data-term="mae"]'); return [b.localName, b.type, b.className, b.textContent]; })()`),
-    ["button", "button", "ht-term", "mae"]);
+  assert.deepEqual(await page.evaluate(`(() => { const b = document.querySelector('[data-term="exposure"]'); return [b.localName, b.type, b.className, b.textContent]; })()`),
+    ["button", "button", "ht-term", "exposure"]);
 });
 
 test("the concept card of the step that waits, folded after its second sighting, and Hide concept cards", async (t) => {
@@ -149,13 +150,15 @@ test("with the learning layer off no hover exists and the DOM outside them is un
 
 test("the setting hypotrail.learningLayer reaches the document's init, and the document carries the learning scripts in order", async (t) => {
   const document = renderHtml("a".repeat(32));
-  const order = ["/* terms.js */", "/* copy/learn.js */", "/* views/learn.js */", "/* learn.css */"].map((name) => document.indexOf(name));
+  // The companion's order (lib/html.js): the copy, then terms, then the views.
+  const order = ["/* copy/learn.js */", "/* terms.js */", "/* views/learn.js */", "/* learn.css */"].map((name) => document.indexOf(name));
   assert.ok(order.every((index) => index > 0));
   assert.ok(document.indexOf("/* core.js */") < order[0] && order[0] < order[1] && order[1] < order[2]);
   for (const [setting, expected] of [[undefined, true], [false, false], [true, true]] as const) {
     const [study] = workspace(t, ["auto_mpg"]);
     if (setting !== undefined) stub.state.settings["hypotrail.learningLayer"] = setting;
-    await openStudyRoute({ study }, async () => ({ outcome: "success", object: learningState("01-discover_data") }));
+    recorder(t, success(keptObject("status-success")), success(learningState("01-discover_data")));
+    await openStudyRoute({ study });
     await settle();
     const panel = panelOf();
     panel.send({ v: 2, type: "ready" });

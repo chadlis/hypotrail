@@ -18,7 +18,9 @@ export function studyKey(study: string): string {
 // Where the panel theme is kept: the extension's global state (spec 5.4), this panel only.
 export const THEME_KEY = "hypotrail.panelTheme";
 export type ThemeStore = { get(key: string): unknown; update(key: string, value: unknown): Thenable<void> | Promise<void> | void };
-export type JourneyOptions = { study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void> };
+// `learningLayer` is the setting `hypotrail.learningLayer` (spec 5.5), told to the document in `init`; with it off, the glossary
+// hovers, the concept cards and the predictions are absent.
+export type JourneyOptions = { study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void>; learningLayer?: boolean };
 const THEMES = ["auto", "dark", "light"];
 
 export type JourneyReceiver = ((message: unknown) => void) & { refresh(): Promise<void> };
@@ -27,8 +29,9 @@ export function journeyReceiver(
   first: Outcome,
   read: () => Promise<Outcome>,
   post: (message: PanelMessage) => void,
-  { study, themes, clipboard }: JourneyOptions = {},
+  { study, themes, clipboard, learningLayer: layer }: JourneyOptions = {},
 ): JourneyReceiver {
+  const learningLayer = layer !== false;
   let result = first;
   let reading: Promise<void> | null = null;
   let again = false;
@@ -83,7 +86,7 @@ export function journeyReceiver(
     const message = protocol.validateIncoming(value);
     if (message?.type === "ready") {
       // The journey is the companion's last stage (spec 8: "v1 is the old v3").
-      send("init", { stage: "v3", reviewer: false, learningLayer: true, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE,
+      send("init", { stage: "v3", reviewer: false, learningLayer, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE,
         study: study === undefined ? undefined : studyKey(study), theme: theme() });
       snapshot();
     } else if (message?.type === "refresh") {

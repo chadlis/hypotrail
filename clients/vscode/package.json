@@ -203,7 +203,17 @@
           "additionalProperties": false
         }
       }
-    ]
+    ],
+    "configuration": {
+      "title": "Hypotrail",
+      "properties": {
+        "hypotrail.learningLayer": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the glossary hovers, the concept cards and \"Predict before you look\" in the journey panel. No evidence, warning or limitation depends on it."
+        }
+      }
+    }
   },
   "scripts": {
     "compile": "tsc -p . && tsc -p tsconfig.media.json",
