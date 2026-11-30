@@ -179,6 +179,8 @@ def _steps_after_data_card(
             "complete": len(assessments) == len(fits) == len(variant_selection["adopted"]),
             "results": [*(fit.attempt_id for fit in fits), *assessments],
         }
+        if completion[_MODEL_VARIANT]["complete"]:
+            completion["model_choice"]["results"] = list(variant_selection.get("comparisons", ()))
     return guide.steps(status, order, content["moments"], completion)
 
 

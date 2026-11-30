@@ -753,6 +753,26 @@ def variant_fit_receipts(
     return tuple(fits)
 
 
+def _next_receipt(entries: Sequence[Mapping], offset: int, command: str, kind: str) -> str | None:
+    pair = entries[offset:offset + 2]
+    if not pair or pair[0]["command"] != command:
+        return None
+    if pair[0]["phase"] != write_journal.BEGIN or pair[0].get("request_id") is not None:
+        raise _invalid_prefix()
+    if len(pair) == 1:
+        return None
+    if (
+        pair[1]["phase"] == write_journal.END and pair[1]["command"] == command
+        and pair[1].get("request_id") is None and pair[1].get("outcome") in (write_journal.FAILED, write_journal.REFUSED)
+        and not pair[1].get("written")
+    ):
+        return None
+    identifier, = _written_ids(pair, command, None, kind)
+    _require_fresh_ids(entries[:offset], identifier)
+    _require_fresh_ids(entries[offset + 2:], identifier)
+    return identifier
+
+
 def variant_assessment_receipts(
     evidence: ModelsEvidence, entries: Sequence[Mapping], decision: Mapping, fits: Sequence[VariantFit],
 ) -> tuple[str, ...]:
@@ -762,22 +782,9 @@ def variant_assessment_receipts(
     start = decision["write_sequence"] + 1 + 2 * len(fits)
     for slot, fit in enumerate(fits):
         offset = start + 2 * slot
-        pair = entries[offset:offset + 2]
-        if not pair or pair[0]["command"] != study_write.ASSESS:
+        assessment_id = _next_receipt(entries, offset, study_write.ASSESS, study_write.ASSESSMENT)
+        if assessment_id is None:
             break
-        if pair[0]["phase"] != write_journal.BEGIN or pair[0].get("request_id") is not None:
-            raise _invalid_prefix()
-        if len(pair) == 1:
-            break
-        if (
-            pair[1]["phase"] == write_journal.END and pair[1]["command"] == study_write.ASSESS
-            and pair[1].get("request_id") is None and pair[1].get("outcome") in (write_journal.FAILED, write_journal.REFUSED)
-            and not pair[1].get("written")
-        ):
-            break
-        assessment_id, = _written_ids(pair, study_write.ASSESS, None, study_write.ASSESSMENT)
-        _require_fresh_ids(entries[:offset], assessment_id)
-        _require_fresh_ids(entries[offset + 2:], assessment_id)
         # Step 11 authenticated these shared Reference metadata and each fit's owned path.
         references = {**evidence.records[1].references, "path": f"{layout.ATTEMPTS_DIR}/{fit.attempt_id}/references.csv"}
         _verify_assessment(
@@ -786,6 +793,53 @@ def variant_assessment_receipts(
         )
         _require_owned_path(evidence.study, f"{layout.ASSESSMENTS_DIR}/{assessment_id}/per_item.csv")
         results.append(assessment_id)
+    return tuple(results)
+
+
+def choice_comparison_receipts(
+    evidence: ModelsEvidence, entries: Sequence[Mapping], decision: Mapping, chosen: Sequence[str], assessments: Sequence[str],
+) -> tuple[str, ...]:
+    """Read only the Comparison manifests linked to the verified current-revision Assessments."""
+    evaluator.refuse_protected(evidence.spec, stage=_STAGE)
+    if not chosen or len(chosen) != len(assessments) or decision["revision"] != evidence.spec["revision"]:
+        raise _invalid_prefix()
+    control, linear = (record.ids.assessment_id for record in evidence.records)
+    start = decision["write_sequence"] + 1 + 4 * len(chosen)
+    results = []
+    size = evidence.declaration["memberships"][DEV]
+    for slot, (name, candidate) in enumerate(zip(("linear", *chosen), (linear, *assessments), strict=True)):
+        identifier = _next_receipt(entries, start + 2 * slot, study_write.COMPARE, study_write.COMPARISON)
+        if identifier is None:
+            break
+        folder = f"{layout.COMPARISONS_DIR}/{identifier}"
+        record = _owned_record(evidence.study, f"{folder}/comparison.json")
+        models = record.get("tabular", {}).get("models", {})
+        if (
+            record.get("comparison_id") != identifier
+            or record.get("left_assessment_id") != control or record.get("right_assessment_id") != candidate
+            or record.get("roles") != {"control_assessment_id": control, "candidate_assessment_id": candidate}
+            or models.get("control", {}).get("configuration") != "mean_baseline"
+            or models.get("candidate", {}).get("configuration") != name
+            or record["comparability"]["status"] != "compatible"
+            or record["comparability"]["checks"] != [
+                {"check": check, "passed": True, "reason": None}
+                for check in ("population", "references", "scorer", "unit", "items", "mode", "coverage")
+            ]
+            or (record.get("delta") or {}).get("metric") != scorers.get(evidence.scorer_id).metric_id
+            or record["delta"].get("unit") != evidence.spec["primary_metric"]["unit"]
+            or record["coverage"] != dict.fromkeys(("paired", "expected", "control_scored", "candidate_scored"), size)
+        ):
+            raise _invalid_prefix()
+        for key, filename, role, media_type in (
+            ("population_ref", "population.json", "comparison_population", "application/json"),
+            ("paired_deltas_ref", "paired_deltas.csv", "paired_deltas", "text/csv"),
+        ):
+            ref = record.get(key) or {}
+            relative = f"{folder}/{filename}"
+            if ref.get("path") != relative or ref.get("role") != role or ref.get("media_type") != media_type:
+                raise _invalid_prefix()
+            _require_owned_path(evidence.study, relative)
+        results.append(identifier)
     return tuple(results)
 
 
@@ -906,6 +960,8 @@ def variant_selection(
                 selection.update(adopted=chosen, decision=row, fits=fits)
                 if len(fits) == len(chosen):
                     selection["assessments"] = variant_assessment_receipts(evidence, entries, row, fits)
+                    if len(selection["assessments"]) == len(chosen):
+                        selection["comparisons"] = choice_comparison_receipts(evidence, entries, row, chosen, selection["assessments"])
 
     # The path keeps an earlier applicable value even when the newer record
     # reopens this step. Only the current applicable record can authorize work.
