@@ -137,7 +137,7 @@
   "conclusion": {
    "channel": "chat_relayed",
    "decision_id": "UUID",
-   "text": "On the 40 rows of the final test, set aside before any look, the linear model is off by 5.60 mpg on average. The criterion fixed in advance is met. The study says nothing about cars more recent than these data, nor about why: weight is associated with fuel efficiency, nothing more.",
+   "text": "On the 40 rows of the final test, set aside before any look, the linear model is off by 5.80 mpg on average. The criterion fixed in advance is met. The study says nothing about cars more recent than these data, nor about why: weight is associated with fuel efficiency, nothing more.",
    "verdict": "adopt_model"
   },
   "configurations": [
@@ -155,12 +155,12 @@
     },
     "final": {
      "format": "f2",
-     "high": 6.52054,
-     "low": 4.72769,
+     "high": 6.89221,
+     "low": 4.79063,
      "path": "tabular.models.candidate.mae",
      "record_id": "UUID",
-     "text": "5.60 [4.73 ; 6.52]",
-     "value": 5.59977
+     "text": "5.80 [4.79 ; 6.89]",
+     "value": 5.79531
     }
    },
    {
@@ -253,12 +253,12 @@
    },
    "final": {
     "format": "f2",
-    "high": -1.27252,
-    "low": -5.58624,
+    "high": -1.04239,
+    "low": -5.43967,
     "path": "tabular.differences.mae.point",
     "record_id": "UUID",
-    "text": "-3.39 [-5.59 ; -1.27]",
-    "value": -3.39103
+    "text": "-3.20 [-5.44 ; -1.04]",
+    "value": -3.19549
    }
   },
   "metric": "mae",
@@ -900,7 +900,7 @@
     "state": "done",
     "step": "conclusion",
     "title": "Conclude proportionately",
-    "value_words": "On the 40 rows of the final test, set aside before any look, the linear model is off by 5.60 mpg on average. The criterion fixed in advance is met. The study says nothing about cars more recent than these data, nor about why: weight is associated with fuel efficiency, nothing more."
+    "value_words": "On the 40 rows of the final test, set aside before any look, the linear model is off by 5.80 mpg on average. The criterion fixed in advance is met. The study says nothing about cars more recent than these data, nor about why: weight is associated with fuel efficiency, nothing more."
    }
   ],
   "moments": [

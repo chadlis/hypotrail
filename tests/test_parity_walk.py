@@ -852,6 +852,70 @@ def test_a_late_value_is_refused_before_the_read_while_no_late_choice_waits(comp
         assert reads[f"{state}-refused"] == [(True, "INVALID_ARGUMENTS")] * 3, state
 
 
+class _Stop(Exception):
+    pass
+
+
+def _compare(study, arguments):
+    sequence = write_journal.write_sequence(study)
+    code, raw, err = run_cli("compare", "--study", study, *arguments, "--read-sequence", sequence, "--json")
+    assert code == 0 and err == "", raw
+
+
+def _pick_at_current(study, value):
+    code, raw, _ = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", value, "--json")
+    return code, json.loads(raw)
+
+
+def test_a_late_value_after_an_interrupted_comparison_is_refused_after_one_read(tmp_path, monkeypatch):
+    """T25: one development Comparison of three is written, so a late choice may be waiting: the journey is read once, then refused."""
+    study = late_walk_study(tmp_path, monkeypatch)
+    seen = {}
+
+    def observe(state, read):
+        if state != "13-model_choice-run":
+            return
+        first = read["steps"]["current"]["work"]["commands"][0]
+        _compare(study, first["arguments"])
+        reads = []
+        original = journey.read
+        with monkeypatch.context() as patch:
+            patch.setattr(journey, "read", lambda *a, **k: reads.append(1) or original(*a, **k))
+            seen["refusal"] = _pick_at_current(study, "linear")
+        seen["reads"] = len(reads)
+        raise _Stop
+
+    with pytest.raises(_Stop):
+        for _ in late_walk(study, observe):
+            pass
+    code, refusal = seen["refusal"]
+    assert code != 0 and refusal["error"]["code"] == "INVALID_ARGUMENTS" and seen["reads"] == 1
+
+
+def test_a_pick_after_a_recomparison_reads_at_the_model_choice_the_journey_pauses_at(tmp_path, monkeypatch):
+    """T25: at the conclusion, comparing a development pair again stops the model choice applying: the pick reads that step."""
+    study = late_walk_study(tmp_path, monkeypatch)
+    seen = {}
+
+    def observe(state, read):
+        if state == "13-model_choice-run":
+            seen["pair"] = read["steps"]["current"]["work"]["commands"][0]["arguments"]
+        if state != "17-conclusion-pause":
+            return
+        _compare(study, seen["pair"])
+        code, current = _pick_at_current(study, "linear")
+        explicit = read_pause(study, "--step", "model_choice", "--value", "linear")
+        seen["result"] = (code, current, explicit, read_pause(study)["pause"]["id"])
+        raise _Stop
+
+    with pytest.raises(_Stop):
+        for _ in late_walk(study, observe):
+            pass
+    code, current, explicit, waiting = seen["result"]
+    assert waiting == "model_choice"
+    assert code == 0 and current == explicit and current["pause"]["kind"] == "decision"
+
+
 def test_a_pick_at_the_model_choice_or_the_conclusion_reads_at_the_current_step(comparison_walk):
     _, reads, _, _ = comparison_walk
     for state, explicit in (("14-current", "14-linear"), ("17-current", "17-adopt")):
@@ -1017,14 +1081,6 @@ def test_state_eighteen_is_finished_with_no_pending_decision(comparison_walk):
     code, status, err = run_json("status", "--study", study)
     assert code == 0 and err == ""
     assert status["next_step"]["kind"] is None and status["next_step"]["to_handle"] == []
-
-
-def test_a_model_without_an_approved_restatement_cannot_be_proposed(comparison_walk):
-    study, _, _, _ = comparison_walk
-    # The tuned ridge has no approved restatement; the EBM's and the reference's lead to no approved final-test text.
-    for value in ("ridge_nested_cv", "ebm", "mean_baseline", "hgb"):
-        code, raw, _ = run_cli("journey", "--study", study, "--part", "pause", "--step", "model_choice", "--value", value, "--json")
-        assert code != 0 and json.loads(raw)["error"]["code"] in ("INVALID_ARGUMENTS", "ARGUMENTS_NOT_VALID"), value
 
 
 def test_the_kept_reads_are_the_walks_own(comparison_walk):

@@ -392,6 +392,10 @@ def build_parser() -> argparse.ArgumentParser:
     journey_answer.add_argument("--value", nargs="?", const="", metavar="ID")
     journey_answer.add_argument("--words", nargs="?", const="", action="append", default=[], metavar="TEXT")
     journey_answer.add_argument("--channel", nargs="?", metavar="C")
+    journey_answer.add_argument(
+        "--restatement", nargs="?", const="", metavar="TEXT",
+        help="the guide's restatement, shown to the person, for a value the read marks restatement_by guide",
+    )
     journey_answer.add_argument("--read-sequence", nargs="?", metavar="N")
     journey_answer.add_argument("--request-id", nargs="?", metavar="ID")
     journey_answer.add_argument("--json", action="store_true", help="print one JSON object")
@@ -1234,15 +1238,18 @@ def _journey(args) -> int:
 
 _TYPED_PROPOSALS = {
     "prediction_time": ("declared",),
-    "feature_availability": ('keep:[]',),
+    "feature_availability": ('keep:[]', 'keep:["acceleration"]'),
     "split": ("declared",),
     "error_metric": ("mae", "rmse"),
     "preprocessing": ("draft",),
-    "model_variant": ('variants:["ridge_nested_cv","ebm"]',),
+    "model_variant": ('variants:["ridge_nested_cv","ebm"]', 'variants:["ridge_nested_cv"]'),
     "final_test": ("open",),
 }
 # Steps whose pause is a free choice: the person picks a value, then adopts its proposal (`--value`).
 _CHOICE_STEPS = ("success_criterion", "model_choice", "conclusion")
+# The Variants picker is a choice when only the tuned ridge is drafted (D-620, lifted by owner decision "A").
+_PICKED_STEPS = (*_CHOICE_STEPS, "model_variant")
+_RESTATEMENT_LIMIT = 2000
 
 
 def _journey_answer(args) -> int:
@@ -1263,6 +1270,7 @@ def _journey_answer(args) -> int:
         not all((args.pause, args.option, args.channel, args.request_id, args.read_sequence))
         or not args.request_id.strip()
         or args.value == ""
+        or (args.restatement is not None and (not args.restatement.strip() or len(args.restatement) > _RESTATEMENT_LIMIT))
         or re.fullmatch(r"-?[0-9]+", args.read_sequence) is None
         or args.channel not in (decisions.CHAT_CHOICE, decisions.CHAT_RELAYED)
         or bool(args.words) != (args.channel == decisions.CHAT_RELAYED)
@@ -1294,7 +1302,7 @@ def _journey_answer(args) -> int:
                 raise InvalidInputError("PAUSE_NOT_WAITING", "This pause is no longer waiting. Read the Study again.", stage="journey")
             selection = None
             if pause["id"] == args.pause and args.option == "adopt":
-                if pause["id"] in _TYPED_PROPOSALS:
+                if pause["id"] in _TYPED_PROPOSALS and pause["kind"] != "choice":
                     offered = (pause.get("value") or {}).get("id")
                     selected = args.value if args.value is not None else offered
                     if selected is not None:
@@ -1304,18 +1312,44 @@ def _journey_answer(args) -> int:
             if selection is None:
                 option = guide.answer_option(pause, args.pause, args.option, args.value)
                 question, citations = pause["question"], pause["cited_ids"]
+                label = option
             else:
                 question, option, citations = (selection[key] for key in ("question", "option", "cited_ids"))
                 option_id = selection["option_id"]
+                label = selection.get("label", option)
+            guided = selection is not None and selection.get("restatement_by") == "guide"
+            if guided and args.restatement is None:
+                raise InvalidInputError(
+                    "RESTATEMENT_REQUIRED", "This value has no fixed restatement: give the guide's, as shown to the person.",
+                    stage="journey",
+                )
+            if not guided and args.restatement is not None:
+                raise InvalidInputError(
+                    "RESTATEMENT_NOT_ACCEPTED", "This answer records the engine's own restatement: give none.", stage="journey",
+                )
+            if guided:
+                # Owner decision "A" (chadlis/hypotrail#75, comment 7282959254): the guide's sentence, verbatim.
+                question = f"{args.restatement}\n\n{question}"
+                if pause["id"] == "conclusion":
+                    option = args.restatement  # the conclusion's text (spec v2 §4.2), as for the verdicts without one
         else:
             option_id = _replayed_journey_option(args, recorded)
             if option_id is None:
                 raise requests.conflict_between_decisions(args.request_id, recorded["decision_id"], ["option_id"])
             question, option, citations = (recorded[key] for key in ("question", "option", "cited_ids"))
+            label = guide.adoption_label() if args.option == "adopt" else option
+            if args.restatement is not None:
+                question = f'{args.restatement}\n\n{question.rsplit(chr(10) * 2, 1)[-1]}'
+                if args.pause == "conclusion":
+                    option = args.restatement
+            guided = args.restatement is not None
         return {
-            "question": question, "option": option, "author": "human", "source": None, "cited_ids": sorted(set(citations)),
+            "question": question, "option": option, "author": "human",
+            "source": decisions.GUIDE_RESTATEMENT_SOURCE if guided else None, "cited_ids": sorted(set(citations)),
             "question_id": question_id, "option_id": option_id,
-            "words": {"texts": args.words or [option], "channel": args.channel, "by": None, "authenticated": False},
+            # A pick records the picked label, never the option's text (spec v2 §4.2): at the conclusion that text is the
+            # engine's or the guide's, not the person's words.
+            "words": {"texts": args.words or [label], "channel": args.channel, "by": None, "authenticated": False},
         }
 
     record, replayed = decisions.decide(
@@ -1786,7 +1820,7 @@ def _journey_pause(study, spec):
 def _criterion_reply(pause, selected, read_pause, *, persisted=False):
     from hypotrail.ml.tabular import journey
 
-    if pause["id"] not in _CHOICE_STEPS or pause["kind"] != "choice":
+    if pause["id"] not in _PICKED_STEPS or pause["kind"] != "choice":
         return None
     criterion = pause["id"] == "success_criterion"
     selected_choice = next((
@@ -1805,7 +1839,8 @@ def _criterion_reply(pause, selected, read_pause, *, persisted=False):
         return None
     return {
         "question": proposal["question"], "option": proposal.get("conclusion_text") or adopt["label"],
-        "cited_ids": proposal["cited_ids"], "option_id": option_id,
+        "cited_ids": proposal["cited_ids"], "option_id": option_id, "restatement_by": proposal.get("restatement_by"),
+        "label": adopt["label"],
     }
 
 
@@ -1834,7 +1869,7 @@ def _verified_journey_proposal(pause, option_id, read_pause):
 
         return journey.declared_choice(pause, option_id)
     active = (pause.get("value") or {}).get("id")
-    alternate = step == "error_metric"
+    alternate = step in ("error_metric", "feature_availability")
     if active not in _TYPED_PROPOSALS[step] or (active != option_id and not alternate):
         return None
     selectable = step in ("error_metric", "preprocessing")
@@ -1857,7 +1892,7 @@ def _verified_journey_proposal(pause, option_id, read_pause):
         return None
     return {
         "question": proposal["question"], "option": adopt["label"], "cited_ids": proposal["cited_ids"],
-        "option_id": option_id,
+        "option_id": option_id, "restatement_by": proposal.get("restatement_by"),
     }
 
 
@@ -1871,7 +1906,7 @@ def _journey_choice(study, spec, pause, option_id):
             step=step, value=value, **proof,
         )
 
-    if pause["id"] in _CHOICE_STEPS:
+    if pause["id"] in _CHOICE_STEPS or pause["kind"] == "choice":
         return _criterion_reply(pause, option_id, read_pause, persisted=True)
     return _verified_journey_proposal(pause, option_id, read_pause)
 

@@ -256,7 +256,7 @@
         "toolReferenceName": "hypotrailAnswer",
         "displayName": "Answer a Hypotrail journey pause",
         "userDescription": "Records your answer to the current journey pause through the CLI. The final test always requires its own confirmation.",
-        "modelDescription": "Relays the person's answer to the current journey pause through the CLI. Give the pause and option IDs, the value ID if one was selected, and the Write sequence of the read. Use adopt or continue only for a choice the person made. For a picked label omit words; for a typed answer give the person's messages whole and unchanged. The final test always requires separate confirmation.",
+        "modelDescription": "Relays the person's answer to the current journey pause through the CLI. Give the pause and option IDs, the value ID if one was selected, and the Write sequence of the read. Use adopt or continue only for a choice the person made. For a picked label omit words; for a typed answer give the person's messages whole and unchanged. When the pause's restatement_by is guide, give the restatement you showed the person. The final test always requires separate confirmation.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
@@ -283,6 +283,10 @@
                 "type": "string"
               },
               "description": "The person's reply, each message whole and unchanged. Omit for a picked label."
+            },
+            "restatement": {
+              "type": "string",
+              "description": "Only when the pause's restatement_by is guide: your restatement of the value, exactly as you showed it to the person. Omit otherwise."
             },
             "read_sequence": {
               "type": "integer",

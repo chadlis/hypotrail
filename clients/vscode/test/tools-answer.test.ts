@@ -181,3 +181,35 @@ test("the final test's modal names the chosen Configuration read from the path w
     ["journey", `--study=${study}`, "--part=pause"], ["journey", `--study=${study}`, "--part=path"], ["journey", "answer", `--study=${study}`],
   ]);
 });
+
+// Owner decision "A" (chadlis/hypotrail#75, comment 7282959254): a value with no fixed text is restated by the guide.
+const guided = { restatement_by: "guide", question: "Do you adopt this decision?", value: { id: "declared", words: [] } };
+const sentence = "You keep the split the Workload declares, as the guide says it here.";
+
+test("a guide restatement is shown in the confirmation with its provenance and passed to the writer verbatim", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const calls = recorder(t, read(guided), read(guided), success);
+  const args = { study, ...input, restatement: sentence };
+  const prepared = await toolOf(TOOL).prepareInvocation!({ input: args }, {}) as {
+    confirmationMessages: { message: string };
+  };
+  assert.deepEqual(prepared.confirmationMessages.message.split("\n"), [
+    "Step 4/14 · Split", sentence, "Restatement written by the guide in the chat, shown to you", "I adopt this decision",
+    "Recorded as: your decision, picked in the chat and relayed by the guide · not authenticated",
+  ]);
+  assert.deepEqual(JSON.parse(await invokeAlone(TOOL, args)), answered);
+  assert.ok(calls[2].args.includes(`--restatement=${sentence}`));
+});
+
+for (const [code, overrides, reply] of [
+  ["RESTATEMENT_REQUIRED", {}, read(guided)],
+  ["RESTATEMENT_NOT_ACCEPTED", { restatement: sentence }, read()],
+  ["ARGUMENTS_NOT_VALID", { restatement: "   " }, read(guided)],
+] as const) {
+  test(`the journey answer refuses ${code} for a restatement before a writer starts`, async (t) => {
+    const { studies: [study] } = workspace(t, ["study"]);
+    const calls = recorder(t, reply);
+    assert.match(await invokeAlone(TOOL, { study, ...input, ...overrides }), new RegExp(code));
+    assert.equal(calls.length, 1);
+  });
+}
