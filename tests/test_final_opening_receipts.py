@@ -101,3 +101,83 @@ def test_malformed_receipts(replacement):
     writes, exposures = metadata()
     writes[5] = replacement
     assert not matches(writes, exposures)
+
+
+def opening_context(slot="fit.linear", config="linear"):
+    from hypotrail.ml.tabular.final_opening import OpeningChoice
+    choice = OpeningChoice('{"model":"' + slot + '","rule":null}', config, "r1", uid(22), uid(21))
+    records = []
+    journal = []
+    for i, (name, identifier, option) in enumerate((
+        ("success_criterion", 21, "mae:0.1"), ("model_choice", 22, slot), ("final_test", 23, choice.option_id)
+    )):
+        record = dict(kind="decision", schema_version="decision/2", decision_id=uid(identifier),
+                      revision="r1", request_id=f"invented-{i}", read_sequence=2*i, write_sequence=2*i+1,
+                      question_id="journey:" + name, option_id=option, author="proxy", source="invented",
+                      question="Synthetic question", option="Synthetic option", words=None, cited_ids=["r1"])
+        records.append(record)
+        shared = dict(command="decide", request_id=record["request_id"])
+        journal.extend([dict(shared, phase="begin"), dict(shared, phase="end", outcome="completed",
+                            written=[{"kind": "decision", "id": uid(identifier)}])])
+    records[-1].update(author="human", source=None, cited_ids=sorted(["r1", uid(21), uid(22)]))
+    return dict(choice=choice, confirmed_opening=deepcopy(records[-1]), records=records, journal=journal,
+                exposures=[], read_sequence=len(journal))
+
+
+def test_verified_opening_derives_distinct_fit_roles_even_when_baseline_is_selected():
+    from hypotrail.ml.tabular.final_opening import opening_fit_requests
+    kwargs = opening_context("fit.baseline", "mean_baseline")
+    pair = opening_fit_requests(**kwargs)
+    assert pair and len(set(pair)) == 2
+    assert pair == opening_fit_requests(**kwargs)
+    assert pair != opening_fit_requests(**opening_context())
+    writes, exposures = metadata()
+    for i in range(4):
+        writes[i]["request_id"] = pair[i // 2]
+    for count in range(1, 6):
+        journal = kwargs["journal"] + writes[:2*count]
+        assert opening_fit_requests(**{**kwargs, "journal": journal, "read_sequence": len(journal),
+                                       "exposures": exposures[:max(0, count-2)]}) == pair
+    writes[0]["request_id"] = "foreign-fit"
+    assert opening_fit_requests(**{**kwargs, "journal": kwargs["journal"] + writes,
+                                   "read_sequence": 16, "exposures": exposures}) is None
+
+
+@pytest.mark.parametrize("change", ["proxy", "foreign_confirmation", "missing_confirmation", "wrong_citations",
+                                    "stale_cursor", "option", "revision", "another_opening", "omitted_record"])
+def test_unconfirmed_or_mismatched_opening_yields_no_fit_ids(change):
+    from hypotrail.ml.tabular.final_opening import opening_fit_requests
+    kwargs = opening_context()
+    opening = kwargs["records"][-1]
+    if change == "proxy":
+        opening["author"] = "proxy"
+    elif change == "wrong_citations":
+        opening["cited_ids"] = ["r1"]
+    elif change == "stale_cursor":
+        opening["read_sequence"] = 2
+    elif change == "option":
+        opening["option_id"] = "fit.linear"
+    elif change == "revision":
+        opening["revision"] = "r2"
+    elif change == "another_opening":
+        kwargs["records"][0]["question_id"] = "journey:final_test"
+    elif change == "omitted_record":
+        del kwargs["records"][0]
+    if change == "foreign_confirmation":
+        kwargs["confirmed_opening"]["request_id"] = "another-request"
+    elif change == "missing_confirmation":
+        kwargs["confirmed_opening"] = None
+    else:
+        kwargs["confirmed_opening"] = deepcopy(opening)
+    assert opening_fit_requests(**kwargs) is None
+
+
+def test_reused_opening_request_identity_fails_with_matching_receipts():
+    from hypotrail.ml.tabular.final_opening import opening_fit_requests
+    kwargs = opening_context()
+    opening = kwargs["records"][-1]
+    opening["request_id"] = kwargs["records"][0]["request_id"]
+    for entry in kwargs["journal"][-2:]:
+        entry["request_id"] = opening["request_id"]
+    kwargs["confirmed_opening"] = deepcopy(opening)
+    assert opening_fit_requests(**kwargs) is None

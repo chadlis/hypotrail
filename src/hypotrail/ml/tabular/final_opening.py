@@ -159,3 +159,61 @@ def bind_opening_choice(*, revision, declaration, selection, criterion, value) -
     return OpeningChoice(
         canonical.dumps(value).decode("utf-8"), configurations[slot], revision, choice["decision_id"], criterion["decision_id"],
     )
+
+
+def opening_fit_requests(*, choice, confirmed_opening, records, journal, exposures, read_sequence) -> tuple[str, str] | None:
+    """Return the selected and reference request identities for a verified opening prefix.
+
+    A locked caller must supply the bound OpeningChoice, complete owned snapshot, and
+    independently confirmed human Decision. A human author field is not confirmation.
+    The returned identities include consumed slots and confer no permission to run them.
+    """
+    if (
+        not isinstance(choice, OpeningChoice) or not isinstance(confirmed_opening, dict)
+        or not isinstance(records, (list, tuple)) or not isinstance(journal, (list, tuple))
+    ):
+        return None
+    try:
+        minted = [item["id"] for row in journal for item in row.get("written", ()) if item["kind"] == write.DECISION]
+        identifiers = [record["decision_id"] for record in records]
+        requests_started = [
+            row["request_id"] for row in journal if row["phase"] == write_journal.BEGIN and row["request_id"] is not None
+        ]
+        if minted != identifiers or len(set(minted)) != len(minted) or len(set(requests_started)) != len(requests_started):
+            return None
+        for record in records:
+            contracts.validate(record)
+            if record["kind"] != write.DECISION or not decisions.receipt_matches(journal, record):
+                return None
+        openings = [record for record in records if record.get("question_id") == "journey:final_test"]
+        if len(openings) != 1 or openings[0] != confirmed_opening:
+            return None
+        opening = openings[0]
+        citations = [choice.revision, choice.choice_id, choice.criterion_id]
+        if (
+            len(set(citations)) != 3 or opening["cited_ids"] != sorted(citations)
+            or opening["option_id"] != choice.option_id or opening["revision"] != choice.revision
+            or opening["author"] != "human" or opening["read_sequence"] != opening["write_sequence"] - 1
+        ):
+            return None
+        # Each dependency must still be its revision's latest record for its own question.
+        latest = {row.get("question_id"): row for row in records if row["revision"] == choice.revision}
+        model = latest["journey:model_choice"]
+        criterion = latest["journey:success_criterion"]
+        if (
+            model["decision_id"] != choice.choice_id or criterion["decision_id"] != choice.criterion_id
+            or criterion["write_sequence"] >= model["write_sequence"]
+            or model["write_sequence"] + 2 != opening["write_sequence"]
+            or canonical.dumps({"model": model["option_id"], "rule": None}).decode("utf-8") != choice.option_id
+        ):
+            return None
+        identity = [*citations, opening["decision_id"], choice.option_id]
+        requests = tuple(
+            "journey-final-" + canonical.digest([*identity, role, configuration])
+            for role, configuration in (("selected", choice.configuration), ("reference", "mean_baseline"))
+        )
+        if opening_receipts_match(journal, exposures, decision=opening, read_sequence=read_sequence, fit_requests=requests):
+            return requests
+    except (AttributeError, IntegrityError, KeyError, TypeError, ValueError):
+        return None
+    return None
