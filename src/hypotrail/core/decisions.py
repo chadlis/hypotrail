@@ -66,7 +66,7 @@ import re
 import uuid
 from pathlib import Path
 
-from hypotrail.core import artifacts, canonical, contracts, deviations, evaluator, exposure, ranking_reviews, requests, revisions, study_write, write_journal  # `deviations` imports this module too: each uses the other only when called
+from hypotrail.core import artifacts, canonical, contracts, deviations, evaluator, exposure, models_receipts, ranking_reviews, requests, revisions, study_write, write_journal  # `deviations` imports this module too: each uses the other only when called
 from hypotrail.core import explorations
 from hypotrail.core import study as layout
 from hypotrail.core.errors import InvalidInputError
@@ -460,18 +460,30 @@ class VariantProposalEvidence:
     revision: str
     sequence: int
     journal_digest: str
+    continuation_id: str
     assessments: tuple[str, str]
     question: str
     option: str
     option_id: str
 
     def require_match(self, study, spec, read_sequence, wanted):
-        citations = {self.revision, *self.assessments}
+        entries = write_journal.entries(study)
+        training = (row for row in records(study) if row.get("question_id") == "journey:train_eda")
+        continuation = max(training, key=lambda row: row["write_sequence"], default=None)
+        if (
+            continuation is None or continuation["decision_id"] != self.continuation_id
+            or continuation["option_id"] != "continue" or continuation["revision"] != spec["revision"]
+            or continuation["cited_ids"] != [spec["revision"]] or not receipt_matches(entries, continuation)
+        ):
+            raise _invalid("The Variants proposal requires the current Training Continue Decision.")
+        pair = models_receipts.assessment_pair(entries, spec, continuation)
+        citations = {self.revision, *pair}
         if (
             self.study != study.resolve() or self.revision != spec["revision"] or self.sequence != read_sequence
-            or canonical.digest(write_journal.entries(study)) != self.journal_digest
+            or self.assessments != pair or canonical.digest(entries) != self.journal_digest
             or len(citations) != 3 or sorted(citations) != wanted["cited_ids"]
             or wanted["question_id"] != "journey:model_variant" or wanted["option_id"] != self.option_id
+            or self.option_id != 'variants:["ridge_nested_cv","ebm"]'
             or self.question != wanted["question"] or self.option != wanted["option"]
         ):
             raise _invalid("The Decision must match the current Models evidence and Variants proposal.")
