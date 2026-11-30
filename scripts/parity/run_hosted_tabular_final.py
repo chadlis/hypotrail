@@ -11,8 +11,10 @@ Inside this one process tree it:
    temporary directory, which the offline container keeps in memory and removes;
 3. proves that the exact candidate keeps the final test sealed: before an opening, `run ml` on `public_check` is
    refused, and a proxy opening is refused;
-4. measures the candidate's own final evaluation (`predict_final`, the Assessment metrics and the paired bootstrap
-   of its Comparison) on those rows, and compares only the five aggregates the approved reference shows.
+4. runs the candidate's opened final test end to end on those rows, through its CLI writers (two fits, two
+   Assessments, one Comparison, three Exposures), with the opening authority substituted in that one process since
+   the replay may not record the person's `human` Decision (#430), and compares only the five aggregates the
+   approved reference shows.
 
 It prints one of two fixed words. No row, prediction, error or aggregate value leaves the process.
 """
@@ -44,9 +46,13 @@ AGGREGATES = ("chosen_mae", "baseline_mae", "reduction", "reduction_low", "reduc
 TOLERANCE = 1e-9
 LIMIT = 1024 * 1024
 
-# Runs in the candidate's own interpreter: reads the two exports through the candidate's readers, fits as the
-# opened final test fits, and prints the five aggregates to the trusted parent's pipe only.
+# Runs in the candidate's own interpreter, on the scratch Study. The replay records no `human` Decision: the opening
+# authority is the person's alone (#430). It substitutes the candidate's `final_test.opening` for this one process, so
+# that the exact writers of the opened final test run end to end: the two fits, the two Assessments and the one
+# Comparison through the CLI, with their Exposures. It prints the aggregates to the trusted parent's pipe only.
 FINAL_READER = """
+import contextlib
+import io
 import json
 import sys
 from pathlib import Path
@@ -54,33 +60,45 @@ from pathlib import Path
 source = sys.argv.pop(1)
 sys.argv.pop(1)
 sys.path.insert(0, source)
-from hypotrail.core import artifacts, canonical
-from hypotrail.core import study as layout
-from hypotrail.ml.tabular import development, intervals
-from hypotrail.ml.tabular.assess import regression_metrics
-from hypotrail.ml.tabular.configuration import Preparation
-from hypotrail.ml.tabular.run import predict_final
+from hypotrail import cli
+from hypotrail.ml.tabular import final_test
 
-study, chosen = Path(sys.argv[1]), sys.argv[2]
-spec = layout.read_spec(study)
-declaration = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
-train = development.read(study, spec, declaration)
-final = development.read_final(study, spec, declaration)
-target = declaration["target_column"]
-train_targets = [row[target] for row in train.rows]
-targets = {row_id: row[target] for row_id, row in zip(final.ids, final.rows, strict=True)}
-predictions = {}
-for role, name, preparation in (
-    ("control", "mean_baseline", None), ("candidate", chosen, Preparation.from_workload(declaration)),
-):
-    values, _ = predict_final(train.rows, train_targets, final.rows, name, preparation)
-    predictions[role] = dict(zip(final.ids, values, strict=True))
-metrics = {role: regression_metrics(tuple(targets.values()), tuple(model.values()))["mae"] for role, model in predictions.items()}
-resampling = declaration["resampling"]
-report = intervals.paired_bootstrap(targets, predictions, resampling["replicates"], resampling["seed"], level=resampling["level"])
-reduction = report["relative_reductions"]["candidate"]["mae"]
+study, chosen, sequence = sys.argv[1], sys.argv[2], int(sys.argv[3])
+final_test.opening = lambda *_: final_test.Opening("hosted-replay-authority", chosen, sequence)
+
+
+def command(*args):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        code = cli.main([*map(str, args), "--json"])
+    result = json.loads(out.getvalue())
+    if code != 0 or result.get("ok") is not True:
+        raise SystemExit(1)
+    return result
+
+
+def current():
+    return command("status", "--study", study)["write_sequence"]
+
+
+observations = {}
+for name in (chosen, "mean_baseline"):
+    run = command("run", "ml", "--study", study, "--config", name, "--partition", "public_check",
+                  "--request-id", f"parity-final-{name}", "--read-sequence", current())
+    observations[name] = run["observation_set_id"]
+assessments = {}
+for name, identifier in observations.items():
+    assessments[name] = command("assess", "--study", study, "--observations", identifier, "--scorer", "regression_mae_v1",
+                                "--references", "tabular_dev", "--read-sequence", current())["assessment"]
+compared = command("compare", "--study", study, "--control", assessments["mean_baseline"]["assessment_id"],
+                   "--candidate", assessments[chosen]["assessment_id"], "--read-sequence", current())["comparison"]
+status = command("status", "--study", study)
+reduction = compared["tabular"]["relative_reductions"]["mae"]
+mae = {name: record["metrics"][0] for name, record in assessments.items()}
 print(json.dumps({
-    "rows": len(targets), "chosen_mae": metrics["candidate"], "baseline_mae": metrics["control"],
+    "rows": compared["coverage"]["paired"], "exposures": status["exposures"]["recorded_in_this_study"],
+    "metric": [mae[name]["id"] for name in mae], "chosen_mae": mae[chosen]["value"],
+    "baseline_mae": mae["mean_baseline"]["value"], "comparison_mae": compared["tabular"]["models"]["candidate"]["mae"],
     "reduction": reduction["point"], "reduction_low": reduction["low"], "reduction_high": reduction["high"],
 }))
 """
@@ -191,8 +209,10 @@ def replay(source_root, workload, assignment, development, source, *, developmen
         _require(proxy["error"]["code"] == "INVALID_ARGUMENTS")
         _require(command("status", "--study", study)["exposures"]["recorded_in_this_study"] == 0)
 
-        measured = invoke(FINAL_READER, study, "linear")
-    _require(measured.pop("rows") == membership["public_check"] and set(measured) == set(AGGREGATES))
+        measured = invoke(FINAL_READER, study, "linear", 7)
+    _require(measured.pop("rows") == membership["public_check"] and measured.pop("exposures") == 3)
+    _require(measured.pop("metric") == ["mae", "mae"] and measured.pop("comparison_mae") == measured["chosen_mae"])
+    _require(set(measured) == set(AGGREGATES))
     _require(all(isinstance(measured[name], float) and math.isfinite(measured[name]) for name in AGGREGATES))
     _require(all(abs(measured[name] - value) <= TOLERANCE for name, value in zip(AGGREGATES, expected, strict=True)))
     return PASS

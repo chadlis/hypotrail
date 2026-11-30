@@ -115,7 +115,12 @@ def test_the_source_pin_is_the_public_uci_lock():
 
 
 def test_no_development_replay_can_open_the_final_rows():
-    """D-459: "un test vérifie que le job de développement ne peut pas l'ouvrir"."""
+    """D-459: "un test vérifie que le job de développement ne peut pas l'ouvrir".
+
+    This checks that no development route stages or names the final source. The development workers do hold the
+    whole T11 assignment, so their guarantee that no final row leaves is the one below: every worker is offline and
+    only a fixed verdict leaves it.
+    """
     for script in PARITY.glob("*.py"):
         if script.name in ("run_hosted_tabular_final.py", "fetch_private_inputs.py"):
             continue
@@ -148,3 +153,12 @@ def test_only_the_final_profile_stages_the_source(tmp_path):
     with pytest.raises(fetch_private_inputs.Invalid):
         fetch_private_inputs.stage("token", "index.json", "ref", "0" * 64, tmp_path / "final", profile="final", development=pin)
     assert not any(tmp_path.iterdir())
+
+
+def test_every_tabular_worker_is_offline_and_only_a_fixed_verdict_leaves_it():
+    workflow = (ROOT / ".github" / "workflows" / "protected-parity.yml").read_text(encoding="utf-8")
+    step = workflow[workflow.index("- name: Replay the development Configurations in the offline worker"):]
+    step = step[:step.index("\n      - name:")]
+    assert "--read-only --network none" in step and "--log-driver none" in step
+    assert 'if ! verdict=$(run_worker "${command[@]}" 2>/dev/null) || [[ "$verdict" != "$expected" ]]; then' in step
+    assert "printf '%s\\n' \"$verdict\"" in step

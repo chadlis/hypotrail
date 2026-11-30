@@ -143,7 +143,7 @@ def main():
             token,
             os.environ["PARITY_INDEX_PATH"], os.environ["PARITY_INDEX_REF"],
             os.environ["PARITY_INDEX_SHA256"], Path(os.environ["RUNNER_TEMP"]) / "parity-inputs",
-            profile=profile, development=development, source=source,
+            profile=profile, development=development, **({"source": source} if profile == "final" else {}),
         )
     except Exception:
         print("Private input verification failed", file=sys.stderr)

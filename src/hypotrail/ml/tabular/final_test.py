@@ -111,7 +111,10 @@ def _required(study: Path, spec: dict, declaration: Mapping) -> Opening:
 
 
 def require_fit(study: Path, spec: dict, declaration: Mapping, config_id: str, request_id: str) -> Opening:
-    """Permit one final fit of the named Configuration or of the reference, once each."""
+    """Permit one final fit of the named Configuration or of the reference, once each.
+
+    A fit that failed technically does not count: the opening may run that Configuration again.
+    """
     found = _required(study, spec, declaration)
     allowed = (found.configuration, BASELINE)
     if config_id not in allowed:
@@ -120,7 +123,7 @@ def require_fit(study: Path, spec: dict, declaration: Mapping, config_id: str, r
         effective = manifest["effective_config"]
         if (
             effective.get("partition") == PUBLIC_CHECK and _configuration(manifest) == config_id
-            and manifest.get("request_id") != request_id
+            and manifest.get("request_id") != request_id and manifest["technical_status"] != "failed"
         ):
             raise refusal("this Configuration was already run on the final test", attempt_id=manifest["attempt_id"])
     return found

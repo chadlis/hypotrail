@@ -262,3 +262,15 @@ def test_the_run_tool_starts_an_opened_tabular_fit(opened_walk, monkeypatch):
     open_final_test(study, [attempts["linear"]])
     code, payload, err = fit(study, "linear", "public_check")
     assert code == 0, (payload, err)
+
+
+def test_a_study_without_a_journey_cannot_record_an_opening(tmp_path):
+    study = tmp_path / "bike"
+    command("init", "--workload", "bike_day", "--study", study)
+    code, payload, _ = run_json(
+        "decide", "--study", study, "--author", "human", "--question", QUESTION, "--option", OPTION,
+        "--question-id", "journey:final_test", "--option-id", "continue", "--words", WORDS,
+        "--artifact", "anything", "--request-id", "bike-open", "--read-sequence", str(sequence(study)),
+    )
+    assert code != 0 and payload["error"]["code"] == "INVALID_ARGUMENTS"
+    assert command("status", "--study", study)["decisions"] == []
