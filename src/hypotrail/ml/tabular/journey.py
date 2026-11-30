@@ -337,7 +337,7 @@ def read(
     """Read the framing pause from the frozen declaration and the Study's Write journal."""
     quality_read = part == PREPARATION_QUALITY_PART
     if quality_read and (at_sequence is None or quality_part not in QUALITY_PARTS):
-        raise study_write.invalid_arguments("Select a Quality part and the pause sequence.", "journey")
+        raise study_write.invalid_arguments("Select a Quality part and the pause sequence.", study_write.JOURNEY)
     requested_sequence = at_sequence if quality_read else since
     sequence, journal = write_journal.since(study, requested_sequence or 0, include_previous=True)
     if quality_read:
