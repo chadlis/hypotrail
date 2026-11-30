@@ -538,8 +538,8 @@ def decide(
 
 
 def _require_ordinary_answer(answer):
-    if answer["question_id"] == "journey:model_variant":
-        raise _invalid("The current Variants proposal must be recorded by the Track.")
+    if answer["question_id"] in ("journey:model_variant", "journey:model_choice"):
+        raise _invalid("The current model proposal must be recorded by the Track.")
 
 
 def decision_input(study, question, option, author, source, cited_ids, question_id, option_id, words, channel, by, *, owned_spec=False):

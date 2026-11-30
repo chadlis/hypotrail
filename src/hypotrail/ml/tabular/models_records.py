@@ -480,7 +480,7 @@ def owned_decisions(study: Path) -> list[dict]:
     return records
 
 
-def variant_request_owner(study, request_id, entries, records):
+def owned_request_owner(study, request_id, entries, records):
     for row in records:
         if row["request_id"] == request_id:
             return study_write.DECISION, row
@@ -498,9 +498,9 @@ def variant_request_owner(study, request_id, entries, records):
     return None
 
 
-def variant_decision_claim(study, request_id, entries, records):
+def owned_decision_claim(study, request_id, entries, records):
     """Resolve the exact request before opening proposal evidence."""
-    owner = variant_request_owner(study, request_id, entries, records)
+    owner = owned_request_owner(study, request_id, entries, records)
     if owner is None:
         return None
     kind, record = owner
@@ -1084,7 +1084,9 @@ def choice_sides_locked(
     return checked(control_id, baseline), checked(candidate_id, selected[slot - 1] if slot else linear)
 
 
-def _choice_criterion(evidence: ModelsEvidence, entries: Sequence[Mapping], metric: str, comparison_end: int) -> dict:
+def _choice_criterion(
+    evidence: ModelsEvidence, entries: Sequence[Mapping], metric: str, comparison_end: int, *, criterion_end: int | None = None,
+) -> dict:
     """Verify the original framing rule and any subsequent criterion-only changes."""
     from hypotrail.ml.tabular.journey import criterion_id, criterion_options
 
@@ -1121,7 +1123,7 @@ def _choice_criterion(evidence: ModelsEvidence, entries: Sequence[Mapping], metr
         or not measure["write_sequence"] < criterion["write_sequence"] < evidence.continuation["write_sequence"]
     ):
         raise _invalid_prefix()
-    for offset in range(comparison_end, len(entries), 2):
+    for offset in range(comparison_end, len(entries) if criterion_end is None else criterion_end, 2):
         pair = entries[offset:offset + 2]
         identifier, = _written_ids(pair, study_write.DECIDE, pair[0]["request_id"], study_write.DECISION)
         changed = recorded[identifier]
@@ -1141,67 +1143,98 @@ def choice_selection_evidence(
     token: VariantEvidence, *, criterion_for: str | None = None, include_diagnostics: bool = False,
 ) -> dict | None:
     """Derive the fold selection and, when requested, authenticate one candidate's paired criterion outcome."""
+    study = token.models.study
+    with lock.reader_lock(study):
+        spec = layout.read_owned_spec(study)
+        evaluator.refuse_protected(spec, stage=_STAGE)
+        return _choice_selection_snapshot(
+            token, spec, owned_journal(study), criterion_for=criterion_for, include_diagnostics=include_diagnostics,
+        )
+
+
+def _choice_selection_snapshot(token, spec, entries, *, criterion_for, include_diagnostics=False):
+    """Authenticate the selected evidence from the Track's owned journal snapshot."""
     from hypotrail.ml.tabular import comparison, diagnostics, journey
 
     evidence, decision, chosen, fits = token
     study = evidence.study
-    with lock.reader_lock(study):
-        spec = layout.read_owned_spec(study)
-        evaluator.refuse_protected(spec, stage=_STAGE)
-        entries = [
-            _owned_record(study, f"{write_journal.JOURNAL_DIR}/{name}")
-            for name in layout.record_names(study, write_journal.JOURNAL_DIR)
-        ]
-        if spec != evidence.spec or len(entries) != evidence.sequence or canonical.digest(entries) != evidence.journal_digest:
+    evaluator.refuse_protected(spec, stage=_STAGE)
+    if spec != evidence.spec or len(entries) != evidence.sequence or canonical.digest(entries) != evidence.journal_digest:
+        raise _invalid_prefix()
+    if not chosen or len(fits) != len(chosen):
+        return None
+    _, variants = _verify_variant_choice(study, spec, entries, token)
+    assessments = variant_assessment_receipts(evidence, entries, decision, fits)
+    if len(assessments) != len(fits):
+        return None
+    comparisons = _choice_comparison_records(evidence, entries, decision, chosen, assessments)
+    if len(comparisons) != 1 + len(fits):
+        return None
+    comparison_end = decision["write_sequence"] + 1 + 4 * len(fits) + 2 * len(comparisons)
+
+    baseline, linear = evidence.records
+    scorer = scorers.get(evidence.scorer_id)
+
+    def side(model, identifier):
+        scored = _verify_assessment(
+            study, spec, identifier, model.observation["observation_set_id"], model.references,
+            scorer, evidence.declaration["memberships"][DEV], owned_handles=True,
+        )
+        return comparison.check_side(study, spec, identifier, scored, model.observation, model.manifest)
+
+    control = side(baseline, baseline.ids.assessment_id)
+    candidates = {"linear": side(linear, linear.ids.assessment_id)}
+    for name, variant, identifier in zip(chosen, variants, assessments, strict=True):
+        candidates[name] = side(variant, identifier)
+    criterion = None
+    if criterion_for is not None or len(entries) != comparison_end:
+        criterion = _choice_criterion(evidence, entries, scorer.metric_id, comparison_end)
+    numeric_check = None
+    if criterion_for is not None:
+        if criterion_for not in candidates:
             raise _invalid_prefix()
-        if not chosen or len(fits) != len(chosen):
-            return None
-        _, variants = _verify_variant_choice(study, spec, entries, token)
-        assessments = variant_assessment_receipts(evidence, entries, decision, fits)
-        if len(assessments) != len(fits):
-            return None
-        comparisons = _choice_comparison_records(evidence, entries, decision, chosen, assessments)
-        if len(comparisons) != 1 + len(fits):
-            return None
-        comparison_end = decision["write_sequence"] + 1 + 4 * len(fits) + 2 * len(comparisons)
+        record = comparisons[("linear", *chosen).index(criterion_for)]
+        numeric_check = (record, evidence.declaration["resampling"])
+    points = comparison.read_selection_points(study, control, candidates, read_verified=read_owned_verified)
+    derived = comparison.fold_selection(control, candidates, points, metric=scorer.metric_id, verify_summary=numeric_check)
+    result = {"comparison_ids": tuple(row["comparison_id"] for row in comparisons), "metric": scorer.metric_id, **derived}
+    if criterion_for is not None:
+        result["verified_comparison"] = {"comparison_id": record["comparison_id"], "tabular": record["tabular"]}
+        result["criterion"] = {
+            **criterion, "assessment": journey.criterion_assessment(criterion["value"], record, configuration=criterion_for),
+        }
+    if include_diagnostics:
+        result["diagnostics"] = diagnostics.choice_diagnostics(
+            study, spec, evidence.declaration, evidence.preparation, evidence.development_sha256,
+            points.targets, points.predictions["linear"], points.reference, read_verified=read_owned_verified,
+        )
+    return result
 
-        baseline, linear = evidence.records
-        scorer = scorers.get(evidence.scorer_id)
 
-        def side(model, identifier):
-            scored = _verify_assessment(
-                study, spec, identifier, model.observation["observation_set_id"], model.references,
-                scorer, evidence.declaration["memberships"][DEV], owned_handles=True,
-            )
-            return comparison.check_side(study, spec, identifier, scored, model.observation, model.manifest)
-
-        control = side(baseline, baseline.ids.assessment_id)
-        candidates = {"linear": side(linear, linear.ids.assessment_id)}
-        for name, variant, identifier in zip(chosen, variants, assessments, strict=True):
-            candidates[name] = side(variant, identifier)
-        criterion = None
-        if criterion_for is not None or len(entries) != comparison_end:
-            criterion = _choice_criterion(evidence, entries, scorer.metric_id, comparison_end)
-        numeric_check = None
-        if criterion_for is not None:
-            if criterion_for not in candidates:
-                raise _invalid_prefix()
-            record = comparisons[("linear", *chosen).index(criterion_for)]
-            numeric_check = (record, evidence.declaration["resampling"])
-        points = comparison.read_selection_points(study, control, candidates, read_verified=read_owned_verified)
-        derived = comparison.fold_selection(control, candidates, points, metric=scorer.metric_id, verify_summary=numeric_check)
-        result = {"comparison_ids": tuple(row["comparison_id"] for row in comparisons), "metric": scorer.metric_id, **derived}
-        if criterion_for is not None:
-            result["verified_comparison"] = {"comparison_id": record["comparison_id"], "tabular": record["tabular"]}
-            result["criterion"] = {
-                **criterion, "assessment": journey.criterion_assessment(criterion["value"], record, configuration=criterion_for),
-            }
-        if include_diagnostics:
-            result["diagnostics"] = diagnostics.choice_diagnostics(
-                study, spec, evidence.declaration, evidence.preparation, evidence.development_sha256,
-                points.targets, points.predictions["linear"], points.reference, read_verified=read_owned_verified,
-            )
-        return result
+def _recorded_model_choice(evidence, entries, recorded, selection):
+    """Project the terminal selected-fit receipt after the complete Development comparison prefix."""
+    comparisons = selection["comparisons"]
+    revision = evidence.spec["revision"]
+    history = decisions.history_in_scope(recorded, "journey:model_choice", revision, verified_ids=comparisons)
+    current = [row for row in history if row["revision"] == revision]
+    if not current:
+        return None
+    chosen = selection["adopted"]
+    comparison_end = selection["decision"]["write_sequence"] + 1 + 4 * len(chosen) + 2 * len(comparisons)
+    variant_ids = ("fit.variant", "fit.variant:2", "fit.variant:3")[:len(chosen)]
+    offered = {"fit.linear", "fit.baseline", *variant_ids}
+    row = current[-1]
+    if (
+        len(current) != 1 or len(comparisons) != len(chosen) + 1 or not row["applies"]
+        or row["read_sequence"] != len(entries) - 2 or row["read_sequence"] < comparison_end
+        or row["write_sequence"] != len(entries) - 1 or not decisions.receipt_matches(entries, row)
+        or row["option_id"] not in offered or row["cited_ids"] != sorted([revision, *comparisons])
+    ):
+        raise _invalid_prefix()
+    _choice_criterion(
+        evidence, entries, scorers.get(evidence.scorer_id).metric_id, comparison_end, criterion_end=row["read_sequence"],
+    )
+    return row
 
 
 def variant_selection(
@@ -1256,6 +1289,9 @@ def variant_selection(
                     selection["assessments"] = variant_assessment_receipts(evidence, entries, row, fits)
                     if len(selection["assessments"]) == len(chosen):
                         selection["comparisons"] = choice_comparison_receipts(evidence, entries, row, chosen, selection["assessments"])
+
+    if "comparisons" in selection:
+        selection["model_choice"] = _recorded_model_choice(evidence, entries, recorded_decisions, selection)
 
     # The path keeps an earlier applicable value even when the newer record
     # reopens this step. Only the current applicable record can authorize work.

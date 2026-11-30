@@ -20,7 +20,7 @@ COMPARE = "hypotrail.core.comparison:compare"
 COMPARE_CHOICE = "hypotrail.ml.tabular.comparison:compare_choice"
 RECOVER = "hypotrail.core.state:recover"
 REPORT = "hypotrail.report.command:report"
-VARIANT_DECIDE = "hypotrail.ml.tabular.journey:_write_variant_decision"
+VARIANT_DECIDE = "hypotrail.ml.tabular.journey:_write_model_decision"
 DECIDE = "hypotrail.core.decisions:decide"
 DEVIATION = "hypotrail.core.deviations:record"
 REVIEW_IMPORT = "hypotrail.core.ranking_reviews:import_receipt"
@@ -186,7 +186,7 @@ LOCKED_PATHS = {
     REPORT: {"writer": "report", "reads_sequence": True, "lock_held": "report", "after": "report examples"},
     VARIANT_DECIDE: {
         "writer": "decide", "reads_sequence": True, "lock_held": "decide variant",
-        "after": "decide variant Workload", "stale_check_in": "_record_variant_locked",
+        "after": "decide variant Workload", "stale_check_in": "_record_model_locked",
     },
     DECIDE: {
         "writer": "decide", "reads_sequence": True, "lock_held": "decide", "after": "decide cited id", "stale_check_in": "_decide_locked",
@@ -240,7 +240,7 @@ SKIPPED_CALLS = {
         "gather.load": "it reads again the records the page read and verified before the lock",
         "gather.touched": "it lists what the model just loaded shows",
     }),
-    "decide variant Workload": ("_current_variant_offer", {}),
+    "decide variant Workload": ("_current_model_offer", {}),
     "decide cited id": ("held_ids", {"layout.read_spec": SPEC_READ}),
     "deviation cited id": ("_check_cited", {}),
     "review import receipt": ("_read_receipt", {}),
