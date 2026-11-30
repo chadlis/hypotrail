@@ -4,6 +4,8 @@ import csv
 import hashlib
 import json
 import random
+import re
+from pathlib import Path
 
 from _study_helpers import EXAMPLES, run_cli
 from test_tabular_init import initialize
@@ -93,3 +95,112 @@ def advance(study, sequence, request_id):
     )
     assert err == "", err
     return code, json.loads(raw)
+
+
+# The kept states of the approved twin this walk reaches, in order, with the reply that leaves each one: an answer
+# (`continue`, `adopt`, or a choice value then `adopt`) or `advance` for work that waits for no answer.
+STATES = (
+    ("01-discover_data", "continue"), ("02-prediction_time-pause", "adopt"),
+    ("03-feature_availability-pause", "adopt"), ("04-split-pause", "adopt+advance"),
+    ("05-error_metric-pause", "adopt"), ("06-success_criterion-pause", "0.1"),
+    ("07-structural_eda-run", "advance"), ("08-preprocessing-pause", "adopt"), ("09-train_eda-run", "advance"),
+    ("10-train_eda-read", "continue"), ("11-models-run", "advance"), ("12-model_variant-pause", "adopt"),
+    ("12b-model_variant-run", "advance"), ("13-model_choice-run", "advance"), ("14-model_choice-pause", "linear"),
+)
+KEPT_STATES = tuple(state for state, _ in STATES if state != "12b-model_variant-run")
+# The words the person types at the Model choice in the approved twin (spec v2 §1.4, step 12).
+MODEL_CHOICE_WORDS = "Yes, I adopt the linear model, because it is the simplest within one standard error of the best."
+
+
+def walk(study, observe=lambda state, read: None):
+    """Yield `(state, read, reply)` at each kept state, then `("after", read, None)`; every write goes through the CLI.
+
+    `observe(state, read)` runs at each state before its reply, while the Study is still in that state.
+    """
+    for number, (state, action) in enumerate(STATES, 1):
+        read = read_pause(study)
+        observe(state, read)
+        if action == "advance":
+            code, reply = advance(study, read["write_sequence"], f"synthetic-parity-walk-{number}")
+        else:
+            value = None if action in ("continue", "adopt", "adopt+advance") else action
+            option = "continue" if action == "continue" else "adopt"
+            words = (MODEL_CHOICE_WORDS,) if state == "14-model_choice-pause" else ()
+            code, reply = answer(
+                study, read, option=option, value=value, words=words, request_id=f"synthetic-parity-walk-{number}",
+            )
+            if code == 0 and action == "adopt+advance":
+                code, reply = advance(study, reply["write_sequence"], f"synthetic-parity-walk-{number}-work")
+        assert code == 0, (state, reply)
+        yield state, read, reply
+    read = read_pause(study)
+    observe("after", read)
+    yield "after", read, None
+
+
+KEPT = Path(__file__).resolve().parent.parent / "clients" / "vscode" / "test" / "cli" / "parity-mpg"
+_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+_DIGEST = re.compile(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])")
+_PLACEHOLDER = re.compile(r"(?:[a-z_]+-)?(?:SHA256|UUID|SHORT)")
+_SHORT = re.compile(r"\b([a-z_]+)-[0-9a-f]{16}\b")
+_TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:\+00:00|Z)")
+
+
+def _rounded(value):
+    if isinstance(value, float):
+        return float(f"{value:.6g}")
+    if isinstance(value, dict):
+        return {key: _rounded(item) for key, item in value.items()}
+    if isinstance(value, list):
+        items = [_rounded(item) for item in value]
+        # A list of record IDs alone is ordered by the IDs, which the replacement hides: keep it in a stable order.
+        if items and all(isinstance(item, str) and _PLACEHOLDER.fullmatch(item) for item in items):
+            items.sort()
+        # `status` lists the Attempts by their random IDs: keep them in the order of their requests.
+        if items and all(isinstance(item, dict) and "attempt_id" in item and "request_id" in item for item in items):
+            items.sort(key=lambda item: item["request_id"])
+        return items
+    return value
+
+
+def kept_text(raw: str, study) -> str:
+    """A read as kept: record IDs, digests, times and the scratch folder replaced, floats at six significant digits."""
+    text = _UUID.sub("UUID", raw.replace(str(study), "SCRATCH"))
+    text = _SHORT.sub(r"\1-SHORT", _TIME.sub("TIME", _DIGEST.sub("SHA256", text)))
+    return json.dumps(_rounded(json.loads(text)), ensure_ascii=False, indent=1, sort_keys=True) + "\n"
+
+
+def kept_reads(study, state) -> dict:
+    """The two reads kept at a state: `status` and the whole `journey` read."""
+    reads = {}
+    for name, arguments in (("status", ("status", "--study", study, "--json")),
+                            ("journey", ("journey", "--study", study, "--part", "all", "--json"))):
+        code, raw, err = run_cli(*arguments)
+        assert code == 0 and err == "", (state, name, raw)
+        reads[f"{state}.{name}.out"] = kept_text(raw, study)
+    return reads
+
+
+def kept_states(tmp_path, monkeypatch) -> dict:
+    """Walk a fresh synthetic Study and return each kept state's reads, by file name."""
+    study = late_walk_study(tmp_path, monkeypatch)
+    reads = {}
+    for _ in walk(study, lambda state, read: reads.update(kept_reads(study, state)) if state in KEPT_STATES else None):
+        pass
+    return reads
+
+
+if __name__ == "__main__":  # regenerate the kept reads: python tests/_parity_late_walk.py
+    import sys
+    import tempfile
+
+    import pytest
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    with tempfile.TemporaryDirectory() as scratch, pytest.MonkeyPatch.context() as patch:
+        made = kept_states(Path(scratch), patch)
+    KEPT.mkdir(parents=True, exist_ok=True)
+    for old in KEPT.glob("*.out"):
+        old.unlink()
+    for name, text in made.items():
+        (KEPT / name).write_text(text, encoding="utf-8")

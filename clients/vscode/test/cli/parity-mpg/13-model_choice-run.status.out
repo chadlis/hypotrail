@@ -1,0 +1,934 @@
+{
+ "assessments": [
+  {
+   "assessment_id": "UUID",
+   "counts": {
+    "attempted": 400,
+    "correct": null,
+    "errored": 0,
+    "expected": 400,
+    "incorrect": null,
+    "produced": 400,
+    "scored": 400,
+    "unscored": 0
+   },
+   "kind": "assessment",
+   "limitations": [
+    "These are development errors on out-of-fold predictions."
+   ],
+   "metrics": [
+    {
+     "denominator": 400,
+     "direction": "lower_is_better",
+     "id": "mae",
+     "reason": null,
+     "status": "scored",
+     "unit": "mpg",
+     "value": 10.7306
+    },
+    {
+     "denominator": 400,
+     "direction": "lower_is_better",
+     "id": "rmse",
+     "reason": null,
+     "status": "scored",
+     "unit": "mpg",
+     "value": 13.289
+    },
+    {
+     "denominator": 400,
+     "direction": "descriptive",
+     "id": "mean_residual",
+     "reason": null,
+     "status": "scored",
+     "unit": "mpg",
+     "value": -1.20792e-15
+    }
+   ],
+   "observation_set_id": "UUID",
+   "per_item_ref": {
+    "media_type": "text/csv",
+    "path": "assessments/UUID/per_item.csv",
+    "role": "per_item",
+    "sha256": "SHA256",
+    "size_bytes": 25606
+   },
+   "recorded_at": "TIME",
+   "references_ref": {
+    "media_type": "text/csv",
+    "path": "attempts/UUID/references.csv",
+    "role": "references",
+    "sha256": "SHA256",
+    "size_bytes": 8767
+   },
+   "rescoring": null,
+   "schema_version": "assessment/1",
+   "scorer": {
+    "config_digest": "SHA256",
+    "id": "regression_mae_v1",
+    "version": "1"
+   },
+   "study_revision": {
+    "number": 1,
+    "protocol_digest": "SHA256",
+    "revision": "SHA256"
+   }
+  },
+  {
+   "assessment_id": "UUID",
+   "counts": {
+    "attempted": 400,
+    "correct": null,
+    "errored": 0,
+    "expected": 400,
+    "incorrect": null,
+    "produced": 400,
+    "scored": 400,
+    "unscored": 0
+   },
+   "kind": "assessment",
+   "limitations": [
+    "These are development errors on out-of-fold predictions."
+   ],
+   "metrics": [
+    {
+     "denominator": 400,
+     "direction": "lower_is_better",
+     "id": "mae",
+     "reason": null,
+     "status": "scored",
+     "unit": "mpg",
+     "value": 7.3237
+    },
+    {
+     "denominator": 400,
+     "direction": "lower_is_better",
+     "id": "rmse",
+     "reason": null,
+     "status": "scored",
+     "unit": "mpg",
+     "value": 8.64353
+    },
+    {
+     "denominator": 400,
+     "direction": "descriptive",
+     "id": "mean_residual",
+     "reason": null,
+     "status": "scored",
+     "unit": "mpg",
+     "value": -3.48934e-09
+    }
+   ],
+   "observation_set_id": "UUID",
+   "per_item_ref": {
+    "media_type": "text/csv",
+    "path": "assessments/UUID/per_item.csv",
+    "role": "per_item",
+    "sha256": "SHA256",
+    "size_bytes": 26207
+   },
+   "recorded_at": "TIME",
+   "references_ref": {
+    "media_type": "text/csv",
+    "path": "attempts/UUID/references.csv",
+    "role": "references",
+    "sha256": "SHA256",
+    "size_bytes": 8767
+   },
+   "rescoring": null,
+   "schema_version": "assessment/1",
+   "scorer": {
+    "config_digest": "SHA256",
+    "id": "regression_mae_v1",
+    "version": "1"
+   },
+   "study_revision": {
+    "number": 1,
+    "protocol_digest": "SHA256",
+    "revision": "SHA256"
+   }
+  },
+  {
+   "assessment_id": "UUID",
+   "counts": {
+    "attempted": 400,
+    "correct": null,
+    "errored": 0,
+    "expected": 400,
+    "incorrect": null,
+    "produced": 400,
+    "scored": 400,
+    "unscored": 0
+   },
+   "kind": "assessment",
+   "limitations": [
+    "These are development errors on out-of-fold predictions."
+   ],
+   "metrics": [
+    {
+     "denominator": 400,
+     "direction": "lower_is_better",
+     "id": "mae",
+     "reason": null,
+     "status": "scored",
+     "unit": "mpg",
+     "value": 7.32886
+    },
+    {
+     "denominator": 400,
+     "direction": "lower_is_better",
+     "id": "rmse",
+     "reason": null,
+     "status": "scored",
+     "unit": "mpg",
+     "value": 8.64527
+    },
+    {
+     "denominator": 400,
+     "direction": "descriptive",
+     "id": "mean_residual",
+     "reason": null,
+     "status": "scored",
+     "unit": "mpg",
+     "value": -3.26527e-09
+    }
+   ],
+   "observation_set_id": "UUID",
+   "per_item_ref": {
+    "media_type": "text/csv",
+    "path": "assessments/UUID/per_item.csv",
+    "role": "per_item",
+    "sha256": "SHA256",
+    "size_bytes": 26204
+   },
+   "recorded_at": "TIME",
+   "references_ref": {
+    "media_type": "text/csv",
+    "path": "attempts/UUID/references.csv",
+    "role": "references",
+    "sha256": "SHA256",
+    "size_bytes": 8767
+   },
+   "rescoring": null,
+   "schema_version": "assessment/1",
+   "scorer": {
+    "config_digest": "SHA256",
+    "id": "regression_mae_v1",
+    "version": "1"
+   },
+   "study_revision": {
+    "number": 1,
+    "protocol_digest": "SHA256",
+    "revision": "SHA256"
+   }
+  },
+  {
+   "assessment_id": "UUID",
+   "counts": {
+    "attempted": 400,
+    "correct": null,
+    "errored": 0,
+    "expected": 400,
+    "incorrect": null,
+    "produced": 400,
+    "scored": 400,
+    "unscored": 0
+   },
+   "kind": "assessment",
+   "limitations": [
+    "These are development errors on out-of-fold predictions."
+   ],
+   "metrics": [
+    {
+     "denominator": 400,
+     "direction": "lower_is_better",
+     "id": "mae",
+     "reason": null,
+     "status": "scored",
+     "unit": "mpg",
+     "value": 6.94348
+    },
+    {
+     "denominator": 400,
+     "direction": "lower_is_better",
+     "id": "rmse",
+     "reason": null,
+     "status": "scored",
+     "unit": "mpg",
+     "value": 7.71244
+    },
+    {
+     "denominator": 400,
+     "direction": "descriptive",
+     "id": "mean_residual",
+     "reason": null,
+     "status": "scored",
+     "unit": "mpg",
+     "value": 0.000576509
+    }
+   ],
+   "observation_set_id": "UUID",
+   "per_item_ref": {
+    "media_type": "text/csv",
+    "path": "assessments/UUID/per_item.csv",
+    "role": "per_item",
+    "sha256": "SHA256",
+    "size_bytes": 26155
+   },
+   "recorded_at": "TIME",
+   "references_ref": {
+    "media_type": "text/csv",
+    "path": "attempts/UUID/references.csv",
+    "role": "references",
+    "sha256": "SHA256",
+    "size_bytes": 8767
+   },
+   "rescoring": null,
+   "schema_version": "assessment/1",
+   "scorer": {
+    "config_digest": "SHA256",
+    "id": "regression_mae_v1",
+    "version": "1"
+   },
+   "study_revision": {
+    "number": 1,
+    "protocol_digest": "SHA256",
+    "revision": "SHA256"
+   }
+  }
+ ],
+ "attempts": [
+  {
+   "artifacts": [
+    {
+     "media_type": "application/json",
+     "path": "attempts/UUID/observation_set.json",
+     "referenced": true,
+     "role": "observation_set",
+     "sha256": "SHA256",
+     "size_bytes": 993
+    },
+    {
+     "media_type": "text/csv",
+     "path": "attempts/UUID/observations.csv",
+     "referenced": true,
+     "role": "observations",
+     "sha256": "SHA256",
+     "size_bytes": 20119
+    },
+    {
+     "media_type": "text/csv",
+     "path": "attempts/UUID/predictions.csv",
+     "referenced": true,
+     "role": "predictions",
+     "sha256": "SHA256",
+     "size_bytes": 16105
+    },
+    {
+     "media_type": "text/csv",
+     "path": "attempts/UUID/references.csv",
+     "referenced": true,
+     "role": "references",
+     "sha256": "SHA256",
+     "size_bytes": 8767
+    }
+   ],
+   "attempt_id": "UUID",
+   "finished_at": "TIME",
+   "item_counts": {
+    "failed": 0,
+    "missing": 0,
+    "produced": 400
+   },
+   "mode": "native_ml",
+   "observation_set_id": "UUID",
+   "operation": "execute",
+   "outcome_unknown": false,
+   "partition": "dev",
+   "reason": null,
+   "recoverable": false,
+   "request_id": "synthetic-parity-walk-11-1",
+   "retry_of": null,
+   "started_at": "TIME",
+   "technical_status": "completed",
+   "temporary_files": [],
+   "writer_alive": false
+  },
+  {
+   "artifacts": [
+    {
+     "media_type": "application/json",
+     "path": "attempts/UUID/observation_set.json",
+     "referenced": true,
+     "role": "observation_set",
+     "sha256": "SHA256",
+     "size_bytes": 986
+    },
+    {
+     "media_type": "text/csv",
+     "path": "attempts/UUID/observations.csv",
+     "referenced": true,
+     "role": "observations",
+     "sha256": "SHA256",
+     "size_bytes": 24635
+    },
+    {
+     "media_type": "text/csv",
+     "path": "attempts/UUID/predictions.csv",
+     "referenced": true,
+     "role": "predictions",
+     "sha256": "SHA256",
+     "size_bytes": 20621
+    },
+    {
+     "media_type": "text/csv",
+     "path": "attempts/UUID/references.csv",
+     "referenced": true,
+     "role": "references",
+     "sha256": "SHA256",
+     "size_bytes": 8767
+    }
+   ],
+   "attempt_id": "UUID",
+   "finished_at": "TIME",
+   "item_counts": {
+    "failed": 0,
+    "missing": 0,
+    "produced": 400
+   },
+   "mode": "native_ml",
+   "observation_set_id": "UUID",
+   "operation": "execute",
+   "outcome_unknown": false,
+   "partition": "dev",
+   "reason": null,
+   "recoverable": false,
+   "request_id": "synthetic-parity-walk-11-3",
+   "retry_of": null,
+   "started_at": "TIME",
+   "technical_status": "completed",
+   "temporary_files": [],
+   "writer_alive": false
+  },
+  {
+   "artifacts": [
+    {
+     "media_type": "application/json",
+     "path": "attempts/UUID/observation_set.json",
+     "referenced": true,
+     "role": "observation_set",
+     "sha256": "SHA256",
+     "size_bytes": 995
+    },
+    {
+     "media_type": "text/csv",
+     "path": "attempts/UUID/observations.csv",
+     "referenced": true,
+     "role": "observations",
+     "sha256": "SHA256",
+     "size_bytes": 24657
+    },
+    {
+     "media_type": "text/csv",
+     "path": "attempts/UUID/predictions.csv",
+     "referenced": true,
+     "role": "predictions",
+     "sha256": "SHA256",
+     "size_bytes": 20643
+    },
+    {
+     "media_type": "text/csv",
+     "path": "attempts/UUID/references.csv",
+     "referenced": true,
+     "role": "references",
+     "sha256": "SHA256",
+     "size_bytes": 8767
+    }
+   ],
+   "attempt_id": "UUID",
+   "finished_at": "TIME",
+   "item_counts": {
+    "failed": 0,
+    "missing": 0,
+    "produced": 400
+   },
+   "mode": "native_ml",
+   "observation_set_id": "UUID",
+   "operation": "execute",
+   "outcome_unknown": false,
+   "partition": "dev",
+   "reason": null,
+   "recoverable": false,
+   "request_id": "synthetic-parity-walk-13-1",
+   "retry_of": null,
+   "started_at": "TIME",
+   "technical_status": "completed",
+   "temporary_files": [],
+   "writer_alive": false
+  },
+  {
+   "artifacts": [
+    {
+     "media_type": "application/json",
+     "path": "attempts/UUID/observation_set.json",
+     "referenced": true,
+     "role": "observation_set",
+     "sha256": "SHA256",
+     "size_bytes": 983
+    },
+    {
+     "media_type": "text/csv",
+     "path": "attempts/UUID/observations.csv",
+     "referenced": true,
+     "role": "observations",
+     "sha256": "SHA256",
+     "size_bytes": 24689
+    },
+    {
+     "media_type": "text/csv",
+     "path": "attempts/UUID/predictions.csv",
+     "referenced": true,
+     "role": "predictions",
+     "sha256": "SHA256",
+     "size_bytes": 20675
+    },
+    {
+     "media_type": "text/csv",
+     "path": "attempts/UUID/references.csv",
+     "referenced": true,
+     "role": "references",
+     "sha256": "SHA256",
+     "size_bytes": 8767
+    }
+   ],
+   "attempt_id": "UUID",
+   "finished_at": "TIME",
+   "item_counts": {
+    "failed": 0,
+    "missing": 0,
+    "produced": 400
+   },
+   "mode": "native_ml",
+   "observation_set_id": "UUID",
+   "operation": "execute",
+   "outcome_unknown": false,
+   "partition": "dev",
+   "reason": null,
+   "recoverable": false,
+   "request_id": "synthetic-parity-walk-13-3",
+   "retry_of": null,
+   "started_at": "TIME",
+   "technical_status": "completed",
+   "temporary_files": [],
+   "writer_alive": false
+  }
+ ],
+ "check_informed": [],
+ "comparisons": [],
+ "decisions": [
+  {
+   "applies": true,
+   "author": "human",
+   "cited_ids": [
+    "SHA256"
+   ],
+   "decision_id": "UUID",
+   "evidence_change": null,
+   "kind": "decision",
+   "level": "relayed",
+   "option": "Let's continue",
+   "option_id": "continue",
+   "question": "The data card is shown. Shall we move on to the prediction moment?",
+   "question_id": "journey:discover_data",
+   "read_sequence": 2,
+   "reasons": [],
+   "request_id": "synthetic-parity-walk-1",
+   "revision": "SHA256",
+   "schema_version": "decision/2",
+   "source": null,
+   "words": {
+    "authenticated": false,
+    "by": null,
+    "channel": "chat_choice",
+    "texts": [
+     "Let's continue"
+    ]
+   },
+   "write_sequence": 3
+  },
+  {
+   "applies": true,
+   "author": "human",
+   "cited_ids": [
+    "SHA256"
+   ],
+   "decision_id": "UUID",
+   "evidence_change": null,
+   "kind": "decision",
+   "level": "relayed",
+   "option": "I adopt this decision",
+   "option_id": "declared",
+   "question": "You predict when the technical characteristics are fixed, before fuel efficiency is measured.\n\nDo you adopt this decision?",
+   "question_id": "journey:prediction_time",
+   "read_sequence": 4,
+   "reasons": [],
+   "request_id": "synthetic-parity-walk-2",
+   "revision": "SHA256",
+   "schema_version": "decision/2",
+   "source": null,
+   "words": {
+    "authenticated": false,
+    "by": null,
+    "channel": "chat_choice",
+    "texts": [
+     "I adopt this decision"
+    ]
+   },
+   "write_sequence": 5
+  },
+  {
+   "applies": true,
+   "author": "human",
+   "cited_ids": [
+    "SHA256"
+   ],
+   "decision_id": "UUID",
+   "evidence_change": null,
+   "kind": "decision",
+   "level": "relayed",
+   "option": "I adopt this decision",
+   "option_id": "keep:[]",
+   "question": "You keep cylinders, displacement, horsepower, weight and origin, known when the technical characteristics are fixed; you exclude acceleration because its availability at the prediction moment is not documented.\n\nDo you adopt this decision?",
+   "question_id": "journey:feature_availability",
+   "read_sequence": 6,
+   "reasons": [],
+   "request_id": "synthetic-parity-walk-3",
+   "revision": "SHA256",
+   "schema_version": "decision/2",
+   "source": null,
+   "words": {
+    "authenticated": false,
+    "by": null,
+    "channel": "chat_choice",
+    "texts": [
+     "I adopt this decision"
+    ]
+   },
+   "write_sequence": 7
+  },
+  {
+   "applies": true,
+   "author": "human",
+   "cited_ids": [
+    "SHA256"
+   ],
+   "decision_id": "UUID",
+   "evidence_change": null,
+   "kind": "decision",
+   "level": "relayed",
+   "option": "I adopt this decision",
+   "option_id": "declared",
+   "question": "You evaluate with a five-fold cross-validation on the development rows, in contiguous blocks ordered by model year; the final test stays sealed.\n\nDo you adopt this decision?",
+   "question_id": "journey:split",
+   "read_sequence": 8,
+   "reasons": [],
+   "request_id": "synthetic-parity-walk-4",
+   "revision": "SHA256",
+   "schema_version": "decision/2",
+   "source": null,
+   "words": {
+    "authenticated": false,
+    "by": null,
+    "channel": "chat_choice",
+    "texts": [
+     "I adopt this decision"
+    ]
+   },
+   "write_sequence": 9
+  },
+  {
+   "applies": true,
+   "author": "human",
+   "cited_ids": [
+    "SHA256"
+   ],
+   "decision_id": "UUID",
+   "evidence_change": null,
+   "kind": "decision",
+   "level": "relayed",
+   "option": "I adopt this decision",
+   "option_id": "mae",
+   "question": "You measure the error with the mean absolute error (MAE), in mpg, the unit of the target.\n\nDo you adopt this decision?",
+   "question_id": "journey:error_metric",
+   "read_sequence": 12,
+   "reasons": [],
+   "request_id": "synthetic-parity-walk-5",
+   "revision": "SHA256",
+   "schema_version": "decision/2",
+   "source": null,
+   "words": {
+    "authenticated": false,
+    "by": null,
+    "channel": "chat_choice",
+    "texts": [
+     "I adopt this decision"
+    ]
+   },
+   "write_sequence": 13
+  },
+  {
+   "applies": true,
+   "author": "human",
+   "cited_ids": [
+    "SHA256"
+   ],
+   "decision_id": "UUID",
+   "evidence_change": null,
+   "kind": "decision",
+   "level": "relayed",
+   "option": "I adopt this decision",
+   "option_id": "mae_reduction:0.1",
+   "question": "You call the model useful if its out-of-fold mean absolute error is at least 10% below that of the mean baseline, with the business bar of the brief, an error of at most 4.5 mpg.\n\nDo you adopt this decision?",
+   "question_id": "journey:success_criterion",
+   "read_sequence": 14,
+   "reasons": [],
+   "request_id": "synthetic-parity-walk-6",
+   "revision": "SHA256",
+   "schema_version": "decision/2",
+   "source": null,
+   "words": {
+    "authenticated": false,
+    "by": null,
+    "channel": "chat_choice",
+    "texts": [
+     "I adopt this decision"
+    ]
+   },
+   "write_sequence": 15
+  },
+  {
+   "applies": true,
+   "author": "human",
+   "cited_ids": [
+    "SHA256",
+    "exploration-SHA256",
+    "exploration-SHA256"
+   ],
+   "decision_id": "UUID",
+   "evidence_change": null,
+   "kind": "decision",
+   "level": "relayed",
+   "option": "I adopt this decision",
+   "option_id": "draft",
+   "question": "You apply a signed log to horsepower because its distribution is very skewed; you change nothing else: no missing-value indicator, no rare-category grouping, no cap.\n\nDo you adopt this decision?",
+   "question_id": "journey:preprocessing",
+   "read_sequence": 20,
+   "reasons": [],
+   "request_id": "synthetic-parity-walk-8",
+   "revision": "SHA256",
+   "schema_version": "decision/2",
+   "source": null,
+   "words": {
+    "authenticated": false,
+    "by": null,
+    "channel": "chat_choice",
+    "texts": [
+     "I adopt this decision"
+    ]
+   },
+   "write_sequence": 21
+  },
+  {
+   "applies": true,
+   "author": "human",
+   "cited_ids": [
+    "SHA256"
+   ],
+   "decision_id": "UUID",
+   "evidence_change": null,
+   "kind": "decision",
+   "level": "relayed",
+   "option": "Let's continue",
+   "option_id": "continue",
+   "question": "The exploration's charts are shown. Shall we move on to the models?",
+   "question_id": "journey:train_eda",
+   "read_sequence": 46,
+   "reasons": [],
+   "request_id": "synthetic-parity-walk-10",
+   "revision": "SHA256",
+   "schema_version": "decision/2",
+   "source": null,
+   "words": {
+    "authenticated": false,
+    "by": null,
+    "channel": "chat_choice",
+    "texts": [
+     "Let's continue"
+    ]
+   },
+   "write_sequence": 47
+  },
+  {
+   "applies": true,
+   "author": "human",
+   "cited_ids": [
+    "SHA256",
+    "UUID",
+    "UUID"
+   ],
+   "decision_id": "UUID",
+   "evidence_change": null,
+   "kind": "decision",
+   "level": "relayed",
+   "option": "I adopt this decision",
+   "option_id": "variants:[\"ridge_nested_cv\",\"ebm\"]",
+   "question": "You compare two variants with the linear model under the same evaluation: the ridge penalty chosen by nested cross-validation, and the Explainable Boosting Machine (EBM), because the diagnostics flag the shape of horsepower and weight.\n\nDo you adopt this decision?",
+   "question_id": "journey:model_variant",
+   "read_sequence": 56,
+   "reasons": [],
+   "request_id": "synthetic-parity-walk-12",
+   "revision": "SHA256",
+   "schema_version": "decision/2",
+   "source": null,
+   "words": {
+    "authenticated": false,
+    "by": null,
+    "channel": "chat_choice",
+    "texts": [
+     "I adopt this decision"
+    ]
+   },
+   "write_sequence": 57
+  }
+ ],
+ "declared_deviations": [],
+ "exposures": {
+  "earlier_exposure": "unknown",
+  "entries": [],
+  "recorded_in_this_study": 0,
+  "statement": "This count is of the Exposures this Study recorded. Any earlier exposure to public_check, by the user or by the producer of an Import, is unknown: no local lock proves that it never happened."
+ },
+ "freeze_records": [],
+ "next_step": {
+  "answered": [],
+  "context": [],
+  "flagged": [],
+  "ids": [],
+  "kind": null,
+  "text": null,
+  "to_handle": []
+ },
+ "ok": true,
+ "pending_decisions": [],
+ "record_files": [
+  {
+   "id": "UUID",
+   "kind": "decision",
+   "path": "decisions/000001-UUID.json"
+  },
+  {
+   "id": "UUID",
+   "kind": "decision",
+   "path": "decisions/000002-UUID.json"
+  },
+  {
+   "id": "UUID",
+   "kind": "decision",
+   "path": "decisions/000003-UUID.json"
+  },
+  {
+   "id": "UUID",
+   "kind": "decision",
+   "path": "decisions/000004-UUID.json"
+  },
+  {
+   "id": "UUID",
+   "kind": "decision",
+   "path": "decisions/000005-UUID.json"
+  },
+  {
+   "id": "UUID",
+   "kind": "decision",
+   "path": "decisions/000006-UUID.json"
+  },
+  {
+   "id": "UUID",
+   "kind": "decision",
+   "path": "decisions/000007-UUID.json"
+  },
+  {
+   "id": "UUID",
+   "kind": "decision",
+   "path": "decisions/000008-UUID.json"
+  },
+  {
+   "id": "UUID",
+   "kind": "decision",
+   "path": "decisions/000009-UUID.json"
+  },
+  {
+   "id": "UUID",
+   "kind": "assessment",
+   "path": "assessments/UUID/assessment.json"
+  },
+  {
+   "id": "UUID",
+   "kind": "assessment",
+   "path": "assessments/UUID/assessment.json"
+  },
+  {
+   "id": "UUID",
+   "kind": "assessment",
+   "path": "assessments/UUID/assessment.json"
+  },
+  {
+   "id": "UUID",
+   "kind": "assessment",
+   "path": "assessments/UUID/assessment.json"
+  }
+ ],
+ "revisions": [
+  {
+   "artifacts": [
+    {
+     "artifact_id": "workload-SHORT",
+     "role": "tabular_workload",
+     "sha256": "SHA256",
+     "version": 1
+    },
+    {
+     "artifact_id": "memberships-SHORT",
+     "role": "memberships",
+     "sha256": "SHA256",
+     "version": 1
+    },
+    {
+     "artifact_id": "sampling-SHORT",
+     "role": "tabular_sampling",
+     "sha256": "SHA256",
+     "version": 1
+    },
+    {
+     "artifact_id": "feature-availability-SHORT",
+     "role": "tabular_feature_availability",
+     "sha256": "SHA256",
+     "version": 1
+    }
+   ],
+   "previous_revision": null,
+   "protocol_digest": "SHA256",
+   "revision": "SHA256",
+   "revision_number": 1
+  }
+ ],
+ "study": {
+  "protocol_digest": "SHA256",
+  "protocol_id": "auto_mpg-v1",
+  "revision": "SHA256",
+  "revision_number": 1,
+  "study_id": "UUID",
+  "workload": "auto_mpg"
+ },
+ "write_sequence": 66,
+ "writer_alive": false
+}

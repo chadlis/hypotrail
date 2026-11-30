@@ -1,0 +1,71 @@
+{
+ "assessments": [],
+ "attempts": [],
+ "check_informed": [],
+ "comparisons": [],
+ "decisions": [],
+ "declared_deviations": [],
+ "exposures": {
+  "earlier_exposure": "unknown",
+  "entries": [],
+  "recorded_in_this_study": 0,
+  "statement": "This count is of the Exposures this Study recorded. Any earlier exposure to public_check, by the user or by the producer of an Import, is unknown: no local lock proves that it never happened."
+ },
+ "freeze_records": [],
+ "next_step": {
+  "answered": [],
+  "context": [],
+  "flagged": [],
+  "ids": [],
+  "kind": null,
+  "text": null,
+  "to_handle": []
+ },
+ "ok": true,
+ "pending_decisions": [],
+ "record_files": [],
+ "revisions": [
+  {
+   "artifacts": [
+    {
+     "artifact_id": "workload-SHORT",
+     "role": "tabular_workload",
+     "sha256": "SHA256",
+     "version": 1
+    },
+    {
+     "artifact_id": "memberships-SHORT",
+     "role": "memberships",
+     "sha256": "SHA256",
+     "version": 1
+    },
+    {
+     "artifact_id": "sampling-SHORT",
+     "role": "tabular_sampling",
+     "sha256": "SHA256",
+     "version": 1
+    },
+    {
+     "artifact_id": "feature-availability-SHORT",
+     "role": "tabular_feature_availability",
+     "sha256": "SHA256",
+     "version": 1
+    }
+   ],
+   "previous_revision": null,
+   "protocol_digest": "SHA256",
+   "revision": "SHA256",
+   "revision_number": 1
+  }
+ ],
+ "study": {
+  "protocol_digest": "SHA256",
+  "protocol_id": "auto_mpg-v1",
+  "revision": "SHA256",
+  "revision_number": 1,
+  "study_id": "UUID",
+  "workload": "auto_mpg"
+ },
+ "write_sequence": 2,
+ "writer_alive": false
+}

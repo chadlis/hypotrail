@@ -355,7 +355,8 @@ def test_native_training_resumes_with_a_new_parent_and_reaches_the_approved_read
     assert code == 0 and err == "" and continued["decision"]["author"] == "proxy"
     code, next_step, err = run_json("journey", "--study", study, "--part", "path")
     assert code == 0 and err == ""
-    assert next_step["steps"]["current"] == {"step": "models", "n": 10}
+    current = next_step["steps"]["current"]
+    assert {key: current[key] for key in ("step", "n")} == {"step": "models", "n": 10} and "work" in current
     assert next_step["steps"]["list"][8]["decision"]["decision_id"] == continued["decision"]["decision_id"]
 
 
@@ -732,7 +733,10 @@ def test_the_chat_walk_reaches_the_exploration_read_with_human_answers(tmp_path,
     assert code == 0 and err == ""
     assert [row["state"] for row in path["steps"]["list"][:9]] == ["done"] * 9
     assert all(row["decision"]["level"] != "proxy" for row in path["steps"]["list"][:9] if row["decision"])
-    assert path["steps"]["current"] == {"step": "models", "n": 10}
+    current = path["steps"]["current"]
+    assert {key: current[key] for key in ("step", "n")} == {"step": "models", "n": 10}
+    # T19b: once the Continue applies, Models holds the development fits that `journey advance` runs.
+    assert [item["command"] for item in current["work"]["commands"]] == ["run", "assess", "run", "assess"]
 
 
 def test_a_read_past_the_split_without_the_development_pin_refuses_instead_of_going_back(tmp_path, monkeypatch):
@@ -774,3 +778,145 @@ def test_a_read_while_an_exploration_is_being_written_shows_the_work_still_pendi
     assert code == 0 and err == "", mid
     assert mid["pause"] is None and mid["steps"]["current"]["step"] == "train_eda"
     assert len(mid["steps"]["current"]["work"]["commands"]) == len(STEP_NINE) - 2
+
+
+# --- T19b: Models, Variants and Model choice (states 11 to 14), and the kept reads --------------------------------
+
+from _parity_late_walk import KEPT, KEPT_STATES, MODEL_CHOICE_WORDS, kept_reads, late_walk_study, read_pause
+from _parity_late_walk import walk as late_walk
+
+
+def _chat(name):
+    return json.loads(REFERENCE.with_name(name).read_bytes())
+
+
+def _english(turn):
+    return [part["text"] for part in turn["parts"] if part["k"] == "eng"]
+
+
+def _joined(segments):
+    return "".join(segment["text"] for segment in segments or ())
+
+
+@pytest.fixture(scope="module")
+def comparison_walk(tmp_path_factory):
+    """One walk of a fresh synthetic Study through states 01 to 14 and the Model choice answer, with every read kept."""
+    with pytest.MonkeyPatch.context() as patch:
+        study = late_walk_study(tmp_path_factory.mktemp("comparison-walk"), patch)
+        reads, kept = {}, {}
+
+        def observe(state, read):
+            reads[state] = read
+            if state in KEPT_STATES:
+                kept.update(kept_reads(study, state))
+            if state == "13-model_choice-run":
+                reads["13-explicit"] = read_pause(study, "--step", "model_choice")
+            if state == "14-model_choice-pause":
+                reads["14-linear"] = read_pause(study, "--step", "model_choice", "--value", "linear")
+
+        replies = {state: reply for state, _, reply in late_walk(study, observe)}
+        yield study, reads, replies, kept
+
+
+def test_state_eleven_runs_the_models_after_the_exploration_continue(comparison_walk):
+    _, reads, replies, _ = comparison_walk
+    read = reads["11-models-run"]
+    assert read["pause"] is None
+    assert read["steps"]["current"]["step"] == "models" and read["steps"]["current"]["n"] == 10
+    work = read["steps"]["current"]["work"]
+    assert [(item["command"], item["arguments"][:2]) for item in work["commands"]] == [
+        ("run", ["ml", "--config=mean_baseline"]), ("assess", ["--scorer=regression_mae_v1", "--references=tabular_dev"]),
+        ("run", ["ml", "--config=linear"]), ("assess", ["--scorer=regression_mae_v1", "--references=tabular_dev"]),
+    ]
+    # The twin's two progress lines, after the linear fit and once both are scored; the panel line follows the step.
+    lines = _english(_chat("10-models.chat.json")[0])
+    ran = replies["11-models-run"]
+    assert [item["line"] for item in ran["ran"]] == ["", "", *lines[:2]]
+    assert ran["panel_line"] == [{"text": lines[2]}]
+
+
+def test_state_twelve_proposes_the_drafted_variants_as_the_twin_does(comparison_walk):
+    _, reads, replies, _ = comparison_walk
+    read = reads["12-model_variant-pause"]
+    assert _served(read) == _expected_pause("12-model_variant-pause.json", 11)
+    pause = read["pause"]
+    chat = _chat("11-model_variant.chat.json")
+    assert _joined(pause["digest"]) == _english(chat[0])[1]
+    assert _joined(pause["proposal"]) == _english(chat[1])[0]
+    assert pause["explain"] == [] == chat[2]["explain"]
+    code, path, err = run_json("journey", "--study", comparison_walk[0], "--part", "path")
+    assert code == 0 and err == ""
+    rows = {row["step"]: row for row in path["steps"]["list"]}
+    assert len(rows["models"]["results"]) == 2
+    assert pause["cited_ids"][1:] == rows["models"]["results"]  # the revision, then the two Models Assessments
+    assert rows["model_variant"]["decision"]["option_id"] == pause["value"]["id"]
+    ran = replies["12b-model_variant-run"]
+    progress = _english(chat[3])
+    assert [item["line"] for item in ran["ran"]] == ["", progress[0], "", progress[1]]
+    assert ran["panel_line"] == [{"text": progress[2]}]
+
+
+def test_state_thirteen_compares_each_candidate_with_the_reference(comparison_walk):
+    _, reads, replies, _ = comparison_walk
+    read = reads["13-model_choice-run"]
+    assert read["pause"] is None and read["steps"]["current"]["n"] == 12
+    commands = read["steps"]["current"]["work"]["commands"]
+    assert [item["command"] for item in commands] == ["compare"] * 3
+    baseline = {item["arguments"][0] for item in commands}
+    assert len(baseline) == 1
+    assert _served(reads["13-explicit"]) == _expected_pause("13-model_choice-run.json", 12)
+    lines = _english(_chat("12-model_choice.chat.json")[0])
+    assert [item["line"] for item in replies["13-model_choice-run"]["ran"]] == [lines[0], "", lines[1]]
+
+
+def test_state_fourteen_offers_the_four_models_then_the_approved_linear_proposal(comparison_walk):
+    study, reads, replies, _ = comparison_walk
+    chat = _chat("12-model_choice.chat.json")
+    picker = chat[2]
+    pause = reads["14-model_choice-pause"]["pause"]
+    assert (pause["kind"], pause["question"]) == ("choice", picker["question"])
+    assert [(option["label"], option["recommended"]) for option in pause["options"]] == [
+        (option["label"], option["rec"]) for option in picker["options"]
+    ]
+    assert [option["id"] for option in pause["options"]] == ["linear", "ridge_nested_cv", "ebm", "mean_baseline"]
+    assert _joined(pause["digest"]) == _english(chat[1])[1]
+    linear = reads["14-linear"]
+    assert _served(linear) == _expected_pause("14-model_choice-pause.json", 12)
+    assert _joined(linear["pause"]["proposal"]) == _english(chat[3])[0]
+    comparisons = [record["comparison_id"] for record in layout_comparisons(study)]
+    assert len(comparisons) == 3 and set(comparisons) <= set(pause["cited_ids"])
+    recorded = replies["14-model_choice-pause"]["decision"]
+    assert (recorded["question_id"], recorded["option_id"], recorded["author"]) == ("journey:model_choice", "linear", "human")
+    assert recorded["words"] == {**recorded["words"], "texts": [MODEL_CHOICE_WORDS], "channel": "chat_relayed"}
+    assert set(comparisons) <= set(recorded["cited_ids"])  # Step 12's Decision cites every development Comparison
+    assert recorded["question"] == linear["pause"]["question"]
+    assert " · restated · " in replies["14-model_choice-pause"]["recorded"]
+
+
+def test_after_the_model_choice_the_final_test_is_current_and_the_path_is_done_to_step_twelve(comparison_walk):
+    _, reads, _, _ = comparison_walk
+    after = reads["after"]
+    assert after["steps"]["current"] == {"step": "final_test", "n": 13}
+    assert [row["state"] for row in after["steps"]["list"]] == ["done"] * 12 + ["current", "upcoming"]
+    assert after["steps"]["list"][11]["decision"]["level"] == "relayed"
+
+
+def test_a_model_without_an_approved_restatement_cannot_be_proposed(comparison_walk):
+    study, _, _, _ = comparison_walk
+    for value in ("ridge_nested_cv", "hgb"):
+        code, raw, _ = run_cli("journey", "--study", study, "--part", "pause", "--step", "model_choice", "--value", value, "--json")
+        assert code != 0 and json.loads(raw)["error"]["code"] in ("INVALID_ARGUMENTS", "ARGUMENTS_NOT_VALID"), value
+
+
+def test_the_kept_reads_are_the_walks_own(comparison_walk):
+    """The files under `clients/vscode/test/cli/parity-mpg/` are regenerated by `python tests/_parity_late_walk.py`."""
+    _, _, _, kept = comparison_walk
+    assert sorted(path.name for path in KEPT.glob("*.out")) == sorted(kept)
+    for name, text in kept.items():
+        assert (KEPT / name).read_text(encoding="utf-8") == text, name
+
+
+def layout_comparisons(study):
+    from hypotrail.core import study as layout
+
+    return layout.comparison_records(study)
