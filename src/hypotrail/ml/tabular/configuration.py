@@ -34,7 +34,7 @@ def _preparation_problem() -> IntegrityError:
     )
 
 
-def _adopted_preparation(study: Path, spec: dict, workload: Mapping, decision: dict, kept: Sequence[str]) -> dict:
+def _adopted_evidence(study: Path, spec: dict, decision: dict) -> tuple[tuple[tuple[str, dict], dict[str, tuple[str, dict]]], set[str]]:
     pick = decision["option_id"]
     if pick not in ("draft", "default"):
         raise ValueError("The Decision must name the drafted or default preparation.")
@@ -63,11 +63,18 @@ def _adopted_preparation(study: Path, spec: dict, workload: Mapping, decision: d
     quality, distributions = evidence
     if {quality[0], *(record_id for record_id, _ in distributions.values())} != cited:
         raise _preparation_problem()
+    return evidence, cited
+
+
+def draft_from_verified_evidence(
+    study: Path, spec: Mapping, workload: Mapping,
+    evidence: tuple[tuple[str, Mapping], Mapping[str, tuple[str, Mapping]]], kept: Sequence[str],
+) -> dict:
+    """Build the preparation draft with the frozen column order and selected evidence."""
+    quality, distributions = evidence
     sampling = next((entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == SAMPLING_ROLE), None)
     order = canonical.loads(artifacts.read_verified(study, sampling))["columns"] if sampling is not None else None
-    proposed = preprocessing_draft(workload, quality, distributions, kept_uncertain=kept, column_order=order)
-    plan = proposed["value"] if pick == "draft" else proposed["alternatives"][0]["value"]
-    return {**plan, "cited_explorations": sorted(cited)}
+    return preprocessing_draft(workload, quality, distributions, kept_uncertain=kept, column_order=order)
 
 
 @dataclass(frozen=True)
@@ -143,9 +150,15 @@ class Preparation:
         selected = applied_uncertain_features(workload, history)
         declared = cls.from_workload(workload, dropped_group=dropped_group, kept_uncertain=selected)
         if chosen is not None:
-            folded = _adopted_preparation(study, spec, workload, chosen, selected)
-            return replace(declared, log_transform=(), fold_preparation=folded)
+            evidence, cited = _adopted_evidence(study, spec, chosen)
+            draft = draft_from_verified_evidence(study, spec, workload, evidence, selected)
+            return declared.with_adopted(draft, chosen["option_id"], cited)
         return declared
+
+    def with_adopted(self, draft: Mapping, option_id: str, cited: set[str]) -> "Preparation":
+        """Bind the selected draft or default to exactly the evidence it uses."""
+        plan = draft["value"] if option_id == "draft" else draft["alternatives"][0]["value"]
+        return replace(self, log_transform=(), fold_preparation={**plan, "cited_explorations": sorted(cited)})
 
     def manifest(self) -> dict:
         """Describe the effective inputs without adding a field to earlier preparation records."""

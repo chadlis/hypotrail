@@ -230,3 +230,50 @@ def models_progress(
             _verify_assessment(study, spec, assessment_id, observation_set_id, references, scorer, size)
         progress[index] = ModelEvidence(attempt_id, observation_set_id, assessment_id)
     return tuple(progress)
+
+
+def models_evidence(
+    study: Path, spec: dict, declaration: Mapping, entries: Sequence[Mapping], continuation: Mapping,
+    *, preparation: Mapping, evidence: tuple[tuple[str, Mapping], Mapping[str, tuple[str, Mapping]]],
+    kept_uncertain: Sequence[str], measure: str, development_sha256: str,
+) -> tuple[ModelEvidence | None, ...]:
+    """Verify the Models prefix from the journey's already selected framing evidence.
+
+    The caller supplies the applying Preparation and Continue Decisions, the frozen declaration,
+    chosen measure and features, and verified Quality and Distribution records. This handoff
+    does not rediscover those selections.
+    """
+    from hypotrail.ml.tabular.configuration import Preparation, draft_from_verified_evidence
+
+    evaluator.refuse_protected(spec, stage=_STAGE)
+    quality, distributions = evidence
+    quality_id, quality_record = quality
+    cited = {quality_id, *(identifier for identifier, _ in distributions.values())}
+    memberships = next((entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == "memberships"), None)
+    offset = preparation.get("write_sequence")
+    continuation_offset = continuation.get("write_sequence")
+    if (
+        type(offset) is not int or type(continuation_offset) is not int
+        or not 0 < offset < continuation_offset < len(entries)
+        or not preparation.get("request_id")
+        or preparation.get("question_id") != "journey:preprocessing"
+        or preparation.get("revision") != spec["revision"] or preparation.get("option_id") not in ("draft", "default")
+        or sorted(preparation.get("cited_ids") or ()) != sorted({spec["revision"], *cited})
+        or memberships is None or measure not in declaration["error_metrics"]
+        or quality_record.get("study_revision") != spec["revision"]
+        or quality_record.get("development_sha256") != development_sha256
+        or quality_record.get("membership_sha256") != memberships["sha256"]
+    ):
+        raise _invalid_prefix()
+    decision_id, = _written_ids(
+        entries[offset - 1:offset + 1], study_write.DECIDE, preparation["request_id"], study_write.DECISION,
+    )
+    if decision_id != preparation.get("decision_id"):
+        raise _invalid_prefix()
+    draft = draft_from_verified_evidence(study, spec, declaration, evidence, kept_uncertain)
+    declared = Preparation.from_workload(declaration, kept_uncertain=kept_uncertain)
+    linear = declared.with_adopted(draft, preparation["option_id"], cited)
+    return models_progress(
+        study, spec, entries, continuation, development_sha256=development_sha256,
+        scorer_id=f"regression_{measure}_v1", linear_preparation=linear.manifest(),
+    )

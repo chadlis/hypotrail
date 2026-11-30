@@ -12,18 +12,25 @@ from test_parity_walk import _adopt_drafted_preparation
 from test_tabular_run import execute
 from test_tabular_split_pause import _advance
 
-from hypotrail.core import artifacts, canonical, scorers, study as layout, write_journal
+from hypotrail.core import artifacts, canonical, decisions, scorers, study as layout, write_journal
 from hypotrail.core.errors import IntegrityError, InvalidInputError
-from hypotrail.ml.tabular import development, diagnostics, models_records
+from hypotrail.ml.tabular import development, diagnostics, exploration_records, models_records
 from hypotrail.ml.tabular.configuration import Preparation
 
 
 def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path, monkeypatch):
     study, queued = _adopt_drafted_preparation(tmp_path, monkeypatch, target_values=(12, 28, 25, 36, 44))
+    pin = os.environ[development.PIN_ENV]
+    spec = layout.read_spec(study)
+    prepared, = (row for row in decisions.records(study) if row["question_id"] == "journey:preprocessing")
+    selected = exploration_records.preparation_evidence(
+        study, spec, write_journal.entries(study), development_sha256=pin, distribution_columns=("horsepower",),
+        marked_only=True, selected_only=True,
+    )
+    assert selected is not None
     code, explored, err = _advance(study, queued["write_sequence"], "synthetic-models-training")
     assert code == 0 and err == "", explored
 
-    spec = layout.read_spec(study)
     pause = explored["pause"]
     code, continued, err = run_json(
         "decide", "--study", study, "--author", "proxy", "--source", "Synthetic test fixture",
@@ -34,7 +41,6 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
     assert code == 0 and err == "", continued
     decision = continued["decision"]
     anchor = write_journal.entries(study)
-    pin = os.environ[development.PIN_ENV]
     scorer_id = "regression_mae_v1"
     requests = models_records.model_requests(spec, decision)
     declaration = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
@@ -58,7 +64,34 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
         assert write_journal.entries(study) == before
         return result
 
-    assert progress() == (None, None)
+    def bind(entries=None, *, preparation=prepared):
+        before = write_journal.entries(study)
+
+        def forbidden_scan(*_args, **_kwargs):
+            pytest.fail("The Models handoff scanned an unrelated record or opened the export")
+
+        def verified(folder, ref):
+            assert ref["role"] in ("tabular_sampling", "observation_set")
+            return read_verified(folder, ref)
+
+        with monkeypatch.context() as guard:
+            guard.setattr(decisions, "history", forbidden_scan)
+            guard.setattr(decisions, "latest_applicable", forbidden_scan)
+            guard.setattr(layout, "assessment_records", forbidden_scan)
+            guard.setattr(layout, "attempt_ids", forbidden_scan)
+            guard.setattr(development, "read", forbidden_scan)
+            guard.setattr(artifacts, "read_verified", verified)
+            result = models_records.models_evidence(
+                study, spec, declaration, before if entries is None else entries, decision,
+                preparation=preparation, evidence=selected, kept_uncertain=(), measure="mae",
+                development_sha256=pin,
+            )
+        assert write_journal.entries(study) == before
+        return result
+
+    assert progress() == bind() == (None, None)
+    with pytest.raises(IntegrityError, match="Models"):
+        bind(preparation={**prepared, "cited_ids": [spec["revision"]]})
     results = []
     for index, configuration in enumerate(("mean_baseline", "linear")):
         code, ran, err = execute(study, configuration, sequence=len(anchor) + 4 * index, request_id=requests[index])
@@ -67,7 +100,7 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
         observations = ran["observation_set_id"]
         entries = write_journal.entries(study)
         partial = (attempt_id, observations, None)
-        assert progress() == tuple([*results, partial, *([None] if index == 0 else [])])
+        assert progress() == bind() == tuple([*results, partial, *([None] if index == 0 else [])])
 
         if index == 1:
             manifest = ran["attempt"]
@@ -136,7 +169,8 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
     forged[-1]["written"] = journal[-5]["written"]
     with pytest.raises(IntegrityError, match="Models"):
         progress(forged)
-    baseline, linear = progress()
+    assert bind() == progress()
+    baseline, linear = bind()
     assert baseline is not None and linear is not None
     verified = diagnostics.read_development(
         study, baseline_assessment_id=baseline.assessment_id, linear_assessment_id=linear.assessment_id,
