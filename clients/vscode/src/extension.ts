@@ -1,11 +1,12 @@
 import * as vscode from "vscode";
 import { handleLink } from "./links";
-import { openStudyRoute, openStationsPanel } from "./panel";
+import { openStudyRoute, openStationsPanel, useThemeStore } from "./panel";
 import type { JourneyRead } from "./journey/controller";
 import { chooseStudy } from "./studies";
 import { decideTool, packReadTool as readTool, runTool } from "./tools";
 
 export function activate(context: vscode.ExtensionContext, probe?: JourneyRead): void {
+  useThemeStore(context.globalState);
   context.subscriptions.push(
     vscode.commands.registerCommand("hypotrail.openPanel", () => openStudyPanel(probe)),
     vscode.commands.registerCommand("hypotrail.showStations", openStationsPanel),

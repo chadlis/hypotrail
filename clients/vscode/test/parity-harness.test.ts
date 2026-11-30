@@ -89,9 +89,15 @@ test("a synthetic state renders through the real host and document and is compar
   const screen = SCREENS[3];
   const build = await renderState(t, address, syntheticState(screen.state));
   const reference = twin(screen.id).current;
-  // The T26a shell mounts #app and draws nothing yet: the mount matches and the header is the first difference.
-  assert.deepEqual(build, [reference[0]]);
-  assert.deepEqual(compare(build, reference)[0], { check: "structure", index: 1, anchor: null, reference: "header.ht-top[data-block=header]", build: "(none)" });
+  // T27 draws the sticky region: it matches the twin's, and the first difference comes after it, inside `main`.
+  assert.deepEqual(compare(region(build, BLOCKS.header), region(reference, BLOCKS.header)), []);
+  const [first] = compare(build, reference);
+  const main = reference.findIndex((record) => record.tag === "main");
+  assert.equal(first.check, "structure");
+  assert.ok(first.index > main, JSON.stringify(first));
+  const review = await renderState(t, address, syntheticState(screen.review!), { review: screen.step });
+  assert.deepEqual(compare(region(review, BLOCKS.header), region(twin(screen.id).review, BLOCKS.header)), []);
+});
   const review = await renderState(t, address, syntheticState(screen.review!), { review: screen.step });
   assert.deepEqual(review, [twin(screen.id).review[0]]);
 });

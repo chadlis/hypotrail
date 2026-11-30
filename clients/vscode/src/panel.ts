@@ -13,7 +13,7 @@ import contract from "../contract.json";
 import { checkoutRoot, isLessonTrack, newRequestId, readFigures, readJourney, readLesson, readProfile, readStudy, readTrackLesson, recordDecision, type DecisionInput, type LessonTrack, type Outcome } from "./bridge";
 import { bodyOf, cardsOf, packStationsOf, pendingLessonPart, usableFigures, usableLesson, type View } from "./content";
 
-import { journeyReceiver, servesLegacyPanel, studyKey, type JourneyRead, type JourneyReceiver } from "./journey/controller";
+import { journeyReceiver, servesLegacyPanel, type JourneyRead, type JourneyReceiver, type ThemeStore } from "./journey/controller";
 import { renderHtml } from "./journey/html";
 import { watchStudy, type StudyWatch } from "./journey/watch";
 
@@ -37,6 +37,12 @@ let profile: Outcome | undefined;
 let lesson: Record<string, unknown> | undefined;
 let journey: JourneyReceiver | undefined;
 let watching: StudyWatch | undefined;
+let themes: ThemeStore | undefined;
+
+// The store of the journey panel's theme (spec 5.4): the extension's globalState, given at activation.
+export function useThemeStore(store: ThemeStore | undefined): void {
+  themes = store;
+}
 let opening = 0;
 
 function stopWatching(): void {
@@ -105,7 +111,7 @@ export async function openStudyRoute(next: Target, probe: JourneyRead = readJour
   opened.title = `Hypotrail · ${path.basename(next.study)}`;
   const receiver = journeyReceiver(result, readPause, (message) => {
     if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
-  }, studyKey(next.study));
+  }, { study: next.study, themes });
   journey = receiver;
   // Spec 5.3: the panel reads again by itself when the Study's write journal changes.
   watching = watchStudy(next.study, () => {

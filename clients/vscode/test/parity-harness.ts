@@ -104,7 +104,10 @@ const SETTLE = (quiet: number, limit: number) => `new Promise((resolve) => {
   reset();
 })`;
 
-export type RenderOptions = { width?: number; height?: number; review?: string; quietMs?: number; limitMs?: number };
+// The Study folder the twin was captured on: its name heads the panel.
+export const STUDY = "/home/user/study-mpg";
+
+export type RenderOptions = { width?: number; height?: number; review?: string; quietMs?: number; limitMs?: number; study?: string };
 
 // Render one journey state in the real document: the host receiver answers the webview's "ready" with the
 // messages it sends for that read, those messages are delivered to the page, and the settled page is projected.
@@ -117,7 +120,7 @@ export async function renderState(t: TestContext, address: string, state: Journe
   `);
   const outcome: Outcome = { outcome: "success", object: state };
   const sent: PanelMessage[] = [];
-  const receive = journeyReceiver(outcome, async () => outcome, (message) => sent.push(message));
+  const receive = journeyReceiver(outcome, async () => outcome, (message) => sent.push(message), { study: options.study ?? STUDY });
   for (const message of await evaluate("window.posted")) receive(message);
   if (options.review !== undefined) {
     const navigate = protocol.validateOutgoing(protocol.envelope("navigate", { anchor: `path:${options.review}`, kind: "decision", id: options.review }));

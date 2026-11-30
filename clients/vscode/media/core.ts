@@ -124,9 +124,11 @@
   function applyTheme(): void {
     if (document.body) document.body.setAttribute("data-theme", theme());
   }
+  // The choice is kept by the extension (globalState, spec 5.4) and comes back with `init`; setState keeps it meanwhile.
   function setTheme(value: string): void {
     if (!THEMES.includes(value)) return;
     uiState.set("theme", value === "auto" ? undefined : value);
+    send({ type: "set_theme", theme: value });
     applyTheme();
     render();
   }
@@ -673,6 +675,7 @@
     switch (m.type) {
       case "init":
         bindStudy(m.study);
+        if (THEMES.includes(m.theme)) uiState.set("theme", m.theme === "auto" ? undefined : m.theme);
         state.init = {
           stage: m.stage, reviewer: m.reviewer, learningLayer: m.learningLayer, chatInsert: m.chatInsert, task: m.task,
           marimo: m.marimo || null, language: m.language || "auto",
