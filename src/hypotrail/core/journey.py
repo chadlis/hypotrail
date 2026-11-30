@@ -82,6 +82,11 @@ _ADOPTION_QUESTION = "Do you adopt this decision?"
 _MAX_DIGEST_WORDS = 200
 
 
+def adoption_label() -> str:
+    """The label of the adoption option, which a pick records as the person's words."""
+    return _OPTION_LABELS["adopt"]
+
+
 def answer_option(pause: Mapping, pause_id: str, option_id: str, value_id: str | None) -> str:
     """Validate an answer and return its offered label."""
     if pause["id"] != pause_id or pause["kind"] in ("running", "blocked", "complete"):

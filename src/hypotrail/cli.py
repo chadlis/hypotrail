@@ -1302,9 +1302,11 @@ def _journey_answer(args) -> int:
             if selection is None:
                 option = guide.answer_option(pause, args.pause, args.option, args.value)
                 question, citations = pause["question"], pause["cited_ids"]
+                label = option
             else:
                 question, option, citations = (selection[key] for key in ("question", "option", "cited_ids"))
                 option_id = selection["option_id"]
+                label = selection.get("label", option)
             guided = selection is not None and selection.get("restatement_by") == "guide"
             if guided and args.restatement is None:
                 raise InvalidInputError(
@@ -1325,6 +1327,7 @@ def _journey_answer(args) -> int:
             if option_id is None:
                 raise requests.conflict_between_decisions(args.request_id, recorded["decision_id"], ["option_id"])
             question, option, citations = (recorded[key] for key in ("question", "option", "cited_ids"))
+            label = guide.adoption_label() if args.option == "adopt" else option
             if args.restatement is not None:
                 question = f'{args.restatement}\n\n{question.rsplit(chr(10) * 2, 1)[-1]}'
                 if args.pause == "conclusion":
@@ -1334,7 +1337,9 @@ def _journey_answer(args) -> int:
             "question": question, "option": option, "author": "human",
             "source": decisions.GUIDE_RESTATEMENT_SOURCE if guided else None, "cited_ids": sorted(set(citations)),
             "question_id": question_id, "option_id": option_id,
-            "words": {"texts": args.words or [option], "channel": args.channel, "by": None, "authenticated": False},
+            # A pick records the picked label, never the option's text (spec v2 §4.2): at the conclusion that text is the
+            # engine's or the guide's, not the person's words.
+            "words": {"texts": args.words or [label], "channel": args.channel, "by": None, "authenticated": False},
         }
 
     record, replayed = decisions.decide(
@@ -1825,6 +1830,7 @@ def _criterion_reply(pause, selected, read_pause, *, persisted=False):
     return {
         "question": proposal["question"], "option": proposal.get("conclusion_text") or adopt["label"],
         "cited_ids": proposal["cited_ids"], "option_id": option_id, "restatement_by": proposal.get("restatement_by"),
+        "label": adopt["label"],
     }
 
 

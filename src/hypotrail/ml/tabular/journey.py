@@ -1090,7 +1090,7 @@ def _sealed_value(spec, workload, declaration) -> CitedValue:
 def _final_test_pause(spec, workload, declaration, offer, copy):
     """Step 13: the proposal to open the final test once, for the chosen model (state 16 of the approved twin).
 
-    The approved restatement names the linear model; another chosen model has no approved sentence and stays blocked.
+    The approved restatement names the linear model; another chosen model is restated by the guide (owner decision "A").
     The proposal cites the chosen Configuration's development run, which is how the opening names it (T18).
     """
     from . import comparison_steps as late
@@ -1238,7 +1238,7 @@ _MODEL_CHOICE_SLOTS = {
 }
 
 
-def _model_choice_explain(study, choice, declaration) -> list[str]:
+def _model_choice_explain(study, choice, declaration) -> tuple[list[str], object]:
     """Step 12's "Explain first": the old engine's fixed text (term, context, method, interpretation, consequence).
 
     Its figures are cited from the linear model's development Comparison. The intended use is not a fact of a tabular
@@ -2305,8 +2305,9 @@ def recorded_proposal(study: Path, step_name: str, record: Mapping) -> str:
     """Render the receipt from the adopted text and the ledger at the time of the Decision."""
     copy = _catalog("texts")["python"]["recorded_decision"]
     step = record["question_id"].removeprefix("journey:")
-    if step == _PREDICTION_TIME or record["source"] == decisions.GUIDE_RESTATEMENT_SOURCE:
-        # The guide's restatement is the value the person's words are read against (owner decision "A").
+    guided = record["source"] == decisions.GUIDE_RESTATEMENT_SOURCE and step in (_FEATURE_AVAILABILITY, _MODEL_VARIANT)
+    if step == _PREDICTION_TIME or guided:
+        # A guide-restated alternative has no evidence value: its restatement is what the words are read against.
         value = record["question"].rsplit("\n\n", 1)[0]
     elif step == _SPLIT:
         value = _LEGACY_SPLIT_RECEIPT

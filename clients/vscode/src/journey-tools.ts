@@ -95,7 +95,7 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   if (current.outcome !== "success") return fromCli(current, false);
   const { pause_id, option_id, value_id, words, restatement, read_sequence } = input;
   if (!nonempty(pause_id) || !nonempty(option_id) || (value_id !== undefined && !nonempty(value_id))
-      || (restatement !== undefined && (typeof restatement !== "string" || restatement.trim() === ""
+      || (restatement !== undefined && (typeof restatement !== "string" || restatement.replace(/[\s\x1c-\x1f\x85]/g, "") === ""
         || [...restatement].length > RESTATEMENT_LIMIT))
       || !validWords(words) || typeof read_sequence !== "number" || !Number.isSafeInteger(read_sequence) || read_sequence < 0) {
     return badArgument;

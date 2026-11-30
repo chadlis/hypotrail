@@ -245,6 +245,7 @@ def test_choosing_the_tuned_ridge_is_restated_by_the_guide_through_the_end(model
     assert code == 0, reply
     decision = _guide_recorded(reply, concluded, "adopt_model")
     assert decision["option"] == concluded  # the conclusion's text is the guide's sentence the person confirmed
+    assert decision["words"]["texts"] == ["I adopt this decision"]  # a pick records its label, never that sentence
     path = _end(study)
     assert [row["state"] for row in path["steps"]["list"]] == ["done"] * 14
     assert path["claims"]["difference"]["configuration"] == "ridge_nested_cv"
@@ -294,6 +295,7 @@ def test_choosing_the_reference_leaves_the_final_test_sealed_and_concludes(model
     code, reply = _answer(study, verdicts, value="inconclusive", request_id="reference-14")
     assert code == 0, reply
     assert reply["decision"]["option"] == "Do not conclude (inconclusive)."
+    assert reply["decision"]["words"]["texts"] == ["I adopt this decision"]
     path = _end(study)
     assert path["pills"]["final_test"]["state"] == "sealed" and path["pills"]["final_test"]["exposures"] == 0
     assert path["claims"]["conclusion"]["verdict"] == "inconclusive"
