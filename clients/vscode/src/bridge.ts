@@ -171,6 +171,26 @@ export async function recordDecision(root: string, study: string, decision: Deci
   return outcome.outcome === "no_answer" ? { ...outcome, note: contract.write_no_answer_words } : outcome;
 }
 
+type JourneyAnswer = {
+  pauseId: string;
+  optionId: string;
+  valueId?: string;
+  words?: string[];
+  requestId: string;
+  readSequence: number;
+};
+
+export async function answerJourney(root: string, study: string, answer: JourneyAnswer): Promise<Outcome> {
+  const outcome = await start(root, [
+    "journey", "answer", `--study=${study}`, `--pause=${answer.pauseId}`, `--option=${answer.optionId}`,
+    ...(answer.valueId === undefined ? [] : [`--value=${answer.valueId}`]),
+    ...(answer.words ?? []).map((message) => `--words=${message}`),
+    `--channel=${answer.words === undefined ? "chat_choice" : "chat_relayed"}`,
+    `--request-id=${answer.requestId}`, `--read-sequence=${answer.readSequence}`, "--json",
+  ], contract.write_timeout_ms);
+  return outcome.outcome === "no_answer" ? { ...outcome, note: contract.write_no_answer_words } : outcome;
+}
+
 // Starts one command of the run tool, with the arguments the tool built after the first ones, and the write's limits. One call starts at
 // most one process, whatever its outcome: the bridge never starts a command again.
 export async function runCommand(root: string, args: string[]): Promise<Outcome> {
