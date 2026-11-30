@@ -1,6 +1,7 @@
 """Verify the Models prefix with real Development writers on invented data."""
 
 from copy import deepcopy
+from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
 import os
@@ -649,6 +650,23 @@ def _answer_current_pair(study, cited, proposal, snapshot, monkeypatch, no_inven
                 study, author="proxy", request_id="synthetic-misprepared", read_sequence=len(snapshot),
                 prepare_answer=lambda _: prepared, journey_pause=cli._journey_pause, journey_choice=cli._journey_choice,
             )
+        # A callback cannot grant different Assessment IDs by returning a self-consistent proposal.
+        native = cli._journey_pause(study, layout.read_spec(study))
+        proof = native["_variant_proposal"]
+        foreign = "fff00000-0000-4000-8000-000000000001"
+        for pair in ((foreign, cited[2]), (cited[2], cited[1])):
+            forged = replace(proof, assessments=pair)
+            citations = sorted([proof.revision, *pair])
+            def forged_choice(*_args):
+                return {"question": proof.question, "option": adopt, "cited_ids": citations, "_variant_proposal": forged}
+
+            with pytest.raises(InvalidInputError):
+                decisions.decide(
+                    study, author="proxy", request_id="synthetic-reject-substitution", read_sequence=len(snapshot),
+                    prepare_answer=lambda _: {**prepared, "cited_ids": citations},
+                    journey_pause=lambda *_: native, journey_choice=forged_choice,
+                )
+            assert write_journal.entries(study) == snapshot
         # Without the native resolver, even a private-looking input key grants no citation authority.
         with monkeypatch.context() as ordinary:
             ordinary.setattr(decisions, "held_ids", lambda _: set(cited))
