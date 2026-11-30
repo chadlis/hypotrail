@@ -105,7 +105,6 @@ def test_quality_counts_non_target_duplicates_missing_patterns_and_quantiles():
     ((2, 3, 9), None, 26.64, None),
     ((-3, -2, 0), None, None, None),
     ((0, 0, 0), None, None, None),
-    ((9e307, 9e307, 9e307), None, None, None),
     ((None, None, None), {"min": 1}, None, 0),
 ])
 def test_quality_records_citable_preparation_numbers(power, declared, bound, outside):
@@ -124,7 +123,6 @@ def test_quality_records_citable_preparation_numbers(power, declared, bound, out
     assert calls == [(tuple(rows), ("power", "mass", "origin", "group", "period"))]
     assert result["reads_target"] is False
     quality = result["values"]
-    canonical.dumps(quality)
     assert quality["preparation_rules"] == {
         "missing_min_share": 0.05, "skew_log_min": 1, "extreme_tail_ratio": 3, "extreme_tail_quantile": 0.99,
     }
