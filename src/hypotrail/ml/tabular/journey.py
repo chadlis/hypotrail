@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 import json
 from math import isfinite
 import os
+import re
 from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
@@ -147,6 +148,17 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
     if value is not None:
         return "This pause has no choice value"
     return None
+
+
+def late_choice_may_wait(study: Path) -> bool:
+    """Whether the model choice or the conclusion can be the pause the journey waits at: once a Variants Decision exists.
+
+    The guide reads every pick at `current` (spec v2 §4.1); the model choice and the conclusion read a picked value at their own
+    step, so the CLI asks the journey itself which pause waits, and reads the pick there only when it is one of these choices. This is
+    not a second copy of the journey's rule, only the step order: before any Variants Decision, neither choice can wait, so a picked
+    value the current pause does not take is refused without reading the journey.
+    """
+    return bool(decisions.history(study, question_id=f"journey:{_MODEL_VARIANT}"))
 
 
 def declared_choice(pause: Mapping, option_id: str) -> dict | None:
@@ -550,9 +562,14 @@ def read(
             explanation = content["steps"][_DISCOVER_DATA]
             context = {"question": copy["pickers"]["questions"]["data_card"]}
             templates = {
-                "explain": [term["term"], term["definition"], *(explanation[key] for key in ("context", "method", "interpretation"))],
+                "explain": [
+                    f'**{term["term"]}**: {term["definition"]}',
+                    *(explanation[key] for key in ("context", "method", "interpretation", "consequence")),
+                ],
                 "then": {"text": card_copy["next"]["en"], "commands": []},
             }
+            if declaration["data_source"] == AUTO_MPG_DATA_SOURCE:
+                facts = {"observation_unit": copy["feature_and_measure_proposals"]["feature_observation_unit"]}
         elif (
             current["step"] == _PREDICTION_TIME and spec["workload"] == "auto_mpg"
             and declaration["prediction_moment"] == _AUTO_MPG_PREDICTION_MOMENT
@@ -1277,19 +1294,30 @@ _MODEL_CHOICE_SLOTS = {
 def _model_choice_explain(study, choice, declaration) -> tuple[list[str], object]:
     """Step 12's "Explain first": the old engine's fixed text (term, context, method, interpretation, consequence).
 
-    Its figures are cited from the linear model's development Comparison. The intended use is not a fact of a tabular
-    Workload, so the old text's own fallback is served.
+    Its figures are cited from the linear model's development Comparison. For the approved Auto MPG Workload, the intended use
+    and the interpretation's literal spacing around each figure are the approved twin's (as step 1's observation unit and
+    step 9's interpretation are, D-517); any other Workload gets the old text with its own fallback, "not stated by the case".
     """
     from . import comparison_steps as late
 
     record = next(item for item in late_records(study) if item["comparison_id"] == choice["by_candidate"][late.LINEAR])
     term = _catalog("glossary")["terms"]["mae"]
-    explanation = _catalog("steps")["steps"][_MODEL_CHOICE]
+    explanation = model_choice_explanation(declaration)
     example = term["cited_example"].replace("<unit>", declaration["target_unit"])
     return [
         f'**{term["term"]}**: {term["definition"]} {example}',
         *(explanation[key] for key in ("context", "method", "interpretation", "consequence")),
     ], _model_choice_resolver(record)
+
+
+def model_choice_explanation(declaration: Mapping) -> dict:
+    """Step 12's explanation templates: the twin's intended use and spacing for Auto MPG, the old text elsewhere."""
+    explanation = dict(_catalog("steps")["steps"][_MODEL_CHOICE])
+    if declaration["data_source"] == AUTO_MPG_DATA_SOURCE:
+        approved = _catalog("texts")["python"]["comparison_work"]["model_choice"]
+        explanation["context"] = re.sub(r"\{\{fact:intended_use\|[^}]*\}\}", lambda _: approved["intended_use"], explanation["context"])
+        explanation["interpretation"] = approved["interpretation"]
+    return explanation
 
 
 def _model_choice_resolver(record):

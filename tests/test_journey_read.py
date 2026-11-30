@@ -108,8 +108,10 @@ def test_explain_first_serves_the_old_development_glossary_and_step_copy(study):
     parts = "".join(segment["text"] for segment in data["pause"]["explain"])
     assert glossary["term"] in parts
     assert glossary["definition"] in parts
-    assert step["context"].replace("{{fact:observation_unit|not stated by the case}}", "not stated by the case") in parts
     assert step["method"] in parts and step["interpretation"] in parts
+    # The English twin's step 1 explanation, word for word: the term in bold, and the Auto MPG observation unit (T25).
+    twin = json.loads(REFERENCE.with_name("01-discover_data.chat.json").read_bytes())[2]["explain"]
+    assert parts == "\n\n".join(part["text"] for part in twin if part["k"] == "eng")
 
 
 @pytest.mark.parametrize(("domain", "workload"), [("regression", "bike_day"), ("agentic", "chinook")])

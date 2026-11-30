@@ -3206,8 +3206,31 @@ def _approved_comparison_work() -> dict:
     return {
         "models": {"progress": model_lines[:-1], "panel": model_lines[-1]},
         "variants": {"progress": variant_lines[:-1], "panel": variant_lines[-1], "signal": "the shape of {features}"},
-        "model_choice": {"progress": choice_lines, "restatements": restatements},
+        "model_choice": {"progress": choice_lines, "restatements": restatements, **_approved_choice_explanation(choice)},
     }
+
+
+# Step 12's "Explain first" in the approved twin: the Workload's intended use, and the interpretation with the old engine's literal
+# spacing around each cited figure (as D-517 keeps it at step 9). The figures become the slots of `steps.json`.
+_CHOICE_SLOTS = (
+    "deltas.[fit.linear].mae.point", "deltas.[fit.linear].mae.low", "deltas.[fit.linear].mae.high", "models.[fit.linear].mean_residual",
+)
+
+
+def _approved_choice_explanation(choice: list) -> dict[str, str]:
+    picker = next(turn for turn in choice if turn.get("kind") == "decision")
+    texts = [part["text"] for part in picker["explain"] if part["k"] == "eng"]
+    prefix = "The intended use is: "
+    context, = (text for text in texts if text.startswith(prefix))
+    intended_use, separator, _ = context.removeprefix(prefix).partition(". A model is adopted")
+    interpretation, = (text for text in texts if text.startswith("The linear model's MAE minus the baseline's is "))
+    pieces = re.split(r"-?[0-9]+\.[0-9]+", interpretation)
+    if not separator or not intended_use or len(pieces) != len(_CHOICE_SLOTS) + 1:
+        raise ValueError("Cannot bind the model choice's explanation in 12-model_choice.chat.json")
+    slotted = pieces[0] + "".join(
+        f"{{{{slot:evaluate.regression:{slot}|f2}}}}{piece}" for slot, piece in zip(_CHOICE_SLOTS, pieces[1:])
+    )
+    return {"intended_use": intended_use, "interpretation": slotted}
 
 
 def _approved_conclusion_work() -> dict:

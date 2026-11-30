@@ -1184,6 +1184,18 @@ def _journey(args) -> int:
             args.journey_parser.error("Read one Preparation Quality part at the pause sequence.")
     elif args.quality_part is not None or args.at_sequence is not None:
         args.journey_parser.error("Select --part preparation-quality to read a Quality part.")
+    picked_late = None
+    if (
+        args.part == "pause" and args.step == "current" and args.value is not None
+        and journey.argument_error(args.step, args.value, part=args.part) and journey.late_choice_may_wait(args.study)
+    ):
+        # The journey itself names the pause that waits: a pick there is read at that step (the model choice or the conclusion).
+        waiting = journey.read(
+            args.study, spec, workload, part="pause", since=None, language=args.lang, step="current", value=None,
+            quality_part=None, at_sequence=None,
+        )["pause"] or {}
+        if waiting.get("kind") == "choice" and waiting.get("id") in ("model_choice", "conclusion"):
+            picked_late = args.step = waiting["id"]
     if error := journey.argument_error(args.step, args.value, part=args.part):
         args.journey_parser.error(error)
     if args.part in ("data", "evidence") and not args.json:
@@ -1203,6 +1215,9 @@ def _journey(args) -> int:
             print("".join(segment["text"] for segment in read["segments"]))
         return EXIT_OK
     pause = read["pause"] or {}
+    if picked_late is not None and (pause.get("id"), pause.get("kind")) != (picked_late, "decision"):
+        # The choice the Decisions allowed is not the pause that waits (its comparisons are still pending): nothing takes the value.
+        args.journey_parser.error("This pause has no choice value")
     if args.step == "current" and args.value is not None and (pause.get("id"), pause.get("kind")) != ("success_criterion", "decision"):
         args.journey_parser.error("This pause has no choice value")
     if args.step in ("structural_eda", "train_eda", "model_choice", "conclusion") and not pause:
@@ -1219,6 +1234,9 @@ def _journey(args) -> int:
         }:
             # Leave room for the full explanation within the chat read's byte limit.
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == current]}
+        elif current is None and pause_kind == "complete":
+            # A finished journey has no current step: the chat's read keeps no row, the path read has every row.
+            payload["steps"] = {**steps, "list": []}
         elif current in {"models", "model_variant", "model_choice", "final_test", "conclusion"}:
             # The chat's read keeps the current step's row; the path read has every row.
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == current]}

@@ -1410,7 +1410,9 @@
             "linear": "You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows.",
             "ebm": "Choose the Explainable Boosting Machine.",
             "mean_baseline": "Choose the mean baseline."
-          }
+          },
+          "intended_use": "Exercise: estimate a future model fuel efficiency from technical characteristics",
+          "interpretation": "The linear model's MAE minus the baseline's is  {{slot:evaluate.regression:deltas.[fit.linear].mae.point|f2}}  out of fold, between  {{slot:evaluate.regression:deltas.[fit.linear].mae.low|f2}}  and  {{slot:evaluate.regression:deltas.[fit.linear].mae.high|f2}}  on resamples of those rows. Its mean residual (bias) is  {{slot:evaluate.regression:models.[fit.linear].mean_residual|f2}} . These rows were used for the choice, so the figures are optimistic and are not a forecast."
         }
       },
       "conclusion_work": {

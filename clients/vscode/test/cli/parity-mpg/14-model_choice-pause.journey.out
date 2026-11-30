@@ -4188,7 +4188,7 @@
     "text": "\n\n"
    },
    {
-    "text": "The intended use is: not stated by the case. A model is adopted only when it reduces the error of the mean baseline by more than the variability of these out-of-fold predictions, and its residuals do not show a bias that matters for that use."
+    "text": "The intended use is: Exercise: estimate a future model fuel efficiency from technical characteristics. A model is adopted only when it reduces the error of the mean baseline by more than the variability of these out-of-fold predictions, and its residuals do not show a bias that matters for that use."
    },
    {
     "text": "\n\n"
@@ -4200,7 +4200,7 @@
     "text": "\n\n"
    },
    {
-    "text": "The linear model's MAE minus the baseline's is "
+    "text": "The linear model's MAE minus the baseline's is  "
    },
    {
     "format": "f2",
@@ -4210,7 +4210,7 @@
     "value": -3.40693
    },
    {
-    "text": " out of fold, between "
+    "text": "  out of fold, between  "
    },
    {
     "format": "f2",
@@ -4220,7 +4220,7 @@
     "value": -4.18941
    },
    {
-    "text": " and "
+    "text": "  and  "
    },
    {
     "format": "f2",
@@ -4230,7 +4230,7 @@
     "value": -2.65255
    },
    {
-    "text": " on resamples of those rows. Its mean residual (bias) is "
+    "text": "  on resamples of those rows. Its mean residual (bias) is  "
    },
    {
     "format": "f2",
@@ -4240,7 +4240,7 @@
     "value": -3.48934e-09
    },
    {
-    "text": ". These rows were used for the choice, so the figures are optimistic and are not a forecast."
+    "text": " . These rows were used for the choice, so the figures are optimistic and are not a forecast."
    },
    {
     "text": "\n\n"

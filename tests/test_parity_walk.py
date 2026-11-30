@@ -786,6 +786,7 @@ import math
 import re
 
 from _parity_late_walk import KEPT, KEPT_STATES, MODEL_CHOICE_WORDS, kept_reads, late_walk_study, read_pause
+from _parity_late_walk import answer as late_answer
 from _parity_late_walk import walk as late_walk
 
 
@@ -818,13 +819,234 @@ def comparison_walk(tmp_path_factory):
                     reads[f"{state}.{part}"] = raw
             if state == "13-model_choice-run":
                 reads["13-explicit"] = read_pause(study, "--step", "model_choice")
+            if state in ("12b-model_variant-run", "13-model_choice-run", "15-final_test-run"):
+                reads[f"{state}-refused"] = _refused_while_no_late_choice_waits(study)
             if state == "14-model_choice-pause":
                 reads["14-linear"] = read_pause(study, "--step", "model_choice", "--value", "linear")
+                reads["14-current"] = _current_picks(study, "linear")
             if state == "17-conclusion-pause":
                 reads["17-adopt"] = read_pause(study, "--step", "conclusion", "--value", "adopt_model")
+                reads["17-current"] = _current_picks(study, "adopt_model")
 
         replies = {state: reply for state, _, reply in late_walk(study, observe)}
         yield study, reads, replies, kept
+
+
+def _current_picks(study, value):
+    """T25: a value picked at the waiting choice, read at `--step=current`, and an unoffered one, with the journal before and after."""
+    before = write_journal.entries(study)
+    picked = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", value, "--json")
+    unoffered = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", "unoffered", "--json")
+    return picked, unoffered, before == write_journal.entries(study)
+
+
+def _refused_while_no_late_choice_waits(study):
+    """T25: a late value read at `--step=current` while no late choice waits, and each refusal's code."""
+    codes = []
+    for value in ("linear", "adopt_model", "unoffered"):
+        code, raw, _ = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", value, "--json")
+        codes.append((code != 0, json.loads(raw)["error"]["code"]))
+    return codes
+
+
+def test_a_late_value_is_refused_while_no_late_choice_waits(comparison_walk):
+    _, reads, _, _ = comparison_walk
+    for state in ("12b-model_variant-run", "13-model_choice-run", "15-final_test-run"):
+        assert reads[f"{state}-refused"] == [(True, "INVALID_ARGUMENTS")] * 3, state
+
+
+class _Stop(Exception):
+    pass
+
+
+def _compare(study, arguments):
+    sequence = write_journal.write_sequence(study)
+    code, raw, err = run_cli("compare", "--study", study, *arguments, "--read-sequence", sequence, "--json")
+    assert code == 0 and err == "", raw
+
+
+def _pick_at_current(study, value):
+    code, raw, _ = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", value, "--json")
+    return code, json.loads(raw)
+
+
+def test_a_late_value_after_an_interrupted_comparison_is_refused(tmp_path, monkeypatch):
+    """T25: one development Comparison of three is written; the journey waits for the comparison work, so the value is refused."""
+    study = late_walk_study(tmp_path, monkeypatch)
+    seen = {}
+
+    def observe(state, read):
+        if state != "13-model_choice-run":
+            return
+        first = read["steps"]["current"]["work"]["commands"][0]
+        _compare(study, first["arguments"])
+        seen["refusal"] = _pick_at_current(study, "linear")
+        raise _Stop
+
+    with pytest.raises(_Stop):
+        for _ in late_walk(study, observe):
+            pass
+    code, refusal = seen["refusal"]
+    assert code != 0 and refusal["error"]["code"] == "INVALID_ARGUMENTS"
+
+
+def _deviate(study):
+    from _deviation_helpers import deviation
+
+    attempt = run_json("status", "--study", study)[1]["attempts"][0]["attempt_id"]
+    code, payload, err = deviation(study, [attempt])
+    assert code == 0 and payload["ok"], err
+
+
+def _explore(study):
+    code, raw, err = run_cli(
+        "explore", "--study", study, "--analysis", "correlation", "--request-id", "synthetic-late-explore",
+        "--read-sequence", write_journal.write_sequence(study), "--json",
+    )
+    assert code == 0 and err == "", raw
+
+
+@pytest.mark.parametrize(("at", "value", "write"), [
+    ("14-model_choice-pause", "linear", _deviate), ("17-conclusion-pause", "adopt_model", _deviate),
+    ("14-model_choice-pause", "linear", _explore),
+])
+def test_a_pick_reads_at_the_waiting_choice_after_another_write(tmp_path, monkeypatch, at, value, write):
+    """A write that is not a Comparison (a deviation, an exploration) leaves the choice waiting: the pick still reads there."""
+    study = late_walk_study(tmp_path, monkeypatch)
+    seen = {}
+
+    def observe(state, read):
+        if state != at:
+            return
+        before = write_journal.write_sequence(study)
+        write(study)
+        assert write_journal.write_sequence(study) > before
+        waiting = read_pause(study)["pause"]
+        seen["result"] = (waiting["id"], waiting["kind"], _pick_at_current(study, value),
+                          read_pause(study, "--step", waiting["id"], "--value", value))
+        raise _Stop
+
+    with pytest.raises(_Stop):
+        for _ in late_walk(study, observe):
+            pass
+    step, kind, (code, current), explicit = seen["result"]
+    assert kind == "choice" and step == at.split("-")[1] and code == 0 and current == explicit
+
+
+def test_a_pick_after_a_recomparison_reads_at_the_model_choice_the_journey_pauses_at(tmp_path, monkeypatch):
+    """T25: at the conclusion, comparing a development pair again stops the model choice applying: the pick reads that step."""
+    study = late_walk_study(tmp_path, monkeypatch)
+    seen = {}
+
+    def observe(state, read):
+        if state == "13-model_choice-run":
+            seen["pair"] = read["steps"]["current"]["work"]["commands"][0]["arguments"]
+        if state != "17-conclusion-pause":
+            return
+        _compare(study, seen["pair"])
+        code, current = _pick_at_current(study, "linear")
+        explicit = read_pause(study, "--step", "model_choice", "--value", "linear")
+        seen["result"] = (code, current, explicit, read_pause(study)["pause"]["id"])
+        raise _Stop
+
+    with pytest.raises(_Stop):
+        for _ in late_walk(study, observe):
+            pass
+    code, current, explicit, waiting = seen["result"]
+    assert waiting == "model_choice"
+    assert code == 0 and current == explicit and current["pause"]["kind"] == "decision"
+
+
+def test_another_workload_keeps_the_old_fallback_at_step_twelve():
+    """D-628: only the approved Auto MPG Workload gets the twin's intended use and spacing; another keeps the old text."""
+    declaration = json.loads((ROOT / "examples" / "auto_mpg" / "workload.json").read_bytes())
+    old = journey._catalog("steps")["steps"]["model_choice"]
+    other = journey.model_choice_explanation({**declaration, "data_source": {"name": "another source"}})
+    assert other == old and "The intended use is: {{fact:intended_use|not stated by the case}}." in other["context"]
+    auto = journey.model_choice_explanation(declaration)
+    assert auto["context"].startswith("The intended use is: Exercise: estimate a future model fuel efficiency from technical characteristics. ")
+    assert "  {{slot:evaluate.regression:deltas.[fit.linear].mae.point|f2}}  out of fold" in auto["interpretation"]
+
+
+def _late_pick(tmp_path, monkeypatch, change):
+    """Walk a fresh Study to the conclusion, apply `change(study, commands)`, then pick at `--step=current` and at the waiting step."""
+    study = late_walk_study(tmp_path, monkeypatch)
+    seen = {}
+
+    def observe(state, read):
+        if state == "13-model_choice-run":
+            seen["commands"] = [command["arguments"] for command in read["steps"]["current"]["work"]["commands"]]
+        if state != "17-conclusion-pause":
+            return
+        change(study, seen["commands"])
+        waiting = read_pause(study)["pause"]
+        value = {"model_choice": "linear", "conclusion": "adopt_model"}.get(waiting["id"])
+        current = _pick_at_current(study, value) if value else None
+        explicit = read_pause(study, "--step", waiting["id"], "--value", value) if value else None
+        refused = {other: _pick_at_current(study, other)[0] for other in ("linear", "adopt_model") if other != value}
+        seen["result"] = (waiting["id"], waiting["kind"], current, explicit, refused)
+        raise _Stop
+
+    with pytest.raises(_Stop):
+        for _ in late_walk(study, observe):
+            pass
+    return seen["result"]
+
+
+def _argument(command, name):
+    return next(argument.split("=", 1)[1] for argument in command if argument.startswith(f"--{name}="))
+
+
+def test_a_pick_follows_the_journey_after_a_comparison_made_again_with_its_sides_swapped(tmp_path, monkeypatch):
+    """The journey counts a re-comparison only with the baseline as control: swapped, it still waits at the conclusion."""
+    def swapped(study, commands):
+        _compare(study, [f"--control={_argument(commands[0], 'candidate')}", f"--candidate={_argument(commands[0], 'control')}"])
+
+    waiting, kind, (code, current), explicit, refused = _late_pick(tmp_path, monkeypatch, swapped)
+    assert (waiting, kind) == ("conclusion", "choice")
+    assert code == 0 and current == explicit and refused == {"linear": 2}
+
+
+def test_a_pick_follows_the_journey_after_an_unrelated_comparison(tmp_path, monkeypatch):
+    def unrelated(study, commands):
+        _compare(study, [f"--control={_argument(commands[0], 'candidate')}", f"--candidate={_argument(commands[1], 'candidate')}"])
+
+    waiting, kind, (code, current), explicit, _ = _late_pick(tmp_path, monkeypatch, unrelated)
+    assert kind == "choice" and code == 0 and current == explicit
+
+
+def test_a_pick_at_the_conclusion_after_the_reference_is_chosen(tmp_path, monkeypatch):
+    """Choosing the reference concludes without a final test: the conclusion's pick reads at `--step=current`."""
+    study = late_walk_study(tmp_path, monkeypatch)
+    seen = {}
+
+    def observe(state, read):
+        if state != "14-model_choice-pause":
+            return
+        chosen = read_pause(study, "--step", "model_choice", "--value", "mean_baseline")
+        code, reply = late_answer(study, chosen, option="adopt", value="mean_baseline", words=("Yes, I keep the reference.",),
+                                  request_id="synthetic-keep-reference")
+        assert code == 0, reply
+        waiting = read_pause(study)["pause"]
+        value = next(option["id"] for option in waiting["options"])
+        seen["result"] = (waiting["id"], waiting["kind"], _pick_at_current(study, value),
+                          read_pause(study, "--step", "conclusion", "--value", value))
+        raise _Stop
+
+    with pytest.raises(_Stop):
+        for _ in late_walk(study, observe):
+            pass
+    waiting, kind, (code, current), explicit = seen["result"]
+    assert (waiting, kind) == ("conclusion", "choice") and code == 0 and current == explicit
+
+
+def test_a_pick_at_the_model_choice_or_the_conclusion_reads_at_the_current_step(comparison_walk):
+    _, reads, _, _ = comparison_walk
+    for state, explicit in (("14-current", "14-linear"), ("17-current", "17-adopt")):
+        (code, raw, err), (refused, refusal, _), unchanged = reads[state]
+        assert code == 0 and err == "" and json.loads(raw) == reads[explicit], state
+        assert refused != 0 and json.loads(refusal)["error"]["code"] in ("INVALID_ARGUMENTS", "ARGUMENTS_NOT_VALID"), state
+        assert unchanged, state
 
 
 def test_state_eleven_runs_the_models_after_the_exploration_continue(comparison_walk):
@@ -907,6 +1129,22 @@ def _masked(text):
     return re.sub(r"\d+(?:\.\d+)?", "N", text)
 
 
+def test_state_fourteen_explains_the_model_choice_as_the_twin_does(comparison_walk):
+    """T25 and D-628: step 12's "Explain first" is the twin's, word for word and space for space; figures are the Study's own."""
+    _, reads, _, _ = comparison_walk
+    picker = next(turn for turn in _chat("12-model_choice.chat.json") if turn.get("kind") == "decision")
+    expected = [part["text"] for part in picker["explain"] if part["k"] == "eng"]
+    # The old engine printed the term's cited example as its list of segments; the core serves the same segments as text (D-517).
+    expected[0] = re.sub(r"\[\{'text'.*\}\]$", lambda found: "".join(
+        a or b for a, b in re.findall(r"'text': (?:\"([^\"]*)\"|'([^']*)')", found.group(0))
+    ), expected[0])
+    served = _joined(reads["14-linear"]["pause"]["explain"]).split("\n\n")
+    signed = lambda text: re.sub(r"-?\d+(?:\.\d+)?", "N", text)
+    assert [signed(text) for text in served] == [signed(text) for text in expected]
+    assert served[1] == expected[1] and "Exercise: estimate a future model fuel efficiency" in served[1]
+    assert "  out of fold, between  " in served[3]
+
+
 def _decision(study, step):
     from hypotrail.core import decisions
 
@@ -973,6 +1211,9 @@ def test_state_eighteen_is_finished_with_no_pending_decision(comparison_walk):
     study, reads, _, _ = comparison_walk
     done = reads["18-done"]
     assert done["pause"]["kind"] == "complete" and done["steps"]["current"] is None
+    # T25: the chat's read of the finished journey keeps no step row, within the read tool's 8,000 bytes; the path keeps every row.
+    code, raw, err = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--json")
+    assert code == 0 and err == "" and json.loads(raw)["steps"]["list"] == [] and len(raw.encode("utf-8")) <= 6000
     assert done["steps"]["recap"].endswith("Every step of the plan is done.")
     assert _joined(done["pause"]["digest"]) == _english(_chat("15-done.chat.json")[0])[0]
     code, path, err = run_json("journey", "--study", study, "--part", "path")
