@@ -325,10 +325,25 @@ def test_locked_read_projects_only_owned_opening_metadata(tmp_path, monkeypatch)
         code={"revision": "a" * 40, "dirty": False}, recorded_at="2026-01-01T00:00:00Z",
     )
     frozen.write_bytes(canonical.dumps(freeze_record))
+    comparison_path = f"comparisons/{uid(11)}/comparison.json"
+    comparison = tmp_path / comparison_path
+    comparison.parent.mkdir(parents=True)
+    roles = {"control_assessment_id": uid(9), "candidate_assessment_id": uid(7)}
+    record = {
+        "kind": "comparison", "schema_version": "comparison/1", "comparison_id": uid(11),
+        "left_assessment_id": uid(9), "right_assessment_id": uid(7), "roles": roles,
+        "comparability": {"status": "compatible", "checks": []},
+        "population_ref": {
+            "path": f"comparisons/{uid(11)}/population.json", "sha256": "a" * 64,
+            "size_bytes": 1, "media_type": "application/json", "role": "comparison_population",
+        },
+        "paired_deltas_ref": None, "coverage": {}, "limitations": [],
+    }
+    comparison.write_bytes(canonical.dumps(record))
     read = models_records._owned_record
 
     def metadata_only(study, relative):
-        assert relative == relative_freeze or relative.startswith(f"{exposure.JOURNAL_DIR}/")
+        assert relative in (relative_freeze, comparison_path) or relative.startswith(f"{exposure.JOURNAL_DIR}/")
         return read(study, relative)
 
     monkeypatch.setattr(models_records, "_owned_record", metadata_only)
@@ -336,6 +351,14 @@ def test_locked_read_projects_only_owned_opening_metadata(tmp_path, monkeypatch)
     (tmp_path / lock.LOCK_FILE).touch()
     with lock.reader_lock(tmp_path):
         assert models_records.completed_final_citations_under_lock(tmp_path, **inputs) == (uid(7), uid(9), uid(11))
+        for invalid in (
+            dict(record, left_assessment_id=uid(7), right_assessment_id=uid(9)),
+            dict(record, roles={"control_assessment_id": uid(7), "candidate_assessment_id": uid(9)}),
+            dict(record, comparability={"status": "descriptive_only", "checks": []}),
+        ):
+            comparison.write_bytes(canonical.dumps(invalid))
+            assert models_records.completed_final_citations_under_lock(tmp_path, **inputs) is None
+        comparison.write_bytes(canonical.dumps(record))
         frozen.write_bytes(canonical.dumps(dict(freeze_record, freeze_id=uid(50))))
         assert models_records.completed_final_citations_under_lock(tmp_path, **inputs) is None
         frozen.write_bytes(canonical.dumps(freeze_record))

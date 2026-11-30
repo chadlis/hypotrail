@@ -1149,9 +1149,17 @@ def completed_final_citations_under_lock(
     if citations is None:
         return None
     frozen = read_exposure_record(study, exposure.freeze_path(spec.get("revision_number", 1)))
-    if frozen["study_id"] == spec["study_id"] and frozen["freeze_id"] == exposures[0]["freeze_id"]:
-        return citations
-    return None
+    if frozen["study_id"] != spec["study_id"] or frozen["freeze_id"] != exposures[0]["freeze_id"]:
+        return None
+    candidate, control, identifier = citations
+    comparison = _owned_claim(study, f"{layout.COMPARISONS_DIR}/{identifier}/comparison.json", study_write.COMPARISON, identifier)
+    if (
+        comparison["left_assessment_id"] != control or comparison["right_assessment_id"] != candidate
+        or comparison.get("roles") != {"control_assessment_id": control, "candidate_assessment_id": candidate}
+        or comparison["comparability"]["status"] != "compatible"
+    ):
+        return None
+    return citations
 
 
 def _choice_state(
