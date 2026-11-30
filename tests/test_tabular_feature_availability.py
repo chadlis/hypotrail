@@ -272,7 +272,7 @@ def test_feature_choice_refuses_unsupported_alternate_and_changed_identifiers(at
     workload_id = next(item["artifact_id"] for item in spec["artifacts"] if item["ref"]["role"] == "tabular_workload")
 
     for fields, message in (
-        ({"option-id": 'keep:["acceleration"]'}, "recordable option"),
+        ({"option-id": 'keep:["acceleration"]'}, "journey answer --restatement"),  # restated by the guide (owner decision "A")
         ({"question": "Synthetic changed question"}, "text of the current journey question"),
         ({"option": "Synthetic changed label"}, "label of the current journey option"),
         ({"artifact": workload_id}, "must cite the current journey proposal"),

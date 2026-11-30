@@ -962,7 +962,15 @@
  "ok": true,
  "pause": {
   "change_note": null,
-  "choice_options": [],
+  "choice_options": [
+   {
+    "id": "keep:[\"acceleration\"]",
+    "label": "1 uncertain, kept (acceleration)",
+    "value": [
+     "acceleration"
+    ]
+   }
+  ],
   "cited_ids": [
    "SHA256"
   ],

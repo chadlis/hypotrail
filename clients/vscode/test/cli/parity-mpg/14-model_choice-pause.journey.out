@@ -4160,7 +4160,95 @@
    }
   ],
   "evidence": [],
-  "explain": [],
+  "explain": [
+   {
+    "text": "**Mean absolute error (MAE)**: The average size of the residuals, in the unit of the target. It reads directly as the typical error of one prediction. Here the linear model's out-of-fold MAE is "
+   },
+   {
+    "format": "f2",
+    "path": "tabular.models.candidate.mae",
+    "record_id": "UUID",
+    "text": "7.32",
+    "value": 7.3237
+   },
+   {
+    "text": " mpg, against "
+   },
+   {
+    "format": "f2",
+    "path": "tabular.models.control.mae",
+    "record_id": "UUID",
+    "text": "10.73",
+    "value": 10.7306
+   },
+   {
+    "text": " mpg for the mean baseline."
+   },
+   {
+    "text": "\n\n"
+   },
+   {
+    "text": "The intended use is: not stated by the case. A model is adopted only when it reduces the error of the mean baseline by more than the variability of these out-of-fold predictions, and its residuals do not show a bias that matters for that use."
+   },
+   {
+    "text": "\n\n"
+   },
+   {
+    "text": "MAE and RMSE are computed in the unit of the target on the stored out-of-fold predictions, with paired bootstrap intervals of each and of the difference with the baseline, and the residuals by period."
+   },
+   {
+    "text": "\n\n"
+   },
+   {
+    "text": "The linear model's MAE minus the baseline's is "
+   },
+   {
+    "format": "f2",
+    "path": "tabular.differences.mae.point",
+    "record_id": "UUID",
+    "text": "-3.41",
+    "value": -3.40693
+   },
+   {
+    "text": " out of fold, between "
+   },
+   {
+    "format": "f2",
+    "path": "tabular.differences.mae.low",
+    "record_id": "UUID",
+    "text": "-4.19",
+    "value": -4.18941
+   },
+   {
+    "text": " and "
+   },
+   {
+    "format": "f2",
+    "path": "tabular.differences.mae.high",
+    "record_id": "UUID",
+    "text": "-2.65",
+    "value": -2.65255
+   },
+   {
+    "text": " on resamples of those rows. Its mean residual (bias) is "
+   },
+   {
+    "format": "f2",
+    "path": "tabular.models.candidate.mean_residual",
+    "record_id": "UUID",
+    "text": "-0.00",
+    "value": -3.48934e-09
+   },
+   {
+    "text": ". These rows were used for the choice, so the figures are optimistic and are not a forecast."
+   },
+   {
+    "text": "\n\n"
+   },
+   {
+    "text": "Changing the model choice reuses the stored predictions and the evaluation; nothing is refitted."
+   }
+  ],
   "id": "model_choice",
   "kind": "choice",
   "limitations": [],

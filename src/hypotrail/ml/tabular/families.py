@@ -128,14 +128,9 @@ def fit_predict(family: str, train, target, evaluation, *, categorical: Sequence
         return np.asarray(model.predict(pending), dtype=float)
 
 
-def fit_development(family: str, rows, targets, membership, fold_ids, preparation: Preparation):
-    """Tune on each outer training subset and refit to predict its validation fold."""
-    import numpy as np
-
-    inputs = preparation.fitting_rows(rows)
+def _predictor(family: str, preparation: Preparation):
     numeric_count = len(preparation.numeric)
     categorical = tuple(range(numeric_count, numeric_count + len(preparation.categorical)))
-    values = FAMILY_GRIDS[family]
 
     def predict(train, observed, evaluation, value):
         design, training, pending = preparation.prepared_pair(train, evaluation)
@@ -148,6 +143,16 @@ def fit_development(family: str, rows, targets, membership, fold_ids, preparatio
         ]
         return fit_predict(family, training[:, order], observed, pending[:, order], categorical=categorical, value=value, seed=_FIT_SEED)
 
+    return predict
+
+
+def fit_development(family: str, rows, targets, membership, fold_ids, preparation: Preparation):
+    """Tune on each outer training subset and refit to predict its validation fold."""
+    import numpy as np
+
+    inputs = preparation.fitting_rows(rows)
+    values = FAMILY_GRIDS[family]
+    predict = _predictor(family, preparation)
     predictions = np.empty_like(targets)
     choices = []
     for fold in fold_ids:
@@ -159,4 +164,23 @@ def fit_development(family: str, rows, targets, membership, fold_ids, preparatio
     return predictions, {"seed": _FIT_SEED, "tuning": {
         "parameter": _FAMILY_PARAMETERS[family], "values": values, "inner_folds": INNER_FOLDS,
         "seed": INNER_SEED, "metric": "mae", "per_fold": choices,
+    }}
+
+
+def fit_final(family: str, rows, targets, evaluation, preparation: Preparation):
+    """Tune on every development row by inner cross-validation, refit on all of them and predict the final-test rows.
+
+    The same choice and fit as one outer fold of `fit_development`, with the development rows as its training subset.
+    """
+    import numpy as np
+
+    train, pending = preparation.fitting_rows(rows), preparation.fitting_rows(evaluation)
+    values = FAMILY_GRIDS[family]
+    predict = _predictor(family, preparation)
+    observed = np.asarray(targets, dtype=float)
+    choice = choose_parameter(train, observed, values, predict)
+    predictions = predict(train, observed, pending, choice["value"])
+    return predictions, {"seed": _FIT_SEED, "tuning": {
+        "parameter": _FAMILY_PARAMETERS[family], "values": values, "inner_folds": INNER_FOLDS,
+        "seed": INNER_SEED, "metric": "mae", "choice": choice,
     }}

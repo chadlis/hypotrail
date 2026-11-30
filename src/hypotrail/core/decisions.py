@@ -81,6 +81,10 @@ SCHEMA_VERSION = "decision/2"
 CHANNELS = ("panel", "choice", "chat_relayed", "file_relayed", "chat_choice")
 CHOICE, CHAT_RELAYED, FILE_RELAYED = "choice", "chat_relayed", "file_relayed"
 CHAT_CHOICE = "chat_choice"
+# The `source` of a journey Decision whose restatement the guide wrote in the chat, for a value with no fixed old text,
+# and the person confirmed (owner decision "A" on chadlis/hypotrail#75, comment 7282959254). Only `journey answer`
+# records it: `decide` cannot declare who wrote a restatement and refuses such a value.
+GUIDE_RESTATEMENT_SOURCE = "Restatement written by the guide in the chat, shown to the person, who confirmed it."
 # The levels of a `human` Decision, strongest first (ADR 0006, point 4), derived when the Study is read and never stored; a `proxy` Decision
 # has none. `pr` is when "`source` cites a merged pull request", which is "written in `source` as
 # `https://github.com/<owner>/<repo>/pull/<n>@<40-hex merge commit>`. Hypotrail checks only its form, offline, and never asks the forge."
@@ -432,6 +436,8 @@ def _check_journey_reply(study, spec, wanted, journey_pause, journey_choice) -> 
         journey_choice(study, spec, pause, option_id)
         if journey_choice is not None and pause["kind"] in ("choice", "decision") else None
     )
+    if selection is not None and selection.get("restatement_by") == "guide":
+        raise _invalid("the guide restates this value in the chat: record it with journey answer --restatement")
     if selection is not None:
         question, option = selection["question"], selection["option"]
         if set(selection["cited_ids"]) != set(wanted["cited_ids"]):

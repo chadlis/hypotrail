@@ -562,7 +562,8 @@ def test_direct_typed_decision_binds_to_the_current_verified_proposal(available_
         code, reply, _ = run_json(
             *base, *citations, "--option-id", 'keep:["acceleration"]', "--request-id", "synthetic-unbound-words",
         )
-        assert code != 0 and "recordable option" in reply["error"]["message"]
+        # Kept acceleration has no fixed old text: the guide restates it, and only `journey answer` can say so.
+        assert code != 0 and "journey answer --restatement" in reply["error"]["message"]
         assert command("status", "--study", study) == before
 
     if step == "preprocessing":
@@ -640,6 +641,9 @@ def test_preparation_without_a_drafted_change_offers_no_restatement(development_
 
 
 def test_current_tuned_only_picker_cannot_use_its_label_as_a_proposal(assessed_study, monkeypatch):
+    # Owner decision "A" (chadlis/hypotrail#75, comment 7282959254) lifts D-620: the picked value is restated by the
+    # guide in the chat (`tests/test_journey_guide_restatement.py`). Its label is still not a restatement, and `decide`,
+    # which cannot declare who wrote one, refuses the value.
     from hypotrail.ml.tabular import journey
 
     study, *_ = assessed_study
@@ -652,8 +656,8 @@ def test_current_tuned_only_picker_cannot_use_its_label_as_a_proposal(assessed_s
     assert proposed["pause"]["kind"] == "choice"
     offered, = proposed["pause"]["options"]
     assert offered["label"] == "penalty chosen by nested cross-validation"
-    code, _, _ = run_json(*selector, "--value", offered["id"])
-    assert code != 0
+    picked = command(*selector, "--value", offered["id"])["pause"]
+    assert picked["restatement_by"] == "guide" and picked["value"]["words"] == [] and offered["label"] not in picked["question"]
     native_read = journey.read
 
     def read(*args, **kwargs):
@@ -670,7 +674,7 @@ def test_current_tuned_only_picker_cannot_use_its_label_as_a_proposal(assessed_s
     )
     code, denied, _ = run_json(*arguments)
     assert code == 2 and denied["error"]["code"] == "INVALID_ARGUMENTS"
-    assert "--option-id must name a recordable option" in denied["error"]["message"]
+    assert "journey answer --restatement" in denied["error"]["message"]
     assert command("status", "--study", study) == before
 
 

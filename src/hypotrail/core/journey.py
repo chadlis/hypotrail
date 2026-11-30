@@ -44,6 +44,8 @@ class PauseContext(TypedDict, total=False):
     value_unchanged: bool
     reconfirm_question: str
     review: bool
+    restatement_by: Literal["guide"]
+    alternatives: list[Choice]
 
 
 class Command(TypedDict):
@@ -78,6 +80,11 @@ _OPTION_LABELS = {
 }
 _ADOPTION_QUESTION = "Do you adopt this decision?"
 _MAX_DIGEST_WORDS = 200
+
+
+def adoption_label() -> str:
+    """The label of the adoption option, which a pick records as the person's words."""
+    return _OPTION_LABELS["adopt"]
 
 
 def answer_option(pause: Mapping, pause_id: str, option_id: str, value_id: str | None) -> str:
@@ -256,6 +263,14 @@ def pause(step_view: Mapping, revision: str, context: PauseContext) -> dict:
             question = [*restatement, {"text": suffix}]
         options = _options(("adopt", "change", "explain"), None if context.get("review") else "adopt")
         options[0]["description"] = restatement
+        # The values "Change something" offers instead (spec v2 §4.1, OD-1 A′); a pick records nothing.
+        choices = [dict(choice) for choice in context.get("alternatives", ())]
+    elif context.get("restatement_by") == "guide":
+        # A value with no fixed old text: the guide writes its restatement in the chat (owner decision "A",
+        # chadlis/hypotrail#75 comment 7282959254). The question is the closed question alone, and no answer is recommended.
+        kind = "decision"
+        question = _ADOPTION_QUESTION
+        options = _options(("adopt", "change", "explain"), None)
     elif context.get("choice_options"):
         kind = "choice"
         question = context.get("question")
@@ -278,6 +293,7 @@ def pause(step_view: Mapping, revision: str, context: PauseContext) -> dict:
         "choice_options": choices,
         "cited_ids": list(dict.fromkeys([revision, *context.get("cited_ids", [])])) if current else [],
         "delegable": False,
+        **({"restatement_by": "guide"} if kind == "decision" and context.get("restatement_by") == "guide" else {}),
     }
 
 
