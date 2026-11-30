@@ -484,10 +484,18 @@ def read(
             and declaration["prediction_moment"] == _AUTO_MPG_PREDICTION_MOMENT
         ):
             approved = copy["prediction_time_pause"]
+            term = glossary[_PREDICTION_TIME]
+            explanation = content["steps"][_PREDICTION_TIME]
+            if tutorial := declaration.get("tutorial_decision"):
+                facts = {"decision": tutorial["value"]}
             context = {"restatement": approved["restatement"]}
             templates = {
                 "proposal": approved["digest"],
                 "value": {"id": "declared", "words": approved["restatement"]},
+                "explain": [
+                    f'**{term["term"]}**: {term["definition"]}',
+                    *(explanation[key] for key in ("context", "method", "interpretation", "consequence")),
+                ],
                 "then": {"text": cards_copy[_PREDICTION_TIME]["next"]["en"], "commands": []},
             }
         elif current["step"] == _FEATURE_AVAILABILITY:
