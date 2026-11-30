@@ -598,12 +598,20 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         code, advanced_variants, err = _advance(native, len(journal), "synthetic-advance-variants")
         assert code == 0 and err == "", advanced_variants
         assert [item["command"] for item in advanced_variants["ran"]] == ["run", "run", "assess", "assess", *["compare"] * 3]
-        assert advanced_variants["pause"]["position"]["n"] == 12 and advanced_variants["pause"]["kind"] == "blocked"
+        picker = advanced_variants["pause"]
+        assert picker["position"]["n"] == 12 and picker["kind"] == "choice"
+        assert picker["question"] == choice_approved[2]["question"]
+        assert [option["label"] for option in picker["options"]] == [
+            "The linear model", "The first variant · weaker regularisation",
+            "The second variant · stronger regularisation", "The mean baseline",
+        ]
+        assert all(not option["recommended"] for option in picker["options"])
         assert advanced_variants["pause"]["then"] is None
         assert [item["line"] for item in advanced_variants["ran"][:2]] == lines[:2]
         assert advanced_variants["panel_line"] == [{"text": lines[-1]}]
         written = write_journal.entries(native)[len(journal):]
         fit_ends, assessment_ends, comparison_ends = written[1:4:2], written[5:8:2], written[9:14:2]
+        assert picker["cited_ids"] == [spec["revision"], *(end["written"][0]["id"] for end in comparison_ends)]
         assert [entry["request_id"] for entry in fit_ends] == list(requests)
         assert [entry["command"] for entry in assessment_ends] == [study_write.ASSESS] * len(chosen)
         native_manifests = [layout.read_manifest(native, end["written"][0]["id"]) for end in fit_ends]
