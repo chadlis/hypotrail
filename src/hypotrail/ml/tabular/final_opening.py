@@ -1,9 +1,11 @@
 """Metadata-only validation of Write and Exposure receipts for one tabular final opening."""
 
+from dataclasses import dataclass
 from uuid import UUID
 
-from hypotrail.core import contracts, decisions, study_write as write, write_journal
+from hypotrail.core import canonical, contracts, decisions, study_write as write, write_journal
 from hypotrail.core.errors import IntegrityError
+from hypotrail.ml.tabular.variants import variant_choice_id
 
 
 _SLOTS = (
@@ -99,3 +101,61 @@ def opening_receipts_match(journal, exposures, *, decision, read_sequence, fit_r
     except (IntegrityError, KeyError, ValueError, TypeError):
         return False
     return True
+
+
+@dataclass(frozen=True)
+class OpeningChoice:
+    option_id: str
+    configuration: str
+    revision: str
+    choice_id: str
+    criterion_id: str
+
+
+def bind_opening_choice(*, revision, declaration, selection, criterion, value) -> OpeningChoice | None:
+    """Bind an old-format regression opening value to verified native selection metadata.
+
+    selection is the completed variant_selection snapshot, including its model_choice.
+    The caller supplies the latest verified criterion row from the same revision and snapshot.
+    This pure value conversion cannot establish the provenance of those inputs.
+    """
+    if not isinstance(value, dict) or set(value) != {"model", "rule"} or value["rule"] is not None:
+        return None
+    if not isinstance(revision, str) or not revision or not isinstance(selection, dict):
+        return None
+    choice = selection.get("model_choice")
+    variants = selection.get("decision")
+    for row, step in ((criterion, "success_criterion"), (variants, "model_variant"), (choice, "model_choice")):
+        if (
+            not isinstance(row, dict) or row.get("question_id") != f"journey:{step}"
+            or row.get("revision") != revision or row.get("applies") is not True
+            or not isinstance(row.get("decision_id"), str) or not row["decision_id"]
+            or type(row.get("write_sequence")) is not int or row["write_sequence"] < 1
+        ):
+            return None
+    if max(criterion["write_sequence"], variants["write_sequence"]) >= choice["write_sequence"]:
+        return None
+    adopted = selection.get("adopted")
+    try:
+        if variants.get("option_id") != variant_choice_id(declaration, adopted):
+            return None
+    except (KeyError, TypeError, ValueError):
+        return None
+    comparisons = selection.get("comparisons")
+    if (
+        not isinstance(comparisons, (list, tuple)) or len(comparisons) != len(adopted) + 1
+        or not all(isinstance(identifier, str) and identifier for identifier in comparisons)
+        or len({revision, *comparisons}) != len(comparisons) + 1
+        or choice.get("cited_ids") != sorted([revision, *comparisons])
+    ):
+        return None
+    slot = choice.get("option_id")
+    if not isinstance(slot, str) or value["model"] != slot:
+        return None
+    configurations = {"fit.linear": "linear", "fit.baseline": "mean_baseline"}
+    configurations.update(zip(("fit.variant", "fit.variant:2", "fit.variant:3"), adopted))
+    if slot not in configurations:
+        return None
+    return OpeningChoice(
+        canonical.dumps(value).decode("utf-8"), configurations[slot], revision, choice["decision_id"], criterion["decision_id"],
+    )
