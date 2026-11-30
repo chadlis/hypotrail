@@ -111,7 +111,7 @@ def fit_progress(
 ) -> Progress:
     """The fits and Assessments of `configurations` still due, in order: `run ml` then `assess` for each.
 
-    `lines` gives, for each Configuration, the progress line of its run and of its Assessment.
+    `lines` gives, for each Configuration, the progress line of its `run ml` and of its Assessment.
     """
     fitted = fits(study, spec, configurations, recorded, measure, partition=partition)
     scoring = [f"--scorer={scorer_id(measure)}", f"--references={assess.REFERENCES_ID}"]

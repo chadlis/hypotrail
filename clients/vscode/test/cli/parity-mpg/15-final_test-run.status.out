@@ -51,7 +51,7 @@
     "path": "assessments/UUID/per_item.csv",
     "role": "per_item",
     "sha256": "SHA256",
-    "size_bytes": 25606
+    "size_bytes": "SIZE"
    },
    "recorded_at": "TIME",
    "references_ref": {
@@ -59,7 +59,7 @@
     "path": "attempts/UUID/references.csv",
     "role": "references",
     "sha256": "SHA256",
-    "size_bytes": 8767
+    "size_bytes": "SIZE"
    },
    "rescoring": null,
    "schema_version": "assessment/1",
@@ -125,7 +125,7 @@
     "path": "assessments/UUID/per_item.csv",
     "role": "per_item",
     "sha256": "SHA256",
-    "size_bytes": 26207
+    "size_bytes": "SIZE"
    },
    "recorded_at": "TIME",
    "references_ref": {
@@ -133,7 +133,7 @@
     "path": "attempts/UUID/references.csv",
     "role": "references",
     "sha256": "SHA256",
-    "size_bytes": 8767
+    "size_bytes": "SIZE"
    },
    "rescoring": null,
    "schema_version": "assessment/1",
@@ -199,7 +199,7 @@
     "path": "assessments/UUID/per_item.csv",
     "role": "per_item",
     "sha256": "SHA256",
-    "size_bytes": 26204
+    "size_bytes": "SIZE"
    },
    "recorded_at": "TIME",
    "references_ref": {
@@ -207,7 +207,7 @@
     "path": "attempts/UUID/references.csv",
     "role": "references",
     "sha256": "SHA256",
-    "size_bytes": 8767
+    "size_bytes": "SIZE"
    },
    "rescoring": null,
    "schema_version": "assessment/1",
@@ -273,7 +273,7 @@
     "path": "assessments/UUID/per_item.csv",
     "role": "per_item",
     "sha256": "SHA256",
-    "size_bytes": 26155
+    "size_bytes": "SIZE"
    },
    "recorded_at": "TIME",
    "references_ref": {
@@ -281,7 +281,7 @@
     "path": "attempts/UUID/references.csv",
     "role": "references",
     "sha256": "SHA256",
-    "size_bytes": 8767
+    "size_bytes": "SIZE"
    },
    "rescoring": null,
    "schema_version": "assessment/1",
@@ -306,7 +306,7 @@
      "referenced": true,
      "role": "observation_set",
      "sha256": "SHA256",
-     "size_bytes": 993
+     "size_bytes": "SIZE"
     },
     {
      "media_type": "text/csv",
@@ -314,7 +314,7 @@
      "referenced": true,
      "role": "observations",
      "sha256": "SHA256",
-     "size_bytes": 20119
+     "size_bytes": "SIZE"
     },
     {
      "media_type": "text/csv",
@@ -322,7 +322,7 @@
      "referenced": true,
      "role": "predictions",
      "sha256": "SHA256",
-     "size_bytes": 16105
+     "size_bytes": "SIZE"
     },
     {
      "media_type": "text/csv",
@@ -330,7 +330,7 @@
      "referenced": true,
      "role": "references",
      "sha256": "SHA256",
-     "size_bytes": 8767
+     "size_bytes": "SIZE"
     }
    ],
    "attempt_id": "UUID",
@@ -362,7 +362,7 @@
      "referenced": true,
      "role": "observation_set",
      "sha256": "SHA256",
-     "size_bytes": 986
+     "size_bytes": "SIZE"
     },
     {
      "media_type": "text/csv",
@@ -370,7 +370,7 @@
      "referenced": true,
      "role": "observations",
      "sha256": "SHA256",
-     "size_bytes": 24635
+     "size_bytes": "SIZE"
     },
     {
      "media_type": "text/csv",
@@ -378,7 +378,7 @@
      "referenced": true,
      "role": "predictions",
      "sha256": "SHA256",
-     "size_bytes": 20621
+     "size_bytes": "SIZE"
     },
     {
      "media_type": "text/csv",
@@ -386,7 +386,7 @@
      "referenced": true,
      "role": "references",
      "sha256": "SHA256",
-     "size_bytes": 8767
+     "size_bytes": "SIZE"
     }
    ],
    "attempt_id": "UUID",
@@ -418,7 +418,7 @@
      "referenced": true,
      "role": "observation_set",
      "sha256": "SHA256",
-     "size_bytes": 995
+     "size_bytes": "SIZE"
     },
     {
      "media_type": "text/csv",
@@ -426,7 +426,7 @@
      "referenced": true,
      "role": "observations",
      "sha256": "SHA256",
-     "size_bytes": 24657
+     "size_bytes": "SIZE"
     },
     {
      "media_type": "text/csv",
@@ -434,7 +434,7 @@
      "referenced": true,
      "role": "predictions",
      "sha256": "SHA256",
-     "size_bytes": 20643
+     "size_bytes": "SIZE"
     },
     {
      "media_type": "text/csv",
@@ -442,7 +442,7 @@
      "referenced": true,
      "role": "references",
      "sha256": "SHA256",
-     "size_bytes": 8767
+     "size_bytes": "SIZE"
     }
    ],
    "attempt_id": "UUID",
@@ -474,7 +474,7 @@
      "referenced": true,
      "role": "observation_set",
      "sha256": "SHA256",
-     "size_bytes": 983
+     "size_bytes": "SIZE"
     },
     {
      "media_type": "text/csv",
@@ -482,7 +482,7 @@
      "referenced": true,
      "role": "observations",
      "sha256": "SHA256",
-     "size_bytes": 24689
+     "size_bytes": "SIZE"
     },
     {
      "media_type": "text/csv",
@@ -490,7 +490,7 @@
      "referenced": true,
      "role": "predictions",
      "sha256": "SHA256",
-     "size_bytes": 20675
+     "size_bytes": "SIZE"
     },
     {
      "media_type": "text/csv",
@@ -498,7 +498,7 @@
      "referenced": true,
      "role": "references",
      "sha256": "SHA256",
-     "size_bytes": 8767
+     "size_bytes": "SIZE"
     }
    ],
    "attempt_id": "UUID",
@@ -631,14 +631,14 @@
     "path": "comparisons/UUID/paired_deltas.csv",
     "role": "paired_deltas",
     "sha256": "SHA256",
-    "size_bytes": 27820
+    "size_bytes": "SIZE"
    },
    "population_ref": {
     "media_type": "application/json",
     "path": "comparisons/UUID/population.json",
     "role": "comparison_population",
     "sha256": "SHA256",
-    "size_bytes": 6930
+    "size_bytes": "SIZE"
    },
    "right_assessment_id": "UUID",
    "roles": {
@@ -818,14 +818,14 @@
     "path": "comparisons/UUID/paired_deltas.csv",
     "role": "paired_deltas",
     "sha256": "SHA256",
-    "size_bytes": 27778
+    "size_bytes": "SIZE"
    },
    "population_ref": {
     "media_type": "application/json",
     "path": "comparisons/UUID/population.json",
     "role": "comparison_population",
     "sha256": "SHA256",
-    "size_bytes": 6930
+    "size_bytes": "SIZE"
    },
    "right_assessment_id": "UUID",
    "roles": {
@@ -1005,14 +1005,14 @@
     "path": "comparisons/UUID/paired_deltas.csv",
     "role": "paired_deltas",
     "sha256": "SHA256",
-    "size_bytes": 27774
+    "size_bytes": "SIZE"
    },
    "population_ref": {
     "media_type": "application/json",
     "path": "comparisons/UUID/population.json",
     "role": "comparison_population",
     "sha256": "SHA256",
-    "size_bytes": 6930
+    "size_bytes": "SIZE"
    },
    "right_assessment_id": "UUID",
    "roles": {
