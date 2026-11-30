@@ -1495,7 +1495,7 @@ def _advance_exploration_matches(record, values, written, expected):
     )
 
 
-def _advance_sequence(study, sequence, prefix, values, reply, *, allow_replay=True):
+def _advance_sequence(study, sequence, prefix, values, reply, *, allow_replay=True, models=False):
     from hypotrail.core import study_write, write_journal
 
     label = " ".join(prefix)
@@ -1523,6 +1523,11 @@ def _advance_sequence(study, sequence, prefix, values, reply, *, allow_replay=Tr
         expected = {"kind": kind, "id": record.get(f"{kind}_id")} if isinstance(record, dict) else None
         observation = reply.get("observation_set_id")
         written = end.get("written", [])
+        observation_mark = {"kind": "observation_set", "id": observation}
+        exact_models_receipt = (
+            (label == study_write.RUN_ML and observation and written == [expected, observation_mark])
+            or (label == study_write.ASSESS and observation is None and written == [expected])
+        )
         if (
             begin["phase"] == "begin" and end["phase"] == "end"
             and begin["command"] == end["command"] == label
@@ -1530,7 +1535,8 @@ def _advance_sequence(study, sequence, prefix, values, reply, *, allow_replay=Tr
             and end["outcome"] == "completed"
             and expected and expected["id"] and expected in written
             and (kind != study_write.EXPLORATION or _advance_exploration_matches(record, values, written, expected))
-            and (observation is None or {"kind": "observation_set", "id": observation} in written)
+            and (observation is None or observation_mark in written)
+            and (not models or exact_models_receipt)
         ):
             if not replayed or allow_replay:
                 return sequence if replayed else sequence + 2
@@ -1629,7 +1635,7 @@ def _journey_advance(args) -> int:
                 break
             sequence = _advance_sequence(
                 args.study, sequence, prefix, values, reply,
-                allow_replay=not (verified_prefix or models),
+                allow_replay=not (verified_prefix or models), models=models,
             )
             previous = reply
             ran.append({"command": command, "line": lines[index]})

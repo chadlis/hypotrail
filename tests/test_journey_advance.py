@@ -243,6 +243,35 @@ def test_models_advance_reports_failed_writer_sequence_without_a_later_pause(stu
     assert reply["not_run"] == [] and reply["pause"] is None
 
 
+def test_models_advance_does_not_report_a_receipt_with_an_extra_record(study, monkeypatch):
+    def refreshed(folder):
+        view = plan_view(folder, [RUN], next_after=4)
+        if view["write_sequence"] == 2:
+            work = view.pop("pause")["then"]
+            view["steps"] = {"current": {"step": "models", "work": work}}
+        return view
+
+    def child(argv, *, models):
+        assert models and argv[0:2] == ["run", "ml"]
+        request = next(argument.split("=", 1)[1] for argument in argv if argument.startswith("--request-id="))
+        receipt = {"attempt_id": "synthetic-model-attempt", "request_id": request}
+        with lock.writer_lock(study), write_journal.writing(study, study_write.RUN_ML, request) as write:
+            write.begin()
+            write.wrote("attempt", receipt["attempt_id"])
+            write.wrote("observation_set", "synthetic-model-observation")
+            write.wrote("comparison", "synthetic-extra-record")
+        return 0, {"ok": True, "attempt": receipt, "observation_set_id": "synthetic-model-observation"}
+
+    monkeypatch.setattr(cli, "_advance_view", refreshed)
+    monkeypatch.setattr(cli, "_advance_child", child)
+
+    code, reply, _ = advance(study)
+
+    assert code == 4 and reply["error"]["code"] == "INFRASTRUCTURE_FAILURE"
+    assert reply["write_sequence"] == write_journal.write_sequence(study) == 4
+    assert reply["ran"] == [] and reply["details_line"] is None and reply["pause"] is None
+
+
 def test_the_next_waiting_pause_can_share_the_same_step_id(study, monkeypatch):
     plan = [RUN, ASSESS]
     calls, child = journal_child(study)
