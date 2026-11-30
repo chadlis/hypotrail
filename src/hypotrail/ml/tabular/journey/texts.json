@@ -1064,7 +1064,8 @@
           "shortlist.no_diagnostics": "The diagnostics of the linear model are not computed yet: the shortlist waits for them.",
           "shortlist.old_diagnostics": "The diagnostics of the linear model were computed before the engine checked for shapes, interactions and calibration: run them again to draft the shortlist.",
           "excluded.interpretability": "excluded: the case requires an interpretable model, and gradient boosting is a black box"
-        }
+        },
+        "tuned_ebm_proposal": "You compare two variants with the linear model under the same evaluation: the ridge penalty chosen by nested cross-validation, and the Explainable Boosting Machine (EBM), because the diagnostics flag the shape of {features}."
       },
       "adoption": {
         "confirm": "Adopting rests on the final test: it measures the chosen configuration once, on rows nobody has looked at. Open the final test first, then conclude; you can also keep the baseline or conclude inconclusive now.",
@@ -1198,7 +1199,8 @@
           "ebm": "an Explainable Boosting Machine (EBM), a readable model with one curve per variable",
           "hgb": "tree boosting (the same family as XGBoost and LightGBM)"
         },
-        "family_summary": "Boosting here is tree boosting, the same family as XGBoost and LightGBM. A random forest is not offered: a random forest usually does less well than a tuned boosting on tabular data, and a variant of the same kind would spend a trial for little new information."
+        "family_summary": "Boosting here is tree boosting, the same family as XGBoost and LightGBM. A random forest is not offered: a random forest usually does less well than a tuned boosting on tabular data, and a variant of the same kind would spend a trial for little new information.",
+        "signed_log_proposal": "You apply a signed log to {feature} because its distribution is very skewed; you change nothing else: no missing-value indicator, no rare-category grouping, no cap."
       },
       "companion": {
         "title": "Hypotrail study",
@@ -1342,6 +1344,42 @@
         "explain": "Explain first",
         "continue": "Let's continue"
       },
+      "recorded_decision": {
+        "card": "Recorded · {step_name} · {restatement} · your words: \"{words}\" · {basis} · guided · {mode} in the chat, relayed, not authenticated",
+        "picked": "picked",
+        "typed": "typed",
+        "endorsed": "endorsed",
+        "restated": "restated",
+        "evidence_values": {
+          "feature_availability": {
+            "cylinders": "available_at_prediction",
+            "displacement": "available_at_prediction",
+            "horsepower": "available_at_prediction",
+            "weight": "available_at_prediction",
+            "acceleration": "uncertain_excluded",
+            "origin": "available_at_prediction"
+          },
+          "preprocessing": {
+            "missing": "none",
+            "caps": {},
+            "log_transform": [],
+            "motivated_by": []
+          },
+          "model_variant": {
+            "variants": [
+              {
+                "kind": "tuned",
+                "question": "Does a ridge penalty chosen by nested cross-validation predict with a smaller error than the unpenalised linear model?"
+              },
+              {
+                "kind": "family",
+                "family": "ebm",
+                "question": "Does a readable non-linear model predict with a smaller error by following what the linear model misses: the shape of ?"
+              }
+            ]
+          }
+        }
+      },
       "availability": {
         "unknown": "availability at the prediction moment not documented",
         "not_available": "known after the prediction moment",
@@ -1443,7 +1481,15 @@
         "out_of_fold_metric_error": "out-of-fold error ({metric})",
         "business_bar": ", and at most {business_bar} (business bar)",
         "candidate": "{minimum_percent}% less error: if the mean baseline errs by E{unit_suffix} on average, the model must err by at most {maximum_ratio} E{unit_suffix}.",
-        "lead": "The criterion is a share of the mean baseline's mean absolute error, in {unit}; the baseline's error is known once the models are fitted."
+        "lead": "The criterion is a share of the mean baseline's mean absolute error, in {unit}; the baseline's error is known once the models are fitted.",
+        "default_proposal": "You call the model useful if its out-of-fold {metric} is at least {minimum_percent}% below that of the mean baseline{business}.",
+        "default_proposal_business": ", with the business bar of the brief, an error of at most {business_bar} {unit}",
+        "alternate_proposal": "Require at least a {minimum_percent}% reduction in {metric}{business}.",
+        "alternate_proposal_business": " and at most {business_bar} {unit}"
+      },
+      "feature_and_measure_proposals": {
+        "feature_availability": "You keep cylinders, displacement, horsepower, weight and origin, known when the technical characteristics are fixed; you exclude acceleration because its availability at the prediction moment is not documented.",
+        "error_metric": "You measure the error with the {measure}, in {unit}, the unit of the target."
       }
     },
     "panel": {

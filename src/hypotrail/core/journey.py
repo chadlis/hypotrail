@@ -103,7 +103,22 @@ def recorded_action(step_name: str, record: Mapping) -> str:
     return f'Recorded · {step_name} · your words: "{text}" · endorsed · guided · {mode} in the chat, relayed, not authenticated'
 
 
-def _step_decisions(history: Sequence[dict]) -> tuple[dict, dict]:
+def recorded_decision(step_name: str, record: Mapping, value: Mapping, copy: Mapping[str, str]) -> str:
+    """Render the guided receipt from the recorded words and proposal."""
+    from hypotrail.core.journey_words import restates
+
+    words = record["words"]
+    messages = "\n".join(words["texts"])
+    restatement = record["question"].rsplit("\n\n", 1)[0]
+    picked = words["channel"] == "chat_choice"
+    basis = "restated" if not picked and restates(messages, restatement, value) else "endorsed"
+    return copy["card"].format(
+        step_name=step_name, restatement=restatement, words=messages,
+        basis=copy[basis], mode=copy["picked" if picked else "typed"],
+    )
+
+
+def step_decisions(history: Sequence[dict]) -> tuple[dict, dict]:
     """Index the latest recorded and the latest applicable Decision separately."""
     journey_decisions = [
         row for row in history if (row.get("question_id") or "").startswith("journey:")
@@ -155,7 +170,7 @@ def steps(
     current result IDs, for every step. The core derives each Decision and the
     position without changing any input.
     """
-    recorded, applicable = _step_decisions(status["decisions"])
+    recorded, applicable = step_decisions(status["decisions"])
     rows = []
     current = None
     moment_steps: dict[str, list[str]] = {moment["id"]: [] for moment in moments}
@@ -220,9 +235,8 @@ def pause(step_view: Mapping, revision: str, context: PauseContext) -> dict:
         kind = availability
     elif "restatement" in context:
         kind = "decision"
-        reopened = step_view["list"][current["n"] - 1]["reopened"]
         closed = _ADOPTION_QUESTION
-        if reopened and context.get("value_unchanged"):
+        if context.get("value_unchanged") and step_view["list"][current["n"] - 1]["reopened"]:
             closed = context["reconfirm_question"]
         restatement = context["restatement"]
         suffix = f"\n\n{closed}"

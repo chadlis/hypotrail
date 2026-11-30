@@ -132,16 +132,21 @@ def fit_development(family: str, rows, targets, membership, fold_ids, preparatio
     """Tune on each outer training subset and refit to predict its validation fold."""
     import numpy as np
 
-    inputs = preparation.inputs(rows)
+    inputs = preparation.fitting_rows(rows)
     numeric_count = len(preparation.numeric)
-    marker_end = numeric_count + len(preparation.missing_indicators)
-    # The old design appends its special-value indicators after the original features.
-    inputs = np.concatenate((inputs[:, :numeric_count], inputs[:, marker_end:], inputs[:, numeric_count:marker_end]), axis=1)
     categorical = tuple(range(numeric_count, numeric_count + len(preparation.categorical)))
     values = FAMILY_GRIDS[family]
 
     def predict(train, observed, evaluation, value):
-        return fit_predict(family, train, observed, evaluation, categorical=categorical, value=value, seed=_FIT_SEED)
+        design, training, pending = preparation.prepared_pair(train, evaluation)
+        numeric_end = len(design.numeric)
+        marker_end = numeric_end + len(design.missing_indicators)
+        # The old design appends special-value and learned indicators after the original features.
+        order = [
+            *range(numeric_count), *range(marker_end, training.shape[1]),
+            *range(numeric_end, marker_end), *range(numeric_count, numeric_end),
+        ]
+        return fit_predict(family, training[:, order], observed, pending[:, order], categorical=categorical, value=value, seed=_FIT_SEED)
 
     predictions = np.empty_like(targets)
     choices = []

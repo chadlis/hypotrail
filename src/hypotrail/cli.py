@@ -1171,11 +1171,22 @@ def _journey(args) -> int:
             stage="study",
             details={"command": "journey", "study_domain": spec["domain"]},
         )
-    if error := journey.argument_error(args.step, args.value):
+    if error := journey.argument_error(args.step, args.value, part=args.part):
         args.journey_parser.error(error)
-    read = journey.read(args.study, spec, workload, part=args.part, since=args.since, language=args.lang)
+    read = journey.read(
+        args.study, spec, workload, part=args.part, since=args.since, language=args.lang,
+        step=args.step, value=args.value,
+    )
     _emit({"ok": True, **read}, args.json, read["steps"]["recap"])
     return EXIT_OK
+
+
+_TYPED_PROPOSALS = {
+    "feature_availability": ('keep:[]',),
+    "error_metric": ("mae", "rmse"),
+    "preprocessing": ("draft", "default"),
+    "model_variant": ('variants:["ridge_nested_cv","ebm"]',),
+}
 
 
 def _journey_answer(args) -> int:
@@ -1210,26 +1221,42 @@ def _journey_answer(args) -> int:
     if read_sequence < 0:
         raise invalid
 
-    def read_pause():
+    def read_pause(*, step="current", value=None):
         current = layout.read_spec(args.study)
         evaluator.refuse_protected(current, stage="journey")
         return journey.read(
             args.study, current, layout.tabular_workload_ref(current), part="pause", since=None, language="en",
+            step=step, value=value,
         )
 
     def prepare(recorded):
         question_id = f"journey:{args.pause}"
+        option_id = args.option
         if recorded is None:
             pause = read_pause()["pause"]
-            option = guide.answer_option(pause, args.pause, args.option, args.value)
-            question, citations = pause["question"], pause["cited_ids"]
+            selection = None
+            if pause["id"] == args.pause and args.option == "adopt":
+                if pause["id"] in _TYPED_PROPOSALS:
+                    offered = (pause.get("value") or {}).get("id")
+                    selected = args.value if args.value is not None else offered
+                    if selected is not None:
+                        selection = _verified_journey_proposal(pause, selected, read_pause)
+                elif args.value is not None:
+                    selection = _criterion_reply(pause, args.value, read_pause)
+            if selection is None:
+                option = guide.answer_option(pause, args.pause, args.option, args.value)
+                question, citations = pause["question"], pause["cited_ids"]
+            else:
+                question, option, citations = (selection[key] for key in ("question", "option", "cited_ids"))
+                option_id = selection["option_id"]
         else:
-            if args.value is not None:
+            option_id = _replayed_journey_option(args, recorded)
+            if option_id is None:
                 raise requests.conflict_between_decisions(args.request_id, recorded["decision_id"], ["option_id"])
             question, option, citations = (recorded[key] for key in ("question", "option", "cited_ids"))
         return {
             "question": question, "option": option, "author": "human", "source": None, "cited_ids": sorted(set(citations)),
-            "question_id": question_id, "option_id": args.option,
+            "question_id": question_id, "option_id": option_id,
             "words": {"texts": args.words or [option], "channel": args.channel, "by": None, "authenticated": False},
         }
 
@@ -1240,7 +1267,12 @@ def _journey_answer(args) -> int:
     step_id = record["question_id"].removeprefix("journey:")
     step_name = next(step["name"] for step in view["steps"]["list"] if step["step"] == step_id)
     pause = view["pause"]
-    card = guide.recorded_action(step_name, record)
+    if step_id == "success_criterion":
+        card = journey.recorded_criterion(args.study, step_name, record)
+    elif step_id in _TYPED_PROPOSALS:
+        card = journey.recorded_proposal(args.study, step_name, record)
+    else:
+        card = guide.recorded_action(step_name, record)
     then = pause["then"]
     panel_line = pause["panel_line"]
     _emit(
@@ -1590,6 +1622,91 @@ def _journey_pause(study, spec):
     return journey.read(study, spec, workload, part="pause", since=None, language="en")["pause"]
 
 
+def _criterion_reply(pause, selected, read_pause, *, persisted=False):
+    from hypotrail.ml.tabular import journey
+
+    if pause["id"] != "success_criterion" or pause["kind"] != "choice":
+        return None
+    selected_choice = next((
+        choice for choice in pause["choice_options"]
+        if selected == (journey.criterion_id(choice["value"]) if persisted else choice["id"])
+    ), None)
+    if selected_choice is None:
+        return None
+    proposal = read_pause(step=pause["id"], value=selected_choice["id"])["pause"]
+    adopt = next((option for option in proposal["options"] if option["id"] == "adopt"), None)
+    option_id = journey.criterion_id(selected_choice["value"])
+    if (
+        proposal["id"] != pause["id"] or proposal["kind"] != "decision" or adopt is None
+        or (proposal.get("value") or {}).get("id") != option_id
+    ):
+        return None
+    return {
+        "question": proposal["question"], "option": adopt["label"], "cited_ids": proposal["cited_ids"],
+        "option_id": option_id,
+    }
+
+
+def _replayed_journey_option(args, recorded):
+    option_id = recorded.get("option_id")
+    if args.option == "adopt" and args.pause in _TYPED_PROPOSALS:
+        if recorded.get("question_id") != f"journey:{args.pause}" or args.value not in (None, option_id):
+            return None
+        return option_id if option_id in _TYPED_PROPOSALS[args.pause] else None
+    if args.value is None:
+        return args.option
+    if args.pause != "success_criterion" or args.option != "adopt":
+        return None
+    criterion = re.fullmatch(r"(?:mae|rmse)_reduction:(0\.05|0\.1|0\.2)", option_id or "")
+    return option_id if criterion and criterion[1] == args.value else None
+
+
+def _verified_journey_proposal(pause, option_id, read_pause):
+    step = pause["id"]
+    if pause["kind"] != "decision" or option_id not in _TYPED_PROPOSALS.get(step, ()):
+        return None
+    active = (pause.get("value") or {}).get("id")
+    alternate = step == "error_metric" or (step == "preprocessing" and active == "draft" and option_id == "default")
+    if active not in _TYPED_PROPOSALS[step] or (active != option_id and not alternate):
+        return None
+    selectable = step in ("error_metric", "preprocessing")
+    proposal = read_pause(step=step, value=active if selectable else None)["pause"]
+    if (
+        proposal["kind"] != "decision" or proposal["question"] != pause["question"]
+        or (proposal.get("value") or {}).get("id") != active
+        or set(proposal["cited_ids"]) != set(pause["cited_ids"])
+    ):
+        return None
+    if active != option_id:
+        proposal = read_pause(step=step, value=option_id)["pause"]
+    adopt = next((option for option in proposal["options"] if option["id"] == "adopt"), None)
+    if (
+        proposal["id"] != step or proposal["kind"] != "decision" or adopt is None
+        or (proposal.get("value") or {}).get("id") != option_id
+        or set(proposal["cited_ids"]) != set(pause["cited_ids"])
+    ):
+        return None
+    return {
+        "question": proposal["question"], "option": adopt["label"], "cited_ids": proposal["cited_ids"],
+        "option_id": option_id,
+    }
+
+
+def _journey_choice(study, spec, pause, option_id):
+    from hypotrail.core import study as layout
+    from hypotrail.ml.tabular import journey
+
+    def read_pause(*, step, value):
+        return journey.read(
+            study, spec, layout.tabular_workload_ref(spec), part="pause", since=None, language="en",
+            step=step, value=value,
+        )
+
+    if pause["id"] == "success_criterion":
+        return _criterion_reply(pause, option_id, read_pause, persisted=True)
+    return _verified_journey_proposal(pause, option_id, read_pause)
+
+
 def _decide(args) -> int:
     from hypotrail.core import decisions
 
@@ -1608,6 +1725,8 @@ def _decide(args) -> int:
         channel=args.channel,
         by=args.by,
         journey_pause=_journey_pause,
+        journey_choice=_journey_choice,
+        journey_before_citations=args.question_id == "journey:preprocessing",
     )
     if evaluator.inside():
         receipt = {key: record[key] for key in ("kind", "schema_version", "decision_id", "author", "source", "option", "question", "cited_ids", "write_sequence")}

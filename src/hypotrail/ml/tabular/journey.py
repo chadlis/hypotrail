@@ -3,16 +3,48 @@
 from collections.abc import Mapping, Sequence
 import json
 from math import isfinite
+import os
 from pathlib import Path
+from typing import Literal, NotRequired, TypedDict
 
 from ...core import artifacts, canonical, decisions, journey as guide, write_journal
 from ...core.cite import CitedSegment, Segment, fmt_number
-from ..partitions import PUBLIC_CHECK
+from ..partitions import DEV, PUBLIC_CHECK
 from .exploration_records import target_looks
 
 
 _CONTENT = Path(__file__).with_suffix("")
 _DISCOVER_DATA = "discover_data"
+_FEATURE_AVAILABILITY = "feature_availability"
+_ERROR_METRIC = "error_metric"
+_SUCCESS_CRITERION = "success_criterion"
+_PREPARATION = "preprocessing"
+_MODEL_VARIANT = "model_variant"
+_REVIEW_POSITIONS = {
+    _FEATURE_AVAILABILITY: 3, _ERROR_METRIC: 5, _SUCCESS_CRITERION: 6, _PREPARATION: 8, _MODEL_VARIANT: 11,
+}
+_CRITERION_SHARES = (0.05, 0.1, 0.2)
+
+
+class _CriterionValue(TypedDict):
+    metric: str
+    min_share: float
+    business_max_error: NotRequired[float]
+
+
+class _CriterionCandidate(TypedDict):
+    value: _CriterionValue
+    per_1000: None
+    text: str
+
+
+class _CriterionAssessment(TypedDict):
+    status: Literal["met", "not_met", "uncertain", "not_assessed"]
+    result_id: str | None
+    gain: float | None
+    low: float | None
+    high: float | None
+    business_met: bool | None
 
 
 def _catalog(kind: str) -> dict:
@@ -37,8 +69,20 @@ def _data_card(step: Mapping, card: Mapping, declaration: Mapping, data_copy: Ma
     }
 
 
-def argument_error(step: str, value: str | None) -> str | None:
-    """Explain which selector the first step cannot serve."""
+def argument_error(step: str, value: str | None, *, part: str) -> str | None:
+    """Explain which explicit review or current-step selector is unavailable."""
+    if step == _SUCCESS_CRITERION and part == "pause":
+        if value is not None and value not in {str(share) for share in _CRITERION_SHARES}:
+            return "That value is unavailable for the success criterion"
+        return None
+    if step == _FEATURE_AVAILABILITY and part == "pause" and value is None:
+        return None
+    if step == _ERROR_METRIC and part == "pause" and value in (None, "mae", "rmse"):
+        return None
+    if step == _PREPARATION and part == "pause" and value in (None, "draft", "default"):
+        return None
+    if step == _MODEL_VARIANT and part == "pause" and value is None:
+        return None
     if step not in ("current", _DISCOVER_DATA):
         return "That step is unavailable in this journey"
     if value is not None:
@@ -48,6 +92,7 @@ def argument_error(step: str, value: str | None) -> str | None:
 
 def read(
     study: Path, spec: Mapping, workload: Mapping, *, part: str, since: int | None, language: str,
+    step: str = "current", value: str | None = None,
 ) -> dict:
     """Read the first step from the frozen declaration and the Study's Write journal."""
     sequence, journal = write_journal.since(study, 0 if since is None else since, include_previous=True)
@@ -65,11 +110,36 @@ def read(
         "decision": True,
         "depends_on": [],
     }]
-    steps = guide.steps({"decisions": decisions.history(study)}, order, [moment], {_DISCOVER_DATA: {"complete": True, "results": []}})
+    # Check preparation's active evidence before projecting unrelated historical citations.
+    if step == _PREPARATION:
+        context, templates = _preparation_review(study, spec, declaration, journal, value)
+    first_decisions = decisions.history(study, question_id=f"journey:{_DISCOVER_DATA}")
+    steps = guide.steps({"decisions": first_decisions}, order, [moment], {_DISCOVER_DATA: {"complete": True, "results": []}})
     card_copy = _catalog("step_cards")["steps"][_DISCOVER_DATA]
     glossary = _catalog("glossary")["terms"] if part in ("pause", "glossary", "all") else {}
     pause = None
-    if part in ("pause", "all"):
+    if step in _REVIEW_POSITIONS:
+        review = {**steps, "current": {"step": step, "n": _REVIEW_POSITIONS[step]}, "total": len(content["engine"])}
+        if step == _SUCCESS_CRITERION:
+            measure_history = decisions.history(study, question_id=f"journey:{_ERROR_METRIC}")
+            _, applied = guide.step_decisions(measure_history)
+            spoken = applied.get(_ERROR_METRIC)
+            measure = error_measure(declaration, spoken["option_id"] if spoken is not None else None)
+            context = _criterion_context(declaration, measure, value)
+            templates: guide.PauseTemplates = {}
+            if value is not None:
+                chosen = next(choice for choice in criterion_choices(declaration, measure) if choice["id"] == value)
+                templates["value"] = {"id": criterion_id(chosen["value"]), "words": context["restatement"]}
+        elif step == _FEATURE_AVAILABILITY:
+            context, templates = _feature_review(spec, declaration)
+        elif step == _ERROR_METRIC:
+            context, templates = _measure_review(declaration, value)
+        elif step == _MODEL_VARIANT:
+            context, templates = _variant_review(study, spec, declaration)
+        frame = guide.pause(review, spec["revision"], context)
+        pause = guide.enrich(frame, templates, lambda *_: None)
+        pause["evidence"] = []
+    elif part in ("pause", "all"):
         term = glossary["development_rows"]
         explanation = content["steps"][_DISCOVER_DATA]
         frame = guide.pause(steps, spec["revision"], {"question": copy["pickers"]["questions"]["data_card"]})
@@ -103,6 +173,84 @@ def read(
         "whatif": None,
         "after": None,
     }
+
+
+def _feature_review(spec, workload) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+    kept, uncertain = feature_availability(workload)
+    if (
+        spec["workload"] != "auto_mpg" or set(kept) != {"cylinders", "displacement", "horsepower", "weight", "origin"}
+        or uncertain != ("acceleration",)
+        or workload["prediction_moment"] != "When technical characteristics are fixed, before measuring fuel efficiency"
+    ):
+        return {"availability": "blocked"}, {}
+    proposal = _catalog("texts")["python"]["feature_and_measure_proposals"][_FEATURE_AVAILABILITY]
+    return {"restatement": proposal}, {"value": {"id": feature_choice_id(workload, ()), "words": proposal}}
+
+
+def _measure_review(workload, selected) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+    if selected is not None and selected not in workload["error_metrics"]:
+        return {"availability": "blocked"}, {}
+    measure = error_measure(workload, selected)
+    copy = _catalog("texts")["python"]
+    term = copy["criterion"][f"{measure}_term"]
+    proposal = copy["feature_and_measure_proposals"][_ERROR_METRIC].format(
+        measure=term[0].lower() + term[1:], unit=workload["target_unit"],
+    )
+    return {"restatement": proposal}, {"value": {"id": measure, "words": proposal}}
+
+
+def _preparation_review(study, spec, workload, journal, selected) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+    from .development import PIN_ENV
+    from .exploration_records import preparation_evidence
+    from .study import SAMPLING_ROLE
+
+    pin = os.environ.get(PIN_ENV)
+    distribution_columns = workload.get("preparation", {}).get("log_transform", ())
+    evidence = preparation_evidence(
+        study, spec, journal, development_sha256=pin, distribution_columns=distribution_columns,
+    ) if pin else None
+    if evidence is None:
+        return {"availability": "blocked"}, {}
+    quality, distributions = evidence
+    sample = next((entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == SAMPLING_ROLE), None)
+    order = canonical.loads(artifacts.read_verified(study, sample))["columns"] if sample is not None else None
+    feature_history = decisions.history(study, question_id=f"journey:{_FEATURE_AVAILABILITY}")
+    draft = preprocessing_draft(
+        workload, quality, distributions, kept_uncertain=applied_uncertain_features(workload, feature_history), column_order=order,
+    )
+    copy = _catalog("texts")["python"]["preparation"]
+    decision_id = selected or ("draft" if draft["drafted"] else "default")
+    reasons = draft["reasons"]
+    if decision_id == "default":
+        proposal = draft["alternatives"][0]["why"]
+    elif len(reasons) == 1 and reasons[0]["rule"] == "signed_log":
+        proposal = copy["signed_log_proposal"].format(feature=reasons[0]["column"])
+    else:
+        return {"availability": "blocked"}, {}
+    cited_ids = [quality[0], *(identifier for identifier, _ in distributions.values())]
+    return {"restatement": proposal, "cited_ids": cited_ids}, {"value": {"id": decision_id, "words": proposal}}
+
+
+def _variant_review(study, spec, workload) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+    from .variants import read_selection, variant_choice_id
+
+    read = read_selection(study, spec, workload)
+    draft = read["draft"]
+    if not draft:
+        return {"availability": "blocked"}, {}
+    copy = _catalog("texts")["python"]
+    identifier = variant_choice_id(workload, draft)
+    features = read["nonlinear_features"]
+    cited_ids = list(read["cited_ids"])
+    if draft == ("ridge_nested_cv", "ebm") and features:
+        last = copy["trials"]["last_separator"]
+        names = last.join((", ".join(features[:-1]), features[-1])) if len(features) > 1 else features[0]
+        proposal = copy["trials"]["tuned_ebm_proposal"].format(features=names)
+        return {"restatement": proposal, "cited_ids": cited_ids}, {"value": {"id": identifier, "words": proposal}}
+    if draft != ("ridge_nested_cv",):
+        return {"availability": "blocked"}, {}
+    option = {"id": identifier, "label": copy["trials"]["tuned"], "value": draft, "recommended": True}
+    return {"question": copy["pickers"]["questions"][_MODEL_VARIANT], "choice_options": [option], "cited_ids": cited_ids}, {}
 
 
 def duplicate_counts(out: Mapping[str, int]) -> dict[str, int]:
@@ -901,6 +1049,221 @@ def variant_contingency_fields(
     }
 
 
+def feature_availability(
+    workload: Mapping, *, kept_uncertain: Sequence[str] = (), column_order: Sequence[str] | None = None,
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Return kept features in the verified source order, or the frozen declaration's order."""
+    target = workload["target_column"]
+    declared = workload["columns"]
+    order = tuple(declared) if column_order is None else tuple(column_order)
+    if column_order is not None and (
+        isinstance(column_order, str) or len(order) != len(declared)
+        or not all(isinstance(name, str) for name in order) or set(order) != declared.keys()
+    ):
+        raise ValueError("The source order must contain each declared column exactly once.")
+    columns = {
+        name: declared[name]["availability"]["value"]
+        for name in order if name != target and declared[name]["role"] == "feature"
+    }
+    uncertain = tuple(
+        name for name in workload.get("uncertain_columns", ()) if columns.get(name) in ("uncertain", "unknown")
+    )
+    selected = set(kept_uncertain)
+    if not selected.issubset(uncertain):
+        raise ValueError("Only a declared uncertain feature can be added to the available features.")
+    kept = tuple(name for name, status in columns.items() if status == "available_at_prediction" or name in selected)
+    return kept, uncertain
+
+
+def feature_choice_id(workload: Mapping, kept_uncertain: Sequence[str]) -> str:
+    """Encode the chosen subset of the declared uncertain features."""
+    _, uncertain = feature_availability(workload, kept_uncertain=kept_uncertain)
+    selected = [name for name in uncertain if name in kept_uncertain]
+    return f'keep:{canonical.dumps(selected).decode("utf-8")}'
+
+
+def applied_uncertain_features(workload: Mapping, history: Sequence[dict]) -> tuple[str, ...]:
+    """Read the current uncertain-feature subset from the applicable Decision."""
+    _, applicable = guide.step_decisions(history)
+    choice = applicable.get("feature_availability")
+    if choice is None:
+        return ()
+    option_id = choice["option_id"]
+    error = "The Decision must name a declared uncertain feature selection."
+    if not isinstance(option_id, str) or not option_id.startswith("keep:"):
+        raise ValueError(error)
+    try:
+        selected = json.loads(option_id.removeprefix("keep:"))
+    except ValueError:
+        raise ValueError(error) from None
+    if not isinstance(selected, list) or not all(isinstance(name, str) for name in selected):
+        raise ValueError(error)
+    if option_id != feature_choice_id(workload, selected):
+        raise ValueError(error)
+    return tuple(selected)
+
+
+def error_measure(workload: Mapping, adopted: str | None = None) -> str:
+    """Resolve the adopted measure or the suggested measure from the declaration."""
+    declared = workload["error_metrics"]
+    if adopted is None:
+        return "mae" if "mae" in declared else declared[0]
+    if adopted not in declared:
+        raise ValueError("The Decision must name a declared error measure.")
+    return adopted
+
+
+def error_measure_options(workload: Mapping) -> list[guide.Choice]:
+    """Offer only the measures this Workload declares, using the pinned terms."""
+    recommended = error_measure(workload)
+    words = _catalog("texts")["python"]["criterion"]
+    return [
+        {"id": measure, "label": words[f"{measure}_term"], "recommended": measure == recommended}
+        for measure in workload["error_metrics"]
+    ]
+
+
+def criterion_options(workload: Mapping, adopted_measure: str | None = None) -> list[_CriterionCandidate]:
+    """Offer the fixed minimums on the chosen measure and the brief's current-method bar."""
+    measure = error_measure(workload, adopted_measure)
+    business = workload["brief"]["current_method_error"]
+    unit = workload["target_unit"]
+    template = _catalog("texts")["python"]["criterion"]["candidate"]
+    options = []
+    for share in _CRITERION_SHARES:
+        value: _CriterionValue = {"metric": f"{measure}_reduction", "min_share": share}
+        if business["measure"] == measure and business["unit"] == unit and business["value"] > 0:
+            value["business_max_error"] = float(business["value"])
+        options.append({
+            "value": value,
+            "per_1000": None,
+            "text": template.format(**criterion_option_fields(share, unit)),
+        })
+    return options
+
+
+def criterion_id(value: _CriterionValue) -> str:
+    """Return the persisted identity of a criterion and its measure."""
+    return f'{value["metric"]}:{value["min_share"]}'
+
+
+def criterion_choices(workload: Mapping, adopted_measure: str | None = None) -> list[guide.Choice]:
+    """Offer the approved picker IDs separately from the persisted criterion identity."""
+    return [
+        {
+            "id": str(choice["value"]["min_share"]), "label": choice["text"],
+            "value": choice["value"], "recommended": choice["value"]["min_share"] == 0.1,
+        }
+        for choice in criterion_options(workload, adopted_measure)
+    ]
+
+
+def _criterion_context(workload: Mapping, measure: str, selected: str | None) -> guide.PauseContext:
+    copy = _catalog("texts")["python"]
+    if selected is None:
+        return {
+            "question": copy["pickers"]["questions"][_SUCCESS_CRITERION],
+            "choice_options": criterion_choices(workload, measure),
+        }
+    value = next(choice["value"] for choice in criterion_options(workload, measure) if str(choice["value"]["min_share"]) == selected)
+    words = copy["criterion"]
+    metric = words[f"{measure}_term"].split(" (", 1)[0].lower()
+    proposal = "default_proposal" if value["min_share"] == 0.1 else "alternate_proposal"
+    bar = value.get("business_max_error")
+    business = "" if bar is None else words[f"{proposal}_business"].format(
+        business_bar=fmt_number(bar, "f1"), unit=workload["target_unit"],
+    )
+    return {"restatement": words[proposal].format(
+        metric=metric, minimum_percent=round(100 * value["min_share"]), business=business,
+    )}
+
+
+def recorded_criterion(study: Path, step_name: str, record: Mapping) -> str:
+    """Render a criterion receipt using the Workload pinned by its Decision."""
+    from ...core import revisions, study as layout
+
+    original_spec = layout.read_spec(study)
+    if original_spec["revision"] != record["revision"]:
+        original_spec = next(spec for spec in revisions.revision_specs(study) if spec["revision"] == record["revision"])
+    workload = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(original_spec)))
+    metric = record["option_id"].split(":", 1)[0].removesuffix("_reduction")
+    value = next(
+        choice["value"] for choice in criterion_options(workload, metric)
+        if criterion_id(choice["value"]) == record["option_id"]
+    )
+    return guide.recorded_decision(step_name, record, value, _catalog("texts")["python"]["recorded_decision"])
+
+
+def recorded_proposal(study: Path, step_name: str, record: Mapping) -> str:
+    """Render the receipt from the adopted text and the ledger at the time of the Decision."""
+    copy = _catalog("texts")["python"]["recorded_decision"]
+    step = record["question_id"].removeprefix("journey:")
+    value = {"metric": record["option_id"]} if step == _ERROR_METRIC else copy["evidence_values"][step]
+    if step == _PREPARATION and record["words"]["channel"] != "chat_choice":
+        prior_writes = write_journal.entries(study)[:record["write_sequence"] - 1]
+        looks_before = target_looks(study, prior_writes)
+        value = {
+            **value, "rare_category_min_rows": 0,
+            "data_contingent": looks_before > 0, "target_looks_before": looks_before,
+        }
+    return guide.recorded_decision(step_name, record, value, copy)
+
+
+def applied_criterion(workload: Mapping, step_view: Mapping) -> _CriterionValue | None:
+    """Resolve the applicable criterion from the core's read-time step view."""
+    selected = {
+        step["step"]: step["decision"]["option_id"]
+        for step in step_view["list"] if step["decision"] is not None
+    }
+    chosen = selected.get("success_criterion")
+    if chosen is None:
+        return None
+    measure = error_measure(workload, selected.get("error_metric"))
+    for choice in criterion_options(workload, measure):
+        value = choice["value"]
+        if criterion_id(value) == chosen:
+            return value
+    # A change of measure reopens the criterion. The old minimum stays on its original scale.
+    if any(chosen == f"{other}_reduction:{share}" for other in workload["error_metrics"] for share in _CRITERION_SHARES):
+        return None
+    raise ValueError("The Decision must name a declared success criterion.")
+
+
+def criterion_assessment(
+    criterion: _CriterionValue | None, comparison: Mapping | None, *, configuration: str,
+) -> _CriterionAssessment:
+    """Judge a criterion from the current development Comparison's verified aggregate."""
+    result: _CriterionAssessment = {
+        "status": "not_assessed", "result_id": None, "gain": None,
+        "low": None, "high": None, "business_met": None,
+    }
+    if criterion is None or comparison is None or (tabular := comparison.get("tabular")) is None:
+        return result
+    models = tabular["models"]
+    candidate = models["candidate"]
+    if models["control"]["configuration"] != "mean_baseline" or candidate["configuration"] != configuration:
+        return result
+
+    metric = criterion["metric"].removesuffix("_reduction")
+    bar = criterion.get("business_max_error")
+    error = candidate.get(metric)
+    if bar is not None and type(error) in (int, float) and isfinite(error):
+        result.update(business_met=error <= bar + 1e-12, result_id=comparison["comparison_id"])
+
+    interval = tabular["relative_reductions"][metric]
+    gain, low, high = (interval[key] for key in ("point", "low", "high"))
+    if not all(type(value) in (int, float) and isfinite(value) for value in (gain, low, high)) or low > high:
+        return result
+    if gain < criterion["min_share"] - 1e-12:
+        result["status"] = "not_met"
+    elif low <= 0 <= high:
+        result["status"] = "uncertain"
+    else:
+        result["status"] = "met"
+    result.update(gain=gain, low=low, high=high, result_id=comparison["comparison_id"])
+    return result
+
+
 def criterion_value_fields(error: str, value: Mapping[str, float]) -> dict[str, str | int]:
     """Bind the error label and the rounded minimum reduction."""
     return {"error": error, "minimum_percent": round(100 * value["min_share"])}
@@ -928,6 +1291,130 @@ def criterion_metric_fields(name: str) -> dict[str, str]:
 def criterion_unit_fields(unit: str | None) -> dict[str, str]:
     """Bind the unit of the target in the default criterion explanation."""
     return {"unit": unit or "the unit of the target"}
+
+
+_STRUCTURAL_BASIS = ("study_revision", "membership_sha256", "development_sha256")
+_CAP_QUANTILES = (0.005, 0.995)
+_MISSING_MIN_SHARE = 0.05
+_RARE_MIN_SHARE = 0.01
+_RARE_MIN_DISTINCT = 20
+_EXTREME_TAIL_RATIO = 3
+_SKEW_LOG_MIN = 1.0
+
+
+def _structural_values(record: Mapping, analysis: str, column: str | None, basis: tuple) -> Mapping:
+    values = record["values"]
+    if (
+        record["analysis"] != analysis or record["column"] != column
+        or record["partition"] != DEV or values["partition"] != DEV
+        or record["reads_target"] is not False or values.get("target_read", False) is not False
+        or tuple(record[key] for key in _STRUCTURAL_BASIS) != basis
+    ):
+        raise ValueError("Preparation requires target-free development results from the same Study and input.")
+    return values
+
+
+def preprocessing_draft(
+    workload: Mapping, quality: tuple[str, Mapping],
+    distributions: Mapping[str, tuple[str, Mapping]] | None = None, *,
+    kept_uncertain: Sequence[str] = (), column_order: Sequence[str] | None = None,
+) -> dict:
+    """Compose preparation options from resolved, verified structural results."""
+    quality_id, quality_record = quality
+    basis = tuple(quality_record[key] for key in _STRUCTURAL_BASIS)
+    profile = _structural_values(quality_record, "quality", None, basis)
+    by_column = {
+        name: (result_id, _structural_values(record, "distribution", name, basis))
+        for name, (result_id, record) in (distributions or {}).items()
+    }
+    keep, _ = feature_availability(workload, kept_uncertain=kept_uncertain, column_order=column_order)
+    numeric = {name for name in keep if workload["columns"][name]["type"] in ("numeric", "integer")}
+    copy = _catalog("texts")["python"]["preparation"]
+    reasons = []
+
+    def reason(parameter, column, rule, path, template, fields, *, result_id=quality_id):
+        reasons.append({
+            "parameter": parameter, "column": column, "rule": rule,
+            "evidence": {"result_id": result_id, "path": path}, "text": copy[template].format_map(fields),
+        })
+
+    count = profile["n_rows"]
+    rare = {}
+    for index, item in enumerate(profile.get("cardinality", ())):
+        name = item["column"]
+        rare_rows = sum(row["n_rows"] for row in item["rare"])
+        threshold = item["rare_rows"]
+        if (
+            name in keep and count and item["n_distinct"] >= _RARE_MIN_DISTINCT
+            and threshold > 0 and rare_rows / count >= _RARE_MIN_SHARE
+        ):
+            rare[name] = threshold
+            reason("rare_category_min_rows", name, "rare_categories", f"cardinality.{index}.rare",
+                   "rare_categories", draft_group_fields(name, item, threshold))
+
+    missing = {}
+    for index, item in enumerate(profile.get("missing", ())):
+        name, cells = item["column"], item["n_missing"]
+        if name in keep and count and cells / count >= _MISSING_MIN_SHARE:
+            missing[name] = "indicator"
+            reason("missing", name, "missing_indicator", f"missing.{index}.n_missing",
+                   "missing_indicator", draft_imputation_fields(name, cells, count))
+
+    ranges = profile.get("ranges", ())
+    caps = {}
+    for index, item in enumerate(ranges):
+        name = item["column"]
+        if name not in numeric:
+            continue
+        above, below = item.get("n_above"), item.get("n_below")
+        top, q99 = item.get("max"), (item.get("quantiles") or {}).get("0.99")
+        if above or below:
+            caps[name] = list(_CAP_QUANTILES)
+            path = "n_above" if above else "n_below"
+            reason("caps", name, "cap_declared_range", f"ranges.{index}.{path}",
+                   "outside_range", draft_range_cap_fields(name, *_CAP_QUANTILES))
+        elif top is not None and q99 is not None and q99 > 0 and top > _EXTREME_TAIL_RATIO * q99:
+            caps[name] = list(_CAP_QUANTILES)
+            reason("caps", name, "cap_extreme_tail", f"ranges.{index}.max",
+                   "extreme_tail", draft_tail_cap_fields(name, top, q99, 0.99, *_CAP_QUANTILES))
+
+    logs = []
+    for index, item in enumerate(ranges):
+        name, skew = item["column"], item.get("skewness")
+        if name in numeric and name not in caps and skew is not None and skew >= _SKEW_LOG_MIN:
+            logs.append(name)
+            reason("log_transform", name, "signed_log", f"ranges.{index}.skewness",
+                   "strong_skew", draft_column_fields(name))
+    motivated = [quality_id]
+    for name in keep:
+        if name not in numeric or name in logs or name not in by_column:
+            continue
+        result_id, distribution = by_column[name]
+        motivated.append(result_id)
+        if (distribution.get("numeric") or {}).get("skewed") is True:
+            logs.append(name)
+            reason("log_transform", name, "signed_log", "numeric.skewed",
+                   "skewed_distribution", draft_column_fields(name), result_id=result_id)
+
+    motivated = list(dict.fromkeys(motivated))
+    return {
+        "value": {
+            "rare_category_min_rows": rare or 0, "missing": missing or "none", "caps": caps,
+            "log_transform": logs, "motivated_by": motivated.copy(),
+        },
+        "reasons": reasons, "drafted": bool(reasons), "motivated_by": motivated.copy(),
+        "why": (
+            copy["prepared_recommendation"].format_map(draft_summary_fields({"reasons": reasons}, copy["summary"]))
+            if reasons else copy["unchanged_reason"]
+        ),
+        "alternatives": [{
+            "label": copy["without_transformation"], "why": copy["comparison_reason"],
+            "value": {
+                "rare_category_min_rows": 0, "missing": "none", "caps": {}, "log_transform": [],
+                "motivated_by": motivated,
+            },
+        }],
+    }
 
 
 def draft_range_cap_fields(column: str, lower: float, upper: float) -> dict[str, str | float]:
