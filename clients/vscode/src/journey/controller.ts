@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { Outcome } from "../bridge";
 import * as path from "node:path";
 import { deliver, labelOf, template, type About } from "./ask";
+import type { LearnState, Store } from "./localstore";
 import { protocol, type PanelMessage } from "./protocol";
 
 export function servesLegacyPanel(result: Outcome): boolean {
@@ -19,17 +20,20 @@ export function studyKey(study: string): string {
 export const THEME_KEY = "hypotrail.panelTheme";
 export type ThemeStore = { get(key: string): unknown; update(key: string, value: unknown): Thenable<void> | Promise<void> | void };
 // `learningLayer` is the setting `hypotrail.learningLayer` (spec 5.5), told to the document in `init`; with it off, the glossary
-// hovers, the concept cards and the predictions are absent.
-export type JourneyOptions = { study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void>; learningLayer?: boolean };
+// hovers, the concept cards and the predictions are absent. `store` is the learning layer's local store of this Study
+// (src/journey/localstore.ts), the only place a `learn_set` goes: never the CLI, the chat or the Study (spec 5.6).
+export type JourneyOptions = { study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void>; learningLayer?: boolean; store?: Store };
 const THEMES = ["auto", "dark", "light"];
 
 export type JourneyReceiver = ((message: unknown) => void) & { refresh(): Promise<void> };
+
+const LEARNING_UNKNOWN = "The learning layer does not know that item. Nothing was stored.";
 
 export function journeyReceiver(
   first: Outcome,
   read: () => Promise<Outcome>,
   post: (message: PanelMessage) => void,
-  { study, themes, clipboard, learningLayer: layer }: JourneyOptions = {},
+  { study, themes, clipboard, learningLayer: layer, store: learnStore }: JourneyOptions = {},
 ): JourneyReceiver {
   const learningLayer = layer !== false;
   let result = first;
@@ -40,6 +44,8 @@ export function journeyReceiver(
     const kept = themes?.get(THEME_KEY);
     return typeof kept === "string" && THEMES.includes(kept) ? kept : "auto";
   }
+  // Cards counted in this panel session: a card counts once per session.
+  const counted = new Set<string>();
 
   function send(type: string, fields: Record<string, unknown>): void {
     const message = protocol.validateOutgoing(protocol.envelope(type, fields));
@@ -80,6 +86,45 @@ export function journeyReceiver(
       }
     })();
     return reading;
+  }
+
+  function learnState(state: LearnState): void {
+    send("learn_state", { prefs: state.prefs, seen: state.seen, predictions: state.predictions });
+  }
+
+  /** The journey last read, when it is one: `seen` and `prediction` must name an item of its own lists, never free text. */
+  function journey(): Record<string, any> | null {
+    return result.outcome === "success" && result.object.schema_version === "journey/1" ? result.object : null;
+  }
+
+  function known(key: string, id: string, value: unknown): boolean {
+    const read = journey();
+    if (!read) return false;
+    if (key === "seen") {
+      const [scope, name] = id.split(":");
+      if (scope === "term") return Boolean(read.glossary) && Object.hasOwn(read.glossary, name);
+      return scope === "regression" && (read.steps?.list ?? []).some((step: any) => step.step === name);
+    }
+    const question = (Array.isArray(read.predictions) ? read.predictions : []).find((q: any) => q && q.id === id);
+    return Boolean(question) && (question.choices ?? []).some((choice: any) => choice && choice.id === value);
+  }
+
+  async function learnSet(message: PanelMessage): Promise<void> {
+    const store = learnStore;
+    if (!learningLayer || !store) return;
+    const { key, id, value } = message as PanelMessage & { key: string; id: string; value?: unknown };
+    if (key === "reset_predictions") return learnState(await store.resetPredictions());
+    if (key === "prefs") return learnState(await store.setPrefs(value));
+    if (!known(key, id, value)) {
+      send("notice", { politeness: "polite", text: LEARNING_UNKNOWN });
+      return;
+    }
+    if (key === "seen") {
+      if (counted.has(id)) return learnState(store.state());
+      counted.add(id);
+      return learnState(await store.markSeen(id));
+    }
+    learnState(await store.setPrediction(id, value as string));
   }
 
   const receive = (value: unknown): void => {

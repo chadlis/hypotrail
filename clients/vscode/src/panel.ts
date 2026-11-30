@@ -14,6 +14,7 @@ import { checkoutRoot, isLessonTrack, newRequestId, readFigures, readJourney, re
 import { bodyOf, cardsOf, packStationsOf, pendingLessonPart, usableFigures, usableLesson, type View } from "./content";
 
 import { journeyReceiver, servesLegacyPanel, type JourneyReceiver, type ThemeStore } from "./journey/controller";
+import { createStore, type Memento } from "./journey/localstore";
 import { renderHtml } from "./journey/html";
 import { watchStudy, type StudyWatch } from "./journey/watch";
 
@@ -44,6 +45,12 @@ export function useThemeStore(store: ThemeStore | undefined): void {
   themes = store;
 }
 let opening = 0;
+let learnMemento: Memento | null = null;
+
+// The extension's own store of the learning layer (spec 5.6): its three keys only, through src/journey/localstore.ts.
+export function useLearnMemento(memento: Memento | null): void {
+  learnMemento = memento;
+}
 
 function stopWatching(): void {
   watching?.dispose();
@@ -115,7 +122,8 @@ export async function openStudyRoute(next: Target): Promise<void> {
   const learningLayer = vscode.workspace.getConfiguration("hypotrail").get<boolean>("learningLayer", true) !== false;
   const receiver = journeyReceiver(result, async () => readPause(await readStatus()), (message) => {
     if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
-  }, { study: next.study, themes, clipboard: (text) => vscode.env.clipboard.writeText(text), learningLayer });
+  }, { study: next.study, themes, clipboard: (text) => vscode.env.clipboard.writeText(text), learningLayer,
+    store: createStore(learnMemento, next.study) });
   journey = receiver;
   // Spec 5.3: the panel reads again by itself when the Study's write journal changes.
   watching = watchStudy(next.study, () => {
