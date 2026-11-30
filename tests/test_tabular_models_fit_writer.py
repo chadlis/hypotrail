@@ -147,7 +147,13 @@ def test_models_child_reports_the_observation_id_from_its_write_receipt(captured
     def forbidden(*_args, **_kwargs):
         pytest.fail("The Models child reopened the produced Observation set to report its ID")
 
+    def forbidden_refresh(*_args, **_kwargs):
+        pytest.fail("The Models child refreshed the panel outside its writer")
+
     monkeypatch.setattr(attempts, "observation_set_id", forbidden)
+    monkeypatch.setattr(cli, "_advance_view", forbidden_refresh)
+    monkeypatch.setenv("HYPOTRAIL_RUN_TOOL", "1")
+    monkeypatch.setenv("HYPOTRAIL_RUN_TOOL_RECEIPT", "1")
     code = cli.main([
         "run", "ml", f"--study={study}", "--config=mean_baseline", "--partition=dev", f"--request-id={requests[0]}",
         f"--read-sequence={evidence.sequence}", "--json",
@@ -158,6 +164,17 @@ def test_models_child_reports_the_observation_id_from_its_write_receipt(captured
     written = write_journal.entries(study)[-1]["written"]
     assert payload["observation_set_id"] == written[1]["id"]
     assert payload["attempt"]["attempt_id"] == written[0]["id"]
+    assert "panel_line" not in payload
+
+    code = cli.main([
+        "assess", f"--study={study}", f'--observations={payload["observation_set_id"]}',
+        f"--scorer={evidence.scorer_id}", "--references=tabular_dev", f"--read-sequence={evidence.sequence + 2}", "--json",
+    ], _models_child=True)
+    result = capsys.readouterr()
+    assert code == 0 and result.err == ""
+    payload = canonical.loads(result.out)
+    assert payload["assessment"]["observation_set_id"] == written[1]["id"]
+    assert "panel_line" not in payload
 
 
 def test_both_models_writers_read_exposure_and_freeze_through_owned_files(captured, monkeypatch):

@@ -568,10 +568,10 @@ def _emit(payload: dict, as_json: bool, human: str) -> None:
     print(json.dumps(payload, indent=2) if as_json else human)
 
 
-def _emit_run_tool_write(args, payload: dict, human: str, *, details_line: str | None = None) -> None:
+def _emit_run_tool_write(args, payload: dict, human: str, *, details_line: str | None = None, include_panel: bool = True) -> None:
     """Attach the current panel line to a successful writer's chat receipt."""
     # Journey advance children share the writer guard and get their own pause in the parent.
-    if args.json and _from_run_tool() and os.environ.get("HYPOTRAIL_RUN_TOOL_RECEIPT") == "1":
+    if include_panel and args.json and _from_run_tool() and os.environ.get("HYPOTRAIL_RUN_TOOL_RECEIPT") == "1":
         try:
             pause = _advance_view(args.study).get("pause") or {}
             panel_line = pause.get("panel_line")
@@ -767,7 +767,7 @@ def _run_ml(args, *, models=None) -> int:
     )
     _emit_run_tool_write(
         args, {"ok": True, "replayed": replayed, "attempt": manifest, "observation_set_id": observation_set_id}, human,
-        details_line=_run_details_line(args.config, args.request_id, observation_set_id),
+        details_line=_run_details_line(args.config, args.request_id, observation_set_id), include_panel=models is None,
     )
     return EXIT_OK
 
@@ -901,7 +901,7 @@ def _assess(args, *, models=None) -> int:
         f"Assessment {record['assessment_id']}: {metric['id']} {value} over {counts['scored']} of "
         f"{counts['expected']} expected Items ({counts['unscored']} unscored, {counts['errored']} errored)" + _rescoring_note(record)
     )
-    _emit_run_tool_write(args, {"ok": True, "assessment": record}, human)
+    _emit_run_tool_write(args, {"ok": True, "assessment": record}, human, include_panel=models is None)
     return EXIT_OK
 
 
