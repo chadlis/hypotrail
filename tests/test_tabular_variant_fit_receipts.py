@@ -76,6 +76,9 @@ def test_selected_variant_fits_use_the_exact_ordered_requests_and_development_re
     for changed in ([*anchor, *journal[-2:], *journal[-4:-2]], [*journal, *journal[-2:]]):
         with pytest.raises(IntegrityError):
             read(changed)
+    stray = [{**entry, "request_id": "synthetic-unrelated-request"} for entry in journal[-2:]]
+    with pytest.raises(IntegrityError):
+        read([*journal, *stray])
     duplicate = deepcopy(journal)
     duplicate[-1]["written"][1]["id"] = expected[0][1]
     with pytest.raises(IntegrityError):

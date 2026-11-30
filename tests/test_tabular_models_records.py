@@ -16,7 +16,7 @@ from test_tabular_split_pause import _advance
 
 from hypotrail.core import artifacts, canonical, decisions, lock, scorers, study as layout, study_write, write_journal
 from hypotrail.core.errors import IntegrityError, InvalidInputError
-from hypotrail.ml.tabular import development, diagnostics, exploration_records, models_records
+from hypotrail.ml.tabular import development, diagnostics, exploration_records, models_records, variants as variant_configs
 from hypotrail.ml.tabular.configuration import Preparation
 
 
@@ -507,19 +507,28 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         # the fixture writer's citation inventory. The unrelated sentinel stays on disk.
         pair = [receipt["written"][0]["id"] for receipt in writes[3::4]]
         cited = [spec["revision"], *pair]
+        chosen = ("ridge_weaker", "ridge_stronger")
+        option_id = variant_configs.variant_choice_id({"variant_kinds": chosen}, chosen)
         with monkeypatch.context() as fixture:
             fixture.setattr(decisions, "held_ids", lambda _: set(cited))
             kept, _ = decisions.decide(
                 study, author="proxy", request_id="synthetic-chosen-variants", read_sequence=len(after),
                 prepare_answer=lambda _: {
-                    "question_id": "journey:model_variant", "option_id": 'variants:["ridge_stronger"]',
+                    "question_id": "journey:model_variant", "option_id": option_id,
                     "question": "Which synthetic variant?", "option": "Synthetic stronger penalty",
                     "author": "proxy", "source": "Synthetic fixture", "words": None, "cited_ids": cited,
                 },
             )
 
         journal = write_journal.entries(study)
+        bound = []
+        select = models_records.variant_selection
+        def capture(evidence, *args, **kwargs):
+            bound.append(evidence)
+            return select(evidence, *args, **kwargs)
+
         with monkeypatch.context() as guard:
+            guard.setattr(models_records, "variant_selection", capture)
             def no_inventory(*_args, **_kwargs):
                 pytest.fail("The native Variants Decision opened a generic evidence inventory")
 
@@ -534,6 +543,29 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         assert held["pause"]["kind"] == "blocked" and held["pause"]["options"] == []
         assert held["pause"]["cited_ids"] == [*cited, kept["decision_id"]]
         assert write_journal.entries(study) == journal
+
+        # Seed the existing Development writer with the preparation already verified
+        # for this synthetic Study. Production dispatch remains outside this read.
+        attempts = []
+        requests = models_records.variant_requests(spec, kept, chosen)
+        with monkeypatch.context() as fixture:
+            fixture.setattr(Preparation, "from_study", lambda *_args, **_kwargs: bound[0].preparation)
+            for config, request in zip(chosen, requests, strict=True):
+                code, ran, err = execute(study, config, sequence=len(journal), request_id=request)
+                assert code == 0 and not err, ran
+                attempts.append(ran["attempt"]["attempt_id"])
+                journal = write_journal.entries(study)
+                with monkeypatch.context() as guard:
+                    guard.setattr(layout, "assessment_records", no_inventory)
+                    guard.setattr(layout, "comparison_records", no_inventory)
+                    code, progress, err = run_json("journey", "--study", study, "--part", "pause")
+                assert code == 0 and not err, progress
+                row = next(item for item in progress["steps"]["list"] if item["step"] == "model_variant")
+                assert row["results"] == attempts
+                assert row["state"] == ("done" if len(attempts) == len(chosen) else "current")
+                assert progress["steps"]["current"]["n"] == (12 if len(attempts) == len(chosen) else 11)
+                assert progress["pause"]["kind"] == "blocked" and progress["pause"]["then"] is None
+                assert write_journal.entries(study) == journal
 
         with monkeypatch.context() as fixture:
             fixture.setattr(decisions, "held_ids", lambda _: set(cited))

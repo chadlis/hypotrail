@@ -382,7 +382,7 @@ def test_native_variants_decision_binds_the_completed_models_pair_and_its_write(
 
     pair = tuple(f"00000000-0000-4000-8000-{index:012}" for index in (1, 2))
     evidence = SimpleNamespace(
-        study=tmp_path, spec=CURRENT, declaration=DECLARATION, continuation={"write_sequence": 1},
+        study=tmp_path, spec={**CURRENT, "domain": "regression"}, declaration=DECLARATION, continuation={"write_sequence": 1},
         records=tuple(SimpleNamespace(ids=SimpleNamespace(assessment_id=name)) for name in pair),
     )
     entries = []
