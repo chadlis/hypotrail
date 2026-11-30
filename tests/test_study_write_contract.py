@@ -316,9 +316,9 @@ def test_the_receiver_check_accepts_a_method_called_through_its_class_with_the_i
 def test_the_read_sequence_value_of_the_command_line_is_used_as_a_type_argument_only_and_never_called():
     """The check accepts `type=` by keyword name on any call. `_read_sequence_value` passed as `type=` to a call other than argparse's `add_argument` is a stated limit."""
     assert read_sequence_value_violations(SOURCE) == []
-    # Both `status --since` and `journey --since` use the journal's write-sequence parser.
+    # Status and journey use the same parser for --since. Journey also uses it for --at-sequence.
     assert read_sequence_value_uses(SOURCE) == [
-        "hypotrail.cli:_add_read_sequence", "hypotrail.cli:build_parser", "hypotrail.cli:build_parser",
+        "hypotrail.cli:_add_read_sequence", "hypotrail.cli:build_parser", "hypotrail.cli:build_parser", "hypotrail.cli:build_parser",
     ]
 
 
