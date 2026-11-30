@@ -485,3 +485,41 @@ def test_a_small_target_group_keeps_its_count_only_in_reading_chart_and_evidence
     kept = step_cards._without_small_groups({"values": values})
     assert kept["values"]["groups"][0] == {"value": "a", "n_rows": 4, "small_count": True}
     assert kept["values"]["groups"][1] == values["groups"][1] and values["groups"][0]["mean"] == 40.0
+
+
+def test_a_small_special_value_a_small_folded_group_and_a_small_null_band_keep_counts_and_flags_only():
+    from hypotrail.ml.tabular import step_cards
+    from hypotrail.ml.tabular.target_exploration import MIN_GROUP_ROWS
+
+    # Auto MPG's horsepower "?" marks 6 development rows, under the bound of 30: its mean target is not served.
+    assert MIN_GROUP_ROWS == 30
+    special = {"analysis": "special_values", "values": {"special_values": [
+        {"column": "horsepower", "value": "?", "n_rows": 6, "share": 6 / 318, "mean_target": 26.4},
+        {"column": "weight", "value": "0", "n_rows": 40, "share": 40 / 318, "mean_target": 20.0},
+    ], "co_occurrence": [{"n_a": 6, "n_b": 40, "n_both": 0}]}}
+    served = step_cards._without_small_statistics(special)["values"]["special_values"]
+    assert "mean_target" not in served[0] and served[0]["n_rows"] == 6 and served[1]["mean_target"] == 20.0
+    assert special["values"]["special_values"][0]["mean_target"] == 26.4  # the record itself is untouched
+
+    def group(value, n_rows, mean):
+        return {"value": value, "n_rows": n_rows, "mean": mean, "small_count": n_rows < MIN_GROUP_ROWS}
+    chart = {"statistic": "spread", "observed": 9.0, "null_min": 1.0, "null_max": 2.0, "outside": True}
+    small = {"analysis": "mean_by", "values": {
+        "column": "car_name", "groups": [group("a", 60, 30.0), group("(other values)", 5, 12.0)],
+        "other": {"n_values": 40, "n_rows": 5, "mean": 12.0}, "null_band": {"chart": chart, "shuffles": 19},
+    }}
+    values = step_cards._without_small_statistics(step_cards._without_small_groups(small))["values"]
+    assert values["other"] == {"n_values": 40, "n_rows": 5}
+    assert values["null_band"]["chart"] == {"statistic": "spread", "outside": True}
+    assert values["groups"][1] == {"value": "(other values)", "n_rows": 5, "small_count": True}
+    large = {"analysis": "mean_by", "values": {**small["values"], "groups": [group("a", 60, 30.0), group("b", 50, 20.0)]}}
+    assert step_cards._without_small_statistics(large)["values"]["null_band"]["chart"] == chart
+
+    class Features(_Planted):
+        def explored_all(self, step, analysis):
+            return [("exploration-" + "2" * 64, {**small["values"], "groups": [
+                group("a", 60, 30.0), group("b", 4, 25.0), group("c", 3, 10.0),
+            ]})] if analysis == "mean_by" else []
+    served = _question_of(Features(), "explore.features")
+    assert served["status"] == "pending" and served["reading"] is None
+    assert served["chart_data"] is None or "observed" not in json.dumps(served["chart_data"])

@@ -641,7 +641,9 @@ def f_explore_features(x: Evidence) -> Fill:
     data = {"column": values["column"], "result_id": identifier, "groups": [
         {"value": group["value"], "n_rows": group["n_rows"], **({} if group.get("small_count") else {"mean": group["mean"]})}
         for group in groups
-    ], "null_band": (values.get("null_band") or {}).get("chart")}
+    ], "null_band": (lambda chart: _band_flags(chart) if _small_null_band(values) else chart)(
+        (values.get("null_band") or {}).get("chart"),
+    )}
     return _fill(variant="outside" if outside else "inside", slot=identifier, values=cited,
                  words={"target": _column(x.target), "column": _column(values["column"])},
                  other_charts=[_other(x, other, "trend_by_bins", f"eda.mean_by:{item['column']}") for other, item in ranked[1:]],
@@ -1451,7 +1453,7 @@ def evidence(x: Evidence) -> dict:
                 continue
             # The registered record, its citations' paths starting at `values`; a group under the small-count bound
             # keeps only its count, as in the diagnostics.
-            by_id[identifier] = _without_small_groups(record)
+            by_id[identifier] = _without_small_statistics(_without_small_groups(record))
             analysis, column = record["analysis"], record["column"]
             slot = {"quality": "eda.quality", "split": "split"}.get(analysis, f"eda.{analysis}")
             by_slot[f"{slot}:{column}" if column else slot] = identifier
@@ -1525,6 +1527,45 @@ def _checks_without_small_bins(checks: Mapping) -> dict:
                               for bin_ in item.get("bins") or ()]}
             for item in checks["nonlinearity"]
         ]
+    return out
+
+
+def _small_null_band(values: Mapping) -> bool:
+    """Whether a `mean_by` null band was computed over small groups: with fewer than two large groups, the old spread
+    falls back to every group (`target_exploration._spread`)."""
+    from .target_exploration import MIN_GROUP_ROWS
+
+    large = [group for group in values.get("groups") or () if group.get("n_rows", 0) >= MIN_GROUP_ROWS and _number(group.get("mean"))]
+    return len(large) < 2
+
+
+def _band_flags(chart: Mapping | None) -> dict | None:
+    """A null band's chart reduced to its statistic's words and its flag."""
+    return None if chart is None else {key: chart[key] for key in ("statistic", "outside") if key in chart}
+
+
+def _without_small_statistics(record: Mapping) -> dict:
+    """A copy of an exploration record in which the target statistics of a set of rows under the small-count bound
+    keep only their counts: a special value's mean target, the folded `other` group's mean, and a null band computed
+    over small groups (count and flag only)."""
+    from .target_exploration import MIN_GROUP_ROWS
+
+    out = deepcopy(dict(record))
+    values = out.get("values")
+    if not isinstance(values, dict):
+        return out
+    if record.get("analysis") == "special_values":
+        values["special_values"] = [
+            item if item.get("n_rows", 0) >= MIN_GROUP_ROWS else {key: value for key, value in item.items() if key != "mean_target"}
+            for item in values.get("special_values") or ()
+        ]
+    if record.get("analysis") == "mean_by":
+        other = values.get("other")
+        if isinstance(other, dict) and other.get("n_rows", 0) < MIN_GROUP_ROWS:
+            values["other"] = {key: value for key, value in other.items() if key != "mean"}
+        band = values.get("null_band")
+        if isinstance(band, dict) and _small_null_band(record["values"]):
+            values["null_band"] = {**band, "chart": _band_flags(band.get("chart"))}
     return out
 
 
