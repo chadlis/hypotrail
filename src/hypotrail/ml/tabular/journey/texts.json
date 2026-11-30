@@ -1379,6 +1379,34 @@
         "target_fact": "mpg: city-cycle fuel efficiency in miles per gallon according to the source",
         "interpretation": "On the development rows the target has a mean of  {{slot:eda.target_summary:mean|f2}}  and a standard deviation of  {{slot:eda.target_summary:sd|f2}} , in the unit of the target. The mean baseline predicts the mean of the rows it is fitted on; a model has to do better to be useful."
       },
+      "comparison_work": {
+        "models": {
+          "progress": [
+            "Next: the linear model, run without asking you. It answers this question: Which predictions do the mean baseline and a linear model give for each development row, predicted out of fold?",
+            "Next: the development diagnostics, run without asking you. It answers this question: Which predictions do the mean baseline and a linear model give for each development row, predicted out of fold?"
+          ],
+          "panel": "> 🧭 **Panel** · the path, Models → the diagnostics"
+        },
+        "variants": {
+          "progress": [
+            "Next: the variant model, run without asking you. Once it is done, you decide: Which variants of the candidate model, at most three and each with the question it answers, should be compared with it under the same evaluation: the penalty chosen by nested cross-validation, a stronger or weaker regularisation, the model without one group of variables, or another model family when the diagnostics show a pattern the linear model cannot follow?",
+            "Next: the second variant model, run without asking you. Once it is done, you decide: Which variants of the candidate model, at most three and each with the question it answers, should be compared with it under the same evaluation: the penalty chosen by nested cross-validation, a stronger or weaker regularisation, the model without one group of variables, or another model family when the diagnostics show a pattern the linear model cannot follow?"
+          ],
+          "panel": "> 🧭 **Panel** · the path, Variants → the variants",
+          "signal": "the shape of {features}"
+        },
+        "model_choice": {
+          "progress": [
+            "Next: the model comparison, run without asking you. Once it is done, you decide: Does the linear model reduce the out-of-fold error of the mean baseline, in the target unit, by enough to adopt it, given the paired intervals and the residuals?",
+            "Next: the development diagnostics, run without asking you. Once it is done, you decide: Does the linear model reduce the out-of-fold error of the mean baseline, in the target unit, by enough to adopt it, given the paired intervals and the residuals?"
+          ],
+          "restatements": {
+            "linear": "You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows.",
+            "ebm": "Choose the Explainable Boosting Machine.",
+            "mean_baseline": "Choose the mean baseline."
+          }
+        }
+      },
       "guidance": {
         "adopt": "I adopt this decision",
         "change": "Change something",

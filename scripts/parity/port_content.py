@@ -3172,6 +3172,34 @@ def _approved_training_work() -> dict:
     }
 
 
+def _approved_comparison_work() -> dict:
+    """Steps 10 to 12: the progress lines, panel lines and restatements of the approved English twin (T19b)."""
+    models = _approved_capture("10-models.chat.json", "d696ad746612bcc5a1d24483912aafcc187ccf1dd970295765b220caaa956705")
+    variants = _approved_capture("11-model_variant.chat.json", "26f789f8ddb560c1070ec6fb211b654e41ebd3a44dc06753aaf98efd75ab7b1d")
+    choice = _approved_capture("12-model_choice.chat.json", "7094fb2fb57dd59645a571e7c0531620740aada3277b32d34fb09a62cd0e070a")
+    model_lines = [part["text"] for part in models[0]["parts"] if part["k"] == "eng"]
+    variant_lines = [part["text"] for part in variants[-1]["parts"] if part["k"] == "eng"]
+    choice_lines = [part["text"] for part in choice[0]["parts"] if part["k"] == "eng"]
+    digest = next(part["text"] for part in variants[0]["parts"] if part["text"].startswith("Variant: "))
+    captured = "the shape of horsepower and weight"
+    if digest.count(captured) != 1:
+        raise ValueError("Cannot bind the variant signal in 11-model_variant.chat.json")
+    restatements = {
+        value: _approved_proposal(name, digest_)
+        for value, name, digest_ in (
+            ("linear", "14-model_choice-pause.json", "edc9eb236a5659bcd118811fe904bb7489e49ab0051aa2fb2beee16a23fdc386"),
+            ("ebm", "14-model_choice-pause.ebm.json", "e71b5b8258bbe0294978cc0dc881939815cad9056e57318f4386987f24f820fb"),
+            ("mean_baseline", "14-model_choice-pause.reference.json",
+             "bf74710d931eceb3d6195213eadfdea741c6a1a45af5a4b21895336624cbab0b"),
+        )
+    }
+    return {
+        "models": {"progress": model_lines[:-1], "panel": model_lines[-1]},
+        "variants": {"progress": variant_lines[:-1], "panel": variant_lines[-1], "signal": "the shape of {features}"},
+        "model_choice": {"progress": choice_lines, "restatements": restatements},
+    }
+
+
 def static_catalogs(sources: list[Source]) -> dict[str, dict]:
     sources = {source.path: source for source in sources}
     feature_capture = _approved_capture(
@@ -3256,6 +3284,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "split_work": _approved_split_work(),
                 "structural_work": _approved_structural_work(),
                 "training_work": _approved_training_work(),
+                "comparison_work": _approved_comparison_work(),
                 "guidance": read_english_pairs(sources[f"{_ENGINE}/guidance.py"], "OPTION_LABELS"),
                 # Parity v1 §4.2 specifies the receipt around the old engine's value and basis.
                 "recorded_decision": {
