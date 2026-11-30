@@ -20,3 +20,11 @@ A Study is the only authority on its decisions: a Decision exists once the Study
 - Pass `question` and `option` exactly as the pending decision words them in your read, and in `cited_ids` the ids of the records the Decision cites, such as the Comparison's.
 - VS Code asks the user to confirm each Decision before it is recorded, unless the user chose "Always Allow" for `hypotrail_decide`. When the user cancels, nothing is recorded.
 - A write that is refused, or that gets no answer, is not sent again by the tool. Read the Study before you write again: a write that got no answer may have been recorded.
+
+## What you say
+
+These sentences are the Hypotrail Guide's, where they apply to this chat.
+
+- Say a number only when it is inside a text the tools gave you. Do not compute a difference, a sum, a share or a count yourself: quote the engine's sentence, or write the two registered figures side by side.
+- Never show a JSON path, a key name or a file path.
+- Never run anything on a held-out Partition of a protected Study, never search or open held-out Cases, References or per-Case results, and say only that the held-out pass runs at the evaluator. Never call a paid live model.
