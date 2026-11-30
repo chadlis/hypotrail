@@ -39,7 +39,8 @@ def test_selected_variant_fits_use_the_exact_ordered_requests_and_development_re
         },
     )
     evidence = SimpleNamespace(study=study, spec=spec, declaration=declaration, records=tuple(model_records), continuation={"write_sequence": 1},
-                               preparation=Preparation.from_workload(declaration), development_sha256=canonical.sha256_hex(export.read_bytes()))
+                               preparation=Preparation.from_workload(declaration), scorer_id="regression_mae_v1",
+                               development_sha256=canonical.sha256_hex(export.read_bytes()))
     plan = {"value": {"rules": [{"rule": "signed_log", "column": "horsepower"}]}}
     prepared = Preparation.from_workload(declaration).with_adopted(plan, "draft", {"synthetic-quality"})
     dropped = Preparation.from_workload(declaration, dropped_group="Engine").with_adopted(plan, "draft", {"synthetic-quality"})
@@ -194,6 +195,28 @@ def test_selected_variant_fits_use_the_exact_ordered_requests_and_development_re
     for count in range(2 * len(comparisons) + 1):
         assert project(complete[:len(entries) + count]) == tuple(comparisons[:count // 2])
     assert models_records.variant_selection(evidence, complete, recorded_decisions=[decision])["comparisons"] == tuple(comparisons)
+
+    current_choice = {"question_id": "journey:model_choice", "revision": spec["revision"], "decision_id": "synthetic-model-choice"}
+    final = models_records.CompletedFinal("synthetic-opening", ("selected", "control", "comparison"),
+                                          len(complete) + 3, "synthetic-snapshot")
+
+    def replay_with_opening(found, journal, metric, comparison_end, ids, *, completed_final):
+        assert found is evidence and journal is complete and metric == "mae"
+        assert comparison_end == len(complete) and ids == tuple(comparisons)
+        assert completed_final is final
+        return {"decision_id": "revised-criterion"}, current_choice, False
+
+    with monkeypatch.context() as guard:
+        guard.setattr(models_records, "_choice_state", replay_with_opening)
+        selection = models_records.variant_selection(
+            evidence, complete, recorded_decisions=[decision, current_choice], completed_final=final,
+        )
+    assert selection["model_choice"] == current_choice
+    assert not selection["model_choice_active"] and "completed_final" not in selection
+
+    for journal, recorded in ((complete, [decision]), (complete[:-2], [decision, current_choice]), (complete, [])):
+        with pytest.raises(IntegrityError):
+            models_records.variant_selection(evidence, journal, recorded_decisions=recorded, completed_final=final)
     for malformed in ([*entries, *complete[-2:]], [*complete, *complete[-2:]]):
         with pytest.raises(IntegrityError):
             project(malformed)

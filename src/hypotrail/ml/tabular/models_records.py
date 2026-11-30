@@ -1337,28 +1337,39 @@ def choice_selection_under_lock(token: VariantEvidence, *, criterion_for: str | 
     return result
 
 
-def _recorded_model_choice(evidence, entries, recorded, selection):
+def _recorded_model_choice(evidence, entries, recorded, selection, *, completed_final: CompletedFinal | None = None):
     """Keep the last verified selection on the path when a later criterion reopens the step."""
     revision = evidence.spec["revision"]
     if not any(row.get("question_id") == "journey:model_choice" and row["revision"] == revision for row in recorded):
+        if completed_final is not None:
+            raise _invalid_prefix()
         return None, False
     comparisons = selection["comparisons"]
     chosen = selection["adopted"]
     if len(comparisons) != len(chosen) + 1:
         raise _invalid_prefix()
     comparison_end = selection["decision"]["write_sequence"] + 1 + 4 * len(chosen) + 2 * len(comparisons)
-    _, latest, active = _choice_state(evidence, entries, scorers.get(evidence.scorer_id).metric_id, comparison_end, comparisons)
+    _, latest, active = _choice_state(
+        evidence, entries, scorers.get(evidence.scorer_id).metric_id, comparison_end, comparisons,
+        completed_final=completed_final,
+    )
     return latest, active
 
 
 def variant_selection(
     evidence: ModelsEvidence, entries: Sequence[Mapping], *, recorded_decisions: Sequence[dict] = (), owned_handles=False,
+    completed_final: CompletedFinal | None = None,
 ) -> dict | None:
-    """Draft Variants from the Models evidence and recorded run metadata."""
+    """Draft Variants and replay Model choice from the recorded Models evidence.
+
+    A completed opening must come from the locked verifier for this snapshot.
+    """
     from hypotrail.ml.tabular import variants
 
     running = bool(entries and entries[-1]["phase"] == write_journal.BEGIN and entries[-1]["command"] == study_write.RUN_ML)
     if running and not any(row.get("question_id") == "journey:model_variant" for row in recorded_decisions):
+        if completed_final is not None:
+            raise _invalid_prefix()
         # A started Attempt can consume a place before its ID reaches an end receipt.
         return None
     evaluator.refuse_protected(evidence.spec, stage=_STAGE)
@@ -1370,6 +1381,8 @@ def variant_selection(
     revision = evidence.spec["revision"]
     history = decisions.history_in_scope(recorded_decisions, "journey:model_variant", revision, verified_ids=pair)
     if not history:
+        if completed_final is not None:
+            raise _invalid_prefix()
         return variants.selection_from_diagnostics(
             evidence.declaration, evidence.spec, manifests, models_diagnostics(evidence), pair, include_flags=True,
         )
@@ -1406,8 +1419,10 @@ def variant_selection(
 
     if "comparisons" in selection:
         selection["model_choice"], selection["model_choice_active"] = _recorded_model_choice(
-            evidence, entries, recorded_decisions, selection,
+            evidence, entries, recorded_decisions, selection, completed_final=completed_final,
         )
+    elif completed_final is not None:
+        raise _invalid_prefix()
 
     # The path keeps an earlier applicable value even when the newer record
     # reopens this step. Only the current applicable record can authorize work.
