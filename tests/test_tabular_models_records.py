@@ -558,6 +558,7 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
                 with monkeypatch.context() as guard:
                     guard.setattr(layout, "assessment_records", no_inventory)
                     guard.setattr(layout, "comparison_records", no_inventory)
+                    guard.setattr(models_records, "models_diagnostics", no_inventory)
                     code, progress, err = run_json("journey", "--study", study, "--part", "pause")
                 assert code == 0 and not err, progress
                 row = next(item for item in progress["steps"]["list"] if item["step"] == "model_variant")

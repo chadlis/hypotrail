@@ -425,6 +425,9 @@ def test_native_variants_decision_binds_the_completed_models_pair_and_its_write(
     def project(*records, journal=entries):
         return models_records.variant_selection(evidence, journal, recorded_decisions=records)
 
+    with monkeypatch.context() as entered:
+        entered.setattr(models_records, "models_diagnostics", forbidden)
+        assert project(kept)["adopted"] == selected
     result = project(kept, outside)
     from hypotrail.core import journey as guide
     def reopened(selection, previous, *, unchanged):
