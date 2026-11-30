@@ -394,7 +394,7 @@
      "reason": null,
      "status": "scored",
      "unit": "mpg",
-     "value": 5.59977
+     "value": 5.79531
     },
     {
      "denominator": 40,
@@ -403,7 +403,7 @@
      "reason": null,
      "status": "scored",
      "unit": "mpg",
-     "value": 6.29322
+     "value": 6.69788
     },
     {
      "denominator": 40,
@@ -412,7 +412,7 @@
      "reason": null,
      "status": "scored",
      "unit": "mpg",
-     "value": -0.579171
+     "value": -0.585753
     }
    ],
    "observation_set_id": "UUID",
@@ -1426,19 +1426,19 @@
     "definition": "Metric(Candidate) - Metric(Control); positive means the Candidate is worse (the Metric is lower-is-better)",
     "metric": "mae",
     "unit": "mpg",
-    "value": -3.39103
+    "value": -3.19549
    },
    "interval": {
     "block_length": null,
     "level": 0.95,
-    "lower": -5.58624,
+    "lower": -5.43967,
     "method": "percentile_bootstrap",
     "reason": null,
     "resamples": 2000,
     "seed": 20261017,
     "unit": "item",
     "units": 40,
-    "upper": -1.27252,
+    "upper": -1.04239,
     "variant": null
    },
    "kind": "comparison",
@@ -1470,14 +1470,14 @@
    "tabular": {
     "differences": {
      "mae": {
-      "high": -1.27252,
-      "low": -5.58624,
-      "point": -3.39103
+      "high": -1.04239,
+      "low": -5.43967,
+      "point": -3.19549
      },
      "rmse": {
-      "high": -2.40247,
-      "low": -6.6844,
-      "point": -4.58471
+      "high": -1.88643,
+      "low": -6.38463,
+      "point": -4.18005
      }
     },
     "level": 0.95,
@@ -1487,17 +1487,17 @@
       "configuration": "linear",
       "intervals": {
        "mae": {
-        "high": 6.52054,
-        "low": 4.72769
+        "high": 6.89221,
+        "low": 4.79063
        },
        "rmse": {
-        "high": 7.10686,
-        "low": 5.43743
+        "high": 7.71476,
+        "low": 5.65017
        }
       },
-      "mae": 5.59977,
-      "mean_residual": -0.579171,
-      "rmse": 6.29322
+      "mae": 5.79531,
+      "mean_residual": -0.585753,
+      "rmse": 6.69788
      },
      "control": {
       "configuration": "mean_baseline",
@@ -1518,14 +1518,14 @@
     },
     "relative_reductions": {
      "mae": {
-      "high": 0.621329,
-      "low": 0.141535,
-      "point": 0.377167
+      "high": 0.605026,
+      "low": 0.11594,
+      "point": 0.355418
      },
      "rmse": {
-      "high": 0.614492,
-      "low": 0.220858,
-      "point": 0.421469
+      "high": 0.586935,
+      "low": 0.173418,
+      "point": 0.384269
      }
     },
     "replicates": 2000,
@@ -1886,9 +1886,9 @@
    "evidence_change": null,
    "kind": "decision",
    "level": "relayed",
-   "option": "On the 40 rows of the final test, set aside before any look, the linear model is off by 5.60 mpg on average. The criterion fixed in advance is met. The study says nothing about cars more recent than these data, nor about why: weight is associated with fuel efficiency, nothing more.",
+   "option": "On the 40 rows of the final test, set aside before any look, the linear model is off by 5.80 mpg on average. The criterion fixed in advance is met. The study says nothing about cars more recent than these data, nor about why: weight is associated with fuel efficiency, nothing more.",
    "option_id": "adopt_model",
-   "question": "You adopt the linear model: on the final test it is off by 5.60 mpg on average and the criterion fixed in advance is met, with its limits.\n\nDo you adopt this decision?",
+   "question": "You adopt the linear model: on the final test it is off by 5.80 mpg on average and the criterion fixed in advance is met, with its limits.\n\nDo you adopt this decision?",
    "question_id": "journey:conclusion",
    "read_sequence": 86,
    "reasons": [],
