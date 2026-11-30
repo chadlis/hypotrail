@@ -472,7 +472,9 @@ def read(
                                         capture_models(models)
                                     model_results = [item.assessment_id for item in models.progress if item and item.assessment_id]
                                     if not model_commands:
-                                        model_selection = models_records.variant_selection(models, journal)
+                                        model_selection = models_records.variant_selection(models, journal, recorded_decisions=scoped_records)
+                                        if model_selection and model_selection.get("decision"):
+                                            framing_decisions.append(model_selection["decision"])
                         if preparation_history:
                             steps = _steps_after_data_card(
                                 {"decisions": framing_decisions}, content, copy["companion"], split_result=result,
@@ -897,6 +899,10 @@ def _variant_proposal(workload: Mapping, read: Mapping) -> tuple[guide.PauseCont
 def _current_variant_pause(
     workload: Mapping, read: Mapping, recorded_questions: set[str],
 ) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+    if read["adopted"]:
+        # The selection is recorded. The step still needs its variant fit receipts.
+        return {"availability": "blocked", "cited_ids": [*read["cited_ids"], read["decision"]["decision_id"]]}, {}
+
     # The pinned draft describes the first three nonlinearity flags, in diagnostic order.
     features = read["nonlinear_features"][:3]
     context, templates = _variant_proposal(workload, {**read, "nonlinear_features": features})
