@@ -40,10 +40,10 @@ def fit_model(
 
 def fit_model_locked(
     study: Path, write: study_write.Write, evidence: models_records.ModelsEvidence, config_id: str, partition: str,
-    request_id: str, retry_of: str | None,
+    request_id: str, retry_of: str | None, read_sequence: int | None,
 ) -> tuple[dict, bool]:
     """Validate the captured prefix and record the requested fit under the existing ML writer lock."""
-    workload_ref, claimed = models_records.pending_fit(study, write, evidence, config_id, partition, request_id, retry_of)
+    workload_ref, claimed = models_records.pending_fit(study, write, evidence, config_id, partition, request_id, retry_of, read_sequence)
     spec, declaration = evidence.spec, evidence.declaration
     preparation = evidence.preparation if config_id == "linear" else None
     data = development.read(

@@ -466,12 +466,11 @@ def refuse_claimed_fit(claimed: dict, request_id: str, effective_config: dict, c
 
 def pending_fit(
     study: Path, write: study_write.Write, evidence: ModelsEvidence, config_id: str, partition: str, request_id: str,
-    retry_of: str | None,
+    retry_of: str | None, read_sequence: int | None,
 ) -> tuple[dict, dict | None]:
     """Authenticate the next Models fit and check its request namespace under the ordinary writer lock."""
     if study.resolve() != evidence.study or partition != DEV or retry_of is not None:
         raise _invalid_prefix()
-    read_sequence = write.read_sequence
     spec = _owned_record(study, layout.STUDY_FILE)
     evaluator.refuse_protected(spec, stage="study")
     entries = [
@@ -534,10 +533,9 @@ def assess_model(
 
 def assess_model_locked(
     study: Path, write: study_write.Write, spec: dict, evidence: ModelsEvidence, observation_set_id: str,
-    scorer: scorers.Scorer, references_id: str,
+    scorer: scorers.Scorer, references_id: str, read_sequence: int | None,
 ) -> dict:
     """Internal Models path of the Assessment writer after it checks the current sequence under lock."""
-    read_sequence = write.read_sequence
     if study.resolve() != evidence.study or scorer.id != evidence.scorer_id or references_id != assess.REFERENCES_ID:
         raise _invalid_prefix()
     evaluator.refuse_protected(spec, stage="study")
