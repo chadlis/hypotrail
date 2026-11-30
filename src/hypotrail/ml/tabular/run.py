@@ -29,29 +29,36 @@ def _csv(columns, rows) -> bytes:
 
 
 def fit_model(
-    study: Path, evidence: models_records.ModelsEvidence, config_id: str, request_id: str, *, read_sequence: int,
+    study: Path, evidence: models_records.ModelsEvidence | models_records.VariantEvidence, config_id: str, request_id: str, *, read_sequence: int,
 ) -> tuple[dict, bool]:
     """Record the pending Models fit from the Preparation and Development pin captured by the journey."""
     from hypotrail.ml.run import run_ml
 
-    models_records.require_model_study(Path(study), evidence)
+    models_records.require_model_study(Path(study), evidence.models if isinstance(evidence, models_records.VariantEvidence) else evidence)
     return run_ml(study, config_id, DEV, request_id, read_sequence=read_sequence, _models_evidence=evidence)
 
 
 def fit_model_locked(
-    study: Path, write: study_write.Write, evidence: models_records.ModelsEvidence, config_id: str, partition: str,
+    study: Path, write: study_write.Write, evidence: models_records.ModelsEvidence | models_records.VariantEvidence, config_id: str, partition: str,
     request_id: str, retry_of: str | None, read_sequence: int | None,
 ) -> tuple[dict, bool]:
     """Validate the captured prefix and record the requested fit under the existing ML writer lock."""
-    workload_ref, claimed = models_records.pending_fit(study, write, evidence, config_id, partition, request_id, retry_of, read_sequence)
+    if isinstance(evidence, models_records.VariantEvidence):
+        workload_ref, claimed, variant, preparation = models_records.pending_variant_fit(
+            study, write, evidence, config_id, partition, request_id, retry_of, read_sequence,
+        )
+        evidence = evidence.models
+    else:
+        workload_ref, claimed = models_records.pending_fit(study, write, evidence, config_id, partition, request_id, retry_of, read_sequence)
+        preparation = evidence.preparation if config_id == "linear" else None
+        variant = None
     spec, declaration = evidence.spec, evidence.declaration
-    preparation = evidence.preparation if config_id == "linear" else None
     data = development.read(
         study, spec, declaration, expected_digest=evidence.development_sha256, read_verified=models_records.read_owned_verified,
     )
     return _record_fit(
         study, write, spec, workload_ref, config_id, request_id, data, declaration, preparation,
-        variant=None, retry_of=None, bound=True, claimed=claimed,
+        variant=variant, retry_of=None, bound=True, claimed=claimed,
     )
 
 
@@ -137,7 +144,7 @@ def _record_fit(
         recorded = attempts.replayed(study, write, request_id, effective_config, code_environment)
         if recorded is not None:
             return recorded, True
-    if variant is not None:
+    if variant is not None and not bound:
         manifests = (layout.read_manifest(study, attempt_id) for attempt_id in layout.attempt_ids(study))
         variants.require_variant_slot(spec, manifests, config_id)
 

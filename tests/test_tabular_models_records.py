@@ -14,8 +14,8 @@ from test_parity_walk import _adopt_drafted_preparation
 from test_tabular_run import execute
 from test_tabular_split_pause import _advance
 
-from hypotrail.core import artifacts, canonical, decisions, lock, scorers, study as layout, study_write, write_journal
-from hypotrail.core.errors import IntegrityError, InvalidInputError
+from hypotrail.core import artifacts, canonical, decisions, lock, revisions, scorers, study as layout, study_write, write_journal
+from hypotrail.core.errors import HypotrailError, IntegrityError, InvalidInputError
 from hypotrail.ml.tabular import development, diagnostics, exploration_records, models_records, variants as variant_configs
 from hypotrail.ml.tabular.configuration import Preparation
 
@@ -546,8 +546,6 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         ]
         assert write_journal.entries(study) == journal
 
-        # Seed the existing Development writer with the preparation already verified
-        # for this synthetic Study. Production dispatch remains outside this read.
         # A fresh Advance owns only the authorized fits. Compare its receipts with
         # the ordinary writer below, and refuse wrong slot/sequence before reading points.
         native = tmp_path / "synthetic-native-variant-fits"
@@ -562,6 +560,31 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
                 tabular_run.fit_model(native, token, chosen[1], requests[1], read_sequence=len(journal))
             with pytest.raises(IntegrityError):
                 tabular_run.fit_model(native, token, chosen[0], "synthetic-wrong-request", read_sequence=len(journal))
+            decision_path, = (native / decisions.DECISIONS_DIR).glob(f"*-{kept['decision_id']}.json")
+            original = decision_path.read_bytes()
+            decision_path.write_bytes(canonical.dumps({**kept, "cited_ids": cited[:-1]}))
+            with pytest.raises(IntegrityError):
+                tabular_run.fit_model(native, token, chosen[0], requests[0], read_sequence=len(journal))
+            decision_path.write_bytes(original)
+            # Unjournaled Attempt manifests already consume revision budget. The
+            # writer must count them again after the selection was captured.
+            manifest = layout.read_manifest(native, token.models.progress[1].attempt_id)
+            for digit, configuration in enumerate(("ridge_nested_cv", "drop_group:Engine"), 1):
+                identifier = f"bbbbbbbb-0000-4000-8000-{digit:012d}"
+                effective = {**manifest["effective_config"], "study_revision": revisions.identity(spec),
+                             "configuration": {"id": configuration, "declared": {"kind": configuration}}}
+                path = native / layout.attempt_manifest_path(identifier)
+                path.parent.mkdir()
+                path.write_bytes(canonical.dumps({
+                    **manifest, "attempt_id": identifier, "request_id": f"synthetic-used-{digit}",
+                    "effective_config": effective, "effective_config_digest": canonical.digest(effective),
+                }))
+            with pytest.raises(IntegrityError):
+                tabular_run.fit_model(native, token, chosen[0], requests[0], read_sequence=len(journal))
+            for digit in (1, 2):
+                path = native / layout.attempt_manifest_path(f"bbbbbbbb-0000-4000-8000-{digit:012d}")
+                path.unlink()
+                path.parent.rmdir()
         assert write_journal.entries(native) == journal
         code, advanced_variants, err = _advance(native, len(journal), "synthetic-advance-variants")
         assert code == 0 and err == "", advanced_variants
@@ -575,6 +598,12 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         written = write_journal.entries(native)[len(journal):]
         assert [entry["request_id"] for entry in written[1::2]] == list(requests)
         native_manifests = [layout.read_manifest(native, end["written"][0]["id"]) for end in written[1::2]]
+        with monkeypatch.context() as guard:
+            guard.setattr(development, "read", no_inventory)
+            with pytest.raises(HypotrailError) as stale_token:
+                tabular_run.fit_model(native, token, chosen[0], requests[0], read_sequence=len(journal))
+        assert stale_token.value.code == "STUDY_CHANGED"
+        assert write_journal.entries(native) == [*journal, *written]
         receipt_study = tmp_path / "synthetic-variant-receipts"
         shutil.copytree(study, receipt_study)
         receipt_journal = journal

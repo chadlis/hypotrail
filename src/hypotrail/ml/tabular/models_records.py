@@ -72,15 +72,19 @@ def model_requests(spec: Mapping, continuation: Mapping) -> tuple[str, ...]:
     return tuple(f"journey-models-{identity}-{configuration}" for configuration in _CONFIGURATIONS)
 
 
+def _run_command(configuration: str, request_id: str) -> dict:
+    return {"command": "run", "arguments": [
+        "ml", f"--config={configuration}", f"--partition={DEV}", f"--request-id={request_id}",
+    ]}
+
+
 def pending_commands(evidence: ModelsEvidence, continuation: Mapping, measure: str) -> list[dict]:
     """Resume the four Models Writes from their verified prefix."""
     commands = []
     requests = model_requests(evidence.spec, continuation)
     for configuration, request, recorded in zip(_CONFIGURATIONS, requests, evidence.progress, strict=True):
         if recorded is None:
-            commands.append({"command": "run", "arguments": [
-                "ml", f"--config={configuration}", f"--partition={DEV}", f"--request-id={request}",
-            ]})
+            commands.append(_run_command(configuration, request))
         if recorded is None or recorded.assessment_id is None:
             arguments = [f"--scorer=regression_{measure}_v1", f"--references={assess.REFERENCES_ID}"]
             if recorded is not None:
@@ -320,7 +324,7 @@ def models_progress(
 
 def _recorded_models(
     study: Path, spec: dict, entries: Sequence[Mapping], continuation: Mapping,
-    *, development_sha256: str, scorer_id: str, linear_preparation: Mapping,
+    *, development_sha256: str, scorer_id: str, linear_preparation: Mapping, owned_handles=False,
 ) -> tuple[_RecordedModel | None, ...]:
     evaluator.refuse_protected(spec, stage=_STAGE)
     workload = layout.tabular_workload_ref(spec)
@@ -354,7 +358,7 @@ def _recorded_models(
         seen.update((attempt_id, observation_set_id))
         preparation = linear_preparation if configuration == "linear" else None
         observation, _, references, size = _attempt_observation(
-            study, spec, workload, configuration, request, development_sha256, attempt_id, observation_set_id, preparation,
+            study, spec, workload, configuration, request, development_sha256, attempt_id, observation_set_id, preparation, owned_handles=owned_handles,
         )
         assessment_id = None
         if len(recorded) > 2:
@@ -362,7 +366,7 @@ def _recorded_models(
             if assessment_id in seen:
                 raise _invalid_prefix()
             seen.add(assessment_id)
-            _verify_assessment(study, spec, assessment_id, observation_set_id, references, scorer, size)
+            _verify_assessment(study, spec, assessment_id, observation_set_id, references, scorer, size, owned_handles=owned_handles)
         models[index] = _RecordedModel(ModelEvidence(attempt_id, observation_set_id, assessment_id), observation, references)
     return tuple(models)
 
@@ -499,11 +503,10 @@ def refuse_claimed_fit(claimed: dict, request_id: str, effective_config: dict, c
     raise _invalid_prefix()
 
 
-def pending_fit(
-    study: Path, write: study_write.Write, evidence: ModelsEvidence, config_id: str, partition: str, request_id: str,
-    retry_of: str | None, read_sequence: int | None,
-) -> tuple[dict, dict | None]:
-    """Authenticate the next Models fit and check its request namespace under the ordinary writer lock."""
+def _fit_snapshot(
+    study: Path, write: study_write.Write, evidence: ModelsEvidence, partition: str, retry_of: str | None,
+    read_sequence: int | None,
+) -> tuple[dict, list[dict]]:
     if study.resolve() != evidence.study or partition != DEV or retry_of is not None:
         raise _invalid_prefix()
     spec = _owned_record(study, layout.STUDY_FILE)
@@ -520,19 +523,10 @@ def pending_fit(
     ):
         raise _invalid_prefix()
 
-    start = evidence.continuation["write_sequence"] + 1
-    decision_id, = _written_ids(
-        entries[start - 2:start], study_write.DECIDE, evidence.continuation["request_id"], study_write.DECISION,
-    )
-    if decision_id != evidence.continuation["decision_id"]:
-        raise _invalid_prefix()
-    offset = len(entries) - start
-    if offset not in (0, 4):
-        raise _invalid_prefix()
-    index = offset // 4
-    if config_id != _CONFIGURATIONS[index] or request_id != model_requests(spec, evidence.continuation)[index]:
-        raise _invalid_prefix()
+    return spec, entries
 
+
+def _fit_workload(study: Path, spec: dict, evidence: ModelsEvidence) -> dict:
     workload_ref = layout.tabular_workload_ref(spec)
     population = next(entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == "memberships")
     declaration = evidence.declaration
@@ -546,6 +540,29 @@ def pending_fit(
     ):
         raise _invalid_prefix()
     read_owned_verified(study, workload_ref)
+    return workload_ref
+
+
+def pending_fit(
+    study: Path, write: study_write.Write, evidence: ModelsEvidence, config_id: str, partition: str, request_id: str,
+    retry_of: str | None, read_sequence: int | None,
+) -> tuple[dict, dict | None]:
+    """Authenticate the next Models fit and check its request namespace under the ordinary writer lock."""
+    spec, entries = _fit_snapshot(study, write, evidence, partition, retry_of, read_sequence)
+    start = evidence.continuation["write_sequence"] + 1
+    decision_id, = _written_ids(
+        entries[start - 2:start], study_write.DECIDE, evidence.continuation["request_id"], study_write.DECISION,
+    )
+    if decision_id != evidence.continuation["decision_id"]:
+        raise _invalid_prefix()
+    offset = len(entries) - start
+    if offset not in (0, 4):
+        raise _invalid_prefix()
+    index = offset // 4
+    if config_id != _CONFIGURATIONS[index] or request_id != model_requests(spec, evidence.continuation)[index]:
+        raise _invalid_prefix()
+
+    workload_ref = _fit_workload(study, spec, evidence)
     if index:
         _verify_baseline(study, spec, evidence, entries, start)
     # The request identity includes Development reference bytes. Keep only the metadata
@@ -634,6 +651,32 @@ class VariantFit(NamedTuple):
     observation_set_id: str
 
 
+class VariantEvidence(NamedTuple):
+    """A pending fit selected by the current applying Step 11 Decision."""
+
+    models: ModelsEvidence
+    decision: dict
+    chosen: tuple[str, ...]
+    fits: tuple[VariantFit, ...]
+
+
+def pending_variant(evidence: ModelsEvidence, selection: Mapping) -> VariantEvidence | None:
+    chosen = selection.get("adopted", ())
+    fits = selection.get("fits", ())
+    if len(fits) >= len(chosen):
+        return None
+    decision = selection["decision"]
+    if evidence.sequence != decision["write_sequence"] + 1 + 2 * len(fits):
+        return None
+    return VariantEvidence(evidence, decision, chosen, fits)
+
+
+def variant_commands(evidence: VariantEvidence) -> list[dict]:
+    requests = variant_requests(evidence.models.spec, evidence.decision, evidence.chosen)
+    start = len(evidence.fits)
+    return [_run_command(configuration, request) for configuration, request in zip(evidence.chosen[start:], requests[start:], strict=True)]
+
+
 def variant_requests(spec: Mapping, decision: Mapping, chosen: Sequence[str]) -> tuple[str, ...]:
     """Derive a request for each ordered slot of the recorded Variants selection."""
     return tuple(
@@ -700,7 +743,7 @@ def variant_fit_receipts(
             owned_handles=True, variant=variant,
         )
         expected = evidence.records[1].references
-        if size != evidence.declaration["memberships"]["dev"] or any(
+        if size != evidence.declaration["memberships"][DEV] or any(
             references[field] != expected[field] for field in ("sha256", "size_bytes", "media_type", "role")
         ):
             raise _invalid_prefix()
@@ -708,6 +751,68 @@ def variant_fit_receipts(
             _require_owned_path(evidence.study, ref["path"])
         fits.append(VariantFit(attempt_id, observation_id))
     return tuple(fits)
+
+
+def _variant_manifests(study: Path) -> list[dict]:
+    manifests = []
+    # The writer counts an Attempt once its manifest exists, even without an end receipt.
+    for identifier in layout.attempt_ids(study):
+        if not _ID.fullmatch(identifier):
+            raise _invalid_prefix()
+        manifest = _owned_record(study, layout.attempt_manifest_path(identifier))
+        if manifest["attempt_id"] != identifier:
+            raise _invalid_prefix()
+        manifests.append(manifest)
+    return manifests
+
+
+def pending_variant_fit(
+    study: Path, write: study_write.Write, token: VariantEvidence, config_id: str, partition: str, request_id: str,
+    retry_of: str | None, read_sequence: int | None,
+) -> tuple[dict, dict | None, dict, "Preparation"]:
+    """Authenticate the exact next selected fit under the RUN_ML lock."""
+    from hypotrail.ml.tabular import variants
+
+    evidence, decision, chosen, fits = token
+    spec, entries = _fit_snapshot(study, write, evidence, partition, retry_of, read_sequence)
+    index = len(fits)
+    if (
+        read_sequence != evidence.sequence or index >= len(chosen)
+        or len(entries) != decision["write_sequence"] + 1 + 2 * index
+        or chosen[index] != config_id or variant_requests(spec, decision, chosen)[index] != request_id
+    ):
+        raise _invalid_prefix()
+    identifier = decision["decision_id"]
+    names = [name for name in layout.record_names(study, decisions.DECISIONS_DIR) if name.endswith(f"-{identifier}.json")]
+    if not _ID.fullmatch(identifier) or len(names) != 1:
+        raise _invalid_prefix()
+    stored = _owned_record(study, f"{decisions.DECISIONS_DIR}/{names[0]}")
+    if any(decision.get(key) != value for key, value in stored.items()) or stored["decision_id"] != identifier:
+        raise _invalid_prefix()
+
+    workload = _fit_workload(study, spec, evidence)
+    records = _recorded_models(
+        study, spec, entries, evidence.continuation, development_sha256=evidence.development_sha256,
+        scorer_id=evidence.scorer_id, linear_preparation=evidence.preparation.manifest(), owned_handles=True,
+    )
+    if records != evidence.records or any(item is None or item.ids.assessment_id is None for item in records):
+        raise _invalid_prefix()
+    citations = {spec["revision"], *(item.ids.assessment_id for item in records)}
+    history = decisions.history_in_scope([stored], "journey:model_variant", spec["revision"], verified_ids=citations)
+    if (
+        stored["write_sequence"] <= evidence.continuation["write_sequence"] + 9
+        or stored["read_sequence"] not in (None, stored["write_sequence"] - 1)
+        or len(citations) != 3 or set(stored["cited_ids"]) != citations or len(stored["cited_ids"]) != len(citations)
+        or not history or not history[0]["applies"] or variant_fit_receipts(evidence, entries, stored, chosen) != fits
+    ):
+        raise _invalid_prefix()
+    manifests = _variant_manifests(study)
+    variants.require_variant_slot(spec, manifests, config_id)
+    if len(variants.used_variants(spec, manifests).union(chosen)) > variants.MAX_VARIANTS:
+        raise _invalid_prefix()
+    variant = variants.declared_variant(evidence.declaration, config_id)
+    claimed = write.replay_attempt(lambda record: None, read_claim=_owned_claim, entries=entries)
+    return workload, claimed, variant, _variant_preparation(evidence, variant)
 
 
 def variant_selection(
@@ -725,16 +830,7 @@ def variant_selection(
     if baseline is None or linear is None or baseline.ids.assessment_id is None or linear.ids.assessment_id is None:
         raise _invalid_prefix()
     pair = (baseline.ids.assessment_id, linear.ids.assessment_id)
-    manifests = []
-    # The writer counts an Attempt once its manifest exists, even without an end receipt.
-    for identifier in layout.attempt_ids(evidence.study):
-        if not _ID.fullmatch(identifier):
-            raise _invalid_prefix()
-        _require_owned_path(evidence.study, layout.attempt_manifest_path(identifier))
-        manifest = layout.read_manifest(evidence.study, identifier)
-        if manifest["attempt_id"] != identifier:
-            raise _invalid_prefix()
-        manifests.append(manifest)
+    manifests = _variant_manifests(evidence.study)
     revision = evidence.spec["revision"]
     history = decisions.history_in_scope(recorded_decisions, "journey:model_variant", revision, verified_ids=pair)
     if not history:
