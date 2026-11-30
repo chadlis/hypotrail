@@ -1549,10 +1549,25 @@ def _advance_sequence(study, sequence, prefix, values, reply, *, allow_replay=Tr
     raise HypotrailError("INFRASTRUCTURE_FAILURE", "The command's write could not be verified. Read the Study again.", stage="infrastructure")
 
 
+def _advance_work_lines(work: dict, command_count: int) -> list[str]:
+    text = work["text"]
+    progress = text if isinstance(text, str) else "".join(segment["text"] for segment in text)
+    lines = progress.splitlines()
+    if len(lines) == 1:
+        lines *= command_count
+    if len(lines) != command_count:
+        raise HypotrailError(
+            "INFRASTRUCTURE_FAILURE", "The planned commands have no matching progress lines. Read the Study again.",
+            stage="infrastructure",
+        )
+    return lines
+
+
 def _journey_advance(args) -> int:
     from hypotrail.core import study as layout, write_journal
     from hypotrail.ml.tabular.development import PIN_ENV
     from hypotrail.ml.tabular.exploration_records import TRAIN_EXPLORATIONS, training_progress
+    from hypotrail.ml.tabular.variants import MAX_VARIANTS
 
     view = _advance_view(args.study)
     pause = view.get("pause") or {}
@@ -1564,6 +1579,7 @@ def _journey_advance(args) -> int:
     autonomous = view.get("pause") is None
     training = autonomous and current.get("step") == "train_eda"
     models = autonomous and current.get("step") in ("models", "model_variant")
+    variants = models and current["step"] == "model_variant"
     exploration = TRAIN_EXPLORATIONS if training else _ADVANCE_EXPLORATIONS.get(current.get("step")) if autonomous else None
     if exploration is not None and (not isinstance(planned, list) or len(planned) != len(exploration)):
         raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")
@@ -1590,22 +1606,14 @@ def _journey_advance(args) -> int:
         if start == len(planned):
             raise _advance_refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered.")
     verified_prefix = bool(child_requests) or resuming_quality
-    text = work["text"]
-    progress = text if isinstance(text, str) else "".join(segment["text"] for segment in text)
-    lines = progress.splitlines()
-    if len(lines) == 1:
-        lines *= len(planned)
-    if len(lines) != len(planned):
-        raise HypotrailError(
-            "INFRASTRUCTURE_FAILURE", "The planned commands have no matching progress lines. Read the Study again.",
-            stage="infrastructure",
-        )
+    lines = _advance_work_lines(work, len(planned))
     sequence, previous = args.read_sequence, {}
     ran, details = [], []
-    not_run = planned[start:]
+    execution = planned[start:]
+    not_run = execution[:]
     error, exit_code = None, EXIT_OK
     refused = None
-    for index, plan in enumerate(not_run, start):
+    for index, plan in enumerate(execution, start):
         started = False
         try:
             prefix, values = _advance_options(plan, exploration=exploration[index] if exploration is not None else None)
@@ -1613,7 +1621,7 @@ def _journey_advance(args) -> int:
             if command in ("run", "explore"):
                 request = child_requests[index] if child_requests else f"{args.request_id}-{index + 1}"
                 values.setdefault("--request-id", request)
-            if command == "assess" and "attempt" in previous:
+            if command == "assess" and not variants and "attempt" in previous:
                 observation = previous.get("observation_set_id")
                 if not observation:
                     raise HypotrailError(
@@ -1631,7 +1639,7 @@ def _journey_advance(args) -> int:
             ]
             exit_code, reply = _advance_child(arguments, models=True) if models else _advance_child(arguments)
             started = True
-            not_run = planned[index + 1:]
+            not_run = execution[index - start + 1:]
             if exit_code:
                 error = reply["error"]
                 refused = {"command": command, "started": started}
@@ -1657,6 +1665,22 @@ def _journey_advance(args) -> int:
                 if models:
                     _require_advance_cursor(args.study, sequence)
             view = refreshed
+            if variants and command == "run" and not not_run and view.get("pause") is None:
+                refreshed_step = (view.get("steps") or {}).get("current") or {}
+                assessment_work = refreshed_step.get("work") if refreshed_step.get("step") == "model_variant" else None
+                if assessment_work:
+                    assessments = assessment_work.get("commands")
+                    if (
+                        not isinstance(assessments, list) or not 1 <= len(assessments) <= MAX_VARIANTS
+                        or any(not isinstance(item, dict) or item.get("command") != "assess" for item in assessments)
+                    ):
+                        raise HypotrailError(
+                            "INFRASTRUCTURE_FAILURE", "The planned Variant Assessments could not be verified.",
+                            stage="infrastructure",
+                        )
+                    lines.extend(_advance_work_lines(assessment_work, len(assessments)))
+                    execution.extend(assessments)
+                    not_run = assessments[:]
         except (HypotrailError, OSError) as failure:
             refresh_error = coded_error(failure)
             error, exit_code = refresh_error.to_dict(), refresh_error.exit_code

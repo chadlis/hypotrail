@@ -290,6 +290,78 @@ def test_private_models_child_refuses_other_work_before_opening_the_study(argume
     assert code == 2 and json.loads(result.out)["error"]["code"] == "COMMAND_NOT_ALLOWED"
 
 
+@pytest.mark.parametrize(("resumed", "refused_at"), [(0, None), (1, None), (2, None), (3, None), (0, 2)])
+def test_native_variants_advance_scores_each_authenticated_fit_in_the_same_call(study, monkeypatch, resumed, refused_at):
+    configurations = ("ridge_nested_cv", "ebm")
+    requests = ("synthetic-ridge-fit", "synthetic-ebm-fit")
+    observations = ("synthetic-ridge-observations", "synthetic-ebm-observations")
+    fits = [
+        {"command": "run", "arguments": ["ml", f"--config={config}", "--partition=dev", f"--request-id={request}"]}
+        for config, request in zip(configurations, requests, strict=True)
+    ]
+    assessments = [
+        {"command": "assess", "arguments": [
+            f"--observations={observation}", "--scorer=regression_mae_v1", "--references=tabular_dev",
+        ]}
+        for observation in observations
+    ]
+    lines = ("Fit ridge", "Fit EBM", "Assess ridge", "Assess EBM")
+
+    def refreshed(folder):
+        sequence = write_journal.write_sequence(folder)
+        completed = (sequence - 2) // 2
+        if completed == 4:
+            return {"write_sequence": sequence, "pause": {"id": "model_choice", "kind": "blocked"}}
+        next_group = 2 if completed < 2 else 4
+        work = {"commands": [*fits, *assessments][completed:next_group], "text": "\n".join(lines[completed:next_group])}
+        return {"write_sequence": sequence, "pause": None, "steps": {"current": {"step": "model_variant", "work": work}}}
+
+    def write_receipt(index):
+        if index < 2:
+            request, observation = requests[index], observations[index]
+            identifier = f"synthetic-variant-attempt-{index}"
+            command = study_write.RUN_ML
+            marks = [("attempt", identifier), ("observation_set", observation)]
+            reply = {"attempt": {"attempt_id": identifier}, "observation_set_id": observation}
+        else:
+            request = None
+            identifier = f"synthetic-variant-assessment-{index}"
+            command = study_write.ASSESS
+            marks = [("assessment", identifier)]
+            reply = {"assessment": {"assessment_id": identifier}}
+        with lock.writer_lock(study), write_journal.writing(study, command, request) as write:
+            write.begin()
+            for kind, identifier in marks:
+                write.wrote(kind, identifier)
+        return 0, {"ok": True, **reply}
+
+    def child(arguments, *, models):
+        assert models
+        sequence = write_journal.write_sequence(study)
+        index = (sequence - 2) // 2
+        assert f"--read-sequence={sequence}" in arguments
+        if index < 2:
+            assert arguments[:2] == ["run", "ml"] and f"--request-id={requests[index]}" in arguments
+        else:
+            assert arguments[0] == "assess" and f"--observations={observations[index - 2]}" in arguments
+        return (2, {"ok": False, "error": REFUSAL}) if index == refused_at else write_receipt(index)
+
+    for index in range(resumed):
+        write_receipt(index)
+    monkeypatch.setattr(cli, "_advance_view", refreshed)
+    monkeypatch.setattr(cli, "_advance_child", child)
+
+    code, reply, _ = advance(study, 2 + 2 * resumed)
+
+    completed = refused_at if refused_at is not None else 4
+    assert [item["line"] for item in reply["ran"]] == list(lines[resumed:completed])
+    assert reply["write_sequence"] == write_journal.write_sequence(study) == 2 + 2 * completed
+    if refused_at is None:
+        assert code == 0 and reply["pause"]["id"] == "model_choice" and reply["not_run"] == []
+    else:
+        assert code == 2 and reply["error"] == REFUSAL and reply["not_run"] == assessments[1:]
+
+
 def test_the_next_waiting_pause_can_share_the_same_step_id(study, monkeypatch):
     plan = [RUN, ASSESS]
     calls, child = journal_child(study)
