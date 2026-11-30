@@ -390,7 +390,7 @@ def read(
     owned_models = capture_model_proposal is not None
     model_selection_value = value if owned_models else None
     if owned_models:
-        value = None  # Only the current Model choice pause may interpret a selected fit.
+        value = None  # Interpret the selection only at the matching current model pause.
     if quality_read and (at_sequence is None or quality_part not in QUALITY_PARTS):
         raise study_write.invalid_arguments("Select a Quality part and the pause sequence.", study_write.JOURNEY)
     requested_sequence = at_sequence if quality_read else since
@@ -845,6 +845,11 @@ def read(
                 row["question_id"] for row in scoped_records if row["revision"] == spec["revision"]
             }
             context, templates = _current_variant_pause(declaration, model_selection, recorded_questions, selected=value)
+            if (
+                model_decision_step == _MODEL_VARIANT and not model_preflight
+                and model_selection_value == _TUNED_VARIANT_ID and context.get("choice_options")
+            ):
+                context, templates = _selected_variant_offer(context, templates, model_selection_value, copy)
         else:
             context = {"availability": "blocked"}
             templates = {}
@@ -935,9 +940,14 @@ def record_model_choice(study, *, step: _ModelDecisionStep, request_id, read_seq
                 guide.answer_option(pause, step, option, value)
                 raise InvalidInputError("OPTION_NOT_OFFERED", "This pause does not offer that answer.", stage="journey")
         else:
+            requires_value = step == _MODEL_CHOICE
+            if value is None and step == _MODEL_VARIANT and recorded.get("option_id") == _TUNED_VARIANT_ID:
+                # A fresh single-variant picker requires its value; an existing reconfirmation offers adoption directly.
+                copy = _catalog("texts")["python"]
+                requires_value = recorded["question"] == f'{copy["trials"]["tuned"]}\n\n{copy["pickers"]["questions"]["adopt"]}'
             if (
                 option != "adopt" or recorded.get("question_id") != f"journey:{step}"
-                or (step == _MODEL_CHOICE and value is None)
+                or (requires_value and value is None)
                 or value not in (None, recorded.get("option_id"))
             ):
                 raise requests.conflict_between_decisions(request_id, recorded["decision_id"], ["option_id"])
@@ -975,7 +985,8 @@ def _write_model_decision(study, *, request_id: str, read_sequence: int, prepare
             try:
                 _, pause, _ = _current_model_offer(study, step, selected, preflight=True)
                 selected_model = (
-                    step == _MODEL_CHOICE and pause and pause["id"] == step and pause["kind"] == "choice"
+                    (step == _MODEL_CHOICE or (step == _MODEL_VARIANT and selected == _TUNED_VARIANT_ID))
+                    and pause and pause["id"] == step and pause["kind"] == "choice"
                     and any(option["id"] == selected for option in pause["options"])
                 )
                 if not selected_model:
@@ -1047,7 +1058,7 @@ def _current_model_offer(study, step, selected, *, entries=None, preflight=False
         return spec, pause, _DecisionEvidence(len(entries), canonical.digest(entries), (spec["revision"],))
     view = read(
         study, spec, workload, part="pause", since=None, language="en", capture_model_proposal=bound.append,
-        model_decision_step=step, value=selected if step == _MODEL_CHOICE else None, model_preflight=preflight,
+        model_decision_step=step, value=selected, model_preflight=preflight,
     )
     evidence = None
     if len(bound) == 1:

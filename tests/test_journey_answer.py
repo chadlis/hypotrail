@@ -304,3 +304,41 @@ def test_model_choice_chat_relays_whole_words_and_matches_only_the_selected_fit(
         code, denied, _ = run_json(*args, *changed)
         assert code != 0 and denied["error"]["code"] == "REQUEST_CONFLICT"
     assert snapshot(folder) == before
+
+
+@pytest.mark.parametrize(("closed_question", "requires_selection"), [
+    ("Do you adopt this decision?", True),
+    ("Do you confirm the variant to compare again?", False),
+])
+def test_tuned_variant_replay_preserves_initial_or_reconfirmed_choice(first_pause, monkeypatch, closed_question, requires_selection):
+    from hypotrail.core import decisions
+    from hypotrail.ml.tabular import journey
+
+    study, read = first_pause
+    selected = 'variants:["ridge_nested_cv"]'
+    label = "I adopt this decision"
+    question = f"penalty chosen by nested cross-validation\n\n{closed_question}"
+    pause = {**read["pause"], "id": "model_variant", "kind": "decision", "question": question,
+             "options": [{"id": "adopt", "label": label}], "value": {"id": selected}}
+    captured = None
+
+    def capture(_study, *, prepare, request_id, **kwargs):
+        nonlocal captured
+        if captured is not None:
+            return decisions.match_recorded_decision(prepare, request_id, captured), True
+        captured = {**prepare(None, pause), "decision_id": "synthetic-captured-tuned"}
+        return captured, False
+
+    monkeypatch.setattr(journey, "_write_model_decision", capture)
+    args = dict(step="model_variant", request_id="synthetic-tuned-replay", read_sequence=read["write_sequence"],
+                option="adopt", channel="chat_relayed", words=["Synthetic reply kept whole."])
+    original, replayed = journey.record_model_choice(study, **args, value=selected if requires_selection else None)
+    assert not replayed
+    assert journey.record_model_choice(study, **args, value=selected) == (original, True)
+    if requires_selection:
+        from hypotrail.core.errors import HypotrailError
+        with pytest.raises(HypotrailError) as denied:
+            journey.record_model_choice(study, **args, value=None)
+        assert denied.value.code == "REQUEST_CONFLICT"
+    else:
+        assert journey.record_model_choice(study, **args, value=None) == (original, True)

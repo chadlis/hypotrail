@@ -643,7 +643,7 @@ def test_current_drafted_preparation_allows_the_verified_default_comparison(deve
     assert command(*arguments)["replayed"]
 
 
-def test_tuned_only_picker_selects_the_offered_label_without_authorizing_a_write(assessed_study, monkeypatch):
+def test_tuned_only_review_requires_a_current_authenticated_proposal_for_a_write(assessed_study, monkeypatch):
     from hypotrail.ml.tabular import journey
 
     study, *_ = assessed_study
