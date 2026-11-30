@@ -18,6 +18,7 @@ def test_selected_variant_fits_use_the_exact_ordered_requests_and_development_re
     spec = layout.read_spec(study)
     declaration = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
     pair = []
+    model_records = []
     for configuration in ("mean_baseline", "linear"):
         code, fitted, err = execute(study, configuration, sequence=write_journal.write_sequence(study))
         assert code == 0 and not err
@@ -27,6 +28,7 @@ def test_selected_variant_fits_use_the_exact_ordered_requests_and_development_re
         )
         assert code == 0 and not err
         pair.append(scored["assessment"]["assessment_id"])
+        model_records.append(SimpleNamespace(ids=SimpleNamespace(assessment_id=pair[-1]), references=scored["assessment"]["references_ref"]))
 
     chosen = ("ridge_stronger", "drop_group:Engine")
     decision, _ = decisions.decide(
@@ -37,7 +39,7 @@ def test_selected_variant_fits_use_the_exact_ordered_requests_and_development_re
             "author": "proxy", "source": "Synthetic test fixture", "words": None, "cited_ids": [spec["revision"], *pair],
         },
     )
-    evidence = SimpleNamespace(study=study, spec=spec, declaration=declaration,
+    evidence = SimpleNamespace(study=study, spec=spec, declaration=declaration, records=tuple(model_records), continuation={"write_sequence": 1},
                                preparation=Preparation.from_workload(declaration), development_sha256=canonical.sha256_hex(export.read_bytes()))
     plan = {"value": {"rules": [{"rule": "signed_log", "column": "horsepower"}]}}
     prepared = Preparation.from_workload(declaration).with_adopted(plan, "draft", {"synthetic-quality"})
@@ -78,6 +80,17 @@ def test_selected_variant_fits_use_the_exact_ordered_requests_and_development_re
             layout.attempt_manifest_path(attempt), f"attempts/{attempt}/observation_set.json",
         )]
     journal = write_journal.entries(study)
+    unrelated_begin = {"phase": "begin", "command": "run ml", "request_id": "synthetic-unrelated-fit"}
+    with monkeypatch.context() as entered:
+        entered.setattr(models_records, "models_diagnostics", lambda *_: pytest.fail("Reopened point data for an entered step"))
+        for prefix, count in ((journal[:-2], 1), (journal, 2)):
+            selection = models_records.variant_selection(evidence, [*prefix, unrelated_begin], recorded_decisions=[decision])
+            assert selection["decision"]["decision_id"] == decision["decision_id"]
+            assert selection["fits"] == tuple(expected[:count])
+        older = {**decision, "revision": "f" * 64}
+        historical = models_records.variant_selection(evidence, [*journal, unrelated_begin], recorded_decisions=[older])
+        assert historical["adopted"] == () and not historical["decision_history"][0]["applies"]
+        assert historical["draft"] == ()
     assert read(journal[:-1])[0] == tuple(expected[:1])
     for changed in ([*anchor, *journal[-2:], *journal[-4:-2]], [*journal, *journal[-2:]]):
         with pytest.raises(IntegrityError):
