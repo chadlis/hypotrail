@@ -393,20 +393,34 @@ def read(
     quality_part: str | None = None, at_sequence: int | None = None,
     capture_models: Callable[[models_records.ModelsEvidence | models_records.VariantEvidence | models_records.ChoiceEvidence], None] | None = None,
     capture_model_proposal: Callable[[_ModelProposal], None] | None = None, model_decision_step: _ModelDecisionStep | None = None,
-    model_preflight: bool = False,
+    model_preflight: bool = False, completed_final: models_records.CompletedFinal | None = None,
 ) -> dict:
-    """Read the framing pause from the frozen declaration and the Study's Write journal."""
+    """Read the framing pause from the frozen declaration and the Study's Write journal.
+
+    A caller supplying a verified completed opening must hold the same Study lock.
+    """
+    if completed_final is not None:
+        from ...core import study as layout
+
+        actual = layout.read_owned_spec(study)
+        evaluator.refuse_protected(actual, stage="journey")
+        if (
+            actual != spec or part != "path" or step != "current" or value is not None
+            or capture_models is not None or capture_model_proposal is not None or training_execution
+        ):
+            raise _completed_path_unavailable()
     if step == _MODEL_CHOICE and part == "pause" and value in _MODEL_PICKER_IDS:
         step = "current"
     quality_read = part == PREPARATION_QUALITY_PART
     owned_models = capture_model_proposal is not None
+    owned_reads = owned_models or completed_final is not None
     model_selection_value = value if owned_models else None
     if owned_models:
         value = None  # Interpret the selection only at the matching current model pause.
     if quality_read and (at_sequence is None or quality_part not in QUALITY_PARTS):
         raise study_write.invalid_arguments("Select a Quality part and the pause sequence.", study_write.JOURNEY)
     requested_sequence = at_sequence if quality_read else since
-    if owned_models:
+    if owned_reads:
         journal = models_records.owned_journal(study)
         sequence = len(journal)
     else:
@@ -416,8 +430,20 @@ def read(
             raise write_journal.study_changed(at_sequence, sequence, journal[at_sequence:])
         if journal and journal[-1]["phase"] == write_journal.BEGIN:
             raise _quality_unavailable()
+    opening = None
+    final_state = "sealed"
+    if completed_final is not None:
+        if canonical.digest([spec["study_id"], journal]) != completed_final.snapshot_digest:
+            raise _completed_path_unavailable()
+        if since is not None and since > sequence:
+            raise write_journal._ahead(since, sequence)
+        owned_decisions = models_records.verified_decision_index(study, journal)
+        verified_opening = owned_decisions.get(completed_final.decision_id)
+        if verified_opening is None or verified_opening["question_id"] != "journey:final_test":
+            raise _completed_path_unavailable()
+        opening, = decisions.history_in_scope([verified_opening], "journey:final_test", spec["revision"])
     changes = [] if since is None else journal[since:]
-    read_workload = models_records.read_owned_verified if owned_models else artifacts.read_verified
+    read_workload = models_records.read_owned_verified if owned_reads else artifacts.read_verified
     declaration = canonical.loads(read_workload(study, workload))
     content = _catalog("steps")
     copy = _catalog("texts")["python"]
@@ -438,7 +464,10 @@ def read(
         context, templates = _preparation_review(study, spec, declaration, framing, value, marked_only=marked_preparation)
     # Current framing only authorizes the revision and its selected Exploration evidence.
     read_decisions = models_records.owned_decisions if owned_models else decisions.records
-    scoped_records = read_decisions(study) if step == "current" else None
+    if completed_final is not None:
+        scoped_records = list(owned_decisions.values())
+    else:
+        scoped_records = read_decisions(study) if step == "current" else None
 
     def framing_history(framing_step):
         question_id = f"journey:{framing_step}"
@@ -540,7 +569,7 @@ def read(
                                     models = models_records.models_evidence(
                                         study, spec, declaration, journal, continued, preparation=confirmed,
                                         evidence=structural_evidence, kept_uncertain=kept, measure=criterion_measure,
-                                        development_sha256=pin, owned_handles=owned_models,
+                                        development_sha256=pin, owned_handles=owned_reads,
                                     )
                                     model_commands = models_records.pending_commands(models, continued, criterion_measure)
                                     if model_commands and capture_models is not None:
@@ -548,17 +577,26 @@ def read(
                                     model_results = [item.assessment_id for item in models.progress if item and item.assessment_id]
                                     if not model_commands:
                                         model_selection = models_records.variant_selection(
-                                            models, journal, recorded_decisions=scoped_records, owned_handles=owned_models,
+                                            models, journal, recorded_decisions=scoped_records, owned_handles=owned_reads,
+                                            completed_final=completed_final,
                                         )
                                         if model_selection:
                                             framing_decisions.extend(model_selection.get("decision_history", ()))
                                             if model_selection.get("model_choice"):
                                                 framing_decisions.append(model_selection["model_choice"])
+                                                if opening is not None:
+                                                    framing_decisions.append(opening)
+                                                    final_state = (
+                                                        "opened" if model_selection["model_choice_active"]
+                                                        and model_selection["model_choice"]["decision_id"] in opening["cited_ids"]
+                                                        else "changed"
+                                                    )
                         if preparation_history:
                             steps = _steps_after_data_card(
                                 {"decisions": framing_decisions}, content, copy["companion"], split_result=result,
                                 criterion_ready=True, structural_results=structural_results, preparation_ready=True,
                                 training_results=training_results, model_results=model_results, variant_selection=model_selection,
+                                completed_final=completed_final,
                             )
                         if confirmed is not None and len(training_results) < len(TRAIN_EXPLORATIONS):
                             start = 0 if training_execution else len(training_results)
@@ -614,6 +652,12 @@ def read(
                         steps["current"]["work"] = _structural_work(copy["structural_work"], start)
             elif scoped_records is not None and split_decisions:
                 steps = _steps_after_data_card({"decisions": framing_decisions}, content, copy["companion"])
+    if completed_final is not None and not any(
+        row["step"] == "final_test" and row["state"] == "done"
+        and row["decision"]["decision_id"] == completed_final.decision_id
+        for row in steps["list"]
+    ):
+        raise _completed_path_unavailable()
     current = steps["current"]
     if step == "current" and value == _TUNED_VARIANT_ID and (
         not current or current["step"] != _MODEL_VARIANT or "work" in current
@@ -904,13 +948,22 @@ def read(
         "pills": {
             "defensible": {"state": "pending", "points": []},
             "mode": "guided",
-            "final_test": {"state": "sealed", "rows": declaration["memberships"][PUBLIC_CHECK], "exposures": 0},
+            "final_test": {
+                "state": final_state, "rows": declaration["memberships"][PUBLIC_CHECK],
+                "exposures": 0 if completed_final is None else 3,
+            },
         },
         "glossary": glossary if part in ("glossary", "all") else {},
         "predictions": [],
         "whatif": None,
         "after": None,
     }
+
+
+def _completed_path_unavailable() -> IntegrityError:
+    return IntegrityError(
+        "ARTIFACT_INTEGRITY", "The completed final opening could not be projected.", stage="journey",
+    )
 
 
 def models_handoff(

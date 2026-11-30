@@ -931,6 +931,7 @@ def _check_selected_model_decision(tmp_path, native, proposal, monkeypatch):
     workload_id = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
     assert count["path"] == "memberships.public_check" and count["record_id"] == workload_id
     assert count["value"] == declaration["memberships"]["public_check"]
+    _check_completed_path(choice_study, spec, workload, receipt["decision"], monkeypatch)
     assert "".join(segment["text"] for segment in preview["digest"]) == (
         "Holdout (final test): rows sealed since the start. Opened once, it measures the chosen configuration "
         "on rows no choice used; it is the study's only independent evidence. After the opening, any change "
@@ -1011,6 +1012,57 @@ def _check_selected_model_decision(tmp_path, native, proposal, monkeypatch):
     assert model_choice["state"] == "done" and not any(row["reopened"] for row in held["steps"]["list"])
     assert model_choice["results"] == prior["results"]
     assert [entry["command"] for entry in write_journal.entries(choice_study)[len(snapshot):]] == [study_write.DECIDE] * 6
+
+
+
+def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
+    journal = write_journal.entries(study)
+    records = models_records.verified_decision_index(study, journal)
+    criterion = max(
+        (row for row in records.values() if row["question_id"] == "journey:success_criterion"),
+        key=lambda row: row["write_sequence"],
+    )
+    opening_id = "eeeeeeee-0000-4000-8000-000000000001"
+    opening = {
+        **model_choice, "decision_id": opening_id, "author": "human", "source": None,
+        "question_id": "journey:final_test", "option_id": '{"model":"fit.baseline","rule":null}',
+        "option": "Synthetic opening", "read_sequence": len(journal), "write_sequence": len(journal) + 1,
+        "cited_ids": sorted([spec["revision"], criterion["decision_id"], model_choice["decision_id"]]),
+    }
+    citations = ("synthetic-selected-assessment", "synthetic-control-assessment", "synthetic-final-comparison")
+    final = models_records.CompletedFinal(
+        opening_id, citations, opening["write_sequence"], canonical.digest([spec["study_id"], journal]),
+    )
+    replay = models_records._choice_state
+    superseded = False
+
+    def observed_replay(evidence, entries, metric, comparison_end, comparisons, *, completed_final):
+        assert completed_final is final
+        assert entries == journal
+        criterion, choice, active = replay(evidence, entries, metric, comparison_end, comparisons)
+        return criterion, choice, active and not superseded
+
+    with monkeypatch.context() as guard:
+        guard.setattr(models_records, "verified_decision_index", lambda study, entries: {**records, opening_id: opening})
+        guard.setattr(models_records, "_choice_state", observed_replay)
+        with lock.reader_lock(study):
+            view = journey.read(study, spec, workload, part="path", since=None, language="en", completed_final=final)
+            with pytest.raises(IntegrityError):
+                journey.read(study, spec, workload, part="path", since=None, language="en",
+                             completed_final=final._replace(snapshot_digest="another-snapshot"))
+            with pytest.raises(IntegrityError):
+                journey.read(study, spec, workload, part="pause", since=None, language="en", completed_final=final)
+            superseded = True
+            changed = journey.read(study, spec, workload, part="path", since=None, language="en", completed_final=final)
+            assert changed["steps"]["list"][-2]["state"] == "done"
+            assert changed["pills"]["final_test"]["state"] == "changed"
+    final_step, conclusion = view["steps"]["list"][-2:]
+    assert final_step["state"] == "done" and final_step["decision"]["decision_id"] == opening_id
+    assert view["steps"]["current"] == {"step": "conclusion", "n": 14}
+    assert conclusion["results"] == list(citations)
+    assert view["pills"]["final_test"]["state"] == "opened"
+    assert view["pills"]["final_test"]["exposures"] == 3
+    assert write_journal.entries(study) == journal
 
 
 def _check_native_tuned_adoption(tmp_path, source, spec, linear_id, monkeypatch):
