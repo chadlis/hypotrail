@@ -1,11 +1,12 @@
 """Scoped native Model choice writes on invented Development fits."""
 
+import csv
 from uuid import uuid4
 
 import pytest
 
 from _study_helpers import run_json
-from test_tabular_run import development_study, execute
+from test_tabular_run import authorize_export, development_study, execute
 
 from hypotrail.core import artifacts, canonical, decisions, lock, study as layout, write_journal
 from hypotrail.core.errors import HypotrailError, IntegrityError
@@ -13,8 +14,7 @@ from hypotrail.ml.tabular import comparison, development, models_records, varian
 from hypotrail.ml.tabular.configuration import Preparation
 
 
-@pytest.mark.parametrize("metric", ["mae", "rmse"])
-def test_scoped_writer_compares_only_the_next_bound_development_pair(development_study, monkeypatch, metric):
+def _choice_prefix(development_study, metric, threshold):
     study, export = development_study
     spec = layout.read_spec(study)
     declaration = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
@@ -23,7 +23,7 @@ def test_scoped_writer_compares_only_the_next_bound_development_pair(development
 
     def decide(step, option, cited):
         record, _ = decisions.decide(
-            study, author="proxy", request_id=f"synthetic-{step}", read_sequence=write_journal.write_sequence(study),
+            study, author="proxy", request_id=f"synthetic-{step}-{write_journal.write_sequence(study)}", read_sequence=write_journal.write_sequence(study),
             prepare_answer=lambda _: {
                 "question_id": f"journey:{step}", "option_id": option, "question": "Synthetic question",
                 "option": "Synthetic answer", "author": "proxy", "source": "Synthetic fixture", "words": None, "cited_ids": cited,
@@ -43,7 +43,7 @@ def test_scoped_writer_compares_only_the_next_bound_development_pair(development
         return result["assessment"]["assessment_id"]
 
     measure = decide("error_metric", metric, [spec["revision"]])
-    criterion = decide("success_criterion", f"{metric}_reduction:0.2", [spec["revision"]])
+    criterion = decide("success_criterion", f"{metric}_reduction:{threshold}", [spec["revision"]])
     continuation = decide("train_eda", "continue", [spec["revision"]])
     pair = [score(fit(name, request)) for name, request in zip(
         ("mean_baseline", "linear"), models_records.model_requests(spec, continuation), strict=True,
@@ -61,6 +61,15 @@ def test_scoped_writer_compares_only_the_next_bound_development_pair(development
         study, spec, declaration, preparation, digest, records, continuation, f"regression_{metric}_v1", len(entries), canonical.digest(entries),
     )
 
+    return evidence, decision, chosen, assessments, measure, criterion, decide
+
+
+@pytest.mark.parametrize("metric", ["mae", "rmse"])
+def test_scoped_writer_compares_only_the_next_bound_development_pair(development_study, monkeypatch, metric):
+    evidence, decision, chosen, assessments, measure, criterion, _ = _choice_prefix(development_study, metric, 0.2)
+    study, declaration = evidence.study, evidence.declaration
+    pair = [record.ids.assessment_id for record in evidence.records]
+    entries = write_journal.entries(study)
     fits = models_records.variant_fit_receipts(evidence, entries, decision, chosen)
     token = models_records.VariantEvidence(evidence, decision, chosen, fits)
     expected_diagnostics = models_records.models_diagnostics(evidence)
@@ -243,3 +252,64 @@ def test_scoped_writer_compares_only_the_next_bound_development_pair(development
         with pytest.raises(IntegrityError, match="pin differs"):
             models_records.choice_selection_evidence(token, include_diagnostics=True)
     assert write_journal.entries(study) == entries
+
+
+def test_later_criterion_reapplies_to_the_same_completed_comparisons(development_study, monkeypatch):
+    study, export = development_study
+    with export.open(newline="") as source:
+        rows = list(csv.DictReader(source))
+    for row in rows:
+        row["weight"] = (0, 1, 1, 0, 1, 2)[int(row["row_id"].removeprefix("dev-")) - 1]
+    with export.open("w", newline="") as target:
+        writer = csv.DictWriter(target, rows[0].keys(), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    authorize_export(monkeypatch, export)
+    evidence, decision, chosen, assessments, measure, initial, decide = _choice_prefix(development_study, "mae", 0.1)
+    entries = write_journal.entries(study)
+    fits = models_records.variant_fit_receipts(evidence, entries, decision, chosen)
+    token = models_records.VariantEvidence(evidence, decision, chosen, fits)
+    def refresh():
+        journal = write_journal.entries(study)
+        return token._replace(models=evidence._replace(sequence=len(journal), journal_digest=canonical.digest(journal)))
+    baseline, linear = (record.ids.assessment_id for record in evidence.records)
+    comparisons = []
+    for candidate in (linear, *assessments):
+        current = refresh()
+        record = comparison.compare_choice(study, current, baseline, candidate, read_sequence=current.models.sequence)
+        comparisons.append(record["comparison_id"])
+    first = models_records.choice_selection_evidence(refresh(), criterion_for=chosen[-1])
+    assert first["criterion"]["decision_id"] == initial["decision_id"]
+    assert first["criterion"]["assessment"]["status"] == "uncertain"
+    assert 0.1 < first["criterion"]["assessment"]["gain"] < 0.2
+    revised = decide("success_criterion", "mae_reduction:0.2", [evidence.spec["revision"]])
+    after = write_journal.entries(study)
+    current = refresh()
+    def forbidden(*args, **kwargs):
+        pytest.fail("Reapplying a criterion used an inventory or a write")
+    with monkeypatch.context() as guard:
+        for name in ("assessment_records", "comparison_records", "find_observation_set", "read_manifest"):
+            guard.setattr(layout, name, forbidden)
+        guard.setattr(decisions, "records", forbidden)
+        guard.setattr(comparison, "compare_choice", forbidden)
+        second = models_records.choice_selection_evidence(current, criterion_for=chosen[-1])
+    assert second["comparison_ids"] == first["comparison_ids"] == tuple(comparisons)
+    assert second["one_se"] == first["one_se"]
+    assert models_records.choice_selection_evidence(current)["comparison_ids"] == tuple(comparisons)
+    assert second["criterion"]["measure_decision_id"] == measure["decision_id"]
+    assert second["criterion"]["decision_id"] == revised["decision_id"]
+    assert second["criterion"]["assessment"] == {**first["criterion"]["assessment"], "status": "not_met"}
+    assert write_journal.entries(study) == after
+    path, = (study / decisions.DECISIONS_DIR).glob(f'*-{revised["decision_id"]}.json')
+    saved = path.read_bytes()
+    path.write_bytes(canonical.dumps({**revised, "option_id": "rmse_reduction:0.2"}))
+    with monkeypatch.context() as guard:
+        guard.setattr(comparison, "_points", forbidden)
+        with pytest.raises(IntegrityError):
+            models_records.choice_selection_evidence(current, criterion_for=chosen[-1])
+    path.write_bytes(saved)
+    decide("preprocessing", "default", [evidence.spec["revision"]])
+    with monkeypatch.context() as guard:
+        guard.setattr(comparison, "_points", forbidden)
+        with pytest.raises(IntegrityError):
+            models_records.choice_selection_evidence(refresh(), criterion_for=chosen[-1])
