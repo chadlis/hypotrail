@@ -46,7 +46,7 @@ from hypotrail.ml.partitions import PUBLIC_CHECK, requires_exposure
 from hypotrail.ml.study import live_basis as _live_basis
 
 if TYPE_CHECKING:
-    from hypotrail.ml.tabular.models_records import ModelsEvidence
+    from hypotrail.ml.tabular.models_records import ModelsEvidence, VariantEvidence
 
 STAGE = "assess"
 PER_ITEM_COLUMNS = ["row_id", "execution_status", "criterion", "state", "value", "reason"]
@@ -132,7 +132,7 @@ def assess(
     read_sequence: int | None = None,
     notes: list | None = None,
     run_tool: bool = False,
-    _models_evidence: "ModelsEvidence | None" = None,
+    _models_evidence: "ModelsEvidence | VariantEvidence | None" = None,
 ) -> dict:
     """Write and return a new Assessment of the Observation set by the Scorer, against the References set.
 
@@ -143,8 +143,21 @@ def assess(
     """
     study = Path(study)
     study_write.check_read_sequence(study_write.ASSESS, read_sequence)
-    layout.read_spec(study)  # a folder that is no Study is refused before a lock file is created in it
-    with study_write.locked(study, study_write.ASSESS, read_sequence=read_sequence, evaluator_stage=STAGE, run_tool=run_tool) as write:
+    variant = None
+    if _models_evidence is not None:
+        from hypotrail.ml.tabular import models_records
+
+        if isinstance(_models_evidence, models_records.VariantEvidence):
+            variant = _models_evidence
+    if variant is None:
+        layout.read_spec(study)  # refuse a non-Study before creating its lock file
+    else:
+        layout.read_owned_spec(study)
+    with study_write.locked(
+        study, study_write.ASSESS, read_sequence=read_sequence, evaluator_stage=STAGE, run_tool=run_tool, owned_spec=variant is not None,
+    ) as write:
+        if variant is not None:
+            return models_records.assess_variant_locked(study, write, variant, observation_set_id, scorer_id, references_id, read_sequence)
         write.require_current()
         return _assess_locked(
             study, write, observation_set_id, scorer_id, references_id, examples_dir,
