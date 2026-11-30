@@ -59,8 +59,10 @@ test("step 12's paired intervals, opened, draw each variant's paired difference 
   const opened = await section(evaluate, state("12-model_choice"), "choice.best", ["sc-now-model_choice-choice.best-o"]);
   const paired = opened.filter((e) => e.data.includes("data-paired"));
   assert.equal(paired.length, 1);
-  const values = opened.filter((e) => e.tag === "text" && /^-?\d+\.\d\d$/.test(e.text)).map((e) => e.text);
-  // The independent count finds the paired fold differences −0.01 (ridge) and −0.29 (EBM) against the linear model.
+  const chart = opened.slice(opened.findIndex((e) => e.data.includes("data-paired")));
+  const values = chart.filter((e) => e.tag === "text" && /^-?\d+\.\d\d$/.test(e.text)).map((e) => e.text);
+  // The audit of 2026-11-30, recomputed from the development rows, finds the paired fold differences −0.01 (ridge) and −0.29
+  // (EBM) against the linear model. No fixture shows this fold open.
   assert.ok(values.includes("-0.01") && values.includes("-0.29"), values.join(" "));
 });
 
@@ -78,7 +80,7 @@ test("step 14's three final-test charts equal the reference's elements", async (
   assert.deepEqual(await section(evaluate, chartState, "conclusion.where"), chartSlice(current, "observed_predicted"));
 });
 
-test("before the final test is read, its charts wait for their values", async (t) => {
+test("without a final-test result to read, each final chart says it is reading the registered values", async (t) => {
   const evaluate = await chartPage(t);
   const chartState = state("14-conclusion");
   for (const id of ["conclusion.beat", "conclusion.criterion", "conclusion.where"]) {
