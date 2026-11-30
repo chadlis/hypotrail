@@ -1,27 +1,43 @@
 // The drawings of a step card, ported from the companion's media/components/stepcharts.js at 4ef4925.
 //
 //   Hypotrail.components.stepPicture(ctx, picture)        block 1: the step in one picture
+//   Hypotrail.components.stepChart(ctx, question, card)    block 3: one drawing per chart kind
 //
 // Block 1 is illustrative or structural only: a picture draws no number of the study except the development and sealed row
 // counts of `partition_strip` and `sealed_once`, read from the step card's `picture.data`. A kind the panel does not know
-// gives no drawing; the caption stays.
+// gives no drawing; the caption stays. Block 3 draws a chart kind from the question's `chartData`, the snapshot or a view the
+// panel reads; the panel computes no figure of its own. A kind the panel does not draw yet, or a chart whose values are not read
+// yet, says so in one line. The timeline's slider is display only: it moves a marker, sends nothing and records nothing.
 //
 // SVG colours are classes (`sc-f-<role>` fill, `sc-s-<role>` stroke) mapped to the theme's tokens in media/css/stepcard.css, which
 // lands with the step card view (T29): until then a drawing has its marks but not their colours;
 // sizes are attributes; study text is a text node.
 type StepchartsAttributes = Record<string, string | number | boolean | null | undefined>;
 type StepchartsChild = Node | string | number | null | undefined | false | StepchartsChild[];
-type StepchartsContext = { format: { number(value: unknown, format?: string): string } };
+// The values a chart reads are the engine's, as the old panel received them; their shapes are the old page model's.
+type StepchartsData = Record<string, any>;
+type StepchartsContext = {
+  format: { number(value: unknown, format?: string): string };
+  snapshot?: StepchartsData | null;
+  data?(view: string): StepchartsData | null | undefined;
+  want?(view: string): void;
+  language?(): string;
+};
+type StepchartsQuestion = { id: string; chart?: string | null; chartData?: StepchartsData | null };
+type StepchartsFold = (id: string, summary: string, body: () => Node) => Node;
 type StepchartsPicture = { kind?: string; data?: Record<string, unknown> | null } | null | undefined;
 type StepchartsNamespace = {
   svg(tag: string, attrs?: StepchartsAttributes, children?: StepchartsChild[]): SVGElement;
-  copy: { stepcard: { pictures: Record<string, string & ((n: string) => string)> } };
+  el(tag: string, attrs?: StepchartsAttributes, children?: StepchartsChild[]): HTMLElement;
+  copy: { stepcard: StepchartsData };
   components?: Record<string, unknown>;
 };
 
 (() => {
   const HT = Hypotrail as unknown as StepchartsNamespace;
   const S = (tag: string, attrs: StepchartsAttributes, kids: StepchartsChild[] = []) => HT.svg(tag, attrs, kids);
+  const el = (tag: string, attrs: StepchartsAttributes = {}, kids: StepchartsChild[] = []) => HT.el(tag, attrs, kids);
+  const arr = (x: unknown): StepchartsData[] => (Array.isArray(x) ? x : []);
   const C = () => HT.copy.stepcard;
   const ok = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
@@ -53,6 +69,42 @@ type StepchartsNamespace = {
   function box(w: number, h: number, label: string | undefined, kids: StepchartsChild[], attrs: StepchartsAttributes = {}): SVGElement {
     // One unit per CSS pixel (as values-table): the 11 px text is never scaled up by a wide card.
     return S("svg", { viewBox: `0 0 ${w} ${h}`, width: w, height: h, role: "img", "aria-label": label, className: "sc-svg", ...attrs }, kids);
+  }
+
+  function hatch(): SVGElement {
+    return S("defs", {}, [S("pattern", { id: "ht-sc-hatch", width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, [
+      Rc(0, 0, 6, 6, "hatchbg"), S("line", { x1: 0, y1: 0, x2: 0, y2: 6, className: "sc-s-acc", "stroke-width": 2, opacity: "0.35" })])]);
+  }
+
+  // --- reading helpers ------------------------------------------------------------------------
+
+  const lang = (ctx: StepchartsContext) => (ctx.language ? ctx.language() : "en");
+
+  /** A column's display name: the case's (`case_display`), else the name with spaces. */
+  function colName(ctx: StepchartsContext, column: unknown): string {
+    const cd = ctx.snapshot && ctx.snapshot.caseDisplay;
+    const c = cd && cd.columns ? cd.columns[String(column)] : null;
+    const l = lang(ctx);
+    if (c && (c[l] || c.en)) return c[l] || c.en;
+    return String(column || "").replace(/_/g, " ");
+  }
+
+  function note(text: string, attrs: StepchartsAttributes = {}): HTMLElement {
+    return el("p", { className: "sc-cap", ...attrs, text });
+  }
+  function unavailable(why: string | null = null): HTMLElement {
+    return el("p", { className: "sc-unavailable", "data-chart-unavailable": why || "kind", text: why === "reading" ? C().reading : C().unavailable });
+  }
+
+  /** Ticks over [lo, hi]: about `n` round steps. */
+  function ticks(lo: number, hi: number, n = 4): { list: number[]; step: number } {
+    const span = hi - lo || 1;
+    const raw = span / n;
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) || raw;
+    const out: number[] = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(Math.round(v / step) * step);
+    return { list: out, step };
   }
 
   // --- block 1: the step in one picture (illustrative or structural only) ----------------------
@@ -173,6 +225,398 @@ type StepchartsNamespace = {
     return rowsPic(fn(ctx, picture.data));
   }
 
+  // --- block 3 charts read from chart_data ------------------------------------------------------
+
+  type TimelineState = { after: unknown; kept: string[]; dropped: string[]; uncertain: string[] };
+
+  /** The timeline at a marker position; `pos` indexes `positions`. */
+  function timelineState(d: StepchartsData, pos: number): TimelineState {
+    const positions = arr(d.positions);
+    const at = positions[pos];
+    if (at) return { after: at.after, kept: arr(at.kept) as unknown as string[], dropped: arr(at.dropped) as unknown as string[], uncertain: arr(at.uncertain) as unknown as string[] };
+    // An engine without `positions`: the columns' own states at the recorded moment.
+    const cols = arr(d.columns);
+    return { after: d.moment_after, kept: cols.filter((c) => c.state === "kept").map((c) => c.column),
+      dropped: cols.filter((c) => c.state !== "kept" && !c.uncertain && c.known_at).map((c) => c.column),
+      uncertain: cols.filter((c) => c.uncertain || !c.known_at).map((c) => c.column) };
+  }
+
+  function timelineSvg(ctx: StepchartsContext, d: StepchartsData, pos: number, moved: boolean): SVGElement {
+    const c = C().timeline;
+    const ms = arr(d.milestones);
+    const n = Math.max(ms.length, 2);
+    const X = (i: number) => 30 + (i * (270 - 30)) / (n - 1);
+    const st = timelineState(d, pos);
+    const afterIdx = Math.max(0, ms.findIndex((m) => m.id === st.after));
+    const mx = (X(afterIdx) + X(Math.min(afterIdx + 1, n - 1))) / 2;
+    const name = (col: unknown) => colName(ctx, col);
+    const kids: SVGElement[] = [hatch(), T(0, 12, c.scenario, { fs: 10, c: "acc", st: "italic" }),
+      Rc(mx, 22, 292 - mx, 134, "shade"), T(288, 52, c.knownAfterShort, { fs: 9.5, a: "end" }),
+      Ln(10, 120, 292, 120, "ink", 1.6), P("M292,120 l-6,-4 v8 z", "ink", { fill: "ink" })];
+    ms.forEach((m, i) => {
+      const last = i === ms.length - 1;
+      kids.push(Ci(X(i), 120, last ? 5 : 4, last ? "cwarn" : "ink"));
+      const words = String(m.label || m.id).split(" ");
+      const half = Math.ceil(words.length / 2);
+      // The target's measurement is named above the line, at the end.
+      if (last) {
+        kids.push(T(X(i) + 8, 96, `◎ ${words.slice(0, half).join(" ")}`, { fs: 10, a: "end", c: "cwarn" }));
+        kids.push(T(X(i) + 8, 108, words.slice(half).join(" "), { fs: 10, a: "end", c: "cwarn" }));
+        return;
+      }
+      const a = i === 0 ? "start" : "middle";
+      const tx = i === 0 ? X(i) - 8 : X(i);
+      kids.push(T(tx, 136, words.slice(0, half).join(" "), { fs: 10, a, c: "ink" }));
+      kids.push(T(tx, 148, words.slice(half).join(" "), { fs: 10, a, c: "ink" }));
+    });
+    // The columns stacked above the milestone where they become known (uncertain ones in the lane).
+    const at: Record<string, string[]> = {};
+    for (const col of arr(d.columns)) {
+      if (col.uncertain || !col.known_at || col.state === "not_feature") continue;
+      (at[col.known_at] = at[col.known_at] || []).push(col.column);
+    }
+    ms.forEach((m, i) => (at[m.id] || []).forEach((col, j) => {
+      const kept = st.kept.includes(col);
+      kids.push(T(i === 0 ? X(i) - 8 : X(i), 108 - j * 13, `${kept ? "✓" : "✕"} ${name(col)}`,
+        { fs: 10.5, a: i === 0 ? "start" : "middle", c: kept ? "leaf" : "muted", op: kept ? undefined : 0.6 }));
+    }));
+    kids.push(Ln(mx, 24, mx, 128, "acc", 2, "4 3"), P(`M${r2(mx - 5)},22 h10 l-5,7 z`, "acc", { fill: "acc" }));
+    kids.push(T(mx, 36, moved ? c.moved : c.proposed, { fs: 10, a: mx > 200 ? "end" : "middle", c: "acc", w: 600 }));
+    kids.push(Rc(10, 160, 282, 22, "hatch", { rx: 3, s: "acc", da: "3 2" }),
+      T(18, 175, `${c.lane}${st.uncertain.length ? ` : ${st.uncertain.map(name).join(", ")}` : ""}`, { fs: 10.5, c: "acc" }));
+    const label = c.aria(name(ms[afterIdx] ? ms[afterIdx].label : ""), st.kept.map(name).join(", "),
+      st.dropped.map(name).join(", ") || c.none, st.uncertain.map(name).join(", ") || c.none);
+    return box(300, 190, label, kids, { "data-timeline-svg": String(pos) });
+  }
+
+  function timelineLists(ctx: StepchartsContext, d: StepchartsData, pos: number): HTMLElement {
+    const c = C().timeline;
+    const st = timelineState(d, pos);
+    const names = (l: string[]) => l.map((x) => colName(ctx, x)).join(", ");
+    const n = (v: number) => ctx.format.number(v, "int");
+    return el("div", { className: "sc-tl-lists", "aria-live": "polite" }, [
+      el("span", { className: "sc-k", "data-kept": st.kept.join(",") }, [el("b", { text: c.keptHead(n(st.kept.length)) }), ` ${names(st.kept)}`]),
+      el("span", { className: "sc-x", "data-dropped": st.dropped.join(",") }, [el("b", { text: c.droppedHead(n(st.dropped.length)) }),
+        ` ${names(st.dropped) || c.none}`]),
+      st.uncertain.length ? el("span", { className: "sc-u", "data-uncertain": st.uncertain.join(",") }, [el("b", { text: c.uncertainHead(n(st.uncertain.length)) }),
+        ` ${names(st.uncertain)}${c.whatever}`]) : null,
+    ]);
+  }
+
+  /** The timeline, with its display-only slider when `interactive` and the engine offers one. */
+  function momentTimeline(ctx: StepchartsContext, q: StepchartsQuestion | null, d: StepchartsData, interactive = true): HTMLElement {
+    const c = C().timeline;
+    const ms = arr(d.milestones);
+    const positions = arr(d.positions);
+    const home = Math.max(0, positions.findIndex((p) => p.after === d.moment_after));
+    const stops = positions.length ? positions.length : 0;
+    const wrap = el("div", { className: "sc-tl", "data-timeline": q ? q.id : "board" });
+    if (!interactive || !d.slider || stops < 2 || !q) {
+      wrap.appendChild(timelineSvg(ctx, d, home, false));
+      if (interactive) wrap.appendChild(timelineLists(ctx, d, home));
+      return wrap;
+    }
+    const labelOf = (i: number) => {
+      const after = ms.find((m) => m.id === positions[i].after);
+      return c.afterMilestone(after ? after.label : positions[i].after);
+    };
+    const svgBox = el("div", { className: "sc-tl-svg" }, [timelineSvg(ctx, d, home, false)]);
+    const lists = el("div", { className: "sc-tl-l" }, [timelineLists(ctx, d, home)]);
+    const id = `sc-tl-${String(q.id).replace(/[^a-z0-9]/gi, "-")}`;
+    const input = el("input", { type: "range", id, min: "0", max: String(stops - 1), step: "1", value: String(home),
+      "data-timeline-slider": true, "aria-valuetext": labelOf(home) });
+    // Display only: nothing is sent, nothing is recorded; the position is not kept.
+    input.addEventListener("input", (ev: Event) => {
+      const target = ev.target as HTMLInputElement;
+      const pos = Number(target.value);
+      svgBox.replaceChildren(timelineSvg(ctx, d, pos, pos !== home));
+      lists.replaceChildren(timelineLists(ctx, d, pos));
+      target.setAttribute("aria-valuetext", labelOf(pos));
+    });
+    wrap.append(svgBox, el("label", { className: "sr-only", for: id, text: c.sliderLabel }), input,
+      el("div", { className: "sc-tl-stops", "aria-hidden": "true" }, positions.map((_, i) => el("span", { text: labelOf(i) }))),
+      lists, el("p", { className: "sc-only", "data-display-only": true, text: c.only }));
+    return wrap;
+  }
+
+  /** Kept / excluded / not a variable, grouped by the case's groups, then the timeline. */
+  function variablesBoard(ctx: StepchartsContext, q: StepchartsQuestion, d: StepchartsData): HTMLElement[] {
+    const c = C().board;
+    const groups: { name: unknown; cols: StepchartsData[] }[] = [];
+    for (const col of arr(d.columns)) {
+      let g = groups.find((x) => x.name === col.group);
+      if (!g) groups.push(g = { name: col.group, cols: [] });
+      g.cols.push(col);
+    }
+    const sign: Record<string, string> = { kept: "✓", excluded: "✕", not_feature: "—" };
+    const word: Record<string, string> = { kept: c.kept, excluded: c.excluded, not_feature: c.notFeature };
+    const out = [el("div", { className: "sc-vb", "data-variables-board": true }, groups.map((g) => el("div", { className: "sc-vb-g" }, [
+      g.name ? el("div", { className: "sc-vb-gn", text: String(g.name) }) : null,
+      el("div", { className: "sc-vb-cs" }, g.cols.map((col) => el("span", { className: `sc-vchip sc-vchip-${col.state}`, "data-column": col.column,
+        "data-state": col.state }, [
+        el("span", { text: `${sign[col.state] || "·"} ${col.name || colName(ctx, col.column)}` }),
+        el("small", { text: col.reason ? `${word[col.state] || ""} : ${col.reason}` : word[col.state] || "" }),
+      ])))]))),
+    note(c.legend)];
+    if (arr(d.milestones).length) {
+      out.push(el("p", { className: "sc-cap sc-cap-b", text: c.onTimeline }), momentTimeline(ctx, null, d, false));
+    }
+    return out;
+  }
+
+  /** One column per stratum, development and sealed counts written. */
+  function partitionStrata(ctx: StepchartsContext, q: StepchartsQuestion, d: StepchartsData): (SVGElement | HTMLElement)[] {
+    const c = C().strata;
+    const n = (v: unknown) => ctx.format.number(v, "int");
+    const strata = arr(d.strata);
+    const kids = [Rc(0, 4, 12, 10, "grey"), T(16, 13, c.development(n(d.development)), { fs: 10.5, c: "ink" }),
+      Rc(150, 4, 12, 10, "cseal"), T(166, 13, `${c.sealed(n(d.sealed))}${d.opened ? c.opened : ""}`, { fs: 10.5, c: "ink" })];
+    if (!strata.length) {
+      // No counts by stratum (an older study, or a binary one): the strip only, and why.
+      const total = (d.development || 0) + (d.sealed || 0) || 1;
+      const wd = (d.development / total) * 290;
+      kids.push(Rc(0, 30, wd, 26, "grey", { rx: 2 }), T(wd / 2, 47, n(d.development), { fs: 11, a: "middle", c: "ink", w: 600 }),
+        Rc(wd + 2, 30, 288 - wd, 26, "cseal", { rx: 2, s: d.opened ? "ink" : undefined, sw: d.opened ? 1.5 : undefined }),
+        T(wd + 2 + (288 - wd) / 2, 47, n(d.sealed), { fs: 11, a: "middle", c: "onseal", w: 600 }));
+      return [box(300, 64, c.aria(n(d.sealed), n(d.development)), kids, { "data-strata": "none" }), note(c.recorded)];
+    }
+    const max = Math.max(...strata.map((s) => (s.development || 0) + (s.sealed || 0)), 1);
+    const scale = 120 / max;
+    const w = Math.min(40, 260 / strata.length - 10);
+    strata.forEach((s, i) => {
+      const x = 22 + i * (260 / strata.length);
+      const base = 158;
+      const hd = (s.development || 0) * scale;
+      const hs = (s.sealed || 0) * scale;
+      kids.push(Rc(x, base - hd, w, hd, "grey", { mark: "development" }), T(x + w / 2, base - hd / 2 + 4, n(s.development), { fs: 11, a: "middle", c: "ink", w: 600 }));
+      kids.push(Rc(x, base - hd - hs - 2, w, hs, "cseal", { s: d.opened ? "ink" : undefined, sw: d.opened ? 1.5 : undefined, mark: "sealed" }),
+        T(x + w / 2, base - hd - hs / 2 + 2, n(s.sealed), { fs: 11, a: "middle", c: "onseal", w: 600 }));
+      kids.push(T(x + w / 2, 172, n(s.stratum), { fs: 11, a: "middle" }));
+    });
+    kids.push(T(150, 188, c.axis, { fs: 10.5, a: "middle" }));
+    return [box(300, 194, c.aria(n(d.sealed), n(d.development)), kids, { "data-strata": String(strata.length) })];
+  }
+
+  /** The k rounds of the cross-validation, with its legend and the sealed rows aside. */
+  function foldsChart(ctx: StepchartsContext, q: StepchartsQuestion, d: StepchartsData): (SVGElement | HTMLElement | null)[] {
+    const c = C().folds;
+    const n = (v: unknown) => ctx.format.number(v, "int");
+    const k = ok(d.k) ? d.k : arr(d.blocks).length || 5;
+    const blocks = arr(d.blocks);
+    const W = 200 / k;
+    const year = (v: unknown) => (ok(v) ? ctx.format.number(v, "auto") : "");
+    const kids = [hatch(), T(46, 11, c.title(d.order_column || ""), { fs: 10.5, c: "ink", w: 600 })];
+    if (blocks.length) {
+      blocks.forEach((b, j) => {
+        const x = 46 + j * W;
+        kids.push(T(x + W / 2 - 1, 26, ok(b.min) && ok(b.max) ? `${year(b.min)}–${year(b.max)}` : "", { fs: 9.5, a: "middle" }));
+        kids.push(T(x + W / 2 - 1, 38, c.rows(n(b.n_rows)), { fs: 9.5, a: "middle" }));
+      });
+    }
+    for (let i = 0; i < k; i++) {
+      const y = 46 + i * 24;
+      kids.push(T(0, y + 14, c.round(n(i + 1)), { fs: 10.5, c: "ink" }));
+      for (let j = 0; j < k; j++) {
+        const x = 46 + j * W;
+        kids.push(Rc(x, y, W - 2, 19, i === j ? "ochre" : "grey", { rx: 2, mark: i === j ? "validation" : "training" }));
+        if (i === j && W > 34) kids.push(T(x + W / 2 - 1, y + 13.5, c.predicted, { fs: 8.5, a: "middle", c: "ink", w: 600 }));
+      }
+    }
+    const h = 46 + k * 24;
+    if (ok(d.sealed)) {
+      kids.push(Rc(252, 46, 46, h - 52, "sealtint", { rx: 3, s: "cseal", da: "4 2" }),
+        T(275, 46 + (h - 52) / 2 - 14, n(d.sealed), { fs: 12, a: "middle", c: "cseal", w: 700 }),
+        T(275, 46 + (h - 52) / 2, c.sealedWord, { fs: 9, a: "middle", c: "cseal" }),
+        T(275, 46 + (h - 52) / 2 + 12, c.never, { fs: 9, a: "middle", c: "cseal" }),
+        T(275, 46 + (h - 52) / 2 + 24, c.used, { fs: 9, a: "middle", c: "cseal" }));
+    }
+    kids.push(Rc(0, h + 6, 14, 11, "ochre"), T(19, h + 15, c.validation, { fs: 10.5, c: "ink" }));
+    kids.push(Rc(0, h + 23, 14, 11, "grey"), T(19, h + 32, c.training, { fs: 10.5, c: "ink" }));
+    const label = c.aria(n(k), n(d.n_rows), d.order_column || "", ok(d.sealed) ? n(d.sealed) : "");
+    return [box(300, h + 38, label, kids, { "data-folds": blocks.length ? "computed" : "illustrative", "data-legend": "2" }),
+      el("p", { className: "sc-after", text: c.arrow }),
+      d.illustrative ? note(c.illustrative) : null];
+  }
+
+  /** The made-up errors, their squares, MAE and RMSE as marks. */
+  function metricBars(ctx: StepchartsContext, q: StepchartsQuestion, d: StepchartsData): (SVGElement | HTMLElement)[] {
+    const c = C().metric;
+    const e = (arr(d.errors) as unknown[]).filter(ok);
+    const sq = (arr(d.squares) as unknown[]).filter(ok);
+    if (!e.length) return [unavailable()];
+    const unit = d.unit || "";
+    const f = (v: number) => ctx.format.number(v, Number.isInteger(v) ? "int" : "f2");
+    const kids = [T(0, 14, c.errors(ctx.format.number(e.length, "int"), unit), { fs: 10.5, c: "ink", w: 600 }),
+      T(160, 14, c.squared, { fs: 10.5, c: "ink", w: 600 })];
+    const base = 140;
+    const me = Math.max(...e, 1);
+    const ms = Math.max(...sq, 1);
+    kids.push(Ln(4, base, 140, base), Ln(160, base, 296, base));
+    const bw = Math.min(18, 120 / e.length - 6);
+    e.forEach((v, i) => {
+      const x = 12 + i * (128 / e.length);
+      const h = (v / me) * 95;
+      kids.push(Rc(x, base - h, bw, h, "pen", { op: 0.8, mark: "error" }), T(x + bw / 2, base - h - 4, f(v), { fs: 11, a: "middle", c: "ink" }));
+    });
+    sq.forEach((v, i) => {
+      const x = 168 + i * (128 / sq.length);
+      const h = (v / ms) * 95;
+      kids.push(Rc(x, base - h, bw, h, "orange", { op: 0.75, mark: "square" }), T(x + bw / 2, base - h - 4, f(v), { fs: 11, a: "middle", c: "ink" }));
+    });
+    if (ok(d.mae)) {
+      const y = base - (d.mae / me) * 95;
+      kids.push(Ln(4, y, 140, y, "leaf", 1.8, "5 3"), T(4, y - 6, c.mean(f(d.mae)), { fs: 10.5, c: "leaf", w: 600 }));
+    }
+    if (ok(d.mean_square)) {
+      const y = base - (d.mean_square / ms) * 95;
+      kids.push(Ln(160, y, 296, y, "leaf", 1.8, "5 3"), T(232, y - 5, c.mean(f(d.mean_square)), { fs: 10.5, a: "middle", c: "leaf", w: 600 }));
+    }
+    const maeText = ok(d.mae) ? f(d.mae) : "";
+    const rmseText = ok(d.rmse) ? ctx.format.number(d.rmse, "f2") : "";
+    kids.push(T(0, 160, c.mae(maeText, unit), { fs: 11, c: "ink", w: 600 }), T(160, 160, c.rmse(ok(d.mean_square) ? f(d.mean_square) : "", rmseText, unit), { fs: 11, c: "ink", w: 600 }));
+    kids.push(T(0, 178, c.madeUp, { fs: 10.5, c: "acc", st: "italic", w: 600 }));
+    const out: (SVGElement | HTMLElement)[] = [box(300, 184, c.aria(e.map(f).join(", "), maeText, rmseText), kids, { "data-metric-bars": true, "data-mae": maeText, "data-rmse": rmseText })];
+    if (d.unit_note) out.push(el("p", { className: "sc-after", "data-unit-note": true, text: d.unit_note }));
+    return out;
+  }
+
+  /** Horizontal bars of `chart_data.bars` (the criterion's made-up example). */
+  function barsFromData(ctx: StepchartsContext, d: StepchartsData): SVGElement[] | null {
+    const c = C().bars;
+    const bars = arr(d.bars).filter((b) => b && ok(b.value));
+    if (!bars.length) return null;
+    const max = Math.max(...bars.map((b) => b.value)) * 1.15 || 1;
+    const X = (v: number) => 110 + (v / max) * 150;
+    const kids: SVGElement[] = [];
+    const tk = ticks(0, max, 4);
+    tk.list.forEach((t) => kids.push(Ln(X(t), 8, X(t), 10 + bars.length * 27, "grid"), T(X(t), 24 + bars.length * 27, ctx.format.number(t, Number.isInteger(t) ? "int" : "f1"), { fs: 10.5, a: "middle" })));
+    const tone = ["grey", "acc", "orange", "leaf", "pen"];
+    bars.forEach((b, i) => {
+      const y = 10 + i * 27;
+      kids.push(T(104, y + 9, b.label || "", { fs: 11, a: "end", c: "ink", w: 600 }), T(104, y + 21, b.note || "", { fs: 9.5, a: "end" }),
+        Rc(X(0), y + 2, X(b.value) - X(0), 16, b.tone && tone.includes(b.tone) ? b.tone : tone[i % tone.length], { op: 0.8, mark: b.id || "bar" }),
+        T(X(b.value) + 4, y + 14, `${ctx.format.number(b.value, b.fmt || "f1")}${d.unit ? ` ${d.unit}` : ""}`, { fs: 10.5, c: "ink" }));
+    });
+    if (d.axis_label) kids.push(T(180, 40 + bars.length * 27, d.axis_label, { fs: 10, a: "middle", st: "italic" }));
+    return [box(300, 46 + bars.length * 27, d.label || c.aria, kids, { "data-bars": String(bars.length) })];
+  }
+
+  function criterionExample(ctx: StepchartsContext, d: StepchartsData): SVGElement[] | null {
+    const c = C().criterionExample;
+    const tone: Record<string, string> = { reference: "grey", minimum: "acc", current_method: "orange", target: "leaf" };
+    const pct = ok(d.min_share) ? ctx.format.number(d.min_share * 100, "int") : "";
+    const bars = arr(d.bars).filter((b) => b && ok(b.value) && c.labels[b.id]).map((b) => ({ id: b.id, value: b.value, tone: tone[b.id],
+      label: typeof c.labels[b.id] === "function" ? c.labels[b.id](pct) : c.labels[b.id], note: c.notes[b.id] }));
+    return barsFromData(ctx, { bars, unit: d.unit, label: c.aria, axis_label: c.axis(d.unit || "") });
+  }
+
+  // --- block 3 charts read from the data view and the snapshot --------------------------------
+
+  function sampleTable(ctx: StepchartsContext): HTMLElement[] {
+    const c = C().sample;
+    if (ctx.want) ctx.want("data");
+    const d = ctx.data ? ctx.data("data") : null;
+    const m = d && d.model;
+    if (!m) return [unavailable("reading")];
+    const cols = arr(m.rows.columns) as unknown as string[];
+    const target = m.target.column;
+    const order = [target, ...cols.filter((x) => x !== target)].filter((x) => cols.includes(x));
+    const n = (v: unknown) => ctx.format.number(v, "int");
+    const head = el("tr", {}, [el("th", { scope: "col", text: c.row }), ...order.map((col) => el("th", { scope: "col",
+      className: col === target ? "sc-tgt" : null, text: col === target ? c.targetHead(colName(ctx, col)) : colName(ctx, col) }))]);
+    const rows = arr(m.rows.items).map((r) => el("tr", {}, [el("td", { className: "sc-key", text: r.rowKey }),
+      ...order.map((col) => {
+        const v = r.cells[cols.indexOf(col)];
+        return el("td", { className: `${col === target ? "sc-tgt " : ""}${v === "?" ? "sc-q" : ""}`.trim() || null, text: v === null ? "" : v });
+      })]));
+    return [el("p", { className: "sc-cap sc-cap-b", "data-raw-values": true },
+      [el("b", { text: c.caption(n(arr(m.rows.items).length), n(m.development.rows)) }), ` · ${c.raw}`]),
+    el("div", { className: "sc-scrollx", "data-scroll-ok": true, tabindex: "0", role: "region", "aria-label": c.region }, [
+      el("table", { className: "sc-mini sc-sample" }, [el("thead", {}, [head]), el("tbody", {}, rows)])]),
+    note(c.scroll)];
+  }
+
+  /** The column dictionary and the "?" rows of step 1, as folds under the sample. */
+  function sampleFolds(ctx: StepchartsContext, fold: StepchartsFold, idBase: string): Node[] {
+    const c = C().sample;
+    const d = ctx.data ? ctx.data("data") : null;
+    const m = d && d.model;
+    if (!m) return [];
+    const l = lang(ctx);
+    const out: Node[] = [];
+    const vars = arr(m.groups).flatMap((g) => arr(g.variables));
+    if (vars.length) {
+      out.push(fold(`${idBase}-dict`, c.dictionary(ctx.format.number(vars.length, "int")), () => el("div", { className: "sc-scrollx", "data-scroll-ok": true }, [el("table", { className: "sc-mini" }, [
+        el("tr", {}, [el("th", { text: c.shown }), el("th", { text: c.inFile }), el("th", { text: c.meaning }), el("th", { className: "sc-n", text: c.missing })]),
+        ...vars.map((v) => el("tr", { "data-dictionary": v.name }, [el("td", { text: colName(ctx, v.name) }), el("td", { text: v.name }),
+          el("td", { text: (l === "fr" && v.descriptionFr) || v.description }), el("td", { className: "sc-n", text: v.nMissing === null ? "" : ctx.format.number(v.nMissing, "int") })]))])])));
+    }
+    const sr = m.specialRows;
+    if (sr && sr.nRows > 0) {
+      out.push(fold(`${idBase}-q`, c.questionRows(ctx.format.number(sr.nRows, "int")), () => {
+        const cols = arr(sr.columns);
+        return el("div", {}, [el("div", { className: "sc-scrollx", "data-scroll-ok": true, tabindex: "0", role: "region", "aria-label": c.questionRegion }, [
+          el("table", { className: "sc-mini sc-sample" }, [
+            el("tr", {}, [el("th", { text: c.row }), ...cols.map((col) => el("th", { text: colName(ctx, col) }))]),
+            ...arr(sr.items).map((r) => el("tr", {}, [el("td", { className: "sc-key", text: r.rowKey }),
+              ...arr(r.cells).map((v) => el("td", { className: (v as unknown) === "?" ? "sc-q" : null, text: (v as unknown) === null ? "" : String(v) }))]))])]),
+        note(c.withoutTarget)]);
+      }));
+    }
+    return out;
+  }
+
+  function structureBars(ctx: StepchartsContext): (SVGElement | HTMLElement)[] {
+    const c = C().structure;
+    const snap = ctx.snapshot || {};
+    const ds = snap.dataStructure;
+    const ft = snap.finalTest;
+    if (!ds) return [unavailable()];
+    const dev = ft && ok(ft.developmentRows) ? ft.developmentRows : null;
+    const g = arr(ds.groups)[0] || null;
+    const rows = ([[c.development, dev, "pen"], g ? [c.distinct(colName(ctx, g.column)), g.groups, "pen"] : null,
+      g ? [c.repeated, g.rowsInRepeatedGroups, "orange"] : null, [c.duplicates, ds.duplicates.rows, "pen"]] as ([string, unknown, string] | null)[])
+      .filter((r): r is [string, number, string] => r !== null && ok(r[1]));
+    const max = Math.max(...rows.map((r) => r[1]), 1);
+    const kids: SVGElement[] = [];
+    rows.forEach(([label, v, tone], i) => {
+      const y = 18 + i * 36;
+      const w = (v / max) * 230;
+      kids.push(T(0, y, label, { fs: 11, c: "ink" }), Rc(0, y + 5, Math.max(w, 1.5), 13, tone, { op: 0.75 }),
+        T(w + 5, y + 16, ctx.format.number(v, "int"), { fs: 11, c: "ink", w: 600 }));
+    });
+    return [box(300, 18 + rows.length * 36, c.aria, kids, { "data-structure-bars": String(rows.length) })];
+  }
+
+  type StepchartsChart = (ctx: StepchartsContext, q: StepchartsQuestion) => (Node | null)[] | null;
+  // The chart kinds of steps 1 to 6; the kinds of steps 7 to 14 join this table with their tickets.
+  const CHARTS: Record<string, StepchartsChart> = {
+    sample_table: (ctx) => sampleTable(ctx),
+    structure_bars: (ctx) => structureBars(ctx),
+    moment_timeline: (ctx, q) => (q.chartData ? [momentTimeline(ctx, q, q.chartData, true)] : [unavailable()]),
+    variables_board: (ctx, q) => (q.chartData ? variablesBoard(ctx, q, q.chartData) : [unavailable()]),
+    partition_strata: (ctx, q) => (q.chartData ? partitionStrata(ctx, q, q.chartData) : [unavailable()]),
+    folds: (ctx, q) => (q.chartData ? foldsChart(ctx, q, q.chartData) : [unavailable()]),
+    metric_bars: (ctx, q) => (q.chartData ? metricBars(ctx, q, q.chartData) : [unavailable()]),
+    // The engine's made-up four bars `{illustrative, unit, min_share, bars [{id, value, source}]}`; the labels are the
+    // panel's, the values the engine's.
+    criterion_example: (ctx, q) => (q.chartData ? criterionExample(ctx, q.chartData) || [unavailable()] : [unavailable()]),
+  };
+
+  /** One chart of a question; `kind` defaults to the question's main chart. */
+  function stepChart(ctx: StepchartsContext, q: StepchartsQuestion, _card?: unknown, kind: string | null = null): Node[] {
+    const k = kind || q.chart || "";
+    const fn = Object.hasOwn(CHARTS, k) ? CHARTS[k] : null;
+    if (!fn) return [unavailable()];
+    try {
+      return (fn(ctx, q) || []).filter((node): node is Node => Boolean(node));
+    } catch {
+      // A drawing that cannot read its values says so; the reading stays.
+      return [unavailable()];
+    }
+  }
+
   HT.components = HT.components || {};
-  Object.assign(HT.components, { stepPicture, STEP_PICTURE_KINDS: Object.keys(PICTURES) });
+  Object.assign(HT.components, { stepPicture, stepChart, stepSampleFolds: sampleFolds, stepColName: colName,
+    STEP_PICTURE_KINDS: Object.keys(PICTURES), STEP_CHART_KINDS: Object.keys(CHARTS) });
 })();
