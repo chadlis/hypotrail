@@ -795,6 +795,14 @@ TOOLS = {
         },
         "required": ["question", "option", "author", "cited_ids", "read_sequence", "study"],
     },
+    "hypotrail_advance": {
+        "toolReferenceName": "hypotrailAdvance",
+        "properties": {
+            "study": {"type": "string"},
+            "read_sequence": {"type": "integer", "minimum": 0},
+        },
+        "required": ["study", "read_sequence"],
+    },
     "hypotrail_check_text": {
         "toolReferenceName": "hypotrailCheckText",
         "properties": {
@@ -834,7 +842,7 @@ def manifest_tools() -> dict:
     return {entry.get("name"): entry for entry in read_json(CLIENT / "package.json").get("contributes", {}).get("languageModelTools", [])}
 
 
-def test_the_manifest_contributes_the_five_copilot_tools_their_reference_names_and_activation_events_and_no_other():
+def test_the_manifest_contributes_the_six_copilot_tools_their_reference_names_and_activation_events_and_no_other():
     manifest = read_json(CLIENT / "package.json")
     tools = manifest_tools()
     assert len(manifest.get("contributes", {}).get("languageModelTools", [])) == len(TOOLS)
@@ -847,7 +855,7 @@ def test_the_manifest_contributes_the_five_copilot_tools_their_reference_names_a
     events = manifest.get("activationEvents", [])
     expected = [
         "onUri", "onLanguageModelTool:hypotrail_read_study", "onLanguageModelTool:hypotrail_decide",
-        "onLanguageModelTool:hypotrail_run", "onLanguageModelTool:hypotrail_check_text", "onLanguageModelTool:hypotrail_answer",
+        "onLanguageModelTool:hypotrail_run", "onLanguageModelTool:hypotrail_advance", "onLanguageModelTool:hypotrail_check_text", "onLanguageModelTool:hypotrail_answer",
     ]
     assert sorted(events) == sorted(expected)
     for event in expected:
