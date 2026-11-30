@@ -19,7 +19,7 @@ from hypotrail.ml.tabular.study import SAMPLING_ROLE
 
 if TYPE_CHECKING:
     from hypotrail.ml.tabular.configuration import Preparation
-    from hypotrail.ml.tabular.final_opening import OpeningChoice
+    from hypotrail.ml.tabular.final_opening import OpeningChoice, OpeningStep
 
 
 _CONFIGURATIONS = ("mean_baseline", "linear")
@@ -1124,6 +1124,62 @@ def verified_decision_index(study: Path, entries: Sequence[Mapping]) -> dict:
     return recorded
 
 
+def _owned_opening_exposures(study: Path, counts: tuple[int, ...]) -> list[dict] | None:
+    names = _owned_record_names(study, exposure.JOURNAL_DIR)
+    if len(names) not in counts or any(not name.startswith(f"{i:06d}-") for i, name in enumerate(names, 1)):
+        return None
+    return [read_exposure_record(study, f"{exposure.JOURNAL_DIR}/{name}") for name in names]
+
+
+def _opening_freeze_matches(study: Path, spec: Mapping, freeze_id: str) -> bool:
+    frozen = read_exposure_record(study, exposure.freeze_path(spec.get("revision_number", 1)))
+    return (
+        frozen["study_id"] == spec["study_id"] and frozen["freeze_id"] == freeze_id
+        and frozen["protocol_digest"] == spec["protocol_digest"]
+    )
+
+
+def opening_step_under_lock(
+    study: Path, *, choice: "OpeningChoice", confirmed_opening: dict, read_sequence: int, preview_digest: str,
+) -> "OpeningStep | None":
+    """Describe the next operation from owned metadata under the caller's writer lock.
+
+    The caller supplies an independently confirmed Decision and its verified preview digest.
+    This read supplies no authorization and opens no linked payloads.
+    """
+    from hypotrail.ml.tabular.final_opening import OpeningChoice, next_opening_step
+
+    spec = layout.read_owned_spec(study)
+    evaluator.refuse_protected(spec, stage=_STAGE)
+    if (
+        spec["domain"] != "regression" or not isinstance(choice, OpeningChoice) or choice.revision != spec["revision"]
+        or not isinstance(confirmed_opening, dict) or type(read_sequence) is not int
+    ):
+        return None
+    observed = confirmed_opening.get("read_sequence")
+    if type(observed) is not int or not 0 <= observed < read_sequence:
+        return None
+
+    folder = write_journal.JOURNAL_DIR
+    names = _owned_record_names(study, folder)
+    if len(names) != read_sequence or any(name != f"{index:06d}.json" for index, name in enumerate(names, 1)):
+        return None
+    journal = [_owned_record(study, f"{folder}/{name}") for name in names]
+    if canonical.digest([spec["study_id"], journal[:observed]]) != preview_digest:
+        return None
+    exposures = _owned_opening_exposures(study, (0, 1, 2))
+    if exposures is None:
+        return None
+    records = verified_decision_index(study, journal)
+    step = next_opening_step(
+        choice=choice, confirmed_opening=confirmed_opening, records=list(records.values()),
+        journal=journal, exposures=exposures, read_sequence=read_sequence,
+    )
+    if step is not None and exposures and not _opening_freeze_matches(study, spec, exposures[0]["freeze_id"]):
+        return None
+    return step
+
+
 class CompletedFinal(NamedTuple):
     """The verified opening Decision and its recorded final evidence."""
 
@@ -1146,10 +1202,9 @@ def completed_final_citations_under_lock(
     journal = owned_journal(study)
     if read_sequence != len(journal):
         return None
-    names = _owned_record_names(study, exposure.JOURNAL_DIR)
-    if len(names) != 3 or any(not name.startswith(f"{i:06d}-") for i, name in enumerate(names, 1)):
+    exposures = _owned_opening_exposures(study, (3,))
+    if exposures is None:
         return None
-    exposures = [read_exposure_record(study, f"{exposure.JOURNAL_DIR}/{name}") for name in names]
     records = verified_decision_index(study, journal)
     citations = completed_opening_citations(
         choice=choice, confirmed_opening=confirmed_opening, records=list(records.values()),
@@ -1157,11 +1212,7 @@ def completed_final_citations_under_lock(
     )
     if citations is None:
         return None
-    frozen = read_exposure_record(study, exposure.freeze_path(spec.get("revision_number", 1)))
-    if (
-        frozen["study_id"] != spec["study_id"] or frozen["freeze_id"] != exposures[0]["freeze_id"]
-        or frozen["protocol_digest"] != spec["protocol_digest"]
-    ):
+    if not _opening_freeze_matches(study, spec, exposures[0]["freeze_id"]):
         return None
     candidate, control, identifier = citations
     comparison = _owned_claim(study, f"{layout.COMPARISONS_DIR}/{identifier}/comparison.json", study_write.COMPARISON, identifier)
