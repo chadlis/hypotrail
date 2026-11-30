@@ -649,20 +649,66 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
                 ]
                 assert write_journal.entries(receipt_study) == receipt_journal
 
-        # Generate first Assessments for the invented fits with the ordinary writer.
-        # Its generic rescoring inventory cannot read the unrelated synthetic sentinel.
-        from hypotrail.core import rescoring
         assessments = []
-        for index, attempt in enumerate(attempts):
-            observation = canonical.loads((receipt_study / f"attempts/{attempt}/observation_set.json").read_bytes())
-            with monkeypatch.context() as fixture:
-                fixture.setattr(rescoring, "describe", lambda *_args, **_kwargs: None)
-                code, assessed, err = run_json(
-                    "assess", "--study", receipt_study, "--observations", observation["observation_set_id"],
-                    "--scorer", bound[0].scorer_id, "--references", "tabular_dev",
-                )
-            assert code == 0 and not err, assessed
-            assessments.append(assessed["assessment"]["assessment_id"])
+        fit_rows = [
+            models_records.VariantFit(a, canonical.loads((receipt_study / f"attempts/{a}/observation_set.json").read_bytes())["observation_set_id"])
+            for a in attempts
+        ]
+        for index, fit in enumerate(fit_rows):
+            with monkeypatch.context() as guard:
+                guard.setattr(models_records, "variant_selection", capture)
+                code, _, err = run_json("journey", "--study", receipt_study, "--part", "pause")
+                assert code == 0 and not err
+            token = models_records.VariantEvidence(bound[-1], kept, chosen, tuple(fit_rows))
+            sequence = write_journal.write_sequence(receipt_study)
+            scorer = token.models.scorer_id
+            def score(obs=fit.observation_set_id, registered=scorer, refs="tabular_dev", seq=sequence, captured=token):
+                return models_records.assess_variant(receipt_study, captured, obs, registered, refs, read_sequence=seq)
+
+            with monkeypatch.context() as guard:
+                guard.setattr(models_records.assess, "read_development_observations", no_inventory)
+                for args in ((fit_rows[1-index].observation_set_id,), (fit.observation_set_id, "regression_rmse_v1"),
+                             (fit.observation_set_id, scorer, "other")):
+                    with pytest.raises(IntegrityError):
+                        score(*args)
+                with pytest.raises(IntegrityError):
+                    score(captured=token._replace(fits=tuple(reversed(fit_rows))))
+                decision_file, = (receipt_study / decisions.DECISIONS_DIR).glob(f"*-{kept['decision_id']}.json")
+                original = decision_file.read_bytes()
+                decision_file.write_bytes(canonical.dumps({**kept, "cited_ids": cited[:-1]}))
+                with pytest.raises(IntegrityError):
+                    score()
+                decision_file.write_bytes(original)
+                if assessments:
+                    prior = receipt_study / layout.ASSESSMENTS_DIR / assessments[0] / "assessment.json"
+                    original = prior.read_bytes()
+                    prior.write_bytes(canonical.dumps({**canonical.loads(original), "observation_set_id": fit.observation_set_id}))
+                    with pytest.raises(IntegrityError):
+                        score()
+                    prior.write_bytes(original)
+                with pytest.raises(HypotrailError) as stale:
+                    score(seq=sequence - 1)
+                assert stale.value.code == "STUDY_CHANGED"
+                assert write_journal.write_sequence(receipt_study) == sequence
+            with monkeypatch.context() as guard:
+                guard.setattr(layout, "assessment_records", no_inventory)
+                guard.setattr(layout, "comparison_records", no_inventory)
+                guard.setattr(layout, "attempt_ids", no_inventory)
+                guard.setattr(layout, "read_spec", no_inventory)
+                guard.setattr(layout, "find_observation_set", no_inventory)
+                guard.setattr(artifacts, "read_verified", no_inventory)
+                read = models_records.read_owned_verified
+                points = []
+                def owned(folder, ref):
+                    assert lock.is_held(folder)
+                    if ref["path"].endswith(".csv"):
+                        points.append(ref["path"])
+                        assert ref["path"] == "artifacts/memberships.csv" or ref["path"].startswith(f"attempts/{fit.attempt_id}/")
+                    return read(folder, ref)
+                guard.setattr(models_records, "read_owned_verified", owned)
+                assessed = score()
+            assert len(points) == 4
+            assessments.append(assessed["assessment_id"])
             before_read = write_journal.entries(receipt_study)
             with monkeypatch.context() as guard:
                 guard.setattr(layout, "assessment_records", no_inventory)

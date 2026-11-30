@@ -1,10 +1,7 @@
 """Verify the recorded development prefix of the Models step."""
 
-import os
 import re
-import stat
 from collections.abc import Mapping, Sequence
-from contextlib import ExitStack, contextmanager
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
@@ -128,35 +125,11 @@ def _written_ids(entries: Sequence[Mapping], command: str, request: str | None, 
 
 
 def _require_owned_path(study: Path, relative: str) -> Path:
-    path = artifacts.resolve(study, relative)
-    if path.resolve() != path or not path.is_file() or path.stat().st_nlink != 1:
-        raise _invalid_prefix()
-    return path
+    return artifacts.require_owned_path(study, relative, failure=_invalid_prefix)
 
 
-@contextmanager
 def _open_owned(study: Path, relative: str):
-    """Open a singly linked regular Study file through pinned POSIX directory descriptors."""
-    path = _require_owned_path(study, relative)
-    flags = os.O_RDONLY | os.O_NOFOLLOW
-    # The writer holds the Study lock. Pin each directory too, so replacing any path
-    # with a link between validation and open cannot redirect this read.
-    try:
-        entry = path.lstat()
-        with ExitStack() as opened:
-            directory = os.open(study.resolve(), flags | os.O_DIRECTORY)
-            opened.callback(os.close, directory)
-            for component in Path(relative).parts[:-1]:
-                directory = os.open(component, flags | os.O_DIRECTORY, dir_fd=directory)
-                opened.callback(os.close, directory)
-            fd = os.open(path.name, flags | os.O_NONBLOCK, dir_fd=directory)
-            with os.fdopen(fd, "rb", buffering=0) as source:
-                info = os.fstat(fd)
-                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not os.path.samestat(entry, info):
-                    raise _invalid_prefix()
-                yield source
-    except OSError:
-        raise _invalid_prefix() from None
+    return artifacts.open_owned(study, relative, failure=_invalid_prefix)
 
 
 def _owned_bytes(study: Path, relative: str) -> bytes:
@@ -651,6 +624,13 @@ class VariantFit(NamedTuple):
     observation_set_id: str
 
 
+class _RecordedVariant(NamedTuple):
+    ids: VariantFit
+    observation: dict
+    manifest: dict
+    references: dict
+
+
 class VariantEvidence(NamedTuple):
     """A pending fit selected by the current applying Step 11 Decision."""
 
@@ -726,6 +706,12 @@ def variant_fit_receipts(
     evidence: ModelsEvidence, entries: Sequence[Mapping], decision: Mapping, chosen: Sequence[str],
 ) -> tuple[VariantFit, ...]:
     """Read the exact fit prefix after the caller's authenticated applying Variants Decision."""
+    return tuple(record.ids for record in _variant_fit_records(evidence, entries, decision, chosen))
+
+
+def _variant_fit_records(
+    evidence: ModelsEvidence, entries: Sequence[Mapping], decision: Mapping, chosen: Sequence[str],
+) -> tuple[_RecordedVariant, ...]:
     from hypotrail.ml.tabular import variants
 
     evaluator.refuse_protected(evidence.spec, stage=_STAGE)
@@ -758,7 +744,7 @@ def variant_fit_receipts(
         _require_fresh_ids(entries[:offset], attempt_id, observation_id)
         _require_fresh_ids(entries[offset + 2:], attempt_id, observation_id)
         variant = variants.declared_variant(evidence.declaration, configuration)
-        observation, _, references, size = _attempt_observation(
+        observation, manifest, references, size = _attempt_observation(
             evidence.study, evidence.spec, layout.tabular_workload_ref(evidence.spec), configuration, request,
             evidence.development_sha256, attempt_id, observation_id, _variant_preparation(evidence, variant).manifest(),
             owned_handles=True, variant=variant,
@@ -770,7 +756,7 @@ def variant_fit_receipts(
             raise _invalid_prefix()
         for ref in (*observation["raw_refs"], observation["normalized_ref"], references):
             _require_owned_path(evidence.study, ref["path"])
-        fits.append(VariantFit(attempt_id, observation_id))
+        fits.append(_RecordedVariant(VariantFit(attempt_id, observation_id), observation, manifest, references))
     return tuple(fits)
 
 
@@ -828,22 +814,11 @@ def _variant_manifests(study: Path, *, owned_handles=False) -> list[dict]:
     return manifests
 
 
-def pending_variant_fit(
-    study: Path, write: study_write.Write, token: VariantEvidence, config_id: str, partition: str, request_id: str,
-    retry_of: str | None, read_sequence: int | None,
-) -> tuple[dict, dict | None, dict, "Preparation"]:
-    """Authenticate the exact next selected fit under the RUN_ML lock."""
-    from hypotrail.ml.tabular import variants
-
+def _verify_variant_choice(
+    study: Path, spec: dict, entries: Sequence[Mapping], token: VariantEvidence,
+) -> tuple[dict, tuple[_RecordedVariant, ...]]:
+    """Recheck the stored Decision, its Models pair and the selected fit prefix under lock."""
     evidence, decision, chosen, fits = token
-    spec, entries = _fit_snapshot(study, write, evidence, partition, retry_of, read_sequence)
-    index = len(fits)
-    if (
-        read_sequence != evidence.sequence or index >= len(chosen)
-        or len(entries) != decision["write_sequence"] + 1 + 2 * index
-        or chosen[index] != config_id or variant_requests(spec, decision, chosen)[index] != request_id
-    ):
-        raise _invalid_prefix()
     identifier = decision["decision_id"]
     names = [name for name in layout.record_names(study, decisions.DECISIONS_DIR) if name.endswith(f"-{identifier}.json")]
     if not _ID.fullmatch(identifier) or len(names) != 1:
@@ -865,9 +840,32 @@ def pending_variant_fit(
         stored["write_sequence"] <= evidence.continuation["write_sequence"] + 9
         or stored["read_sequence"] not in (None, stored["write_sequence"] - 1)
         or len(citations) != 3 or set(stored["cited_ids"]) != citations or len(stored["cited_ids"]) != len(citations)
-        or not history or not history[0]["applies"] or variant_fit_receipts(evidence, entries, stored, chosen) != fits
+        or not history or not history[0]["applies"]
     ):
         raise _invalid_prefix()
+    verified = _variant_fit_records(evidence, entries, stored, chosen)
+    if tuple(record.ids for record in verified) != fits:
+        raise _invalid_prefix()
+    return workload, verified
+
+
+def pending_variant_fit(
+    study: Path, write: study_write.Write, token: VariantEvidence, config_id: str, partition: str, request_id: str,
+    retry_of: str | None, read_sequence: int | None,
+) -> tuple[dict, dict | None, dict, "Preparation"]:
+    """Authenticate the exact next selected fit under the RUN_ML lock."""
+    from hypotrail.ml.tabular import variants
+
+    evidence, decision, chosen, fits = token
+    spec, entries = _fit_snapshot(study, write, evidence, partition, retry_of, read_sequence)
+    index = len(fits)
+    if (
+        read_sequence != evidence.sequence or index >= len(chosen)
+        or len(entries) != decision["write_sequence"] + 1 + 2 * index
+        or chosen[index] != config_id or variant_requests(spec, decision, chosen)[index] != request_id
+    ):
+        raise _invalid_prefix()
+    workload, _ = _verify_variant_choice(study, spec, entries, token)
     manifests = _variant_manifests(study, owned_handles=True)
     variants.require_variant_slot(spec, manifests, config_id)
     if len(variants.used_variants(spec, manifests).union(chosen)) > variants.MAX_VARIANTS:
@@ -875,6 +873,44 @@ def pending_variant_fit(
     variant = variants.declared_variant(evidence.declaration, config_id)
     claimed = write.replay_attempt(lambda record: None, read_claim=_owned_claim, entries=entries)
     return workload, claimed, variant, _variant_preparation(evidence, variant)
+
+
+def assess_variant(
+    study: Path, token: VariantEvidence, observation_set_id: str, scorer_id: str, references_id: str,
+    *, read_sequence: int,
+) -> dict:
+    """Score exactly the next selected Development fit under the ordinary ASSESS lock."""
+    from hypotrail.ml.assess import assess as score
+
+    require_model_study(study, token.models)
+    return score(study, observation_set_id, scorer_id, references_id, read_sequence=read_sequence, _models_evidence=token)
+
+
+def assess_variant_locked(
+    study: Path, write: study_write.Write, token: VariantEvidence, observation_set_id: str, scorer_id: str,
+    references_id: str, read_sequence: int | None,
+) -> dict:
+    """Recheck the pending Observation before opening the selected fit's Development points."""
+    evidence, decision, chosen, fits = token
+    spec, entries = _fit_snapshot(study, write, evidence, DEV, None, read_sequence)
+    if (
+        evidence.sequence != read_sequence or not fits or len(fits) != len(chosen)
+        or scorer_id != evidence.scorer_id or references_id != assess.REFERENCES_ID
+    ):
+        raise _invalid_prefix()
+    _, verified = _verify_variant_choice(study, spec, entries, token)
+    earlier = variant_assessment_receipts(evidence, entries, decision, fits)
+    slot = len(earlier)
+    if (
+        slot >= len(fits) or len(entries) != decision["write_sequence"] + 1 + 2 * (len(fits) + slot)
+        or observation_set_id != fits[slot].observation_set_id
+    ):
+        raise _invalid_prefix()
+    pending = verified[slot]
+    return assess.publish_development_assessment(
+        study, write, spec, pending.observation, pending.manifest, pending.references, scorers.get(scorer_id),
+        first_count=evidence.declaration["memberships"][DEV], read_verified=read_owned_verified, read_exposure=read_exposure_record,
+    )
 
 
 def variant_selection(

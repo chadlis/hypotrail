@@ -26,7 +26,9 @@ source is not copied.
 
 import json
 import os
+import stat
 import uuid
+from contextlib import ExitStack, contextmanager
 from pathlib import Path, PurePosixPath
 
 from hypotrail.core import canonical
@@ -56,6 +58,41 @@ def resolve(study, relative) -> Path:
     if not target.is_relative_to(root):
         raise _outside(text, study, "goes through a symlink pointing outside the Study")
     return root / posix
+
+
+def _invalid_owned() -> IntegrityError:
+    return IntegrityError("ARTIFACT_INTEGRITY", "The Study file is not an owned regular file.", stage="artifact")
+
+
+def require_owned_path(study: Path, relative: str, *, failure=_invalid_owned) -> Path:
+    path = resolve(study, relative)
+    if path.resolve() != path or not path.is_file() or path.stat().st_nlink != 1:
+        raise failure()
+    return path
+
+
+@contextmanager
+def open_owned(study: Path, relative: str, *, failure=_invalid_owned):
+    """Open a singly linked regular Study file through pinned POSIX directory descriptors."""
+    path = require_owned_path(study, relative, failure=failure)
+    flags = os.O_RDONLY | os.O_NOFOLLOW
+    # Pin each directory so replacing a path with a link cannot redirect this read.
+    try:
+        entry = path.lstat()
+        with ExitStack() as opened:
+            directory = os.open(study.resolve(), flags | os.O_DIRECTORY)
+            opened.callback(os.close, directory)
+            for component in Path(relative).parts[:-1]:
+                directory = os.open(component, flags | os.O_DIRECTORY, dir_fd=directory)
+                opened.callback(os.close, directory)
+            fd = os.open(path.name, flags | os.O_NONBLOCK, dir_fd=directory)
+            with os.fdopen(fd, "rb", buffering=0) as source:
+                info = os.fstat(fd)
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not os.path.samestat(entry, info):
+                    raise failure()
+                yield source
+    except OSError:
+        raise failure() from None
 
 
 def terminal_attempt(attempt_id, status, path) -> IntegrityError:

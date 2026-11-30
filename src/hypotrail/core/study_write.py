@@ -218,7 +218,7 @@ class Write:
 @contextlib.contextmanager
 def locked(
     study, command: str, request_id: str | None = None, *, read_sequence=None, has_attempt: bool = False,
-    evaluator_stage: str | None = None, run_tool: bool = False, check_new_request=None,
+    evaluator_stage: str | None = None, run_tool: bool = False, check_new_request=None, owned_spec=False,
 ):
     """Take the Study's writer lock and journal the command's writes; yield the `Write` of the command.
 
@@ -235,7 +235,7 @@ def locked(
                 raise
     with lock.writer_lock(study):
         if command != INIT:
-            spec = layout.read_spec(study)
+            spec = layout.read_owned_spec(study) if owned_spec else layout.read_spec(study)
             if evaluator_stage is None:
                 evaluator.refuse_protected(spec, stage="study")
             else:
