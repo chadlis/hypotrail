@@ -791,7 +791,7 @@
      "code_revision": {
       "commit": "COMMIT",
       "dirty": "DIRTY",
-      "local_code_fingerprint": "SHA256"
+      "local_code_fingerprint": "FINGERPRINT"
      },
      "dependency_lock": {
       "path": "uv.lock",
@@ -803,7 +803,7 @@
      "code_revision": {
       "commit": "COMMIT",
       "dirty": "DIRTY",
-      "local_code_fingerprint": "SHA256"
+      "local_code_fingerprint": "FINGERPRINT"
      },
      "dependency_lock": {
       "path": "uv.lock",
@@ -978,7 +978,7 @@
      "code_revision": {
       "commit": "COMMIT",
       "dirty": "DIRTY",
-      "local_code_fingerprint": "SHA256"
+      "local_code_fingerprint": "FINGERPRINT"
      },
      "dependency_lock": {
       "path": "uv.lock",
@@ -990,7 +990,7 @@
      "code_revision": {
       "commit": "COMMIT",
       "dirty": "DIRTY",
-      "local_code_fingerprint": "SHA256"
+      "local_code_fingerprint": "FINGERPRINT"
      },
      "dependency_lock": {
       "path": "uv.lock",
@@ -1165,7 +1165,7 @@
      "code_revision": {
       "commit": "COMMIT",
       "dirty": "DIRTY",
-      "local_code_fingerprint": "SHA256"
+      "local_code_fingerprint": "FINGERPRINT"
      },
      "dependency_lock": {
       "path": "uv.lock",
@@ -1177,7 +1177,7 @@
      "code_revision": {
       "commit": "COMMIT",
       "dirty": "DIRTY",
-      "local_code_fingerprint": "SHA256"
+      "local_code_fingerprint": "FINGERPRINT"
      },
      "dependency_lock": {
       "path": "uv.lock",
@@ -1352,7 +1352,7 @@
      "code_revision": {
       "commit": "COMMIT",
       "dirty": "DIRTY",
-      "local_code_fingerprint": "SHA256"
+      "local_code_fingerprint": "FINGERPRINT"
      },
      "dependency_lock": {
       "path": "uv.lock",
@@ -1364,7 +1364,7 @@
      "code_revision": {
       "commit": "COMMIT",
       "dirty": "DIRTY",
-      "local_code_fingerprint": "SHA256"
+      "local_code_fingerprint": "FINGERPRINT"
      },
      "dependency_lock": {
       "path": "uv.lock",
@@ -1932,7 +1932,7 @@
   {
    "code": {
     "dirty": "DIRTY",
-    "revision": "5b30251d12231673fbbde6ba49d37138e708ea14"
+    "revision": "7397c585ee5111524c847a64be9c9480eae21d69"
    },
    "configuration_digests": {
     "ebm": "SHA256",

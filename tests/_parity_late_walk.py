@@ -168,7 +168,7 @@ _SHORT = re.compile(r"\b([a-z_]+)-[0-9a-f]{16}\b")
 _TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:\+00:00|Z)")
 
 
-_CODE_STATE = {"commit": "COMMIT", "dirty": "DIRTY", "size_bytes": "SIZE"}  # the writing checkout and platform, not the Study
+_CODE_STATE = {"commit": "COMMIT", "dirty": "DIRTY", "local_code_fingerprint": "FINGERPRINT", "size_bytes": "SIZE"}  # the writing checkout and platform, not the Study
 
 
 def _rounded(value):
