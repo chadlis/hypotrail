@@ -151,23 +151,14 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
 
 
 def late_choice_may_wait(study: Path) -> bool:
-    """Whether the model choice or the conclusion may be the pause the journey waits at, from the Decisions and the Write journal.
+    """Whether the model choice or the conclusion can be the pause the journey waits at: once a Variants Decision exists.
 
     The guide reads every pick at `current` (spec v2 §4.1); the model choice and the conclusion read a picked value at their own
-    step, so the CLI then asks the journey itself which pause waits. This is only its cheap precondition, never a second copy of the
-    journey's rule: a late choice can wait only once the last completed write is a Comparison (the comparisons the model choice rests
-    on, the final test's, or one made again), or once the model choice keeps the reference, which concludes without a final test.
-    When neither holds, a picked value is refused before the journey is read. It takes no lock.
+    step, so the CLI asks the journey itself which pause waits, and reads the pick there only when it is one of these choices. This is
+    not a second copy of the journey's rule, only the step order: before any Variants Decision, neither choice can wait, so a picked
+    value the current pause does not take is refused without reading the journey.
     """
-    completed = [
-        entry for entry in write_journal.entries(study)
-        if entry["phase"] == write_journal.END and entry.get("outcome") == write_journal.COMPLETED
-    ]
-    if completed and any(item["kind"] == study_write.COMPARISON for item in completed[-1].get("written", ())):
-        return True
-    _, chosen = guide.step_decisions(decisions.history(study, question_id=f"journey:{_MODEL_CHOICE}"))
-    _, concluded = guide.step_decisions(decisions.history(study, question_id=f"journey:{_CONCLUSION}"))
-    return _MODEL_CHOICE in chosen and chosen[_MODEL_CHOICE]["option_id"] == "mean_baseline" and _CONCLUSION not in concluded
+    return bool(decisions.history(study, question_id=f"journey:{_MODEL_VARIANT}"))
 
 
 def declared_choice(pause: Mapping, option_id: str) -> dict | None:

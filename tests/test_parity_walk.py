@@ -820,7 +820,7 @@ def comparison_walk(tmp_path_factory):
             if state == "13-model_choice-run":
                 reads["13-explicit"] = read_pause(study, "--step", "model_choice")
             if state in ("12b-model_variant-run", "13-model_choice-run", "15-final_test-run"):
-                reads[f"{state}-refused"] = _refused_before_the_read(study, patch)
+                reads[f"{state}-refused"] = _refused_while_no_late_choice_waits(study)
             if state == "14-model_choice-pause":
                 reads["14-linear"] = read_pause(study, "--step", "model_choice", "--value", "linear")
                 reads["14-current"] = _current_picks(study, "linear")
@@ -840,18 +840,16 @@ def _current_picks(study, value):
     return picked, unoffered, before == write_journal.entries(study)
 
 
-def _refused_before_the_read(study, patch):
-    """T25: a late value read at `--step=current` while no late choice waits, each refusal's code, with the journey never read."""
+def _refused_while_no_late_choice_waits(study):
+    """T25: a late value read at `--step=current` while no late choice waits, and each refusal's code."""
     codes = []
-    with patch.context() as inner:
-        inner.setattr(journey, "read", lambda *_a, **_k: pytest.fail("A value with no late choice waiting must be refused before the read"))
-        for value in ("linear", "adopt_model", "unoffered"):
-            code, raw, _ = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", value, "--json")
-            codes.append((code != 0, json.loads(raw)["error"]["code"]))
+    for value in ("linear", "adopt_model", "unoffered"):
+        code, raw, _ = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", value, "--json")
+        codes.append((code != 0, json.loads(raw)["error"]["code"]))
     return codes
 
 
-def test_a_late_value_is_refused_before_the_read_while_no_late_choice_waits(comparison_walk):
+def test_a_late_value_is_refused_while_no_late_choice_waits(comparison_walk):
     _, reads, _, _ = comparison_walk
     for state in ("12b-model_variant-run", "13-model_choice-run", "15-final_test-run"):
         assert reads[f"{state}-refused"] == [(True, "INVALID_ARGUMENTS")] * 3, state
@@ -872,8 +870,8 @@ def _pick_at_current(study, value):
     return code, json.loads(raw)
 
 
-def test_a_late_value_after_an_interrupted_comparison_is_refused_after_one_read(tmp_path, monkeypatch):
-    """T25: one development Comparison of three is written, so a late choice may be waiting: the journey is read once, then refused."""
+def test_a_late_value_after_an_interrupted_comparison_is_refused(tmp_path, monkeypatch):
+    """T25: one development Comparison of three is written; the journey waits for the comparison work, so the value is refused."""
     study = late_walk_study(tmp_path, monkeypatch)
     seen = {}
 
@@ -882,19 +880,57 @@ def test_a_late_value_after_an_interrupted_comparison_is_refused_after_one_read(
             return
         first = read["steps"]["current"]["work"]["commands"][0]
         _compare(study, first["arguments"])
-        reads = []
-        original = journey.read
-        with monkeypatch.context() as patch:
-            patch.setattr(journey, "read", lambda *a, **k: reads.append(1) or original(*a, **k))
-            seen["refusal"] = _pick_at_current(study, "linear")
-        seen["reads"] = len(reads)
+        seen["refusal"] = _pick_at_current(study, "linear")
         raise _Stop
 
     with pytest.raises(_Stop):
         for _ in late_walk(study, observe):
             pass
     code, refusal = seen["refusal"]
-    assert code != 0 and refusal["error"]["code"] == "INVALID_ARGUMENTS" and seen["reads"] == 1
+    assert code != 0 and refusal["error"]["code"] == "INVALID_ARGUMENTS"
+
+
+def _deviate(study):
+    from _deviation_helpers import deviation
+
+    attempt = run_json("status", "--study", study)[1]["attempts"][0]["attempt_id"]
+    code, payload, err = deviation(study, [attempt])
+    assert code == 0 and payload["ok"], err
+
+
+def _explore(study):
+    code, raw, err = run_cli(
+        "explore", "--study", study, "--analysis", "correlation", "--request-id", "synthetic-late-explore",
+        "--read-sequence", write_journal.write_sequence(study), "--json",
+    )
+    assert code == 0 and err == "", raw
+
+
+@pytest.mark.parametrize(("at", "value", "write"), [
+    ("14-model_choice-pause", "linear", _deviate), ("17-conclusion-pause", "adopt_model", _deviate),
+    ("14-model_choice-pause", "linear", _explore),
+])
+def test_a_pick_reads_at_the_waiting_choice_after_another_write(tmp_path, monkeypatch, at, value, write):
+    """A write that is not a Comparison (a deviation, an exploration) leaves the choice waiting: the pick still reads there."""
+    study = late_walk_study(tmp_path, monkeypatch)
+    seen = {}
+
+    def observe(state, read):
+        if state != at:
+            return
+        before = write_journal.write_sequence(study)
+        write(study)
+        assert write_journal.write_sequence(study) > before
+        waiting = read_pause(study)["pause"]
+        seen["result"] = (waiting["id"], waiting["kind"], _pick_at_current(study, value),
+                          read_pause(study, "--step", waiting["id"], "--value", value))
+        raise _Stop
+
+    with pytest.raises(_Stop):
+        for _ in late_walk(study, observe):
+            pass
+    step, kind, (code, current), explicit = seen["result"]
+    assert kind == "choice" and step == at.split("-")[1] and code == 0 and current == explicit
 
 
 def test_a_pick_after_a_recomparison_reads_at_the_model_choice_the_journey_pauses_at(tmp_path, monkeypatch):
