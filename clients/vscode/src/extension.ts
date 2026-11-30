@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { advanceTool } from "./journey-advance-tool";
 import { handleLink } from "./links";
 import { checkTextTool } from "./number-tool";
 import { openPanel, openStationsPanel } from "./panel";
@@ -13,6 +14,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.lm.registerTool("hypotrail_read_study", readTool),
     vscode.lm.registerTool("hypotrail_decide", decideTool),
     vscode.lm.registerTool("hypotrail_run", runTool),
+    vscode.lm.registerTool("hypotrail_advance", advanceTool),
     vscode.lm.registerTool("hypotrail_check_text", checkTextTool),
   );
 }

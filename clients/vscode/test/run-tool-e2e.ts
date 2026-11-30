@@ -23,7 +23,13 @@ const stub: typeof Stub = require("./vscode-stub");
 const { activate }: typeof Extension = require("../src/extension");
 const { panelOf, runCommand }: typeof PanelHarness = require("./panel-harness");
 
-type Given = { folder: string; input: Record<string, unknown>; tool?: "hypotrail_read_study" | "hypotrail_run" | "hypotrail_check_text"; panelRecord?: boolean | "ranking_review" };
+type Given = {
+  folder: string;
+  input: Record<string, unknown>;
+  tool?: "hypotrail_read_study" | "hypotrail_run" | "hypotrail_check_text" | "hypotrail_advance";
+  panelRecord?: boolean | "ranking_review";
+  invokeAlone?: boolean;
+};
 
 async function waitForPanel(panel: Stub.StubPanel, marker: RegExp): Promise<string> {
   const deadline = Date.now() + 120_000;
@@ -69,9 +75,9 @@ async function main(): Promise<void> {
       text = await recordInPanel(given.input.words, given.panelRecord);
     } else {
       const tool = given.tool ?? "hypotrail_run";
-      if (tool !== "hypotrail_read_study" && tool !== "hypotrail_run" && tool !== "hypotrail_check_text") throw new Error(`Tool outside the guide: ${tool}`);
+      if (tool !== "hypotrail_read_study" && tool !== "hypotrail_run" && tool !== "hypotrail_check_text" && tool !== "hypotrail_advance") throw new Error(`Tool outside the guide: ${tool}`);
       const registered = stub.state.tools.find((each) => each.name === tool)!;
-      await registered.tool.prepareInvocation?.({ input: given.input }, {});
+      if (!given.invokeAlone) await registered.tool.prepareInvocation?.({ input: given.input }, {});
       const result = await registered.tool.invoke({ input: given.input, toolInvocationToken: undefined }, {});
       text = result.content.map((part) => (part as { value: string }).value).join("");
     }
