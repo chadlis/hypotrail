@@ -246,6 +246,7 @@ def test_supplied_source_order_must_cover_the_declared_columns_once():
 
 
 def test_applied_criterion_reopens_only_model_choice_and_conclusion(development_study):
+    from hypotrail.ml.tabular import journey
     from hypotrail.ml.tabular.journey import applied_criterion, criterion_choices
 
     study, _ = development_study
@@ -267,26 +268,20 @@ def test_applied_criterion_reopens_only_model_choice_and_conclusion(development_
         for option in options
     ] == picker["options"]
 
-    names = (
-        "discover_data", "prediction_time", "feature_availability", "split", "error_metric",
-        "success_criterion", "structural_eda", "preprocessing", "train_eda", "models",
-        "model_variant", "model_choice", "final_test", "conclusion",
-    )
-    dependencies = {
-        "success_criterion": ["error_metric"],
-        "model_choice": ["error_metric", "success_criterion"],
-        "final_test": ["model_choice"],
-        "conclusion": ["success_criterion", "model_choice", "final_test"],
-    }
+    step_order = json.loads((journey._CONTENT / "step_order.json").read_bytes())
+    step_content = journey._catalog("steps")
+    copy = journey._catalog("texts")["python"]["companion"]
     order = [
         {
-            "step": name, "name": name, "short": name, "title": name, "moment": "synthetic-plan",
-            "decision": name not in ("structural_eda", "models"), "depends_on": dependencies.get(name, []),
+            **entry,
+            "name": copy["step_names"][entry["step"]],
+            "short": copy["step_labels"][entry["step"]],
+            "title": step_content["engine"][entry["step"]]["title"],
         }
-        for name in names
+        for entry in step_order
     ]
-    moments = [{"id": "synthetic-plan", "title": "Synthetic plan"}]
-    complete = {name: {"complete": True, "results": []} for name in names}
+    moments = step_content["moments"]
+    complete = {entry["step"]: {"complete": True, "results": []} for entry in order}
     # Simulate the Decisions as status rows. The synthetic Study has no final-test Exposure.
     def decision(step, option_id, sequence, *, applies=True):
         return {
@@ -295,9 +290,10 @@ def test_applied_criterion_reopens_only_model_choice_and_conclusion(development_
             "write_sequence": sequence, "applies": applies, "level": "relayed",
         }
 
+    initial_values = {"error_metric": "mae", "success_criterion": "mae_reduction:0.1"}
     rows = [
-        decision(name, {"error_metric": "mae", "success_criterion": "mae_reduction:0.1"}.get(name, "synthetic"), 4 + 2 * i)
-        for i, name in enumerate(names) if order[i]["decision"]
+        decision(entry["step"], initial_values.get(entry["step"], "synthetic"), 4 + 2 * i)
+        for i, entry in enumerate(order) if entry["decision"]
     ]
     default = guide.steps({**status, "decisions": rows}, order, moments, complete)
     assert default["current"] is None
