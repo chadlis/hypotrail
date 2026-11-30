@@ -478,25 +478,39 @@ def owned_decisions(study: Path) -> list[dict]:
     return records
 
 
-def variant_decision_claim(study, request_id, entries, records):
-    """Resolve the exact request before opening proposal evidence."""
+def variant_request_owner(study, request_id, entries, records):
     for row in records:
         if row["request_id"] == request_id:
-            if not decisions.receipt_matches(entries, row):
-                raise _invalid_prefix()
-            return row
+            return study_write.DECISION, row
     for identifier in layout.attempt_ids(study):
         row = _owned_claim(study, layout.attempt_manifest_path(identifier), study_write.ATTEMPT, identifier)
         if row["request_id"] == request_id:
-            raise requests.conflict_with_an_attempt(request_id, identifier, study_write.DECIDE)
+            return study_write.ATTEMPT, identifier
     for name in layout.record_names(study, deviations.DEVIATIONS_DIR):
         identifier = name.removesuffix(".json").partition("-")[2]
         row = _owned_claim(study, f"{deviations.DEVIATIONS_DIR}/{name}", study_write.DECLARED_DEVIATION, identifier)
         if row["request_id"] == request_id:
-            raise requests.conflict_with_a_declared_deviation(request_id, identifier)
+            return study_write.DECLARED_DEVIATION, identifier
     if (identifier := study_write.exploration_in(entries, request_id)) is not None:
-        raise requests.conflict_with_an_exploration(request_id, identifier)
+        return study_write.EXPLORATION, identifier
     return None
+
+
+def variant_decision_claim(study, request_id, entries, records):
+    """Resolve the exact request before opening proposal evidence."""
+    owner = variant_request_owner(study, request_id, entries, records)
+    if owner is None:
+        return None
+    kind, record = owner
+    if kind == study_write.ATTEMPT:
+        raise requests.conflict_with_an_attempt(request_id, record, study_write.DECIDE)
+    if kind == study_write.DECLARED_DEVIATION:
+        raise requests.conflict_with_a_declared_deviation(request_id, record)
+    if kind == study_write.EXPLORATION:
+        raise requests.conflict_with_an_exploration(request_id, record)
+    if not decisions.receipt_matches(entries, record):
+        raise _invalid_prefix()
+    return record
 
 
 def refuse_claimed_fit(claimed: dict, request_id: str, effective_config: dict, code_environment: dict) -> None:

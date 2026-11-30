@@ -844,10 +844,10 @@ def record_variant_choice(study, *, request_id, read_sequence, option, value, ch
             "words": {"texts": list(words) or [answer["option"]], "channel": channel, "by": None, "authenticated": False},
         }
 
-    return _write_variant_decision(study, request_id=request_id, read_sequence=read_sequence, prepare=prepare)
+    return _write_variant_decision(study, request_id=request_id, read_sequence=read_sequence, prepare=prepare, chat=True)
 
 
-def _write_variant_decision(study, *, request_id: str, read_sequence: int, prepare) -> tuple[dict, bool]:
+def _write_variant_decision(study, *, request_id: str, read_sequence: int, prepare, chat=False) -> tuple[dict, bool]:
     """Write the current native Variants Decision using only its authenticated Models evidence."""
     from ...core import study as layout
 
@@ -856,6 +856,19 @@ def _write_variant_decision(study, *, request_id: str, read_sequence: int, prepa
     if read_sequence is None:
         raise study_write.invalid_arguments("a decision is made on the write sequence its author read: --read-sequence is required", study_write.DECIDE)
     evaluator.refuse_protected(layout.read_owned_spec(study), stage=decisions.STAGE)
+    if chat:
+        def request_owner():
+            return models_records.variant_request_owner(
+                study, request_id, models_records.owned_journal(study), models_records.owned_decisions(study),
+            )
+
+        if request_owner() is None:
+            try:
+                _, pause, _ = _current_variant_offer(study)
+                prepare(None, pause)
+            except InvalidInputError:
+                if request_owner() is None:
+                    raise
     with study_write.locked(
         study, study_write.DECIDE, request_id, read_sequence=read_sequence, evaluator_stage=decisions.STAGE, owned_spec=True,
     ) as write:

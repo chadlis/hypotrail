@@ -99,10 +99,11 @@ def test_refusals_win_in_order_without_taking_the_lock(first_pause, monkeypatch,
     assert snapshot(folder) == before
 
 
-def test_missing_study_precedes_invalid_arguments(first_pause):
+@pytest.mark.parametrize("pause", [None, "model_variant"])
+def test_missing_study_precedes_invalid_arguments(first_pause, pause):
     folder, read = first_pause
     missing = folder.parent / "missing"
-    code, reply, _ = run_json(*answer_arguments(missing, read, pause=None, read_sequence="mistyped"))
+    code, reply, _ = run_json(*answer_arguments(missing, read, pause=pause, read_sequence="mistyped"))
     assert code != 0 and reply["error"]["code"] == "STUDY_NOT_FOUND"
     assert not missing.exists()
 
@@ -167,4 +168,49 @@ def test_a_changed_request_id_reuse_refuses_without_writing(first_pause, overrid
     before = snapshot(folder)
     code, reply, _ = run_json(*answer_arguments(folder, read, **overrides), *words)
     assert code != 0 and reply["error"]["code"] == "REQUEST_CONFLICT"
+    assert snapshot(folder) == before
+
+
+@pytest.mark.parametrize(("pause_id", "kind", "option", "refusal"), [
+    ("discover_data", "action", "change", "PAUSE_NOT_WAITING"),
+    ("model_variant", "blocked", "explain", "PAUSE_NOT_WAITING"),
+    ("model_variant", "decision", "change", "OPTION_RECORDS_NOTHING"),
+    ("model_variant", "decision", "explain", "OPTION_RECORDS_NOTHING"),
+    ("model_variant", "decision", "adopt", "OPTION_NOT_OFFERED"),
+])
+def test_variant_chat_refusals_precede_a_stale_sequence_and_busy_lock(first_pause, monkeypatch, pause_id, kind, option, refusal):
+    from hypotrail.ml.tabular import journey
+
+    folder, read = first_pause
+    pause = {**read["pause"], "id": pause_id, "kind": kind}
+    monkeypatch.setattr(journey, "read", lambda *args, **kwargs: {"pause": pause})
+    args = answer_arguments(folder, read, pause="model_variant", option=option, value="unoffered", read_sequence=0)
+    before = snapshot(folder)
+    with lock.writer_lock(folder):
+        code, result, _ = run_json(*args)
+        assert code != 0 and result["error"]["code"] == refusal
+    code, result, _ = run_json(*args)
+    assert code != 0 and result["error"]["code"] == refusal
+    assert snapshot(folder) == before
+
+
+def test_variant_chat_checks_the_pause_again_under_lock(first_pause, monkeypatch):
+    from hypotrail.ml.tabular import journey
+
+    folder, read = first_pause
+    offered = {
+        **read["pause"], "id": "model_variant", "kind": "decision",
+        "options": [{"id": "adopt", "label": "Adopt the synthetic proposal"}], "value": {"id": "synthetic-selection"},
+    }
+    locks = []
+
+    def current(*args, **kwargs):
+        locks.append(lock.is_held(folder))
+        return {"pause": read["pause"] if locks[-1] else offered}
+
+    monkeypatch.setattr(journey, "read", current)
+    before = snapshot(folder)
+    code, result, _ = run_json(*answer_arguments(folder, read, pause="model_variant", option="adopt"))
+    assert code != 0 and result["error"]["code"] == "PAUSE_NOT_WAITING"
+    assert locks == [False, True]
     assert snapshot(folder) == before

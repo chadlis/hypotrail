@@ -136,8 +136,21 @@ def attempt_manifest_path(attempt_id: str) -> str:
     return f"{ATTEMPTS_DIR}/{attempt_id}/{MANIFEST_NAME}"
 
 
+def _missing_study(study):
+    return InvalidInputError(
+        "STUDY_NOT_FOUND",
+        f"no Study here: {Path(study) / STUDY_FILE} does not exist (create one with `init`)",
+        stage="study",
+        details={"study": str(study)},
+    )
+
+
 def read_owned_spec(study) -> dict:
     """Read the StudySpec through a pinned handle to its singly linked regular file."""
+    try:
+        (Path(study) / STUDY_FILE).lstat()
+    except (FileNotFoundError, NotADirectoryError):
+        raise _missing_study(study) from None
     with artifacts.open_owned(Path(study), STUDY_FILE) as source:
         spec = canonical.loads(source.read())
     contracts.validate(spec)
@@ -148,12 +161,7 @@ def read_spec(study) -> dict:
     """The StudySpec of `study`, validated against the contract schema."""
     path = Path(study) / STUDY_FILE
     if not path.is_file():
-        raise InvalidInputError(
-            "STUDY_NOT_FOUND",
-            f"no Study here: {path} does not exist (create one with `init`)",
-            stage="study",
-            details={"study": str(study)},
-        )
+        raise _missing_study(study)
     spec = canonical.loads(path.read_bytes())
     contracts.validate(spec)
     return spec
