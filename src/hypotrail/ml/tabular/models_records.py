@@ -4,7 +4,7 @@ import os
 import re
 import stat
 from collections.abc import Mapping, Sequence
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -117,7 +117,9 @@ def _require_owned_path(study: Path, relative: str) -> Path:
     return path
 
 
-def _owned_bytes(study: Path, relative: str) -> bytes:
+@contextmanager
+def _open_owned(study: Path, relative: str):
+    """Open a singly linked regular Study file through pinned POSIX directory descriptors."""
     path = _require_owned_path(study, relative)
     flags = os.O_RDONLY | os.O_NOFOLLOW
     # The writer holds the Study lock. Pin each directory too, so replacing any path
@@ -131,13 +133,18 @@ def _owned_bytes(study: Path, relative: str) -> bytes:
                 directory = os.open(component, flags | os.O_DIRECTORY, dir_fd=directory)
                 opened.callback(os.close, directory)
             fd = os.open(path.name, flags | os.O_NONBLOCK, dir_fd=directory)
-            with os.fdopen(fd, "rb") as source:
+            with os.fdopen(fd, "rb", buffering=0) as source:
                 info = os.fstat(fd)
                 if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not os.path.samestat(entry, info):
                     raise _invalid_prefix()
-                return source.read()
+                yield source
     except OSError:
         raise _invalid_prefix() from None
+
+
+def _owned_bytes(study: Path, relative: str) -> bytes:
+    with _open_owned(study, relative) as source:
+        return source.read()
 
 
 def _owned_verified(study: Path, ref: dict) -> bytes:
@@ -208,11 +215,11 @@ def _attempt_observation(
     return observation, manifest, references, size
 
 
-def _read_assessment(path: Path, assessment_id: str, observation_set_id: str, summary: dict) -> dict:
+def _read_assessment(source_file, assessment_id: str, observation_set_id: str, summary: dict) -> dict:
     # The DEV link is near the front of this canonical record, before any rescoring entries.
     # Use one unbuffered file so neither preflight nor reopening can consume an unrelated body.
     head = bytearray()
-    with path.open("rb", buffering=0) as source:
+    with source_file as source:
         def take() -> bytes:
             byte = source.read(1)
             if not byte:
@@ -259,19 +266,20 @@ def _read_assessment(path: Path, assessment_id: str, observation_set_id: str, su
 
 def _verify_assessment(
     study: Path, spec: dict, assessment_id: str, observation_set_id: str, references: dict, scorer: scorers.Scorer,
-    size: int,
+    size: int, *, owned_handles=False,
 ) -> None:
     folder = f"{layout.ASSESSMENTS_DIR}/{assessment_id}"
     path = _require_owned_path(study, f"{folder}/assessment.json")
     shape = assess.development_summary(
         scorer, size, spec["primary_metric"]["unit"], {"mae": None, "rmse": None, "mean_residual": None},
     )
-    record = _read_assessment(path, assessment_id, observation_set_id, shape)
+    source = _open_owned(study, f"{folder}/assessment.json") if owned_handles else path.open("rb", buffering=0)
+    record = _read_assessment(source, assessment_id, observation_set_id, shape)
     if (
         record["assessment_id"] != assessment_id or record["observation_set_id"] != observation_set_id
         or record["study_revision"] != revisions.identity(spec) or record["references_ref"] != references
         or record["scorer"] != {"id": scorer.id, "version": scorer.version, "config_digest": scorer.config_digest}
-        or record["per_item_ref"]["path"] != f"{folder}/per_item.csv"
+        or record["rescoring"] is not None or record["per_item_ref"]["path"] != f"{folder}/per_item.csv"
     ):
         raise _invalid_prefix()
 
@@ -405,6 +413,13 @@ def models_evidence(
     )
 
 
+def _require_fresh_ids(previous: Sequence[Mapping], *identifiers: str) -> None:
+    if len(set(identifiers)) != len(identifiers) or any(
+        item["id"] in identifiers for entry in previous for item in entry.get("written", ())
+    ):
+        raise _invalid_prefix()
+
+
 def _assess_model(
     study: Path, evidence: ModelsEvidence, observation_set_id: str, scorer_id: str, references_id: str,
     *, read_sequence: int,
@@ -435,22 +450,31 @@ def _assess_model(
             raise _invalid_prefix()
         requests = model_requests(spec, evidence.continuation)
         index = len(prefix) // 4
-        if index:
-            _written_ids(prefix[:2], study_write.RUN_ML, requests[0], study_write.ATTEMPT, "observation_set")
-            _written_ids(prefix[2:4], study_write.ASSESS, None, study_write.ASSESSMENT)
+        workload = layout.tabular_workload_ref(spec)
+        scorer = scorers.get(scorer_id)
         attempt_id, minted = _written_ids(prefix[-2:], study_write.RUN_ML, requests[index], study_write.ATTEMPT, "observation_set")
-        if minted != observation_set_id or minted == attempt_id or any(
-            item["id"] in (attempt_id, minted) for entry in entries[:-2] for item in entry.get("written", ())
-        ):
+        if minted != observation_set_id:
             raise _invalid_prefix()
+        _require_fresh_ids(entries[:-2], attempt_id, minted)
+        if index:
+            baseline, baseline_observations = _written_ids(
+                prefix[:2], study_write.RUN_ML, requests[0], study_write.ATTEMPT, "observation_set",
+            )
+            earlier, = _written_ids(prefix[2:4], study_write.ASSESS, None, study_write.ASSESSMENT)
+            _require_fresh_ids(entries[:start], baseline, baseline_observations, earlier)
+            _, _, refs, size = _attempt_observation(
+                study, spec, workload, _CONFIGURATIONS[0], requests[0], evidence.development_sha256,
+                baseline, baseline_observations, None, owned_handles=True,
+            )
+            _verify_assessment(study, spec, earlier, baseline_observations, refs, scorer, size, owned_handles=True)
         observation, manifest, references, size = _attempt_observation(
-            study, spec, layout.tabular_workload_ref(spec), _CONFIGURATIONS[index], requests[index], evidence.development_sha256,
+            study, spec, workload, _CONFIGURATIONS[index], requests[index], evidence.development_sha256,
             attempt_id, minted, evidence.preparation.manifest() if index else None, owned_handles=True,
         )
         for ref in (observation["population_ref"], *observation["raw_refs"], observation["normalized_ref"], references):
             _require_owned_path(study, ref["path"])
         return assess._publish_assessment(
-            study, write, spec, observation, manifest, references, scorers.get(scorer_id), first_count=size, read_verified=_owned_verified,
+            study, write, spec, observation, manifest, references, scorer, first_count=size, read_verified=_owned_verified,
         )
 
 
