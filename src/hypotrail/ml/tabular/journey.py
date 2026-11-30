@@ -409,6 +409,7 @@ def read(
     capture_model_proposal: Callable[[_ModelProposal], None] | None = None, model_decision_step: _ModelDecisionStep | None = None,
     model_preflight: bool = False, completed_final: models_records.CompletedFinal | None = None,
     final_conclusion: FinalConclusionEvidence | None = None,
+    capture_conclusion_option: Callable[[list[Segment]], None] | None = None,
 ) -> dict:
     """Read the framing pause from the frozen declaration and the Study's Write journal.
 
@@ -417,6 +418,8 @@ def read(
     Reporting the criterion outcome requires a caller-verified aggregate and criterion assessment.
     """
     if final_conclusion is not None and (completed_final is None or part != "pause" or value not in (None, "adopt_model")):
+        raise _completed_path_unavailable()
+    if capture_conclusion_option is not None and (final_conclusion is None or value != "adopt_model"):
         raise _completed_path_unavailable()
     if completed_final is not None:
         from ...core import study as layout
@@ -751,7 +754,9 @@ def read(
             ) if criterion is not None else None
             if rendered is None:
                 raise _completed_path_unavailable()
-            restatement, _ = rendered
+            restatement, option = rendered
+            if capture_conclusion_option is not None:
+                capture_conclusion_option(option)
         if restatement is not None:
             context["restatement"] = restatement
         pause = guide.enrich(guide.pause(steps, spec["revision"], context), templates, lambda *_: None)
@@ -1034,6 +1039,36 @@ def read(
         "predictions": [],
         "whatif": None,
         "after": None,
+    }
+
+
+def prepare_linear_conclusion_answer(
+    study: Path, spec: Mapping, workload: Mapping, completed_final: models_records.CompletedFinal,
+    final_conclusion: FinalConclusionEvidence, *, words: Sequence[str],
+) -> dict:
+    """Prepare fields for an already relayed answer under the caller's Study lock."""
+    if (
+        isinstance(words, str) or not words or any(not isinstance(text, str) or not text for text in words)
+        or sum(len(text) for text in words) > 16000
+    ):
+        raise InvalidInputError(
+            "ARGUMENTS_NOT_VALID", "Give the words relayed for the Conclusion.", stage="config",
+        )
+
+    option_copy: list[list[Segment]] = []
+    pause = read(
+        study, spec, workload, part="pause", since=None, language="en", value="adopt_model",
+        completed_final=completed_final, final_conclusion=final_conclusion,
+        capture_conclusion_option=option_copy.append,
+    )["pause"]
+    option, = option_copy
+    return {
+        "question": "".join(segment["text"] for segment in pause["question"]),
+        "question_id": "journey:conclusion",
+        "option": "".join(segment["text"] for segment in option),
+        "option_id": pause["value"]["id"],
+        "cited_ids": sorted(pause["cited_ids"]),
+        "words": {"texts": list(words), "channel": decisions.CHAT_RELAYED, "by": None, "authenticated": False},
     }
 
 

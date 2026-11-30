@@ -1197,6 +1197,30 @@ def _check_linear_conclusion_proposal(study, spec, workload, final, criterion_id
     ]
     assert proposal["cited_ids"] == [spec["revision"], *final.citations]
     assert proposal["value"]["id"] == "adopt_model" and not proposal["delegable"]
+    words = ["  Synthetic confirmation, in the person's own words.\n", "A separate line.  "]
+    answer = journey.prepare_linear_conclusion_answer(
+        study, spec, workload, final, summary, words=words,
+    )
+    assert answer == {
+        "question": chat[3]["question"],
+        "question_id": "journey:conclusion",
+        "option": (
+            "On the 1 rows of the final test, set aside before any look, the linear model is off by 2.88 mpg "
+            "on average. The criterion fixed in advance is met. The study says nothing about cars more recent "
+            "than these data, nor about why: weight is associated with fuel efficiency, nothing more."
+        ),
+        "option_id": "adopt_model",
+        "cited_ids": sorted([spec["revision"], *final.citations]),
+        "words": {"texts": words, "channel": "chat_relayed", "by": None, "authenticated": False},
+    }
+    assert answer["words"]["texts"] is not words
+    for missing in ([], [""], ["x" * 16001]):
+        with pytest.raises(InvalidInputError):
+            journey.prepare_linear_conclusion_answer(study, spec, workload, final, summary, words=missing)
+    with pytest.raises(IntegrityError):
+        journey.prepare_linear_conclusion_answer(
+            study, spec, workload, final, summary._replace(criterion_decision_id="different-criterion"), words=words,
+        )
     for field in (proposal["question"], proposal["proposal"], proposal["value"]["words"]):
         cited, = (part for part in field if "record_id" in part)
         assert cited == {
