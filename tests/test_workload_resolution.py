@@ -285,8 +285,8 @@ def test_every_command_the_parser_defines_either_takes_the_flag_or_reads_no_work
 
     walk(cli.build_parser(), [])
     # A new command must appear in the Workload list or in this inventory of commands that operate without one.
-    # `review import` reads the aggregate receipt and the ordinary Study only.
+    # `review import` reads the aggregate receipt and the ordinary Study only. `explore` uses the Study's frozen declaration.
     assert leaves - _parsers_taking_the_flag() == {
         "status", "figures", "journey", "journey answer", "journey advance", "lesson", "recover", "data fetch", "decide",
-        "deviation", "review import", "numbers check",
+        "deviation", "review import", "numbers check", "explore",
     }

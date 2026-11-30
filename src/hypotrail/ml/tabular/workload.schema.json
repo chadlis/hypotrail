@@ -38,6 +38,16 @@
     "target_column": {"$ref": "#/$defs/text"},
     "target_unit": {"$ref": "#/$defs/text"},
     "prediction_moment": {"$ref": "#/$defs/text"},
+    "split_order_column": {"$ref": "#/$defs/text", "description": "The declared numeric time column for an ordered fold chart."},
+    "preparation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["log_transform"],
+      "properties": {
+        "log_transform": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+        "missing_indicators": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/text"}}
+      }
+    },
     "columns": {
       "type": "object",
       "minProperties": 1,
@@ -95,6 +105,18 @@
       "properties": {
         "type": {"enum": ["numeric", "integer", "category", "string"]},
         "role": {"enum": ["feature", "target", "identifier", "group_id", "time"]},
+        "group": {"$ref": "#/$defs/text"},
+        "unit": {"$ref": "#/$defs/text"},
+        "special_missing": {
+          "description": "A source marker represented by an empty cell in the development export.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "meaning"],
+          "properties": {
+            "value": {"$ref": "#/$defs/text"}, "meaning": {"$ref": "#/$defs/text"},
+            "status": {"$ref": "#/$defs/text"}, "source": {"$ref": "#/$defs/text"}
+          }
+        },
         "availability": {
           "type": "object",
           "additionalProperties": false,

@@ -21,6 +21,7 @@ agent = [
     "anyio==4.16.0",
 ]
 ml = [
+    "interpret-core==0.7.3",
     "numpy==2.5.4",
     "scikit-learn==1.9.1",
     "scipy==1.18.1",

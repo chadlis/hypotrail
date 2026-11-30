@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { handleLink } from "./links";
 import { openStudyRoute, openStationsPanel } from "./panel";
 import type { JourneyRead } from "./journey/controller";
+import { checkTextTool } from "./number-tool";
 import { chooseStudy } from "./studies";
 import { decideTool, packReadTool as readTool, runTool } from "./tools";
 
@@ -13,6 +14,7 @@ export function activate(context: vscode.ExtensionContext, probe?: JourneyRead):
     vscode.lm.registerTool("hypotrail_read_study", readTool),
     vscode.lm.registerTool("hypotrail_decide", decideTool),
     vscode.lm.registerTool("hypotrail_run", runTool),
+    vscode.lm.registerTool("hypotrail_check_text", checkTextTool),
   );
 }
 

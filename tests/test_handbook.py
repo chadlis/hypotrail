@@ -4183,7 +4183,7 @@ def test_the_commands_the_parser_defines_equal_the_rows_of_the_commands_index_an
     # #88 I: a command added to the parser without its handbook row fails; so does a row whose chapter does not describe it.
     rows = attrs_of(page, "commands-index", "data-command")
     assert sorted(rows) == sorted(parser_commands())
-    assert len(parser_commands()) == 23
+    assert len(parser_commands()) == 24
     assert rows["decide"]["data-chapter"] == "decisions"  # #109 Tightened H: the new chapter describes it
     assert rows["deviation"]["data-chapter"] == "decisions"
     assert rows["figures"]["data-chapter"] == "decisions"
@@ -4227,6 +4227,11 @@ RECORD_TABLES = {  # each record definition of the contract schema: where the ha
     "Comparison": ("record", "comparison-fields"),
     "DescriptiveMeasures": ("record", "comparison-parts"),
     "Delta": ("record", "comparison-parts"),
+    "TabularComparison": ("record", "comparison-parts"),
+    "TabularModelMetrics": ("record", "comparison-parts"),
+    "TabularMetricBounds": ("record", "comparison-parts"),
+    "TabularPairedMetrics": ("record", "comparison-parts"),
+    "TabularPairBounds": ("record", "comparison-parts"),
     "FreezeRecord": ("field", "freeze-fields", "freeze"),
     "ExposureEntry": ("field", "entry-fields", None),
     "WriteJournalBegin": ("record", "write-journal-fields"),
@@ -4624,7 +4629,7 @@ def test_chapter_04_table_gives_the_commands_that_take_the_read_sequence_as_the_
         action = option(*[word for word in command.split() if not word.startswith("--")])
         assert action is not None, command
         assert ("required" if action.required else "optional") == value, command
-    assert given["decide"] == "required" and given["report"] == "optional"
+    assert given["decide"] == given["explore"] == "required" and given["report"] == "optional"
 
 
 def test_chapter_04_prose_does_not_restate_the_write_sequence_tables_or_list_the_commands_that_take_the_read_sequence():
@@ -5827,7 +5832,7 @@ def test_the_copilot_tools_table_of_chapter_18_equals_the_manifest_both_ways(pag
     tools = {(row["data-tool"], row["data-reference"], row["data-activation"]) for row in rows if "data-reference" in row}
     inputs = {(row["data-tool"], row["data-input"], row["data-required"]) for row in rows if "data-input" in row}
     expected_tools, expected_inputs = copilot_rows_of_the_manifest()
-    assert len(expected_tools) == 3 and len(expected_inputs) == 17
+    assert len(expected_tools) == 4 and len(expected_inputs) == 20
     assert sorted(tools - expected_tools) == [] and sorted(expected_tools - tools) == []
     assert sorted(inputs - expected_inputs) == [] and sorted(expected_inputs - inputs) == []
     assert len(rows) == len(tools) + len(inputs)
@@ -5845,9 +5850,9 @@ def test_the_prose_of_the_copilot_tools_section_restates_no_value_of_its_table(p
     assert found == []
 
 
-def test_the_readme_names_the_three_copilot_tools():
+def test_the_readme_names_the_four_copilot_tools():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    for name in ("hypotrail_read_study", "hypotrail_decide", "hypotrail_run"):
+    for name in ("hypotrail_read_study", "hypotrail_decide", "hypotrail_run", "hypotrail_check_text"):
         assert re.search(rf"`{name}`", readme), name
 
 
@@ -5970,16 +5975,17 @@ def test_the_template_names_both_kinds_of_decider(page):
         assert f"`{author}`" in template, author
 
 
-# The run tool, which the template does not name: the template stays as it was (chadlis/hypotrail#281, "Out of scope": "any change to
-# `hypotrail_decide` or `clients/vscode/copilot-instructions.md`").
-NOT_IN_THE_TEMPLATE = {"hypotrail_run"}
+# The existing template keeps its tool list until the Parity v1 guide rewrite (T24). The run tool was left out of the
+# template when it was contributed, as required by chadlis/hypotrail#281.
+NOT_IN_THE_TEMPLATE = {"hypotrail_run", "hypotrail_check_text"}
 
 
-def test_the_tools_the_template_names_are_the_tools_the_manifest_contributes_but_the_run_tool_both_ways(page):
+def test_the_tools_the_template_names_are_the_tools_the_manifest_contributes_for_the_legacy_guide_both_ways(page):
     named = set(re.findall(r"hypotrail_[a-z_]+", instructions_template(page)))
     manifest = json.loads((CLIENT / "package.json").read_text(encoding="utf-8"))
-    contributed = {entry["name"] for entry in manifest["contributes"]["languageModelTools"]} - NOT_IN_THE_TEMPLATE
-    assert sorted(named - contributed) == [] and sorted(contributed - named) == []
+    contributed = {entry["name"] for entry in manifest["contributes"]["languageModelTools"]}
+    assert named.isdisjoint(NOT_IN_THE_TEMPLATE)
+    assert contributed == named | NOT_IN_THE_TEMPLATE
 
 
 def test_the_readme_names_the_destination_and_where_to_look_names_the_template_path_that_chapter_18_gives(page):

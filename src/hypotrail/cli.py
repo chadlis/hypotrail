@@ -332,8 +332,12 @@ def build_parser() -> argparse.ArgumentParser:
     check_numbers.add_argument("--study", required=True, type=Path, metavar="DIR", help="the Study to read")
     check_numbers.add_argument("--text", required=True, metavar="FILE|-", help="UTF-8 text to check, or - for standard input")
     check_numbers.add_argument("--user-text", type=Path, metavar="FILE", help="UTF-8 text from the person whose numbers can also be repeated")
+    check_numbers.add_argument(
+        "--user-text-stdin", action="store_true",
+        help="with --text=- and without --user-text, read a UTF-8 JSON object with text and user_text strings",
+    )
     check_numbers.add_argument("--json", action="store_true", help="print one JSON object")
-    check_numbers.set_defaults(handler=_check_numbers)
+    check_numbers.set_defaults(handler=_check_numbers, number_check_parser=check_numbers)
 
     figures = commands.add_parser(
         "figures",
@@ -358,6 +362,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     profile.add_argument("--json", action="store_true", help="print one JSON object")
     profile.set_defaults(handler=_profile)
+
+    explore = commands.add_parser("explore", help="record a development analysis of a tabular Study")
+    explore.add_argument("--study", required=True, type=Path, metavar="DIR")
+    explore.add_argument("--analysis", required=True, metavar="NAME")
+    explore.add_argument("--column", metavar="C", help="the feature or time column for distribution or mean_by")
+    explore.add_argument("--request-id", required=True, metavar="ID")
+    _add_read_sequence(explore, required=True)
+    explore.add_argument("--json", action="store_true", help="print one JSON object")
+    explore.set_defaults(handler=_explore)
 
     journey = commands.add_parser("journey", help="read the accompanied journey of a tabular Study")
     journey.add_argument("--study", type=Path, metavar="DIR", help="the Study to read")
@@ -553,6 +566,24 @@ def _emit(payload: dict, as_json: bool, human: str) -> None:
     print(json.dumps(payload, indent=2) if as_json else human)
 
 
+def _emit_run_tool_write(args, payload: dict, human: str, *, details_line: str | None = None) -> None:
+    """Attach the current panel line to a successful writer's chat receipt."""
+    # Journey advance children share the writer guard and get their own pause in the parent.
+    if args.json and _from_run_tool() and os.environ.get("HYPOTRAIL_RUN_TOOL_RECEIPT") == "1":
+        try:
+            pause = _advance_view(args.study).get("pause") or {}
+            panel_line = pause.get("panel_line")
+        except Exception:
+            # An unavailable pause does not change the outcome of the completed write.
+            panel_line = None
+        payload = {**payload, "panel_line": panel_line, "details_line": details_line}
+    _emit(payload, args.json, human)
+
+
+def _run_details_line(configuration, request_id, observation_set_id) -> str:
+    return f"Configuration {configuration} · request {request_id} · Observation set {observation_set_id or 'none'}"
+
+
 def _data_verify(args) -> int:
     from hypotrail.core import data
 
@@ -724,7 +755,10 @@ def _run_ml(args) -> int:
         + (" (recorded earlier: nothing was recomputed)" if replayed else "")
         + _observation_set_note(observation_set_id)
     )
-    _emit({"ok": True, "replayed": replayed, "attempt": manifest, "observation_set_id": observation_set_id}, args.json, human)
+    _emit_run_tool_write(
+        args, {"ok": True, "replayed": replayed, "attempt": manifest, "observation_set_id": observation_set_id}, human,
+        details_line=_run_details_line(args.config, args.request_id, observation_set_id),
+    )
     return EXIT_OK
 
 
@@ -761,7 +795,10 @@ def _run_agent(args) -> int:
         + _observation_set_note(observation_set_id)
     )
     _print_warnings(warnings)
-    _emit({"ok": True, "replayed": replayed, "attempt": manifest, "observation_set_id": observation_set_id, "warnings": warnings}, args.json, human)
+    _emit_run_tool_write(
+        args, {"ok": True, "replayed": replayed, "attempt": manifest, "observation_set_id": observation_set_id, "warnings": warnings}, human,
+        details_line=_run_details_line(args.config, args.request_id, observation_set_id),
+    )
     return EXIT_OK
 
 
@@ -846,7 +883,7 @@ def _assess(args) -> int:
         f"Assessment {record['assessment_id']}: {metric['id']} {value} over {counts['scored']} of "
         f"{counts['expected']} expected Items ({counts['unscored']} unscored, {counts['errored']} errored)" + _rescoring_note(record)
     )
-    _emit({"ok": True, "assessment": record}, args.json, human)
+    _emit_run_tool_write(args, {"ok": True, "assessment": record}, human)
     return EXIT_OK
 
 
@@ -866,7 +903,7 @@ def _assess_agent(args) -> int:
         f"Assessment {record['assessment_id']}: primary Criterion {record['primary_criterion']}: {counts['correct']} correct of {counts['expected']} expected Episodes "
         f"({counts['scored']} scored, {counts['unscored']} unscored, {counts['errored']} errored); {quality['id']} {shown(quality)}, {share['id']} {shown(share)}" + _rescoring_note(record)
     )
-    _emit({"ok": True, "assessment": record}, args.json, human)
+    _emit_run_tool_write(args, {"ok": True, "assessment": record}, human)
     return EXIT_OK
 
 
@@ -906,8 +943,14 @@ def _profile_read(examples_dir):
 def _compare(args) -> int:
     from hypotrail.core import agent_comparison, comparison, intervals
 
+    def tabular_compare(study, spec, control, candidate):
+        from hypotrail.ml.tabular.comparison import prepare_comparison
+
+        return prepare_comparison(study, spec, control, candidate)
+
     record = comparison.compare(
-        args.study, args.control, args.candidate, args.factor, live_basis=_live_basis(args.examples_dir), read_sequence=args.read_sequence, run_tool=_from_run_tool()
+        args.study, args.control, args.candidate, args.factor, live_basis=_live_basis(args.examples_dir),
+        read_sequence=args.read_sequence, run_tool=_from_run_tool(), tabular_compare=tabular_compare,
     )
     if evaluator.inside():
         from hypotrail.report import ranking
@@ -943,7 +986,7 @@ def _compare(args) -> int:
         states = [entry["state"] for entry in record["settings"]["keys"]]
         human += "; settings: " + ", ".join(f"{states.count(state)} {state}" for state in agent_comparison.SETTING_STATES)
     _print_warnings(record["warnings"])
-    _emit({"ok": True, "comparison": record}, args.json, human)
+    _emit_run_tool_write(args, {"ok": True, "comparison": record}, human)
     return EXIT_OK
 
 
@@ -958,7 +1001,7 @@ def _report_command(args) -> int:
         return EXIT_OK
     recorded = result["exposure"]
     human = f"Report written to {result['out']}" + (f" (an Exposure: journal entry {recorded['entry_id']})" if recorded["recorded"] else " (no public_check Item shown: no Exposure recorded)")
-    _emit({"ok": True, "report": result}, args.json, human)
+    _emit_run_tool_write(args, {"ok": True, "report": result}, human)
     return EXIT_OK
 
 
@@ -1050,12 +1093,27 @@ def _number_evidence(study, revision):
 
 
 def _check_numbers(args) -> int:
-    from hypotrail.core import numtrace, study
+    from hypotrail.core import canonical, numtrace, study
 
     spec = study.read_spec(args.study)
     evaluator.refuse_protected(spec, stage="numbers_check")
-    text = sys.stdin.read() if args.text == "-" else Path(args.text).read_text(encoding="utf-8")
-    user_text = args.user_text.read_text(encoding="utf-8") if args.user_text else ""
+    if args.user_text_stdin:
+        if args.text != "-" or args.user_text is not None:
+            args.number_check_parser.error("Use --user-text-stdin with --text=- and without --user-text.")
+        try:
+            texts = canonical.loads(sys.stdin.buffer.read())
+        except InvalidInputError:
+            texts = None
+        if (
+            not isinstance(texts, dict)
+            or set(texts) != {"text", "user_text"}
+            or not all(isinstance(value, str) for value in texts.values())
+        ):
+            args.number_check_parser.error("Give one JSON object with string text and user_text fields on standard input.")
+        text, user_text = texts["text"], texts["user_text"]
+    else:
+        text = sys.stdin.read() if args.text == "-" else Path(args.text).read_text(encoding="utf-8")
+        user_text = args.user_text.read_text(encoding="utf-8") if args.user_text else ""
     results = _number_evidence(args.study, spec["revision"])
     findings = numtrace.findings(text, results, user_text=user_text)
     clean = not findings
@@ -1084,6 +1142,16 @@ def _profile(args) -> int:
 
     read = profile.profile(args.study, args.examples_dir)
     _emit({"ok": True, **read}, args.json, "\n".join(_profile_lines(read)))
+    return EXIT_OK
+
+
+def _explore(args) -> int:
+    from hypotrail.ml.tabular.explore import explore
+
+    receipt, replayed = explore(
+        args.study, args.analysis, args.column, request_id=args.request_id, read_sequence=args.read_sequence,
+    )
+    _emit_run_tool_write(args, {"ok": True, "exploration": receipt, "replayed": replayed}, f"Exploration {receipt['exploration_id']}")
     return EXIT_OK
 
 
@@ -1370,8 +1438,7 @@ def _journey_advance(args) -> int:
             previous = reply
             ran.append({"command": command, "line": lines[index]})
             if command == "run":
-                observation = reply.get("observation_set_id") or "none"
-                details.append(f"Configuration {values.get('--config')} · request {values['--request-id']} · Observation set {observation}")
+                details.append(_run_details_line(values.get("--config"), values["--request-id"], reply.get("observation_set_id")))
         except HypotrailError as refusal:
             error, exit_code = refusal.to_dict(), refusal.exit_code
             refused = {"command": plan.get("command") if isinstance(plan, dict) else None, "started": started}

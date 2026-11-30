@@ -24,6 +24,7 @@ from test_exposure import MAE
 from test_ranking_evaluation_review import import_receipt, write_receipt
 from test_run_ml import Instruments, killed
 from test_study_lock import held_by_another_process, recover
+from test_tabular_init import initialize as initialize_tabular, tabular_inputs
 
 ROOT = Path(__file__).resolve().parent.parent
 KEPT = ROOT / "docs" / "handbook" / "traces" / "campaign-public-check" / "study"
@@ -186,6 +187,14 @@ def review_import_scenario(tmp_path):
     return study, lambda: import_receipt(study, receipt, seq(study))
 
 
+def explore_scenario(tmp_path):
+    study = tmp_path / "study"
+    initialize_tabular(tabular_inputs(tmp_path, ordered_split=False), study)
+    return study, lambda: run_json(
+        "explore", "--study", study, "--analysis", "split", "--request-id", "w-explore", "--read-sequence", seq(study),
+    )
+
+
 WRITERS = {
     "init": init_new,
     "init --new-revision": init_new_revision,
@@ -200,6 +209,7 @@ WRITERS = {
     "decide": decide_scenario,
     "review import": review_import_scenario,
     "deviation": deviation_scenario,
+    "explore": explore_scenario,
 }
 
 
@@ -375,6 +385,7 @@ KEYS = {
     "decide": {"ok", "replayed", "decision"},
     "review import": {"ok", "review"},
     "deviation": {"ok", "replayed", "declared_deviation"},
+    "explore": {"ok", "replayed", "exploration"},
 }
 
 

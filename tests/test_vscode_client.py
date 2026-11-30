@@ -770,7 +770,7 @@ def test_the_manifest_contributes_the_study_and_stations_commands_and_their_titl
 
 # --- the Copilot tools ----------------------------------------------------------------------------------------------------------
 
-# The two language-model tools, by name, with the reference name and the input schema each is contributed with.
+# The language-model tools, by name, with the reference name and the input schema each is contributed with.
 TOOLS = {
     "hypotrail_read_study": {
         "toolReferenceName": "hypotrailStudy",
@@ -797,11 +797,20 @@ TOOLS = {
         },
         "required": ["question", "option", "author", "cited_ids", "read_sequence", "study"],
     },
+    "hypotrail_check_text": {
+        "toolReferenceName": "hypotrailCheckText",
+        "properties": {
+            "study": {"type": "string"},
+            "text": {"type": "string"},
+            "user_text": {"type": "string"},
+        },
+        "required": ["study", "text"],
+    },
     "hypotrail_run": {
         "toolReferenceName": "hypotrailRun",
         "properties": {
             "study": {"type": "string"},
-            "command": {"type": "string", "enum": ["run", "import", "assess", "compare", "profile", "report"]},
+            "command": {"type": "string", "enum": ["run", "import", "assess", "compare", "profile", "report", "explore"]},
             "arguments": {"type": "array", "items": {"type": "string"}},
             "read_sequence": {"type": "integer", "minimum": 0},
         },
@@ -815,10 +824,10 @@ def manifest_tools() -> dict:
     return {entry.get("name"): entry for entry in read_json(CLIENT / "package.json").get("contributes", {}).get("languageModelTools", [])}
 
 
-def test_the_manifest_contributes_the_three_copilot_tools_their_reference_names_and_activation_events_and_no_other():
+def test_the_manifest_contributes_the_four_copilot_tools_their_reference_names_and_activation_events_and_no_other():
     manifest = read_json(CLIENT / "package.json")
     tools = manifest_tools()
-    assert len(manifest.get("contributes", {}).get("languageModelTools", [])) == 3
+    assert len(manifest.get("contributes", {}).get("languageModelTools", [])) == 4
     assert set(tools) == set(TOOLS)
     for name, expected in TOOLS.items():
         assert tools[name]["name"] == name
@@ -826,7 +835,10 @@ def test_the_manifest_contributes_the_three_copilot_tools_their_reference_names_
         assert tools[name]["canBeReferencedInPrompt"] is True, name
         assert tools[name]["inputSchema"]["type"] == "object", name
     events = manifest.get("activationEvents", [])
-    expected = ["onUri", "onLanguageModelTool:hypotrail_read_study", "onLanguageModelTool:hypotrail_decide", "onLanguageModelTool:hypotrail_run"]
+    expected = [
+        "onUri", "onLanguageModelTool:hypotrail_read_study", "onLanguageModelTool:hypotrail_decide",
+        "onLanguageModelTool:hypotrail_run", "onLanguageModelTool:hypotrail_check_text",
+    ]
     assert sorted(events) == sorted(expected)
     for event in expected:
         assert event in events, event
