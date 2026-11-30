@@ -438,53 +438,60 @@ def _verify_baseline(study: Path, spec: dict, evidence: ModelsEvidence, entries:
     _verify_assessment(study, spec, earlier, baseline_observations, refs, scorer, size, owned_handles=True)
 
 
-def _assess_model(
+def assess_model(
     study: Path, evidence: ModelsEvidence, observation_set_id: str, scorer_id: str, references_id: str,
     *, read_sequence: int,
 ) -> dict:
     """Score the Observation just minted by the pending Models run, under the ordinary Assessment lock."""
-    study = Path(study)
-    if study.resolve() != evidence.study.resolve() or scorer_id != evidence.scorer_id or references_id != assess.REFERENCES_ID:
+    from hypotrail.ml.assess import assess as score
+
+    if Path(study).resolve() != evidence.study:
         raise _invalid_prefix()
-    study_write.check_read_sequence(study_write.ASSESS, read_sequence)
-    with study_write.locked(study, study_write.ASSESS, read_sequence=read_sequence, evaluator_stage=assess.STAGE) as write:
-        write.require_current()
-        spec = layout.read_spec(study)
-        evaluator.refuse_protected(spec, stage="study")
-        entries = write_journal.entries(study)
-        if (
-            spec != evidence.spec or len(entries) != read_sequence or read_sequence < evidence.sequence
-            or canonical.digest(entries[:evidence.sequence]) != evidence.journal_digest
-        ):
-            raise _invalid_prefix()
-        start = evidence.continuation["write_sequence"] + 1
-        decision_id, = _written_ids(
-            entries[start - 2:start], study_write.DECIDE, evidence.continuation["request_id"], study_write.DECISION,
-        )
-        if decision_id != evidence.continuation["decision_id"]:
-            raise _invalid_prefix()
-        prefix = entries[start:]
-        if len(prefix) not in (2, 6):
-            raise _invalid_prefix()
-        requests = model_requests(spec, evidence.continuation)
-        index = len(prefix) // 4
-        workload = layout.tabular_workload_ref(spec)
-        scorer = scorers.get(scorer_id)
-        attempt_id, minted = _written_ids(prefix[-2:], study_write.RUN_ML, requests[index], study_write.ATTEMPT, "observation_set")
-        if minted != observation_set_id:
-            raise _invalid_prefix()
-        _require_fresh_ids(entries[:-2], attempt_id, minted)
-        if index:
-            _verify_baseline(study, spec, evidence, entries, start)
-        observation, manifest, references, size = _attempt_observation(
-            study, spec, workload, _CONFIGURATIONS[index], requests[index], evidence.development_sha256,
-            attempt_id, minted, evidence.preparation.manifest() if index else None, owned_handles=True,
-        )
-        for ref in (observation["population_ref"], *observation["raw_refs"], observation["normalized_ref"], references):
-            _require_owned_path(study, ref["path"])
-        return assess._publish_assessment(
-            study, write, spec, observation, manifest, references, scorer, first_count=size, read_verified=_owned_verified,
-        )
+    return score(study, observation_set_id, scorer_id, references_id, read_sequence=read_sequence, _models_evidence=evidence)
+
+
+def assess_model_locked(
+    study: Path, write: study_write.Write, spec: dict, evidence: ModelsEvidence, observation_set_id: str,
+    scorer: scorers.Scorer, references_id: str,
+) -> dict:
+    """Internal Models path of the Assessment writer after it checks the current sequence under lock."""
+    read_sequence = write.read_sequence
+    if study.resolve() != evidence.study or scorer.id != evidence.scorer_id or references_id != assess.REFERENCES_ID:
+        raise _invalid_prefix()
+    evaluator.refuse_protected(spec, stage="study")
+    entries = write_journal.entries(study)
+    if (
+        spec != evidence.spec or len(entries) != read_sequence or read_sequence < evidence.sequence
+        or canonical.digest(entries[:evidence.sequence]) != evidence.journal_digest
+    ):
+        raise _invalid_prefix()
+    start = evidence.continuation["write_sequence"] + 1
+    decision_id, = _written_ids(
+        entries[start - 2:start], study_write.DECIDE, evidence.continuation["request_id"], study_write.DECISION,
+    )
+    if decision_id != evidence.continuation["decision_id"]:
+        raise _invalid_prefix()
+    prefix = entries[start:]
+    if len(prefix) not in (2, 6):
+        raise _invalid_prefix()
+    requests = model_requests(spec, evidence.continuation)
+    index = len(prefix) // 4
+    workload = layout.tabular_workload_ref(spec)
+    attempt_id, minted = _written_ids(prefix[-2:], study_write.RUN_ML, requests[index], study_write.ATTEMPT, "observation_set")
+    if minted != observation_set_id:
+        raise _invalid_prefix()
+    _require_fresh_ids(entries[:-2], attempt_id, minted)
+    if index:
+        _verify_baseline(study, spec, evidence, entries, start)
+    observation, manifest, references, size = _attempt_observation(
+        study, spec, workload, _CONFIGURATIONS[index], requests[index], evidence.development_sha256,
+        attempt_id, minted, evidence.preparation.manifest() if index else None, owned_handles=True,
+    )
+    for ref in (observation["population_ref"], *observation["raw_refs"], observation["normalized_ref"], references):
+        _require_owned_path(study, ref["path"])
+    return assess.publish_development_assessment(
+        study, write, spec, observation, manifest, references, scorer, first_count=size, read_verified=_owned_verified,
+    )
 
 
 def models_diagnostics(evidence: ModelsEvidence) -> dict:
