@@ -1214,7 +1214,9 @@ def _journey(args) -> int:
             print("".join(segment["text"] for segment in read["segments"]))
         return EXIT_OK
     pause = read["pause"] or {}
-    if args.step == "current" and args.value is not None and (pause.get("id"), pause.get("kind")) != ("success_criterion", "decision"):
+    if args.step == "current" and args.value is not None and (pause.get("id"), pause.get("kind")) not in (
+        ("success_criterion", "decision"), ("model_choice", "decision"),
+    ):
         args.journey_parser.error("The data card has no choice value")
     if args.step in ("structural_eda", "train_eda") and not pause:
         args.journey_parser.error("That step is unavailable in this journey")

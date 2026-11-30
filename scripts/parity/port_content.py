@@ -3281,6 +3281,17 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                     "guide_status": read_guide_status_copy(sources[f"{_ENGINE}/audience.py"]),
                 },
                 "criterion": read_criterion_copy(sources[f"{_ENGINE}/criterion.py"]),
+                "model_choice_proposals": {
+                    "linear": _approved_capture(
+                        "12-model_choice.chat.json", "7094fb2fb57dd59645a571e7c0531620740aada3277b32d34fb09a62cd0e070a",
+                    )[4]["record"]["value"],
+                    "ebm": _approved_proposal(
+                        "14-model_choice-pause.ebm.json", "e71b5b8258bbe0294978cc0dc881939815cad9056e57318f4386987f24f820fb",
+                    ),
+                    "mean_baseline": _approved_proposal(
+                        "14-model_choice-pause.reference.json", "bf74710d931eceb3d6195213eadfdea741c6a1a45af5a4b21895336624cbab0b",
+                    ),
+                },
                 "feature_and_measure_proposals": {
                     "feature_availability": feature_capture["pause"]["proposal_text"],
                     "feature_observation_unit": _approved_feature_observation_unit(),

@@ -37,3 +37,40 @@ def test_single_variant_and_rmse_follow_the_checked_evidence():
     ]
     assert "the root mean squared error (RMSE) and its paired interval" in templates["digest"][0]
     assert templates["digest"][0].endswith("The success criterion is not met on the development set.")
+
+
+@pytest.mark.parametrize("selected, capture", [
+    ("fit.linear", None), ("fit.variant:2", "ebm"), ("fit.baseline", "reference"),
+])
+def test_selected_model_binds_the_kept_proposal_and_all_comparisons(selected, capture):
+    folder = Path(__file__).parent / "fixtures/parity/reference-en"
+    transcript = json.loads((folder / "12-model_choice.chat.json").read_text())
+    expected = (json.loads((folder / f"14-model_choice-pause.{capture}.json").read_text())["proposal"]["result"]["restatement"]
+                if capture else transcript[4]["record"]["value"])
+    checked = _checked_models()
+    context, templates = journey._model_choice_picker(checked, selected)
+    assert context == {"restatement": expected, "cited_ids": list(checked["comparison_ids"])}
+    assert templates["value"] == {"id": selected, "words": expected}
+    assert templates["proposal"] == transcript[3]["parts"][1]["text"].replace(transcript[4]["record"]["value"], expected)
+
+
+def _checked_models():
+    return {
+        "configurations": {"linear": [], "ridge_nested_cv": [], "ebm": []}, "metric": "mae",
+        "comparison_ids": ("linear-comparison", "ridge-comparison", "ebm-comparison"),
+        "one_se": {"pick": "linear"}, "criterion": {"assessment": {"status": "met", "business_met": True}},
+    }
+
+
+@pytest.mark.parametrize("selected, pick, status, business_met", [
+    ("fit.linear", "ebm", "met", True), ("fit.linear", "linear", "uncertain", True),
+    ("fit.linear", "linear", "met", False), ("fit.variant", "linear", "met", True),
+    ("fit.variant:3", "linear", "met", True),
+])
+def test_unsubstantiated_model_proposals_are_unavailable(selected, pick, status, business_met):
+    from hypotrail.core.errors import InvalidInputError
+
+    checked = _checked_models()
+    checked.update(one_se={"pick": pick}, criterion={"assessment": {"status": status, "business_met": business_met}})
+    with pytest.raises(InvalidInputError):
+        journey._model_choice_picker(checked, selected)
