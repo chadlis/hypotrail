@@ -8,7 +8,7 @@ from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from hypotrail.core import artifacts, canonical, contracts, evaluator, explorations, exposure, revisions, scorers, study_write, write_journal
+from hypotrail.core import artifacts, canonical, contracts, evaluator, explorations, exposure, requests, revisions, scorers, study_write, write_journal
 from hypotrail.core import study as layout
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
@@ -147,7 +147,8 @@ def _owned_bytes(study: Path, relative: str) -> bytes:
         return source.read()
 
 
-def _owned_verified(study: Path, ref: dict) -> bytes:
+def read_owned_verified(study: Path, ref: dict) -> bytes:
+    """Read the pinned, singly linked Study file named by the verified reference."""
     return artifacts.verified_bytes(ref, _owned_bytes(study, ref["path"]))
 
 
@@ -196,7 +197,7 @@ def _attempt_observation(
     if len(refs) != 1 or refs[0]["path"] != observation_path:
         raise _invalid_prefix()
     _require_owned_path(study, observation_path)
-    read_verified = _owned_verified if owned_handles else artifacts.read_verified
+    read_verified = read_owned_verified if owned_handles else artifacts.read_verified
     observation = canonical.loads(read_verified(study, refs[0]))
     contracts.validate(observation)
     if (
@@ -420,6 +421,111 @@ def _require_fresh_ids(previous: Sequence[Mapping], *identifiers: str) -> None:
         raise _invalid_prefix()
 
 
+def _verify_baseline(study: Path, spec: dict, evidence: ModelsEvidence, entries: Sequence[Mapping], start: int) -> None:
+    """Verify the completed baseline run and its linked Assessment before the next Models writer."""
+    prefix = entries[start:start + 4]
+    requests = model_requests(spec, evidence.continuation)
+    workload = layout.tabular_workload_ref(spec)
+    scorer = scorers.get(evidence.scorer_id)
+    baseline, baseline_observations = _written_ids(
+        prefix[:2], study_write.RUN_ML, requests[0], study_write.ATTEMPT, "observation_set",
+    )
+    earlier, = _written_ids(prefix[2:4], study_write.ASSESS, None, study_write.ASSESSMENT)
+    _require_fresh_ids(entries[:start], baseline, baseline_observations, earlier)
+    _, _, refs, size = _attempt_observation(
+        study, spec, workload, _CONFIGURATIONS[0], requests[0], evidence.development_sha256,
+        baseline, baseline_observations, None, owned_handles=True,
+    )
+    _verify_assessment(study, spec, earlier, baseline_observations, refs, scorer, size, owned_handles=True)
+
+
+def require_model_study(study: Path, evidence: ModelsEvidence) -> None:
+    """Refuse a fit for a different Study before entering its ordinary writer."""
+    if study.resolve() != evidence.study:
+        raise _invalid_prefix()
+    _require_owned_path(study, layout.STUDY_FILE)
+
+
+def _owned_record(study: Path, relative: str) -> dict:
+    record = canonical.loads(_owned_bytes(study, relative))
+    contracts.validate(record)
+    return record
+
+
+def _owned_claim(study: Path, relative: str, kind: str, identifier: str) -> dict:
+    if not _ID.fullmatch(identifier):
+        raise _invalid_prefix()
+    record = _owned_record(study, relative)
+    if record.get("kind") != kind or record[f"{kind}_id"] != identifier:
+        raise _invalid_prefix()
+    return record
+
+
+def refuse_claimed_fit(claimed: dict, request_id: str, effective_config: dict, code_environment: dict) -> None:
+    """Refuse an Attempt outside the Models prefix without opening its input or output artifacts."""
+    differs = requests.differences(
+        requests.identity(claimed["effective_config"], claimed["code_environment"]), requests.identity(effective_config, code_environment),
+    )
+    if differs:
+        raise requests.conflict(request_id, claimed["attempt_id"], differs)
+    # A pending fit cannot already have an Attempt, even one of identical request identity.
+    raise _invalid_prefix()
+
+
+def pending_fit(
+    study: Path, write: study_write.Write, evidence: ModelsEvidence, config_id: str, partition: str, request_id: str,
+    retry_of: str | None,
+) -> tuple[dict, dict | None]:
+    """Authenticate the next Models fit and check its request namespace under the ordinary writer lock."""
+    if study.resolve() != evidence.study or partition != DEV or retry_of is not None:
+        raise _invalid_prefix()
+    read_sequence = write.read_sequence
+    spec = _owned_record(study, layout.STUDY_FILE)
+    evaluator.refuse_protected(spec, stage="study")
+    entries = [
+        _owned_record(study, f"{write_journal.JOURNAL_DIR}/{name}") for name in layout.record_names(study, write_journal.JOURNAL_DIR)
+    ]
+    if read_sequence is not None and read_sequence < len(entries):
+        raise write_journal.study_changed(read_sequence, len(entries), entries[read_sequence:])
+    write.require_current()
+    if (
+        spec != evidence.spec or len(entries) != read_sequence or read_sequence < evidence.sequence
+        or canonical.digest(entries[:evidence.sequence]) != evidence.journal_digest
+    ):
+        raise _invalid_prefix()
+
+    start = evidence.continuation["write_sequence"] + 1
+    decision_id, = _written_ids(
+        entries[start - 2:start], study_write.DECIDE, evidence.continuation["request_id"], study_write.DECISION,
+    )
+    if decision_id != evidence.continuation["decision_id"]:
+        raise _invalid_prefix()
+    offset = len(entries) - start
+    if offset not in (0, 4):
+        raise _invalid_prefix()
+    index = offset // 4
+    if config_id != _CONFIGURATIONS[index] or request_id != model_requests(spec, evidence.continuation)[index]:
+        raise _invalid_prefix()
+
+    workload_ref = layout.tabular_workload_ref(spec)
+    population = next(entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == "memberships")
+    declaration = evidence.declaration
+    expected_workload = artifacts.ref_of_bytes(
+        "artifacts/workload.json", canonical.dumps(declaration), media_type="application/json", role=layout.TABULAR_WORKLOAD_ROLE,
+    )
+    if (
+        workload_ref != expected_workload
+        or population["path"] != "artifacts/memberships.csv" or population["media_type"] != "text/csv"
+        or population["sha256"] != declaration["memberships"]["sha256"]
+    ):
+        raise _invalid_prefix()
+    read_owned_verified(study, workload_ref)
+    if index:
+        _verify_baseline(study, spec, evidence, entries, start)
+    claimed = write.claimed_attempt(_owned_claim, entries)
+    return workload_ref, claimed
+
+
 def assess_model(
     study: Path, evidence: ModelsEvidence, observation_set_id: str, scorer_id: str, references_id: str,
     *, read_sequence: int,
@@ -464,16 +570,7 @@ def assess_model_locked(
         raise _invalid_prefix()
     _require_fresh_ids(entries[:-2], attempt_id, minted)
     if index:
-        baseline, baseline_observations = _written_ids(
-            prefix[:2], study_write.RUN_ML, requests[0], study_write.ATTEMPT, "observation_set",
-        )
-        earlier, = _written_ids(prefix[2:4], study_write.ASSESS, None, study_write.ASSESSMENT)
-        _require_fresh_ids(entries[:start], baseline, baseline_observations, earlier)
-        _, _, refs, size = _attempt_observation(
-            study, spec, workload, _CONFIGURATIONS[0], requests[0], evidence.development_sha256,
-            baseline, baseline_observations, None, owned_handles=True,
-        )
-        _verify_assessment(study, spec, earlier, baseline_observations, refs, scorer, size, owned_handles=True)
+        _verify_baseline(study, spec, evidence, entries, start)
     observation, manifest, references, size = _attempt_observation(
         study, spec, workload, _CONFIGURATIONS[index], requests[index], evidence.development_sha256,
         attempt_id, minted, evidence.preparation.manifest() if index else None, owned_handles=True,
@@ -481,7 +578,7 @@ def assess_model_locked(
     for ref in (observation["population_ref"], *observation["raw_refs"], observation["normalized_ref"], references):
         _require_owned_path(study, ref["path"])
     return assess.publish_development_assessment(
-        study, write, spec, observation, manifest, references, scorer, first_count=size, read_verified=_owned_verified,
+        study, write, spec, observation, manifest, references, scorer, first_count=size, read_verified=read_owned_verified,
     )
 
 

@@ -7,12 +7,14 @@ from pathlib import Path
 
 import numpy as np
 
-from hypotrail.core import artifacts, attempts, canonical, environment, evaluator, exposure, revisions, study_write
+from hypotrail.core import (
+    artifacts, attempts, canonical, environment, evaluator, exposure, revisions, study_write,
+)
 from hypotrail.core import study as layout
 from hypotrail.core.errors import InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 from hypotrail.ml.study import MODE
-from hypotrail.ml.tabular import development, families, variants
+from hypotrail.ml.tabular import development, families, models_records, variants
 from hypotrail.ml.tabular.configuration import (
     INNER_FOLDS, INNER_SEED, RIDGE_ALPHA, RIDGE_GRID, Preparation, choose_ridge,
 )
@@ -24,6 +26,33 @@ def _csv(columns, rows) -> bytes:
     writer.writerow(columns)
     writer.writerows(rows)
     return out.getvalue().encode("utf-8")
+
+
+def fit_model(
+    study: Path, evidence: models_records.ModelsEvidence, config_id: str, request_id: str, *, read_sequence: int,
+) -> tuple[dict, bool]:
+    """Record the pending Models fit from the Preparation and Development pin captured by the journey."""
+    from hypotrail.ml.run import run_ml
+
+    models_records.require_model_study(Path(study), evidence)
+    return run_ml(study, config_id, DEV, request_id, read_sequence=read_sequence, _models_evidence=evidence)
+
+
+def fit_model_locked(
+    study: Path, write: study_write.Write, evidence: models_records.ModelsEvidence, config_id: str, partition: str,
+    request_id: str, retry_of: str | None,
+) -> tuple[dict, bool]:
+    """Validate the captured prefix and record the requested fit under the existing ML writer lock."""
+    workload_ref, claimed = models_records.pending_fit(study, write, evidence, config_id, partition, request_id, retry_of)
+    spec, declaration = evidence.spec, evidence.declaration
+    preparation = evidence.preparation if config_id == "linear" else None
+    data = development.read(
+        study, spec, declaration, expected_digest=evidence.development_sha256, read_verified=models_records.read_owned_verified,
+    )
+    return _record_fit(
+        study, write, spec, workload_ref, config_id, request_id, data, declaration, preparation,
+        variant=None, retry_of=None, bound=True, claimed=claimed,
+    )
 
 
 def run_locked(
@@ -67,6 +96,18 @@ def run_locked(
     except ValueError as error:
         raise InvalidInputError("WORKLOAD_DECLARATION_INVALID", str(error), stage="config") from None
     data = development.read(study, spec, declaration)
+    return _record_fit(
+        study, write, spec, workload_ref, config_id, request_id, data, declaration, preparation,
+        variant=variant, retry_of=retry_of,
+    )
+
+
+def _record_fit(
+    study: Path, write: study_write.Write, spec: dict, workload_ref: dict, config_id: str, request_id: str,
+    data: development.Development, declaration: Mapping, preparation: Preparation | None, *, variant: dict | None,
+    retry_of: str | None, bound: bool = False, claimed: dict | None = None,
+) -> tuple[dict, bool]:
+    declared = variant or {"kind": config_id}
     targets = [row[declaration["target_column"]] for row in data.rows]
     references_csv = _csv(("row_id", "y_true"), zip(data.ids, targets, strict=True))
     effective_config = {
@@ -90,9 +131,12 @@ def run_locked(
     if variant is not None:
         effective_config["study_revision"] = revisions.identity(spec)
     code_environment = environment.code_environment()
-    recorded = attempts.replayed(study, write, request_id, effective_config, code_environment)
-    if recorded is not None:
-        return recorded, True
+    if claimed is not None:
+        models_records.refuse_claimed_fit(claimed, request_id, effective_config, code_environment)
+    if not bound:
+        recorded = attempts.replayed(study, write, request_id, effective_config, code_environment)
+        if recorded is not None:
+            return recorded, True
     if variant is not None:
         manifests = (layout.read_manifest(study, attempt_id) for attempt_id in layout.attempt_ids(study))
         variants.require_variant_slot(spec, manifests, config_id)

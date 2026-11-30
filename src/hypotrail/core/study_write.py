@@ -81,9 +81,13 @@ def _find_exploration(study, request_id: str) -> str | None:
     spec = layout.available_spec(study)
     if spec is None or layout.tabular_workload_ref(spec) is None:
         return None
+    return _exploration_in(write_journal.entries(study), request_id)
+
+
+def _exploration_in(entries, request_id: str) -> str | None:
     return next((
         item["id"]
-        for entry in reversed(write_journal.entries(study))
+        for entry in reversed(entries)
         if entry["command"] == EXPLORE and entry["request_id"] == request_id and entry.get("outcome") == write_journal.COMPLETED
         for item in entry["written"]
         if item["kind"] == EXPLORATION
@@ -128,6 +132,25 @@ class Write:
         self._refuse_a_declared_deviation()
         self._refuse_an_exploration()
         write_journal.require_current(self.study, self.read_sequence)
+        return None
+
+    def claimed_attempt(self, read_claim, entries):
+        """Check the Attempt request namespace using the caller's owned metadata reader and journal snapshot."""
+        for identifier in layout.attempt_ids(self.study):
+            record = read_claim(self.study, layout.attempt_manifest_path(identifier), ATTEMPT, identifier)
+            if record["request_id"] == self.request_id:
+                return record
+        for folder, kind, conflict in (
+            (decisions.DECISIONS_DIR, DECISION, requests.conflict_with_a_decision),
+            (deviations.DEVIATIONS_DIR, DECLARED_DEVIATION, requests.conflict_with_a_declared_deviation),
+        ):
+            for name in layout.record_names(self.study, folder):
+                identifier = name.removesuffix(".json").partition("-")[2]
+                record = read_claim(self.study, f"{folder}/{name}", kind, identifier)
+                if record["request_id"] == self.request_id:
+                    raise conflict(self.request_id, identifier)
+        if (identifier := _exploration_in(entries, self.request_id)) is not None:
+            raise requests.conflict_with_an_exploration(self.request_id, identifier)
         return None
 
     def _refuse_a_declared_deviation(self) -> None:
