@@ -402,10 +402,25 @@ def test_native_variants_decision_binds_the_completed_models_pair_and_its_write(
         return models_records.variant_selection(evidence, journal, recorded_decisions=records)
 
     result = project(kept, outside)
-    assert result["adopted"] == selected and result["decision"]["decision_id"] == kept["decision_id"]
-    assert result["decision"]["level"] is None and result["decision"]["applies"]
-    context, templates = journey._current_variant_pause(DECLARATION, result, {kept["question_id"]})
-    assert context["availability"] == "blocked" and "choice_options" not in context and "then" not in templates
+    from hypotrail.core import journey as guide
+    def reopened(selection, previous, *, unchanged):
+        recorded, applying = guide.step_decisions(selection["decision_history"])
+        assert not recorded["model_variant"]["applies"]
+        assert applying["model_variant"]["decision_id"] == previous["decision_id"]
+        assert applying["model_variant"]["level"] is None
+        assert selection["adopted"] == () and "decision" not in selection
+        context, templates = journey._current_variant_pause(DECLARATION, selection, {kept["question_id"]})
+        frame = {"current": {"step": "model_variant", "n": 1}, "total": 1, "list": [{"state": "current", "reopened": True}]}
+        pause = guide.enrich(guide.pause(frame, CURRENT["revision"], context), templates, lambda *_: None)
+        assert pause["kind"] == "decision" and pause["then"] is None
+        assert [option["id"] for option in pause["options"]] == ["adopt", "change", "explain"]
+        closed = "Do you confirm the variant to compare again?" if unchanged else "Do you adopt this decision?"
+        assert pause["question"] == pause["value"]["words"][0]["text"] + "\n\n" + closed
+        assert pause["cited_ids"] == [CURRENT["revision"], *pair]
+
+    reopened(result, kept, unchanged=False)
+    old_draft = {**kept, "option_id": variants.variant_choice_id(DECLARATION, result["draft"])}
+    reopened(project(old_draft, outside), old_draft, unchanged=True)
     assert project(outside)["adopted"] == ()
     assert project({**kept, "revision": EARLIER["revision"]})["adopted"] == ()
     assert project({**kept, "cited_ids": [*kept["cited_ids"], "outside"]})["adopted"] == ()
