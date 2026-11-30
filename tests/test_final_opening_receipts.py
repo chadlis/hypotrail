@@ -507,3 +507,37 @@ def test_choice_replay_preserves_journal_positions_around_verified_opening(monke
     append_decision(context, "success_criterion", "mae_reduction:0.05", 33)
     _, _, active, prior_conclusion = replay(verified_opening())
     assert not active and prior_conclusion["decision_id"] == uid(32)
+
+
+@pytest.mark.parametrize(("slots", "command", "inputs"), [
+    (0, "run ml", ("linear",)),
+    (1, "run ml", ("mean_baseline",)),
+    (2, "assess", (uid(2),)),
+    (3, "assess", (uid(4),)),
+    (4, "compare", (uid(9), uid(7))),
+])
+def test_opening_plan_returns_only_the_next_command(slots, command, inputs):
+    from hypotrail.ml.tabular.final_opening import next_opening_step, opening_fit_requests
+
+    context = completed_context(slots)
+    requests = opening_fit_requests(**context)
+    step = next_opening_step(**context)
+    assert (step.command, step.inputs, step.read_sequence) == (command, inputs, context["read_sequence"])
+    assert step.request_id == (requests[slots] if slots < 2 else None)
+
+
+@pytest.mark.parametrize("change", ["complete", "interrupted", "unconfirmed", "foreign_receipt", "stale"])
+def test_opening_plan_refuses_to_replay_or_advance_unverified_prefixes(change):
+    from hypotrail.ml.tabular.final_opening import next_opening_step
+
+    context = completed_context(5 if change == "complete" else 4)
+    if change == "interrupted":
+        context["journal"].append({"phase": "begin", "command": "compare", "request_id": None})
+        context["read_sequence"] += 1
+    elif change == "unconfirmed":
+        context["confirmed_opening"] = None
+    elif change == "foreign_receipt":
+        context["exposures"][-1]["assessment_ids"] = [uid(7)]
+    elif change == "stale":
+        context["read_sequence"] -= 2
+    assert next_opening_step(**context) is None

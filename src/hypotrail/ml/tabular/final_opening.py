@@ -239,6 +239,45 @@ def opening_fit_requests(*, choice, confirmed_opening, records, journal, exposur
 
 
 
+@dataclass(frozen=True)
+class OpeningStep:
+    """The next operation and its verified inputs at one Write sequence."""
+
+    command: str
+    # Configuration for a fit, Observation set ID for an Assessment, left and right IDs for a Comparison.
+    inputs: tuple[str, ...]
+    read_sequence: int
+    request_id: str | None = None
+
+
+def next_opening_step(*, choice, confirmed_opening, records, journal, exposures, read_sequence) -> OpeningStep | None:
+    """Describe one operation from the verified prefix under the caller's writer lock.
+
+    The confirmation must come from an independent trusted caller. This describes
+    the next operation and does not authorize it or validate the minted payloads.
+    """
+    requests = opening_fit_requests(
+        choice=choice, confirmed_opening=confirmed_opening, records=records, journal=journal,
+        exposures=exposures, read_sequence=read_sequence,
+    )
+    if requests is None:
+        return None
+    first = confirmed_opening["write_sequence"] + 1
+    receipts = journal[first + 1:read_sequence:2]
+    slot = len(receipts)
+    if slot == len(_SLOTS):
+        return None
+    command, _ = _SLOTS[slot]
+    if slot < 2:
+        configuration = (choice.configuration, "mean_baseline")[slot]
+        return OpeningStep(command, (configuration,), read_sequence, requests[slot])
+    if slot < 4:
+        observation_set = receipts[slot - 2]["written"][-1]["id"]
+        return OpeningStep(command, (observation_set,), read_sequence)
+    control, candidate = (receipts[i]["written"][-1]["id"] for i in (3, 2))
+    return OpeningStep(command, (control, candidate), read_sequence)
+
+
 def completed_opening_citations(*, choice, confirmed_opening, records, journal, exposures, read_sequence) -> tuple[str, str, str] | None:
     """Project the original final Assessment and Comparison IDs from an owned completed snapshot.
 
