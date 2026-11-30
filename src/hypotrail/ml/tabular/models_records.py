@@ -991,8 +991,8 @@ def choice_sides_locked(
     return checked(control_id, baseline), checked(candidate_id, selected[slot - 1] if slot else linear)
 
 
-def _choice_criterion(evidence: ModelsEvidence, entries: Sequence[Mapping], metric: str) -> dict:
-    """Resolve the latest native measure and criterion fixed before the Models fits."""
+def _choice_criterion(evidence: ModelsEvidence, entries: Sequence[Mapping], metric: str, comparison_end: int) -> dict:
+    """Verify the original framing rule and any subsequent criterion-only changes."""
     from hypotrail.ml.tabular.journey import criterion_id, criterion_options
 
     revision = evidence.spec["revision"]
@@ -1003,15 +1003,16 @@ def _choice_criterion(evidence: ModelsEvidence, entries: Sequence[Mapping], metr
         or layout.record_names(evidence.study, decisions.DECISIONS_DIR) != names
     ):
         raise _invalid_prefix()
-    recorded = []
+    recorded = {}
     for name, identifier in zip(names, minted, strict=True):
         row = _owned_record(evidence.study, f"{decisions.DECISIONS_DIR}/{name}")
         if row.get("decision_id") != identifier or not decisions.receipt_matches(entries, row):
             raise _invalid_prefix()
-        recorded.append(row)
+        recorded[identifier] = row
+    original = [row for row in recorded.values() if row["write_sequence"] < comparison_end]
 
     def latest(step):
-        rows = decisions.history_in_scope(recorded, f"journey:{step}", revision)
+        rows = decisions.history_in_scope(original, f"journey:{step}", revision)
         if not rows:
             raise _invalid_prefix()
         row = max(rows, key=lambda item: item["write_sequence"])
@@ -1021,15 +1022,26 @@ def _choice_criterion(evidence: ModelsEvidence, entries: Sequence[Mapping], metr
 
     measure = latest("error_metric")
     criterion = latest("success_criterion")
+    options = {criterion_id(choice["value"]): choice["value"] for choice in criterion_options(evidence.declaration, metric)}
     if (
-        measure["option_id"] != metric
+        measure["option_id"] != metric or criterion["option_id"] not in options
         or not measure["write_sequence"] < criterion["write_sequence"] < evidence.continuation["write_sequence"]
     ):
         raise _invalid_prefix()
-    for choice in criterion_options(evidence.declaration, metric):
-        if criterion_id(choice["value"]) == criterion["option_id"]:
-            return {"decision_id": criterion["decision_id"], "measure_decision_id": measure["decision_id"], "value": choice["value"]}
-    raise _invalid_prefix()
+    for offset in range(comparison_end, len(entries), 2):
+        pair = entries[offset:offset + 2]
+        identifier, = _written_ids(pair, study_write.DECIDE, pair[0]["request_id"], study_write.DECISION)
+        changed = recorded[identifier]
+        if (
+            changed["question_id"] != "journey:success_criterion" or changed["revision"] != revision
+            or changed["write_sequence"] != offset + 1 or changed["read_sequence"] not in (None, offset)
+            or changed["cited_ids"] != [revision] or changed["option_id"] not in options
+        ):
+            raise _invalid_prefix()
+        criterion = changed
+    return {
+        "decision_id": criterion["decision_id"], "measure_decision_id": measure["decision_id"], "value": options[criterion["option_id"]],
+    }
 
 
 def choice_selection_evidence(token: VariantEvidence, *, criterion_for: str | None = None) -> dict | None:
@@ -1056,8 +1068,7 @@ def choice_selection_evidence(token: VariantEvidence, *, criterion_for: str | No
         comparisons = _choice_comparison_records(evidence, entries, decision, chosen, assessments)
         if len(comparisons) != 1 + len(fits):
             return None
-        if len(entries) != decision["write_sequence"] + 1 + 4 * len(fits) + 2 * len(comparisons):
-            raise _invalid_prefix()
+        comparison_end = decision["write_sequence"] + 1 + 4 * len(fits) + 2 * len(comparisons)
 
         baseline, linear = evidence.records
         scorer = scorers.get(evidence.scorer_id)
@@ -1074,18 +1085,19 @@ def choice_selection_evidence(token: VariantEvidence, *, criterion_for: str | No
         for name, variant, identifier in zip(chosen, variants, assessments, strict=True):
             candidates[name] = side(variant, identifier)
         criterion = None
+        if criterion_for is not None or len(entries) != comparison_end:
+            criterion = _choice_criterion(evidence, entries, scorer.metric_id, comparison_end)
         numeric_check = None
         if criterion_for is not None:
             if criterion_for not in candidates:
                 raise _invalid_prefix()
-            criterion = _choice_criterion(evidence, entries, scorer.metric_id)
             record = comparisons[("linear", *chosen).index(criterion_for)]
             numeric_check = (record, evidence.declaration["resampling"])
         derived = comparison.selection_from_sides(
             study, control, candidates, metric=scorer.metric_id, read_verified=read_owned_verified, verify_summary=numeric_check,
         )
         result = {"comparison_ids": tuple(row["comparison_id"] for row in comparisons), "metric": scorer.metric_id, **derived}
-        if criterion is not None:
+        if criterion_for is not None:
             result["criterion"] = {
                 **criterion, "assessment": journey.criterion_assessment(criterion["value"], record, configuration=criterion_for),
             }
