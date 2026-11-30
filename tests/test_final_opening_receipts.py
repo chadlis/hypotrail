@@ -453,7 +453,8 @@ def test_choice_replay_preserves_journal_positions_around_verified_opening(monke
         return models_records._choice_state(evidence, context["journal"], "mae", 4, comparisons, completed_final=opening)
 
     opening = verified_opening()
-    criterion, prior_choice, active = replay(opening)
+    criterion, prior_choice, active, conclusion = replay(opening)
+    assert conclusion is None
     assert criterion["decision_id"] == uid(30) and criterion["value"]["min_share"] == 0.2
     assert prior_choice["decision_id"] == uid(22) and not active
 
@@ -462,7 +463,8 @@ def test_choice_replay_preserves_journal_positions_around_verified_opening(monke
     with pytest.raises(IntegrityError):
         replay(opening)
     refreshed = verified_opening()
-    _, current, active = replay(refreshed)
+    _, current, active, conclusion = replay(refreshed)
+    assert conclusion is None
     assert current["decision_id"] == uid(31) and active
 
     for invalid in (None, refreshed._replace(write_sequence=5), refreshed._replace(decision_id=uid(24))):
@@ -477,3 +479,20 @@ def test_choice_replay_preserves_journal_positions_around_verified_opening(monke
         wrong_basis.setitem(context["records"][3], "cited_ids", ["r1", uid(20), uid(22)])
         with pytest.raises(IntegrityError):
             replay(refreshed)
+
+    append_decision(context, "conclusion", "keep_baseline", 32)
+    conclusion_record = context["records"][-1]
+    conclusion_record["cited_ids"] = sorted(["r1", *refreshed.citations])
+    verified = verified_opening()
+    _, _, active, conclusion = replay(verified)
+    assert active and conclusion["decision_id"] == uid(32) and conclusion["applies"]
+    for change in ({"cited_ids": ["r1", uid(7), uid(9)]}, {"option_id": "adopt_model"}):
+        with monkeypatch.context() as rejected:
+            for key, value in change.items():
+                rejected.setitem(conclusion_record, key, value)
+            with pytest.raises(IntegrityError):
+                replay(verified)
+
+    append_decision(context, "success_criterion", "mae_reduction:0.05", 33)
+    _, _, active, prior_conclusion = replay(verified_opening())
+    assert not active and prior_conclusion["decision_id"] == uid(32)

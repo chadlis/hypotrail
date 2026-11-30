@@ -204,7 +204,7 @@ def test_selected_variant_fits_use_the_exact_ordered_requests_and_development_re
         assert found is evidence and journal is complete and metric == "mae"
         assert comparison_end == len(complete) and ids == tuple(comparisons)
         assert completed_final is final
-        return {"decision_id": "revised-criterion"}, current_choice, False
+        return {"decision_id": "revised-criterion"}, current_choice, False, None
 
     with monkeypatch.context() as guard:
         guard.setattr(models_records, "_choice_state", replay_with_opening)
@@ -307,6 +307,19 @@ def test_consumed_final_stays_complete_after_a_later_model_choice():
         unopened = project(absent)
         assert unopened["current"] == {"step": "final_test", "n": 13}
         assert unopened["list"][-1]["results"] == []
+
+    verified_conclusion = {**next(row for row in decisions if row["decision_id"] == "conclusion"),
+                           "decision_id": "current-conclusion", "write_sequence": 17}
+    decisions.append(verified_conclusion)
+    current["conclusion"] = verified_conclusion
+    finished = project(consumed)
+    assert finished["current"] is None
+    assert finished["list"][-1]["decision"]["decision_id"] == "current-conclusion"
+    assert finished["list"][-1]["results"] == list(citations)
+    decisions[-1] = {**verified_conclusion, "decision_id": "unverified-conclusion"}
+    assert project(consumed)["current"] == {"step": "conclusion", "n": 14}
+    decisions.pop()
+    current.pop("conclusion")
 
     decisions.pop()
     current["model_choice_active"] = False

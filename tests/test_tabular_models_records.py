@@ -1049,8 +1049,8 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
     def observed_replay(evidence, entries, metric, comparison_end, comparisons, *, completed_final):
         assert completed_final is final
         assert entries == journal
-        criterion, choice, active = replay(evidence, entries, metric, comparison_end, comparisons)
-        return criterion, choice, active and not superseded
+        criterion, choice, active, conclusion = replay(evidence, entries, metric, comparison_end, comparisons)
+        return criterion, choice, active and not superseded, conclusion
 
     with monkeypatch.context() as guard:
         guard.setattr(models_records, "verified_decision_index", lambda study, entries: {**records, opening_id: opening})

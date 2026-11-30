@@ -208,7 +208,13 @@ def _steps_after_data_card(
             ]}
             next(entry for entry in order if entry["step"] == "final_test")["depends_on"] = []
             completion["final_test"]["complete"] = True
-            completion["conclusion"]["results"] = list(completed_final.citations)
+            conclusion = recorded.get("conclusion")
+            verified_conclusion = variant_selection.get("conclusion") if variant_selection else None
+            completion["conclusion"] = {
+                "complete": conclusion is not None and verified_conclusion is not None
+                and conclusion["decision_id"] == verified_conclusion["decision_id"],
+                "results": list(completed_final.citations),
+            }
     return guide.steps(status, order, content["moments"], completion)
 
 
@@ -587,6 +593,8 @@ def read(
                                                 framing_decisions.append(model_selection["model_choice"])
                                                 if opening is not None:
                                                     framing_decisions.append(opening)
+                                                    if model_selection.get("conclusion"):
+                                                        framing_decisions.append(model_selection["conclusion"])
                                                     final_state = (
                                                         "opened" if model_selection["model_choice_active"]
                                                         and model_selection["model_choice"]["decision_id"] in opening["cited_ids"]

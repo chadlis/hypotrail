@@ -1177,7 +1177,7 @@ def completed_final_citations_under_lock(
 def _choice_state(
     evidence: ModelsEvidence, entries: Sequence[Mapping], metric: str, comparison_end: int, comparisons: Sequence[str],
     *, completed_final: CompletedFinal | None = None,
-) -> tuple[dict, dict | None, bool]:
+) -> tuple[dict, dict | None, bool, dict | None]:
     """Authenticate the criterion and the latest model adoption against the same Development comparisons."""
     from hypotrail.ml.tabular.final_opening import OPENING_JOURNAL_ENTRIES
     from hypotrail.ml.tabular.journey import criterion_id, criterion_options
@@ -1210,6 +1210,8 @@ def _choice_state(
     last_selection = None
     selection_active = False
     opening_offset = None
+    opened_model = None
+    conclusion = None
     opening_commands = range(0)
     if completed_final is not None:
         opening_offset = completed_final.write_sequence - 1
@@ -1238,6 +1240,7 @@ def _choice_state(
                 or changed["option_id"] != canonical.dumps({"model": last_selection["option_id"], "rule": None}).decode("utf-8")
             ):
                 raise _invalid_prefix()
+            opened_model = last_selection["option_id"]
         elif changed["question_id"] == "journey:success_criterion":
             if (
                 changed["read_sequence"] not in (None, offset) or changed["cited_ids"] != [revision]
@@ -1256,11 +1259,25 @@ def _choice_state(
             if not last_selection["applies"]:
                 raise _invalid_prefix()
             selection_active = True
+        elif changed["question_id"] == "journey:conclusion" and opened_model is not None:
+            verdict = changed["option_id"]
+            if (
+                not selection_active or last_selection is None or changed["read_sequence"] != offset
+                or changed["cited_ids"] != sorted([revision, *completed_final.citations])
+                or verdict not in ("adopt_model", "keep_baseline", "inconclusive")
+                or (verdict == "adopt_model" and last_selection["option_id"] != opened_model)
+            ):
+                raise _invalid_prefix()
+            conclusion, = decisions.history_in_scope(
+                [changed], "journey:conclusion", revision, verified_ids=completed_final.citations,
+            )
+            if not conclusion["applies"]:
+                raise _invalid_prefix()
         else:
             raise _invalid_prefix()
     return {
         "decision_id": criterion["decision_id"], "measure_decision_id": measure["decision_id"], "value": options[criterion["option_id"]],
-    }, last_selection, selection_active
+    }, last_selection, selection_active, conclusion
 
 
 def choice_selection_evidence(
@@ -1310,7 +1327,7 @@ def choice_selection_under_lock(token: VariantEvidence, *, criterion_for: str | 
         candidates[name] = side(variant, identifier)
     criterion = None
     if criterion_for is not None or len(entries) != comparison_end:
-        criterion, _, selection_active = _choice_state(
+        criterion, _, selection_active, _ = _choice_state(
             evidence, entries, scorer.metric_id, comparison_end, [row["comparison_id"] for row in comparisons],
         )
         if selection_active:
@@ -1343,17 +1360,17 @@ def _recorded_model_choice(evidence, entries, recorded, selection, *, completed_
     if not any(row.get("question_id") == "journey:model_choice" and row["revision"] == revision for row in recorded):
         if completed_final is not None:
             raise _invalid_prefix()
-        return None, False
+        return None, False, None
     comparisons = selection["comparisons"]
     chosen = selection["adopted"]
     if len(comparisons) != len(chosen) + 1:
         raise _invalid_prefix()
     comparison_end = selection["decision"]["write_sequence"] + 1 + 4 * len(chosen) + 2 * len(comparisons)
-    _, latest, active = _choice_state(
+    _, latest, active, conclusion = _choice_state(
         evidence, entries, scorers.get(evidence.scorer_id).metric_id, comparison_end, comparisons,
         completed_final=completed_final,
     )
-    return latest, active
+    return latest, active, conclusion
 
 
 def variant_selection(
@@ -1418,9 +1435,12 @@ def variant_selection(
                         selection["comparisons"] = choice_comparison_receipts(evidence, entries, row, chosen, selection["assessments"])
 
     if "comparisons" in selection:
-        selection["model_choice"], selection["model_choice_active"] = _recorded_model_choice(
+        latest_choice, choice_active, conclusion = _recorded_model_choice(
             evidence, entries, recorded_decisions, selection, completed_final=completed_final,
         )
+        selection.update(model_choice=latest_choice, model_choice_active=choice_active)
+        if conclusion is not None:
+            selection["conclusion"] = conclusion
     elif completed_final is not None:
         raise _invalid_prefix()
 
