@@ -96,14 +96,6 @@ class OpeningPreview(NamedTuple):
     sealed_rows: CitedValue
 
 
-class FinalConclusionEvidence(NamedTuple):
-    """Final aggregate and criterion assessment verified by the locked caller."""
-
-    criterion_decision_id: str
-    assessment: _CriterionAssessment
-    comparison: Mapping
-
-
 def _catalog(kind: str) -> dict:
     return json.loads((_CONTENT / f"{kind}.json").read_bytes())["data"]
 
@@ -421,7 +413,7 @@ def read(
     capture_models: Callable[[models_records.ModelsEvidence | models_records.VariantEvidence | models_records.ChoiceEvidence], None] | None = None,
     capture_model_proposal: Callable[[_ModelProposal], None] | None = None, model_decision_step: _ModelDecisionStep | None = None,
     model_preflight: bool = False, completed_final: models_records.CompletedFinal | None = None,
-    final_conclusion: FinalConclusionEvidence | None = None,
+    final_conclusion: models_records.FinalSummary | None = None,
     capture_conclusion_option: Callable[[list[Segment]], None] | None = None,
     capture_opening_preview: Callable[[OpeningPreview], None] | None = None,
 ) -> dict:
@@ -429,10 +421,13 @@ def read(
 
     A caller supplying a verified completed opening must hold the same Study lock.
     A pause on that snapshot is available only for the current Conclusion.
-    Reporting the criterion outcome requires a caller-verified aggregate and criterion assessment.
+    Reporting the criterion outcome requires the digest-verified opening summary.
     An opening preview also requires the Study lock and the exact sequence previously read.
     """
-    if final_conclusion is not None and (completed_final is None or part != "pause" or value not in (None, "adopt_model")):
+    if final_conclusion is not None and (
+        completed_final is None or final_conclusion.opening != completed_final
+        or part != "pause" or value not in (None, "adopt_model")
+    ):
         raise _completed_path_unavailable()
     if capture_conclusion_option is not None and (final_conclusion is None or value != "adopt_model"):
         raise _completed_path_unavailable()
@@ -762,17 +757,20 @@ def read(
         if final_conclusion is not None:
             criterion_row = next(row for row in steps["list"] if row["step"] == _SUCCESS_CRITERION)
             criterion_decision = criterion_row["decision"]
-            criterion_id = final_conclusion.criterion_decision_id
-            comparison_id = completed_final.citations[2]
-            outcome = final_conclusion.assessment["status"]
-            result_id = final_conclusion.assessment["result_id"]
+            choice = final_conclusion.choice
             if (
                 criterion_row["state"] != "done" or criterion_decision is None
-                or criterion_decision["decision_id"] != criterion_id or criterion_id not in opening["cited_ids"]
-                or final_conclusion.comparison.get("comparison_id") != comparison_id
-                or (result_id != comparison_id and (outcome != "not_assessed" or result_id is not None))
+                or criterion_decision["decision_id"] != choice.criterion_id or choice.criterion_id not in opening["cited_ids"]
+                or model_selection["model_choice"]["decision_id"] != choice.choice_id
+                or choice.revision != spec["revision"] or choice.option_id != opening["option_id"]
+                or final_conclusion.comparison.get("comparison_id") != completed_final.citations[2]
             ):
                 raise _completed_path_unavailable()
+            criterion = applied_criterion(declaration, steps)
+            assessment = criterion_assessment(
+                criterion, final_conclusion.comparison, configuration=choice.configuration, final=True,
+            )
+            outcome = assessment["status"]
         if value is None:
             context["question"] = pickers["questions"]["conclusion"]
             context["choice_options"] = [
@@ -786,11 +784,9 @@ def read(
         else:
             if model_selection["model_choice"]["option_id"] != "fit.linear":
                 raise _completed_path_unavailable()
-            criterion = applied_criterion(declaration, steps)
             workload_id = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
             rendered = _linear_conclusion_copy(
-                declaration, workload_id, completed_final, criterion, final_conclusion.assessment,
-                final_conclusion.comparison,
+                declaration, workload_id, completed_final, criterion, assessment, final_conclusion.comparison,
             ) if criterion is not None else None
             if rendered is None:
                 raise _completed_path_unavailable()
@@ -1120,7 +1116,7 @@ def opening_preview_under_lock(study: Path, read_sequence: int) -> OpeningPrevie
 
 def prepare_linear_conclusion_answer(
     study: Path, spec: Mapping, workload: Mapping, completed_final: models_records.CompletedFinal,
-    final_conclusion: FinalConclusionEvidence, *, words: Sequence[str],
+    final_conclusion: models_records.FinalSummary, *, words: Sequence[str],
 ) -> dict:
     """Prepare fields for an already relayed answer under the caller's Study lock."""
     texts = list(words) if isinstance(words, Sequence) and not isinstance(words, (str, bytes, bytearray)) else []
@@ -2780,9 +2776,9 @@ def applied_criterion(workload: Mapping, step_view: Mapping) -> _CriterionValue 
 
 
 def criterion_assessment(
-    criterion: _CriterionValue | None, comparison: Mapping | None, *, configuration: str,
+    criterion: _CriterionValue | None, comparison: Mapping | None, *, configuration: str, final: bool = False,
 ) -> _CriterionAssessment:
-    """Judge a criterion from the current development Comparison's verified aggregate."""
+    """Judge a criterion from a verified Comparison using its population's interval rule."""
     result: _CriterionAssessment = {
         "status": "not_assessed", "result_id": None, "gain": None,
         "low": None, "high": None, "business_met": None,
@@ -2800,13 +2796,20 @@ def criterion_assessment(
     if bar is not None and type(error) in (int, float) and isfinite(error):
         result.update(business_met=error <= bar + 1e-12, result_id=comparison["comparison_id"])
 
-    interval = tabular["relative_reductions"][metric]
+    interval = tabular["relative_reductions"].get(metric)
+    if interval is None:
+        return result
     gain, low, high = (interval[key] for key in ("point", "low", "high"))
-    if not all(type(value) in (int, float) and isfinite(value) for value in (gain, low, high)) or low > high:
+    # The legacy final criterion uses the point estimate when a bound is missing.
+    bounds = (low, high) if not final else tuple(bound for bound in (low, high) if bound is not None)
+    if (
+        not all(type(value) in (int, float) and isfinite(value) for value in (gain, *bounds))
+        or (low is not None and high is not None and low > high)
+    ):
         return result
     if gain < criterion["min_share"] - 1e-12:
         result["status"] = "not_met"
-    elif low <= 0 <= high:
+    elif low is not None and high is not None and low <= 0 <= high:
         result["status"] = "uncertain"
     else:
         result["status"] = "met"

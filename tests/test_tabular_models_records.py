@@ -1,6 +1,7 @@
 """Verify the Models prefix with real Development writers on invented data."""
 
 from copy import deepcopy
+from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
 import os
@@ -1124,7 +1125,7 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
             assert picker["cited_ids"] == [spec["revision"], *citations]
             assert picker["evidence"] == []
             if model_choice["option_id"] == "fit.linear":
-                _check_linear_conclusion_proposal(study, spec, workload, final, criterion["decision_id"])
+                _check_linear_conclusion_proposal(study, spec, workload, final, model_choice, criterion["decision_id"])
             else:
                 _check_alternative_conclusion_proposals(study, spec, workload, final)
             with pytest.raises(IntegrityError):
@@ -1193,17 +1194,25 @@ def test_linear_conclusion_answer_refuses_nonsequence_words_before_reading(monke
         journey.prepare_linear_conclusion_answer(None, None, None, None, None, words=words)
 
 
-def _check_linear_conclusion_proposal(study, spec, workload, final, criterion_id):
+def _check_linear_conclusion_proposal(study, spec, workload, final, model_choice, criterion_id):
+    from hypotrail.ml.tabular.final_opening import OpeningChoice
+
+    choice = OpeningChoice('{"model":"fit.linear","rule":null}', "linear", spec["revision"], model_choice["decision_id"], criterion_id)
     comparison_id = final.citations[2]
     comparison = {
         "comparison_id": comparison_id,
-        "tabular": {"models": {
-            "candidate": {"configuration": "linear", "mae": 2.881},
-            "control": {"configuration": "mean_baseline"},
-        }},
+        "tabular": {
+            "models": {"candidate": {"configuration": "linear", "mae": 2.881},
+                       "control": {"configuration": "mean_baseline"}},
+            "relative_reductions": {"mae": {"point": 0.56, "low": 0.4, "high": 0.7}},
+        },
     }
-    assessment = {"status": "met", "result_id": comparison_id, "gain": 0.56, "low": 0.4, "high": 0.7, "business_met": True}
-    summary = journey.FinalConclusionEvidence(criterion_id, assessment, comparison)
+    summary = models_records.FinalSummary(final, choice, comparison)
+
+    def with_reduction(point, low, high):
+        other = deepcopy(comparison)
+        other["tabular"]["relative_reductions"]["mae"] = {"point": point, "low": low, "high": high}
+        return summary._replace(comparison=other)
 
     def read(evidence, value="adopt_model"):
         return journey.read(study, spec, workload, part="pause", since=None, language="en",
@@ -1217,10 +1226,11 @@ def _check_linear_conclusion_proposal(study, spec, workload, final, criterion_id
     for evidence, expected in (
         (None, lead),
         (summary, digest),
-        (summary._replace(assessment={**assessment, "status": "not_assessed", "result_id": None}), lead),
-        (summary._replace(assessment={**assessment, "status": "not_met"}),
+        (with_reduction(None, None, None), lead),
+        (with_reduction(0.099, 0.03, 0.5),
          f"{lead} The success criterion is not met on the holdout (final test)."),
-        (summary._replace(assessment={**assessment, "status": "uncertain"}),
+        (with_reduction(0.1, None, None), digest),
+        (with_reduction(0.56, -0.1, 0.7),
          f"{lead} The success criterion is uncertain (its confidence interval includes 0) on the holdout (final test)."),
     ):
         picker = read(evidence, value=None)
@@ -1259,7 +1269,7 @@ def _check_linear_conclusion_proposal(study, spec, workload, final, criterion_id
             journey.prepare_linear_conclusion_answer(study, spec, workload, final, summary, words=missing)
     with pytest.raises(IntegrityError):
         journey.prepare_linear_conclusion_answer(
-            study, spec, workload, final, summary._replace(criterion_decision_id="different-criterion"), words=words,
+            study, spec, workload, final, summary._replace(choice=replace(choice, criterion_id="different-criterion")), words=words,
         )
     for field in (proposal["question"], proposal["proposal"], proposal["value"]["words"]):
         cited, = (part for part in field if "record_id" in part)
@@ -1269,8 +1279,9 @@ def _check_linear_conclusion_proposal(study, spec, workload, final, criterion_id
     with pytest.raises(IntegrityError):
         read(None)
     for invalid in (
-        summary._replace(criterion_decision_id="different-criterion"),
-        summary._replace(assessment={**assessment, "result_id": "development-comparison"}),
+        summary._replace(choice=replace(choice, criterion_id="different-criterion")),
+        summary._replace(choice=replace(choice, choice_id="different-model-choice")),
+        summary._replace(opening=final._replace(snapshot_digest="foreign-snapshot")),
         summary._replace(comparison={**comparison, "comparison_id": "development-comparison"}),
     ):
         for value in (None, "adopt_model"):

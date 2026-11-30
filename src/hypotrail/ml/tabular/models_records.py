@@ -1222,6 +1222,7 @@ class FinalSummary(NamedTuple):
     """The completed opening and the digest-verified MAE summary for Conclusion."""
 
     opening: CompletedFinal
+    choice: "OpeningChoice"
     comparison: dict
 
 
@@ -1260,7 +1261,7 @@ def completed_final_summary_under_lock(
         or candidate["mae"] < 0
     ):
         return None
-    return FinalSummary(opening, {
+    return FinalSummary(opening, choice, {
         "comparison_id": record["comparison_id"],
         "tabular": {
             "models": {
