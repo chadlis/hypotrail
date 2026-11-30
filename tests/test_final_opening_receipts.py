@@ -181,3 +181,36 @@ def test_reused_opening_request_identity_fails_with_matching_receipts():
         entry["request_id"] = opening["request_id"]
     kwargs["confirmed_opening"] = deepcopy(opening)
     assert opening_fit_requests(**kwargs) is None
+
+
+def insert_before_opening(context, entries):
+    opening = context["records"][-1]
+    opening["write_sequence"] += len(entries)
+    opening["read_sequence"] += len(entries)
+    context["journal"][-2:-2] = entries
+    context["read_sequence"] += len(entries)
+    context["confirmed_opening"] = deepcopy(opening)
+
+
+def test_completed_development_write_between_model_and_opening():
+    from hypotrail.ml.tabular.final_opening import opening_fit_requests
+    kwargs = opening_context()
+    expected = opening_fit_requests(**kwargs)
+    assert expected is not None
+    shared = dict(command="assess", request_id=None)
+    insert_before_opening(kwargs, [dict(shared, phase="begin"), dict(shared, phase="end", outcome="completed",
+                                   written=[{"kind": "assessment", "id": uid(30)}])])
+    assert opening_fit_requests(**kwargs) == expected
+
+
+@pytest.mark.parametrize("superseded", [0, 1], ids=["criterion", "model_choice"])
+def test_newer_dependency_before_opening_invalidates_previous_choice(superseded):
+    from hypotrail.ml.tabular.final_opening import opening_fit_requests
+    kwargs = opening_context()
+    replacement = dict(kwargs["records"][superseded], decision_id=uid(30), write_sequence=5,
+                       read_sequence=4, request_id="synthetic-replacement")
+    shared = dict(command="decide", request_id=replacement["request_id"])
+    insert_before_opening(kwargs, [dict(shared, phase="begin"), dict(shared, phase="end", outcome="completed",
+                                   written=[{"kind": "decision", "id": replacement["decision_id"]}])])
+    kwargs["records"].insert(-1, replacement)
+    assert opening_fit_requests(**kwargs) is None

@@ -203,7 +203,7 @@ def opening_fit_requests(*, choice, confirmed_opening, records, journal, exposur
         if (
             model["decision_id"] != choice.choice_id or criterion["decision_id"] != choice.criterion_id
             or criterion["write_sequence"] >= model["write_sequence"]
-            or model["write_sequence"] + 2 != opening["write_sequence"]
+            or model["write_sequence"] >= opening["write_sequence"]
             or canonical.dumps({"model": model["option_id"], "rule": None}).decode("utf-8") != choice.option_id
         ):
             return None
