@@ -119,7 +119,7 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
         return None
     if step == "current" and part == "pause" and value in _CRITERION_PICKER_IDS:
         return None
-    if step == _FEATURE_AVAILABILITY and part == "pause" and value is None:
+    if step == _FEATURE_AVAILABILITY and part == "pause" and (value is None or value.startswith("keep:")):
         return None
     if step == _STRUCTURAL_EDA and part == "pause" and value is None:
         return None
@@ -647,7 +647,7 @@ def read(
             measure = error_measure(declaration, spoken["option_id"] if spoken is not None else None)
             context, templates = _criterion_pause(declaration, measure, value)
         elif step == _FEATURE_AVAILABILITY:
-            context, templates = _feature_review(spec, declaration)
+            context, templates = _feature_review(spec, declaration, value)
         elif step == _ERROR_METRIC:
             context, templates = _measure_review(declaration, value)
         elif step == _MODEL_VARIANT:
@@ -1083,7 +1083,7 @@ def _reviewed_criterion_offer(revision, declaration, records, selected):
     return proposal(_SUCCESS_CRITERION, _criterion_pause(declaration, measure["option_id"], choices[selected]))
 
 
-def _feature_review(spec, workload) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+def _feature_review(spec, workload, value: str | None = None) -> tuple[guide.PauseContext, guide.PauseTemplates]:
     kept, uncertain = feature_availability(workload)
     if (
         spec["workload"] != "auto_mpg" or set(kept) != {"cylinders", "displacement", "horsepower", "weight", "origin"}
@@ -1091,8 +1091,15 @@ def _feature_review(spec, workload) -> tuple[guide.PauseContext, guide.PauseTemp
         or workload["prediction_moment"] != "When technical characteristics are fixed, before measuring fuel efficiency"
     ):
         return {"availability": "blocked"}, {}
-    proposal = _catalog("texts")["python"]["feature_and_measure_proposals"][_FEATURE_AVAILABILITY]
-    return {"restatement": proposal}, {"value": {"id": feature_choice_id(workload, ()), "words": proposal}}
+    copy = _catalog("texts")["python"]
+    default = feature_choice_id(workload, ())
+    if value in (None, default):
+        value, proposal = default, copy["feature_and_measure_proposals"][_FEATURE_AVAILABILITY]
+    elif value == feature_choice_id(workload, uncertain):
+        proposal = copy["defensibility"]["limits"]["uncertain_features_included"].format(features=", ".join(uncertain))
+    else:
+        raise study_write.invalid_arguments("That value is unavailable for feature availability.", study_write.JOURNEY)
+    return {"restatement": proposal}, {"value": {"id": value, "words": proposal}}
 
 
 def _feature_digest(study, spec, declaration, guide_copy) -> tuple[list[str], dict[str, NamedValue]]:

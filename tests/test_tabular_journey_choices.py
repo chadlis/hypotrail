@@ -351,6 +351,22 @@ def test_native_feature_and_metric_default_previews_match_reference(development_
     assert command("status", "--study", study) == before
 
 
+def test_uncertain_feature_review_carries_the_pinned_inclusion_limit_without_writing(development_study):
+    study, _ = development_study
+    before = command("status", "--study", study)
+    selector = ("journey", "--study", study, "--part", "pause", "--step", "feature_availability")
+    selected = 'keep:["acceleration"]'
+    restatement = "These features are used although their availability at prediction time is uncertain: acceleration."
+    code, reply, err = run_json(*selector, "--value", selected)
+    assert code == 0 and not err, reply
+    pause = reply["pause"]
+    assert pause["kind"] == "decision" and pause["value"] == {"id": selected, "words": [{"text": restatement}]}
+    assert pause["question"] == f"{restatement}\n\nDo you adopt this decision?"
+    code, denied, _ = run_json(*selector, "--value", 'keep:["mpg"]')
+    assert code != 0 and denied["error"]["code"] == "INVALID_ARGUMENTS"
+    assert command("status", "--study", study) == before
+
+
 def test_native_criterion_choice_and_selected_proposals_match_the_approved_reference(development_study):
     study, _ = development_study
     status = command("status", "--study", study)
