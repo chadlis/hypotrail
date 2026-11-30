@@ -313,12 +313,12 @@ def test_current_variant_pause_uses_the_verified_shape_signals_and_the_revision_
     frame = {"current": {"step": "model_variant", "n": 11}, "total": 14,
              "list": [{"state": "done"}] * 10 + [{"state": "current"}] + [{"state": "upcoming"}] * 3}
 
-    def render(features, attempts=()):
+    def render(features, attempts=(), recorded_questions=()):
         flags = [{"check": "nonlinearity", "feature": feature} for feature in features]
         selection = variants.selection_from_diagnostics(
             declaration, CURRENT, attempts, {"linear_checks": {"flags": flags}}, ("baseline-evidence", "linear-evidence"),
         )
-        context, templates = journey._variant_proposal(declaration, selection, current=True)
+        context, templates = journey._current_variant_pause(declaration, selection, set(recorded_questions))
         return guide.enrich(guide.pause(frame, CURRENT["revision"], context), templates, lambda *_: None)
 
     def visible(segments):
@@ -342,6 +342,9 @@ def test_current_variant_pause_uses_the_verified_shape_signals_and_the_revision_
     other = render(("invented feature",))
     assert "the shape of invented feature" in visible(other["recommended"]["why"])
     assert "horsepower" not in visible(other["value"]["words"])
+    many = render(("one", "two", "three", "four"), recorded_questions=("journey:model_variant",))
+    assert "the shape of one, two and three." in visible(many["value"]["words"])
+    assert "the variant to compare" not in visible(many["limitations"][0]["text"])
     limited = render(("invented feature",), [manifest("ridge_weaker"), manifest("ridge_stronger")])
     assert [option["value"] for option in limited["choice_options"]] == [("ridge_nested_cv",)]
     assert "EBM" not in visible(limited["recommended"]["why"])

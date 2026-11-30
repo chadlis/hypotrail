@@ -2806,7 +2806,7 @@ def read_preparation_copy(source: Source) -> dict:
     bindings = _JOURNEY_MODULE.read_bytes()
     passages = {entry["line"]: entry["english"] for entry in read_english_python(source)
                 if entry["line"] in (203, 284, 334, 352, 375, 385, 401, 418, 484, 494, 504, 514, 523,
-                                     564, 568, 570, 571, 580, 636, 641, 658, 686, 699, 744, 811)}
+                                     564, 568, 570, 571, 580, 636, 641, 658, 683, 686, 699, 744, 811)}
     tail = named_template(passages[375], read_binding_fields(bindings, "draft_tail_cap_fields"))
     outside = named_template(passages[385], read_binding_fields(bindings, "draft_range_cap_fields"))
     missing = named_template(passages[484], _mapped_binding_fields(bindings, "draft_missing_rule_fields", {
@@ -2890,6 +2890,9 @@ def read_preparation_copy(source: Source) -> dict:
         "target_looks": named_template(passages[636], read_binding_fields(bindings, "draft_look_fields")),
         "motivating_analyses": named_template(passages[641], read_binding_fields(bindings, "draft_motivating_fields")),
         "variant_explanation": named_template(passages[658], read_binding_fields(bindings, "draft_variant_name_fields")),
+        "shape_signal": named_template(passages[683], _mapped_binding_fields(bindings, "draft_interaction_fields", {
+            "_join(nonlinear, lang)": "_join_guide_words(interaction)",
+        })),
         "interaction_signal": named_template(passages[686], _mapped_binding_fields(bindings, "draft_interaction_fields", {
             "_join(interaction, lang)": "_join_guide_words(interaction)",
         })),
