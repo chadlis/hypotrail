@@ -17,6 +17,7 @@ IMPORT_AGENT = "hypotrail.agentic.imports:import_agent"
 ML_ASSESS = "hypotrail.ml.assess:assess"
 AGENT_ASSESS = "hypotrail.agentic.assess:assess"
 COMPARE = "hypotrail.core.comparison:compare"
+COMPARE_CHOICE = "hypotrail.ml.tabular.comparison:compare_choice"
 RECOVER = "hypotrail.core.state:recover"
 REPORT = "hypotrail.report.command:report"
 DECIDE = "hypotrail.core.decisions:decide"
@@ -96,6 +97,7 @@ ENTERS = {
     "assess Scorer": ML_ASSESS,
     "assess agent Observation set": AGENT_ASSESS,
     "compare Assessment": COMPARE,
+    "compare choice journal": COMPARE_CHOICE,
     "recover Attempt": RECOVER,
     "report Exposure": REPORT,
     "report examples": REPORT,
@@ -171,6 +173,13 @@ LOCKED_PATHS = {
     COMPARE: {
         "writer": "compare", "reads_sequence": True, "lock_held": "compare", "after": "compare Assessment", "then": "_compare_locked",
     },
+    COMPARE_CHOICE: {
+        "writer": "compare", "reads_sequence": True, "lock_held": "compare choice", "after": "compare choice journal",
+        "stale_check_in": (
+            ("models_records.choice_sides_locked", "hypotrail.ml.tabular.models_records:choice_sides_locked"),
+            ("_fit_snapshot", "hypotrail.ml.tabular.models_records:_fit_snapshot"),
+        ),
+    },
     RECOVER: {"writer": "recover", "reads_sequence": True, "lock_held": "recover", "after": "recover Attempt"},
     REPORT: {"writer": "report", "reads_sequence": True, "lock_held": "report", "after": "report examples"},
     DECIDE: {
@@ -219,6 +228,7 @@ SKIPPED_CALLS = {
         "layout.tabular_workload_ref": "it selects the adapter from already validated Study metadata",
         "_compare_tabular": "the adapter branch is unreachable on the Bike Study used by this probe",
     }),
+    "compare choice journal": ("canonical.digest", {}),
     "recover Attempt": ("layout.attempt_ids", {}),
     "report examples": ("exposure.record", {
         "gather.load": "it reads again the records the page read and verified before the lock",

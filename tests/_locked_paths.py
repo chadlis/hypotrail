@@ -70,16 +70,22 @@ def _counted(call):
 def calls_after_the_stale_check(root, path_key, *, stale_check_in=None, then=None):
     """The names of the calls that run after `require_current` in the path `module:function`, in order.
 
-    `require_current` is in the function itself, or in `stale_check_in`, which the function must call (that one call is followed). `then` is a function
-    of the same module that the code after `require_current` calls: its calls stand in the place of the call to it.
+    `stale_check_in` can name a local callee or an ordered chain of (call name, module:function) pairs.
+    `then` is a local function whose calls stand in the place of its call after the stale check.
     """
     module, function = path_key.split(":")
     tree = _parse(Path(root) / (module.replace(".", "/") + ".py"))
     locked = _function(tree, function)
     holder = locked
-    if stale_check_in is not None:
+    if isinstance(stale_check_in, str):
         assert stale_check_in in {_counted(call) for call in _calls(locked)}, f"{path_key} does not call {stale_check_in}"
         holder = _function(tree, stale_check_in)
+    else:
+        for call_name, target in stale_check_in or ():
+            assert call_name in {_counted(call) for call in _calls(holder)}, f"{holder.name} does not call {call_name}"
+            target_module, target_function = target.split(":")
+            tree = _parse(Path(root) / (target_module.replace(".", "/") + ".py"))
+            holder = _function(tree, target_function)
     calls = _calls(holder)
     [stale] = [call for call in calls if (dotted(call.func) or "").split(".")[-1] in STALE_CHECK_CALLS]
     after = [call for call in calls if (call.end_lineno, call.end_col_offset) > (stale.end_lineno, stale.end_col_offset)]

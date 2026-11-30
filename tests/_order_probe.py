@@ -375,6 +375,28 @@ def with_a_key_the_track_does_not_know(declaration):
 
 # --- the table's rows, as calls --------------------------------------------------------------------------------------------------------------
 
+def choice_comparison(tmp_path):
+    from types import SimpleNamespace
+
+    from hypotrail.core import study as layout
+    from hypotrail.core.errors import HypotrailError
+    from hypotrail.ml.tabular import comparison
+    from hypotrail.ml.tabular.models_records import VariantEvidence
+
+    study, initialize = new_tabular_study(tmp_path)
+    ok(initialize(None))
+    evidence = SimpleNamespace(study=study, spec=layout.read_spec(study), sequence=seq(study), journal_digest="0" * 64)
+    token = VariantEvidence(evidence, {}, (), ())
+
+    def call(read):
+        try:
+            return 0, comparison.compare_choice(study, token, "synthetic-control", "synthetic-candidate", read_sequence=read), ""
+        except HypotrailError as error:
+            return error.exit_code, {"ok": False, "error": error.to_dict()}, error.message
+
+    return study, call
+
+
 LOCK_HELD = {
     "init --read-sequence": lambda tmp_path: new_bike_study(tmp_path, read_sequence=True),
     "init": lambda tmp_path: new_bike_study(tmp_path),
@@ -383,6 +405,7 @@ LOCK_HELD = {
     "init --new-revision agent": of("init --new-revision", world="chinook"),
     "assess agent": of("assess", world="chinook", **{"--scorer": "chinook_contract_v1"}),
     **{writer: of(writer) for writer in WORLD_OF},
+    "compare choice": choice_comparison,
     "deviation empty text": of("deviation", **{"--text": ""}),
 }
 
@@ -464,6 +487,7 @@ UNDER_THE_LOCK = {
     "assess Scorer": of("assess", **{"--scorer": "not_a_scorer"}),
     "assess agent Observation set": of("assess", world="chinook", **{"--scorer": "chinook_contract_v1", "--observations": "no_observations"}),
     "compare Assessment": of("compare", **{"--control": "no_assessment"}),
+    "compare choice journal": choice_comparison,
     "recover Attempt": of("recover", **{"--attempt": "no_attempt"}),
     "report Exposure": of("report"),
     "decide replay": of("decide", **{"--request-id": "d1"}),
