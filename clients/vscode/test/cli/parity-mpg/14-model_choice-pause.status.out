@@ -529,8 +529,8 @@
    "code_environment": {
     "candidate": {
      "code_revision": {
-      "commit": "828d11e74576b71fe0a924c9787832493144a17f",
-      "dirty": true,
+      "commit": "COMMIT",
+      "dirty": "DIRTY",
       "local_code_fingerprint": "SHA256"
      },
      "dependency_lock": {
@@ -541,8 +541,8 @@
     },
     "control": {
      "code_revision": {
-      "commit": "828d11e74576b71fe0a924c9787832493144a17f",
-      "dirty": true,
+      "commit": "COMMIT",
+      "dirty": "DIRTY",
       "local_code_fingerprint": "SHA256"
      },
      "dependency_lock": {
@@ -716,8 +716,8 @@
    "code_environment": {
     "candidate": {
      "code_revision": {
-      "commit": "828d11e74576b71fe0a924c9787832493144a17f",
-      "dirty": true,
+      "commit": "COMMIT",
+      "dirty": "DIRTY",
       "local_code_fingerprint": "SHA256"
      },
      "dependency_lock": {
@@ -728,8 +728,8 @@
     },
     "control": {
      "code_revision": {
-      "commit": "828d11e74576b71fe0a924c9787832493144a17f",
-      "dirty": true,
+      "commit": "COMMIT",
+      "dirty": "DIRTY",
       "local_code_fingerprint": "SHA256"
      },
      "dependency_lock": {
@@ -903,8 +903,8 @@
    "code_environment": {
     "candidate": {
      "code_revision": {
-      "commit": "828d11e74576b71fe0a924c9787832493144a17f",
-      "dirty": true,
+      "commit": "COMMIT",
+      "dirty": "DIRTY",
       "local_code_fingerprint": "SHA256"
      },
      "dependency_lock": {
@@ -915,8 +915,8 @@
     },
     "control": {
      "code_revision": {
-      "commit": "828d11e74576b71fe0a924c9787832493144a17f",
-      "dirty": true,
+      "commit": "COMMIT",
+      "dirty": "DIRTY",
       "local_code_fingerprint": "SHA256"
      },
      "dependency_lock": {

@@ -168,11 +168,14 @@ _SHORT = re.compile(r"\b([a-z_]+)-[0-9a-f]{16}\b")
 _TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:\+00:00|Z)")
 
 
+_CODE_STATE = {"commit": "COMMIT", "dirty": "DIRTY"}  # the checkout that wrote a record, not the Study's state
+
+
 def _rounded(value):
     if isinstance(value, float):
         return float(f"{value:.6g}")
     if isinstance(value, dict):
-        return {key: _rounded(item) for key, item in value.items()}
+        return {key: _CODE_STATE[key] if key in _CODE_STATE else _rounded(item) for key, item in value.items()}
     if isinstance(value, list):
         items = [_rounded(item) for item in value]
         # A list of record IDs alone is ordered by the IDs, which the replacement hides: keep it in a stable order.

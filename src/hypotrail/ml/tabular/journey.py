@@ -646,6 +646,9 @@ def read(
             private = {key: templates.pop(key) for key in ("_draft", "_signal") if key in templates}
             if "restatement" in context:
                 templates.update(_variant_templates({**context, **private}, comparison["variant_offer"], copy))
+            else:
+                # Only the drafted pair has an approved restatement; another draft cannot be answered here.
+                context, templates = {"availability": "blocked"}, {}
         elif current["step"] == _MODEL_CHOICE and comparison and comparison["choice"]:
             context, templates = _model_choice_pause(study, declaration, steps, comparison["choice"], value, criterion_measure, copy)
         elif current["step"] == _FINAL_TEST and comparison and comparison["final_offer"]:
@@ -1191,7 +1194,9 @@ def _model_choice_pause(study, declaration, steps, choice, value, measure, copy)
             {"digest": [digest]},
         )
     restatements = copy["comparison_work"]["model_choice"]["restatements"]
-    restatement = restatements.get(value) if value in names else None
+    # Only the linear model leads on to approved final-test and conclusion texts (D-629, review of #472): the twin's
+    # EBM and reference proposals would stop the journey at step 13, so they are not offered for adoption.
+    restatement = restatements.get(value) if value == late.LINEAR else None
     if value == late.LINEAR and restatement is not None:
         # The approved sentence claims the one-standard-error pick and the criterion met on the development rows.
         criterion = applied_criterion(declaration, steps)

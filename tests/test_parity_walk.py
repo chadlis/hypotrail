@@ -979,7 +979,8 @@ def test_state_eighteen_is_finished_with_no_pending_decision(comparison_walk):
 
 def test_a_model_without_an_approved_restatement_cannot_be_proposed(comparison_walk):
     study, _, _, _ = comparison_walk
-    for value in ("ridge_nested_cv", "hgb"):
+    # The tuned ridge has no approved restatement; the EBM's and the reference's lead to no approved final-test text.
+    for value in ("ridge_nested_cv", "ebm", "mean_baseline", "hgb"):
         code, raw, _ = run_cli("journey", "--study", study, "--part", "pause", "--step", "model_choice", "--value", value, "--json")
         assert code != 0 and json.loads(raw)["error"]["code"] in ("INVALID_ARGUMENTS", "ARGUMENTS_NOT_VALID"), value
 

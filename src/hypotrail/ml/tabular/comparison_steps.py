@@ -2,8 +2,8 @@
 
 Each step's completion is read from the Study's records, never stored: the development `run ml` Attempts, their
 Assessments and the Comparisons recorded after the Decision the step follows. A record counts only when a completed
-write of the Write journal names it after that Decision, so evidence written before the step it serves, or for an
-earlier revision, is not reused. The commands each step still needs are the ones `journey advance` runs.
+write of the Write journal names it after that Decision, so evidence written before the step it serves is not reused,
+and an Assessment counts only for the Study's current revision. The commands each step still needs are the ones `journey advance` runs.
 """
 
 from collections.abc import Mapping, Sequence
