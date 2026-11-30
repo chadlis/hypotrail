@@ -36,6 +36,7 @@ class ModelEvidence(NamedTuple):
 class _RecordedModel(NamedTuple):
     ids: ModelEvidence
     observation: dict
+    manifest: dict
     references: dict
 
 
@@ -262,7 +263,7 @@ def _read_assessment(source_file, assessment_id: str, observation_set_id: str, s
 def _verify_assessment(
     study: Path, spec: dict, assessment_id: str, observation_set_id: str, references: dict, scorer: scorers.Scorer,
     size: int, *, owned_handles=False,
-) -> None:
+) -> dict:
     folder = f"{layout.ASSESSMENTS_DIR}/{assessment_id}"
     path = _require_owned_path(study, f"{folder}/assessment.json")
     shape = assess.development_summary(
@@ -277,6 +278,7 @@ def _verify_assessment(
         or record["rescoring"] is not None or record["per_item_ref"]["path"] != f"{folder}/per_item.csv"
     ):
         raise _invalid_prefix()
+    return record
 
 
 def models_progress(
@@ -330,7 +332,7 @@ def _recorded_models(
             raise _invalid_prefix()
         seen.update((attempt_id, observation_set_id))
         preparation = linear_preparation if configuration == "linear" else None
-        observation, _, references, size = _attempt_observation(
+        observation, manifest, references, size = _attempt_observation(
             study, spec, workload, configuration, request, development_sha256, attempt_id, observation_set_id, preparation, owned_handles=owned_handles,
         )
         assessment_id = None
@@ -340,7 +342,7 @@ def _recorded_models(
                 raise _invalid_prefix()
             seen.add(assessment_id)
             _verify_assessment(study, spec, assessment_id, observation_set_id, references, scorer, size, owned_handles=owned_handles)
-        models[index] = _RecordedModel(ModelEvidence(attempt_id, observation_set_id, assessment_id), observation, references)
+        models[index] = _RecordedModel(ModelEvidence(attempt_id, observation_set_id, assessment_id), observation, manifest, references)
     return tuple(models)
 
 
@@ -944,6 +946,40 @@ def assess_variant_locked(
         study, write, spec, pending.observation, pending.manifest, pending.references, scorers.get(scorer_id),
         first_count=evidence.declaration["memberships"][DEV], read_verified=read_owned_verified, read_exposure=read_exposure_record,
     )
+
+
+def choice_sides_locked(
+    study: Path, write: study_write.Write, token: VariantEvidence, control_id: str, candidate_id: str, read_sequence: int,
+) -> tuple[dict, dict]:
+    """Authenticate both sides of the next Comparison before the writer reads Development points."""
+    from hypotrail.ml.tabular.comparison import check_side
+
+    evidence, decision, chosen, fits = token
+    spec, entries = _fit_snapshot(study, write, evidence, DEV, None, read_sequence)
+    if evidence.sequence != read_sequence or not chosen or len(chosen) != len(fits):
+        raise _invalid_prefix()
+    _, selected = _verify_variant_choice(study, spec, entries, token)
+    assessments = variant_assessment_receipts(evidence, entries, decision, fits)
+    if len(assessments) != len(fits):
+        raise _invalid_prefix()
+    previous = choice_comparison_receipts(evidence, entries, decision, chosen, assessments)
+    slot = len(previous)
+    baseline, linear = evidence.records
+    candidates = (linear.ids.assessment_id, *assessments)
+    if (
+        slot >= len(candidates) or control_id != baseline.ids.assessment_id or candidate_id != candidates[slot]
+        or len(entries) != decision["write_sequence"] + 1 + 4 * len(fits) + 2 * slot
+    ):
+        raise _invalid_prefix()
+
+    def checked(identifier, side):
+        assessment = _verify_assessment(
+            study, spec, identifier, side.observation["observation_set_id"], side.references,
+            scorers.get(evidence.scorer_id), evidence.declaration["memberships"][DEV], owned_handles=True,
+        )
+        return check_side(study, spec, identifier, assessment, side.observation, side.manifest)
+
+    return checked(control_id, baseline), checked(candidate_id, selected[slot - 1] if slot else linear)
 
 
 def variant_selection(

@@ -1,0 +1,124 @@
+"""Scoped native Model choice writes on invented Development fits."""
+
+import pytest
+
+from _study_helpers import run_json
+from test_tabular_run import development_study, execute
+
+from hypotrail.core import artifacts, canonical, decisions, study as layout, write_journal
+from hypotrail.core.errors import HypotrailError, IntegrityError
+from hypotrail.ml.tabular import comparison, models_records, variants
+from hypotrail.ml.tabular.configuration import Preparation
+
+
+def test_scoped_writer_compares_only_the_next_bound_development_pair(development_study, monkeypatch):
+    study, export = development_study
+    spec = layout.read_spec(study)
+    declaration = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
+    preparation = Preparation.from_workload(declaration)
+    digest = canonical.sha256_hex(export.read_bytes())
+
+    def decide(step, option, cited):
+        record, _ = decisions.decide(
+            study, author="proxy", request_id=f"synthetic-{step}", read_sequence=write_journal.write_sequence(study),
+            prepare_answer=lambda _: {
+                "question_id": f"journey:{step}", "option_id": option, "question": "Synthetic question",
+                "option": "Synthetic answer", "author": "proxy", "source": "Synthetic fixture", "words": None, "cited_ids": cited,
+            },
+        )
+        return record
+
+    def fit(name, request):
+        code, result, err = execute(study, name, sequence=write_journal.write_sequence(study), request_id=request)
+        assert code == 0 and not err, result
+        return result["observation_set_id"]
+
+    def score(observation):
+        code, result, err = run_json("assess", "--study", study, "--observations", observation,
+                                    "--scorer", "regression_mae_v1", "--references", "tabular_dev")
+        assert code == 0 and not err, result
+        return result["assessment"]["assessment_id"]
+
+    continuation = decide("train_eda", "continue", [spec["revision"]])
+    pair = [score(fit(name, request)) for name, request in zip(
+        ("mean_baseline", "linear"), models_records.model_requests(spec, continuation), strict=True,
+    )]
+    chosen = ("ridge_stronger", "drop_group:Engine")
+    decision = decide("model_variant", variants.variant_choice_id(declaration, chosen), [spec["revision"], *pair])
+    observations = [fit(name, request) for name, request in zip(chosen, models_records.variant_requests(spec, decision, chosen), strict=True)]
+    assessments = [score(observation) for observation in observations]
+    entries = write_journal.entries(study)
+    records = models_records._recorded_models(
+        study, spec, entries, continuation, development_sha256=digest, scorer_id="regression_mae_v1",
+        linear_preparation=preparation.manifest(), owned_handles=True,
+    )
+    evidence = models_records.ModelsEvidence(
+        study, spec, declaration, preparation, digest, records, continuation, "regression_mae_v1", len(entries), canonical.digest(entries),
+    )
+
+    fits = models_records.variant_fit_receipts(evidence, entries, decision, chosen)
+    token = models_records.VariantEvidence(evidence, decision, chosen, fits)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("The scoped Comparison used a general record inventory or artifact reader")
+
+    for name in ("attempt_ids", "find_observation_set", "assessment_records", "comparison_records"):
+        monkeypatch.setattr(layout, name, forbidden)
+    monkeypatch.setattr(artifacts, "read_verified", forbidden)
+    monkeypatch.setattr(comparison, "_side", forbidden)
+
+    manifest_path = study / layout.attempt_manifest_path(fits[-1].attempt_id)
+    original = manifest_path.read_bytes()
+    manifest = canonical.loads(original)
+    effective = {**manifest["effective_config"], "partition": "public_check"}
+    manifest_path.write_bytes(canonical.dumps({**manifest, "effective_config": effective, "effective_config_digest": canonical.digest(effective)}))
+    with monkeypatch.context() as guard:
+        guard.setattr(comparison, "_points", forbidden)
+        with pytest.raises(HypotrailError) as protected:
+            comparison.compare_choice(study, token, pair[0], pair[1], read_sequence=len(entries))
+    assert protected.value.code == "PUBLIC_CHECK_REFUSED"
+    manifest_path.write_bytes(original)
+    assert write_journal.entries(study) == entries
+
+    model_attempts = [record.ids.attempt_id for record in evidence.records]
+    all_candidates = list(zip((pair[1], *assessments), (model_attempts[1], *(fit.attempt_id for fit in fits)), strict=True))
+    reference = models_records.read_owned_verified
+    for candidate, attempt in all_candidates:
+        with monkeypatch.context() as guard:
+            guard.setattr(comparison, "_points", forbidden)
+            for invalid in (
+                token._replace(decision={**decision, "revision": "f" * 64}),
+                token._replace(fits=tuple(reversed(fits))),
+                token._replace(models=token.models._replace(journal_digest="f" * 64)),
+            ):
+                with pytest.raises(IntegrityError):
+                    comparison.compare_choice(study, invalid, pair[0], candidate, read_sequence=len(entries))
+            with pytest.raises(IntegrityError):
+                comparison.compare_choice(study, token, candidate, pair[0], read_sequence=len(entries))
+        assert write_journal.entries(study) == entries
+
+        allowed = {"artifacts/memberships.csv"}
+        for assessment_id, attempt_id in ((pair[0], model_attempts[0]), (candidate, attempt)):
+            allowed.add(f"assessments/{assessment_id}/per_item.csv")
+            allowed.update(f"attempts/{attempt_id}/{filename}" for filename in ("predictions.csv", "observations.csv", "references.csv"))
+
+        def authorized(folder, ref):
+            if ref["path"].endswith(".csv"):
+                assert ref["path"] in allowed
+            return reference(folder, ref)
+
+        with monkeypatch.context() as guard:
+            guard.setattr(models_records, "read_owned_verified", authorized)
+            record = comparison.compare_choice(study, token, pair[0], candidate, read_sequence=len(entries))
+        assert record["roles"] == {"control_assessment_id": pair[0], "candidate_assessment_id": candidate}
+        refreshed = write_journal.entries(study)
+        assert refreshed[-1]["written"] == [{"kind": "comparison", "id": record["comparison_id"]}]
+        assert refreshed[:-2] == entries
+        with pytest.raises(HypotrailError) as stale:
+            comparison.compare_choice(study, token, pair[0], candidate, read_sequence=len(entries))
+        assert stale.value.code == "STUDY_CHANGED"
+        entries = refreshed
+        token = token._replace(models=evidence._replace(sequence=len(entries), journal_digest=canonical.digest(entries)))
+    with pytest.raises(IntegrityError):
+        comparison.compare_choice(study, token, pair[0], assessments[-1], read_sequence=len(entries))
+    assert write_journal.entries(study) == entries
