@@ -144,7 +144,8 @@
 
   /** My notions: the notions met so far, then the concept card of the step that waits. */
   function notionsDrawer(ctx: Ctx, journey: Record<string, any>) {
-    const terms = Object.entries(HT.terms.glossary());
+    // An entry without a term and a definition is not a notion.
+    const terms = Object.entries(HT.terms.glossary()).filter(([, t]) => Boolean(t) && typeof t.term === 'string' && typeof t.definition === 'string');
     return el('div', { className: 'ht-drawer-body', 'data-learning-layer': true }, [
       el('p', { className: 'ht-faint', text: P().notionsIntro }),
       terms.length ? el('ol', { className: 'ht-notions-list', 'data-my-notions': String(terms.length) }, terms.map(([id, t]) => {

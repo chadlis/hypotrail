@@ -55,6 +55,10 @@ test("each marked term of the 18 states has an entry of the state's glossary, an
   assert.deepEqual(await page.evaluate(`[...document.querySelectorAll("[data-notion] > p:first-child")].map((p) => p.textContent)`),
     ["development_rows", "prediction_time", "feature_availability", "cross_validation"].map((id) => `${CATALOG[id].term}: ${CATALOG[id].definition}`));
   assert.equal(await page.evaluate(`document.querySelectorAll("[data-notion] [data-here]").length`), 0);
+  // An entry without a term and a definition is neither a notion nor a hover.
+  const malformed = await learnPage(t, address, learningState("04-split-pause", (s) => { s.glossary.mae = { term: { text: "MAE" } }; }));
+  assert.ok(!(await malformed.evaluate(notions)).includes("mae"));
+  assert.ok(!(await malformed.evaluate(marked)).includes("mae"));
 });
 
 test("a hover shows the term, its definition, the Study's filled example and the Hypotrail term, on hover and on focus", async (t) => {
