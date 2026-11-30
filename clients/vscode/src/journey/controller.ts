@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Outcome } from "../bridge";
+import * as path from "node:path";
+import { deliver, labelOf, template, type About } from "./ask";
 import { protocol, type PanelMessage } from "./protocol";
 
 export function servesLegacyPanel(result: Outcome): boolean {
@@ -16,7 +18,7 @@ export function studyKey(study: string): string {
 // Where the panel theme is kept: the extension's global state (spec 5.4), this panel only.
 export const THEME_KEY = "hypotrail.panelTheme";
 export type ThemeStore = { get(key: string): unknown; update(key: string, value: unknown): Thenable<void> | Promise<void> | void };
-export type JourneyOptions = { study?: string; themes?: ThemeStore };
+export type JourneyOptions = { study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void> };
 const THEMES = ["auto", "dark", "light"];
 
 export type JourneyReceiver = ((message: unknown) => void) & { refresh(): Promise<void> };
@@ -25,7 +27,7 @@ export function journeyReceiver(
   first: Outcome,
   read: () => Promise<Outcome>,
   post: (message: PanelMessage) => void,
-  { study, themes }: JourneyOptions = {},
+  { study, themes, clipboard }: JourneyOptions = {},
 ): JourneyReceiver {
   let result = first;
   let reading: Promise<void> | null = null;
@@ -86,6 +88,12 @@ export function journeyReceiver(
       snapshot();
     } else if (message?.type === "refresh") {
       void refresh();
+    } else if (message?.type === "ask_agent") {
+      // A copy button or "Ask the agent about this": the clipboard only, never a CLI process (spec 5.1 block 2).
+      const read = result.outcome === "success" ? result.object : {};
+      const about = message.about as About;
+      const text = template({ folder: path.basename(study ?? ""), sequence: read.write_sequence, about, label: labelOf(about, read), question: String(message.question ?? "") });
+      void deliver(text, clipboard).then((notice) => send("notice", { text: notice, politeness: "polite" }));
     } else if (message?.type === "set_theme") {
       void themes?.update(THEME_KEY, message.theme === "auto" ? undefined : message.theme);
     }

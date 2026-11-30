@@ -114,7 +114,7 @@ export async function openStudyRoute(next: Target): Promise<void> {
   opened.title = `Hypotrail · ${path.basename(next.study)}`;
   const receiver = journeyReceiver(result, async () => readPause(await readStatus()), (message) => {
     if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
-  }, { study: next.study, themes });
+  }, { study: next.study, themes, clipboard: (text) => vscode.env.clipboard.writeText(text) });
   journey = receiver;
   // Spec 5.3: the panel reads again by itself when the Study's write journal changes.
   watching = watchStudy(next.study, () => {

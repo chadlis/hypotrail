@@ -4,8 +4,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { renderHtml } from "../src/journey/html";
 import { CHROME, opened, startChrome } from "./chrome";
-import { withDefensibility } from "./journey-states";
-import { BLOCKS, SCREENS, compare, region, renderScreen, syntheticState, twin } from "./parity-harness";
+import { PICTURE, withDefensibility, withNow, withoutNoPicture } from "./journey-states";
+import { BLOCKS, CHARTS, SCREENS, compare, excluding, region, renderScreen, syntheticState, twin } from "./parity-harness";
 
 const fixture = path.join(__dirname, "../../../..", "tests/fixtures/parity/reference-en/01-discover_data.dom.json");
 const { current, review } = JSON.parse(fs.readFileSync(fixture, "utf8"));
@@ -98,4 +98,23 @@ test("pending T19c: with the core's defensibility count, the header's numbers eq
       assert.deepEqual(compare(build, region(twin(screen.id)[view], BLOCKS.header)), [], `${screen.id} ${view}`);
     }
   }
+});
+
+// T29: the whole document of every screen, outside the charts and the picture, matches the twin's up to the path: the header,
+// To handle, Since and Now. The first difference of each screen comes at or after the path (T34) or at a block of Now that a
+// later ticket draws (journey-now.test.ts, LATER).
+test("on every screen, the whole document matches the twin's up to the path, outside the charts", async (t) => {
+  assert.ok(fs.existsSync(CHROME), "The journey DOM check requires Chromium.");
+  const address = await startChrome(t);
+  assert.ok(address);
+  const early: Record<string, unknown> = {};
+  for (const screen of SCREENS) {
+    const reference = excluding(twin(screen.id).current, [CHARTS, PICTURE]);
+    const build = withoutNoPicture(excluding(await renderScreen(t, address, screen, "current", withNow), [CHARTS, PICTURE]));
+    const path = reference.findIndex((record) => record.values["data-block"] === "path");
+    const first = compare(build, reference)[0];
+    const later = ["01-discover_data", "12-model_choice", "15-done"].includes(screen.id);
+    if (!later && (first === undefined || first.index < path)) early[screen.id] = first;
+  }
+  assert.deepEqual(early, {});
 });

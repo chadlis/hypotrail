@@ -213,4 +213,14 @@ export class LanguageModelToolResult {
 }
 
 // Marks this module, so that a test can tell the stub from any other module named `vscode`.
+// The clipboard of `env`, as the journey panel's copy buttons write it.
+export const env = {
+  clipboard: {
+    writeText(text: string) {
+      record("clipboard.writeText", [text]);
+      return Promise.resolve();
+    },
+  },
+};
+
 export const isTheStub = true;
