@@ -836,10 +836,10 @@ def manifest_tools() -> dict:
     return {entry.get("name"): entry for entry in read_json(CLIENT / "package.json").get("contributes", {}).get("languageModelTools", [])}
 
 
-def test_the_manifest_contributes_the_four_copilot_tools_their_reference_names_and_activation_events_and_no_other():
+def test_the_manifest_contributes_the_five_copilot_tools_their_reference_names_and_activation_events_and_no_other():
     manifest = read_json(CLIENT / "package.json")
     tools = manifest_tools()
-    assert len(manifest.get("contributes", {}).get("languageModelTools", [])) == 4
+    assert len(manifest.get("contributes", {}).get("languageModelTools", [])) == 5
     assert set(tools) == set(TOOLS)
     for name, expected in TOOLS.items():
         assert tools[name]["name"] == name
