@@ -339,6 +339,51 @@ def test_native_model_choice_advance_authenticates_each_comparison_receipt(study
         assert result["not_run"] == []
 
 
+def test_native_variants_advance_continues_until_the_model_choice_pause(study, monkeypatch):
+    sequence = write_journal.write_sequence(study)
+    plans = [
+        {"command": "assess", "arguments": [
+            "--observations=synthetic-variant-observation", "--scorer=regression_mae_v1", "--references=tabular_dev",
+        ]},
+        {"command": "compare", "arguments": ["--control=synthetic-baseline", "--candidate=synthetic-linear"]},
+        {"command": "compare", "arguments": ["--control=synthetic-baseline", "--candidate=synthetic-variant-assessment"]},
+    ]
+    completed_variant = {"step": "model_variant", "state": "done", "panel_line": [{"text": "Synthetic Variants panel line."}]}
+
+    def current(_study):
+        cursor = write_journal.write_sequence(study)
+        done = (cursor - sequence) // 2
+        step = "model_choice" if done else "model_variant"
+        position = {"step": step}
+        pause = None
+        if done == len(plans):
+            pause = {"id": "model_choice", "kind": "choice"}
+        else:
+            position["work"] = {"commands": plans[done:1] if not done else plans[done:], "text": "Next: synthetic work."}
+        return {"write_sequence": cursor, "pause": pause, "steps": {"current": position, "list": [completed_variant] if done else []}}
+
+    def child(argv, *, models=False):
+        assert models
+        cursor = write_journal.write_sequence(study)
+        plan = plans[(cursor - sequence) // 2]
+        command = plan["command"]
+        assert argv == [command, f"--study={study}", *plan["arguments"], f"--read-sequence={cursor}", "--json"]
+        kind = {"assess": study_write.ASSESSMENT, "compare": study_write.COMPARISON}[command]
+        identifier = f"synthetic-{kind}-{cursor}"
+        with lock.writer_lock(study), write_journal.writing(study, command) as receipt:
+            receipt.begin()
+            receipt.wrote(kind, identifier)
+        return 0, {"ok": True, kind: {f"{kind}_id": identifier}}
+
+    monkeypatch.setattr(cli, "_advance_view", current)
+    monkeypatch.setattr(cli, "_advance_child", child)
+    code, result, _ = advance(study)
+    assert code == 0 and result["pause"]["id"] == "model_choice"
+    assert [item["command"] for item in result["ran"]] == ["assess", "compare", "compare"]
+    assert result["panel_line"] == completed_variant["panel_line"]
+    assert result["not_run"] == [] and result["write_sequence"] == sequence + 6
+
+
 @pytest.mark.parametrize(("resumed", "refused_at"), [(0, None), (1, None), (2, None), (3, None), (0, 2)])
 def test_native_variants_advance_scores_each_authenticated_fit_in_the_same_call(study, monkeypatch, resumed, refused_at):
     configurations = ("ridge_nested_cv", "ebm")

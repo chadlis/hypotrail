@@ -524,6 +524,7 @@ def read(
                                     steps["current"]["work"] = _models_work(
                                         copy, content["engine"]["model_choice"]["question"], choice.commands,
                                         ("evaluate.regression",) * len(choice.commands),
+                                        question_template="decision_after_run",
                                     )
                             variant_row = next(row for row in steps["list"] if row["step"] == _MODEL_VARIANT)
                             if variant_row["state"] == "done":

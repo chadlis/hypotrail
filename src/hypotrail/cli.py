@@ -1681,22 +1681,26 @@ def _journey_advance(args) -> int:
                 if models:
                     _require_advance_cursor(args.study, sequence)
             view = refreshed
-            if variants and command == "run" and not not_run and view.get("pause") is None:
+            if variants and command in ("run", "assess") and not not_run and view.get("pause") is None:
                 refreshed_step = (view.get("steps") or {}).get("current") or {}
-                assessment_work = refreshed_step.get("work") if refreshed_step.get("step") == "model_variant" else None
-                if assessment_work:
-                    assessments = assessment_work.get("commands")
+                if command == "run":
+                    next_step, next_command, limit = "model_variant", "assess", MAX_VARIANTS
+                else:
+                    next_step, next_command, limit = "model_choice", "compare", MAX_VARIANTS + 1
+                suffix = refreshed_step.get("work") if refreshed_step.get("step") == next_step else None
+                if suffix:
+                    commands = suffix.get("commands")
                     if (
-                        not isinstance(assessments, list) or not 1 <= len(assessments) <= MAX_VARIANTS
-                        or any(not isinstance(item, dict) or item.get("command") != "assess" for item in assessments)
+                        not isinstance(commands, list) or not 1 <= len(commands) <= limit
+                        or any(not isinstance(item, dict) or item.get("command") != next_command for item in commands)
                     ):
                         raise HypotrailError(
-                            "INFRASTRUCTURE_FAILURE", "The planned Variant Assessments could not be verified.",
+                            "INFRASTRUCTURE_FAILURE", "The planned work could not be verified. Read the Study again.",
                             stage="infrastructure",
                         )
-                    lines.extend(_advance_work_lines(assessment_work, len(assessments)))
-                    execution.extend(assessments)
-                    not_run = assessments[:]
+                    lines.extend(_advance_work_lines(suffix, len(commands)))
+                    execution.extend(commands)
+                    not_run = commands[:]
         except (HypotrailError, OSError) as failure:
             refresh_error = coded_error(failure)
             error, exit_code = refresh_error.to_dict(), refresh_error.exit_code
