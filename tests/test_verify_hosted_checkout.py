@@ -1,5 +1,6 @@
 import importlib.util
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -84,6 +85,8 @@ class ClosureTest(unittest.TestCase):
         ((number, self.files),) = (
             (number, files) for number, (name, files) in checkout.PROFILES.items() if name == "tabular-previews"
         )
+        # D-618: Claude's recut #461 replaces Codex's superseded draft #435 with the same reviewed blobs.
+        self.assertEqual(number, "461")
         self.assertIn("src/hypotrail/core/decisions.py", self.files)
         self.assertEqual(len(self.files), 24)
         self.assertFalse({"pyproject.toml", "uv.lock", "examples/auto_mpg/workload.json"} & self.files.keys())
@@ -92,8 +95,9 @@ class ClosureTest(unittest.TestCase):
             file.parent.mkdir(parents=True, exist_ok=True)
             file.touch()
         self.assertEqual(self.verify(pull=number), "tabular-previews")
-        with self.assertRaises(ValueError):
-            self.verify(pull="77")
+        for refused in ("77", "435"):
+            with self.assertRaises(ValueError):
+                self.verify(pull=refused)
         self.override["hash-object"] = b"changed"
         with self.assertRaises(ValueError):
             self.verify(pull=number)
@@ -134,3 +138,12 @@ class ClosureTest(unittest.TestCase):
             return self.git(candidate, *args)
         with patch.object(checkout, "git", side_effect=stale), self.assertRaises(subprocess.CalledProcessError):
             checkout.verified_profile(self.candidate, BASE, HEAD, "383")
+
+    def test_workflow_routes_every_admitted_profile_and_no_other(self):
+        workflow = (SCRIPT.parents[2] / ".github" / "workflows" / "protected-parity.yml").read_text(encoding="utf-8")
+        routed = {
+            *re.findall(r"needs\.admit\.outputs\.pull_request == '([0-9]+)'", workflow),
+            *re.findall(r"^ {12}([0-9]+)\) context=", workflow, re.M),
+        }
+        self.assertEqual(routed, set(checkout.PROFILES))
+        self.assertIn("            461) context='parity / hosted previews' ;;", workflow)
