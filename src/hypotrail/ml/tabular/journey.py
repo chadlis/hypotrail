@@ -577,7 +577,7 @@ def read(
                 ],
                 "then": {"text": card_copy["next"]["en"], "commands": []},
             }
-            if declaration["data_source"] == _AUTO_MPG_DATA_SOURCE:
+            if declaration["data_source"] == AUTO_MPG_DATA_SOURCE:
                 facts = {"observation_unit": copy["feature_and_measure_proposals"]["feature_observation_unit"]}
         elif (
             current["step"] == _PREDICTION_TIME and spec["workload"] == "auto_mpg"
@@ -1322,7 +1322,7 @@ def _model_choice_explain(study, choice, declaration) -> tuple[list[str], object
 def model_choice_explanation(declaration: Mapping) -> dict:
     """Step 12's explanation templates: the twin's intended use and spacing for Auto MPG, the old text elsewhere."""
     explanation = dict(_catalog("steps")["steps"][_MODEL_CHOICE])
-    if declaration["data_source"] == _AUTO_MPG_DATA_SOURCE:
+    if declaration["data_source"] == AUTO_MPG_DATA_SOURCE:
         approved = _catalog("texts")["python"]["comparison_work"]["model_choice"]
         explanation["context"] = re.sub(r"\{\{fact:intended_use\|[^}]*\}\}", lambda _: approved["intended_use"], explanation["context"])
         explanation["interpretation"] = approved["interpretation"]
