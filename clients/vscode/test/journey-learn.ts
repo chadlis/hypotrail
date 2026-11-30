@@ -73,7 +73,8 @@ export type LearnPage = { evaluate: (expression: string) => Promise<any>; sent: 
 // The real document, given a state through the real host receiver (`init`, then `snapshot`), as the harness renders it. The page's
 // own posts are kept in `window.posted`; `deliver` sends further host messages. `mountLearn()` in the page draws a part of the
 // page as a view would: a "Now" section whose copy marks each term of the map, then "Tools" with the "My notions" drawer, open.
-export async function learnPage(t: TestContext, address: string, state: JourneyState, options: { learningLayer?: boolean; width?: number } = {}): Promise<LearnPage> {
+// With `mount: false` the page stays as the document's own views drew it (the page view's Tools block and Now).
+export async function learnPage(t: TestContext, address: string, state: JourneyState, options: { learningLayer?: boolean; width?: number; mount?: boolean } = {}): Promise<LearnPage> {
   const page = await openDocument(t, address, renderHtml(), options.width ?? 600, 1000, `
     window.posted = [];
     window.acquireVsCodeApi = () => ({ postMessage: (message) => window.posted.push(message), getState() {}, setState() {} });
@@ -91,9 +92,10 @@ export async function learnPage(t: TestContext, address: string, state: JourneyS
   };
   for (const message of await evaluate("window.posted")) receive(message);
   await deliver(sent);
+  if (options.mount === false) return { evaluate, sent, deliver };
   await evaluate(`(() => {
     const HT = Hypotrail;
-    const ctx = { el: HT.el, send: (message) => { const valid = HT.protocol.validateIncoming(HT.protocol.envelope(message.type, (({ type, ...rest }) => rest)(message))); if (valid) window.posted.push(valid); return Boolean(valid); }, rerender: () => window.mountLearn() };
+    const ctx = { el: HT.el, atLeast: () => true, send: (message) => { const valid = HT.protocol.validateIncoming(HT.protocol.envelope(message.type, (({ type, ...rest }) => rest)(message))); if (valid) window.posted.push(valid); return Boolean(valid); }, rerender: () => window.mountLearn() };
     window.learnCtx = ctx;
     window.mountLearn = () => {
       const marks = Object.keys(HT.terms.MAP).flatMap((id) => [HT.terms.mark(id.replace(/_/g, " "), id), " · "]);

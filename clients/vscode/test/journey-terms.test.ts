@@ -169,3 +169,18 @@ test("the setting hypotrail.learningLayer reaches the document's init, and the d
     assert.equal((panel.updates[0] as { type: string; learningLayer: boolean }).learningLayer, expected, String(setting));
   }
 });
+
+test("the page view's Tools block holds My notions, which lists the notions met so far once opened, and is absent with the layer off", async (t) => {
+  const address = await chrome(t);
+  const state = learningState("04-split-pause");
+  const page = await learnPage(t, address, state, { mount: false });
+  const until = (on: { evaluate: (expression: string) => Promise<any> }, expression: string) => on.evaluate(`new Promise((resolve) => { let n = 0; const tick = () => { const v = ${expression}; if (v || ++n > 100) resolve(v); else setTimeout(tick, 20); }; tick(); })`);
+  assert.equal(await until(page, `document.querySelector("[data-block=tools] [data-drawer=notions] > summary")?.textContent`), "My notions");
+  assert.deepEqual(await page.evaluate(notions), [], "a closed drawer reads nothing");
+  await page.evaluate(`document.querySelector("[data-drawer=notions] > summary").click()`);
+  assert.ok(await until(page, `document.querySelectorAll("[data-drawer=notions] [data-notion]").length > 0`));
+  assert.deepEqual(await page.evaluate(notions), Object.keys(state.glossary));
+  const off = await learnPage(t, address, state, { mount: false, learningLayer: false });
+  assert.ok(await until(off, `document.querySelector("[data-block=tools]") !== null`));
+  assert.equal(await off.evaluate(`document.querySelectorAll("[data-drawer=notions]").length`), 0);
+});
