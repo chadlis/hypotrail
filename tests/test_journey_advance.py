@@ -290,6 +290,55 @@ def test_private_models_child_refuses_other_work_before_opening_the_study(argume
     assert code == 2 and json.loads(result.out)["error"]["code"] == "COMMAND_NOT_ALLOWED"
 
 
+@pytest.mark.parametrize("tampered", [False, True])
+def test_native_model_choice_advance_authenticates_each_comparison_receipt(study, monkeypatch, tampered):
+    sequence = write_journal.write_sequence(study)
+    commands = [
+        {"command": "compare", "arguments": ["--control=synthetic-baseline", f"--candidate={candidate}"]}
+        for candidate in ("synthetic-linear", "synthetic-variant")
+    ]
+
+    def current(_study):
+        cursor = write_journal.write_sequence(study)
+        done = (cursor - sequence) // 2
+        if done == len(commands):
+            return {
+                "write_sequence": cursor, "pause": {"id": "model_choice", "kind": "choice"},
+                "steps": {"current": {"step": "model_choice"}},
+            }
+        return {
+            "write_sequence": cursor, "pause": None,
+            "steps": {"current": {
+                "step": "model_choice", "work": {"commands": commands[done:], "text": "Next: the model comparison."},
+            }},
+        }
+
+    def child(argv, *, models=False):
+        assert models
+        cursor = write_journal.write_sequence(study)
+        done = (cursor - sequence) // 2
+        assert argv == ["compare", f"--study={study}", *commands[done]["arguments"], f"--read-sequence={cursor}", "--json"]
+        comparison_id = f"synthetic-comparison-{done}"
+        with lock.writer_lock(study), write_journal.writing(study, study_write.COMPARE) as receipt:
+            receipt.begin()
+            receipt.wrote(study_write.COMPARISON, comparison_id)
+            if tampered:
+                receipt.wrote(study_write.ASSESSMENT, "synthetic-unexpected-record")
+        return 0, {"ok": True, "comparison": {"comparison_id": comparison_id}}
+
+    monkeypatch.setattr(cli, "_advance_view", current)
+    monkeypatch.setattr(cli, "_advance_child", child)
+    code, result, _ = advance(study)
+    assert result["write_sequence"] == write_journal.write_sequence(study)
+    if tampered:
+        assert code == 4 and result["error"]["code"] == "INFRASTRUCTURE_FAILURE"
+        assert result["ran"] == [] and result["not_run"] == commands[1:] and result["pause"] is None
+    else:
+        assert code == 0 and result["pause"]["id"] == "model_choice"
+        assert [item["command"] for item in result["ran"]] == ["compare", "compare"]
+        assert result["not_run"] == []
+
+
 @pytest.mark.parametrize(("resumed", "refused_at"), [(0, None), (1, None), (2, None), (3, None), (0, 2)])
 def test_native_variants_advance_scores_each_authenticated_fit_in_the_same_call(study, monkeypatch, resumed, refused_at):
     configurations = ("ridge_nested_cv", "ebm")

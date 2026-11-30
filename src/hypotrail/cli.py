@@ -959,7 +959,7 @@ def _profile_read(examples_dir):
     return read
 
 
-def _compare(args) -> int:
+def _compare(args, *, models=None) -> int:
     from hypotrail.core import agent_comparison, comparison, intervals
 
     def tabular_compare(study, spec, control, candidate):
@@ -967,10 +967,15 @@ def _compare(args) -> int:
 
         return prepare_comparison(study, spec, control, candidate)
 
-    record = comparison.compare(
-        args.study, args.control, args.candidate, args.factor, live_basis=_live_basis(args.examples_dir),
-        read_sequence=args.read_sequence, run_tool=_from_run_tool(), tabular_compare=tabular_compare,
-    )
+    if models is None:
+        record = comparison.compare(
+            args.study, args.control, args.candidate, args.factor, live_basis=_live_basis(args.examples_dir),
+            read_sequence=args.read_sequence, run_tool=_from_run_tool(), tabular_compare=tabular_compare,
+        )
+    else:
+        from hypotrail.ml.tabular.comparison import compare_choice
+
+        record = compare_choice(args.study, models, args.control, args.candidate, read_sequence=args.read_sequence)
     if evaluator.inside():
         from hypotrail.report import ranking
 
@@ -1005,7 +1010,7 @@ def _compare(args) -> int:
         states = [entry["state"] for entry in record["settings"]["keys"]]
         human += "; settings: " + ", ".join(f"{states.count(state)} {state}" for state in agent_comparison.SETTING_STATES)
     _print_warnings(record["warnings"])
-    _emit_run_tool_write(args, {"ok": True, "comparison": record}, human)
+    _emit_run_tool_write(args, {"ok": True, "comparison": record}, human, include_panel=models is None)
     return EXIT_OK
 
 
@@ -1440,14 +1445,16 @@ def _advance_options(plan, *, exploration: tuple[str, str | None] | None = None)
     return prefix, values
 
 
-def _models_child_command(args, handler):
+def _models_child_command(args, handler, *, choice=False):
     from hypotrail.core import study as layout
     from hypotrail.ml.partitions import DEV
     from hypotrail.ml.tabular import journey, models_records
 
+    handlers = (_compare,) if choice else (_run_ml, _assess)
     if (
-        args.evaluator or handler not in (_run_ml, _assess) or args.read_sequence is None or args.examples_dir is not None
+        args.evaluator or handler not in handlers or args.read_sequence is None or args.examples_dir is not None
         or (handler is _run_ml and (args.partition != DEV or args.retry_of is not None))
+        or (handler is _compare and args.factor is not None)
     ):
         raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")
     spec = layout.read_spec(args.study)
@@ -1457,6 +1464,10 @@ def _models_child_command(args, handler):
     models = journey.models_handoff(args.study, spec, workload) if workload is not None else None
     if models is None:
         raise _advance_refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered.")
+    if isinstance(models, models_records.ChoiceEvidence) != choice:
+        raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")
+    if choice:
+        return handler(args, models=models.variant)
     if isinstance(models, models_records.VariantEvidence):
         pending_handler = _run_ml if len(models.fits) < len(models.chosen) else _assess
         if handler is not pending_handler:
@@ -1465,9 +1476,11 @@ def _models_child_command(args, handler):
 
 
 def _advance_child(arguments, *, models=False):
-    entry = (
-        "-c", "from hypotrail.cli import main; raise SystemExit(main(_models_child=True))",
-    ) if models else ("-m", "hypotrail")
+    if models:
+        mode = "_choice_child" if arguments[0] == "compare" else "_models_child"
+        entry = ("-c", f"from hypotrail.cli import main; raise SystemExit(main({mode}=True))")
+    else:
+        entry = ("-m", "hypotrail")
     try:
         result = subprocess.run(
             [sys.executable, *entry, *arguments], capture_output=True, timeout=120, check=False,
@@ -1532,7 +1545,7 @@ def _advance_sequence(study, sequence, prefix, values, reply, *, allow_replay=Tr
         observation_mark = {"kind": "observation_set", "id": observation}
         exact_models_receipt = (
             (label == study_write.RUN_ML and observation and written == [expected, observation_mark])
-            or (label == study_write.ASSESS and observation is None and written == [expected])
+            or (label in (study_write.ASSESS, study_write.COMPARE) and observation is None and written == [expected])
         )
         if (
             begin["phase"] == "begin" and end["phase"] == "end"
@@ -1581,7 +1594,7 @@ def _journey_advance(args) -> int:
         raise _advance_refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered.")
     autonomous = view.get("pause") is None
     training = autonomous and current.get("step") == "train_eda"
-    models = autonomous and current.get("step") in ("models", "model_variant")
+    models = autonomous and current.get("step") in ("models", "model_variant", "model_choice")
     variants = models and current["step"] == "model_variant"
     exploration = TRAIN_EXPLORATIONS if training else _ADVANCE_EXPLORATIONS.get(current.get("step")) if autonomous else None
     if exploration is not None and (not isinstance(planned, list) or len(planned) != len(exploration)):
@@ -2049,7 +2062,7 @@ def _spike_live(args) -> int:
     return EXIT_OK
 
 
-def main(argv: Sequence[str] | None = None, *, _models_child: bool = False) -> int:
+def main(argv: Sequence[str] | None = None, *, _models_child: bool = False, _choice_child: bool = False) -> int:
     parser = build_parser()
     arguments = list(sys.argv[1:] if argv is None else argv)
     protected = "--evaluator" in arguments
@@ -2063,8 +2076,8 @@ def main(argv: Sequence[str] | None = None, *, _models_child: bool = False) -> i
         parser.print_help()
         return EXIT_OK
     try:
-        if _models_child:
-            return _models_child_command(args, handler)
+        if _models_child or _choice_child:
+            return _models_child_command(args, handler, choice=_choice_child)
         if args.evaluator:
             if arguments[0] != "--evaluator" or handler not in (_init, _import_ml, _assess, _compare, _report_command, _decide):
                 raise evaluator.refusal("config")

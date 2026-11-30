@@ -642,6 +642,32 @@ class VariantEvidence(NamedTuple):
     fits: tuple[VariantFit, ...]
 
 
+class ChoiceEvidence(NamedTuple):
+    """The verified Variants evidence authorizing the pending Model choice Comparisons."""
+
+    variant: VariantEvidence
+    commands: list[dict]
+
+
+def pending_choice(evidence: ModelsEvidence, selection: Mapping) -> ChoiceEvidence | None:
+    """Schedule Comparisons only immediately after the selected Assessment and Comparison prefix."""
+    chosen = selection["adopted"]
+    fits = selection.get("fits", ())
+    assessments = selection.get("assessments", ())
+    if not chosen or len(assessments) != len(fits) or len(fits) != len(chosen):
+        return None
+    decision = selection["decision"]
+    completed = len(selection.get("comparisons", ()))
+    if completed > len(fits) or evidence.sequence != decision["write_sequence"] + 1 + 4 * len(fits) + 2 * completed:
+        return None
+    baseline, linear = (item.assessment_id for item in evidence.progress)
+    commands = [
+        {"command": "compare", "arguments": [f"--control={baseline}", f"--candidate={candidate}"]}
+        for candidate in (linear, *assessments)[completed:]
+    ]
+    return ChoiceEvidence(VariantEvidence(evidence, decision, chosen, fits), commands)
+
+
 def pending_variant(evidence: ModelsEvidence, selection: Mapping) -> VariantEvidence | None:
     chosen = selection.get("adopted", ())
     fits = selection.get("fits", ())

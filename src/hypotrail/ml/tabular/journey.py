@@ -342,7 +342,7 @@ def read(
     study: Path, spec: Mapping, workload: Mapping, *, part: str, since: int | None, language: str,
     step: str = "current", value: str | None = None, marked_preparation: bool = False, training_execution: bool = False,
     quality_part: str | None = None, at_sequence: int | None = None,
-    capture_models: Callable[[models_records.ModelsEvidence | models_records.VariantEvidence], None] | None = None,
+    capture_models: Callable[[models_records.ModelsEvidence | models_records.VariantEvidence | models_records.ChoiceEvidence], None] | None = None,
 ) -> dict:
     """Read the framing pause from the frozen declaration and the Study's Write journal."""
     quality_read = part == PREPARATION_QUALITY_PART
@@ -517,6 +517,13 @@ def read(
                                     steps["current"]["work"] = _models_work(
                                         copy, content["engine"][_MODEL_VARIANT]["question"], commands, activities,
                                         question_template="decision_after_run",
+                                    )
+                                elif (choice := models_records.pending_choice(models, model_selection)) is not None:
+                                    if capture_models is not None:
+                                        capture_models(choice)
+                                    steps["current"]["work"] = _models_work(
+                                        copy, content["engine"]["model_choice"]["question"], choice.commands,
+                                        ("evaluate.regression",) * len(choice.commands),
                                     )
                             variant_row = next(row for row in steps["list"] if row["step"] == _MODEL_VARIANT)
                             if variant_row["state"] == "done":
@@ -771,7 +778,9 @@ def read(
     }
 
 
-def models_handoff(study: Path, spec: Mapping, workload: Mapping) -> models_records.ModelsEvidence | models_records.VariantEvidence | None:
+def models_handoff(
+    study: Path, spec: Mapping, workload: Mapping,
+) -> models_records.ModelsEvidence | models_records.VariantEvidence | models_records.ChoiceEvidence | None:
     """Bind the next Models writer to the same evidence that produces the current work plan."""
     captured = []
     read(study, spec, workload, part="pause", since=None, language="en", capture_models=captured.append)
