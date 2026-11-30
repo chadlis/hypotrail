@@ -452,6 +452,25 @@ def _owned_record(study: Path, relative: str) -> dict:
     return record
 
 
+def read_exposure_record(study: Path, relative: str) -> dict:
+    """Verify the owned metadata path and the identity the Exposure or freeze record carries."""
+    path = Path(relative)
+    if path.parent == Path(exposure.JOURNAL_DIR):
+        position, _, identifier = path.name.removesuffix(".json").partition("-")
+        if not path.name.endswith(".json") or not position.isascii() or not position.isdecimal() or not _ID.fullmatch(identifier):
+            raise _invalid_prefix()
+        kind, key = "exposure", "entry_id"
+    else:
+        number = path.parent.name
+        if not number.isascii() or not number.isdecimal() or relative != exposure.freeze_path(int(number)):
+            raise _invalid_prefix()
+        kind, key, identifier = "freeze", "revision_number", int(number)
+    record = _owned_record(study, relative)
+    if record.get("kind") != kind or record[key] != identifier:
+        raise _invalid_prefix()
+    return record
+
+
 def _owned_claim(study: Path, relative: str, kind: str, identifier: str) -> dict:
     if not _ID.fullmatch(identifier):
         raise _invalid_prefix()
@@ -579,6 +598,7 @@ def assess_model_locked(
         _require_owned_path(study, ref["path"])
     return assess.publish_development_assessment(
         study, write, spec, observation, manifest, references, scorer, first_count=size, read_verified=read_owned_verified,
+        read_exposure=read_exposure_record,
     )
 
 

@@ -122,7 +122,7 @@ def assess_locked(
 
 def publish_development_assessment(
     study: Path, write: study_write.Write, spec: dict, observation: dict, manifest: dict,
-    references: dict, scorer: scorers.Scorer, *, first_count: int | None = None, read_verified=None,
+    references: dict, scorer: scorers.Scorer, *, first_count: int | None = None, read_verified=None, read_exposure=None,
 ) -> dict:
     """Score and publish under the Assessment lock, using the verified Models count for a first Assessment."""
     observation_set_id = observation["observation_set_id"]
@@ -157,7 +157,7 @@ def publish_development_assessment(
         "rescoring": None if first_count is not None else rescoring.describe(
             study, observation_set_id=observation_set_id, scorer=scorer_record, references_ref=references, per_item=per_item,
         ),
-        **exposure.marks(study, [manifest]),
+        **exposure.marks(study, [manifest], read_record=read_exposure),
     }
     contracts.validate(record)
     write.begin()
