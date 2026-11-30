@@ -233,10 +233,17 @@ test("the read tool requests the selected Track pack without a Study", async (t)
   const calls = recorder(t, lesson(success({
     ok: true, track: packRead.track, cards: [], packs: [manifest], stations: [station, evaluator], lessons: [method],
   })));
-  const result = await invoke("hypotrail_read_study", { track: packRead.track });
-  assert.equal(calls.length, 1);
-  const args = calls[0].args.slice(contract.first_arguments.length);
-  assert.deepEqual(args, ["lesson", "--track=temporal_regression", "--json"]);
+  const stations = await invoke("hypotrail_read_study", { track: packRead.track });
+  assert.deepEqual(JSON.parse(stations.split("\n")[1]), {
+    stations: [station, evaluator].map(({ id, title }) => ({ id, title })),
+  });
+  assert.ok(!stations.includes(method.why_this_step));
+  const result = await invoke("hypotrail_read_study", { track: packRead.track, station: method.station });
+  assert.deepEqual(calls.map(({ args }) => args.slice(contract.first_arguments.length)), [
+    ["lesson", "--track=temporal_regression", "--json"],
+    ["lesson", "--track=temporal_regression", "--json"],
+  ]);
+  assert.ok(!result.includes("key_paths"));
   assert.ok(result.includes(method.source));
   assert.ok(result.includes(method.why_this_step));
 });
