@@ -250,11 +250,11 @@ test("the read tool requests the selected Track pack without a Study", async (t)
 
 const guide = readFileSync(path.join(__dirname, "..", "..", "hypotrail-guide.agent.md"), "utf8");
 for (const sentence of [
-  "Quote a pack lesson verbatim and name its source.",
-  "Name the station the person names; if they name none, ask which station they are at.",
-  "Ask at most the lesson's question.",
-  "At the held-out station, say only that the held-out pass runs at the evaluator and that you cannot discuss it.",
-  "Before the person opens a Comparison's figures, you may ask what they expect; record nothing.",
+  "When the read says the Track serves no journey, there is no pause and no plan.",
+  'Explain a step with the exact `lesson` card returned for it, read with `part: "lesson"` and its station.',
+  "If there is no card for the step, say so and do not write an explanation of your own.",
+  "Only the person records their choice, with Record in the panel: never call `hypotrail_answer`.",
+  "At the held-out station, say only that the held-out pass runs at the evaluator.",
 ]) {
   test(`the guide includes the required wording: ${sentence}`, () => {
     assert.ok(guide.includes(sentence));

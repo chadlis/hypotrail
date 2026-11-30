@@ -4348,6 +4348,137 @@
   ],
   "total": 14
  },
+ "claims": {
+  "conclusion": {
+   "channel": "chat_relayed",
+   "decision_id": "UUID",
+   "text": "On the 40 rows of the final test, set aside before any look, the linear model is off by 5.60 mpg on average. The criterion fixed in advance is met. The study says nothing about cars more recent than these data, nor about why: weight is associated with fuel efficiency, nothing more.",
+   "verdict": "adopt_model"
+  },
+  "configurations": [
+   {
+    "chosen": true,
+    "configuration": "linear",
+    "development": {
+     "format": "f2",
+     "high": 7.76713,
+     "low": 6.88463,
+     "path": "tabular.models.candidate.mae",
+     "record_id": "UUID",
+     "text": "7.32 [6.88 ; 7.77]",
+     "value": 7.3237
+    },
+    "final": {
+     "format": "f2",
+     "high": 6.52054,
+     "low": 4.72769,
+     "path": "tabular.models.candidate.mae",
+     "record_id": "UUID",
+     "text": "5.60 [4.73 ; 6.52]",
+     "value": 5.59977
+    }
+   },
+   {
+    "chosen": false,
+    "configuration": "ridge_nested_cv",
+    "development": {
+     "format": "f2",
+     "high": 7.7716,
+     "low": 6.88453,
+     "path": "tabular.models.candidate.mae",
+     "record_id": "UUID",
+     "text": "7.33 [6.88 ; 7.77]",
+     "value": 7.32886
+    },
+    "final": null
+   },
+   {
+    "chosen": false,
+    "configuration": "ebm",
+    "development": {
+     "format": "f2",
+     "high": 7.27384,
+     "low": 6.6157,
+     "path": "tabular.models.candidate.mae",
+     "record_id": "UUID",
+     "text": "6.94 [6.62 ; 7.27]",
+     "value": 6.94348
+    },
+    "final": null
+   },
+   {
+    "chosen": false,
+    "configuration": "mean_baseline",
+    "development": {
+     "format": "f2",
+     "high": 11.5191,
+     "low": 9.97139,
+     "path": "tabular.models.control.mae",
+     "record_id": "UUID",
+     "text": "10.73 [9.97 ; 11.52]",
+     "value": 10.7306
+    },
+    "final": {
+     "format": "f2",
+     "high": 10.84,
+     "low": 7.1645,
+     "path": "tabular.models.control.mae",
+     "record_id": "UUID",
+     "text": "8.99 [7.16 ; 10.84]",
+     "value": 8.9908
+    }
+   }
+  ],
+  "criterion": {
+   "development": {
+    "bound": {
+     "format": "f2",
+     "minimum": 0.1,
+     "path": "tabular.models.control.mae",
+     "record_id": "UUID",
+     "reference": 10.7306,
+     "text": "9.66",
+     "value": 9.65756
+    },
+    "status": "met"
+   },
+   "final": {
+    "bound": {
+     "format": "f2",
+     "minimum": 0.1,
+     "path": "tabular.models.control.mae",
+     "record_id": "UUID",
+     "reference": 8.9908,
+     "text": "8.09",
+     "value": 8.09172
+    },
+    "status": "met"
+   }
+  },
+  "difference": {
+   "configuration": "linear",
+   "development": {
+    "format": "f2",
+    "high": -2.65255,
+    "low": -4.18941,
+    "path": "tabular.differences.mae.point",
+    "record_id": "UUID",
+    "text": "-3.41 [-4.19 ; -2.65]",
+    "value": -3.40693
+   },
+   "final": {
+    "format": "f2",
+    "high": -1.27252,
+    "low": -5.58624,
+    "path": "tabular.differences.mae.point",
+    "record_id": "UUID",
+    "text": "-3.39 [-5.59 ; -1.27]",
+    "value": -3.39103
+   }
+  },
+  "metric": "mae",
+  "unit": "mpg"
+ },
  "deliverables": [],
  "glossary": {
   "exposure": {
@@ -4418,8 +4549,62 @@
  },
  "pills": {
   "defensible": {
-   "points": [],
-   "state": "pending"
+   "count": 2,
+   "items": [
+    {
+     "id": "stale_results",
+     "severity": "caveat",
+     "text": "Some results are out of date and are computed again before they are cited."
+    },
+    {
+     "id": "validation_is_not_independent",
+     "severity": "not_final",
+     "text": "Out-of-fold predictions on the development rows are used to compare the models and the variant, so they are development evidence, not independent evidence of future performance. Only the sealed final test, opened once, is."
+    },
+    {
+     "id": "public_data_already_explored",
+     "severity": "context",
+     "text": "The data were explored or published before this study; its rows are not unseen."
+    },
+    {
+     "id": "grouped_split_unsupported",
+     "severity": "caveat",
+     "text": "Rows that share a value of car_name can fall in several folds: this version does not group the folds by it, so the split reports how many group values the folds share instead of preventing it. A row predicted out of fold is then not independent of the rows of its group the model was fitted on."
+    },
+    {
+     "id": "no_causality",
+     "severity": "context",
+     "text": "Associations in observational data do not show that acting on a variable would change the outcome."
+    },
+    {
+     "id": "workbench_not_tracked",
+     "severity": "context",
+     "text": "Experiments in the notebook workbench are not recorded and are not decisions."
+    }
+   ],
+   "points": [
+    {
+     "done": false,
+     "id": "framing_in_your_words"
+    },
+    {
+     "done": false,
+     "id": "model_chosen_by_you"
+    },
+    {
+     "done": true,
+     "id": "final_test_opened_once"
+    },
+    {
+     "done": false,
+     "id": "conclusion_written"
+    },
+    {
+     "done": true,
+     "id": "no_stale_figure"
+    }
+   ],
+   "state": "limits"
   },
   "final_test": {
    "exposures": 3,

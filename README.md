@@ -98,7 +98,7 @@ The extension also gives Copilot chat in VS Code six tools: `hypotrail_read_stud
 
 To load method lessons, set `HYPOTRAIL_LESSON_PACKS` to the installed pack directories, separated by your platform's path separator, before starting VS Code. In a Study, open **Stations and lessons** after the Track cards. Before creating a Study, use **Hypotrail: Show stations** and pick a Track. Find packs in [hypotrail-lessons](https://github.com/chadlis/hypotrail-lessons).
 
-For guided use, copy [the Hypotrail Guide agent](clients/vscode/hypotrail-guide.agent.md) into the workspace's `.github/agents/` and select **Hypotrail Guide** in Copilot Chat. It uses the Study's lesson cards and directs you to Record in the panel for your Decision.
+For guided use, copy [the Hypotrail Guide agent](clients/vscode/hypotrail-guide.agent.md) into the workspace's `.github/agents/` and select **Hypotrail Guide** in Copilot Chat. On a journey it relays each pause, offers its answers in a picker and records the one you pick or type with `hypotrail_answer`; on other Studies it uses the lesson cards and leaves your Decision to Record in the panel.
 
 ## Where to look
 

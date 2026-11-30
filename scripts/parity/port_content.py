@@ -1801,7 +1801,17 @@ def read_state_limits(source: Source) -> dict:
     limits["missing_structure"] = _read_pinned_passages(source, {
         2188: "time_and_entity", 2191: "time", 2194: "entity",
     }, {})
+    limits.update(_read_pinned_passages(source, {(2336, 26): "workbench_not_tracked"}, {}))
+    # T19c: the same two limits before the split is a cross-validation, in the words of the two partitions.
+    limits["partition"] = _read_pinned_passages(source, {(2227, 30): "validation_is_not_independent"}, {
+        2258: ("grouped_split_unsupported", group),
+    })
     return limits
+
+
+def read_view_limits(source: Source) -> dict[str, str]:
+    """Read the governance limit of a final test still sealed (T19c)."""
+    return _read_pinned_passages(source, {(2041, 28): "final_test_sealed"}, {})
 
 
 def read_path_headlines(junior: Source, panel: Source) -> dict[str, str]:
@@ -3304,7 +3314,10 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "progress": read_progress_copy(sources[f"{_ENGINE}/progress.py"]),
                 "defensibility": {
                     **read_defensibility_copy(sources[f"{_ENGINE}/panel_digest.py"]),
-                    "limits": read_state_limits(sources[f"{_ENGINE}/state.py"]),
+                    "limits": {
+                        **read_state_limits(sources[f"{_ENGINE}/state.py"]),
+                        **read_view_limits(sources[f"{_ENGINE}/view.py"]),
+                    },
                 },
                 "headlines": read_path_headlines(sources[f"{_ENGINE}/junior.py"], sources[f"{_ENGINE}/panel_digest.py"]),
                 "prediction_time_pause": _approved_pause_copy(

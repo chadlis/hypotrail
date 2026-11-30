@@ -11,7 +11,7 @@ from ...core import artifacts, canonical, decisions, explorations, journey as gu
 from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fmt_number, parse_path
 from ...core.errors import IntegrityError, InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
-from . import final_test
+from . import claims, final_test
 from .development import PIN_ENV
 from .exploration_records import (
     TRAIN_EXPLORATIONS, current_split, journal_before_training, preparation_evidence, target_looks, training_progress,
@@ -716,6 +716,7 @@ def read(
         return {"schema_version": "journey/1", "language": language, "write_sequence": sequence, **step_cards.data(evidence)}
     if part == "evidence":
         return {"schema_version": "journey/1", "language": language, "write_sequence": sequence, **step_cards.evidence(evidence)}
+    final_pill = _final_test_pill(study, declaration, comparison)
     cards = {"schema_version": step_cards.SCHEMA, "current": None, "total": steps["total"], "steps": []}
     if part in ("cards", "all"):
         row_card = {"columns": declaration["columns"], "target": declaration["target_column"]}
@@ -738,15 +739,17 @@ def read(
         "ledger": {"target_looks": looks, "lines": [], **({"variants": step_cards.variants(evidence)} if part in ("path", "all") else {})},
         "deliverables": [],
         "pills": {
-            "defensible": {"state": "pending", "points": []},
+            # The chat's read (`--part pause`) keeps its bound: the limits and points come with the path's parts.
+            "defensible": claims.defensible(steps, declaration, final_pill, copy, detailed=part in ("path", "all")),
             "mode": "guided",
-            "final_test": _final_test_pill(study, declaration, comparison),
+            "final_test": final_pill,
         },
         "glossary": step_cards.glossary(evidence, pause) if on_screen else {},
         "predictions": step_cards.predictions(evidence) if part == "all" else [],
         **({"brief": step_cards.brief(evidence) if step_cards.now_step(steps) == _DISCOVER_DATA else None} if part == "all" else {}),
         "whatif": None,
         "after": None,
+        "claims": claims.claims(study, steps, declaration, comparison) if part in ("path", "all") else None,
     }
 
 
