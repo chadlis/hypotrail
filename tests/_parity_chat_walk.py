@@ -54,6 +54,8 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     with tempfile.TemporaryDirectory() as scratch, pytest.MonkeyPatch.context() as patch:
         made_study, made = chat_walk(Path(scratch), patch)
+        # Keep only a walk that reached the end and matched the twin: a failed walk is not a kept output.
+        assert made.get("error") is None and made["comparison"]["differences"] == [], made.get("error") or made["comparison"]
         calls = kept_calls(made, made_study)
     KEPT.parent.mkdir(parents=True, exist_ok=True)
     KEPT.write_text(json.dumps(calls, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
