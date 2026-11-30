@@ -6,7 +6,7 @@
 import * as vscode from "vscode";
 import * as path from "node:path";
 import contract from "../contract.json";
-import { checkoutRoot, isLessonTrack, missingInputs, newRequestId, readJourney, readLesson, readStudy, readTrackLesson, recordDecision, runCommand, type Outcome } from "./bridge";
+import { checkoutRoot, isLessonTrack, missingInputs, newRequestId, readJourney, readLesson, readStudy, readTrackLesson, recordDecision, runCommand, type Outcome, type PreparationQualityPart } from "./bridge";
 import { findStudies, workspaceFolders } from "./studies";
 
 type ReadInput = {
@@ -17,6 +17,8 @@ type ReadInput = {
   value?: unknown;
   station?: unknown;
   fields?: unknown;
+  quality_part?: unknown;
+  at_sequence?: unknown;
 };
 
 type DecideInput = {
@@ -198,7 +200,7 @@ export const decideTool: vscode.LanguageModelTool<DecideInput> = {
 
 const READ_LIMIT = 8_000;
 const ASK_FOR_ONE = "Ask for one part, one step or one station.";
-const READ_PARTS = ["pause", "cards", "path", "glossary", "status", "lesson"] as const;
+const READ_PARTS = ["pause", "cards", "path", "glossary", "status", "lesson", "preparation-quality"] as const;
 
 function isReadPart(value: unknown): value is (typeof READ_PARTS)[number] {
   return READ_PARTS.some((part) => part === value);
@@ -255,12 +257,50 @@ function lessonPart(outcome: Outcome, station: string | undefined): vscode.Langu
   return readResult("Lessons for the station.", { lessons: lessons.filter((lesson) => lesson.station === station) });
 }
 
+type QualitySegment = { text: string }
+  | { text: string; value: number; path: string; record_id: string; format: string };
+
+function qualitySegment(input: unknown): QualitySegment | undefined {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return undefined;
+  const { text, value, path, record_id, format } = input as Record<string, unknown>;
+  if (typeof text !== "string") return undefined;
+  if ([value, path, record_id, format].every((each) => each === undefined)) return { text };
+  if (typeof value !== "number" || !Number.isFinite(value) || !nonempty(path) || !nonempty(record_id) || !nonempty(format)) {
+    return undefined;
+  }
+  return { text, value, path, record_id, format };
+}
+
+function qualityPart(outcome: Outcome, requestedPart: PreparationQualityPart, requestedSequence: number): vscode.LanguageModelToolResult {
+  if (outcome.outcome !== "success") return readRefusal(outcome);
+  const { schema_version, write_sequence, part, title, segments } = outcome.object;
+  const rendered = Array.isArray(segments) ? segments.map(qualitySegment) : undefined;
+  if (schema_version !== "journey-preparation-quality/1" || write_sequence !== requestedSequence
+      || part !== requestedPart || !nonempty(title) || rendered === undefined || rendered.includes(undefined)) {
+    return readRefusal({ outcome: "no_answer", cause: "inconsistent", exit_code: 0 });
+  }
+  return readResult("Preparation Quality.", { schema_version, write_sequence, part, title, segments: rendered });
+}
+
 export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
   async invoke(options) {
-    const { study, track, step, value, station, fields } = options.input;
+    const { study, track, step, value, station, fields, quality_part, at_sequence } = options.input;
     const requested = options.input.part;
     const part = requested === undefined ? (track === undefined ? "pause" : "lesson") : requested;
-    if (!isReadPart(part)) return readText("Choose pause, cards, path, glossary, status or lesson.");
+    if (!isReadPart(part)) return readText("Choose pause, cards, path, glossary, status, lesson or preparation-quality.");
+    if (part === "preparation-quality") {
+      if ((quality_part !== "first" && quality_part !== "second")
+          || typeof at_sequence !== "number" || !Number.isSafeInteger(at_sequence) || at_sequence < 0
+          || Object.keys(options.input).some((key) => !["study", "part", "quality_part", "at_sequence"].includes(key))) {
+        return readText("Give one Preparation Quality part and the Write sequence from its pause.");
+      }
+      const resolved = await studyOf(study, READ);
+      if ("refusal" in resolved) return readText(resolved.refusal);
+      return qualityPart(await readJourney(ROOT, resolved.study, part, quality_part, at_sequence), quality_part, at_sequence);
+    }
+    if (quality_part !== undefined || at_sequence !== undefined) {
+      return readText("Choose preparation-quality to read a Quality part at the pause sequence.");
+    }
     if (step !== undefined && (!nonempty(step) || (part !== "pause" && part !== "cards"))) {
       return readText("Give a step for a pause or cards read.");
     }

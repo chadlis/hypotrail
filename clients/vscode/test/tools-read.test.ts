@@ -108,6 +108,87 @@ test("the default read gives the pause and its position from one journey call", 
   assert.doesNotMatch(text, /key_paths|comparisons\[\]\.delta\.value|hidden_in_default/);
 });
 
+const qualityRead = {
+  schema_version: "journey-preparation-quality/1",
+  write_sequence: 12,
+  part: "first",
+  title: "What the quality check found, column by column",
+  segments: [
+    { text: "cylinders: " },
+    { text: "2", value: 2, path: "values.missing.0.n_missing", record_id: "exploration-synthetic", format: "int" },
+  ],
+};
+
+test("the Quality read starts only the selected part at the exact pause sequence and relays cited segments", async (t) => {
+  const { studies } = workspace(t, ["auto-mpg"]);
+  const second = { ...qualityRead, part: "second" };
+  const calls = recorder(t, exit(0, JSON.stringify({
+    ok: true,
+    ...second,
+    segments: second.segments.map((segment) => ({ ...segment, rows: ["synthetic-row"], chart_data: ["synthetic-chart"] })),
+    rows: ["synthetic-row"],
+  })));
+  const text = await invoke(READ_TOOL, { study: studies[0], part: "preparation-quality", quality_part: "second", at_sequence: 12 });
+  assert.deepEqual(calls.map(({ args }) => args.slice(FIRST.length)), [
+    ["journey", `--study=${studies[0]}`, "--part=preparation-quality", "--quality-part=second", "--at-sequence=12", "--json"],
+  ]);
+  assert.deepEqual(jsonOfSecondLine(text), second);
+  assert.doesNotMatch(text, /synthetic-row|synthetic-chart|chart_data/);
+});
+
+test("invalid Quality selectors and mixed read options never start the CLI", async (t) => {
+  const { studies } = workspace(t, ["auto-mpg"]);
+  const calls = recorder(t, exit(0, JSON.stringify(qualityRead)));
+  const input = { study: studies[0], part: "preparation-quality", quality_part: "first", at_sequence: 12 };
+  for (const invalid of [
+    { quality_part: undefined }, { quality_part: "all" }, { at_sequence: undefined }, { at_sequence: "12" },
+    { at_sequence: -1 }, { at_sequence: 1.5 }, { at_sequence: 2 ** 53 },
+    { track: "temporal_regression" }, { step: "current" }, { value: "draft" },
+    { since: 0 }, { station: "intro" }, { fields: ["write_sequence"] }, { part: "pause" },
+  ]) {
+    const text = await invoke(READ_TOOL, { ...input, ...invalid });
+    assert.match(text, /^(Choose|Give) /);
+  }
+  assert.deepEqual(calls, []);
+});
+
+test("the Quality read relays a stale pause sequence refusal without another call", async (t) => {
+  const { studies } = workspace(t, ["auto-mpg"]);
+  const error = { code: "STUDY_CHANGED", details: { read_sequence: 12, write_sequence: 14 } };
+  const calls = recorder(t, exit(6, JSON.stringify({ ok: false, error })));
+  const text = await invoke(READ_TOOL, { study: studies[0], part: "preparation-quality", quality_part: "first", at_sequence: 12 });
+  assert.match(text, /exit code 6/);
+  assert.deepEqual(jsonOfSecondLine(text), error);
+  assert.equal(calls.length, 1);
+});
+
+test("the Quality read rejects a mismatched sequence or invalid cited segment", async (t) => {
+  const { studies } = workspace(t, ["auto-mpg"]);
+  const calls = recorder(t,
+    exit(0, JSON.stringify({ ok: true, ...qualityRead, write_sequence: 14 })),
+    exit(0, JSON.stringify({ ok: true, ...qualityRead, segments: [{ text: "synthetic-value", value: "4" }] })),
+  );
+  const input = { study: studies[0], part: "preparation-quality", quality_part: "first", at_sequence: 12 };
+  for (const _ of [0, 1]) {
+    const text = await invoke(READ_TOOL, input);
+    assert.match(text, /inconsistent/);
+    assert.doesNotMatch(text, /synthetic-value|cylinders/);
+  }
+  assert.equal(calls.length, 2);
+});
+
+test("the Quality read uses the UTF-8 cap on the relayed tool text", async (t) => {
+  const { studies } = workspace(t, ["auto-mpg"]);
+  const large = { ok: true, ...qualityRead, segments: [{ text: "☃".repeat(2800) }] };
+  assert.ok(JSON.stringify(large).length < 8000);
+  recorder(t, exit(0, JSON.stringify(large)));
+  const text = await invoke(READ_TOOL, { study: studies[0], part: "preparation-quality", quality_part: "first", at_sequence: 12 });
+  assert.ok(Buffer.byteLength(text) <= 8000);
+  assert.match(text, /Ask for one part, one step or one station\./);
+  assert.match(text, /segments/);
+  assert.doesNotMatch(text, /☃/);
+});
+
 test("an explicit status read without fields gives sizes and never gives a value", async (t) => {
   workspace(t, ["bike"]);
   const status = { ok: true, study: { name: "Synthetic instruction" }, write_sequence: 12, attempts: ["Hidden content"] };

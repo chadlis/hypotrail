@@ -34,11 +34,19 @@ export function readStudy(root: string, study: string, since?: number): Promise<
 }
 
 export type JourneyPart = "pause" | "cards" | "path" | "glossary";
+export type PreparationQualityPart = "first" | "second";
 
-export function readJourney(root: string, study: string, part: JourneyPart, step?: string, value?: string): Promise<Outcome> {
+type JourneySelector = [part: JourneyPart, step?: string, value?: string]
+  | [part: "preparation-quality", qualityPart: PreparationQualityPart, atSequence: number];
+
+export function readJourney(root: string, study: string, ...[part, selector, value]: JourneySelector): Promise<Outcome> {
   const args = ["journey", `--study=${study}`, `--part=${part}`];
-  if (step !== undefined) args.push(`--step=${step}`);
-  if (value !== undefined) args.push(`--value=${value}`);
+  if (part === "preparation-quality") {
+    args.push(`--quality-part=${selector}`, `--at-sequence=${value}`);
+  } else {
+    if (selector !== undefined) args.push(`--step=${selector}`);
+    if (value !== undefined) args.push(`--value=${value}`);
+  }
   args.push("--json");
   return start(root, args, contract.read_timeout_ms);
 }

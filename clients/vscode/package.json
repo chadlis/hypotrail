@@ -32,7 +32,7 @@
         "toolReferenceName": "hypotrailStudy",
         "displayName": "Read a Hypotrail Study",
         "userDescription": "Reads one part of a Hypotrail Study or the lessons for one station. The read writes nothing.",
-        "modelDescription": "Reads one part of a Hypotrail Study in the workspace. The default gives the journey pause and a summary. Ask for cards, path, glossary, status or lesson separately. For status, name the top-level fields to read. Without fields it lists the keys and their byte sizes. For lesson, name a station or read the available station titles first. To read a pack before a Study exists, give track and omit study. With several Studies, give the absolute path of one Study in this workspace. Each reply is limited to 8,000 bytes. The read writes nothing.",
+        "modelDescription": "Reads one part of a Hypotrail Study in the workspace. The default gives the journey pause and a summary. Ask for cards, path, glossary, status or lesson separately. When the pause offers a Quality fold, request each preparation-quality part with its quality_part and at_sequence. For status, name the top-level fields to read. Without fields it lists the keys and their byte sizes. For lesson, name a station or read the available station titles first. To read a pack before a Study exists, give track and omit study. With several Studies, give the absolute path of one Study in this workspace. Each reply is limited to 8,000 bytes. The read writes nothing.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
@@ -48,7 +48,7 @@
             },
             "part": {
               "type": "string",
-              "enum": ["pause", "cards", "path", "glossary", "status", "lesson"],
+              "enum": ["pause", "cards", "path", "glossary", "status", "lesson", "preparation-quality"],
               "description": "The part to read. Defaults to pause for a Study and lesson for a Track."
             },
             "step": {
@@ -67,6 +67,16 @@
               "type": "array",
               "items": { "type": "string" },
               "description": "The top-level status keys to return. Omit it to list their names and sizes."
+            },
+            "quality_part": {
+              "type": "string",
+              "enum": ["first", "second"],
+              "description": "The part of the Preparation Quality fold named by its pause."
+            },
+            "at_sequence": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The Write sequence of the pause that offers the Preparation Quality fold."
             }
           }
         }
