@@ -236,6 +236,16 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
                 finally:
                     point.unlink()
                     backup.rename(point)
+            manifest_path = study / layout.attempt_manifest_path(attempt_id)
+            original_manifest = manifest_path.read_bytes()
+            mismatched = canonical.loads(original_manifest)
+            mismatched["output_refs"][0]["sha256"] = "0" * 64
+            manifest_path.write_bytes(canonical.dumps(mismatched))
+            try:
+                with pytest.raises(IntegrityError, match="Models"):
+                    score()
+            finally:
+                manifest_path.write_bytes(original_manifest)
             assert write_journal.entries(study) == entries
             record = score()
         ordinary = dict(scored["assessment"])
@@ -351,6 +361,27 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
             frozen.unlink()
             backup.rename(frozen)
     assert write_journal.entries(study) == journal
+
+
+def test_models_owned_read_rejects_an_alias_substituted_at_open(tmp_path, monkeypatch):
+    attempt = tmp_path / "attempts" / "synthetic"
+    attempt.mkdir(parents=True)
+    point = attempt / "references.csv"
+    point.write_bytes(b"synthetic references")
+    elsewhere = tmp_path / "unrelated"
+    elsewhere.write_bytes(b"synthetic unrelated bytes")
+    original_open = os.open
+
+    def substitute(name, flags, *args, **kwargs):
+        if name == point.name:
+            point.unlink()
+            point.symlink_to(elsewhere)
+        return original_open(name, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", substitute)
+    with pytest.raises(IntegrityError, match="Models"):
+        models_records._owned_bytes(tmp_path, "attempts/synthetic/references.csv")
+    assert point.is_symlink()
 
 
 def test_models_refuses_the_unrelated_assessment_before_the_body(tmp_path, monkeypatch):
