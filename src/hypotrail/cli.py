@@ -746,6 +746,7 @@ def _run_ml(args) -> int:
         retry_of=args.retry_of,
         examples_dir=args.examples_dir,
         read_sequence=args.read_sequence,
+        run_tool=_from_run_tool(),
     )
     observation_set_id = attempts.observation_set_id(args.study, manifest)
     counts = manifest.get("item_counts")

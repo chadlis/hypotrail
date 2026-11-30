@@ -33,10 +33,22 @@ test("the write tool's code, its manifest entry and its registration are byte fo
   const from = source.indexOf("type DecideInput");
   const end = source.indexOf("\n};\n", source.indexOf("export const decideTool")) + "\n};\n".length;
   assert.ok(from >= 0 && end > from);
-  assert.equal(sha256(source.slice(from, end)), DECIDE_CODE_SHA256);
-  assert.equal(sha256(source.slice(from, source.indexOf("\n};\n", from) + "\n};\n".length)), DECIDE_INPUT_SHA256);
-  const tool = source.indexOf("export const decideTool");
-  assert.equal(sha256(source.slice(tool, end)), DECIDE_TOOL_SHA256);
+  // T18 adds the final test's own modal before the write. Hash main's interval with that addition taken out.
+  const modalFrom = source.indexOf("// The final test is opened by the person");
+  const modalEnd = source.indexOf("export const decideTool");
+  const modalCall = [
+    "    if (!(await finalTestConfirmed(resolved.study, input))) {",
+    "      return answer(`Nothing was sent to the CLI: the user did not open the final test in the extension's dialog. Ask the user whether to open it, then call ${DECIDE} again.`);",
+    "    }",
+    "",
+  ].join("\n");
+  assert.ok(from < modalFrom && modalFrom < modalEnd);
+  const withModal = source.slice(from, modalFrom) + source.slice(modalEnd, end);
+  assert.equal(withModal.split(modalCall).length, 2);
+  const checked = withModal.replace(modalCall, "");
+  assert.equal(sha256(checked), DECIDE_CODE_SHA256);
+  assert.equal(sha256(checked.slice(0, checked.indexOf("\n};\n") + "\n};\n".length)), DECIDE_INPUT_SHA256);
+  assert.equal(sha256(checked.slice(checked.indexOf("export const decideTool"))), DECIDE_TOOL_SHA256);
   const entry = MANIFEST.contributes.languageModelTools.find((tool: { name: string }) => tool.name === "hypotrail_decide");
   assert.equal(sha256(JSON.stringify(entry)), DECIDE_ENTRY_SHA256);
   const extension = fs.readFileSync(path.join(__dirname, "..", "..", "src", "extension.ts"), "utf8");
