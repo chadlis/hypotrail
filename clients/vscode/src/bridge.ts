@@ -33,6 +33,24 @@ export function readStudy(root: string, study: string, since?: number): Promise<
   return start(root, args, contract.read_timeout_ms);
 }
 
+export type JourneyPart = "pause" | "cards" | "path" | "glossary";
+export type PreparationQualityPart = "first" | "second";
+
+type JourneySelector = [part: JourneyPart, step?: string, value?: string]
+  | [part: "preparation-quality", qualityPart: PreparationQualityPart, atSequence: number];
+
+export function readJourney(root: string, study: string, ...[part, selector, value]: JourneySelector): Promise<Outcome> {
+  const args = ["journey", `--study=${study}`, `--part=${part}`];
+  if (part === "preparation-quality") {
+    args.push(`--quality-part=${selector}`, `--at-sequence=${value}`);
+  } else {
+    if (selector !== undefined) args.push(`--step=${selector}`);
+    if (value !== undefined) args.push(`--value=${value}`);
+  }
+  args.push("--json");
+  return start(root, args, contract.read_timeout_ms);
+}
+
 // The second read: the figures of the Study's Comparisons, with the read's limits. It takes no lock and writes nothing either.
 export function readFigures(root: string, study: string): Promise<Outcome> {
   const args = contract.figures_arguments.map((argument) => argument.replace("{path}", study));
