@@ -522,7 +522,9 @@ def pending_fit(
     read_owned_verified(study, workload_ref)
     if index:
         _verify_baseline(study, spec, evidence, entries, start)
-    claimed = write.claimed_attempt(_owned_claim, entries)
+    # The request identity includes Development reference bytes. Keep only the metadata
+    # here; the fit compares identities after it computes the reference digest.
+    claimed = write.replay_attempt(lambda record: None, read_claim=_owned_claim, entries=entries)
     return workload_ref, claimed
 
 

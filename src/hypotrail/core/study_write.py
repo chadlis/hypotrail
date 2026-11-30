@@ -116,12 +116,19 @@ class Write:
         """Name an id the command wrote, for its `end` entry."""
         self._journal.wrote(kind, identifier)
 
-    def replay_attempt(self, check_recorded):
+    def replay_attempt(self, check_recorded, *, read_claim=None, entries=()):
         """The Attempt recorded under the `request_id`, after `check_recorded(recorded)`, or None for a new request.
 
         For a new request, a `request_id` that names a decision or a Declared deviation is refused, then the write sequence is checked.
         `check_recorded` is the writer's own check of a recorded Attempt: it raises, or returns.
         """
+        if read_claim is not None:
+            recorded = self._owned_attempt_claim(read_claim, entries)
+            if recorded is not None:
+                check_recorded(recorded)
+            else:
+                self.require_current()
+            return recorded
         recorded = layout.find_by_request(self.study, self.request_id)
         if recorded is not None:
             check_recorded(recorded)
@@ -134,7 +141,7 @@ class Write:
         write_journal.require_current(self.study, self.read_sequence)
         return None
 
-    def claimed_attempt(self, read_claim, entries):
+    def _owned_attempt_claim(self, read_claim, entries):
         """Check the Attempt request namespace using the caller's owned metadata reader and journal snapshot."""
         for identifier in layout.attempt_ids(self.study):
             record = read_claim(self.study, layout.attempt_manifest_path(identifier), ATTEMPT, identifier)
