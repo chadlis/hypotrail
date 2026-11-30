@@ -764,6 +764,12 @@ def read(
                 ],
             }
             resolver = _training_resolver(training_summary)
+        elif current["step"] == "model_choice" and model_selection and model_selection["adopted"]:
+            token = models_records.VariantEvidence(
+                models, model_selection["decision"], model_selection["adopted"], model_selection["fits"],
+            )
+            checked = models_records.choice_selection_evidence(token, criterion_for="linear")
+            context, templates = _model_choice_picker(checked) if checked is not None else ({"availability": "blocked"}, {})
         elif current["step"] == _MODEL_VARIANT and model_selection is not None:
             recorded_questions = {
                 row["question_id"] for row in scoped_records if row["revision"] == spec["revision"]
@@ -933,6 +939,41 @@ def _preparation_pause(
             copy["preparation"]["pipeline"].format(inactive=0, active=1),
         ]
     return {"restatement": proposal, "cited_ids": cited_ids}, templates
+
+
+def _model_choice_picker(checked: Mapping) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+    """Present the checked candidates in their recorded order before asking for adoption."""
+    copy = _catalog("texts")["python"]
+    trials = copy["trials"]
+    picker = copy["pickers"]["model_variant"]
+    models = copy["audience"]["model_words"]
+    options = [{"id": "fit.linear", "label": models["fit.linear"].capitalize(), "recommended": False}]
+    variants = [name for name in checked["configurations"] if name != "linear"]
+    changes = {
+        "ridge_nested_cv": trials["tuned"], "ridge_weaker": trials["regularisation"]["weak"],
+        "ridge_stronger": trials["regularisation"]["strong"], **trials["family"],
+    }
+    for index, name in enumerate(variants):
+        label = picker["single"] if len(variants) == 1 else picker["ordered"][index]
+        change = (trials["drop_group"].format(group=name.removeprefix("drop_group:"))
+                  if name.startswith("drop_group:") else changes[name])
+        options.append({
+            "id": "fit.variant" if index == 0 else f"fit.variant:{index + 1}",
+            "label": picker["detail"].format(label=label, change=change), "recommended": False,
+        })
+    options.append({"id": "fit.baseline", "label": models["fit.baseline"].capitalize(), "recommended": False})
+    guide_copy = copy["guide"]
+    summary = guide_copy["decision_summary"]["model_choice"]
+    status = checked["criterion"]["assessment"]["status"]
+    if status != "not_assessed":
+        criterion = guide_copy["criterion_status"]
+        words = copy["legacy_zero_copy"]["uncertain"] if status == "uncertain" else criterion[status]
+        outcome = criterion["line"].format(status=words, population=criterion["development"])
+        summary = f"{summary} {outcome}"
+    return {
+        "question": copy["pickers"]["questions"]["model_choice"], "choice_options": options,
+        "cited_ids": list(checked["comparison_ids"]),
+    }, {"digest": [summary]}
 
 
 def _variant_review(study, spec, workload) -> tuple[guide.PauseContext, guide.PauseTemplates]:
