@@ -6,12 +6,23 @@ import * as path from "node:path";
 import assert from "node:assert/strict";
 import { renderHtml } from "../src/journey/html";
 import { CHROME, opened, startChrome } from "./chrome";
-import { PROJECT, fixture, svgSlice, type Projected } from "./parity-projection";
+import { IDENTITY, compare, region, syntheticState, twin, type DomRecord, type Span } from "./parity-harness";
 
-// The old engine's step cards on the English twin, one per step, with each picture's kind, data and `illustrative` flag.
+// A picture's own elements in the twin's flat list: the svg.sc-pic record and the SVG records that follow it.
+const SVG_TAGS = new Set(["svg", "g", "defs", "pattern", "rect", "line", "circle", "path", "text", "tspan", "polyline", "polygon", "title"]);
+const PICTURE: Span = { from: (record) => record.classes.includes("sc-pic"), until: (record) => !SVG_TAGS.has(record.tag) };
+// The harness's projection, applied to one drawing instead of the whole #app.
+const PROJECT = `((node) => [node, ...node.querySelectorAll("*")].map((element) => {
+  const data = element.getAttributeNames().filter((name) => name.startsWith("data-")).sort();
+  return { tag: element.localName, classes: [...element.classList], data,
+    values: Object.fromEntries(${JSON.stringify(IDENTITY)}.filter((name) => data.includes(name)).map((name) => [name, element.getAttribute(name)])),
+    text: [...element.childNodes].filter((child) => child.nodeType === Node.TEXT_NODE).map((child) => child.nodeValue).join("") };
+}))`;
+
+// The step cards of the synthetic journey/1 state at the end, one per step, with each picture's kind, data and
+// `illustrative` flag (the old engine's cards on the English twin, tests/fixtures/parity/synthetic/18-done.journey.json).
 type Picture = { kind: string; data: unknown; illustrative: boolean };
-const DONE = path.join(__dirname, "../../../..", "tests/fixtures/parity/reference-en/18-done.json");
-const CARDS: { step: string; picture: Picture }[] = JSON.parse(fs.readFileSync(DONE, "utf8")).digest.texts.en.step_cards.steps;
+const CARDS: { step: string; picture: Picture }[] = syntheticState("18-done").cards.steps;
 // The old component's outerHTML for each kind (4ef4925), the oracle of geometry and attributes the fixtures do not record.
 const GOLDEN: Record<string, string> = JSON.parse(fs.readFileSync(path.join(__dirname, "../../test/parity-pictures.golden.json"), "utf8")).pictures;
 
@@ -29,11 +40,10 @@ const SCREENS: Record<string, string | null> = {
 const MADE_UP = ["error_gap", "log_before_after", "trend_reading", "mean_vs_line", "line_misses_curve", "one_se_rule"];
 const SCHEMATIC = ["moment_timeline", "criterion_bar", "quality_checks", "dev_vs_final"];
 
-function expected(screen: string): Projected[] {
-  const { current } = fixture(screen);
-  const start = current.findIndex((element) => element.classes.includes("sc-pic"));
-  assert.ok(start > 0, `${screen} has a picture`);
-  return svgSlice(current, start);
+function expected(screen: string): DomRecord[] {
+  const picture = region(twin(screen).current, PICTURE);
+  assert.ok(picture.length > 1, `${screen} has a picture`);
+  return picture;
 }
 
 test("each of the fourteen pictures of block 1 has the DOM and the accessible name of the twin's step screen", async (t) => {
@@ -62,7 +72,7 @@ test("each of the fourteen pictures of block 1 has the DOM and the accessible na
   assert.deepEqual(drawn.map((picture: Picture) => picture.kind), Object.keys(SCREENS));
   for (const [index, picture] of drawn.entries()) {
     const screen = SCREENS[picture.kind];
-    if (screen) assert.deepEqual(picture.dom, expected(screen), `${screen}: ${picture.kind}`);
+    if (screen) assert.deepEqual(compare(picture.dom, expected(screen)), [], `${screen}: ${picture.kind}`);
     assert.equal(picture.html, GOLDEN[picture.kind], `${picture.kind}: the old component's markup`);
     // Block 1 is decorative beside its caption: hidden from assistive technology, with no role and no name of its own.
     assert.deepEqual([picture.hidden, picture.role, picture.label], ["true", null, null], picture.kind);
