@@ -52,8 +52,15 @@ def test_the_end_counts_its_caveats_and_ticks_the_opening():
     assert [point["done"] for point in pill["points"]] == [False, False, True, False, True]
 
 
-def test_a_decision_that_names_a_stale_result_blocks_and_unticks_no_stale_figure():
-    steps = _steps(STEPS, results={"models": ["x"]})  # every Decision's option is "x"
+def test_a_conclusion_that_came_back_is_outdated_and_blocks():
+    steps = _steps(STEPS[:-1], current="conclusion", reopened=("conclusion",), results={"models": ["a", "b"]})
     pill = claims.defensible(steps, DECLARATION, {"state": "opened"}, COPY)
-    assert pill["state"] == "warn" and pill["items"][0]["severity"] == "blocking"
-    assert pill["points"][-1] == {"id": "no_stale_figure", "done": False}
+    assert pill["state"] == "warn"
+    assert [item["id"] for item in pill["items"] if item["severity"] == "blocking"] == [
+        "conclusion_outdated", "unconfirmed_decisions",
+    ]
+
+
+def test_a_changed_final_test_does_not_tick_the_opening():
+    pill = claims.defensible(_steps(STEPS), DECLARATION, {"state": "changed"}, COPY)
+    assert pill["points"][2] == {"id": "final_test_opened_once", "done": False}

@@ -1096,6 +1096,26 @@ def test_the_end_claims_what_the_twin_claims(comparison_walk):
     twin[-1] = [_masked(cell) for cell in twin[-1]]
     assert made == twin
     assert claims["difference"]["configuration"] == "linear"
-    for row in claims["configurations"]:
-        for cell in (row["development"], row["final"]):
-            assert cell is None or (cell["record_id"] == "UUID" and cell["path"].startswith("tabular.models."))
+    # Each figure is the value at its path in the cited Comparison, its interval beside it.
+    code, read, err = run_json("journey", "--study", study, "--part", "all")
+    assert code == 0 and err == ""
+    claims = read["claims"]
+    records = {record["comparison_id"]: record for record in layout_comparisons(study)}
+
+    def at(record_id, path):
+        value = records[record_id]
+        for key in path.split("."):
+            value = value[key]
+        return value
+
+    cells = [cell for row in claims["configurations"] for cell in (row["development"], row["final"]) if cell]
+    for cell in [*cells, claims["difference"]["development"], claims["difference"]["final"]]:
+        assert at(cell["record_id"], cell["path"]) == cell["value"]
+        model = cell["path"].rsplit(".", 1)[0] if cell["path"].startswith("tabular.models.") else None
+        interval = at(cell["record_id"], f"{model}.intervals.mae") if model else at(cell["record_id"], "tabular.differences.mae")
+        assert (interval["low"], interval["high"]) == (cell["low"], cell["high"])
+    minimum = journey.applied_criterion(json.loads((ROOT / "examples" / "auto_mpg" / "workload.json").read_bytes()), read["steps"])["min_share"]
+    for side in claims["criterion"].values():
+        bound = side["bound"]
+        assert bound["reference"] == at(bound["record_id"], bound["path"]) and bound["minimum"] == minimum
+        assert math.isclose(bound["value"], bound["reference"] * (1 - minimum))

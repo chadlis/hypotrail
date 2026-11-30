@@ -7,6 +7,13 @@ limits, `view.SUMMARY_PRIORITY` for their order, `audience.LIMIT_SEVERITY` and `
 `checklist` for the severities, the state, the count and the points. The texts are the old junior texts, ported into
 `journey/texts.json` (`python.defensibility.limits`, `python.audience.guide_status`).
 
+Ported limits: `unconfirmed_decisions`, `validation_is_not_independent`, `public_data_already_explored`,
+`grouped_split_unsupported`, `conclusion_outdated`, `stale_results`, `no_causality`, `workbench_not_tracked` and
+`final_test_sealed`. Not derived yet (the walk reaches none of them): `changed_after_final_test` for a final-test pill
+that reads "changed", `uncertain_features_included`, `delegated_decisions`, `automatic_decisions_to_review`,
+`open_holds`, `inconclusive_without_choice`, `final_test_opening_interrupted`, `verdict_contradicts_criterion`,
+`no_time_or_entity_identifier` and `interrupted_executions`.
+
 `claims` is the end's table "What the study can claim": the conclusion as recorded, each Configuration's development
 and final-test error with its interval, the chosen one's difference from the reference, and the criterion on each
 side, as the old panel's `devFinal` (`views/figures.js`) drew them from the digest's evidence and
@@ -85,8 +92,8 @@ def _limits(steps: Mapping, declaration: Mapping, final_test: Mapping, copy: Map
     )
     words = texts if folds else texts["partition"]
     items.append({"id": "validation_is_not_independent", "text": words["validation_is_not_independent"]})
-    # The Workload names a published dataset: its rows were explored or published before this Study (the old case
-    # declared that prior exposure).
+    # The old case declared its prior exposure. A tabular Workload names a published dataset (`data_source` is
+    # required), so this limit holds for every tabular Study.
     if declaration["data_source"].get("dataset_id"):
         items.append({"id": "public_data_already_explored", "text": texts["public_data_already_explored"]})
     group = next((name for name, column in declaration["columns"].items() if column.get("role") == "group_id"), None)
@@ -94,14 +101,18 @@ def _limits(steps: Mapping, declaration: Mapping, final_test: Mapping, copy: Map
         items.append({"id": "grouped_split_unsupported", "text": words["grouped_split_unsupported"].format(column=group)})
     # The old engine made the development diagnostics of the Models step stale when the Variants Decision was first
     # confirmed ("model_variant confirmed for the first time"), and kept them listed once recomputed. A stale result
-    # reaches the person only when a Decision's value names it (`state.cited_stale_results`).
+    # reaches the person, and blocks, only when a Decision's value names it (`state.cited_stale_results`): a Decision
+    # of this Track records an option, never a record ID, so it stays a caveat.
     variants, models = rows.get("model_variant"), rows.get("models")
-    stale = set(models["results"]) if variants and variants["decision"] is not None and models and models["results"] else set()
-    if stale:
-        cited = any(row["decision"] is not None and row["decision"]["option_id"] in stale for row in steps["list"])
-        items.append({"id": "stale_results", "text": status["stale_results"], "blocking": cited, "cited": cited})
+    if variants and variants["decision"] is not None and models and models["results"]:
+        items.append({"id": "stale_results", "text": status["stale_results"], "cited": False})
+    conclusion = rows.get("conclusion")
+    if conclusion is not None and conclusion["reopened"]:
+        # The conclusion came back after a Decision it summarizes changed (the old `reconfirm_required`).
+        items.append({"id": "conclusion_outdated", "text": status["conclusion_outdated"]})
     items.append({"id": "no_causality", "text": texts["no_causality"]})
     items.append({"id": "workbench_not_tracked", "text": texts["workbench_not_tracked"]})
+    # The old engine also required its post-WP-B1 decisions (`has_wp_b1_decisions`), which every Study of this Track has.
     if final_test["state"] == "sealed":
         items.append({"id": "final_test_sealed", "text": texts["final_test_sealed"]})
     rank = {name: index for index, name in enumerate(SUMMARY_PRIORITY)}
@@ -134,7 +145,7 @@ def defensible(steps: Mapping, declaration: Mapping, final_test: Mapping, copy: 
         # reference, and the port keeps them so.
         "framing_in_your_words": False,
         "model_chosen_by_you": False,
-        "final_test_opened_once": final_test["state"] in ("opened", "changed"),
+        "final_test_opened_once": final_test["state"] == "opened",
         "conclusion_written": False,
         "no_stale_figure": not stale_cited,
     }
