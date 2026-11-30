@@ -837,9 +837,8 @@ def read(
             context = {"availability": "blocked", "cited_ids": [choice["decision_id"]]}
             guide_copy = copy["guide"]
             summary = guide_copy["decision_summary"]
-            templates = {"digest": [
-                summary["final_test"], guide_copy["recommendation_reasons"]["final_test"], summary["final_count"],
-            ]}
+            reason = guide_copy["recommendation"].format(reason=guide_copy["recommendation_reasons"]["final_test"])
+            templates = {"digest": [summary["final_test"], reason, summary["final_count"]]}
             workload_id = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
             values = {
                 "sealed_rows": CitedValue(
