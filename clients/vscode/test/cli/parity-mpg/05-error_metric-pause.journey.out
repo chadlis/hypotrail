@@ -1,15 +1,12 @@
 {
  "after": null,
+ "brief": null,
  "cards": {
   "current": 5,
   "schema_version": "step-cards/1",
   "steps": [
    {
-    "decision": {
-     "decision_id": "UUID",
-     "level": "relayed",
-     "option_id": "continue"
-    },
+    "decision": null,
     "limit": "Nothing is measured yet, no model and no performance figure. The only look at the target is the sample, counted.",
     "moment": "frame",
     "n": 1,
@@ -17,7 +14,7 @@
     "next": "Next: the prediction moment, which fixes the columns the models may use.",
     "no_chart": null,
     "picture": {
-     "caption": "One row = not stated by the case. The columns are grouped as the case groups them.",
+     "caption": "One row = A vehicle model for a model year. The columns are grouped as the case groups them.",
      "data": {
       "columns": {
        "acceleration": {
@@ -125,240 +122,1381 @@
      "more": "The data card shows the values as written in the file, before any preparation. A question mark or an odd code is read as it stands, then decided later."
     },
     "prepares": "These answers prepare the Prediction moment step, which fixes the columns allowed.",
-    "questions": [],
+    "questions": [
+     {
+      "chart": "sample_table",
+      "chart_data": null,
+      "cites": [
+       {
+        "name": "n_columns",
+        "path": "columns",
+        "result_id": "workload-SHORT",
+        "text": "9",
+        "value": 9
+       },
+       {
+        "name": "n_sample",
+        "path": "SAMPLE_ROWS",
+        "result_id": "engine",
+        "text": "8",
+        "value": 8
+       }
+      ],
+      "folds": {
+       "how": "One row per line of the file; the target column is marked.",
+       "trap": "A file is often sorted; its first rows do not look like the others. The sample is drawn at random for that reason."
+      },
+      "frame": {
+       "evidence": "structure",
+       "rows": [
+        {
+         "text": "Structure · development rows ("
+        },
+        {
+         "format": "int",
+         "path": "memberships.dev",
+         "record_id": "workload-SHORT",
+         "text": "400",
+         "value": 400
+        },
+        {
+         "text": "), without the target"
+        }
+       ]
+      },
+      "id": "data.row",
+      "n": 1,
+      "other_charts": [],
+      "reading": {
+       "cannot": "A handful of rows says nothing of the whole distribution, and the sample is a look at the target, counted.",
+       "conclude": "Reading the columns first tells what each one describes and when it is known; the prediction moment rests on this reading.",
+       "see": [
+        {
+         "format": "int",
+         "path": "columns",
+         "record_id": "workload-SHORT",
+         "text": "9",
+         "value": 9
+        },
+        {
+         "text": " columns describe each row; the sample shows "
+        },
+        {
+         "format": "int",
+         "path": "SAMPLE_ROWS",
+         "record_id": "engine",
+         "text": "8",
+         "value": 8
+        },
+        {
+         "text": " development rows drawn at random, values as written in the file."
+        }
+       ]
+      },
+      "result_id": null,
+      "result_revision": null,
+      "source": {
+       "key": "sample",
+       "kind": "digest",
+       "slot": null
+      },
+      "status": "answered",
+      "text": "What does one row describe, and what do the columns say?",
+      "verdict": null
+     },
+     {
+      "chart": "structure_bars",
+      "chart_data": null,
+      "cites": [],
+      "folds": {
+       "how": "Each bar counts rows.",
+       "trap": "No exact duplicate does not mean no repeated entity; two rows can differ by one column only."
+      },
+      "frame": {
+       "evidence": "structure",
+       "rows": [
+        {
+         "text": "Structure · development rows ("
+        },
+        {
+         "format": "int",
+         "path": "memberships.dev",
+         "record_id": "workload-SHORT",
+         "text": "400",
+         "value": 400
+        },
+        {
+         "text": "), without the target"
+        }
+       ]
+      },
+      "id": "data.structure",
+      "n": 2,
+      "other_charts": [],
+      "reading": null,
+      "result_id": null,
+      "result_revision": null,
+      "source": {
+       "key": "data_structure",
+       "kind": "digest",
+       "slot": null
+      },
+      "status": "pending",
+      "text": "Could a split separate a row from its twin?",
+      "verdict": null
+     }
+    ],
     "short": "Data",
     "state": "done",
     "step": "discover_data"
+   },
+   {
+    "decision": {
+     "basis": "endorsed",
+     "decision_id": "UUID",
+     "who": "you",
+     "words": "I adopt this decision"
+    },
+    "limit": "The moment is a hypothesis of the scenario; the data documentation does not establish it.",
+    "moment": "frame",
+    "n": 2,
+    "name": "Prediction moment",
+    "next": "Next: the available variables, column by column, on the same timeline.",
+    "no_chart": null,
+    "picture": {
+     "caption": "To predict is to stand at a moment. Only the columns known before it may serve; the target is measured after.",
+     "data": {
+      "columns": [
+       {
+        "name": "cylinders",
+        "state": "kept"
+       },
+       {
+        "name": "displacement",
+        "state": "kept"
+       },
+       {
+        "name": "horsepower",
+        "state": "kept"
+       },
+       {
+        "name": "origin",
+        "state": "kept"
+       },
+       {
+        "name": "weight",
+        "state": "kept"
+       },
+       {
+        "name": "acceleration",
+        "state": "uncertain"
+       }
+      ]
+     },
+     "illustrative": true,
+     "kind": "moment_timeline",
+     "more": "A column known after the moment would be a leak, information the model would not have when it serves. The milestones are a hypothesis of the scenario."
+    },
+    "prepares": "This answer prepares the Available variables step, the list of allowed columns.",
+    "questions": [
+     {
+      "chart": "moment_timeline",
+      "chart_data": {
+       "columns": [
+        {
+         "name": "cylinders",
+         "state": "kept"
+        },
+        {
+         "name": "displacement",
+         "state": "kept"
+        },
+        {
+         "name": "horsepower",
+         "state": "kept"
+        },
+        {
+         "name": "origin",
+         "state": "kept"
+        },
+        {
+         "name": "weight",
+         "state": "kept"
+        },
+        {
+         "name": "acceleration",
+         "state": "uncertain"
+        }
+       ]
+      },
+      "cites": [
+       {
+        "name": "n_kept",
+        "path": "columns",
+        "result_id": "workload-SHORT",
+        "text": "5",
+        "value": 5
+       },
+       {
+        "name": "n_uncertain",
+        "path": "columns",
+        "result_id": "workload-SHORT",
+        "text": "1",
+        "value": 1
+       }
+      ],
+      "folds": {
+       "how": "Move the slider; the columns left of the moment are known, those right of it are not yet.",
+       "trap": "The milestones are evenly spaced for reading; the distances are not durations."
+      },
+      "frame": {
+       "evidence": "none",
+       "rows": "Nothing measured · case metadata, no value"
+      },
+      "id": "moment.when",
+      "n": 1,
+      "other_charts": [],
+      "reading": {
+       "cannot": "The case declares the availability; nothing in the data proves it.",
+       "conclude": "The moment fixes the list of allowed columns; a column known after it would be a leak.",
+       "see": [
+        {
+         "text": "By the case's availability, known columns: "
+        },
+        {
+         "format": "int",
+         "path": "columns",
+         "record_id": "workload-SHORT",
+         "text": "5",
+         "value": 5
+        },
+        {
+         "text": "; undocumented columns: "
+        },
+        {
+         "format": "int",
+         "path": "columns",
+         "record_id": "workload-SHORT",
+         "text": "1",
+         "value": 1
+        },
+        {
+         "text": "."
+        }
+       ]
+      },
+      "result_id": null,
+      "result_revision": null,
+      "source": {
+       "key": "case_display.timeline",
+       "kind": "case",
+       "slot": null
+      },
+      "status": "answered",
+      "text": "At which moment is the prediction made, and what is known then?",
+      "verdict": null
+     }
+    ],
+    "short": "Moment",
+    "state": "done",
+    "step": "prediction_time"
+   },
+   {
+    "decision": {
+     "basis": "endorsed",
+     "decision_id": "UUID",
+     "who": "you",
+     "words": "I adopt this decision"
+    },
+    "limit": "The availability comes from the scenario, not from a check of the data.",
+    "moment": "frame",
+    "n": 3,
+    "name": "Available variables",
+    "next": "Next: the split, which sets rows aside before any look at their outcomes.",
+    "no_chart": null,
+    "picture": {
+     "caption": "Three kinds of columns: those the model will read, those excluded, and those that are not variables.",
+     "data": {
+      "columns": [
+       {
+        "name": "cylinders",
+        "state": "kept"
+       },
+       {
+        "name": "displacement",
+        "state": "kept"
+       },
+       {
+        "name": "horsepower",
+        "state": "kept"
+       },
+       {
+        "name": "origin",
+        "state": "kept"
+       },
+       {
+        "name": "weight",
+        "state": "kept"
+       },
+       {
+        "name": "acceleration",
+        "state": "excluded"
+       },
+       {
+        "name": "car_name",
+        "state": "not_feature"
+       },
+       {
+        "name": "model_year",
+        "state": "not_feature"
+       },
+       {
+        "name": "mpg",
+        "state": "not_feature"
+       }
+      ]
+     },
+     "illustrative": false,
+     "kind": "variables_board",
+     "more": "The target is not a variable; an identifier neither, since a name does not carry over to another row. A time column orders the split."
+    },
+    "prepares": "This answer prepares the Split and the Models, what each model may read.",
+    "questions": [
+     {
+      "chart": "variables_board",
+      "chart_data": {
+       "columns": [
+        {
+         "name": "cylinders",
+         "state": "kept"
+        },
+        {
+         "name": "displacement",
+         "state": "kept"
+        },
+        {
+         "name": "horsepower",
+         "state": "kept"
+        },
+        {
+         "name": "origin",
+         "state": "kept"
+        },
+        {
+         "name": "weight",
+         "state": "kept"
+        },
+        {
+         "name": "acceleration",
+         "state": "excluded"
+        },
+        {
+         "name": "car_name",
+         "state": "not_feature"
+        },
+        {
+         "name": "model_year",
+         "state": "not_feature"
+        },
+        {
+         "name": "mpg",
+         "state": "not_feature"
+        }
+       ]
+      },
+      "cites": [
+       {
+        "name": "n_kept",
+        "path": "option_id",
+        "result_id": "UUID",
+        "text": "5",
+        "value": 5
+       },
+       {
+        "name": "n_excluded",
+        "path": "option_id",
+        "result_id": "UUID",
+        "text": "1",
+        "value": 1
+       },
+       {
+        "name": "n_not_feature",
+        "path": "columns",
+        "result_id": "workload-SHORT",
+        "text": "3",
+        "value": 3
+       }
+      ],
+      "folds": {
+       "how": "Kept: the model reads it; excluded: with its reason; not a variable: the target, an identifier, the order.",
+       "trap": "The groups come from the case; they say nothing of the importance of a column."
+      },
+      "frame": {
+       "evidence": "none",
+       "rows": "Nothing measured · case metadata, no value"
+      },
+      "id": "variables.kept",
+      "n": 1,
+      "other_charts": [],
+      "reading": {
+       "cannot": "The board does not say how much an excluded column would have helped, nor whether the kept ones are enough.",
+       "conclude": "The models will read only the allowed columns. Excluding an uncertain column may cost a little accuracy; including it would rest the model on information perhaps absent at the moment.",
+       "see": [
+        {
+         "text": "Kept columns: "
+        },
+        {
+         "format": "int",
+         "path": "option_id",
+         "record_id": "UUID",
+         "text": "5",
+         "value": 5
+        },
+        {
+         "text": "; excluded: "
+        },
+        {
+         "format": "int",
+         "path": "option_id",
+         "record_id": "UUID",
+         "text": "1",
+         "value": 1
+        },
+        {
+         "text": "; not variables: "
+        },
+        {
+         "format": "int",
+         "path": "columns",
+         "record_id": "workload-SHORT",
+         "text": "3",
+         "value": 3
+        },
+        {
+         "text": "."
+        }
+       ]
+      },
+      "result_id": null,
+      "result_revision": null,
+      "source": {
+       "key": "feature_availability",
+       "kind": "decision",
+       "slot": null
+      },
+      "status": "answered",
+      "text": "Which variables are known at the moment, which are excluded, and why?",
+      "verdict": null
+     }
+    ],
+    "short": "Variables",
+    "state": "done",
+    "step": "feature_availability"
+   },
+   {
+    "decision": {
+     "basis": "endorsed",
+     "decision_id": "UUID",
+     "who": "you",
+     "words": "I adopt this decision"
+    },
+    "limit": "The sealed rows are a protocol the tool and you follow, not a lock.",
+    "moment": "frame",
+    "n": 4,
+    "name": "Split",
+    "next": "Next: the error measure, chosen before seeing any figure.",
+    "no_chart": null,
+    "picture": {
+     "caption": [
+      {
+       "text": "Set rows aside before any look: "
+      },
+      {
+       "format": "int",
+       "path": "memberships.public_check",
+       "record_id": "workload-SHORT",
+       "text": "40",
+       "value": 40
+      },
+      {
+       "text": " sealed rows for the end; the "
+      },
+      {
+       "format": "int",
+       "path": "memberships.dev",
+       "record_id": "workload-SHORT",
+       "text": "400",
+       "value": 400
+      },
+      {
+       "text": " others, cut into blocks, serve to compare."
+      }
+     ],
+     "data": {
+      "development": 400,
+      "sealed": 40
+     },
+     "illustrative": false,
+     "kind": "partition_strip",
+     "more": [
+      {
+       "text": "Cross-validation with k folds: the development rows in k blocks; each block is predicted by a model fitted on the others. Here k = "
+      },
+      {
+       "format": "int",
+       "path": "memberships.folds",
+       "record_id": "workload-SHORT",
+       "text": "5",
+       "value": 5
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    "prepares": "These answers prepare every later measure, on which rows each error is computed.",
+    "questions": [
+     {
+      "chart": "partition_strata",
+      "chart_data": {
+       "bins": null,
+       "development": 400,
+       "method": null,
+       "opened": false,
+       "sealed": 40,
+       "strata": null,
+       "total": 440
+      },
+      "cites": [
+       {
+        "name": "sealed",
+        "path": "memberships.public_check",
+        "result_id": "workload-SHORT",
+        "text": "40",
+        "value": 40
+       },
+       {
+        "name": "development",
+        "path": "memberships.dev",
+        "result_id": "workload-SHORT",
+        "text": "400",
+        "value": 400
+       }
+      ],
+      "folds": {
+       "how": "One column per band of the target, from the lowest to the highest; sealed rows and development rows stacked.",
+       "trap": "The bands have no bounds shown, on purpose; showing them would already be a look at the target."
+      },
+      "frame": {
+       "evidence": "structure",
+       "rows": [
+        {
+         "text": "Structure · development rows ("
+        },
+        {
+         "format": "int",
+         "path": "memberships.dev",
+         "record_id": "workload-SHORT",
+         "text": "400",
+         "value": 400
+        },
+        {
+         "text": "), without the target"
+        }
+       ]
+      },
+      "id": "split.sealed",
+      "n": 1,
+      "other_charts": [],
+      "reading": {
+       "cannot": "The record does not show the counts per band of the target.",
+       "conclude": "No step of the study has read the sealed rows; they stay aside for the final test.",
+       "see": [
+        {
+         "text": "The "
+        },
+        {
+         "format": "int",
+         "path": "memberships.public_check",
+         "record_id": "workload-SHORT",
+         "text": "40",
+         "value": 40
+        },
+        {
+         "text": " sealed rows were drawn when the study was created; the "
+        },
+        {
+         "format": "int",
+         "path": "memberships.dev",
+         "record_id": "workload-SHORT",
+         "text": "400",
+         "value": 400
+        },
+        {
+         "text": " others are the development rows. The draw is recorded, not drawn here."
+        }
+       ]
+      },
+      "result_id": null,
+      "result_revision": null,
+      "source": {
+       "key": "partition.strata_counts",
+       "kind": "case",
+       "slot": null
+      },
+      "status": "answered",
+      "text": "Which rows are sealed, and how were they drawn?",
+      "verdict": null
+     },
+     {
+      "chart": "folds",
+      "chart_data": {
+       "blocks": [
+        {
+         "fold": 1,
+         "max": 71.0,
+         "min": 71.0,
+         "n_rows": 80
+        },
+        {
+         "fold": 2,
+         "max": 72.0,
+         "min": 72.0,
+         "n_rows": 80
+        },
+        {
+         "fold": 3,
+         "max": 73.0,
+         "min": 73.0,
+         "n_rows": 80
+        },
+        {
+         "fold": 4,
+         "max": 74.0,
+         "min": 74.0,
+         "n_rows": 80
+        },
+        {
+         "fold": 5,
+         "max": 75.0,
+         "min": 75.0,
+         "n_rows": 80
+        }
+       ],
+       "illustrative": false,
+       "k": 5,
+       "n_rows": 400,
+       "order_column": "model year",
+       "sealed": 40
+      },
+      "cites": [
+       {
+        "name": "dev",
+        "path": "memberships.dev",
+        "result_id": "workload-SHORT",
+        "text": "400",
+        "value": 400
+       },
+       {
+        "name": "sealed",
+        "path": "memberships.public_check",
+        "result_id": "workload-SHORT",
+        "text": "40",
+        "value": 40
+       },
+       {
+        "name": "k",
+        "path": "values.folds",
+        "result_id": "exploration-SHA256",
+        "text": "5",
+        "value": 5
+       },
+       {
+        "name": "min_rows",
+        "path": "values.fold_rows.0.n_rows",
+        "result_id": "exploration-SHA256",
+        "text": "80",
+        "value": 80
+       },
+       {
+        "name": "max_rows",
+        "path": "values.fold_rows.0.n_rows",
+        "result_id": "exploration-SHA256",
+        "text": "80",
+        "value": 80
+       }
+      ],
+      "folds": {
+       "how": "One row per round; the validation block is predicted, the training blocks serve to learn. After all the rounds, each row has been predicted once.",
+       "trap": "A block can cut a period in two when the counts require it."
+      },
+      "frame": {
+       "evidence": "structure",
+       "rows": [
+        {
+         "text": "Structure · development rows ("
+        },
+        {
+         "format": "int",
+         "path": "memberships.dev",
+         "record_id": "workload-SHORT",
+         "text": "400",
+         "value": 400
+        },
+        {
+         "text": "), without the target"
+        }
+       ]
+      },
+      "id": "split.folds",
+      "n": 2,
+      "other_charts": [],
+      "reading": {
+       "cannot": [
+        {
+         "format": "int",
+         "path": "values.folds",
+         "record_id": "exploration-SHA256",
+         "text": "5",
+         "value": 5
+        },
+        {
+         "text": " blocks are not "
+        },
+        {
+         "format": "int",
+         "path": "values.folds",
+         "record_id": "exploration-SHA256",
+         "text": "5",
+         "value": 5
+        },
+        {
+         "text": " independent samples; the gap from one block to another is indicative. The split does not make the rows already looked at unseen."
+        }
+       ],
+       "conclude": "Each block is predicted by a model fitted on the others, later periods included; the error measured says the stability from one period to another, not a forecast of the future.",
+       "see": [
+        {
+         "text": "The "
+        },
+        {
+         "format": "int",
+         "path": "memberships.dev",
+         "record_id": "workload-SHORT",
+         "text": "400",
+         "value": 400
+        },
+        {
+         "text": " development rows in "
+        },
+        {
+         "format": "int",
+         "path": "values.folds",
+         "record_id": "exploration-SHA256",
+         "text": "5",
+         "value": 5
+        },
+        {
+         "text": " blocks of "
+        },
+        {
+         "format": "int",
+         "path": "values.fold_rows.0.n_rows",
+         "record_id": "exploration-SHA256",
+         "text": "80",
+         "value": 80
+        },
+        {
+         "text": " to "
+        },
+        {
+         "format": "int",
+         "path": "values.fold_rows.0.n_rows",
+         "record_id": "exploration-SHA256",
+         "text": "80",
+         "value": 80
+        },
+        {
+         "text": " rows, in the order of model year; the "
+        },
+        {
+         "format": "int",
+         "path": "memberships.public_check",
+         "record_id": "workload-SHORT",
+         "text": "40",
+         "value": 40
+        },
+        {
+         "text": " sealed rows stay aside."
+        }
+       ]
+      },
+      "result_id": "exploration-SHA256",
+      "result_revision": 12,
+      "source": {
+       "key": null,
+       "kind": "result",
+       "slot": "split"
+      },
+      "status": "answered",
+      "text": "How will each development row be predicted?",
+      "verdict": null
+     }
+    ],
+    "short": "Split",
+    "state": "done",
+    "step": "split"
+   },
+   {
+    "decision": null,
+    "limit": "The measure does not say which error is acceptable; that is the next step.",
+    "moment": "frame",
+    "n": 5,
+    "name": "Error measure",
+    "next": "Next: the success criterion, a bar fixed on this measure before any model.",
+    "no_chart": null,
+    "picture": {
+     "caption": "The error of one prediction is the gap between the observed and the predicted value. It remains to summarise the gaps of every row.",
+     "data": null,
+     "illustrative": true,
+     "kind": "error_gap",
+     "more": "The mean absolute error (MAE) is the mean of the gaps, without sign. The root mean squared error (RMSE) is the root of the mean of the squared gaps; a big gap weighs much more in it."
+    },
+    "prepares": "This answer prepares the Success criterion, the measure it will be fixed on.",
+    "questions": [
+     {
+      "chart": "metric_bars",
+      "chart_data": {
+       "errors": [
+        1,
+        1,
+        1,
+        1,
+        6
+       ],
+       "illustrative": true,
+       "mae": 2.0,
+       "mean_square": 8.0,
+       "rmse": 2.82843,
+       "squares": [
+        1,
+        1,
+        1,
+        1,
+        36
+       ],
+       "unit": "mpg",
+       "unit_note": null
+      },
+      "cites": [
+       {
+        "name": "e1",
+        "path": "METRIC_EXAMPLE_ERRORS.0",
+        "result_id": "engine",
+        "text": "1",
+        "value": 1
+       },
+       {
+        "name": "e2",
+        "path": "METRIC_EXAMPLE_ERRORS.1",
+        "result_id": "engine",
+        "text": "1",
+        "value": 1
+       },
+       {
+        "name": "e3",
+        "path": "METRIC_EXAMPLE_ERRORS.2",
+        "result_id": "engine",
+        "text": "1",
+        "value": 1
+       },
+       {
+        "name": "e4",
+        "path": "METRIC_EXAMPLE_ERRORS.3",
+        "result_id": "engine",
+        "text": "1",
+        "value": 1
+       },
+       {
+        "name": "e5",
+        "path": "METRIC_EXAMPLE_ERRORS.4",
+        "result_id": "engine",
+        "text": "6",
+        "value": 6
+       },
+       {
+        "name": "mae",
+        "path": "METRIC_EXAMPLE_ERRORS:mean",
+        "result_id": "engine",
+        "text": "2",
+        "value": 2.0
+       },
+       {
+        "name": "mean_square",
+        "path": "METRIC_EXAMPLE_ERRORS:mean_square",
+        "result_id": "engine",
+        "text": "8",
+        "value": 8.0
+       },
+       {
+        "name": "rmse",
+        "path": "METRIC_EXAMPLE_ERRORS:root_mean_square",
+        "result_id": "engine",
+        "text": "2.83",
+        "value": 2.82843
+       },
+       {
+        "name": "big",
+        "path": "METRIC_EXAMPLE_ERRORS.4",
+        "result_id": "engine",
+        "text": "6",
+        "value": 6
+       },
+       {
+        "name": "sum",
+        "path": "METRIC_EXAMPLE_ERRORS:sum",
+        "result_id": "engine",
+        "text": "10",
+        "value": 10
+       },
+       {
+        "name": "big_square",
+        "path": "METRIC_EXAMPLE_ERRORS:max_square",
+        "result_id": "engine",
+        "text": "36",
+        "value": 36
+       },
+       {
+        "name": "sum_square",
+        "path": "METRIC_EXAMPLE_ERRORS:sum_square",
+        "result_id": "engine",
+        "text": "40",
+        "value": 40
+       }
+      ],
+      "folds": {
+       "how": "Left, the gaps and their mean; right, the same gaps squared.",
+       "trap": "The two panels do not share a vertical scale; compare the written values, not the heights."
+      },
+      "frame": {
+       "evidence": "illustration",
+       "rows": "Made-up example · no data of the study, no look"
+      },
+      "id": "metric.weigh",
+      "n": 1,
+      "other_charts": [],
+      "reading": {
+       "cannot": "The example is made up; it says nothing of the models' errors on these data.",
+       "conclude": [
+        {
+         "text": "The big miss is "
+        },
+        {
+         "format": "int",
+         "path": "METRIC_EXAMPLE_ERRORS.4",
+         "record_id": "engine",
+         "text": "6",
+         "value": 6
+        },
+        {
+         "text": " of the "
+        },
+        {
+         "format": "int",
+         "path": "METRIC_EXAMPLE_ERRORS:sum",
+         "record_id": "engine",
+         "text": "10",
+         "value": 10
+        },
+        {
+         "text": " summed gaps, but "
+        },
+        {
+         "format": "int",
+         "path": "METRIC_EXAMPLE_ERRORS:max_square",
+         "record_id": "engine",
+         "text": "36",
+         "value": 36
+        },
+        {
+         "text": " of the "
+        },
+        {
+         "format": "int",
+         "path": "METRIC_EXAMPLE_ERRORS:sum_square",
+         "record_id": "engine",
+         "text": "40",
+         "value": 40
+        },
+        {
+         "text": " summed squares. The measure rests on a business question: does one big miss cost much more than several small ones?"
+        }
+       ],
+       "see": [
+        {
+         "text": "Five made-up errors: "
+        },
+        {
+         "format": "int",
+         "path": "METRIC_EXAMPLE_ERRORS.0",
+         "record_id": "engine",
+         "text": "1",
+         "value": 1
+        },
+        {
+         "text": ", "
+        },
+        {
+         "format": "int",
+         "path": "METRIC_EXAMPLE_ERRORS.1",
+         "record_id": "engine",
+         "text": "1",
+         "value": 1
+        },
+        {
+         "text": ", "
+        },
+        {
+         "format": "int",
+         "path": "METRIC_EXAMPLE_ERRORS.2",
+         "record_id": "engine",
+         "text": "1",
+         "value": 1
+        },
+        {
+         "text": ", "
+        },
+        {
+         "format": "int",
+         "path": "METRIC_EXAMPLE_ERRORS.3",
+         "record_id": "engine",
+         "text": "1",
+         "value": 1
+        },
+        {
+         "text": " and "
+        },
+        {
+         "format": "int",
+         "path": "METRIC_EXAMPLE_ERRORS.4",
+         "record_id": "engine",
+         "text": "6",
+         "value": 6
+        },
+        {
+         "text": " mpg. Their mean is "
+        },
+        {
+         "format": "auto",
+         "path": "METRIC_EXAMPLE_ERRORS:mean",
+         "record_id": "engine",
+         "text": "2",
+         "value": 2.0
+        },
+        {
+         "text": "; the mean of their squares is "
+        },
+        {
+         "format": "auto",
+         "path": "METRIC_EXAMPLE_ERRORS:mean_square",
+         "record_id": "engine",
+         "text": "8",
+         "value": 8.0
+        },
+        {
+         "text": ", its root about "
+        },
+        {
+         "format": "f2",
+         "path": "METRIC_EXAMPLE_ERRORS:root_mean_square",
+         "record_id": "engine",
+         "text": "2.83",
+         "value": 2.82843
+        },
+        {
+         "text": "."
+        }
+       ]
+      },
+      "result_id": null,
+      "result_revision": null,
+      "source": {
+       "key": "METRIC_EXAMPLE_ERRORS",
+       "kind": "illustration",
+       "slot": null
+      },
+      "status": "answered",
+      "text": "Does one big miss cost much more than several small ones?",
+      "verdict": null
+     }
+    ],
+    "short": "Measure",
+    "state": "current",
+    "step": "error_metric"
+   },
+   {
+    "decision": null,
+    "limit": "Reaching the criterion will not say the model is enough for every use; that is a business question.",
+    "moment": "frame",
+    "n": 6,
+    "name": "Success criterion",
+    "next": "Next: the quality check, column by column, without looking at the target.",
+    "no_chart": null,
+    "picture": {
+     "caption": [
+      {
+       "text": "Fix the bar before seeing a figure: the model must err clearly less than the reference, here at least "
+      },
+      {
+       "format": "pct0",
+       "path": "DEFAULT_MIN_SHARE",
+       "record_id": "engine",
+       "text": "10%",
+       "value": 0.1
+      },
+      {
+       "text": " less."
+      }
+     ],
+     "data": null,
+     "illustrative": true,
+     "kind": "criterion_bar",
+     "more": "The reference (predict the mean) is the most naive model. The criterion says by how much a model must do better to count; it is judged on the final test, against the reference measured on the same rows."
+    },
+    "prepares": "This answer prepares the Final test and the Conclusion, the bar they will judge.",
+    "questions": [],
+    "short": "Criterion",
+    "state": "upcoming",
+    "step": "success_criterion"
+   },
+   {
+    "decision": null,
+    "limit": "A structural check; it does not read the target and says nothing of the models' error.",
+    "moment": "evidence",
+    "n": 7,
+    "name": "Quality check",
+    "next": "Next: the preparation, with the reason of each change and of each status quo.",
+    "no_chart": null,
+    "picture": {
+     "caption": "Checks per column: empty cells, rare categories, long tails, values out of range. Each has its limit, fixed beforehand.",
+     "data": null,
+     "illustrative": true,
+     "kind": "quality_checks",
+     "more": "The checks read the columns of the development rows, never the target. A limit crossed triggers a preparation proposal; it changes nothing by itself."
+    },
+    "prepares": "These answers prepare the Preparation, which columns to transform and why.",
+    "questions": [],
+    "short": "Quality",
+    "state": "upcoming",
+    "step": "structural_eda"
+   },
+   {
+    "decision": null,
+    "limit": "The preparation is learnt on the development rows; the final test receives it as it is.",
+    "moment": "evidence",
+    "n": 8,
+    "name": "Preparation",
+    "next": "Next: the exploration, the first counted look at the target.",
+    "no_chart": null,
+    "picture": {
+     "caption": "A long tail can crush a straight line. The log draws the large values closer; the distribution becomes more symmetric.",
+     "data": null,
+     "illustrative": true,
+     "kind": "log_before_after",
+     "more": "Each transformation is learnt on the training part of each fold, then applied to the part it predicts; the predicted rows never shape it."
+    },
+    "prepares": "These answers prepare the Models, the columns as they will read them.",
+    "questions": [],
+    "short": "Preparation",
+    "state": "upcoming",
+    "step": "preprocessing"
+   },
+   {
+    "decision": null,
+    "limit": "Development evidence; these charts choose nothing, and each look at the target is counted.",
+    "moment": "evidence",
+    "n": 9,
+    "name": "Exploration",
+    "next": "Next: the models, the reference and the linear model first.",
+    "no_chart": null,
+    "picture": {
+     "caption": "Read the target along a variable. The trend follows the overall shape, straight or curved.",
+     "data": null,
+     "illustrative": true,
+     "kind": "trend_reading",
+     "more": "The mean of the target by band of a column follows the shape without assuming a straight line. If it bends, a straight relation will not be enough."
+    },
+    "prepares": "These answers prepare the Models, which shape they will have to follow.",
+    "questions": [],
+    "short": "Explore",
+    "state": "upcoming",
+    "step": "train_eda"
+   },
+   {
+    "decision": null,
+    "limit": "These figures served to compare; they are optimistic, and the final test stays sealed.",
+    "moment": "compare",
+    "n": 10,
+    "name": "Models",
+    "next": "Next: the variants, under the same evaluation.",
+    "no_chart": null,
+    "picture": {
+     "caption": "Two simple models first. The reference always predicts the mean, a flat line; the linear model draws a straight line through the points.",
+     "data": null,
+     "illustrative": true,
+     "kind": "mean_vs_line",
+     "more": "The reference is the bar any model must beat. The linear model is simple and readable; its errors show what a more flexible shape would have to correct."
+    },
+    "prepares": "These answers prepare the Variants, what the linear model misses.",
+    "questions": [],
+    "short": "Models",
+    "state": "upcoming",
+    "step": "models"
+   },
+   {
+    "decision": null,
+    "limit": "Development evidence; every configuration compared on the same folds flatters the best one a little.",
+    "moment": "compare",
+    "n": 11,
+    "name": "Variants",
+    "next": "Next: the model choice, with the noise from one fold to the next.",
+    "no_chart": null,
+    "picture": {
+     "caption": "A straight line can miss a curve. A variant tries a more flexible shape, under the same evaluation.",
+     "data": null,
+     "illustrative": true,
+     "kind": "line_misses_curve",
+     "more": "Each variant answers one question and counts in a budget of trials; the more configurations compared on the same folds, the more the best one is flattered."
+    },
+    "prepares": "These answers prepare the Model choice, the configurations it will weigh.",
+    "questions": [],
+    "short": "Variants",
+    "state": "upcoming",
+    "step": "model_variant"
+   },
+   {
+    "decision": null,
+    "limit": "These figures served to choose; the chosen one is flattered by the choice itself.",
+    "moment": "compare",
+    "n": 12,
+    "name": "Model choice",
+    "next": "Next: the final test, opened once on the chosen configuration.",
+    "no_chart": null,
+    "picture": {
+     "caption": "The best mean is not the whole story: a simpler configuration within one standard error of the best does as well, within the noise.",
+     "data": null,
+     "illustrative": true,
+     "kind": "one_se_rule",
+     "more": "The one-standard-error rule keeps the simplest configuration whose mean is within one standard error of the best one. It is fixed before the results."
+    },
+    "prepares": "These answers prepare the Final test, the one configuration it will measure.",
+    "questions": [],
+    "short": "Choice",
+    "state": "upcoming",
+    "step": "model_choice"
+   },
+   {
+    "decision": null,
+    "limit": "One opening gives one measure with its interval, not a guarantee on later data.",
+    "moment": "conclude",
+    "n": 13,
+    "name": "Final test",
+    "next": "Next: the conclusion, what the study can claim and its limits.",
+    "no_chart": null,
+    "picture": {
+     "caption": [
+      {
+       "text": "The "
+      },
+      {
+       "format": "int",
+       "path": "memberships.dev",
+       "record_id": "workload-SHORT",
+       "text": "400",
+       "value": 400
+      },
+      {
+       "text": " development rows served to choose; the "
+      },
+      {
+       "format": "int",
+       "path": "memberships.public_check",
+       "record_id": "workload-SHORT",
+       "text": "40",
+       "value": 40
+      },
+      {
+       "text": " sealed rows are read once."
+      }
+     ],
+     "data": {
+      "development": 400,
+      "sealed": 40
+     },
+     "illustrative": false,
+     "kind": "sealed_once",
+     "more": "Once opened, every later change is marked as made after the final test. The opening measures the chosen configuration and the reference on the same rows."
+    },
+    "prepares": "This answer prepares the Conclusion, the independent evidence it rests on.",
+    "questions": [],
+    "short": "Final test",
+    "state": "upcoming",
+    "step": "final_test"
+   },
+   {
+    "decision": null,
+    "limit": "The final test comes from the same period as the development rows; it establishes neither later performance nor a causal effect.",
+    "moment": "conclude",
+    "n": 14,
+    "name": "Conclusion",
+    "next": "Next: present the conclusion, then hand the study over.",
+    "no_chart": null,
+    "picture": {
+     "caption": "Two frames: development figures, used to choose and optimistic; the final test, measured once on rows no choice used.",
+     "data": null,
+     "illustrative": true,
+     "kind": "dev_vs_final",
+     "more": "The conclusion is judged against the criterion fixed before any model. Keeping the reference, or not concluding, are valid results."
+    },
+    "prepares": "These answers prepare your conclusion, for which use and with which limits.",
+    "questions": [],
+    "short": "Conclusion",
+    "state": "upcoming",
+    "step": "conclusion"
    }
   ],
   "total": 14
  },
  "deliverables": [],
  "glossary": {
-  "baseline": {
-   "cited_example": "Here the mean of the development rows is {{slot:fit.baseline:train_mean|f2}} <unit>; each fold is predicted with the mean of the other folds.",
-   "definition": "The simplest reference model, here the mean of the target over the rows it is fitted on, predicted for every row (each fold gets the mean of the other folds). Keeping the baseline is a valid conclusion.",
-   "term": "Baseline"
-  },
-  "bias": {
-   "cited_example": "Here the mean residual of the linear model out of fold is {{slot:evaluate.regression:models.[fit.linear].mean_residual|f2}} <unit>.",
-   "definition": "The mean residual. A bias far from zero means the model is systematically too low or too high, for example on later periods than the ones it was fitted on.",
-   "term": "Bias"
-  },
-  "confidence_interval": {
-   "cited_example": "Here the linear model's MAE ranges from {{slot:evaluate.regression:intervals.[fit.linear].mae.low|f2}} to {{slot:evaluate.regression:intervals.[fit.linear].mae.high|f2}} <unit> on resamples of the out-of-fold predictions.",
-   "definition": "A range that shows how much a figure could move if other rows had been drawn. In this study it is a percentile interval of the paired bootstrap, so it describes the variability of these out-of-fold predictions, not a guaranteed range for future rows.",
-   "example": "Here the linear model's MAE ranges from <low> to <high> <unit> on resamples of the <n> development rows predicted out of fold; a wide range means the error is uncertain.",
-   "term": "Confidence interval"
-  },
-  "confirmed_decision": {
-   "definition": "A choice recorded with the user's own words in reply to a restatement. The engine records the words; it cannot verify who typed them.",
-   "term": "Confirmed decision"
-  },
-  "cross_validation": {
-   "definition": "Dividing the development set into k folds; each fold is in turn the validation fold, measured by a model fitted on the other folds, the training folds. Every development row is measured once, so the estimate rests on more rows than one validation set; a choice made with it is still optimistic. For example, with five folds of the cars, each model is fitted five times and its error measured each time on cars it did not see.",
-   "term": "k-fold cross-validation"
-  },
-  "data_contingent_decision": {
-   "definition": "A decision chosen after looking at the outcome in the data. It is allowed, but it is recorded with the analyses that motivated it, because a choice adapted to the development rows makes the out-of-fold figures slightly optimistic. For example, capping a variable because a chart of the outcome looked odd at its extremes is a data-contingent preparation.",
-   "term": "Data-contingent decision"
-  },
-  "development_rows": {
-   "definition": "Every row outside the sealed final test, the rows the study may explore, divide into folds, and use to choose. What they show is development evidence, not final evidence. For example, the cars in the development rows feed the exploration, the model fits, and the comparison of models, while the sealed cars stay unread.",
-   "term": "Development set (development rows)"
-  },
-  "distribution": {
-   "definition": "How the values of one column spread over the rows, read as how often each value occurs or, for a measurement, its range, quartiles, and missing cells. It is read on the development rows; the final test stays unread.",
-   "term": "Distribution"
-  },
-  "documented_fact": {
-   "definition": "A statement backed by the dataset documentation, with its source.",
-   "term": "Documented fact"
-  },
-  "example_errors": {
-   "definition": "The rows with the largest errors, shown with their values so a person can read what the model saw. They are examples to understand, not a sample to count. For example, the cars the model predicts worst can reveal a group of cars it was not fitted to describe.",
-   "term": "Example errors"
-  },
   "exposure": {
+   "cited_example": null,
    "definition": "The record of which rows were read, by which activity, and why. Changing the split does not make rows already seen unseen.",
+   "hypotrail_term": "Exposure",
    "term": "Data exposure"
   },
-  "extrapolation": {
-   "definition": "Predicting for values outside the range the model was fitted on, such as later years. A model can be accurate inside its training range and biased outside it.",
-   "term": "Extrapolation"
-  },
-  "feature_availability": {
-   "definition": "Whether a variable is known at the prediction time. It is a decision about the use case, not a property the data can prove.",
-   "term": "Feature availability"
-  },
-  "final_test": {
-   "definition": "Rows set apart and sealed before any look at the data, opened once, after the model is chosen, to measure it on rows that played no part in any choice. It is the study's only independent evidence. For example, the cars sealed at the start are predicted once by the chosen model; any change made after that opening is reported as made after the final test.",
-   "term": "Holdout (final test)"
-  },
-  "fold": {
-   "definition": "One of the k parts the development set is divided into for k-fold cross-validation. Each fold is in turn the validation fold, measured by a model fitted on the other folds, the training folds. For example, with five folds the clients of the third fold are scored by a model that learnt from the clients of the four other folds.",
-   "term": "Fold"
-  },
-  "fold_spread": {
-   "definition": "How much a figure moves from one validation fold to another, given as its lowest and highest fold value. It is not a confidence interval, since it describes the folds of this development set, while a confidence interval describes how a figure could move with another sample. A difference between two models smaller than the spread is not a difference this study can see. For example, if the mean error ranges widely across folds, a small gain of the variant over the candidate says little.",
-   "term": "Fold spread"
-  },
-  "forward_chaining": {
-   "definition": "Cross-validation that follows the order of prediction time. The development rows are cut into consecutive windows; each later window is predicted once by a model fitted only on earlier rows whose target was already known, and the first window, the warm-up, only trains and is never predicted. A choice made with it is still optimistic. For example, the cars of the third window are predicted by a model fitted on the cars of the first two windows, never on later ones.",
-   "term": "Forward-chaining cross-validation"
-  },
-  "group_overlap": {
-   "definition": "Rows that describe the same entity, such as one name recorded in several years, falling in both partitions. Their validation rows are not independent of the training rows; the study reports how many groups are shared.",
-   "term": "Group overlap"
-  },
-  "heteroscedasticity": {
-   "definition": "Errors whose size changes with the prediction or across groups instead of staying about the same. The mean error stays a fair summary, but one interval width for every row would be wrong. For example, if a model of fuel efficiency errs more for the cars it predicts most efficient, its errors are heteroscedastic.",
-   "term": "Heteroscedasticity"
-  },
-  "imputation": {
-   "definition": "Filling a missing value with a substitute, such as the median of the training set, before fitting. The substitute is computed on the training set only, and an indicator can record that the value was missing. For example, the cars whose engine power is missing get the median engine power of the training cars, never a figure computed with validation cars.",
-   "term": "Imputation"
-  },
-  "leakage": {
-   "definition": "A variable that carries information from after the prediction time. It makes a model look better on past data than it can be in use. For example, a fuel consumption measured on a road test would reveal a car's fuel efficiency, but it is known only after the measurement the model is meant to anticipate.",
-   "term": "Leakage"
-  },
-  "linear_regression": {
-   "definition": "A model that predicts the target as a weighted sum of the features, with weights fitted by least squares on the rows it is fitted on (in each fold, the other folds). Its weights are associations, not effects.",
-   "term": "Linear regression"
-  },
-  "mae": {
-   "cited_example": "Here the linear model's out-of-fold MAE is {{slot:evaluate.regression:models.[fit.linear].mae|f2}} <unit>, against {{slot:evaluate.regression:models.[fit.baseline].mae|f2}} <unit> for the mean baseline.",
-   "definition": "The average size of the residuals, in the unit of the target. It reads directly as the typical error of one prediction.",
-   "term": "Mean absolute error (MAE)"
-  },
-  "one_hot_encoding": {
-   "definition": "Turning a category column into one indicator column per category, set for the rows that have that category. A linear model needs it because categories have no order. For example, the origin of a car is coded as a region number; it becomes one indicator per region instead of a number the model would read as a measurement.",
-   "term": "One-hot encoding"
-  },
-  "ordinal_split": {
-   "definition": "A split on an ordered column such as a model year. Rows at or after a cutoff are validation rows and earlier rows train the model, so the validation asks whether a model fitted on the past holds on later periods.",
-   "term": "Ordinal (temporal) split"
-  },
-  "out_of_fold": {
-   "definition": "The prediction for a development row made by the model fitted on the training folds, the folds other than the row's own validation fold, so by a model that never saw that row. Every development row gets one, and the errors and the model choice are read on them; they are development evidence, because the choice is made on them. For example, a car in the third fold is predicted by the model fitted on the other folds' cars.",
-   "term": "Out-of-fold predictions"
-  },
-  "overfitting": {
-   "definition": "A model that fits the noise of its training set as well as its pattern. It looks better on the rows it was fitted on than on new rows. For example, a model that memorises the fuel efficiency of the car names it was fitted on predicts those cars well and later model years badly; the gap between training and validation errors reveals it.",
-   "term": "Overfitting"
-  },
-  "paired_bootstrap": {
-   "definition": "Resampling the same out-of-fold predictions for both models at once, so the interval describes their difference rather than each one separately.",
-   "example": "Here the development rows are drawn again with replacement <replicates> times, and each draw measures both models on the same out-of-fold predictions.",
-   "term": "Paired bootstrap"
-  },
-  "paired_difference": {
-   "cited_example": "Here the linear model's MAE minus the baseline's is {{slot:evaluate.regression:deltas.[fit.linear].mae.point|f2}} <unit>, between {{slot:evaluate.regression:deltas.[fit.linear].mae.low|f2}} and {{slot:evaluate.regression:deltas.[fit.linear].mae.high|f2}} on resamples of the out-of-fold predictions.",
-   "definition": "The difference between two models measured on the same rows, such as the linear model's MAE minus the baseline's. Pairing removes the noise of which rows each model was measured on.",
-   "example": "Here the linear model's MAE minus the baseline's is <delta> <unit>, between <low> and <high> on resamples of the out-of-fold predictions. Below zero means the linear model errs less on these rows; an interval that contains zero does not show that one model is better.",
-   "term": "Paired difference"
-  },
-  "percentile_interval": {
-   "definition": "The range between two percentiles of the bootstrap replicates. It shows sampling variability on these rows, not the error on future rows.",
-   "term": "Percentile interval"
-  },
-  "permutation_null_band": {
-   "definition": "The range of a chart's figures after shuffling the outcome among the development rows several times with a fixed seed, which breaks any real link between the variable and the outcome. A pattern that stays inside the band is what chance alone draws; one above every shuffle is unlikely to be chance alone.",
-   "term": "Permutation null band"
-  },
-  "prediction": {
-   "definition": "The value a model gives for the target of a row, in the unit of the target.",
-   "term": "Prediction"
-  },
-  "prediction_time": {
-   "definition": "The moment when the prediction is made and used. Only information known at that moment may enter the model.",
-   "term": "Prediction time"
-  },
   "proposal": {
+   "cited_example": null,
    "definition": "A restated choice waiting for the user's answer. It is not a decision until it is confirmed.",
+   "hypotrail_term": null,
    "term": "Proposal"
   },
-  "qq_plot": {
-   "definition": "The quantiles of the residuals, rescaled, plotted against the same quantiles of a normal distribution; points on the diagonal mean normal residuals. Normality is a question about the residuals after the fit, never about the raw variables, and it matters for prediction intervals rather than for the mean error. For example, a few cars with very large errors bend the ends of the plot away from the diagonal.",
-   "term": "Quantile-quantile plot"
-  },
-  "random_split": {
-   "definition": "A random division of the rows between training and validation, with a recorded seed. It assumes the rows are exchangeable, which a time order or repeated entities can contradict.",
-   "term": "Random split"
-  },
-  "regularisation": {
-   "definition": "A penalty on large model weights during fitting. It trades a little fit on the training set for steadier predictions on new rows. For example, with few cars and closely related features such as weight and displacement, a penalty keeps their weights from offsetting each other with large opposite values.",
-   "term": "Regularisation"
-  },
-  "residual": {
-   "definition": "Observed minus predicted value for one row. A positive residual means the model predicted too low.",
-   "term": "Residual"
-  },
-  "rmse": {
-   "cited_example": "Here the linear model's out-of-fold RMSE is {{slot:evaluate.regression:models.[fit.linear].rmse|f2}} <unit>, against {{slot:evaluate.regression:models.[fit.baseline].rmse|f2}} <unit> for the mean baseline.",
-   "definition": "The square root of the average squared residual, in the unit of the target. Squaring weighs large errors more, so a gap between RMSE and MAE signals a few large errors.",
-   "term": "Root mean squared error (RMSE)"
-  },
-  "sample": {
-   "definition": "A set of rows drawn from the population the study is about; a figure computed on it would move with another sample of the same size. For example, the development set is one sample of the clients, and the holdout another one.",
-   "term": "Sample"
-  },
-  "scenario_assumption": {
-   "definition": "A statement the scenario takes as given without evidence. It can be challenged and is never a decision.",
-   "term": "Scenario assumption"
-  },
   "selection_on_validation": {
+   "cited_example": null,
    "definition": "Choosing a model by looking at out-of-fold results. The chosen model's out-of-fold error is optimistic for that reason; only the final test, opened once, is independent.",
+   "hypotrail_term": null,
    "term": "Selection on development evidence"
-  },
-  "single_feature_signal": {
-   "definition": "How well one variable alone predicts the outcome, measured out of fold on the development rows. A variable that predicts far better than the others raises a question about when its value becomes known, because a value recorded at or after the outcome would leak it. It never decides which variables to keep.",
-   "term": "Single-feature signal"
-  },
-  "smearing": {
-   "definition": "When a model predicts the logarithm of the target, turning its predictions back to the original unit underestimates the mean, and a correction such as Duan's smearing is needed. For example, a model of the log of fuel efficiency would need it; this engine does not transform the target, so it does not apply here.",
-   "term": "Retransformation (smearing)"
-  },
-  "special_value": {
-   "definition": "A code that stands for something other than a measurement, such as \"never\" or \"unknown\". Treating it as an ordinary number distorts a model.",
-   "term": "Special value"
-  },
-  "stale_result": {
-   "definition": "A result computed under decisions that have since changed. It is kept for the record but is not cited.",
-   "term": "Stale result"
-  },
-  "standardisation": {
-   "definition": "Rescaling a numeric column to a mean of zero and a standard deviation of one, with both computed on the training set. It puts features on one scale, so their weights and a penalty treat them alike. For example, weight in pounds and acceleration in seconds are rescaled so that the weight given to a car's weight is not tiny only because pounds are large numbers.",
-   "term": "Standardisation"
-  },
-  "success_criterion": {
-   "definition": "The smallest reduction of the baseline's error that would make the model worth adopting, fixed before any model is fitted, so the result cannot move the bar. The conclusion is read against it. For example, deciding before the models that the linear model must make errors at least a tenth smaller than predicting the mean for every car, and keeping the mean when it does not.",
-   "term": "Success criterion"
-  },
-  "target_distribution": {
-   "cited_example": "On this study's development rows the target has a mean of {{slot:eda.target_summary:mean|f2}} <unit> and a standard deviation of {{slot:eda.target_summary:sd|f2}} <unit>.",
-   "definition": "How the values of the target spread, summarised by the mean, the standard deviation, and the quartiles. Any model is compared with the simplest guess, the mean.",
-   "term": "Target distribution"
-  },
-  "target_look": {
-   "definition": "An analysis that read the variable to predict, such as its distribution or its summary, the special values read with it, or its mean by group. Each one is counted. The more looks, the more a pattern found among them can be chance. For example, the quality check of the columns reads no target and is not a look; the distribution of the variable to predict is one.",
-   "term": "Look at the target"
-  },
-  "training_set": {
-   "definition": "The rows a model is fitted on. Under k-fold cross-validation each model's training set is the training folds, every fold but the one it is measured on. For example, with five folds of the clients, each model learns from four folds of clients.",
-   "term": "Training set"
-  },
-  "validation_partition": {
-   "cited_example": "Here {{slot:split:partitions.validation.n_rows|int}} rows are held apart for validation and {{slot:split:partitions.train.n_rows|int}} rows train the models.",
-   "definition": "Rows held apart from model fitting and used to compare models and choose one. Once used to choose, they are no longer independent evidence.",
-   "term": "Validation set"
   }
  },
  "language": "en",
  "ledger": {
   "lines": [],
-  "target_looks": 0
+  "target_looks": 0,
+  "variants": {
+   "items": [],
+   "max": 3,
+   "used": 0
+  }
  },
  "ok": true,
  "pause": {
@@ -457,7 +1595,38 @@
     "state": "done",
     "step": "discover_data",
     "title": "Discover the data",
-    "value_words": "Let's continue"
+    "value_words": [
+     {
+      "format": "int",
+      "path": "memberships",
+      "record_id": "workload-SHORT",
+      "text": "440",
+      "value": 440
+     },
+     {
+      "text": " rows read: "
+     },
+     {
+      "format": "int",
+      "path": "memberships.dev",
+      "record_id": "workload-SHORT",
+      "text": "400",
+      "value": 400
+     },
+     {
+      "text": " to develop, "
+     },
+     {
+      "format": "int",
+      "path": "memberships.public_check",
+      "record_id": "workload-SHORT",
+      "text": "40",
+      "value": 40
+     },
+     {
+      "text": " sealed for the final test."
+     }
+    ]
    },
    {
     "decision": {
@@ -474,7 +1643,7 @@
     "state": "done",
     "step": "prediction_time",
     "title": "Define the prediction moment",
-    "value_words": "I adopt this decision"
+    "value_words": "“When technical characteristics are fixed, before measuring fuel efficiency”."
    },
    {
     "decision": {
@@ -491,7 +1660,7 @@
     "state": "done",
     "step": "feature_availability",
     "title": "Decide which variables are available at prediction time",
-    "value_words": "I adopt this decision"
+    "value_words": "Keep cylinders, displacement, horsepower, origin and weight; exclude acceleration (its timing is uncertain)."
    },
    {
     "decision": {
@@ -515,7 +1684,21 @@
     "state": "done",
     "step": "split",
     "title": "Split the data before exploring it",
-    "value_words": "I adopt this decision"
+    "value_words": [
+     {
+      "text": "Cross-validation on the development rows: "
+     },
+     {
+      "format": "int",
+      "path": "memberships.folds",
+      "record_id": "workload-SHORT",
+      "text": "5",
+      "value": 5
+     },
+     {
+      "text": " folds, blocks in time order; every row is predicted once by a model that did not see it."
+     }
+    ]
    },
    {
     "decision": null,

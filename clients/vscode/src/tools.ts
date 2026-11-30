@@ -285,6 +285,23 @@ function lessonPart(outcome: Outcome, station: string | undefined): vscode.Langu
   return readResult("Lessons for the station.", { lessons: lessons.filter((lesson) => lesson.station === station) });
 }
 
+// The cards as the chat reads them: the panel-only parts of each question are left out, its chart's data (per-row values
+// never enter a tool answer, spec 4.4 a), the records of its other charts and the citations its reading's segments
+// already carry, so that one step's card stays within the read's byte bound (D-632).
+function chatCards(cards: unknown): unknown {
+  if (cards === null || typeof cards !== "object" || !Array.isArray((cards as { steps?: unknown }).steps)) return cards;
+  const steps = (cards as { steps: unknown[] }).steps.map((step) => {
+    if (step === null || typeof step !== "object" || !Array.isArray((step as { questions?: unknown }).questions)) return step;
+    const questions = (step as { questions: unknown[] }).questions.map((question) => {
+      if (question === null || typeof question !== "object") return question;
+      const { other_charts: _charts, cites: _cites, ...kept } = question as Record<string, unknown>;
+      return kept;
+    });
+    return { ...(step as Record<string, unknown>), questions };
+  });
+  return { ...(cards as Record<string, unknown>), steps };
+}
+
 export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
   async invoke(options) {
     const { study, track, step, value, station, fields } = options.input;
@@ -327,7 +344,7 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
     const { write_sequence, steps, pause, cards, glossary, ledger } = outcome.object;
     switch (part) {
       case "pause": return readResult(summaryOf(outcome.object), { write_sequence, steps, pause });
-      case "cards": return readResult("Study cards.", { write_sequence, cards });
+      case "cards": return readResult("Study cards.", { write_sequence, cards: chatCards(cards) });
       case "path": return readResult("Study path.", { write_sequence, steps, ledger });
       case "glossary": return readResult("Study glossary.", { write_sequence, glossary });
     }

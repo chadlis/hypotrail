@@ -235,3 +235,29 @@ test("invalid read selectors do not start any process", async (t) => {
   }
   assert.deepEqual(calls, []);
 });
+
+// The kept reads of the Auto MPG walk (T19b): each state's Now card, as the CLI's cards part serves it, through the tool.
+const PARITY_STATES = fs.readdirSync(`${KEPT}/parity-mpg`).filter((name) => name.endsWith(".journey.out")).sort();
+
+test("each kept state's Now card reaches the chat within its bound and without the panel-only parts", async (t) => {
+  workspace(t, ["auto-mpg"]);
+  for (const name of PARITY_STATES) {
+    const read = JSON.parse(fs.readFileSync(`${KEPT}/parity-mpg/${name}`, "utf8"));
+    const now = read.cards.steps.filter((step: { n: number }) => step.n === read.cards.current);
+    // The kept files shorten record IDs; the real ones are as long as a digest or a UUID.
+    const answer = JSON.stringify({ ...read, cards: { ...read.cards, steps: now } })
+      .replaceAll("exploration-SHA256", `exploration-${"0".repeat(64)}`).replaceAll("workload-SHORT", "workload-0123456789abcdef");
+    recorder(t, exit(0, answer));
+    const text = await invoke(READ_TOOL, { part: "cards" });
+    assert.ok(Buffer.byteLength(text) <= 8000, name);
+    assert.doesNotMatch(text, /Ask for one part/, name);
+    assert.doesNotMatch(text, /chart_data|other_charts|"cites"/, name);
+    const cards = jsonOfSecondLine(text).cards;
+    const served = JSON.parse(answer).cards.steps;
+    assert.equal(cards.steps.length, served.length, name);
+    for (const [index, step] of cards.steps.entries()) {
+      assert.deepEqual(step.questions.map((question: { reading: unknown }) => question.reading),
+        served[index].questions.map((question: { reading: unknown }) => question.reading), name);
+    }
+  }
+});

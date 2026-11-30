@@ -812,6 +812,10 @@ def comparison_walk(tmp_path_factory):
             reads[state] = read
             if state in KEPT_STATES:
                 kept.update(kept_reads(study, state))
+                for part in ("cards", "glossary", "data", "evidence"):
+                    code, raw, err = run_cli("journey", "--study", study, "--part", part, "--json")
+                    assert code == 0 and err == "", (state, part, raw)
+                    reads[f"{state}.{part}"] = raw
             if state == "13-model_choice-run":
                 reads["13-explicit"] = read_pause(study, "--step", "model_choice")
             if state == "14-model_choice-pause":
@@ -984,6 +988,36 @@ def test_a_model_without_an_approved_restatement_cannot_be_proposed(comparison_w
     for value in ("ridge_nested_cv", "ebm", "mean_baseline", "hgb"):
         code, raw, _ = run_cli("journey", "--study", study, "--part", "pause", "--step", "model_choice", "--value", value, "--json")
         assert code != 0 and json.loads(raw)["error"]["code"] in ("INVALID_ARGUMENTS", "ARGUMENTS_NOT_VALID"), value
+
+
+def _keys(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield key
+            yield from _keys(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _keys(item)
+
+
+def test_the_panel_parts_the_chat_and_the_panel_read_at_each_state(comparison_walk):
+    """`--part cards` serves Now's card alone (the read tool's bound is checked on it in tools-read.test.ts);
+    `--part glossary` the screen's terms; `data` holds no sampled row before a write records that look;
+    `evidence` holds aggregates and no per-row value (D-627, #306)."""
+    _, reads, _, _ = comparison_walk
+    for state in KEPT_STATES:
+        cards = json.loads(reads[f"{state}.cards"])["cards"]
+        whole = json.loads((KEPT / f"{state}.journey.out").read_text(encoding="utf-8"))["cards"]
+        assert cards["current"] == whole["current"], state
+        assert [card["n"] for card in cards["steps"]] == ([whole["current"]] if whole["current"] else []), state
+        glossary = json.loads(reads[f"{state}.glossary"])["glossary"]
+        assert set(glossary) == set(json.loads((KEPT / f"{state}.journey.out").read_text(encoding="utf-8"))["glossary"]), state
+        data = json.loads(reads[f"{state}.data"])
+        assert data["sample"] is None and data["development"]["rows"] == 400, state
+        evidence = json.loads(reads[f"{state}.evidence"])["values"]
+        assert not set(_keys(evidence)) & {"row_id", "points", "rows", "items", "cells", "per_item"}, state
+    final = json.loads(reads["18-done.evidence"])["values"]
+    assert {"final_test.evaluation", "evaluate.regression", "diag.regression", "fit.linear", "split"} <= set(final["bySlot"])
 
 
 def test_the_kept_reads_are_the_walks_own(comparison_walk):
