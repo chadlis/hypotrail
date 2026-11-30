@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import json
+import random
 
 from _study_helpers import EXAMPLES, run_cli
 from test_tabular_init import initialize
@@ -13,22 +14,31 @@ SEALED = 4
 
 
 def _rows():
+    """400 invented rows whose linear fit misses a curve in horsepower and in weight, under per-year offsets.
+
+    The offsets make the folds' errors spread, so the linear model stays within one standard error of the EBM while
+    the diagnostics flag both curves, as on the reference's Auto MPG rows; the linear model meets a 10 % criterion.
+    """
+    cp, cm, noise, shift, grid = 0.5, 0.5, 1.0, 8.0, 20
+    shifts = (-1, 0.7, -0.3, 1, -0.4)
+    draw = random.Random(3)
     rows = []
-    for power in range(10):
-        for mass in range(10):
-            fold = mass // 2 + 1  # contiguous blocks of model year
+    for i in range(grid):
+        for j in range(grid):
+            power, mass = 9 * i / (grid - 1), 9 * j / (grid - 1)
+            fold = (i + j) % FOLDS + 1  # one model year per fold
             rows.append({
-                "row_id": f"synthetic-{power}-{mass}", "fold": fold,
-                "mpg": round(10 + power + 2 * mass + (power - 4.5) ** 2 + (mass - 4.5) ** 2, 3),
-                "cylinders": 4 + 2 * (power % 3), "displacement": 100 + 10 * power,
-                "horsepower": 40 + power ** 3, "weight": 1500 + 10 * mass + power,
-                "acceleration": 15, "model_year": 70 + fold, "origin": str(1 + power % 3), "car_name": "synthetic",
+                "row_id": f"synthetic-{i}-{j}", "fold": fold,
+                "mpg": round(10 + 3 * power + 2 * mass + cp * (power - 4.5) ** 2 + cm * (mass - 4.5) ** 2 + draw.gauss(0, noise) + shift * shifts[fold - 1], 3),
+                "cylinders": 4 + 2 * (i % 3), "displacement": 100 + 10 * ((3 * i + j) % 10),
+                "horsepower": round(40 + power ** 3, 3), "weight": round(1500 + 10 * mass + power, 3),
+                "acceleration": 15, "model_year": 70 + fold, "origin": str(1 + i % 3), "car_name": "synthetic",
             })
     return rows
 
 
 def late_walk_study(tmp_path, monkeypatch):
-    """A fresh Study with 100 development rows in five folds and four sealed rows, and its authorized export."""
+    """A fresh Study with 400 development rows in five folds and four sealed rows, and its authorized export."""
     examples = tmp_path / "inputs" / "examples"
     directory = examples / "auto_mpg"
     directory.mkdir(parents=True)

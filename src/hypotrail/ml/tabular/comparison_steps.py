@@ -65,7 +65,10 @@ def _configuration(manifest: Mapping) -> str | None:
 
 
 def fits(study, spec: dict, configurations: Sequence[str], recorded: Mapping[str, int], measure: str) -> dict[str, Fitted]:
-    """The latest development fit of each Configuration among the records written after a Decision, with its Assessment."""
+    """The latest development fit of each Configuration among the records written after a Decision, with its Assessment.
+
+    An Assessment counts when it scores that fit with the step's measure for the Study's current revision.
+    """
     revision = revisions.identity(spec)
     latest: dict[str, tuple[int, Fitted]] = {}
     for attempt_id in layout.attempt_ids(study):
@@ -77,7 +80,6 @@ def fits(study, spec: dict, configurations: Sequence[str], recorded: Mapping[str
         if (
             name not in configurations or manifest["operation"] != "execute" or manifest["mode"] != MODE
             or manifest["technical_status"] != "completed" or effective.get("partition") != DEV
-            or effective.get("study_revision") != revision
         ):
             continue
         for ref in layout.observation_set_refs(manifest):

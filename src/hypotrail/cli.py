@@ -1195,10 +1195,10 @@ def _journey(args) -> int:
     pause = read["pause"] or {}
     if args.step == "current" and args.value is not None and (pause.get("id"), pause.get("kind")) != ("success_criterion", "decision"):
         args.journey_parser.error("This pause has no choice value")
-    if args.step in ("structural_eda", "train_eda") and not pause:
+    if args.step in ("structural_eda", "train_eda", "model_choice") and not pause:
         args.journey_parser.error("That step is unavailable in this journey")
     payload = {"ok": True, **read}
-    if args.json and args.part == "pause" and args.step in ("current", "structural_eda", "train_eda") and read["steps"]["total"] > 1:
+    if args.json and args.part == "pause" and args.step in ("current", "structural_eda", "train_eda", "model_choice") and read["steps"]["total"] > 1:
         steps = read["steps"]
         current = (steps["current"] or {}).get("step")
         pause_kind = pause.get("kind")
@@ -1208,6 +1208,9 @@ def _journey(args) -> int:
             ("success_criterion", "choice"), ("success_criterion", "decision"), ("preprocessing", "decision"),
         }:
             # Leave room for the full explanation within the chat read's byte limit.
+            payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == current]}
+        elif current in {"models", "model_variant", "model_choice"}:
+            # The chat's read keeps the current step's row; the path read has every row.
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == current]}
         elif current in {"discover_data", "prediction_time", "feature_availability", "structural_eda", "preprocessing"} or (
             current, pause_kind
@@ -1313,7 +1316,7 @@ def _journey_answer(args) -> int:
     pause = view["pause"]
     if step_id == "success_criterion":
         card = journey.recorded_criterion(args.study, step_name, record)
-    elif step_id in _TYPED_PROPOSALS:
+    elif step_id in _TYPED_PROPOSALS or step_id == "model_choice":
         card = journey.recorded_proposal(args.study, step_name, record)
     else:
         card = guide.recorded_action(step_name, record)
@@ -1539,7 +1542,8 @@ def _journey_advance(args) -> int:
     verified_prefix = bool(child_requests) or resuming_quality
     text = work["text"]
     progress = text if isinstance(text, str) else "".join(segment["text"] for segment in text)
-    lines = progress.splitlines()
+    # One line per planned command; a command whose progress is told by another line has an empty one.
+    lines = progress.split("\n")
     if len(lines) == 1:
         lines *= len(planned)
     if len(lines) != len(planned):
@@ -1759,17 +1763,18 @@ def _journey_pause(study, spec):
 def _criterion_reply(pause, selected, read_pause, *, persisted=False):
     from hypotrail.ml.tabular import journey
 
-    if pause["id"] != "success_criterion" or pause["kind"] != "choice":
+    if pause["id"] not in ("success_criterion", "model_choice") or pause["kind"] != "choice":
         return None
+    criterion = pause["id"] == "success_criterion"
     selected_choice = next((
         choice for choice in pause["choice_options"]
-        if selected == (journey.criterion_id(choice["value"]) if persisted else choice["id"])
+        if selected == (journey.criterion_id(choice["value"]) if persisted and criterion else choice["id"])
     ), None)
     if selected_choice is None:
         return None
     proposal = read_pause(step=pause["id"], value=selected_choice["id"])["pause"]
     adopt = next((option for option in proposal["options"] if option["id"] == "adopt"), None)
-    option_id = journey.criterion_id(selected_choice["value"])
+    option_id = journey.criterion_id(selected_choice["value"]) if criterion else selected_choice["id"]
     if (
         proposal["id"] != pause["id"] or proposal["kind"] != "decision" or adopt is None
         or (proposal.get("value") or {}).get("id") != option_id
@@ -1789,6 +1794,8 @@ def _replayed_journey_option(args, recorded):
         return option_id if option_id in _TYPED_PROPOSALS[args.pause] else None
     if args.value is None:
         return args.option
+    if args.pause == "model_choice" and args.option == "adopt":
+        return option_id if option_id == args.value else None
     if args.pause != "success_criterion" or args.option != "adopt":
         return None
     criterion = re.fullmatch(r"(?:mae|rmse)_reduction:(0\.05|0\.1|0\.2)", option_id or "")
@@ -1841,7 +1848,7 @@ def _journey_choice(study, spec, pause, option_id):
             step=step, value=value, **proof,
         )
 
-    if pause["id"] == "success_criterion":
+    if pause["id"] in ("success_criterion", "model_choice"):
         return _criterion_reply(pause, option_id, read_pause, persisted=True)
     return _verified_journey_proposal(pause, option_id, read_pause)
 
