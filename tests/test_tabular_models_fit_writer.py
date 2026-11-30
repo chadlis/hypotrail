@@ -2,6 +2,8 @@
 
 import os
 import shutil
+from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
@@ -9,7 +11,7 @@ from _study_helpers import run_json
 from test_parity_walk import _adopt_drafted_preparation
 from test_tabular_split_pause import _advance
 
-from hypotrail.core import attempts, canonical, lock, study as layout, write_journal
+from hypotrail.core import artifacts, attempts, canonical, exposure, lock, study as layout, write_journal
 from hypotrail.core.errors import HypotrailError, IntegrityError
 from hypotrail.ml.tabular import development, models_records, run
 from hypotrail.ml.tabular.configuration import Preparation
@@ -136,3 +138,61 @@ def test_pending_fit_refuses_orphan_request_and_linked_namespace_metadata(monkey
     with pytest.raises(IntegrityError):
         fit()
     assert write_journal.entries(study) == before
+
+
+def test_both_models_writers_read_exposure_and_freeze_through_owned_files(captured, monkeypatch):
+    study, evidence, requests = captured
+    digest = exposure.configuration_digest({"kind": "mean_baseline"})
+    frozen = exposure._write_freeze(study, evidence.spec, {
+        "protocol_digest": evidence.spec["protocol_digest"], "dataset_source": "study_copy",
+        "configuration_digests": {"mean_baseline": digest},
+    })
+    identifier = str(uuid4())
+    entry = {
+        "kind": "exposure", "schema_version": "exposure/1", "entry_id": identifier, "freeze_id": frozen["freeze_id"],
+        "recorded_at": frozen["recorded_at"], "attempt_ids": [], "assessment_ids": [], "comparison_ids": [],
+    }
+    relative = f"{exposure.JOURNAL_DIR}/000001-{identifier}.json"
+    artifacts.publish_record(study, relative, entry, role="exposure")
+    sequence = evidence.sequence
+
+    def fit():
+        return run.fit_model(study, evidence, "mean_baseline", requests[0], read_sequence=sequence)
+
+    def score():
+        return models_records.assess_model(study, evidence, observation, evidence.scorer_id, "tabular_dev", read_sequence=sequence)
+
+    for writer in (fit, score):
+        for path in (study / relative, study / exposure.freeze_path(1)):
+            original = path.read_bytes()
+            elsewhere = study / "unrelated"
+            elsewhere.write_bytes(original)
+            path.unlink()
+            path.symlink_to(elsewhere)
+            try:
+                with monkeypatch.context() as guard:
+                    read_bytes = Path.read_bytes
+
+                    def owned_only(candidate):
+                        if candidate in (path, elsewhere):
+                            pytest.fail("A Models writer followed an Exposure or freeze metadata link")
+                        return read_bytes(candidate)
+
+                    guard.setattr(Path, "read_bytes", owned_only)
+                    with pytest.raises(IntegrityError):
+                        writer()
+            finally:
+                path.unlink()
+                path.write_bytes(original)
+            assert write_journal.write_sequence(study) == sequence
+        result = writer()
+        if writer is fit:
+            manifest, replayed = result
+            assert not replayed and "check_informed" not in manifest
+            observation = write_journal.entries(study)[-1]["written"][1]["id"]
+        else:
+            assert "check_informed" not in result
+        sequence += 2
+
+    linear, replayed = run.fit_model(study, evidence, "linear", requests[1], read_sequence=sequence)
+    assert not replayed and linear["check_informed"] is True
