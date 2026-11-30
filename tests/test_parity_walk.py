@@ -13,12 +13,13 @@ from test_journey_answer import answer_arguments
 from test_journey_read import REFERENCE
 from test_tabular_criterion_pause import _criterion_arguments, _reach_criterion, _select_current
 from test_tabular_init import initialize, inputs
+from test_tabular_run import authorize_export
 from test_tabular_split_pause import _advance, _authorize_split, _split_inputs
 
 from hypotrail import cli
-from hypotrail.core import decisions, explorations, lock, study_write, write_journal
+from hypotrail.core import artifacts, canonical, decisions, explorations, lock, study_write, write_journal
 from hypotrail.core.errors import IntegrityError
-from hypotrail.ml.tabular import journey
+from hypotrail.ml.tabular import exploration_records, journey
 
 
 def _check_framing_pause(study, name, n, *selectors):
@@ -275,25 +276,122 @@ def test_preparation_quality_parts_run_through_the_real_read_tool(tmp_path, monk
     assert write_journal.entries(study) == journal
 
 
-def test_native_preparation_digest_does_not_claim_no_prior_target_look(tmp_path, monkeypatch):
+@pytest.mark.parametrize("unverified", [None, "body", "sample", "legacy", "inconsistent"])
+def test_native_preparation_digest_names_only_verified_aggregate_looks(tmp_path, monkeypatch, unverified):
     study = _walk_native_framing(
         tmp_path, monkeypatch, horsepower=(10, 12, 11, 11, 100), target_values=(12, 28, 25, 36, 44),
     )
     code, advanced, err = _advance(study, write_journal.write_sequence(study), "synthetic-quality-before-look")
     assert code == 0 and err == "" and advanced["pause"]["id"] == "preprocessing"
-    code, looked, err = run_json(
-        "explore", "--study", study, "--analysis", "target_summary",
-        "--read-sequence", advanced["write_sequence"], "--request-id", "synthetic-prior-target-look",
-    )
-    assert code == 0 and err == "" and looked["exploration"]["reads_target"] is True
+    analyses = [("target_summary", ()), ("mean_by", ("--column", "horsepower")), ("target_summary", ())]
+    if unverified == "sample":
+        analyses.append(("data_card", ()))
+    historical_export = tmp_path / "historical.csv"
+    historical_export.write_bytes((tmp_path / "development.csv").read_bytes().replace(b",synthetic\n", b",historical\n"))
+    for index, (analysis, args) in enumerate(analyses):
+        with monkeypatch.context() as source:
+            if analysis == "mean_by":
+                authorize_export(source, historical_export)
+            code, looked, err = run_json(
+                "explore", "--study", study, "--analysis", analysis, *args,
+                "--read-sequence", write_journal.write_sequence(study), "--request-id", f"synthetic-prior-target-look-{index}",
+            )
+        assert code == 0 and err == "" and looked["exploration"]["reads_target"] is True
+    latest = looked["exploration"]
+    location = study / latest["artifact"]["path"]
+    encoded = location.read_bytes()
     before = write_journal.entries(study)
+    if unverified == "body":
+        location.write_bytes(encoded + b" ")
+    if unverified in ("legacy", "inconsistent"):
+        record = canonical.loads(encoded)
+        if unverified == "legacy":
+            record["values"].pop("target_looks_after", None)
+        else:
+            record["values"]["target_looks_after"] = 2
+        identifier = f"exploration-{canonical.digest(record)}"
+        artifacts.publish_record(study, explorations.record_path(identifier), record, role=study_write.EXPLORATION)
+        substituted = {**before[-1], "written": [{**item, "id": identifier} for item in before[-1]["written"]]}
+        projected = [*before[:-1], substituted]
+        monkeypatch.setattr(write_journal, "since", lambda *_args, **_kwargs: (len(projected), projected))
+        if unverified == "legacy":
+            with monkeypatch.context() as legacy:
+                legacy.setattr(write_journal, "entries", lambda _study: projected)
+                code, replay, err = run_json(
+                    "explore", "--study", study, "--analysis", "target_summary",
+                    "--read-sequence", len(projected) - 2, "--request-id", "synthetic-prior-target-look-2",
+                )
+            assert code == 0 and err == "" and replay["replayed"], replay
+            replayed = replay["exploration"]
+            assert replayed["exploration_id"] == identifier
+            assert artifacts.read_verified(study, replayed["artifact"]) == canonical.dumps(record)
+    if unverified == "sample":
+        assert "target_looks_after" not in canonical.loads(encoded)["values"]
+        verify = explorations.verify_body
+
+        def refuse_sample(header):
+            assert header.metadata["analysis"] != "data_card"
+            return verify(header)
+
+        monkeypatch.setattr(explorations, "verify_body", refuse_sample)
     read = _check_framing_pause(study, "08-preprocessing-pause.json", 8)
-    assert read["ledger"]["target_looks"] == 1
+    assert read["ledger"]["target_looks"] == len(analyses)
     chat = json.loads(REFERENCE.with_name("08-preprocessing.chat.json").read_bytes())
-    assert "".join(segment["text"] for segment in read["pause"]["digest"]) == (
-        chat[0]["parts"][1]["text"].split(" Look at the target:")[0]
-    )
+    expected = chat[0]["parts"][1]["text"].split(" Look at the target:")[0]
+    if unverified is None:
+        expected += (
+            " This preparation is proposed after 3 look(s) at the target (a target mean by group (horsepower) "
+            "and the target summary). A look at the target is an analysis that read the variable to predict. "
+            "This is not a mistake: it is recorded because a choice guided by the target can make the development "
+            "figures slightly optimistic."
+        )
+    assert "".join(segment["text"] for segment in read["pause"]["digest"]) == expected
+    if unverified is None:
+        assert len(before[-1]["written"]) == 2
+        assert {
+            "text": "3", "value": 3, "format": "compact_decimal2", "path": "values.target_looks_after",
+            "record_id": latest["exploration_id"],
+        } in read["pause"]["digest"]
+        assert canonical.loads(artifacts.read_verified(study, latest["artifact"]))["values"]["target_looks_after"] == 3
+        code, replay, err = run_json(
+            "explore", "--study", study, "--analysis", "target_summary",
+            "--read-sequence", len(before) - 2, "--request-id", "synthetic-prior-target-look-2",
+        )
+        assert code == 0 and err == "" and replay["replayed"], replay
+        assert replay["exploration"] == latest and location.read_bytes() == encoded
+        activity_words = journey._guide_activity_words
+        literal = "{synthetic_column}"
+
+        def literal_column(activity, audience):
+            return activity_words(activity, audience).replace("horsepower", literal)
+
+        monkeypatch.setattr(journey, "_guide_activity_words", literal_column)
+        plain = _check_framing_pause(study, "08-preprocessing-pause.json", 8)
+        assert "".join(segment["text"] for segment in plain["pause"]["digest"]) == expected.replace(
+            "(horsepower)", f"({literal})",
+        )
     assert write_journal.entries(study) == before
+
+
+def test_prior_look_names_cannot_substitute_another_journaled_artifact(tmp_path, monkeypatch):
+    study = _walk_native_framing(tmp_path, monkeypatch, target_values=(12, 28, 25, 36, 44))
+    for analysis in ("target_summary", "data_card"):
+        code, receipt, err = run_json(
+            "explore", "--study", study, "--analysis", analysis,
+            "--read-sequence", write_journal.write_sequence(study), "--request-id", f"synthetic-identity-{analysis}",
+        )
+        assert code == 0 and err == "" and receipt["exploration"]["reads_target"] is True
+    stored = write_journal.entries(study)
+    summary_begin, summary_end, sample_begin, sample_end = stored[-4:]
+    record, mark = summary_end["written"]
+    structural = {**summary_end, "written": [record, {**mark, "kind": study_write.EXPLORATION_WITHOUT_TARGET}]}
+    legacy_sample = {**sample_end, "written": sample_end["written"][:1]}
+    projected = [summary_begin, structural, summary_begin, summary_end, sample_begin, legacy_sample]
+
+    look_ids = exploration_records.target_look_ids(study, projected)
+    assert look_ids == (sample_end["written"][0]["id"],)
+    assert exploration_records.development_look_evidence(study, projected, look_ids) is None
+    assert write_journal.entries(study) == stored
 
 
 def test_variant_verifies_its_evidence_before_scanning_historical_looks(tmp_path, inputs, monkeypatch):

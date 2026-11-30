@@ -13,7 +13,8 @@ from ...core.errors import InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
 from .development import PIN_ENV
 from .exploration_records import (
-    TRAIN_EXPLORATIONS, current_split, journal_before_training, preparation_evidence, target_looks, training_progress,
+    TARGET_LOOK_COUNT, TRAIN_EXPLORATIONS, current_split, development_look_evidence, journal_before_training,
+    preparation_evidence, target_look_ids, target_looks, training_progress,
 )
 from .preparation_rules import EXTREME_TAIL_QUANTILE, EXTREME_TAIL_RATIO, MISSING_MIN_SHARE, SKEW_LOG_MIN
 from .quality_fold import quality_fold_lines, quality_fold_parts
@@ -572,9 +573,18 @@ def read(
                             "parts": list(QUALITY_PARTS),
                             "write_sequence": sequence,
                         }
-                    look_count = target_looks(study, journal)
+                    look_ids = target_look_ids(study, journal)
+                    look_count = len(look_ids)
                     if look_count == 0:
                         digest.append(copy["guide"]["decision_summary"]["preparation_without_target_look"])
+                    elif evidence := development_look_evidence(study, journal, look_ids):
+                        labels = [_guide_activity_words(activity, copy["audience"]) for activity in evidence.activities]
+                        words = copy["preparation"]
+                        values = {
+                            "looks": CitedValue(look_count, f"values.{TARGET_LOOK_COUNT}", evidence.latest_id, "compact_decimal2"),
+                            "activities": _join_guide_words(labels),
+                        }
+                        digest.extend([words["target_looks"], words["look_explanation"]])
         elif current["step"] == _TRAIN_EDA and len(training_results) == len(TRAIN_EXPLORATIONS):
             approved = copy["training_work"]
             explanation = content["steps"][_TRAIN_EDA]

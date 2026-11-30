@@ -16,7 +16,7 @@ from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 from hypotrail.ml.profile import LEVEL, associate, clustering_order
 from hypotrail.ml.tabular import development, target_exploration
-from hypotrail.ml.tabular.exploration_records import record_path
+from hypotrail.ml.tabular.exploration_records import TARGET_LOOK_COUNT, record_path, target_looks
 from hypotrail.ml.tabular.preparation_rules import EXTREME_TAIL_QUANTILE, EXTREME_TAIL_RATIO, MISSING_MIN_SHARE, SKEW_LOG_MIN
 from hypotrail.ml.tabular.study import SAMPLING_ROLE, split_order_column
 
@@ -488,6 +488,8 @@ def _explore_locked(study: Path, write: study_write.Write, analysis: str, column
         **identity, "partition": DEV, "request_id": request_id, "development_sha256": digest,
         "membership_sha256": population["sha256"], **compute(analysis, declaration, source, column=column, seed=seed),
     }
+    if analysis in TARGET_ANALYSES:
+        record["values"][TARGET_LOOK_COUNT] = target_looks(study, write_journal.entries(study)) + 1
     identifier = f"exploration-{canonical.digest(record)}"
     write.begin()
     ref = artifacts.publish_record(study, record_path(identifier), record, role=study_write.EXPLORATION)

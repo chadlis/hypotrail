@@ -11,6 +11,7 @@ from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 
 
 _LEGACY_ANALYSES = {b"data_card", b"split", b"quality", b"distribution", b"correlation"}
+TARGET_LOOK_COUNT = "target_looks_after"
 TRAIN_EXPLORATIONS = (
     ("target_summary", None), ("special_values", None),
     ("mean_by", "cylinders"), ("mean_by", "displacement"), ("mean_by", "horsepower"),
@@ -25,6 +26,11 @@ class TrainingProgress(NamedTuple):
     requests: tuple[str, ...]
     results: tuple[str, ...]
     target_summary: tuple[str, dict] | None
+
+
+class TargetLookEvidence(NamedTuple):
+    latest_id: str
+    activities: tuple[str, ...]
 
 
 def training_requests(revision: str, decision: str) -> tuple[str, ...]:
@@ -171,8 +177,8 @@ def _legacy_look(study: Path, identifier: str) -> bool:
     return analysis == b"data_card"
 
 
-def target_looks(study: Path, entries: Sequence[Mapping]) -> int:
-    """Count distinct target looks from completed exploration Writes in one journal prefix."""
+def target_look_ids(study: Path, entries: Sequence[Mapping]) -> tuple[str, ...]:
+    """Identify distinct target looks in the order first counted in one journal prefix."""
     observed: dict[str, bool] = {}
     for entry in entries:
         if entry["command"] != study_write.EXPLORE or entry.get("outcome") != write_journal.COMPLETED:
@@ -191,7 +197,59 @@ def target_looks(study: Path, entries: Sequence[Mapping]) -> int:
             else:
                 record_path(identifier)
                 observed[identifier] = identifier in target
-    return sum(observed.values())
+    return tuple(identifier for identifier, reads_target in observed.items() if reads_target)
+
+
+def target_looks(study: Path, entries: Sequence[Mapping]) -> int:
+    """Count distinct target looks from completed exploration Writes in one journal prefix."""
+    return len(target_look_ids(study, entries))
+
+
+def development_look_evidence(
+    study: Path, entries: Sequence[Mapping], expected_ids: Sequence[str],
+) -> TargetLookEvidence | None:
+    """Authenticate all named aggregate looks and the latest recorded ledger count."""
+    from .explore import TARGET_ANALYSES
+
+    if not expected_ids:
+        return None
+    latest_id = expected_ids[-1]
+    expected = set(expected_ids)
+    retained_specs = {
+        spec["revision"]: spec for spec in revisions.revision_specs(study) if not evaluator.is_protected(spec)
+    }
+    activities = {}
+    for write in explorations.completed_writes(entries, require_exact_marks=True):
+        identifier = write.identifier
+        if write.reads_target is not True or identifier not in expected:
+            continue
+        if identifier in activities:
+            return None
+        header = explorations.read_header(study, write, retained_specs, expected_target=True)
+        if header is None:
+            return None
+        analysis, column = header.metadata["analysis"], header.metadata["column"]
+        # A data card can include sampled rows. Do not open its body to name a look.
+        expected_column = bool(column) if analysis == "mean_by" else column is None
+        if analysis not in TARGET_ANALYSES or not expected_column:
+            return None
+        evidence = explorations.verify_body(header)
+        if evidence is None:
+            return None
+        try:
+            record = canonical.loads(evidence.data)
+        except InvalidInputError:
+            return None
+        if not isinstance(record.get("values"), dict) or canonical.dumps(record) != evidence.data:
+            return None
+        if identifier == latest_id:
+            count = record["values"].get(TARGET_LOOK_COUNT)
+            if type(count) is not int or count != len(expected_ids):
+                return None
+        activities[identifier] = f"eda.{analysis}:{column}" if column else f"eda.{analysis}"
+    if activities.keys() != expected:
+        return None
+    return TargetLookEvidence(latest_id, tuple(sorted(set(activities.values()))))
 
 
 def preparation_evidence(
