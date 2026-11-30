@@ -101,7 +101,9 @@ export function journeyReceiver(
     const read = journey();
     if (!read) return false;
     if (key === "seen") {
-      const [scope, name] = id.split(":");
+      const parts = id.split(":");
+      if (parts.length !== 2) return false;
+      const [scope, name] = parts;
       if (scope === "term") return Boolean(read.glossary) && Object.hasOwn(read.glossary, name);
       return scope === "regression" && (read.steps?.list ?? []).some((step: any) => step.step === name);
     }
@@ -136,7 +138,8 @@ export function journeyReceiver(
       snapshot();
       if (learningLayer && learnStore) learnState(learnStore.state());
     } else if (message?.type === "learn_set") {
-      void learnSet(message);
+      // The store refuses what its schema or its limits do not take: nothing is stored, and the person is told so.
+      learnSet(message).catch(() => send("notice", { politeness: "polite", text: LEARNING_UNKNOWN }));
     } else if (message?.type === "refresh") {
       void refresh();
     } else if (message?.type === "ask_agent") {

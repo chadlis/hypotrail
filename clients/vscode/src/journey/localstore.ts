@@ -12,6 +12,7 @@
 //
 // Pure apart from the Memento it is given; test/journey-predict.test.ts checks the key whitelist, the schemas, and the limits.
 import { createHash } from "node:crypto";
+import * as path from "node:path";
 
 export type Memento = { get<T>(key: string, fallback: T): T; update(key: string, value: unknown): Thenable<void> | Promise<void> };
 export type LearnState = { prefs: { hideCards: boolean }; seen: Record<string, number>; predictions: Record<string, string> };
@@ -34,9 +35,9 @@ const STUDY_KEY = /^[0-9a-f]{16}$/;
 
 const isPlain = (x: unknown): x is Record<string, any> => Boolean(x) && typeof x === "object" && !Array.isArray(x);
 
-/** The study key of an absolute Study path (the path is never stored). */
+/** The study key of the absolute Study path (the path is never stored); one folder written two ways gives one key. */
 export function studyKey(studyDir: string): string {
-  return createHash("sha256").update(String(studyDir), "utf8").digest("hex").slice(0, 16);
+  return createHash("sha256").update(path.resolve(String(studyDir)), "utf8").digest("hex").slice(0, 16);
 }
 
 /** null when `value` is a valid value of the stored key `key`, else the reason. */

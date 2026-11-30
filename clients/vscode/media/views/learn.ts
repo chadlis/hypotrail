@@ -147,10 +147,14 @@
 
   type Prediction = { id: string; step: string; question: string; choices: { id: string; label: string }[]; reveal?: unknown; available?: boolean };
 
-  /** The read's predictions, each with an id, a step, a question and its choices; anything else is not drawn. */
+  /**
+   * The read's predictions, each with an id, a step, a question and two to four choices, one of them "Not sure" (spec 5.6);
+   * anything else is not drawn.
+   */
   function predictionsOf(journey: Record<string, any>): Prediction[] {
     return (Array.isArray(journey.predictions) ? journey.predictions : []).filter((q: any) => q && typeof q.id === 'string'
       && typeof q.step === 'string' && typeof q.question === 'string' && Array.isArray(q.choices)
+      && q.choices.length >= 2 && q.choices.length <= 4 && q.choices.some((c: any) => c && c.id === 'not_sure')
       && q.choices.every((c: any) => c && typeof c.id === 'string' && typeof c.label === 'string'));
   }
 

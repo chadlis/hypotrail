@@ -172,6 +172,21 @@ test("the host keeps a prediction, a sighting and the preference in globalState 
   assert.deepEqual(last("learn_state")!.predictions, {});
   assertWhitelisted(m);
   assert.ok(!posted.some((message) => message.type === "outcome" || message.type === "busy"), "not a write");
+  // An id the protocol takes and the store refuses gets the notice, and nothing is stored.
+  const before = m.updates.length;
+  const notices = posted.filter((message) => message.type === "notice").length;
+  receive({ v: 2, type: "learn_set", key: "seen", id: "regression:model_choice:extra" });
+  await settle();
+  const odd = host(predicting("14-model_choice-pause", (state) => {
+    state.predictions.push({ id: "9.starts_with_a_digit", step: "model_choice", question: "?", choices: [{ id: "yes", label: "Yes" }, { id: "not_sure", label: "Not sure" }] });
+  }), m);
+  odd.receive({ v: 2, type: "learn_set", key: "prediction", id: "9.starts_with_a_digit", value: "yes" });
+  await settle();
+  assert.equal(m.updates.length, before);
+  assert.equal(posted.filter((message) => message.type === "notice").length, notices + 1);
+  assert.equal(odd.last("notice")!.text, "The learning layer does not know that item. Nothing was stored.");
+  // One folder written two ways is one Study.
+  assert.equal(store.studyKey("/studies/auto mpg/"), store.studyKey("/studies/./auto mpg"));
 });
 
 test("with the learning layer off the host sends no learn_state and stores nothing", async () => {
@@ -218,6 +233,14 @@ test("the prediction block of the model choice equals the twin's elements on scr
     const built: DomRecord[] = await page.evaluate(project("#app > *"));
     assert.deepEqual(compare(built, reference), [], `${screen} ${view}`);
   }
+  // Each prediction of the Track has two to four choices, one of them "Not sure"; one that has not is not drawn.
+  for (const q of LEARN.predictions) {
+    assert.ok(q.choices.length >= 2 && q.choices.length <= 4 && q.choices.some((c: { id: string }) => c.id === "not_sure"), q.id);
+  }
+  const unsure = await predictBlock(t, address, predicting("14-model_choice-pause", (state) => {
+    state.predictions = state.predictions.map((q: any) => ({ ...q, choices: q.choices.filter((c: { id: string }) => c.id !== "not_sure") }));
+  }), "model_choice");
+  assert.equal(await unsure.mount(), false);
   // A step with no prediction, and the learning layer off, draw nothing.
   const none = await predictBlock(t, address, predicting("12-model_variant-pause"), "model_variant");
   assert.equal(await none.mount(), false);
