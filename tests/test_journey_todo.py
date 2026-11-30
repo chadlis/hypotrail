@@ -19,6 +19,7 @@ from hypotrail.core import decisions
 from _journey_states import KILL, KILL_AT, KILLED_EXIT
 from _parity_late_walk import KEPT, KEPT_STATES, late_walk_study, walk
 from _study_helpers import ROOT, run_cli, run_json
+from test_tabular_init import inputs  # noqa: F401 (a fixture)
 
 TWIN = ROOT / "tests" / "fixtures" / "parity" / "reference-en"
 TEXTS = json.loads((ROOT / "src" / "hypotrail" / "ml" / "tabular" / "journey" / "texts.json").read_bytes())["data"]
@@ -114,19 +115,83 @@ def test_after_a_write_since_lists_each_change_in_the_old_engines_sentence(walke
     assert twin["junior_text"] == read["since"][0]["text"]
 
 
-def test_after_the_exploration_since_lists_each_analysis_without_opening_its_record(walked):
+def test_after_the_exploration_since_names_each_analysis_as_the_old_digest_did(walked):
     _, since, sequences = walked
     items = since["10-train_eda-read"]["since"]
     assert [item["write_sequence"] for item in items] == list(range(sequences["09-train_eda-run"] + 2, sequences["10-train_eda-read"] + 1, 2))
-    # The journal names each exploration, not its analysis, and the read opens no exploration record (the T14 guard of
-    # `tests/test_explore.py`): each reads in the old digest's words for an activity it does not name.
-    assert {(item["kind"], item["activity"], item["text"]) for item in items} == {("result_added", None, "An analysis was computed.")}
-    assert DIGEST["templates"]["result_added"].format(Activity="An analysis") == "An analysis was computed."
-    # The split, the one exploration of its step, keeps the old digest's name.
-    split = _journey(walked[0]["done"], "--part", "path", "--since", str(sequences["04-split-pause"]))["since"]
-    assert next(item for item in split if item["activity"] == "split")["text"] == "The split was computed."
-    twin = {item["text"] for item in _twin_items("08-preprocessing-pause") if item["kind"] == "result_added"}
-    assert "The split was computed." in twin
+    assert {item["kind"] for item in items} == {"result_added"}
+    texts = [item["text"] for item in items]
+    # The analysis and column are read from each record's bounded metadata, never from its values.
+    assert "The target summary was computed." in texts and "The special-value check was computed." in texts
+    assert "The target mean by group of horsepower was computed." in texts
+    assert "The distribution of weight was computed." in texts
+    twin = {item["text"] for item in _twin_items("10-train_eda-read") if item["kind"] == "result_added"}
+    assert {"The target summary was computed.", "The special-value check was computed."} <= twin
+    assert "The split was computed." in {item["text"] for item in _twin_items("08-preprocessing-pause")}
+
+
+def test_an_analysis_computed_again_is_replaced_as_in_the_old_digest(walked, tmp_path):
+    copies, _, _ = walked
+    study = tmp_path / "again"
+    shutil.copytree(copies["done"], study)
+    sequence = _journey(study, "--part", "pause")["write_sequence"]
+    code, payload, err = run_json(
+        "explore", "--study", study, "--analysis", "target_summary", "--request-id", "target-summary-again",
+        "--read-sequence", str(sequence),
+    )
+    assert code == 0 and err == "", payload
+    change, = _journey(study, "--part", "path", "--since", str(sequence))["since"]
+    assert (change["kind"], change["activity"], change["text"]) == (
+        "result_replaced", "eda.target_summary", "The target summary was replaced.",
+    )
+
+
+def test_the_final_tests_attempts_are_the_final_tests_in_since_and_in_the_ledger(walked):
+    from hypotrail.core import study as layout, write_journal
+    from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
+    from hypotrail.ml.tabular import handle
+
+    copies, _, sequences = walked
+    study = copies["done"]
+    items = _journey(study, "--part", "path", "--since", str(sequences["16-final_test-pause"]))["since"]
+    fits = [item for item in items if item["activity"] == "final_test.evaluation"]
+    # Two fits on the final test, scored and compared: first computed, not "computed again" after the development fits.
+    assert len(fits) == 5 and {item["kind"] for item in fits} == {"result_added"}
+    assert {item["text"] for item in fits} == {"The final test evaluation was computed."}
+    partitions = {}
+    for attempt_id in layout.attempt_ids(study):
+        manifest = layout.read_manifest(study, attempt_id)
+        partitions[manifest["request_id"]] = handle._partition(study, manifest)
+    assert {request for request, partition in partitions.items() if partition == PUBLIC_CHECK} == {
+        "synthetic-parity-walk-17-work-1", "synthetic-parity-walk-17-work-3",
+    }
+    assert {partition for request, partition in partitions.items() if not request.startswith("synthetic-parity-walk-17")} == {DEV}
+    journal = write_journal.entries(study)
+    assert handle._openings(study, journal) == 1
+    opening = max(row["write_sequence"] for row in decisions.history(study, question_id="journey:final_test"))
+    assert handle._openings(study, journal[:opening]) == 0  # before its fits, the Decision alone is no opening
+    lines = {line["id"]: line for line in _journey(study, "--part", "path")["ledger"]["lines"]}
+    assert lines["final_test"] == {"id": "final_test", "openings": 1, "max": 1}
+    assert lines["configurations"] == {"id": "configurations", "tried": 3, "reference": True}
+
+
+def test_a_final_test_fit_does_not_clear_an_interrupted_development_fit(walked, monkeypatch):
+    from hypotrail.core import study as layout
+    from hypotrail.ml.tabular import handle
+
+    copies, _, _ = walked
+    study = copies["done"]
+    manifests = {attempt_id: layout.read_manifest(study, attempt_id) for attempt_id in layout.attempt_ids(study)}
+    linear = next(attempt_id for attempt_id, manifest in manifests.items() if manifest["request_id"] == "synthetic-parity-walk-11-3")
+    read = layout.read_manifest
+    monkeypatch.setattr(layout, "read_manifest", lambda folder, attempt_id: (
+        {**read(folder, attempt_id), "technical_status": "interrupted"} if attempt_id == linear else read(folder, attempt_id)
+    ))
+    # The linear model was fitted on the final test later, with the same Configuration: that is not the development fit again.
+    stopped, = handle._stopped_attempts(study, TEXTS["python"])
+    assert (stopped["execution_id"], stopped["activity"], stopped["step"], stopped["state"]) == (
+        linear, "fit.linear", "models", "interrupted",
+    )
 
 
 def test_since_is_empty_without_since_and_for_the_chats_read(walked):
@@ -154,7 +219,9 @@ def test_an_attempt_killed_mid_way_is_to_handle_until_its_configuration_is_fitte
     result = subprocess.run([sys.executable, "-B", "-c", KILL, str(KILL_AT), *args], capture_output=True, text=True)
     assert result.returncode == KILLED_EXIT, result.stderr
 
+    (study / "writer.lock").unlink()  # a Study whose lock file is gone: the probe creates nothing
     read = _journey(study, "--part", "pause")  # the chat's read lists it too: the guide's rule 10 stops on it
+    assert not (study / "writer.lock").exists()
     attempt = next(each for each in run_json("status", "--study", study)[1]["attempts"] if each["technical_status"] == "running")
     assert read["todo"] == [{
         "kind": "execution", "anchor": "todo:execution",
@@ -210,7 +277,10 @@ def test_a_decision_that_came_back_is_to_handle_with_the_old_reconfirmation_sent
     assert code == 0 and err == ""
 
     read = _journey(study, "--part", "path", "--since", str(before["write_sequence"]))
-    # The Variants' Decision cites the rescored Assessment and the model choice's a Comparison of it: neither applies now.
+    # The Variants' Decision cites the rescored Assessment and the model choice's a Comparison of it: neither applies now. The
+    # step view does not flag the Variants (it reads the step as current, without a Decision): the Decision history does.
+    rows = {row["step"]: row for row in read["steps"]["list"]}
+    assert rows["model_variant"]["reopened"] is False and rows["model_variant"]["decision"] is None
     item, = read["todo"]
     assert (item["kind"], item["anchor"]) == ("reopened", "todo:reopened")
     assert [(entry["step"], entry["text"]) for entry in item["decisions"]] == [
@@ -238,3 +308,47 @@ def test_the_contract_is_documented_with_every_kind_and_key():
     for word in ("`execution`", "`reopened`", "`deliverables`", "`write_sequence`", "`from_panel`", "`engine_text`",
                  "`final_test`", "`target_looks`", "`configurations`", "`suspected`", "`recoverable`"):
         assert word in page, word
+
+
+# --- the edges of "Since your last visit" ---------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def fresh(tmp_path, inputs):
+    from test_tabular_init import initialize
+
+    folder = tmp_path / "study"
+    initialize(inputs, folder)
+    return folder
+
+
+def test_since_keeps_the_fifty_newest_changes_as_the_old_digest(fresh):
+    from hypotrail.core import write_journal
+    from hypotrail.ml.tabular import handle
+
+    for number in range(60):
+        with write_journal.writing(fresh, "report", f"synthetic-report-{number}") as writing:
+            writing.begin()
+    items = _journey(fresh, "--part", "path", "--since", "0")["since"]
+    assert len(items) == handle.MAX_SINCE == 50
+    assert [item["request_id"] for item in items] == [f"synthetic-report-{number}" for number in range(10, 60)]
+    assert items[-1]["write_sequence"] == 122
+
+
+def test_a_failed_and_a_refused_write_read_as_the_old_digest_says(fresh):
+    from hypotrail.core import write_journal
+    from hypotrail.core.errors import HypotrailError, InvalidInputError
+
+    with pytest.raises(HypotrailError), write_journal.writing(fresh, "explore", "failed-write", has_attempt=True) as writing:
+        writing.begin()
+        writing.wrote("exploration", "exploration-" + "1" * 64)
+        raise HypotrailError("INFRASTRUCTURE_FAILURE", "synthetic", stage="infrastructure")
+    with pytest.raises(InvalidInputError), write_journal.writing(fresh, "decide", "refused-write") as writing:
+        writing.begin()
+        raise InvalidInputError("ARGUMENTS_NOT_VALID", "synthetic", stage="config")
+    failed, refused = _journey(fresh, "--part", "path", "--since", "2")["since"]
+    assert (failed["kind"], failed["text"]) == ("run_failed", DIGEST["templates"]["run_failed"].format(Activity="An analysis"))
+    assert failed["text"] == "An analysis failed: no result was recorded."
+    assert (refused["kind"], refused["text"], refused["engine_text"]) == (
+        "other", DIGEST["junior_templates"]["other"], DIGEST["templates"]["other"].format(action="decide"),
+    )

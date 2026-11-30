@@ -42,7 +42,7 @@ first, at most the 50 newest (the old digest's bound). It is filled for `--part 
 | `request_id` | the write's request ID, as the journal records it (null for a command without one) |
 | `kind` | the old digest kind: `confirmed` (a Decision), `result_added`, `result_replaced` (the same analysis, Configuration, Assessment or Comparison computed again), `run_interrupted` (`recover`), `run_failed`, `other` (`init`, a refused write, another command) |
 | `step` | the journey step a Decision answers, else null |
-| `activity`, `column` | the old activity and its column for a computed result, else null. The journal names an exploration, not its analysis, and the read opens no exploration record (the guard of `tests/test_explore.py`): an exploration is `split` when the Split step lists it, otherwise its activity is null and it reads "An analysis was computed.", the old words for an activity the digest does not name |
+| `activity`, `column` | the old activity and its column for a computed result, else null. An exploration's analysis and column are read from the record's bounded metadata (`explorations.read_header`, which stops before its values; the guard of `tests/test_explore.py` checks that no value is read). The data card, which the old digest did not list, and an exploration whose metadata cannot be verified read "An analysis was computed.", the old words for an activity the digest does not name. An Attempt validated on the final test (`bounds.validation` `final_test`) is `final_test.evaluation`, and so are the Assessments and the Comparison that record an Exposure |
 | `from_panel` | true when the Decision's words came from the panel (its level is `panel`) |
 | `text` | the old digest sentence for the person (`junior_templates`, else `templates`), with its effect: "{Decisions} needs confirmation again: {cause}." when the write sent Decisions back |
 | `engine_text` | the old digest sentence written for the agent (`templates`, with `activity_fallback` for an activity the digest does not name), with the agent's effect |
@@ -63,9 +63,11 @@ line (`panel_digest.ledger`), in its order, for `--part path` and `--part all` (
 
 | `id` | Fields |
 |---|---|
-| `final_test` | `openings`: 0 while the final-test pill reads sealed; otherwise each Decision `journey:final_test` followed by a run on the final test's Partition before the next such Decision, at least 1; `max` (1); absent when the Workload seals no final test |
-| `target_looks` | `eda`: each exploration that read the target, the step-1 sample apart, plus one development diagnostics look for each of the Models and Model choice steps once it holds results (`governance.ledger` counted each `diag.regression` run); `sample`: the explorations the Data step lists, the data card's sampled rows (`explore --analysis=data_card`); `total`. The diagnostics looks are a rule, not a record: this Track computes the development diagnostics at read and records no look for them; the rule counts the two runs of `diag.regression` the old engine made. |
-| `configurations` | `tried`: the Configurations fitted on `dev` besides `mean_baseline`; `reference`: whether `mean_baseline` was fitted |
+| `final_test` | `openings`: each Decision `journey:final_test` followed by an Attempt validated on the final test before the next such Decision (0 before the first); `max` (1); absent when the Workload seals no final test |
+| `target_looks` | `eda`: each exploration that read the target, the step-1 sample apart, plus one development diagnostics look for each of the Models and Model choice steps once it holds results (`governance.ledger` counted each `diag.regression` run); `sample`: the data card's explorations (`explore --analysis=data_card`, its eight sampled rows), read from their bounded metadata; `total`. The diagnostics looks are a rule, not a record: this Track computes the development diagnostics at read and records no look for them; the rule counts the two runs of `diag.regression` the old engine made. |
+| `configurations` | `tried`: the Configurations fitted on `dev` besides `mean_baseline`, the final test's Attempts apart; `reference`: whether `mean_baseline` was fitted |
 
-At the 18 kept states every count equals the twin's but `sample`: the walk's step 1 runs no `data_card` exploration, so `sample`
-is 0 where the reference shows 1 ("one of them the preview").
+At the 18 kept states every count equals the twin's but `sample`: the journey's step-1 pause plans no command (its `then.commands`
+is empty), so no `explore --analysis=data_card` is recorded and `sample` is 0 where the reference shows 1 ("one of them the
+preview"). Recording that look means planning the data card's exploration at step 1 (the step wiring of T19 and the data card of
+T14b), which moves the Write sequence of every later kept state; `tests/test_explore.py` shows the count once it is recorded.

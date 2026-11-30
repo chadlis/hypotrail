@@ -19,17 +19,45 @@ Nothing here writes, and no text is composed outside the ported templates.
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from ...core import decisions, lock, study_write, write_journal
+from ...core import decisions, explorations, lock, revisions, study_write, write_journal
 from ...core import study as layout
 from ...core.attempts import observation_set_partition
+from ...core.errors import IntegrityError
 from ..partitions import PUBLIC_CHECK
+from . import final_test
+from .exploration_records import legacy_data_card
 
 # The old digest lists the newest items only (`view.DIGEST_MAX_ITEMS`).
 MAX_SINCE = 50
 _BASELINE, _LINEAR = "mean_baseline", "linear"
-# The old activity of the one step whose exploration is a single analysis.
-_STEP_EXPLORATION = {"split": "split"}
-_DATA_STEP = "discover_data"
+# The old engine's activity of each exploration analysis (`activities.py`): the slot its digest names.
+_EXPLORATION_ACTIVITY = {
+    "split": "split", "quality": "eda.quality", "distribution": "eda.distribution", "correlation": "eda.correlation",
+    "target_summary": "eda.target_summary", "special_values": "eda.special_values", "mean_by": "eda.mean_by",
+}
+_SAMPLE = "data_card"
+
+
+def exploration_headers(study: Path, journal: Sequence[Mapping]) -> dict[str, tuple[str | None, str | None]]:
+    """`{exploration id: (analysis, column)}` of the completed explorations of `journal`, read from each record's bounded
+    metadata (`explorations.read_header`, which stops before its values), never from its values. An exploration written before
+    the journal's access marks reads only whether it is the data card (`legacy_data_card`, its first bytes); one whose metadata cannot
+    be verified reads `(None, None)`."""
+    specs = {spec["revision"]: spec for spec in revisions.revision_specs(study)}
+    found: dict[str, tuple[str | None, str | None]] = {}
+    for write in explorations.completed_writes(journal):
+        identifier = write.identifier
+        if identifier is None or identifier in found:
+            continue
+        if write.reads_target is None:
+            try:
+                found[identifier] = (_SAMPLE if legacy_data_card(study, identifier) else None, None)
+            except IntegrityError:  # an unreadable legacy header names no analysis
+                found[identifier] = (None, None)
+            continue
+        header = explorations.read_header(study, write, specs, expected_target=write.reads_target)
+        found[identifier] = (header.metadata["analysis"], header.metadata["column"]) if header is not None else (None, None)
+    return found
 # The steps whose development diagnostics the journey reads, once that step holds results: the old `diag.regression`, run after
 # the Models' fits and again for the model choice (`governance.ledger` counts each of them as one look).
 _DIAGNOSTIC_STEPS = ("models", "model_choice")
@@ -83,9 +111,13 @@ def _run_activity(configuration: str | None, partition: str | None) -> tuple[str
 
 
 def _partition(study: Path, manifest: Mapping) -> str | None:
-    """The Partition an Attempt fits on: its declared bounds, recorded from the start, else its Observation set's."""
+    """The Partition an Attempt is evaluated on. Its bounds are recorded from the start: an Attempt of the opened final test fits on
+    `dev` and is validated on the final test (`final_test.BOUNDS`), so it is the final test's; any other is its Observation set's,
+    else the Partition it fits on."""
     bounds = (manifest.get("effective_config") or {}).get("bounds") or {}
-    return bounds.get("fit_partition") or observation_set_partition(study, dict(manifest))
+    if bounds.get("validation") == final_test.VALIDATION:
+        return PUBLIC_CHECK
+    return observation_set_partition(study, dict(manifest)) or bounds.get("fit_partition")
 
 
 # --- To handle -----------------------------------------------------------------------------------------------------------------------
@@ -189,13 +221,13 @@ def since(study: Path, journal: Sequence[Mapping], read_sequence: int | None, st
     comparisons = {row["comparison_id"]: row for row in layout.comparison_records(study)}
     depends = {row["step"]: row.get("depends_on", []) for row in order}
     rows = {row["step"]: row for row in steps["list"]}
-    result_step = {result: row["step"] for row in steps["list"] for result in row["results"]}
+    headers = exploration_headers(study, journal)
     seen_keys: set = set()
     seen_questions: set = set()
     items = []
     for position, entry in _ended(journal):
         written = entry.get("written") or []
-        item = _item(study, entry, written, by_id, assessments, comparisons, seen_keys, seen_questions, copy, digest, result_step)
+        item = _item(study, entry, written, by_id, assessments, comparisons, seen_keys, seen_questions, copy, digest, headers)
         if position <= read_sequence or item is None:
             continue
         effects, agent_effects = (_effects(item, written, history, depends, rows, by_id, copy, digest, agent=agent) for agent in (False, True))
@@ -207,7 +239,7 @@ def since(study: Path, journal: Sequence[Mapping], read_sequence: int | None, st
     return items[-MAX_SINCE:]
 
 
-def _item(study, entry, written, by_id, assessments, comparisons, seen_keys, seen_questions, copy, digest, result_step) -> dict | None:
+def _item(study, entry, written, by_id, assessments, comparisons, seen_keys, seen_questions, copy, digest, headers) -> dict | None:
     """The digest item of one ended write (`view.digest`), before its effects; it also records what the write filled."""
     templates, junior = digest["templates"], digest["junior_templates"]
     item = {"kind": "other", "step": None, "activity": None, "column": None, "from_panel": False}
@@ -216,7 +248,7 @@ def _item(study, entry, written, by_id, assessments, comparisons, seen_keys, see
     if command == study_write.INIT:
         return {**item, "_text": templates["created"], "_engine": templates["created"]}
     if outcome != write_journal.COMPLETED:
-        activity = _activity_of_write(study, command, written, assessments, comparisons, result_step)
+        activity = _activity_of_write(study, command, written, assessments, comparisons, headers)
         if outcome == write_journal.FAILED and activity:
             text, engine = (templates["run_failed"].format(Activity=_cap(_activity_words(*activity, copy, digest, agent=agent)))
                             for agent in (False, True))
@@ -253,7 +285,7 @@ def _item(study, entry, written, by_id, assessments, comparisons, seen_keys, see
             **item, "kind": "confirmed", "step": step, "from_panel": decision.get("level") == "panel",
             "_text": junior[name].format(**fields), "_engine": templates[name].format(**fields),
         }
-    activity = _activity_of_write(study, command, written, assessments, comparisons, result_step, keys=True)
+    activity = _activity_of_write(study, command, written, assessments, comparisons, headers, keys=True)
     if activity is None:
         return {**item, "_text": junior["other"], "_engine": templates["other"].format(action=command)}
     name, column, key = activity
@@ -265,15 +297,16 @@ def _item(study, entry, written, by_id, assessments, comparisons, seen_keys, see
     return {**item, "kind": kind, "activity": name, "column": column, "_text": text, "_engine": engine}
 
 
-def _activity_of_write(study, command, written, assessments, comparisons, result_step, *, keys: bool = False):
+def _activity_of_write(study, command, written, assessments, comparisons, headers, *, keys: bool = False):
     """(old activity, column[, key of what it fills]) of a write that computed something, or None."""
     for each in written:
         kind, identifier = each["kind"], each["id"]
         if kind == study_write.EXPLORATION:
-            # The journal names the exploration, not its analysis, and the read opens no exploration record: the step that lists it
-            # names the split's; any other is "an analysis", the old digest's words for an activity it does not name.
-            activity = _STEP_EXPLORATION.get(result_step.get(identifier))
-            return (activity, None, ("exploration", identifier)) if keys else (activity, None)
+            # The analysis and column come from the record's bounded metadata; the same analysis computed again replaces it.
+            analysis, column = headers.get(identifier, (None, None))
+            activity = _EXPLORATION_ACTIVITY.get(analysis) if analysis is not None else None
+            key = ("exploration", analysis, column) if analysis is not None else ("exploration", identifier)
+            return (activity, column, key) if keys else (activity, column)
         if kind == "attempt":
             manifest = layout.read_manifest(study, identifier)
             configuration, partition = _configuration(manifest), _partition(study, manifest)
@@ -331,8 +364,8 @@ def ledger_lines(study: Path, journal: Sequence[Mapping], steps: Mapping, final_
     """`panel_digest.ledger`: the final test's openings (none without a final test), the looks at the target and the
     configurations tried besides the reference."""
     rows = {row["step"]: row for row in steps["list"]}
-    # The step-1 sample is the data card's exploration, a result of the Data step; the read opens no exploration record.
-    sample = sum(1 for result in (rows.get(_DATA_STEP) or {}).get("results") or () if str(result).startswith("exploration-"))
+    # The step-1 sample is the data card's exploration (`explore --analysis=data_card`), a look at the target.
+    sample = sum(1 for analysis, _ in exploration_headers(study, journal).values() if analysis == _SAMPLE)
     diagnostics = sum(1 for step in _DIAGNOSTIC_STEPS if rows.get(step) and rows[step]["results"])
     eda = exploration_looks - sample + diagnostics
     tried: set = set()
@@ -348,7 +381,7 @@ def ledger_lines(study: Path, journal: Sequence[Mapping], steps: Mapping, final_
             tried.add(configuration)
     lines = []
     if has_final_test:
-        lines.append({"id": "final_test", "openings": _openings(study, journal) if final_pill["state"] in ("opened", "changed") else 0, "max": 1})
+        lines.append({"id": "final_test", "openings": _openings(study, journal), "max": 1})
     lines.append({"id": "target_looks", "eda": eda, "sample": sample, "total": eda + sample})
     lines.append({"id": "configurations", "tried": len(tried), "reference": reference})
     return lines
@@ -367,4 +400,4 @@ def _openings(study: Path, journal: Sequence[Mapping]) -> int:
         end = marks[index + 1] if index + 1 < len(marks) else float("inf")
         if any(mark < run < end for run in final_runs):
             opened.append(mark)
-    return max(len(opened), 1)
+    return len(opened)
