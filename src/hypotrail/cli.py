@@ -1358,6 +1358,14 @@ def _advance_view(study):
     return journey.read(study, spec, workload, part="pause", since=None, language="en", training_execution=True)
 
 
+def _require_advance_cursor(study, sequence):
+    from hypotrail.core import write_journal
+
+    current, changes = write_journal.since(study, sequence)
+    if current > sequence:
+        raise write_journal.study_changed(sequence, current, changes)
+
+
 def _advance_options(plan, *, exploration: tuple[str, str | None] | None = None):
     if not isinstance(plan, dict):
         raise _advance_refusal("ARGUMENTS_NOT_VALID", "A planned command requires a command and its arguments.")
@@ -1457,7 +1465,7 @@ def _advance_sequence(study, sequence, prefix, values, reply, *, allow_replay=Tr
     replayed = reply.get("replayed") is True
     current = sequence
     if replayed:
-        if label != study_write.EXPLORE:
+        if label != study_write.EXPLORE and allow_replay:
             return sequence
         if allow_replay:
             history = write_journal.entries(study)
@@ -1508,6 +1516,7 @@ def _journey_advance(args) -> int:
         raise _advance_refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered.")
     autonomous = view.get("pause") is None
     training = autonomous and current.get("step") == "train_eda"
+    models = autonomous and current.get("step") == "models"
     exploration = TRAIN_EXPLORATIONS if training else _ADVANCE_EXPLORATIONS.get(current.get("step")) if autonomous else None
     if exploration is not None and (not isinstance(planned, list) or len(planned) != len(exploration)):
         raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")
@@ -1517,11 +1526,11 @@ def _journey_advance(args) -> int:
     resuming_quality = autonomous and current.get("step") == "structural_eda" and view.get("structural_completed") == 1
     start = 1 if resuming_quality else 0
     preparation = view.get("training_preparation") if training else None
-    if preparation is not None or resuming_quality:
+    if preparation is not None or resuming_quality or models:
         sequence, journal = write_journal.since(args.study, args.read_sequence, include_previous=True)
         if sequence != args.read_sequence:
             raise write_journal.study_changed(args.read_sequence, sequence, journal[args.read_sequence:])
-        if resuming_quality and sequence != view["write_sequence"]:
+        if (resuming_quality or models) and sequence != view["write_sequence"]:
             observed = view["write_sequence"]
             raise write_journal.study_changed(observed, sequence, journal[observed:])
     if preparation is not None:
@@ -1582,7 +1591,7 @@ def _journey_advance(args) -> int:
                 break
             sequence = _advance_sequence(
                 args.study, sequence, prefix, values, reply,
-                allow_replay=not verified_prefix,
+                allow_replay=not (verified_prefix or models),
             )
             previous = reply
             ran.append({"command": command, "line": lines[index]})
@@ -1593,7 +1602,14 @@ def _journey_advance(args) -> int:
             refused = {"command": plan.get("command") if isinstance(plan, dict) else None, "started": started}
             break
         try:
-            view = _advance_view(args.study)
+            if models:
+                _require_advance_cursor(args.study, sequence)
+            try:
+                refreshed = _advance_view(args.study)
+            finally:
+                if models:
+                    _require_advance_cursor(args.study, sequence)
+            view = refreshed
         except (HypotrailError, OSError) as failure:
             refresh_error = coded_error(failure)
             error, exit_code = refresh_error.to_dict(), refresh_error.exit_code
@@ -1601,14 +1617,18 @@ def _journey_advance(args) -> int:
         next_pause = view.get("pause") or {}
         if next_pause and any(next_pause.get(key) != pause.get(key) for key in ("id", "kind", "question")):
             break
-    if refused:
+    if refused and not models:
         try:
             view = _advance_view(args.study)
         except (HypotrailError, OSError):
             pass  # Keep the last verified view and the original refusal.
         if verified_prefix and error["code"] == "STUDY_CHANGED":
             sequence = max(view["write_sequence"], error["details"].get("write_sequence", sequence))
-    pause = view.get("pause")
+    if error and models:
+        sequence = write_journal.write_sequence(args.study)
+        pause = None
+    else:
+        pause = view.get("pause")
     if verified_prefix and error is None and (not_run or pause is None):
         failure = HypotrailError(
             "INFRASTRUCTURE_FAILURE", "The development exploration did not reach its next pause. Read the Study again.",

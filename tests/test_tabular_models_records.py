@@ -8,6 +8,7 @@ import os
 import pytest
 
 from _study_helpers import run_json
+from test_journey_read import REFERENCE
 from test_parity_walk import _adopt_drafted_preparation
 from test_tabular_run import execute
 from test_tabular_split_pause import _advance
@@ -335,3 +336,57 @@ def test_models_refuses_the_unrelated_assessment_before_the_body(tmp_path, monke
             tmp_path, spec, assessment_id, observation_set_id, {}, scorers.get("regression_mae_v1"), 5,
         )
     assert opened == [path]
+
+
+@pytest.mark.parametrize("first_fit_already_written", [False, True])
+def test_native_advance_records_two_development_models_and_stops_at_variants(tmp_path, monkeypatch, first_fit_already_written):
+    study, prepared = _adopt_drafted_preparation(tmp_path, monkeypatch, target_values=(12, 28, 25, 36, 44))
+    code, explored, err = _advance(study, prepared["write_sequence"], "synthetic-native-models-training")
+    assert code == 0 and err == "", explored
+    pause = explored["pause"]
+    spec = layout.read_spec(study)
+    code, continued, err = run_json(
+        "decide", "--study", study, "--author", "proxy", "--source", "Synthetic test fixture",
+        "--question-id", "journey:train_eda", "--option-id", "continue", "--question", pause["question"],
+        "--option", pause["options"][0]["label"], "--request-id", "synthetic-native-models-continue",
+        "--read-sequence", explored["write_sequence"], "--artifact", spec["revision"],
+    )
+    assert code == 0 and err == "", continued
+    before = write_journal.entries(study)
+    expected_requests = models_records.model_requests(spec, continued["decision"])
+
+    code, stale, err = _advance(study, len(before) - 2, "synthetic-native-models-stale")
+    assert code != 0 and err.startswith("STUDY_CHANGED [sequence]:") and stale["error"]["code"] == "STUDY_CHANGED"
+    assert write_journal.entries(study) == before
+    sequence = len(before)
+    commands = ["run", "assess", "run", "assess"]
+    if first_fit_already_written:
+        code, fitted, err = execute(study, "mean_baseline", sequence=sequence, request_id=expected_requests[0])
+        assert code == 0 and err == "", fitted
+        sequence += 2
+        commands = commands[1:]
+    code, advanced, err = _advance(study, sequence, "synthetic-native-models")
+
+    assert code == 0 and err == "", advanced
+    assert [record["command"] for record in advanced["ran"]] == commands
+    assert all(record["line"] for record in advanced["ran"])
+    assert advanced["not_run"] == [] and advanced["write_sequence"] == len(before) + 8
+    assert advanced["pause"]["id"] == "model_variant"
+    assert advanced["pause"]["position"]["n"] == 11
+    chat = canonical.loads(REFERENCE.with_name("10-models.chat.json").read_bytes())
+    panel, = (part["text"] for part in chat[0]["parts"] if part.get("text", "").startswith(">"))
+    assert advanced["panel_line"] == [{"text": panel}]
+    after = write_journal.entries(study)
+    assert after[:len(before)] == before
+    writes = after[len(before):]
+    assert [record["command"] for record in writes] == [
+        study_write.RUN_ML, study_write.RUN_ML, study_write.ASSESS, study_write.ASSESS,
+    ] * 2
+    run_receipts = writes[1::4]
+    assert [record["request_id"] for record in run_receipts] == list(expected_requests)
+    for configuration, receipt in zip(("mean_baseline", "linear"), run_receipts, strict=True):
+        if first_fit_already_written and configuration == "mean_baseline":
+            assert receipt["request_id"] not in advanced["details_line"]
+            continue
+        observation_id, = (record["id"] for record in receipt["written"] if record["kind"] == "observation_set")
+        assert all(word in advanced["details_line"] for word in (configuration, receipt["request_id"], observation_id))
