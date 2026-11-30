@@ -302,7 +302,10 @@ def test_locked_read_projects_only_owned_opening_metadata(tmp_path, monkeypatch)
     from hypotrail.ml.tabular import models_records
 
     context = completed_context()
-    spec = {"domain": "regression", "revision": "r1", "revision_number": 1, "study_id": "synthetic-study"}
+    spec = {
+        "domain": "regression", "revision": "r1", "revision_number": 1, "study_id": "synthetic-study",
+        "protocol_digest": "a" * 64,
+    }
     monkeypatch.setattr(models_records.layout, "read_owned_spec", lambda study: spec)
     monkeypatch.setattr(models_records, "owned_journal", lambda study: context["journal"])
 
@@ -362,8 +365,12 @@ def test_locked_read_projects_only_owned_opening_metadata(tmp_path, monkeypatch)
             comparison.write_bytes(canonical.dumps(invalid))
             assert models_records.completed_final_citations_under_lock(tmp_path, **inputs) is None
         comparison.write_bytes(canonical.dumps(record))
-        frozen.write_bytes(canonical.dumps(dict(freeze_record, freeze_id=uid(50))))
-        assert models_records.completed_final_citations_under_lock(tmp_path, **inputs) is None
+        for invalid in (
+            dict(freeze_record, freeze_id=uid(50)),
+            dict(freeze_record, protocol_digest="b" * 64),
+        ):
+            frozen.write_bytes(canonical.dumps(invalid))
+            assert models_records.completed_final_citations_under_lock(tmp_path, **inputs) is None
         frozen.write_bytes(canonical.dumps(freeze_record))
         first, = exposures.glob("000001-*")
         first.rename(exposures / first.name.replace("000001", "000000", 1))
