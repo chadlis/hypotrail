@@ -160,6 +160,7 @@ def _steps_after_data_card(
     status: Mapping, content: Mapping, copy: Mapping, *, split_result: str | None = None, criterion_ready: bool = False,
     structural_results: Sequence[str] = (), preparation_ready: bool = False, training_results: Sequence[str] = (),
     model_results: Sequence[str] = (), variant_selection: Mapping | None = None,
+    completed_final: models_records.CompletedFinal | None = None,
 ) -> dict:
     order = [
         {
@@ -197,6 +198,17 @@ def _steps_after_data_card(
         if completion[_MODEL_VARIANT]["complete"]:
             completion[_MODEL_CHOICE]["complete"] = variant_selection.get("model_choice_active", False)
             completion[_MODEL_CHOICE]["results"] = list(variant_selection.get("comparisons", ()))
+    if completed_final is not None:
+        recorded, _ = guide.step_decisions(status["decisions"])
+        opening = recorded.get("final_test")
+        if opening is not None and opening["decision_id"] == completed_final.decision_id:
+            # The opening is historical evidence even if its original Model choice is superseded.
+            status = {**status, "decisions": [
+                {**row, "applies": True} if row is opening else row for row in status["decisions"]
+            ]}
+            next(entry for entry in order if entry["step"] == "final_test")["depends_on"] = []
+            completion["final_test"]["complete"] = True
+            completion["conclusion"]["results"] = list(completed_final.citations)
     return guide.steps(status, order, content["moments"], completion)
 
 

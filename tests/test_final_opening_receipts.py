@@ -350,7 +350,9 @@ def test_locked_read_projects_only_owned_opening_metadata(tmp_path, monkeypatch)
     inputs = {name: context[name] for name in ("choice", "confirmed_opening", "read_sequence")}
     (tmp_path / lock.LOCK_FILE).touch()
     with lock.reader_lock(tmp_path):
-        assert models_records.completed_final_citations_under_lock(tmp_path, **inputs) == (uid(7), uid(9), uid(11))
+        assert models_records.completed_final_citations_under_lock(tmp_path, **inputs) == models_records.CompletedFinal(
+            context["confirmed_opening"]["decision_id"], (uid(7), uid(9), uid(11)),
+        )
         for invalid in (
             dict(record, left_assessment_id=uid(7), right_assessment_id=uid(9)),
             dict(record, roles={"control_assessment_id": uid(7), "candidate_assessment_id": uid(9)}),

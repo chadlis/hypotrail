@@ -1124,10 +1124,17 @@ def verified_decision_index(study: Path, entries: Sequence[Mapping]) -> dict:
     return recorded
 
 
+class CompletedFinal(NamedTuple):
+    """The verified opening Decision and its recorded final evidence."""
+
+    decision_id: str
+    citations: tuple[str, str, str]
+
+
 def completed_final_citations_under_lock(
     study: Path, *, choice: "OpeningChoice", confirmed_opening: dict, read_sequence: int,
-) -> tuple[str, str, str] | None:
-    """Read consumed final evidence IDs from owned metadata with the caller's Study lock held."""
+) -> CompletedFinal | None:
+    """Read consumed final evidence from owned metadata with the caller's Study lock held."""
     from hypotrail.ml.tabular.final_opening import completed_opening_citations
 
     spec = layout.read_owned_spec(study)
@@ -1159,7 +1166,7 @@ def completed_final_citations_under_lock(
         or comparison["comparability"]["status"] != "compatible"
     ):
         return None
-    return citations
+    return CompletedFinal(confirmed_opening["decision_id"], citations)
 
 
 def _choice_state(

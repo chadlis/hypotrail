@@ -237,3 +237,57 @@ def test_step_11_needs_an_assessment_for_each_selected_fit():
         assert steps["current"]["n"] == (12 if len(assessments) == 2 else 11)
         assert steps["list"][10]["results"] == ["aa", "ab", *assessments]
         assert steps["list"][11]["results"] == list(comparisons)
+
+
+def test_consumed_final_stays_complete_after_a_later_model_choice():
+    from hypotrail.ml.tabular import journey
+
+    content = journey._catalog("steps")
+    copy = journey._catalog("texts")["python"]["companion"]
+    order = canonical.loads((journey._CONTENT / "step_order.json").read_bytes())
+    decisions = [
+        {"question_id": f"journey:{row['step']}", "decision_id": row["step"], "option_id": "synthetic",
+         "option": "Synthetic", "write_sequence": index, "level": "relayed", "applies": row["step"] != "final_test"}
+        for index, row in enumerate(order, 1) if row["decision"]
+    ]
+    original_opening = next(row for row in decisions if row["decision_id"] == "final_test")
+    decisions.extend([
+        {**next(row for row in decisions if row["decision_id"] == "success_criterion"),
+         "decision_id": "changed-criterion", "write_sequence": 15},
+        {**next(row for row in decisions if row["decision_id"] == "model_choice"),
+         "decision_id": "readopted-model", "write_sequence": 16},
+    ])
+    status = {"decisions": decisions}
+    current = {
+        "adopted": ("ridge",), "fits": (models_records.VariantFit("fit", "observation"),),
+        "assessments": ("ridge-assessment",), "comparisons": ("dev-linear", "dev-ridge"), "model_choice_active": True,
+    }
+
+    def project(final):
+        return journey._steps_after_data_card(
+            status, content, copy, split_result="split", criterion_ready=True, structural_results=["structural"],
+            preparation_ready=True, training_results=journey.TRAIN_EXPLORATIONS, model_results=["base", "linear"],
+            variant_selection=current, completed_final=final,
+        )
+
+    citations = ("selected-final", "baseline-final", "final-comparison")
+    consumed = models_records.CompletedFinal("final_test", citations)
+    view = project(consumed)
+    final, conclusion = view["list"][-2:]
+    assert final["state"] == "done" and not final["reopened"]
+    assert final["decision"]["decision_id"] == "final_test"
+    assert conclusion["state"] == "current" and conclusion["reopened"] and conclusion["results"] == list(citations)
+    assert view["current"] == {"step": "conclusion", "n": 14}
+    assert original_opening["applies"] is False
+
+    for absent in (None, models_records.CompletedFinal("another-opening", citations)):
+        unopened = project(absent)
+        assert unopened["current"] == {"step": "final_test", "n": 13}
+        assert unopened["list"][-1]["results"] == []
+
+    decisions.pop()
+    current["model_choice_active"] = False
+    revised = project(consumed)
+    assert revised["current"] == {"step": "model_choice", "n": 12}
+    assert revised["list"][-2]["state"] == "done"
+    assert revised["list"][-1]["reopened"]
