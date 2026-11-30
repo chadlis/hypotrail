@@ -3,7 +3,7 @@
 // the three charts of step 9 with their "Other charts (n)" folds, and the pause note of step 9.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chartPage, chartSlice, fixture, matching, section, state } from "./journey-charts";
+import { type Projected, chartPage, chartSlice, differences, fixture, matching, section, state } from "./journey-charts";
 
 const has = (classes: string[], name: string) => classes.includes(name);
 
@@ -11,18 +11,18 @@ test("step 7 while computing shows the pending line of each question, as the ref
   const evaluate = await chartPage(t);
   const reference = matching(fixture("07-structural_eda").current, (e) => e.tag === "p" && has(e.classes, "sc-pending"));
   const chartState = state("07-structural_eda");
-  const built = [];
+  const built: Projected[][] = [];
   for (const question of chartState.card.questions) built.push(await section(evaluate, chartState, question.id));
   assert.equal(reference.length, 2);
-  assert.deepEqual(built, reference);
+  assert.deepEqual(differences(built.flat(), reference.flat()), []);
 });
 
 test("step 8's two charts equal the reference's elements", async (t) => {
   const evaluate = await chartPage(t);
   const current = fixture("08-preprocessing").current;
   const chartState = state("08-preprocessing");
-  assert.deepEqual(await section(evaluate, chartState, "prep.changed"), chartSlice(current, "distribution_before_after"));
-  assert.deepEqual(await section(evaluate, chartState, "prep.unchanged"), chartSlice(current, "verdicts_table"));
+  assert.deepEqual(differences(await section(evaluate, chartState, "prep.changed"), chartSlice(current, "distribution_before_after")), []);
+  assert.deepEqual(differences(await section(evaluate, chartState, "prep.unchanged"), chartSlice(current, "verdicts_table")), []);
 });
 
 test("step 9's three charts and their other-charts folds equal the reference's elements", async (t) => {
@@ -33,10 +33,10 @@ test("step 9's three charts and their other-charts folds equal the reference's e
   assert.deepEqual(others.map(([, summary]) => summary.text), ["Other charts (1)", "Other charts (4)"]);
 
   const target = await section(evaluate, chartState, "explore.target");
-  assert.deepEqual(target, [...chartSlice(current, "histogram"), ...others[0]]);
+  assert.deepEqual(differences(target, [...chartSlice(current, "histogram"), ...others[0]]), []);
   const features = await section(evaluate, chartState, "explore.features");
-  assert.deepEqual(features, [...chartSlice(current, "trend_by_bins"), ...others[1]]);
-  assert.deepEqual(await section(evaluate, chartState, "explore.redundant"), chartSlice(current, "correlation"));
+  assert.deepEqual(differences(features, [...chartSlice(current, "trend_by_bins"), ...others[1]]), []);
+  assert.deepEqual(differences(await section(evaluate, chartState, "explore.redundant"), chartSlice(current, "correlation")), []);
 });
 
 test("the pause note of step 9 equals the reference and shows only at the exploration pause", async (t) => {
@@ -47,7 +47,7 @@ test("the pause note of step 9 equals the reference and shows only at the explor
     const note = Hypotrail.components.stepPause(ctx);
     return note ? ChartHarness.render([note]) : null;
   })()`);
-  assert.deepEqual(await pause("read_exploration"), reference[0]);
+  assert.deepEqual(differences(await pause("read_exploration"), reference[0]), []);
   assert.equal(await pause("decision"), null);
 });
 

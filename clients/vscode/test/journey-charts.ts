@@ -1,6 +1,9 @@
-// The harness of the chart tests of the journey panel (T32, T33a, T33b): a synthetic chart state of the English twin, the
-// elements of its screen's DOM fixture that a chart owns, and the journey document opened in Chrome with a step-card
-// context built from that state.
+// The chart tests of the journey panel (T32, T33a, T33b) on top of the shared parity harness (`parity-harness.ts`): the
+// twin's screens, the chart span and the three-check comparison are the harness's. What this file adds is what the
+// harness cannot give yet: a synthetic chart state of the English twin (the old panel's step card and registered values,
+// which the harness's journey/1 states leave out, see its contract note, section 4, point 4), and the journey document
+// opened in Chrome with a step-card context built from that state, one question's section projected as the harness projects
+// a page.
 //
 // The context keeps the old panel's shape (`snapshot`, `data("evidence").model.values`, `components.cited`, `fold`,
 // `format`), because the chart kinds are ported unchanged. Two of its members are not ported in this ticket's files: the
@@ -12,31 +15,32 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { renderHtml } from "../src/journey/html";
 import { opened, startChrome, CHROME, type Evaluate } from "./chrome";
+import { CHARTS, IDENTITY, compare, region, twin, value, type DomRecord, type Difference } from "./parity-harness";
 
-export type Projected = { tag: string; classes: string[]; data: string[]; values: Record<string, string>; text: string };
+export type Projected = DomRecord;
 export type ChartState = Record<string, any>;
 
-const REPOSITORY = path.join(__dirname, "../../../..");
 const STATES = path.join(__dirname, "../../test/journey-charts");
 
 export function fixture(screen: string): { current: Projected[]; review: Projected[] } {
-  return JSON.parse(fs.readFileSync(path.join(REPOSITORY, "tests/fixtures/parity/reference-en", `${screen}.dom.json`), "utf8"));
+  return twin(screen);
+}
+
+// The harness's three checks; an empty list is a match.
+export function differences(build: Projected[], reference: Projected[]): Difference[] {
+  return compare(build, reference);
 }
 
 export function state(name: string): ChartState {
   return JSON.parse(fs.readFileSync(path.join(STATES, `${name}.twin.json`), "utf8"));
 }
 
-const has = (element: Projected, tag: string, name: string) => element.tag === tag && element.classes.includes(name);
-
-// The elements of one chart: its `div.sc-chart` and every element after it up to the reading that follows the chart.
+// The elements of one chart, the harness's chart span, at the nth chart of that kind.
 export function chartSlice(elements: Projected[], kind: string, nth = 0): Projected[] {
-  const starts = elements.flatMap((element, index) => (has(element, "div", "sc-chart") && element.values["data-chart"] === kind ? [index] : []));
+  const starts = elements.flatMap((element, index) => (element.values["data-chart"] === kind ? [index] : []));
   const start = starts[nth];
   if (start === undefined) throw new Error(`The fixture has no chart ${kind} (${nth})`);
-  let end = start + 1;
-  while (end < elements.length && !has(elements[end], "div", "sc-readx") && !has(elements[end], "div", "card")) end += 1;
-  return elements.slice(start, end);
+  return region(elements.slice(start), { from: value("data-chart", kind), until: CHARTS.until });
 }
 
 // Each element of the fixture that matches, with the `count` elements that follow it.
@@ -45,10 +49,11 @@ export function matching(elements: Projected[], test: (element: Projected) => bo
 }
 
 // The page-side helpers: the projection of capture-dom.js, the context of a chart state, and one question's chart section.
-const PAGE = String.raw`
+const PAGE = `
 window.ChartHarness = (() => {
   const HT = Hypotrail;
-  const VALUED = ["data-anchor", "data-block", "data-chart", "data-question", "data-frame"];
+  const VALUED = ${JSON.stringify(IDENTITY)};
+  // The harness's projection (parity-harness.ts PROJECT), from a given root instead of #app.
   function project(root) {
     return [root, ...root.querySelectorAll("*")].map((element) => {
       const data = element.getAttributeNames().filter((name) => name.startsWith("data-")).sort();
