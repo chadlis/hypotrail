@@ -162,7 +162,8 @@ def test_native_framing_does_not_open_assessments_or_comparisons_for_decisions(t
     )
     assert code == 0 and err == "", scored
     assessment = scored["assessment"]["assessment_id"]
-    first = decisions.records(study)[0]
+    first, *_, preparation = decisions.records(study)
+    assert preparation["question_id"] == "journey:preprocessing"
     original_open = Path.open
 
     def refuse_body(path, *args, **kwargs):
@@ -211,7 +212,36 @@ def test_native_framing_does_not_open_assessments_or_comparisons_for_decisions(t
     assert not replayed and newest["cited_ids"] == [assessment]
     unfinished = current()
     assert unfinished["steps"]["current"] == {"step": "train_eda", "n": 9}
-    assert unfinished["steps"]["list"][8]["decision"] is None
+    row = unfinished["steps"]["list"][8]
+    assert row["reopened"] and row["decision"]["decision_id"] == continued["decision"]["decision_id"]
+
+    original_records = decisions.records
+
+    def drifted_records(folder):
+        return [
+            {**record, "write_sequence": record["write_sequence"] - 2}
+            if record["decision_id"] == continued["decision"]["decision_id"] else record
+            for record in original_records(folder)
+        ]
+
+    with monkeypatch.context() as corrupt:
+        corrupt.setattr(decisions, "records", drifted_records)
+        row = current()["steps"]["list"][8]
+        assert row["reopened"] and row["decision"] is None
+
+    prep_scope = {"kind": "decision", "id": "preprocessing"}
+    prep_choice = {"question": preparation["question"], "option": preparation["option"], "cited_ids": [assessment]}
+    newest, replayed = decisions.decide(
+        study, author="proxy", source="Synthetic test fixture", question=preparation["question"], option=preparation["option"],
+        question_id="journey:preprocessing", option_id=preparation["option_id"], cited_ids=[assessment],
+        request_id="synthetic-untrusted-preparation", read_sequence=write_journal.write_sequence(study),
+        journey_pause=lambda *_: prep_scope, journey_choice=lambda *_: prep_choice,
+    )
+    assert not replayed and newest["cited_ids"] == [assessment]
+    reopened_preparation = current()
+    assert reopened_preparation["steps"]["current"] == {"step": "preprocessing", "n": 8}
+    row = reopened_preparation["steps"]["list"][7]
+    assert row["reopened"] and row["decision"]["decision_id"] == preparation["decision_id"]
 
     newest, replayed = untrusted_reply("discover_data", first["question"], first["option"])
     assert not replayed and newest["cited_ids"] == [assessment]

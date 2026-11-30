@@ -14,7 +14,7 @@ from ..partitions import DEV, PUBLIC_CHECK
 from .development import PIN_ENV
 from .exploration_records import (
     TARGET_LOOK_COUNT, TRAIN_EXPLORATIONS, current_split, development_look_evidence, journal_before_training,
-    preparation_evidence, target_look_ids, target_looks, training_progress,
+    preparation_evidence, preparation_receipts_match, target_look_ids, target_looks, training_progress,
 )
 from .preparation_rules import EXTREME_TAIL_QUANTILE, EXTREME_TAIL_RATIO, MISSING_MIN_SHARE, SKEW_LOG_MIN
 from .quality_fold import quality_fold_lines, quality_fold_parts
@@ -230,29 +230,37 @@ def _training_resolver(summary: tuple[str, dict]):
     return resolve
 
 
-def _latest_framing_decision(study, spec, step, scoped_records, verified_ids):
+def _framing_decision_state(study, spec, step, scoped_records, verified_ids, qualifies):
     question_id = f"journey:{step}"
     if scoped_records is None:
-        return decisions.latest_applicable(study, question_id, verify_explorations=verified_ids.intersection)
-    recorded, applying = guide.step_decisions(
-        decisions.history_in_scope(scoped_records, question_id, spec["revision"], verified_ids=verified_ids),
-    )
-    return recorded.get(step), applying.get(step)
+        latest, adopted = decisions.latest_applicable(study, question_id, verify_explorations=verified_ids.intersection)
+        if adopted is None or adopted is not latest or not qualifies(adopted):
+            return [], None
+        row = {**adopted, "applies": True, "level": decisions.level(adopted)}
+        return [row], row
+
+    scoped = decisions.history_in_scope(scoped_records, question_id, spec["revision"], verified_ids=verified_ids)
+    rows = [{**row, "applies": row["applies"] and qualifies(row)} for row in scoped]
+    recorded, applying = guide.step_decisions(rows)
+    adopted = applying.get(step)
+    return rows, adopted if adopted is recorded.get(step) else None
 
 
-def _completed_training_decision(study, spec, journal, request, question, scoped_records):
+def _training_decision_state(study, spec, journal, request, question, scoped_records):
     finished = next(
         index for index, entry in enumerate(journal, 1)
         if entry["request_id"] == request and entry.get("outcome") == write_journal.COMPLETED
     )
-    latest, adopted = _latest_framing_decision(study, spec, _TRAIN_EDA, scoped_records, set())
-    if (
-        adopted is not None and adopted is latest and finished < adopted["write_sequence"] < len(journal)
-        and adopted["option_id"] == "continue" and adopted["question"] == question
-        and adopted["option"] == "Let's continue" and adopted["cited_ids"] == [spec["revision"]]
-    ):
-        return {**adopted, "applies": True, "level": decisions.level(adopted)}
-    return None
+
+    def qualifies(record):
+        return (
+            finished < record["write_sequence"] < len(journal)
+            and record["option_id"] == "continue" and record["question"] == question
+            and record["option"] == "Let's continue" and record["cited_ids"] == [spec["revision"]]
+            and (scoped_records is None or decisions.receipt_matches(journal, record))
+        )
+
+    return _framing_decision_state(study, spec, _TRAIN_EDA, scoped_records, set(), qualifies)
 
 
 def _native_criterion_history(
@@ -278,25 +286,29 @@ def _native_criterion_history(
     return [*measured, *criteria], measure["option_id"], ()
 
 
-def _applied_preparation(study, spec, declaration, evidence, steps, sequence, scoped_records, feature_history):
+def _preparation_decision_state(study, spec, declaration, evidence, steps, journal, scoped_records, feature_history):
     quality, distributions = evidence
     current_ids = {quality[0], *(identifier for identifier, _ in distributions.values())}
-    latest, adopted = _latest_framing_decision(study, spec, _PREPARATION, scoped_records, current_ids)
-    if (
-        adopted is None or adopted is not latest or adopted["option_id"] not in ("draft", "default")
-        or adopted["write_sequence"] > sequence
-    ):
-        return None
-    context, _ = _preparation_pause(
-        study, spec, declaration, evidence, adopted["option_id"], feature_history=feature_history,
-    )
-    offered = guide.pause(steps, spec["revision"], context)
-    if (
-        offered["kind"] == "decision" and adopted["question"] == offered["question"]
-        and adopted["option"] == offered["options"][0]["label"] and set(adopted["cited_ids"]) == set(offered["cited_ids"])
-    ):
-        return {**adopted, "applies": True, "level": decisions.level(adopted)}
-    return None
+
+    def qualifies(record):
+        position = record["write_sequence"]
+        if record["option_id"] not in ("draft", "default") or position > len(journal):
+            return False
+        if scoped_records is not None and (
+            not decisions.receipt_matches(journal, record)
+            or not preparation_receipts_match(journal[:position - 1], evidence)
+        ):
+            return False
+        context, _ = _preparation_pause(
+            study, spec, declaration, evidence, record["option_id"], feature_history=feature_history,
+        )
+        offered = guide.pause(steps, spec["revision"], context)
+        return (
+            offered["kind"] == "decision" and record["question"] == offered["question"]
+            and record["option"] == offered["options"][0]["label"] and set(record["cited_ids"]) == set(offered["cited_ids"])
+        )
+
+    return _framing_decision_state(study, spec, _PREPARATION, scoped_records, current_ids, qualifies)
 
 
 def read(
@@ -412,31 +424,31 @@ def read(
                     steps["current"]["work"] = _split_work(copy["split_work"])
                 else:
                     if structural_results:
-                        confirmed = _applied_preparation(
-                            study, spec, declaration, structural_evidence, steps, sequence, scoped_records, feature_history,
+                        preparation_history, confirmed = _preparation_decision_state(
+                            study, spec, declaration, structural_evidence, steps, journal, scoped_records, feature_history,
                         )
+                        framing_decisions.extend(preparation_history)
                         if confirmed is not None:
                             if quality_read:
                                 raise _quality_unavailable()
-                            framing_decisions.append(confirmed)
                             progress = training_progress(study, spec, journal, confirmed, development_sha256=pin)
                             training_results = progress.results
                             training_summary = progress.target_summary
                             if len(training_results) == len(TRAIN_EXPLORATIONS):
-                                continued = _completed_training_decision(
+                                training_history, _ = _training_decision_state(
                                     study, spec, journal, progress.requests[-1], copy["training_work"]["read_question"], scoped_records,
                                 )
-                                if continued is not None:
-                                    framing_decisions.append(continued)
+                                framing_decisions.extend(training_history)
+                        if preparation_history:
                             steps = _steps_after_data_card(
                                 {"decisions": framing_decisions}, content, copy["companion"], split_result=result,
                                 criterion_ready=True, structural_results=structural_results, preparation_ready=True,
                                 training_results=training_results,
                             )
-                            if len(training_results) < len(TRAIN_EXPLORATIONS):
-                                start = 0 if training_execution else len(training_results)
-                                steps["current"]["work"] = _training_work(copy["training_work"], start)
-                                training_preparation = confirmed
+                        if confirmed is not None and len(training_results) < len(TRAIN_EXPLORATIONS):
+                            start = 0 if training_execution else len(training_results)
+                            steps["current"]["work"] = _training_work(copy["training_work"], start)
+                            training_preparation = confirmed
                     split = next(row for row in steps["list"] if row["step"] == _SPLIT)
                     split["panel_line"] = [{"text": copy["split_work"]["panel"]}]
                     if structural_results:

@@ -53,15 +53,7 @@ def _training_headers(
     if (
         not development_sha256 or preparation["revision"] != revision
         or preparation["question_id"] != "journey:preprocessing" or preparation["option_id"] not in ("draft", "default")
-        or not 1 <= position < len(entries)
-    ):
-        raise problem
-    begin, end = entries[position - 1:position + 1]
-    if (
-        begin["phase"] != write_journal.BEGIN or end["phase"] != write_journal.END
-        or begin["command"] != study_write.DECIDE or end["command"] != study_write.DECIDE
-        or begin["request_id"] != end["request_id"] or end["request_id"] != preparation["request_id"]
-        or end.get("outcome") != write_journal.COMPLETED or end["written"] != [{"kind": study_write.DECISION, "id": decision}]
+        or not decisions.receipt_matches(entries, preparation)
     ):
         raise problem
 
@@ -144,9 +136,10 @@ def journal_before_training(
         record for record in decisions.records(study)
         if record.get("question_id") == "journey:preprocessing" and record.get("option_id") in ("draft", "default")
         and record["revision"] == revision and record["write_sequence"] < len(entries)
+        and not known.isdisjoint(training_requests(revision, record["decision_id"]))
     )
     preparation = max(candidates, key=lambda record: record["write_sequence"], default=None)
-    if preparation is None or known.isdisjoint(training_requests(revision, preparation["decision_id"])):
+    if preparation is None:
         return entries
     requests, headers = _training_headers(study, spec, entries, preparation, development_sha256=development_sha256)
     _verify_training_bodies([(identifier, header) for identifier, header in headers if not header.metadata["reads_target"]])
@@ -253,6 +246,26 @@ def development_look_evidence(
     if activities.keys() != expected:
         return Unavailable.MISSING
     return TargetLookEvidence(latest_id, tuple(sorted(set(activities.values()))))
+
+
+def preparation_receipts_match(
+    entries: Sequence[Mapping], evidence: tuple[tuple[str, Mapping], Mapping[str, tuple[str, Mapping]]],
+) -> bool:
+    """Verify the selected target-free receipts in the journal before a Preparation Decision."""
+    quality, distributions = evidence
+    selected = (quality, *distributions.values())
+    expected = {
+        explorations.ExplorationWrite(identifier, record["request_id"], False) for identifier, record in selected
+    }
+    cited = {write.identifier for write in expected}
+    requests = {write.request for write in expected}
+    if len(cited) != len(selected) or len(requests) != len(selected):
+        return False
+    recorded = [
+        write for write in explorations.completed_writes(entries, require_exact_marks=True)
+        if write.identifier in cited or write.request in requests
+    ]
+    return len(recorded) == len(expected) and set(recorded) == expected
 
 
 def preparation_evidence(
