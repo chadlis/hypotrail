@@ -128,7 +128,7 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
         return None
     if step == "current" and part == "pause" and value in _CRITERION_PICKER_IDS:
         return None
-    if step == _FEATURE_AVAILABILITY and part == "pause" and value is None:
+    if step == _FEATURE_AVAILABILITY and part == "pause":
         return None
     if step == _STRUCTURAL_EDA and part == "pause" and value is None:
         return None
@@ -138,7 +138,7 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
         return None
     if step == _PREPARATION and part == "pause" and value in (None, "draft"):
         return None
-    if step == _MODEL_VARIANT and part == "pause" and value is None:
+    if step == _MODEL_VARIANT and part == "pause":
         return None
     if step in (_MODEL_CHOICE, _CONCLUSION) and part == "pause":
         return None
@@ -162,17 +162,20 @@ def declared_choice(pause: Mapping, option_id: str) -> dict | None:
         return None
     return {
         "question": pause["question"], "option": adopt["label"], "cited_ids": pause["cited_ids"], "option_id": option_id,
+        "restatement_by": pause.get("restatement_by"),
     }
 
 
 def _steps_after_data_card(
     status: Mapping, content: Mapping, copy: Mapping, *, split_result: str | None = None, criterion_ready: bool = False,
     structural_results: Sequence[str] = (), preparation_ready: bool = False, training_results: Sequence[str] = (),
-    late_completion: Mapping[str, guide.Completion] | None = None,
+    late_completion: Mapping[str, guide.Completion] | None = None, skipped: Sequence[str] = (),
 ) -> dict:
     order = [
         {
             **entry,
+            # A step the Study's choices leave out waits for no Decision (the final test after choosing the reference).
+            **({"decision": False} if entry["step"] in skipped else {}),
             "name": copy["step_names"][entry["step"]],
             "short": copy["step_labels"][entry["step"]],
             "title": content["engine"][entry["step"]]["title"],
@@ -443,6 +446,7 @@ def read(
                                 criterion_ready=True, structural_results=structural_results, preparation_ready=True,
                                 training_results=training_results,
                                 late_completion=comparison["completion"] if comparison else None,
+                                skipped=comparison.get("skipped", ()) if comparison else (),
                             )
                             if comparison:
                                 for row in steps["list"]:
@@ -508,7 +512,8 @@ def read(
             pause = guide.enrich(guide.pause(steps, spec["revision"], context), {}, lambda *_: None)
         elif current and current["step"] == _MODEL_CHOICE and comparison and comparison["choice"]:
             context, templates = _model_choice_pause(study, declaration, steps, comparison["choice"], value, criterion_measure, copy)
-            pause = guide.enrich(guide.pause(steps, spec["revision"], context), templates, lambda *_: None)
+            resolver = templates.pop("_resolver")
+            pause = guide.enrich(guide.pause(steps, spec["revision"], context), templates, resolver)
         if pause is not None:
             pause["evidence"] = []
     elif step in _REVIEW_POSITIONS:
@@ -520,11 +525,11 @@ def read(
             measure = error_measure(declaration, spoken["option_id"] if spoken is not None else None)
             context, templates = _criterion_pause(declaration, measure, value)
         elif step == _FEATURE_AVAILABILITY:
-            context, templates = _feature_review(spec, declaration)
+            context, templates = _feature_review(spec, declaration, value)
         elif step == _ERROR_METRIC:
             context, templates = _measure_review(declaration, value)
         elif step == _MODEL_VARIANT:
-            context, templates = _variant_review(study, spec, declaration)
+            context, templates = _variant_review(study, spec, declaration, value)
         templates = {key: entry for key, entry in templates.items() if not key.startswith("_")}
         frame = guide.pause(review, spec["revision"], context)
         pause = guide.enrich(frame, templates, lambda *_: None)
@@ -646,11 +651,12 @@ def read(
             private = {key: templates.pop(key) for key in ("_draft", "_signal") if key in templates}
             if "restatement" in context:
                 templates.update(_variant_templates({**context, **private}, comparison["variant_offer"], copy))
-            else:
+            elif not context.get("choice_options"):
                 # Only the drafted pair has an approved restatement; another draft cannot be answered here.
                 context, templates = {"availability": "blocked"}, {}
         elif current["step"] == _MODEL_CHOICE and comparison and comparison["choice"]:
             context, templates = _model_choice_pause(study, declaration, steps, comparison["choice"], value, criterion_measure, copy)
+            resolver = templates.pop("_resolver")
         elif current["step"] == _FINAL_TEST and comparison and comparison["final_offer"]:
             context, templates, values = _final_test_pause(spec, workload, declaration, comparison["final_offer"], copy)
         elif current["step"] == _CONCLUSION and comparison and comparison["conclusion"]:
@@ -724,7 +730,16 @@ def read(
     }
 
 
-def _feature_review(spec, workload) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+def _guide_restated(value_id: str, cited_ids: Sequence[str] = ()) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+    """A value with no fixed old text: the guide writes its restatement in the chat, and the person confirms it.
+
+    Owner decision "A" on chadlis/hypotrail#75 (comment 7282959254), as the old engine's `decide --restatement` took the
+    sentence from its caller. The read holds no restatement; `journey answer --restatement` records the guide's.
+    """
+    return {"restatement_by": "guide", "cited_ids": list(cited_ids)}, {"value": {"id": value_id, "words": ""}}
+
+
+def _feature_review(spec, workload, value: str | None = None) -> tuple[guide.PauseContext, guide.PauseTemplates]:
     kept, uncertain = feature_availability(workload)
     if (
         spec["workload"] != "auto_mpg" or set(kept) != {"cylinders", "displacement", "horsepower", "weight", "origin"}
@@ -733,7 +748,18 @@ def _feature_review(spec, workload) -> tuple[guide.PauseContext, guide.PauseTemp
     ):
         return {"availability": "blocked"}, {}
     proposal = _catalog("texts")["python"]["feature_and_measure_proposals"][_FEATURE_AVAILABILITY]
-    return {"restatement": proposal}, {"value": {"id": feature_choice_id(workload, ()), "words": proposal}}
+    default = feature_choice_id(workload, ())
+    if value is not None and value != default:
+        # Keeping the uncertain column has no fixed old text (D-620): the guide restates it.
+        if value != feature_choice_id(workload, uncertain):
+            raise study_write.invalid_arguments("That value is unavailable for the available variables.", study_write.JOURNEY)
+        return _guide_restated(value)
+    words = _catalog("texts")["panel"]["junior"]["value"][_FEATURE_AVAILABILITY]["uncertain_kept"]["template"]
+    alternative = {
+        "id": feature_choice_id(workload, uncertain), "value": list(uncertain),
+        "label": words.format(count=len(uncertain), columns=", ".join(uncertain)),
+    }
+    return {"restatement": proposal, "alternatives": [alternative]}, {"value": {"id": default, "words": proposal}}
 
 
 def _feature_digest(study, spec, declaration, guide_copy) -> tuple[list[str], dict[str, NamedValue]]:
@@ -846,7 +872,7 @@ def _preparation_pause(
     return {"restatement": proposal, "cited_ids": cited_ids}, templates
 
 
-def _variant_review(study, spec, workload) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+def _variant_review(study, spec, workload, value: str | None = None) -> tuple[guide.PauseContext, guide.PauseTemplates]:
     from .variants import read_selection, variant_choice_id
 
     read = read_selection(study, spec, workload)
@@ -857,6 +883,8 @@ def _variant_review(study, spec, workload) -> tuple[guide.PauseContext, guide.Pa
     identifier = variant_choice_id(workload, draft)
     features = read["nonlinear_features"]
     cited_ids = list(read["cited_ids"])
+    if value is not None and (draft != ("ridge_nested_cv",) or value != identifier):
+        raise study_write.invalid_arguments("That value is unavailable for the variants.", study_write.JOURNEY)
     if draft == ("ridge_nested_cv", "ebm") and features:
         last = copy["trials"]["last_separator"]
         names = last.join((", ".join(features[:-1]), features[-1])) if len(features) > 1 else features[0]
@@ -866,6 +894,9 @@ def _variant_review(study, spec, workload) -> tuple[guide.PauseContext, guide.Pa
         }
     if draft != ("ridge_nested_cv",):
         return {"availability": "blocked"}, {}
+    if value is not None:
+        # The tuned ridge alone has no fixed old text (D-620): the guide restates it.
+        return _guide_restated(identifier, cited_ids)
     option = {"id": identifier, "label": copy["trials"]["tuned"], "value": draft, "recommended": True}
     return {"question": copy["pickers"]["questions"][_MODEL_VARIANT], "choice_options": [option], "cited_ids": cited_ids}, {}
 
@@ -944,10 +975,19 @@ def _comparison_steps(study, spec, declaration, journal, continued, measure, cop
         return found
     found["choice"] = {"comparisons": ordered, "by_candidate": compared, "variants": selected}
     chosen = _late_decision(study, _MODEL_CHOICE, max(after_variants[identifier] for identifier in ordered), ordered)
+    if chosen is not None and chosen["option_id"] == late.BASELINE:
+        # Choosing the reference opens nothing: the old engine's final test is optional, and a study that keeps the
+        # reference concludes `keep_baseline` or `inconclusive` without it (`preconditions.adoption_missing`).
+        found["decisions"].append(chosen)
+        found["skipped"] = (_FINAL_TEST,)
+        found["completion"][_FINAL_TEST] = {"complete": True, "results": []}
+        found["completion"][_CONCLUSION] = {"complete": True, "results": list(ordered)}
+        found["conclusion"] = {"configuration": late.BASELINE, "assessments": [], "comparison": None, "cited": list(ordered)}
+        concluded = _late_decision(study, _CONCLUSION, chosen["write_sequence"], ordered)
+        if concluded is not None and concluded["option_id"] in _VERDICTS[1:]:
+            found["decisions"].append(concluded)
+        return found
     if chosen is None or chosen["option_id"] not in (late.LINEAR, *selected):
-        # Choosing the reference leaves nothing to open: the old engine's final test measures a chosen model.
-        if chosen is not None and chosen["option_id"] == late.BASELINE:
-            found["decisions"].append(chosen)
         return found
     found["decisions"].append(chosen)
     configuration = chosen["option_id"]
@@ -981,7 +1021,10 @@ def _comparison_steps(study, spec, declaration, journal, continued, measure, cop
         return found
     found["panel"][_FINAL_TEST] = copy["conclusion_work"]["final_test"]["panel"]
     found["completion"][_CONCLUSION] = {"complete": True, "results": results}
-    found["conclusion"] = {"configuration": configuration, "assessments": assessed, "comparison": compared[configuration]}
+    found["conclusion"] = {
+        "configuration": configuration, "assessments": assessed, "comparison": compared[configuration],
+        "cited": [*assessed, compared[configuration]],
+    }
     concluded = _late_decision(study, _CONCLUSION, max(after_opening[identifier] for identifier in results), results)
     if concluded is not None and concluded["option_id"] in _VERDICTS:
         found["decisions"].append(concluded)
@@ -1055,8 +1098,6 @@ def _final_test_pause(spec, workload, declaration, offer, copy):
     approved = copy["conclusion_work"]["final_test"]
     guide_copy = copy["guide"]
     values = {"sealed_rows": _sealed_value(spec, workload, declaration)}
-    if offer["configuration"] != late.LINEAR:
-        return {"availability": "blocked"}, {}, values
     restatement = approved["restatement"]
     reason = f'{guide_copy["recommendation_reasons"][_FINAL_TEST]} {guide_copy["decision_summary"]["final_count"]}'
     scoring = [f"--scorer={late.scorer_id(offer['measure'])}", f"--references={late.assess.REFERENCES_ID}"]
@@ -1068,16 +1109,17 @@ def _final_test_pause(spec, workload, declaration, offer, copy):
         {"command": "assess", "arguments": list(scoring)},
         {"command": "compare", "arguments": []},
     ]
-    return (
-        {"restatement": restatement, "cited_ids": [offer["attempt"]]},
-        {
-            "digest": [guide_copy["decision_summary"][_FINAL_TEST], guide_copy["recommendation"].format(reason=reason)],
-            "value": {"id": FINAL_TEST_VALUE, "words": restatement},
-            "proposal": _guided_proposal(_FINAL_TEST, restatement, copy),
-            "then": {"text": late.as_text(["", "", "", "", approved["progress"]]), "commands": commands},
-        },
-        values,
-    )
+    templates = {
+        "digest": [guide_copy["decision_summary"][_FINAL_TEST], guide_copy["recommendation"].format(reason=reason)],
+        "value": {"id": FINAL_TEST_VALUE, "words": restatement},
+        "proposal": _guided_proposal(_FINAL_TEST, restatement, copy),
+        "then": {"text": late.as_text(["", "", "", "", approved["progress"]]), "commands": commands},
+    }
+    if offer["configuration"] != late.LINEAR:
+        # The fixed sentence names the linear model: another chosen model is restated by the guide (owner decision "A").
+        context, guided = _guide_restated(FINAL_TEST_VALUE, [offer["attempt"]])
+        return context, {**templates, **guided, "proposal": None}, values
+    return {"restatement": restatement, "cited_ids": [offer["attempt"]]}, templates, values
 
 
 def _final_records(study, conclusion) -> tuple[dict, dict]:
@@ -1099,23 +1141,29 @@ def _criterion_line(state: str, population: str, copy) -> str:
 
 
 def _conclusion_pause(study, spec, workload, declaration, steps, conclusion, value, copy, glossary, content):
-    """Step 14: the verdict picker, or the proposal for one verdict, from the final Assessments and Comparison."""
+    """Step 14: the verdict picker, or the proposal for one verdict, from the final Assessments and Comparison.
+
+    After the reference was chosen the final test stays sealed: only `keep_baseline` and `inconclusive` are offered, as
+    the old engine's adopting verdict needs a chosen model and the opened final test (`preconditions`).
+    """
     approved = copy["conclusion_work"]["conclusion"]
-    record, candidate = _final_records(study, conclusion)
-    state = _final_criterion(study, declaration, steps, conclusion)
-    cited = [*conclusion["assessments"], conclusion["comparison"]]
-    metric = next(row for row in steps["list"] if row["step"] == _ERROR_METRIC)["decision"]["option_id"]
-    values = {
-        "sealed_rows": _sealed_value(spec, workload, declaration),
-        "final_mae": CitedValue(candidate[metric], f"tabular.models.candidate.{metric}", record["comparison_id"], "f2"),
-    }
+    sealed = conclusion["comparison"] is None
+    cited = list(conclusion["cited"])
+    values = {"sealed_rows": _sealed_value(spec, workload, declaration)}
+    state, metric = None, None
+    if not sealed:
+        record, candidate = _final_records(study, conclusion)
+        state = _final_criterion(study, declaration, steps, conclusion)
+        metric = next(row for row in steps["list"] if row["step"] == _ERROR_METRIC)["decision"]["option_id"]
+        values["final_mae"] = CitedValue(candidate[metric], f"tabular.models.candidate.{metric}", record["comparison_id"], "f2")
+    verdicts = _VERDICTS[1:] if sealed else _VERDICTS
     if value is None:
         term = glossary["confirmed_decision"]
         explanation = content["steps"][_CONCLUSION]
         digest = copy["guide"]["decision_summary"][_CONCLUSION]
-        if line := _criterion_line(state, "final", copy):
+        if not sealed and (line := _criterion_line(state, "final", copy)):
             digest = f"{digest} {line}"
-        options = [{"id": verdict, "label": copy["pickers"]["verdicts"][verdict], "value": verdict} for verdict in _VERDICTS]
+        options = [{"id": verdict, "label": copy["pickers"]["verdicts"][verdict], "value": verdict} for verdict in verdicts]
         return (
             {"question": copy["pickers"]["questions"][_CONCLUSION], "choice_options": options, "cited_ids": cited},
             {
@@ -1127,11 +1175,14 @@ def _conclusion_pause(study, spec, workload, declaration, steps, conclusion, val
             },
             values, None,
         )
-    template = approved["restatements"].get(value) if value in _VERDICTS else None
+    if value not in verdicts:
+        raise study_write.invalid_arguments("That verdict is not offered in this journey.", study_write.JOURNEY)
+    template = approved["restatements"][value]
     if value == "adopt_model" and (conclusion["configuration"] != "linear" or state != "met" or metric != "mae"):
-        template = None  # the approved sentence names the linear model, its MAE and the criterion met
-    if template is None:
-        raise study_write.invalid_arguments("That verdict has no approved restatement in this journey.", study_write.JOURNEY)
+        # The fixed sentence names the linear model, its MAE and the criterion met: the guide restates any other
+        # adoption (owner decision "A"), and its sentence is then the conclusion's text.
+        context, templates = _guide_restated(value, cited)
+        return context, templates, values, None
     shown = {name: fmt_number(item.value, item.format) for name, item in values.items()}
     restatement = template.format(**shown)
     text = approved["text"].format(**shown) if value == "adopt_model" else restatement
@@ -1148,6 +1199,8 @@ def _conclusion_pause(study, spec, workload, declaration, steps, conclusion, val
 def _finished_digest(study, declaration, steps, conclusion, copy) -> str:
     """The end: the old engine's closing sentence, then the criterion's state on the final test (state 18)."""
     done = copy["audience"]["guide_status"]["done"]
+    if conclusion["comparison"] is None:
+        return done
     line = _criterion_line(_final_criterion(study, declaration, steps, conclusion), "final", copy)
     return f"{done} {line}" if line else done
 
@@ -1174,6 +1227,50 @@ def _choice_label(name: str, selected: Sequence[str], copy: Mapping) -> str:
     return pickers["detail"].format(label=head, change=change) if change else head
 
 
+# The old engine's slots of the step 12 explanation, bound to the development Comparison of the linear model.
+_MODEL_CHOICE_SLOTS = {
+    "models.[fit.linear].mae": "tabular.models.candidate.mae",
+    "models.[fit.baseline].mae": "tabular.models.control.mae",
+    "deltas.[fit.linear].mae.point": "tabular.differences.mae.point",
+    "deltas.[fit.linear].mae.low": "tabular.differences.mae.low",
+    "deltas.[fit.linear].mae.high": "tabular.differences.mae.high",
+    "models.[fit.linear].mean_residual": "tabular.models.candidate.mean_residual",
+}
+
+
+def _model_choice_explain(study, choice, declaration) -> list[str]:
+    """Step 12's "Explain first": the old engine's fixed text (term, context, method, interpretation, consequence).
+
+    Its figures are cited from the linear model's development Comparison. The intended use is not a fact of a tabular
+    Workload, so the old text's own fallback is served.
+    """
+    from . import comparison_steps as late
+
+    record = next(item for item in late_records(study) if item["comparison_id"] == choice["by_candidate"][late.LINEAR])
+    term = _catalog("glossary")["terms"]["mae"]
+    explanation = _catalog("steps")["steps"][_MODEL_CHOICE]
+    example = term["cited_example"].replace("<unit>", declaration["target_unit"])
+    return [
+        f'**{term["term"]}**: {term["definition"]} {example}',
+        *(explanation[key] for key in ("context", "method", "interpretation", "consequence")),
+    ], _model_choice_resolver(record)
+
+
+def _model_choice_resolver(record):
+    def resolve(kind, name, source):
+        path = _MODEL_CHOICE_SLOTS.get(source) if kind == "slot" and name == "evaluate.regression" else None
+        if path is None:
+            return Unavailable.MISSING
+        value = record
+        for key in path.split("."):
+            value = value.get(key) if isinstance(value, Mapping) else None
+        if type(value) not in (int, float) or not isfinite(value):
+            return Unavailable.MISSING
+        return CitedValue(value, path, record["comparison_id"])
+
+    return resolve
+
+
 def _model_choice_pause(study, declaration, steps, choice, value, measure, copy):
     """The Model choice picker, or the proposal for one picked model, from the recorded development Comparisons."""
     from . import comparison, comparison_steps as late
@@ -1181,6 +1278,7 @@ def _model_choice_pause(study, declaration, steps, choice, value, measure, copy)
     selected = choice["variants"]
     names = [late.LINEAR, *selected, late.BASELINE]
     cited = list(choice["comparisons"])
+    explain, resolver = _model_choice_explain(study, choice, declaration)
     if value is None:
         criterion = applied_criterion(declaration, steps)
         linear = next(
@@ -1194,12 +1292,14 @@ def _model_choice_pause(study, declaration, steps, choice, value, measure, copy)
         options = [{"id": name, "label": _choice_label(name, selected, copy), "value": name} for name in names]
         return (
             {"question": copy["pickers"]["questions"][_MODEL_CHOICE], "choice_options": options, "cited_ids": cited},
-            {"digest": [digest]},
+            {"digest": [digest], "explain": explain, "_resolver": resolver},
         )
+    if value not in names:
+        raise study_write.invalid_arguments("That model is not offered in this journey.", study_write.JOURNEY)
     restatements = copy["comparison_work"]["model_choice"]["restatements"]
-    # Only the linear model leads on to approved final-test and conclusion texts (D-629, review of #472): the twin's
-    # EBM and reference proposals would stop the journey at step 13, so they are not offered for adoption.
-    restatement = restatements.get(value) if value == late.LINEAR else None
+    # The old engine's fixed texts are used word for word; a model without one is restated by the guide in the chat
+    # (owner decision "A", chadlis/hypotrail#75 comment 7282959254, which lifts D-630).
+    restatement = restatements.get(value)
     if value == late.LINEAR and restatement is not None:
         # The approved sentence claims the one-standard-error pick and the criterion met on the development rows.
         criterion = applied_criterion(declaration, steps)
@@ -1208,10 +1308,14 @@ def _model_choice_pause(study, declaration, steps, choice, value, measure, copy)
         if picked != late.LINEAR or criterion_assessment(criterion, linear, configuration=late.LINEAR)["status"] != "met":
             restatement = None
     if restatement is None:
-        raise study_write.invalid_arguments("That model has no approved restatement in this journey.", study_write.JOURNEY)
+        context, templates = _guide_restated(value, cited)
+        return context, {**templates, "explain": explain, "_resolver": resolver}
     return (
         {"restatement": restatement, "cited_ids": cited},
-        {"value": {"id": value, "words": restatement}, "proposal": _guided_proposal(_MODEL_CHOICE, restatement, copy)},
+        {
+            "value": {"id": value, "words": restatement}, "proposal": _guided_proposal(_MODEL_CHOICE, restatement, copy),
+            "explain": explain, "_resolver": resolver,
+        },
     )
 
 
@@ -2201,7 +2305,8 @@ def recorded_proposal(study: Path, step_name: str, record: Mapping) -> str:
     """Render the receipt from the adopted text and the ledger at the time of the Decision."""
     copy = _catalog("texts")["python"]["recorded_decision"]
     step = record["question_id"].removeprefix("journey:")
-    if step == _PREDICTION_TIME:
+    if step == _PREDICTION_TIME or record["source"] == decisions.GUIDE_RESTATEMENT_SOURCE:
+        # The guide's restatement is the value the person's words are read against (owner decision "A").
         value = record["question"].rsplit("\n\n", 1)[0]
     elif step == _SPLIT:
         value = _LEGACY_SPLIT_RECEIPT

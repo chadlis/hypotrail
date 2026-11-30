@@ -211,6 +211,24 @@ def claims(study: Path, steps: Mapping, declaration: Mapping, comparison: Mappin
     # The candidates in the order the study fitted them, the linear model then the variants (`devFinal` keeps it).
     compared = comparison["choice"]["by_candidate"]
     development = {name: records[compared[name]] for name in ("linear", *comparison["choice"]["variants"])}
+    criterion = applied_criterion(declaration, steps)
+    conclusion = {
+        "decision_id": decision["decision_id"], "verdict": decision["option_id"], "text": decision["option"],
+        "channel": decision["words"]["channel"],
+    }
+    if comparison["conclusion"]["comparison"] is None:
+        # The reference was chosen and the final test stays sealed: development errors only, no difference to claim.
+        configurations = [
+            {"configuration": name, "chosen": False, "development": _cell(record, "candidate"), "final": None}
+            for name, record in development.items()
+        ]
+        configurations.append({
+            "configuration": _BASELINE, "chosen": True, "development": _cell(development["linear"], "control"), "final": None,
+        })
+        return {
+            "conclusion": conclusion, "metric": _METRIC, "unit": declaration["target_unit"],
+            "configurations": configurations, "difference": None, "criterion": None,
+        }
     final = records[comparison["conclusion"]["comparison"]]
     configurations = [
         {"configuration": name, "chosen": name == chosen, "development": _cell(record, "candidate"),
@@ -221,12 +239,8 @@ def claims(study: Path, steps: Mapping, declaration: Mapping, comparison: Mappin
         "configuration": _BASELINE, "chosen": False, "development": _cell(development[chosen], "control"),
         "final": _cell(final, "control"),
     })
-    criterion = applied_criterion(declaration, steps)
     return {
-        "conclusion": {
-            "decision_id": decision["decision_id"], "verdict": decision["option_id"], "text": decision["option"],
-            "channel": decision["words"]["channel"],
-        },
+        "conclusion": conclusion,
         "metric": _METRIC,
         "unit": declaration["target_unit"],
         "configurations": configurations,

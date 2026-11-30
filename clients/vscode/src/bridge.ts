@@ -178,6 +178,7 @@ type JourneyAnswer = {
   optionId: string;
   valueId?: string;
   words?: string[];
+  restatement?: string;
   requestId: string;
   readSequence: number;
 };
@@ -187,6 +188,7 @@ export async function answerJourney(root: string, study: string, answer: Journey
     "journey", "answer", `--study=${study}`, `--pause=${answer.pauseId}`, `--option=${answer.optionId}`,
     ...(answer.valueId === undefined ? [] : [`--value=${answer.valueId}`]),
     ...(answer.words ?? []).map((message) => `--words=${message}`),
+    ...(answer.restatement === undefined ? [] : [`--restatement=${answer.restatement}`]),
     `--channel=${answer.words === undefined ? "chat_choice" : "chat_relayed"}`,
     `--request-id=${answer.requestId}`, `--read-sequence=${answer.readSequence}`, "--json",
   ], contract.write_timeout_ms);

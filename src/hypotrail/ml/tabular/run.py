@@ -62,8 +62,6 @@ def run_locked(
         )
 
     declared = variant or {"kind": config_id}
-    if final and declared["kind"] in variants.MODEL_FAMILIES:
-        raise final_test.refusal("this version fits only linear and penalized linear Configurations on the final test", config_id=config_id)
     try:
         preparation = (
             None if config_id == "mean_baseline"
@@ -155,7 +153,8 @@ def predict_final(
         train, pending = preparation.inputs(rows), preparation.inputs(evaluation)
         alpha = RIDGE_ALPHA.get(configuration)
         if configuration == "ridge_nested_cv":
-            choice = choose_ridge(preparation, train, observed)
+            # The inner choice learns any fold preparation on its own training rows, as the development fit's does.
+            choice = choose_ridge(preparation, preparation.fitting_rows(rows), observed)
             alpha = choice["value"]
             parameters = {"tuning": {
                 "parameter": "alpha", "values": RIDGE_GRID, "inner_folds": INNER_FOLDS, "seed": INNER_SEED,
@@ -164,6 +163,9 @@ def predict_final(
         elif alpha is not None:
             parameters = {"alpha": alpha}
         predictions = preparation.pipeline(alpha).fit(train, observed).predict(pending)
+        return tuple(np.asarray(predictions, dtype=float).tolist()), parameters
+    if configuration in variants.MODEL_FAMILIES and preparation is not None:
+        predictions, parameters = families.fit_final(configuration, rows, observed, evaluation, preparation)
         return tuple(np.asarray(predictions, dtype=float).tolist()), parameters
     raise ValueError("This Configuration has no final fit in this version.")
 

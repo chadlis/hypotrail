@@ -10,6 +10,7 @@ type AnswerInput = {
   option_id?: unknown;
   value_id?: unknown;
   words?: unknown;
+  restatement?: unknown;
   read_sequence?: unknown;
 };
 
@@ -57,6 +58,11 @@ function fromCli(outcome: Exclude<Outcome, { outcome: "success" }>, writing: boo
 const badArgument = { code: "ARGUMENTS_NOT_VALID", message: "Give a valid pause, option, words and Write sequence." };
 const stalePause = { code: "PAUSE_NOT_WAITING", message: "This pause is no longer waiting. Read the Study again." };
 const unoffered = { code: "OPTION_NOT_OFFERED", message: "This pause does not offer that answer." };
+// Owner decision "A" (chadlis/hypotrail#75, comment 7282959254): the guide restates a value with no fixed text.
+const restatementRequired = { code: "RESTATEMENT_REQUIRED", message: "This value has no fixed restatement: give the guide's, as shown to the person." };
+const restatementNotAccepted = { code: "RESTATEMENT_NOT_ACCEPTED", message: "This answer records the engine's own restatement: give none." };
+const GUIDE_PROVENANCE = "Restatement written by the guide in the chat, shown to you";
+const RESTATEMENT_LIMIT = 2000;
 const finalTestUnconfirmed = { code: "FINAL_TEST_NOT_CONFIRMED", message: "The final test was not confirmed." };
 
 function validWords(words: unknown): words is string[] | undefined {
@@ -74,6 +80,7 @@ type Ready = {
   optionId: string;
   valueId?: string;
   words?: string[];
+  restatement?: string;
   readSequence: number;
 };
 
@@ -86,8 +93,10 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   }
   const current = await readJourney(ROOT, study, "pause", "current");
   if (current.outcome !== "success") return fromCli(current, false);
-  const { pause_id, option_id, value_id, words, read_sequence } = input;
+  const { pause_id, option_id, value_id, words, restatement, read_sequence } = input;
   if (!nonempty(pause_id) || !nonempty(option_id) || (value_id !== undefined && !nonempty(value_id))
+      || (restatement !== undefined && (typeof restatement !== "string" || restatement.trim() === ""
+        || [...restatement].length > RESTATEMENT_LIMIT))
       || !validWords(words) || typeof read_sequence !== "number" || !Number.isSafeInteger(read_sequence) || read_sequence < 0) {
     return badArgument;
   }
@@ -110,17 +119,23 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
       || (value_id !== undefined && value_id !== object(pause.value)?.id)) {
     return unoffered;
   }
+  const guided = pause.restatement_by === "guide";
+  if (guided && restatement === undefined) return restatementRequired;
+  if (!guided && restatement !== undefined) return restatementNotAccepted;
   const steps = records(object(current.object.steps)?.list);
-  return { study, pause, steps, label: option.label, pauseId: pause_id, optionId: option_id, valueId: value_id, words, readSequence: read_sequence };
+  return {
+    study, pause, steps, label: option.label, pauseId: pause_id, optionId: option_id, valueId: value_id, words,
+    restatement: restatement as string | undefined, readSequence: read_sequence,
+  };
 }
 
 function confirmation(ready: Ready): string {
   const position = object(ready.pause.position);
   const name = ready.steps.find((step) => step.step === ready.pauseId)?.name;
   const where = position && nonempty(name) ? `Step ${position.n}/${position.total} · ${name}` : "Current step";
-  const statement = text(object(ready.pause.value)?.words) || text(ready.pause.question);
+  const statement = ready.restatement ?? (text(object(ready.pause.value)?.words) || text(ready.pause.question));
   const mode = ready.words === undefined ? "picked" : "typed";
-  return [where, statement, ...(ready.words ?? [ready.label]),
+  return [where, statement, ...(ready.restatement === undefined ? [] : [GUIDE_PROVENANCE]), ...(ready.words ?? [ready.label]),
     `Recorded as: your decision, ${mode} in the chat and relayed by the guide · not authenticated`].join("\n");
 }
 
@@ -145,7 +160,7 @@ export const answerTool: vscode.LanguageModelTool<AnswerInput> = {
       }
     }
     const outcome = await answerJourney(ROOT, ready.study, {
-      pauseId: ready.pauseId, optionId: ready.optionId, valueId: ready.valueId, words: ready.words,
+      pauseId: ready.pauseId, optionId: ready.optionId, valueId: ready.valueId, words: ready.words, restatement: ready.restatement,
       requestId: newRequestId(), readSequence: ready.readSequence,
     });
     if (outcome.outcome === "no_answer") {
