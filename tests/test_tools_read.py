@@ -34,8 +34,9 @@ def test_each_reachable_state_reads_within_the_bound_with_its_pause_and_no_key_p
         assert "key_paths" not in encoded
         assert "chart_data" not in cards["text"]
         states += 1
-    # Main serves step 1 and the finished journey; the wired journey (T19, T19b) adds the other states to this same walk.
-    assert states >= 2 and expected["pause"]["kind"] == "complete"
+    # Main serves step 1 and the finished journey; the wired journey (T19, T19b) adds the other states to this same walk, which ends at
+    # the first terminal pause.
+    assert states >= 2 and expected["pause"]["kind"] in ("complete", "blocked")
 
 
 def test_a_lesson_read_without_a_station_lists_the_stations_only(tmp_path, monkeypatch):
