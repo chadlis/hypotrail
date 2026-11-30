@@ -126,6 +126,8 @@ def _quality(columns: Mapping, names: tuple[str, ...], rows: Sequence[tuple]) ->
             }
             tail_quantile = quantiles[str(EXTREME_TAIL_QUANTILE)]
             tail_bound = EXTREME_TAIL_RATIO * tail_quantile if tail_quantile is not None and tail_quantile > 0 else None
+            if tail_bound is not None and not math.isfinite(tail_bound):
+                tail_bound = None
             declared = column.get("range")
             low, high = (declared.get("min"), declared.get("max")) if declared else (None, None)
             below = int(np.count_nonzero(array < low)) if low is not None else None
