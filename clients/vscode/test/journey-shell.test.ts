@@ -111,7 +111,8 @@ test("a refused status stops routing before any journey or legacy follow-up read
   panel.send({ v: 2, type: "refresh" });
   await settle();
   assert.deepEqual(calls.map(commandOf), ["status", "status"]);
-  assert.deepEqual(panel.updates.map((message) => (message as { type: string }).type), ["init", "load_error", "load_error"]);
+  // The learning store answers the ready message too (T36), whatever the read.
+  assert.deepEqual(panel.updates.map((message) => (message as { type: string }).type), ["init", "load_error", "learn_state", "load_error"]);
 });
 
 test("refresh checks status before reading a journey after the Study changes", async (t) => {

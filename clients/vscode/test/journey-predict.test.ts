@@ -319,3 +319,16 @@ test("a planted answer is kept in globalState and found in no process argument o
   for (const file of filesUnder(study)) assert.ok(!fs.readFileSync(file, "utf8").includes("zq_planted"), file);
   assert.ok(!JSON.stringify(m.updates).includes(study), "no path is stored");
 });
+
+test("the page view's Now draws the prediction block of the step that waits, as the twin places it, and none with the layer off", async (t) => {
+  const address = await chrome(t);
+  const until = (on: { evaluate: (expression: string) => Promise<any> }, expression: string) => on.evaluate(`new Promise((resolve) => {
+    let n = 0; const tick = () => { const v = ${expression}; if (v || ++n > 100) resolve(v); else setTimeout(tick, 20); }; tick(); })`);
+  const page = await learnPage(t, address, predicting("14-model_choice-pause"), { mount: false });
+  assert.equal(await until(page, `document.querySelector("[data-block=now] [data-predict-now]")?.getAttribute("data-predict-now")`), "model_choice");
+  const built: DomRecord[] = await page.evaluate(project("[data-block=now] [data-predict-now]"));
+  assert.deepEqual(compare(built, region(twin("12-model_choice").current, PREDICT)), []);
+  const off = await learnPage(t, address, predicting("14-model_choice-pause"), { mount: false, learningLayer: false });
+  assert.ok(await until(off, `document.querySelector("[data-block=now]") !== null`));
+  assert.equal(await off.evaluate(`document.querySelectorAll("[data-predict-now]").length`), 0);
+});
