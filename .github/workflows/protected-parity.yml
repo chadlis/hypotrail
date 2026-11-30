@@ -45,7 +45,8 @@ jobs:
       (needs.admit.outputs.pull_request == '383' || needs.admit.outputs.pull_request == '379' ||
        needs.admit.outputs.pull_request == '393' || needs.admit.outputs.pull_request == '405' ||
        needs.admit.outputs.pull_request == '420' || needs.admit.outputs.pull_request == '418' ||
-       needs.admit.outputs.pull_request == '421' || needs.admit.outputs.pull_request == '461')
+       needs.admit.outputs.pull_request == '421' || needs.admit.outputs.pull_request == '461' ||
+       needs.admit.outputs.pull_request == '468')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -336,7 +337,8 @@ jobs:
       (needs.admit.outputs.pull_request == '383' || needs.admit.outputs.pull_request == '379' ||
        needs.admit.outputs.pull_request == '393' || needs.admit.outputs.pull_request == '405' ||
        needs.admit.outputs.pull_request == '420' || needs.admit.outputs.pull_request == '418' ||
-       needs.admit.outputs.pull_request == '421' || needs.admit.outputs.pull_request == '461')
+       needs.admit.outputs.pull_request == '421' || needs.admit.outputs.pull_request == '461' ||
+       needs.admit.outputs.pull_request == '468')
     runs-on: ubuntu-latest
     permissions:
       statuses: write
@@ -358,6 +360,7 @@ jobs:
             418) context='parity / hosted diagnostics' ;;
             421) context='parity / hosted comparisons' ;;
             461) context='parity / hosted previews' ;;
+            468) context='parity / hosted framing' ;;
             *) exit 1 ;;
           esac
           state=failure
