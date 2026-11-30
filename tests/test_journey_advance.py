@@ -172,6 +172,67 @@ def test_an_intervening_writer_does_not_supply_the_next_sequence(study, monkeypa
     ]
 
 
+def test_models_advance_does_not_return_a_pause_beyond_its_verified_writes(study, monkeypatch):
+    _, child = journal_child(study)
+
+    def refreshed(folder):
+        view = plan_view(folder, [RUN, ASSESS])
+        if view["write_sequence"] < 6:
+            work = view.pop("pause")["then"]
+            view["steps"] = {"current": {"step": "models", "work": work}}
+        return view
+
+    def interrupted(argv):
+        result = child(argv)
+        if argv[0] == "assess":
+            with lock.writer_lock(study), write_journal.writing(study, study_write.COMPARE) as write:
+                write.begin()
+                write.wrote("comparison", "synthetic-intervening-comparison")
+        return result
+
+    monkeypatch.setattr(cli, "_advance_view", refreshed)
+    monkeypatch.setattr(cli, "_advance_child", interrupted)
+
+    code, reply, _ = advance(study)
+
+    assert code == 6 and reply["error"]["code"] == "STUDY_CHANGED"
+    assert reply["error"]["details"]["read_sequence"] == 6
+    assert reply["write_sequence"] == write_journal.write_sequence(study) == 8
+    assert [entry["command"] for entry in reply["ran"]] == ["run", "assess"]
+    assert reply["not_run"] == [] and reply["pause"] is None
+
+
+def test_models_advance_reports_failed_writer_sequence_without_a_later_pause(study, monkeypatch):
+    _, child = journal_child(study)
+
+    def refreshed(folder):
+        view = plan_view(folder, [RUN, ASSESS])
+        if view["write_sequence"] < 6:
+            work = view.pop("pause")["then"]
+            view["steps"] = {"current": {"step": "models", "work": work}}
+        return view
+
+    def failed_child(argv):
+        if argv[0] == "run":
+            return child(argv)
+        try:
+            with lock.writer_lock(study), write_journal.writing(study, study_write.ASSESS) as write:
+                write.begin()
+                raise RuntimeError("Synthetic writer failure")
+        except RuntimeError:
+            return 4, {"ok": False, "error": {**REFUSAL, "code": "INFRASTRUCTURE_FAILURE"}}
+
+    monkeypatch.setattr(cli, "_advance_view", refreshed)
+    monkeypatch.setattr(cli, "_advance_child", failed_child)
+
+    code, reply, _ = advance(study)
+
+    assert code == 4 and reply["error"]["code"] == "INFRASTRUCTURE_FAILURE"
+    assert reply["write_sequence"] == write_journal.write_sequence(study) == 6
+    assert [entry["command"] for entry in reply["ran"]] == ["run"]
+    assert reply["not_run"] == [] and reply["pause"] is None
+
+
 def test_the_next_waiting_pause_can_share_the_same_step_id(study, monkeypatch):
     plan = [RUN, ASSESS]
     calls, child = journal_child(study)

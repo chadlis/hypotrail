@@ -1594,7 +1594,15 @@ def _journey_advance(args) -> int:
             refused = {"command": plan.get("command") if isinstance(plan, dict) else None, "started": started}
             break
         try:
-            view = _advance_view(args.study)
+            if models:
+                latest, changes = write_journal.since(args.study, sequence)
+                if latest > sequence:
+                    raise write_journal.study_changed(sequence, latest, changes)
+            refreshed = _advance_view(args.study)
+            if models and refreshed["write_sequence"] > sequence:
+                latest, changes = write_journal.since(args.study, sequence)
+                raise write_journal.study_changed(sequence, latest, changes)
+            view = refreshed
         except (HypotrailError, OSError) as failure:
             refresh_error = coded_error(failure)
             error, exit_code = refresh_error.to_dict(), refresh_error.exit_code
@@ -1602,14 +1610,18 @@ def _journey_advance(args) -> int:
         next_pause = view.get("pause") or {}
         if next_pause and any(next_pause.get(key) != pause.get(key) for key in ("id", "kind", "question")):
             break
-    if refused:
+    if refused and not models:
         try:
             view = _advance_view(args.study)
         except (HypotrailError, OSError):
             pass  # Keep the last verified view and the original refusal.
-        if (verified_prefix or models) and error["code"] == "STUDY_CHANGED":
-            sequence = max(view["write_sequence"], error["details"].get("write_sequence", sequence))
-    pause = view.get("pause")
+    if error and verified_prefix and error["code"] == "STUDY_CHANGED":
+        sequence = max(view["write_sequence"], error["details"].get("write_sequence", sequence))
+    if error and models:
+        sequence = write_journal.write_sequence(args.study)
+        pause = None
+    else:
+        pause = view.get("pause")
     if verified_prefix and error is None and (not_run or pause is None):
         failure = HypotrailError(
             "INFRASTRUCTURE_FAILURE", "The development exploration did not reach its next pause. Read the Study again.",
