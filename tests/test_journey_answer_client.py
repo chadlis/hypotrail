@@ -84,3 +84,19 @@ def test_the_extension_refuses_a_bike_study_no_journey_before_invalid_input(tmp_
     assert reply["text"].startswith("Refused (NO_JOURNEY): ")
     assert reply["calls"] == [["journey", f"--study={study}", "--part=pause", "--step=current", "--json"]]
     assert snapshot(study) == before
+
+
+def test_a_finished_pause_is_refused_pause_not_waiting_and_nothing_is_written(first_pause):
+    study, read = first_pause
+    pause = read["pause"]
+    given = {"study": str(study), "pause_id": pause["id"], "option_id": "continue", "read_sequence": read["write_sequence"]}
+    the_tool(study.parent, given, tool="hypotrail_answer")
+    code, after, _ = run_json("journey", "--study", study, "--part", "pause")
+    assert code == 0 and after["pause"]["kind"] == "complete"
+    before = snapshot(study)
+
+    reply = the_tool(study.parent, {**given, "read_sequence": after["write_sequence"]}, tool="hypotrail_answer", invoke_alone=True)
+
+    assert reply["text"].startswith("Refused (PAUSE_NOT_WAITING): ")
+    assert [args[:2] for args in reply["calls"]] == [["journey", f"--study={study}"]]
+    assert snapshot(study) == before

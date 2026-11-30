@@ -148,6 +148,10 @@ export const answerTool: vscode.LanguageModelTool<AnswerInput> = {
       pauseId: ready.pauseId, optionId: ready.optionId, valueId: ready.valueId, words: ready.words,
       requestId: newRequestId(), readSequence: ready.readSequence,
     });
+    if (outcome.outcome === "no_answer") {
+      // The writer may have recorded the Decision before it stopped: never report this as a refusal.
+      return reply(`The CLI gave no usable answer (${outcome.cause}): ${contract.write_no_answer_words}. The Decision may have been recorded. ${READ_AGAIN}`);
+    }
     if (outcome.outcome !== "success") return reply(refusalText(fromCli(outcome, true)));
     const { recorded, pause, then, panel_line, write_sequence } = outcome.object;
     return reply(JSON.stringify({ recorded, pause, then, panel_line, write_sequence }));

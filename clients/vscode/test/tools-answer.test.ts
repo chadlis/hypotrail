@@ -122,3 +122,25 @@ test("a stale write is relayed and never retried", async (t) => {
   assert.match(answer, /STUDY_CHANGED/);
   assert.equal(calls.length, 2);
 });
+
+test("the final test confirmed in its modal starts the writer once", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const final = read({ id: "final_test", position: { step_id: "final_test", n: 13, total: 14 } });
+  const calls = recorder(t, final, success);
+  stub.state.warningChoice = "Open the final test";
+  const result = JSON.parse(await invokeAlone(TOOL, { study, ...input, pause_id: "final_test" }));
+  assert.deepEqual(result, answered);
+  assert.equal(stub.callsOf("showWarningMessage").length, 1);
+  assert.deepEqual(calls.map(({ args: argv }) => argv.slice(FIRST.length, FIRST.length + 2)), [
+    ["journey", `--study=${study}`], ["journey", "answer"],
+  ]);
+});
+
+test("a write with no usable answer is not reported as refused: the Decision may have been recorded", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const calls = recorder(t, read(), exit(0, "not JSON"));
+  const answer = await invokeAlone(TOOL, { study, ...input });
+  assert.doesNotMatch(answer, /Refused/);
+  assert.match(answer, /no usable answer \(no_json\): outcome unknown\. The Decision may have been recorded\. Read the Study again\./);
+  assert.equal(calls.length, 2);
+});
