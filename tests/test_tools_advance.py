@@ -22,3 +22,16 @@ def test_the_chat_advance_reaches_the_real_cli_refusal_without_writing(tmp_path,
     assert outcome["ok"] is False
     assert outcome["error"]["code"] == "NOTHING_TO_ADVANCE"
     assert study_bytes(study) == before
+
+
+def test_the_confirmation_is_not_offered_when_a_pause_waits_and_nothing_is_started(tmp_path, inputs):
+    study = tmp_path / "auto-mpg"
+    initialize(inputs, study)
+    before = study_bytes(study)
+
+    answer = the_tool(tmp_path, {"study": str(study), "read_sequence": 2}, tool="hypotrail_advance")
+
+    assert answer["calls"] == [["journey", f"--study={study}", "--part=pause", "--step=current", "--json"]]
+    assert answer.get("confirmation") is None
+    assert json.loads(answer["text"])["error"]["code"] == "NOTHING_TO_ADVANCE"
+    assert study_bytes(study) == before
