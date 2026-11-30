@@ -7,7 +7,7 @@ import pytest
 from _study_helpers import EXAMPLES, run_json
 from test_tabular_init import initialize
 
-from hypotrail.core import artifacts, attempts, canonical, revisions, study as layout, study_write, write_journal
+from hypotrail.core import artifacts, attempts, canonical, explorations, revisions, study as layout, study_write, write_journal
 
 
 DECLARATION = {
@@ -455,20 +455,46 @@ def test_cli_step_nine_counts_each_look_and_replay_counts_once(target_analysis_s
             def disallow_data(*args, **kwargs):
                 pytest.fail("The journey ledger opened a data file")
 
-            resolve = artifacts.resolve
+            original_open = type(study).open
 
-            def resolve_journal_only(folder, relative):
-                if str(relative).startswith("explorations/"):
+            def metadata_only(file, *args, **kwargs):
+                # The ledger and "Since" may read an exploration's bounded metadata (T19d), never its values.
+                handle = original_open(file, *args, **kwargs)
+                if file.parent.name != "explorations":
+                    return handle
+                if kwargs.get("buffering") != 0:
+                    handle.close()
                     disallow_data()
-                return resolve(folder, relative)
+                with original_open(file, "rb") as whole:  # the test's own read, to know where the values start
+                    values = whole.read().index(b',"values":') + len(b',"values":')
+
+                class Header:
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *exc):
+                        handle.close()
+
+                    def read(self, size):
+                        if handle.tell() + size > values:
+                            disallow_data()
+                        return handle.read(size)
+
+                return Header()
 
             scope.setattr(development, "project", disallow_data)
             scope.setattr(development, "assignments", disallow_data)
-            scope.setattr(artifacts, "resolve", resolve_journal_only)
+            scope.setattr(type(study), "open", metadata_only)
+            scope.setattr(explorations, "verify_body", disallow_data)
             code, journey, err = run_json("journey", "--study", study, "--part", "path", "--since", sequence)
         assert code == 0, (journey, err)
-        assert journey["write_sequence"] == sequence + 2 and len(journey["since"]) == 2
+        assert journey["write_sequence"] == sequence + 2 and len(journey["since"]) == 1  # one change per ended write (T19d)
         assert journey["ledger"]["target_looks"] == min(index + 2, 8)
+        # T19d: each change names its analysis, read from the record's bounded metadata, and the data card's look is the sample.
+        change, = journey["since"]
+        assert (change["kind"], change["activity"], change["column"]) == ("result_added", f"eda.{analysis}", column)
+        looks = next(line for line in journey["ledger"]["lines"] if line["id"] == "target_looks")
+        assert looks == {"id": "target_looks", "eda": min(index + 1, 7), "sample": 1, "total": min(index + 2, 8)}
         assert study_bytes(study) == before
 
     target, specials, *rest = [canonical.loads(artifacts.read_verified(study, receipt["artifact"]))["values"] for receipt in receipts]
@@ -673,7 +699,7 @@ def test_journey_bounds_looks_to_the_captured_write_sequence(exploration_study, 
     monkeypatch.setattr(layout, "record_names", snapshot)
     code, journey, err = run_json("journey", "--study", study, "--part", "path", "--since", 2)
     assert code == 0 and journey["write_sequence"] == 4 and journey["ledger"]["target_looks"] == 1, (journey, err)
-    assert [entry["request_id"] for entry in journey["since"]] == ["first-sample", "first-sample"]
+    assert [(entry["write_sequence"], entry["request_id"]) for entry in journey["since"]] == [(4, "first-sample")]
     code, journey, err = run_json("journey", "--study", study, "--part", "path")
     assert code == 0 and journey["write_sequence"] == 6 and journey["ledger"]["target_looks"] == 2, (journey, err)
 
