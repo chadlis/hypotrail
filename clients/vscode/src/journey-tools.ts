@@ -72,6 +72,7 @@ type Ready = {
   steps: RecordValue[];
   final: boolean;
   label: string;
+  optionDescription: unknown;
   pauseId: string;
   optionId: string;
   valueId?: string;
@@ -88,11 +89,10 @@ function finalProposal(ready: Ready): { configuration: string; snapshot: string 
   const modelChoice = ready.steps.find((step) => step.step === "model_choice");
   const decision = object(modelChoice?.decision);
   if (!nonempty(decision?.option_id) || !nonempty(decision?.decision_id)) return undefined;
-  const value = object(ready.pause.value);
   const snapshot = JSON.stringify([
     ready.study, ready.readSequence, decision.decision_id, decision.option_id,
-    ready.pauseId, ready.optionId, ready.valueId, ready.label, ready.words,
-    value?.id, text(value?.words), text(ready.pause.question), ready.pause.cited_ids,
+    ready.pauseId, ready.optionId, ready.valueId, ready.label, ready.optionDescription, ready.words,
+    ready.pause.position, ready.pause.value, ready.pause.question, ready.pause.proposal, ready.pause.cited_ids,
   ]);
   return { configuration: decision.option_id, snapshot };
 }
@@ -136,7 +136,10 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   }
   if (final && (current.object.write_sequence !== read_sequence || selectedSequenceChanged)) return finalTestChanged;
   const steps = records(object(current.object.steps)?.list);
-  return { study, pause, steps, final, label: option.label, pauseId: pause_id, optionId: option_id, valueId: value_id, words, readSequence: read_sequence };
+  return {
+    study, pause, steps, final, label: option.label, optionDescription: option.description,
+    pauseId: pause_id, optionId: option_id, valueId: value_id, words, readSequence: read_sequence,
+  };
 }
 
 function confirmation(ready: Ready): string {

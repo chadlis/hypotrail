@@ -144,6 +144,12 @@ for (const [name, refreshed, writes] of [
   ["changed model Decision", read(finalPause, 8, "different-choice"), false],
   ["changed opening text", read({ ...finalPause, question: "Different opening proposal" }), false],
   ["changed adoption label", read({ ...finalPause, options: [{ ...option, label: "Different choice" }] }), false],
+  ["changed proposal body", read({ ...finalPause, proposal: [{ text: "Different proposal" }] }), false],
+  ["changed question citation at the same words", read({
+    ...finalPause,
+    question: [{ text: restatement, record_id: "synthetic-other-record" }, pause.question[1]],
+  }), false],
+  ["changed option description", read({ ...finalPause, options: [{ ...option, description: "Changed" }] }), false],
 ] as const) {
   test(`the final-test modal accepts only the ${name} preview before writing`, async (t) => {
     const { studies: [study] } = workspace(t, ["study"]);
