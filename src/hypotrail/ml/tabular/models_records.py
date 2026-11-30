@@ -17,6 +17,7 @@ from hypotrail.ml.tabular.study import SAMPLING_ROLE
 
 if TYPE_CHECKING:
     from hypotrail.ml.tabular.configuration import Preparation
+    from hypotrail.ml.tabular.final_opening import OpeningChoice
 
 
 _CONFIGURATIONS = ("mean_baseline", "linear")
@@ -1100,6 +1101,36 @@ def verified_decision_index(study: Path, entries: Sequence[Mapping]) -> dict:
             raise _invalid_prefix()
         recorded[identifier] = row
     return recorded
+
+
+def completed_final_citations_under_lock(
+    study: Path, *, choice: "OpeningChoice", confirmed_opening: dict, read_sequence: int,
+) -> tuple[str, str, str] | None:
+    """Read consumed final evidence IDs from owned metadata with the caller's Study lock held."""
+    from hypotrail.ml.tabular.final_opening import completed_opening_citations
+
+    spec = layout.read_owned_spec(study)
+    evaluator.refuse_protected(spec, stage=_STAGE)
+    if spec["domain"] != "regression" or choice.revision != spec["revision"]:
+        return None
+    journal = owned_journal(study)
+    if read_sequence != len(journal):
+        return None
+    names = layout.record_names(study, exposure.JOURNAL_DIR)
+    if len(names) != 3 or any(not name.startswith(f"{i:06d}-") for i, name in enumerate(names, 1)):
+        return None
+    exposures = [read_exposure_record(study, f"{exposure.JOURNAL_DIR}/{name}") for name in names]
+    records = verified_decision_index(study, journal)
+    citations = completed_opening_citations(
+        choice=choice, confirmed_opening=confirmed_opening, records=list(records.values()),
+        journal=journal, exposures=exposures, read_sequence=read_sequence,
+    )
+    if citations is None:
+        return None
+    frozen = read_exposure_record(study, exposure.freeze_path(spec.get("revision_number", 1)))
+    if frozen["study_id"] == spec["study_id"] and frozen["freeze_id"] == exposures[0]["freeze_id"]:
+        return citations
+    return None
 
 
 def _choice_state(

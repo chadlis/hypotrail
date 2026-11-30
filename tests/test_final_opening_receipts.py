@@ -295,3 +295,64 @@ def test_later_receipts_cannot_remint_the_opening_records(kind, identifier):
     context["read_sequence"] += 2
 
     assert completed_opening_citations(**context) is None
+
+
+def test_locked_read_projects_only_owned_opening_metadata(tmp_path, monkeypatch):
+    from hypotrail.core import canonical, exposure, lock
+    from hypotrail.ml.tabular import models_records
+
+    context = completed_context()
+    spec = {"domain": "regression", "revision": "r1", "revision_number": 1, "study_id": "synthetic-study"}
+    monkeypatch.setattr(models_records.layout, "read_owned_spec", lambda study: spec)
+    monkeypatch.setattr(models_records, "owned_journal", lambda study: context["journal"])
+
+    def verified_records(study, entries):
+        assert study == tmp_path and entries == context["journal"]
+        return {record["decision_id"]: record for record in context["records"]}
+
+    monkeypatch.setattr(models_records, "verified_decision_index", verified_records)
+    exposures = tmp_path / exposure.JOURNAL_DIR
+    exposures.mkdir()
+    for i, record in enumerate(context["exposures"], 1):
+        (exposures / f'{i:06d}-{record["entry_id"]}.json').write_bytes(canonical.dumps(record))
+    relative_freeze = exposure.freeze_path(1)
+    frozen = tmp_path / relative_freeze
+    frozen.parent.mkdir(parents=True)
+    freeze_record = dict(
+        kind="freeze", schema_version="freeze/1", freeze_id=uid(5), study_id=spec["study_id"], revision_number=1,
+        protocol_digest="a" * 64, dataset_source="study_copy", configuration_digests={},
+        environment={"python": "3.13", "dependency_lock_sha256": None},
+        code={"revision": "a" * 40, "dirty": False}, recorded_at="2026-01-01T00:00:00Z",
+    )
+    frozen.write_bytes(canonical.dumps(freeze_record))
+    read = models_records._owned_record
+
+    def metadata_only(study, relative):
+        assert relative == relative_freeze or relative.startswith(f"{exposure.JOURNAL_DIR}/")
+        return read(study, relative)
+
+    monkeypatch.setattr(models_records, "_owned_record", metadata_only)
+    inputs = {name: context[name] for name in ("choice", "confirmed_opening", "read_sequence")}
+    (tmp_path / lock.LOCK_FILE).touch()
+    with lock.reader_lock(tmp_path):
+        assert models_records.completed_final_citations_under_lock(tmp_path, **inputs) == (uid(7), uid(9), uid(11))
+        frozen.write_bytes(canonical.dumps(dict(freeze_record, freeze_id=uid(50))))
+        assert models_records.completed_final_citations_under_lock(tmp_path, **inputs) is None
+        frozen.write_bytes(canonical.dumps(freeze_record))
+        first, = exposures.glob("000001-*")
+        first.rename(exposures / first.name.replace("000001", "000000", 1))
+        assert models_records.completed_final_citations_under_lock(tmp_path, **inputs) is None
+
+
+def test_locked_read_refuses_a_protected_study_before_its_metadata(tmp_path, monkeypatch):
+    from hypotrail.core import lock
+    from hypotrail.core.errors import InvalidInputError
+    from hypotrail.ml.tabular import models_records
+
+    monkeypatch.setattr(models_records.layout, "read_owned_spec", lambda study: {"domain": "ranking", "partition": "held_out"})
+    monkeypatch.setattr(models_records, "owned_journal", lambda study: pytest.fail("metadata reached"))
+    context = opening_context()
+    inputs = {name: context[name] for name in ("choice", "confirmed_opening", "read_sequence")}
+    (tmp_path / lock.LOCK_FILE).touch()
+    with lock.reader_lock(tmp_path), pytest.raises(InvalidInputError):
+        models_records.completed_final_citations_under_lock(tmp_path, **inputs)
