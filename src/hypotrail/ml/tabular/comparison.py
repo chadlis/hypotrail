@@ -49,6 +49,7 @@ def check_side(study: Path, spec: dict, assessment_id: str, assessment: dict, ob
     datasets = configuration.get("input_digests", {})
     if (
         assessment["assessment_id"] != assessment_id or assessment["references_ref"] != references
+        or assessment["observation_set_id"] != observation["observation_set_id"]
         or assessment.get("study_revision") != revisions.identity(spec) or observation["mode"] != MODE
         or manifest["operation"] != "execute" or manifest["technical_status"] != "completed"
         or manifest["effective_config_digest"] != canonical.digest(configuration)

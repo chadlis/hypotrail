@@ -151,6 +151,10 @@ def test_cli_compares_three_matched_tabular_assessments_and_reads_selection(deve
         assert checked.pop("mean_baseline") == control_side and checked == candidate_sides
         with pytest.raises(IntegrityError):
             tabular_comparison.check_side(study, spec, control["assessment_id"], *metadata["linear"])
+        assessment, observation, manifest = metadata["linear"]
+        shifted = {**assessment, "observation_set_id": metadata["mean_baseline"][1]["observation_set_id"]}
+        with pytest.raises(IntegrityError):
+            tabular_comparison.check_side(study, spec, assessment["assessment_id"], shifted, observation, manifest)
         assert tabular_comparison.selection_from_sides(
             study, control_side, candidate_sides, metric="mae", read_verified=read_scoped,
         ) == derived
