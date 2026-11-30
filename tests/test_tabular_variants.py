@@ -349,3 +349,80 @@ def test_current_variant_pause_uses_the_verified_shape_signals_and_the_revision_
     assert [option["value"] for option in limited["choice_options"]] == [("ridge_nested_cv",)]
     assert "EBM" not in visible(limited["recommended"]["why"])
     assert render((), [manifest("ridge_weaker"), manifest("ridge_stronger"), manifest("ebm")])["kind"] == "blocked"
+
+
+def test_native_variants_decision_binds_the_completed_models_pair_and_its_write(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from hypotrail.core import contracts, decisions, study as layout
+    from hypotrail.ml.tabular import journey, models_records, variants
+
+    pair = tuple(f"00000000-0000-4000-8000-{index:012}" for index in (1, 2))
+    evidence = SimpleNamespace(
+        study=tmp_path, spec=CURRENT, declaration=DECLARATION, continuation={"write_sequence": 1},
+        records=tuple(SimpleNamespace(ids=SimpleNamespace(assessment_id=name)) for name in pair),
+    )
+    entries = []
+    def append(command, request, written):
+        begin = {"phase": "begin", "command": command, "request_id": request}
+        end = {**begin, "phase": "end", "outcome": "completed", "written": written}
+        for entry in (begin, end):
+            contracts.validate(entry)
+        entries.extend((begin, end))
+
+    # The ModelsEvidence producer already authenticated the two run/Assessment pairs.
+    append("decide", "synthetic-continue", [{"kind": "decision", "id": "continue-id"}])
+    for index, assessment in enumerate(pair):
+        append("run ml", f"synthetic-model-{index}", [{"kind": "attempt", "id": f"attempt-{index}"}])
+        append("assess", None, [{"kind": "assessment", "id": assessment}])
+
+    def choice(selection, citations):
+        position = len(entries) + 1
+        record = {
+            "kind": "decision", "schema_version": "decision/2", "revision": CURRENT["revision"],
+            "decision_id": f"00000000-0000-4000-8000-{position:012}", "request_id": f"synthetic-choice-{position}",
+            "question": "Which synthetic variants?", "option": "Synthetic selection", "author": "proxy",
+            "source": "Synthetic fixture", "question_id": "journey:model_variant",
+            "option_id": variants.variant_choice_id(DECLARATION, selection), "words": None,
+            "read_sequence": position - 1, "write_sequence": position, "cited_ids": citations,
+        }
+        contracts.validate(record)
+        append("decide", record["request_id"], [{"kind": "decision", "id": record["decision_id"]}])
+        return record
+
+    selected = ("ridge_weaker", "ridge_stronger")
+    kept = choice(selected, [pair[1], CURRENT["revision"], pair[0]])
+    outside = choice(("ebm",), [CURRENT["revision"], pair[0]])
+    monkeypatch.setattr(models_records, "models_diagnostics", lambda _: NONLINEAR)
+    def forbidden(*args, **kwargs):
+        pytest.fail("The native Variants Decision read opened an unrelated inventory")
+    monkeypatch.setattr(decisions, "history", forbidden)
+    monkeypatch.setattr(layout, "assessment_records", forbidden)
+    monkeypatch.setattr(layout, "comparison_records", forbidden)
+    def project(*records, journal=entries):
+        return models_records.variant_selection(evidence, journal, recorded_decisions=records)
+
+    result = project(kept, outside)
+    assert result["adopted"] == selected and result["decision"]["decision_id"] == kept["decision_id"]
+    assert result["decision"]["level"] is None and result["decision"]["applies"]
+    context, templates = journey._current_variant_pause(DECLARATION, result, {kept["question_id"]})
+    assert context["availability"] == "blocked" and "choice_options" not in context and "then" not in templates
+    assert project(outside)["adopted"] == ()
+    assert project({**kept, "revision": EARLIER["revision"]})["adopted"] == ()
+    assert project({**kept, "cited_ids": [*kept["cited_ids"], "outside"]})["adopted"] == ()
+
+    from hypotrail.core.errors import IntegrityError
+    with pytest.raises(IntegrityError):
+        project(kept, journal=[*entries[:11], {**entries[11], "outcome": "refused"}, *entries[12:]])
+    with pytest.raises(IntegrityError):
+        project({**kept, "option_id": 'variants:["ridge_weaker", "ridge_stronger"]'})
+
+    # Even a canonical selection cannot spend two new places when only one remains.
+    for n, name in enumerate(("ebm", "ridge_nested_cv"), start=30):
+        identifier = f"00000000-0000-4000-8000-{n:012}"
+        path = tmp_path / layout.attempt_manifest_path(identifier)
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps({**manifest(name), "attempt_id": identifier}))
+    monkeypatch.setattr(layout, "read_manifest", lambda study, identifier: json.loads((study / layout.attempt_manifest_path(identifier)).read_text()))
+    assert project(kept)["adopted"] == ()
+    repeated = choice(("ebm", "ridge_weaker"), list(kept["cited_ids"]))
+    assert project(repeated)["adopted"] == ("ebm", "ridge_weaker")
