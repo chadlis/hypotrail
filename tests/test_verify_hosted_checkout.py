@@ -147,3 +147,4 @@ class ClosureTest(unittest.TestCase):
         }
         self.assertEqual(routed, set(checkout.PROFILES))
         self.assertIn("            461) context='parity / hosted previews' ;;", workflow)
+        self.assertIn("            463) context='parity / hosted final test' ;;", workflow)
