@@ -131,3 +131,18 @@ test("the ported dots and curve components draw their old elements under the web
   assert.ok(drawn.dots.includes("div ht-lab m"));
   assert.ok(drawn.curve.some((x: string) => x.startsWith("svg")));
 });
+
+// A journey/1 read carries no `task`: the panel knows it from `init` (`ctx.task`), and the charts name the reference by it.
+test("step 10's model dots name the reference by the panel's task when the read carries none", async (t) => {
+  const evaluate = await chartPage(t);
+  const chartState = state("10-models");
+  delete chartState.snapshot.task;
+  const names = await evaluate(`(() => {
+    const chartState = ${JSON.stringify(chartState)};
+    const question = chartState.card.questions.find((q) => q.id === "models.beat");
+    const ctx = { ...ChartHarness.context(chartState), task: "regression" };
+    const [svg] = Hypotrail.components.stepChart(ctx, question, chartState.card);
+    return [...svg.querySelectorAll("text")].map((node) => node.textContent).filter((text) => /^[A-Z]/.test(text));
+  })()`);
+  assert.deepEqual(names, ["The reference (predict the mean)", "The linear model"]);
+});

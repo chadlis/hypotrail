@@ -45,7 +45,8 @@ type StepchartsNamespace = {
   /** A model's name in words (the study's variants by their family), capitalised. */
   function mname(ctx: any, slot: any) {
     const J = (HT.copy as StepchartsData).junior || {};
-    const n = J.modelName ? J.modelName(slot, ctx.snapshot && ctx.snapshot.task) : null;
+    // The panel's task comes with `init`; a journey/1 read carries none, the companion's snapshot did.
+    const n = J.modelName ? J.modelName(slot, ctx.task || (ctx.snapshot && ctx.snapshot.task)) : null;
     return n ? n.charAt(0).toUpperCase() + n.slice(1) : String(slot || '');
   }
 
