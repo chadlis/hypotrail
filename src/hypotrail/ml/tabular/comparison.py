@@ -288,8 +288,11 @@ def selection(study: Path, comparison_ids: Sequence[str], *, metric: str = "mae"
     return selection_from_sides(study, baseline, sides, metric=metric)
 
 
-def selection_from_sides(study: Path, baseline: dict | None, sides: dict[str, dict], *, metric: str, read_verified=None) -> dict:
-    """Read selection figures from already checked, matched Development Assessment sides."""
+def selection_from_sides(
+    study: Path, baseline: dict | None, sides: dict[str, dict], *, metric: str, read_verified=None,
+    verify_summary: tuple[dict, dict] | None = None,
+) -> dict:
+    """Read fold selection and optionally verify one stored bootstrap summary against the same points."""
     if metric not in intervals.METRICS:
         raise _invalid_comparison()
     if baseline is None or "linear" not in sides:
@@ -299,11 +302,20 @@ def selection_from_sides(study: Path, baseline: dict | None, sides: dict[str, di
     rows = csv_rows(read_verified(study, baseline["population"]))
     folds = {row["row_id"]: int(row["fold"]) for row in rows if row["partition"] == DEV}
     _check_sizes(len(folds), baseline, *sides.values())
-    targets, _ = _points(study, baseline, tuple(folds), read_verified=read_verified)
+    targets, reference = _points(study, baseline, tuple(folds), read_verified=read_verified)
     predictions = {}
     for name, side in sides.items():
         other, predictions[name] = _points(study, side, tuple(folds), read_verified=read_verified)
         if list(other.items()) != list(targets.items()):
+            raise _invalid_comparison()
+    if verify_summary is not None:
+        record, resampling = verify_summary
+        candidate = record["tabular"]["models"][CANDIDATE]["configuration"]
+        if candidate not in sides:
+            raise _invalid_comparison()
+        _comparison_checks(baseline, sides[candidate])
+        summary = _bootstrap(baseline, sides[candidate], targets, {CONTROL: reference, CANDIDATE: predictions[candidate]}, resampling)
+        if canonical.dumps(summary) != canonical.dumps(record["tabular"]):
             raise _invalid_comparison()
     by_fold = intervals.per_fold_errors(targets, predictions, folds)
     points = {

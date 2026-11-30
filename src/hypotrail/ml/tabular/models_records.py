@@ -788,6 +788,12 @@ def choice_comparison_receipts(
     evidence: ModelsEvidence, entries: Sequence[Mapping], decision: Mapping, chosen: Sequence[str], assessments: Sequence[str],
 ) -> tuple[str, ...]:
     """Read only the Comparison manifests linked to the verified current-revision Assessments."""
+    return tuple(record["comparison_id"] for record in _choice_comparison_records(evidence, entries, decision, chosen, assessments))
+
+
+def _choice_comparison_records(
+    evidence: ModelsEvidence, entries: Sequence[Mapping], decision: Mapping, chosen: Sequence[str], assessments: Sequence[str],
+) -> tuple[dict, ...]:
     evaluator.refuse_protected(evidence.spec, stage=_STAGE)
     if not chosen or len(chosen) != len(assessments) or decision["revision"] != evidence.spec["revision"]:
         raise _invalid_prefix()
@@ -827,7 +833,7 @@ def choice_comparison_receipts(
             if ref.get("path") != relative or ref.get("role") != role or ref.get("media_type") != media_type:
                 raise _invalid_prefix()
             _require_owned_path(evidence.study, relative)
-        results.append(identifier)
+        results.append(record)
     return tuple(results)
 
 
@@ -985,9 +991,50 @@ def choice_sides_locked(
     return checked(control_id, baseline), checked(candidate_id, selected[slot - 1] if slot else linear)
 
 
-def choice_selection_evidence(token: VariantEvidence) -> dict | None:
-    """Derive the fold errors and one-SE choice only for the complete captured Comparison prefix."""
-    from hypotrail.ml.tabular import comparison
+def _choice_criterion(evidence: ModelsEvidence, entries: Sequence[Mapping], metric: str) -> dict:
+    """Resolve the latest native measure and criterion fixed before the Models fits."""
+    from hypotrail.ml.tabular.journey import criterion_id, criterion_options
+
+    revision = evidence.spec["revision"]
+    minted = [item["id"] for entry in entries for item in entry.get("written", ()) if item["kind"] == study_write.DECISION]
+    names = [f"{position:06d}-{identifier}.json" for position, identifier in enumerate(minted, 1)]
+    if (
+        len(set(minted)) != len(minted) or any(not _ID.fullmatch(identifier) for identifier in minted)
+        or layout.record_names(evidence.study, decisions.DECISIONS_DIR) != names
+    ):
+        raise _invalid_prefix()
+    recorded = []
+    for name, identifier in zip(names, minted, strict=True):
+        row = _owned_record(evidence.study, f"{decisions.DECISIONS_DIR}/{name}")
+        if row.get("decision_id") != identifier or not decisions.receipt_matches(entries, row):
+            raise _invalid_prefix()
+        recorded.append(row)
+
+    def latest(step):
+        rows = decisions.history_in_scope(recorded, f"journey:{step}", revision)
+        if not rows:
+            raise _invalid_prefix()
+        row = max(rows, key=lambda item: item["write_sequence"])
+        if not row["applies"] or row["cited_ids"] != [revision] or row["read_sequence"] not in (None, row["write_sequence"] - 1):
+            raise _invalid_prefix()
+        return row
+
+    measure = latest("error_metric")
+    criterion = latest("success_criterion")
+    if (
+        measure["option_id"] != metric
+        or not measure["write_sequence"] < criterion["write_sequence"] < evidence.continuation["write_sequence"]
+    ):
+        raise _invalid_prefix()
+    for choice in criterion_options(evidence.declaration, metric):
+        if criterion_id(choice["value"]) == criterion["option_id"]:
+            return {"decision_id": criterion["decision_id"], "measure_decision_id": measure["decision_id"], "value": choice["value"]}
+    raise _invalid_prefix()
+
+
+def choice_selection_evidence(token: VariantEvidence, *, criterion_for: str | None = None) -> dict | None:
+    """Derive the fold selection and, when requested, authenticate one candidate's paired criterion outcome."""
+    from hypotrail.ml.tabular import comparison, journey
 
     evidence, decision, chosen, fits = token
     study = evidence.study
@@ -1006,7 +1053,7 @@ def choice_selection_evidence(token: VariantEvidence) -> dict | None:
         assessments = variant_assessment_receipts(evidence, entries, decision, fits)
         if len(assessments) != len(fits):
             return None
-        comparisons = choice_comparison_receipts(evidence, entries, decision, chosen, assessments)
+        comparisons = _choice_comparison_records(evidence, entries, decision, chosen, assessments)
         if len(comparisons) != 1 + len(fits):
             return None
         if len(entries) != decision["write_sequence"] + 1 + 4 * len(fits) + 2 * len(comparisons):
@@ -1026,8 +1073,23 @@ def choice_selection_evidence(token: VariantEvidence) -> dict | None:
         candidates = {"linear": side(linear, linear.ids.assessment_id)}
         for name, variant, identifier in zip(chosen, variants, assessments, strict=True):
             candidates[name] = side(variant, identifier)
-        derived = comparison.selection_from_sides(study, control, candidates, metric=scorer.metric_id, read_verified=read_owned_verified)
-        return {"comparison_ids": comparisons, "metric": scorer.metric_id, **derived}
+        criterion = None
+        numeric_check = None
+        if criterion_for is not None:
+            if criterion_for not in candidates:
+                raise _invalid_prefix()
+            criterion = _choice_criterion(evidence, entries, scorer.metric_id)
+            record = comparisons[("linear", *chosen).index(criterion_for)]
+            numeric_check = (record, evidence.declaration["resampling"])
+        derived = comparison.selection_from_sides(
+            study, control, candidates, metric=scorer.metric_id, read_verified=read_owned_verified, verify_summary=numeric_check,
+        )
+        result = {"comparison_ids": tuple(row["comparison_id"] for row in comparisons), "metric": scorer.metric_id, **derived}
+        if criterion is not None:
+            result["criterion"] = {
+                **criterion, "assessment": journey.criterion_assessment(criterion["value"], record, configuration=criterion_for),
+            }
+        return result
 
 
 def variant_selection(

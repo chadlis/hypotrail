@@ -13,7 +13,8 @@ from hypotrail.ml.tabular import comparison, models_records, variants
 from hypotrail.ml.tabular.configuration import Preparation
 
 
-def test_scoped_writer_compares_only_the_next_bound_development_pair(development_study, monkeypatch):
+@pytest.mark.parametrize("metric", ["mae", "rmse"])
+def test_scoped_writer_compares_only_the_next_bound_development_pair(development_study, monkeypatch, metric):
     study, export = development_study
     spec = layout.read_spec(study)
     declaration = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
@@ -37,10 +38,12 @@ def test_scoped_writer_compares_only_the_next_bound_development_pair(development
 
     def score(observation):
         code, result, err = run_json("assess", "--study", study, "--observations", observation,
-                                    "--scorer", "regression_mae_v1", "--references", "tabular_dev")
+                                    "--scorer", f"regression_{metric}_v1", "--references", "tabular_dev")
         assert code == 0 and not err, result
         return result["assessment"]["assessment_id"]
 
+    measure = decide("error_metric", metric, [spec["revision"]])
+    criterion = decide("success_criterion", f"{metric}_reduction:0.2", [spec["revision"]])
     continuation = decide("train_eda", "continue", [spec["revision"]])
     pair = [score(fit(name, request)) for name, request in zip(
         ("mean_baseline", "linear"), models_records.model_requests(spec, continuation), strict=True,
@@ -51,11 +54,11 @@ def test_scoped_writer_compares_only_the_next_bound_development_pair(development
     assessments = [score(observation) for observation in observations]
     entries = write_journal.entries(study)
     records = models_records._recorded_models(
-        study, spec, entries, continuation, development_sha256=digest, scorer_id="regression_mae_v1",
+        study, spec, entries, continuation, development_sha256=digest, scorer_id=f"regression_{metric}_v1",
         linear_preparation=preparation.manifest(), owned_handles=True,
     )
     evidence = models_records.ModelsEvidence(
-        study, spec, declaration, preparation, digest, records, continuation, "regression_mae_v1", len(entries), canonical.digest(entries),
+        study, spec, declaration, preparation, digest, records, continuation, f"regression_{metric}_v1", len(entries), canonical.digest(entries),
     )
 
     fits = models_records.variant_fit_receipts(evidence, entries, decision, chosen)
@@ -161,9 +164,11 @@ def test_scoped_writer_compares_only_the_next_bound_development_pair(development
         with pytest.raises(IntegrityError):
             models_records.choice_selection_evidence(token)
     record_path.write_bytes(saved)
-    result = models_records.choice_selection_evidence(token)
+    with monkeypatch.context() as guard:
+        guard.setattr(comparison, "_bootstrap", forbidden)
+        result = models_records.choice_selection_evidence(token)
     assert result["comparison_ids"] == tuple(comparison_ids)
-    assert result["metric"] == "mae"
+    assert result["metric"] == metric
     assert tuple(result["configurations"]) == ("linear", *chosen)
     assert result["one_se"]["pick"] == result["one_se"]["best"] == "linear"
     assert result["one_se"]["bound"] == pytest.approx(0, abs=1e-12)
@@ -172,4 +177,37 @@ def test_scoped_writer_compares_only_the_next_bound_development_pair(development
     assert tuple(result["differences"]) == chosen
     with pytest.raises(IntegrityError):
         models_records.choice_selection_evidence(token._replace(models=evidence))
+    assert write_journal.entries(study) == entries
+
+    linear_path = study / layout.COMPARISONS_DIR / comparison_ids[0] / "comparison.json"
+    linear_bytes = linear_path.read_bytes()
+    path, = (study / decisions.DECISIONS_DIR).glob(f'*-{criterion["decision_id"]}.json')
+    saved = path.read_bytes()
+    path.write_bytes(canonical.dumps({**criterion, "cited_ids": []}))
+    with monkeypatch.context() as guard:
+        guard.setattr(comparison, "_points", forbidden)
+        with pytest.raises(IntegrityError):
+            models_records.choice_selection_evidence(token, criterion_for="linear")
+    path.write_bytes(saved)
+    bootstrap = comparison._bootstrap
+    checked = []
+    def count_bootstrap(control, challenger, *args):
+        checked.append(challenger["configuration"])
+        return bootstrap(control, challenger, *args)
+    with monkeypatch.context() as guard:
+        guard.setattr(comparison, "_bootstrap", count_bootstrap)
+        judged = models_records.choice_selection_evidence(token, criterion_for="linear")["criterion"]
+    assert checked == ["linear"]
+    assert judged["decision_id"] == criterion["decision_id"] and judged["measure_decision_id"] == measure["decision_id"]
+    assert judged["value"]["min_share"] == 0.2
+    assert judged["assessment"]["status"] == "met" and judged["assessment"]["gain"] == pytest.approx(1.0)
+    assert judged["assessment"]["result_id"] == comparison_ids[0]
+    changed = canonical.loads(linear_bytes)
+    changed["tabular"]["relative_reductions"][metric]["low"] = -0.1
+    linear_path.write_bytes(canonical.dumps(changed))
+    with pytest.raises(IntegrityError):
+        models_records.choice_selection_evidence(token, criterion_for="linear")
+    linear_path.write_bytes(linear_bytes)
+    other = models_records.choice_selection_evidence(token, criterion_for="drop_group:Engine")["criterion"]
+    assert other["assessment"]["status"] == "not_met" and other["assessment"]["result_id"] == comparison_ids[-1]
     assert write_journal.entries(study) == entries
