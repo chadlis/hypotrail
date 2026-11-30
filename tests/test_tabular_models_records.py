@@ -1153,6 +1153,16 @@ def _check_alternative_conclusion_proposals(study, spec, workload, final):
             read(value, part)
 
 
+@pytest.mark.parametrize("words", [{"yes": "no"}, iter(["Synthetic words"])], ids=["mapping", "iterator"])
+def test_linear_conclusion_answer_refuses_nonsequence_words_before_reading(monkeypatch, words):
+    def unexpected_read(*args, **kwargs):
+        pytest.fail("Invalid relayed words reached the Study read")
+
+    monkeypatch.setattr(journey, "read", unexpected_read)
+    with pytest.raises(InvalidInputError):
+        journey.prepare_linear_conclusion_answer(None, None, None, None, None, words=words)
+
+
 def _check_linear_conclusion_proposal(study, spec, workload, final, criterion_id):
     comparison_id = final.citations[2]
     comparison = {

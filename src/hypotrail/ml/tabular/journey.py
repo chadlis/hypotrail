@@ -1047,10 +1047,8 @@ def prepare_linear_conclusion_answer(
     final_conclusion: FinalConclusionEvidence, *, words: Sequence[str],
 ) -> dict:
     """Prepare fields for an already relayed answer under the caller's Study lock."""
-    if (
-        isinstance(words, str) or not words or any(not isinstance(text, str) or not text for text in words)
-        or sum(len(text) for text in words) > 16000
-    ):
+    texts = list(words) if isinstance(words, Sequence) and not isinstance(words, (str, bytes, bytearray)) else []
+    if not texts or any(not isinstance(text, str) or not text for text in texts) or sum(map(len, texts)) > 16000:
         raise InvalidInputError(
             "ARGUMENTS_NOT_VALID", "Give the words relayed for the Conclusion.", stage="config",
         )
@@ -1068,7 +1066,7 @@ def prepare_linear_conclusion_answer(
         "option": "".join(segment["text"] for segment in option),
         "option_id": pause["value"]["id"],
         "cited_ids": sorted(pause["cited_ids"]),
-        "words": {"texts": list(words), "channel": decisions.CHAT_RELAYED, "by": None, "authenticated": False},
+        "words": {"texts": texts, "channel": decisions.CHAT_RELAYED, "by": None, "authenticated": False},
     }
 
 
