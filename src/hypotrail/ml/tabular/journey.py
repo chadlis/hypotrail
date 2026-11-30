@@ -457,6 +457,8 @@ def read(
                     elif preparation_columns and steps["current"]["step"] == _STRUCTURAL_EDA:
                         start = 0 if training_execution else structural_completed or 0
                         steps["current"]["work"] = _structural_work(copy["structural_work"], start)
+            elif scoped_records is not None and split_decisions:
+                steps = _steps_after_data_card({"decisions": framing_decisions}, content, copy["companion"])
     current = steps["current"]
     if quality_read:
         if current is None or current["step"] != _PREPARATION or structural_evidence is None:

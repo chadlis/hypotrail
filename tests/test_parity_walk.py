@@ -162,8 +162,8 @@ def test_native_framing_does_not_open_assessments_or_comparisons_for_decisions(t
     )
     assert code == 0 and err == "", scored
     assessment = scored["assessment"]["assessment_id"]
-    first, *_, preparation = decisions.records(study)
-    assert preparation["question_id"] == "journey:preprocessing"
+    recorded = {record["question_id"]: record for record in decisions.records(study)}
+    first, split, preparation = (recorded[f"journey:{step}"] for step in ("discover_data", "split", "preprocessing"))
     original_open = Path.open
 
     def refuse_body(path, *args, **kwargs):
@@ -199,13 +199,17 @@ def test_native_framing_does_not_open_assessments_or_comparisons_for_decisions(t
     assert ready["steps"]["current"]["step"] == "models"
     assert ready["steps"]["list"][8]["decision"]["decision_id"] == continued["decision"]["decision_id"]
 
-    def untrusted_reply(step, question, label):
-        scope = {"id": step, "kind": "action", "question": question, "options": [{"id": "continue", "label": label}]}
+    def untrusted_reply(step, question, label, option_id="continue"):
+        scope = {
+            "id": step, "kind": "action" if option_id == "continue" else "decision",
+            "question": question, "options": [{"id": option_id, "label": label}],
+        }
+        choice = {"question": question, "option": label, "cited_ids": [assessment]}
         return decisions.decide(
             study, author="proxy", source="Synthetic test fixture", question=question, option=label,
-            question_id=f"journey:{step}", option_id="continue", cited_ids=[assessment],
+            question_id=f"journey:{step}", option_id=option_id, cited_ids=[assessment],
             request_id=f"synthetic-untrusted-{step}", read_sequence=write_journal.write_sequence(study),
-            journey_pause=lambda *_: scope,
+            journey_pause=lambda *_: scope, journey_choice=lambda *_: choice,
         )
 
     newest, replayed = untrusted_reply("train_eda", pause["question"], pause["options"][0]["label"])
@@ -229,19 +233,19 @@ def test_native_framing_does_not_open_assessments_or_comparisons_for_decisions(t
         row = current()["steps"]["list"][8]
         assert row["reopened"] and row["decision"] is None
 
-    prep_scope = {"kind": "decision", "id": "preprocessing"}
-    prep_choice = {"question": preparation["question"], "option": preparation["option"], "cited_ids": [assessment]}
-    newest, replayed = decisions.decide(
-        study, author="proxy", source="Synthetic test fixture", question=preparation["question"], option=preparation["option"],
-        question_id="journey:preprocessing", option_id=preparation["option_id"], cited_ids=[assessment],
-        request_id="synthetic-untrusted-preparation", read_sequence=write_journal.write_sequence(study),
-        journey_pause=lambda *_: prep_scope, journey_choice=lambda *_: prep_choice,
-    )
+    newest, replayed = untrusted_reply("preprocessing", preparation["question"], preparation["option"], preparation["option_id"])
     assert not replayed and newest["cited_ids"] == [assessment]
     reopened_preparation = current()
     assert reopened_preparation["steps"]["current"] == {"step": "preprocessing", "n": 8}
     row = reopened_preparation["steps"]["list"][7]
     assert row["reopened"] and row["decision"]["decision_id"] == preparation["decision_id"]
+
+    newest, replayed = untrusted_reply("split", split["question"], split["option"], split["option_id"])
+    assert not replayed and newest["cited_ids"] == [assessment]
+    reopened_split = current()
+    assert reopened_split["steps"]["current"] == {"step": "split", "n": 4}
+    row = reopened_split["steps"]["list"][3]
+    assert row["reopened"] and row["decision"]["decision_id"] == split["decision_id"]
 
     newest, replayed = untrusted_reply("discover_data", first["question"], first["option"])
     assert not replayed and newest["cited_ids"] == [assessment]
