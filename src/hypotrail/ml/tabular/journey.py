@@ -725,6 +725,8 @@ def read(
     ):
         raise _completed_path_unavailable()
     current = steps["current"]
+    if capture_opening_preview is not None and (current is None or current["step"] != "final_test"):
+        raise study_write.invalid_arguments("The final-test opening proposal is unavailable.", study_write.JOURNEY)
     if step == "current" and value == _TUNED_VARIANT_ID and (
         not current or current["step"] != _MODEL_VARIANT or "work" in current
     ):

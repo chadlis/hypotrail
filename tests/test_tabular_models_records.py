@@ -1019,6 +1019,8 @@ def _check_selected_model_decision(tmp_path, native, proposal, monkeypatch):
 
 
 def _check_linear_conclusion_on_selected_model(tmp_path, native, spec, proposal, monkeypatch):
+    with lock.writer_lock(native), pytest.raises(InvalidInputError, match="final-test opening proposal is unavailable"):
+        journey.opening_preview_under_lock(native, write_journal.write_sequence(native))
     study = tmp_path / "synthetic-linear-conclusion"
     shutil.copytree(native, study)
     code, accepted, err = run_json(
