@@ -4,7 +4,7 @@ import json
 
 from hypotrail.core.cite import parse_path
 from hypotrail.ml.tabular.journey import _catalog
-from hypotrail.ml.tabular.quality_fold import quality_fold_lines
+from hypotrail.ml.tabular.quality_fold import quality_fold_lines, quality_fold_parts
 
 
 def test_quality_fold_orders_columns_and_cites_every_rendered_number():
@@ -62,3 +62,24 @@ def test_quality_fold_keeps_template_syntax_in_actual_column_names_literal():
     copy = _catalog("texts")["python"]["preparation"]
     line, = quality_fold_lines("exploration-" + "f" * 64, profile, {"reasons": []}, {column}, copy)
     assert json.dumps(line).count(column) == 1
+
+
+def test_quality_fold_parts_split_inside_a_line_when_needed():
+    record_id = "exploration-" + "f" * 64
+    number = {
+        "text": "1.9", "value": 0.019, "record_id": record_id,
+        "path": "values.missing.0.share", "format": "compact_percent1",
+    }
+    lines = [
+        [{"text": "First:"}, *([{"text": " "}, number] * 70)],
+        [{"text": "Second row."}],
+    ]
+    first, second = quality_fold_parts(lines)
+    assert first and second
+    assert len([segment for segment in first if "record_id" in segment]) == 35
+    assert "".join(segment["text"] for segment in first + second) == "First:" + " 1.9" * 70 + "\nSecond row."
+    assert [segment for segment in first + second if "record_id" in segment] == [number] * 70
+    for part in (first, second):
+        answer = {"schema_version": "journey-preparation-quality/1", "write_sequence": 24, "segments": part}
+        raw = f'Preparation Quality.\n{json.dumps(answer, ensure_ascii=False, separators=(",", ":"))}'
+        assert len(raw.encode("utf-8")) < 8000

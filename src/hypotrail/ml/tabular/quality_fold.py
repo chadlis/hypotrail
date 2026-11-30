@@ -1,7 +1,9 @@
 """Render the cited column-by-column Quality reading."""
 
 from collections import defaultdict
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
+from itertools import accumulate
+import json
 
 from ...core.cite import CitedValue, NamedValue, Segment, Unavailable, fill
 
@@ -88,3 +90,23 @@ def quality_fold_lines(
         line.extend(named(after, outcome=outcome))
         lines.append(line)
     return lines
+
+
+def quality_fold_parts(lines: Sequence[Sequence[Segment]]) -> tuple[list[Segment], list[Segment]]:
+    """Keep the exact newlines and balance two parts by their compact JSON encoding."""
+    segments: list[Segment] = []
+    for index, line in enumerate(lines):
+        preceding = ({"text": "\n"},) if index else ()
+        for segment in (*preceding, *line):
+            if segments and "record_id" not in segments[-1] and "record_id" not in segment:
+                segments[-1] = {"text": segments[-1]["text"] + segment["text"]}
+            else:
+                segments.append(segment)
+
+    sizes = [
+        len(json.dumps(segment, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) + 1
+        for segment in segments
+    ]
+    offsets = list(accumulate(sizes))
+    cut = min(range(1, len(segments)), key=lambda i: abs(offsets[i - 1] * 2 - offsets[-1]), default=len(segments))
+    return segments[:cut], segments[cut:]

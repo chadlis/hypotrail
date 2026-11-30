@@ -374,7 +374,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     journey = commands.add_parser("journey", help="read the accompanied journey of a tabular Study")
     journey.add_argument("--study", type=Path, metavar="DIR", help="the Study to read")
-    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "all"), default="all")
+    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "preparation-quality", "all"), default="all")
+    journey.add_argument("--quality-part", choices=("first", "second"))
+    journey.add_argument("--at-sequence", type=_read_sequence_value, metavar="N")
     journey.add_argument("--step", default="current", metavar="ID|current")
     journey.add_argument("--value", metavar="ID")
     journey.add_argument("--since", type=_read_sequence_value, metavar="N")
@@ -1171,12 +1173,24 @@ def _journey(args) -> int:
             stage="study",
             details={"command": "journey", "study_domain": spec["domain"]},
         )
+    quality_read = args.part == journey.PREPARATION_QUALITY_PART
+    if quality_read:
+        if args.quality_part is None or args.at_sequence is None or args.since is not None or args.step != "current" or args.value is not None:
+            args.journey_parser.error("Read one Preparation Quality part at the pause sequence.")
+    elif args.quality_part is not None or args.at_sequence is not None:
+        args.journey_parser.error("Select --part preparation-quality to read a Quality part.")
     if error := journey.argument_error(args.step, args.value, part=args.part):
         args.journey_parser.error(error)
     read = journey.read(
         args.study, spec, workload, part=args.part, since=args.since, language=args.lang,
-        step=args.step, value=args.value,
+        step=args.step, value=args.value, quality_part=args.quality_part, at_sequence=args.at_sequence,
     )
+    if quality_read:
+        if args.json:
+            print(json.dumps({"ok": True, **read}, ensure_ascii=False, separators=(",", ":")))
+        else:
+            print("".join(segment["text"] for segment in read["segments"]))
+        return EXIT_OK
     pause = read["pause"] or {}
     if args.step == "current" and args.value is not None and (pause.get("id"), pause.get("kind")) != ("success_criterion", "decision"):
         args.journey_parser.error("The data card has no choice value")

@@ -9,13 +9,15 @@ from typing import Literal, NotRequired, TypedDict
 
 from ...core import artifacts, canonical, decisions, explorations, journey as guide, write_journal
 from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fmt_number, parse_path
+from ...core.errors import InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
 from .development import PIN_ENV
 from .exploration_records import (
     TRAIN_EXPLORATIONS, current_split, journal_before_training, preparation_evidence, target_looks, training_progress,
 )
 from .preparation_rules import EXTREME_TAIL_QUANTILE, EXTREME_TAIL_RATIO, MISSING_MIN_SHARE, SKEW_LOG_MIN
-from .study import feature_availability_snapshot, feature_availability_source
+from .quality_fold import quality_fold_lines, quality_fold_parts
+from .study import SAMPLING_ROLE, feature_availability_snapshot, feature_availability_source
 
 
 _CONTENT = Path(__file__).with_suffix("")
@@ -33,6 +35,8 @@ _SUCCESS_CRITERION = "success_criterion"
 _STRUCTURAL_EDA = "structural_eda"
 _STRUCTURAL_COLUMNS = ("horsepower",)
 _PREPARATION = "preprocessing"
+PREPARATION_QUALITY_PART = "preparation-quality"
+QUALITY_PARTS = ("first", "second")
 _TRAIN_EDA = "train_eda"
 _MODEL_VARIANT = "model_variant"
 _REVIEW_POSITIONS = {
@@ -285,9 +289,16 @@ def _applied_preparation(study, spec, declaration, evidence, steps, sequence):
 def read(
     study: Path, spec: Mapping, workload: Mapping, *, part: str, since: int | None, language: str,
     step: str = "current", value: str | None = None, marked_preparation: bool = False, training_execution: bool = False,
+    quality_part: str | None = None, at_sequence: int | None = None,
 ) -> dict:
     """Read the framing pause from the frozen declaration and the Study's Write journal."""
-    sequence, journal = write_journal.since(study, 0 if since is None else since, include_previous=True)
+    quality_read = part == PREPARATION_QUALITY_PART
+    if quality_read and (at_sequence is None or quality_part not in QUALITY_PARTS):
+        raise InvalidInputError("INVALID_ARGUMENTS", "Select a Quality part and the pause sequence.", stage="journey")
+    requested_sequence = at_sequence if quality_read else since
+    sequence, journal = write_journal.since(study, requested_sequence or 0, include_previous=True)
+    if quality_read and at_sequence != sequence:
+        raise write_journal.study_changed(at_sequence, sequence, journal[at_sequence:])
     changes = [] if since is None else journal[since:]
     declaration = canonical.loads(artifacts.read_verified(study, workload))
     content = _catalog("steps")
@@ -370,6 +381,8 @@ def read(
                     if structural_results:
                         confirmed = _applied_preparation(study, spec, declaration, structural_evidence, steps, sequence)
                         if confirmed is not None:
+                            if quality_read:
+                                raise _quality_unavailable()
                             framing_decisions.append(confirmed)
                             progress = training_progress(study, spec, journal, confirmed, development_sha256=pin)
                             training_results = progress.results
@@ -398,7 +411,12 @@ def read(
                         start = 0 if training_execution else structural_completed or 0
                         steps["current"]["work"] = _structural_work(copy["structural_work"], start)
     current = steps["current"]
+    if quality_read:
+        if current is None or current["step"] != _PREPARATION or structural_evidence is None:
+            raise _quality_unavailable()
+        return _read_preparation_quality(study, spec, declaration, structural_evidence, sequence, quality_part, copy)
     look_count = None
+    quality_locator = None
     cards_copy = _catalog("step_cards")["steps"]
     card_copy = cards_copy[_DISCOVER_DATA]
     glossary = _catalog("glossary")["terms"] if part in ("pause", "glossary", "all") else {}
@@ -529,6 +547,12 @@ def read(
                     *(preparation[key] for key in ("context", "method", "interpretation", "consequence")),
                 ]
                 if digest := templates.get("digest"):
+                    if "preparation_rules" in structural_evidence[0][1]["values"]:
+                        quality_locator = {
+                            "title": copy["preparation"]["quality_fold_title"],
+                            "parts": list(QUALITY_PARTS),
+                            "write_sequence": sequence,
+                        }
                     look_count = target_looks(study, journal)
                     if look_count == 0:
                         digest.append(copy["guide"]["decision_summary"]["preparation_without_target_look"])
@@ -557,6 +581,8 @@ def read(
             context = {"availability": "blocked"}
             templates = {}
         pause = guide.enrich(guide.pause(steps, spec["revision"], context), templates, resolver, facts=facts, values=values)
+        if quality_locator is not None:
+            pause["quality_fold"] = quality_locator
         pause["evidence"] = []
     cards = []
     if part in ("cards", "all"):
@@ -640,18 +666,48 @@ def _preparation_review(
     return _preparation_pause(study, spec, workload, evidence, selected)
 
 
-def _preparation_pause(
-    study, spec, workload, evidence, selected, *, include_digest: bool = False,
-) -> tuple[guide.PauseContext, guide.PauseTemplates]:
-    from .study import SAMPLING_ROLE
-
+def _preparation_draft(study, spec, workload, evidence):
     quality, distributions = evidence
     sample = next((entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == SAMPLING_ROLE), None)
     order = canonical.loads(artifacts.read_verified(study, sample))["columns"] if sample is not None else None
     feature_history = decisions.history(study, question_id=f"journey:{_FEATURE_AVAILABILITY}")
-    draft = preprocessing_draft(
-        workload, quality, distributions, kept_uncertain=applied_uncertain_features(workload, feature_history), column_order=order,
+    kept_uncertain = applied_uncertain_features(workload, feature_history)
+    draft = preprocessing_draft(workload, quality, distributions, kept_uncertain=kept_uncertain, column_order=order)
+    return draft, kept_uncertain
+
+
+def _quality_unavailable() -> InvalidInputError:
+    return InvalidInputError(
+        "NO_PREPARATION_QUALITY", "The current Preparation pause has no Quality fold.", stage="journey",
     )
+
+
+def _read_preparation_quality(study, spec, workload, evidence, sequence, part, copy) -> dict:
+    (identifier, record), _ = evidence
+    profile = record["values"]
+    if "preparation_rules" not in profile:
+        raise _quality_unavailable()
+    draft, kept_uncertain = _preparation_draft(study, spec, workload, evidence)
+    reasons = draft["reasons"]
+    if len(reasons) != 1 or reasons[0]["rule"] != "signed_log":
+        raise _quality_unavailable()
+    kept, _ = feature_availability(workload, kept_uncertain=kept_uncertain)
+    lines = quality_fold_lines(identifier, profile, draft, kept, copy["preparation"])
+    first, second = quality_fold_parts(lines)
+    return {
+        "schema_version": "journey-preparation-quality/1",
+        "write_sequence": sequence,
+        "part": part,
+        "title": copy["preparation"]["quality_fold_title"],
+        "segments": first if part == "first" else second,
+    }
+
+
+def _preparation_pause(
+    study, spec, workload, evidence, selected, *, include_digest: bool = False,
+) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+    quality, distributions = evidence
+    draft, _ = _preparation_draft(study, spec, workload, evidence)
     copy = _catalog("texts")["python"]
     decision_id = selected or ("draft" if draft["drafted"] else "default")
     reasons = draft["reasons"]

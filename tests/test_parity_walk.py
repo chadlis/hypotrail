@@ -144,6 +144,49 @@ def test_native_preparation_matches_the_approved_draft_pause(tmp_path, monkeypat
     assert following["pause"] is None
 
 
+def test_native_preparation_quality_fold_is_bounded_sequence_checked_and_read_only(tmp_path, monkeypatch):
+    study = _walk_native_framing(
+        tmp_path, monkeypatch, horsepower=(10, 12, 11, 11, 100), target_values=(12, 28, 25, 36, 44),
+    )
+    code, advanced, err = _advance(study, write_journal.write_sequence(study), "synthetic-quality-fold")
+    assert code == 0 and err == "", advanced
+    journal = write_journal.entries(study)
+    sequence = write_journal.write_sequence(study)
+
+    def unexpected_lock(*_args, **_kwargs):
+        pytest.fail("Reading the Quality fold must not take or probe the Study lock")
+
+    monkeypatch.setattr(lock, "writer_lock", unexpected_lock)
+    monkeypatch.setattr(lock, "is_held", unexpected_lock)
+    pause = _check_framing_pause(study, "08-preprocessing-pause.json", 8)["pause"]
+    source = json.loads(REFERENCE.with_name("08-preprocessing.chat.json").read_bytes())
+    reference, = (part for part in source[0]["parts"] if "fold" in part)
+    assert pause["quality_fold"] == {
+        "title": reference["fold"], "parts": ["first", "second"], "write_sequence": sequence,
+    }
+    arguments = ("journey", "--study", study, "--part", "preparation-quality", "--at-sequence")
+    segments = []
+    for part in pause["quality_fold"]["parts"]:
+        code, output, err = run_cli(*arguments, sequence, "--quality-part", part, "--json")
+        assert code == 0 and err == ""
+        read = json.loads(output)
+        assert read["schema_version"] == "journey-preparation-quality/1"
+        assert read["part"] == part and read["write_sequence"] == sequence
+        assert len(output.encode("utf-8")) <= 8000
+        segments.extend(read["segments"])
+    text = "".join(segment["text"] for segment in segments)
+    assert len(text.splitlines()) == len(reference["pre"].splitlines())
+    assert text.startswith("horsepower:")
+    assert any(segment.get("path") == "values.n_rows" for segment in segments)
+    cited = {segment["record_id"] for segment in segments if "record_id" in segment}
+    assert len(cited) == 1 and cited <= set(pause["cited_ids"])
+
+    code, stale, err = run_json(*arguments, sequence - 2, "--quality-part", "first")
+    assert code != 0 and stale["error"]["code"] == "STUDY_CHANGED"
+    assert err.startswith("STUDY_CHANGED")
+    assert write_journal.entries(study) == journal
+
+
 def test_native_preparation_digest_does_not_claim_no_prior_target_look(tmp_path, monkeypatch):
     study = _walk_native_framing(
         tmp_path, monkeypatch, horsepower=(10, 12, 11, 11, 100), target_values=(12, 28, 25, 36, 44),

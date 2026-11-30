@@ -3130,12 +3130,16 @@ def _approved_feature_observation_unit() -> str:
     return unit
 
 
-def _approved_preparation_comparison(preparation: dict) -> str:
+def _approved_preparation_chat_copy(preparation: dict) -> dict[str, str]:
     chat = _approved_capture("08-preprocessing.chat.json", "32b6e2ff266816c18f582428da65e7a6b37955f762844bb44be743a5391964d7")
     label = preparation["without_transformation"]
     why = preparation["comparison_reason"]
     option, = (part["text"] for part in chat[0]["parts"] if part.get("text", "").endswith(f"{label}: {why}"))
-    return option.removesuffix(f"{label}: {why}") + "{label}: {why}"
+    title, = (part["fold"] for part in chat[0]["parts"] if part.get("fold"))
+    return {
+        "comparison_option": option.removesuffix(f"{label}: {why}") + "{label}: {why}",
+        "quality_fold_title": title,
+    }
 
 
 def _approved_structural_work() -> dict[str, str]:
@@ -3225,7 +3229,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "data_card_text": read_data_card_text(sources[f"{_ENGINE}/cmd_data.py"], sources[f"{_ENGINE}/junior.py"]),
                 "preparation": {
                     **preparation,
-                    "comparison_option": _approved_preparation_comparison(preparation),
+                    **_approved_preparation_chat_copy(preparation),
                     "signed_log_proposal": _proposal_slot(
                         "08-preprocessing-pause.json", "56f628ef9b22c3b38bb435ce01dc926fb22b22b6101be66c8578bd57da0c88de",
                         "horsepower", "feature",
