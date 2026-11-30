@@ -240,7 +240,8 @@ test("a chart kind not drawn yet, a missing input and a failing drawing each say
     const line = (nodes) => nodes.map((node) => [node.className, node.dataset.chartUnavailable, node.textContent]);
     return {
       unknown: line(Hypotrail.components.stepChart(ctx, { id: "q", chart: "toString" }, null)),
-      later: line(Hypotrail.components.stepChart(ctx, { id: "q", chart: "model_dots" }, null)),
+      // nested_cv is a kind the old panel did not draw either.
+      later: line(Hypotrail.components.stepChart(ctx, { id: "q", chart: "nested_cv" }, null)),
       noData: line(Hypotrail.components.stepChart(ctx, { id: "q", chart: "folds", chartData: null }, null)),
       reading: line(Hypotrail.components.stepChart(ctx, { id: "q", chart: "sample_table" }, null)),
       structure: line(Hypotrail.components.stepChart(ctx, { id: "q", chart: "structure_bars" }, null)),
