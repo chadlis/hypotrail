@@ -3172,6 +3172,68 @@ def _approved_training_work() -> dict:
     }
 
 
+def _approved_comparison_work() -> dict:
+    """Steps 10 to 12: the progress lines, panel lines and restatements of the approved English twin (T19b)."""
+    models = _approved_capture("10-models.chat.json", "d696ad746612bcc5a1d24483912aafcc187ccf1dd970295765b220caaa956705")
+    variants = _approved_capture("11-model_variant.chat.json", "26f789f8ddb560c1070ec6fb211b654e41ebd3a44dc06753aaf98efd75ab7b1d")
+    choice = _approved_capture("12-model_choice.chat.json", "7094fb2fb57dd59645a571e7c0531620740aada3277b32d34fb09a62cd0e070a")
+    model_lines = [part["text"] for part in models[0]["parts"] if part["k"] == "eng"]
+    variant_lines = [part["text"] for part in variants[-1]["parts"] if part["k"] == "eng"]
+    choice_lines = [part["text"] for part in choice[0]["parts"] if part["k"] == "eng"]
+    digest = next(part["text"] for part in variants[0]["parts"] if part["text"].startswith("Variant: "))
+    captured = "the shape of horsepower and weight"
+    if digest.count(captured) != 1:
+        raise ValueError("Cannot bind the variant signal in 11-model_variant.chat.json")
+    restatements = {
+        value: _approved_proposal(name, digest_)
+        for value, name, digest_ in (
+            ("linear", "14-model_choice-pause.json", "edc9eb236a5659bcd118811fe904bb7489e49ab0051aa2fb2beee16a23fdc386"),
+            ("ebm", "14-model_choice-pause.ebm.json", "e71b5b8258bbe0294978cc0dc881939815cad9056e57318f4386987f24f820fb"),
+            ("mean_baseline", "14-model_choice-pause.reference.json",
+             "bf74710d931eceb3d6195213eadfdea741c6a1a45af5a4b21895336624cbab0b"),
+        )
+    }
+    return {
+        "models": {"progress": model_lines[:-1], "panel": model_lines[-1]},
+        "variants": {"progress": variant_lines[:-1], "panel": variant_lines[-1], "signal": "the shape of {features}"},
+        "model_choice": {"progress": choice_lines, "restatements": restatements},
+    }
+
+
+def _approved_conclusion_work() -> dict:
+    """Steps 13 and 14 and the end: restatements, progress and panel lines of the approved English twin (T19b)."""
+    opening = _approved_capture("13-final_test.chat.json", "a0c6f363c2da688d75e777315ace0cb496c10aa223c8d1273f65f96ed0c96cb2")
+    done = _approved_capture("18-done.json", "c3becec4f732e8a4d6bf97a0e8a31f95f5815fa562ee2b8ae6780b858a374069")
+    progress, panel = (part["text"] for part in opening[-1]["parts"] if part["k"] == "eng")
+    linear = _approved_proposal("17-conclusion-pause.json", "40918d21ff3c3d78b71fb712d79edcd048260c754b1ef5dc157348dafdbac7cb")
+    text = done["summary"]["decisions"]["conclusion"]["value"]["text"]
+    for captured, sentence in (("2.88", linear), ("2.88", text), ("80", text)):
+        if sentence.count(captured) != 1:
+            raise ValueError("Cannot bind the conclusion's figures")
+    return {
+        "final_test": {
+            "restatement": _approved_proposal(
+                "16-final_test-pause.json", "de113e21b308e4e38c9234301b56559578bb8abfae9f58dcf7c2dd30bf7c7563",
+            ),
+            "progress": progress, "panel": panel,
+        },
+        "conclusion": {
+            "restatements": {
+                "adopt_model": linear.replace("2.88", "{final_mae}"),
+                "keep_baseline": _approved_proposal(
+                    "17-conclusion-pause.keep-reference.json",
+                    "f9476faa59b3227d46784a15795037e6f46cf76af48a21029e2131b6bd7b4911",
+                ),
+                "inconclusive": _approved_proposal(
+                    "17-conclusion-pause.do-not-conclude.json",
+                    "bb339a5943a65c4123a9bfa0a8e77ed8a0cf1aac6d8e1d2a75ba26f0e4f9f7cb",
+                ),
+            },
+            "text": text.replace("2.88", "{final_mae}").replace("80", "{sealed_rows}"),
+        },
+    }
+
+
 def static_catalogs(sources: list[Source]) -> dict[str, dict]:
     sources = {source.path: source for source in sources}
     feature_capture = _approved_capture(
@@ -3256,6 +3318,8 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "split_work": _approved_split_work(),
                 "structural_work": _approved_structural_work(),
                 "training_work": _approved_training_work(),
+                "comparison_work": _approved_comparison_work(),
+                "conclusion_work": _approved_conclusion_work(),
                 "guidance": read_english_pairs(sources[f"{_ENGINE}/guidance.py"], "OPTION_LABELS"),
                 # Parity v1 §4.2 specifies the receipt around the old engine's value and basis.
                 "recorded_decision": {

@@ -1,0 +1,800 @@
+{
+ "after": null,
+ "cards": {
+  "current": 11,
+  "schema_version": "step-cards/1",
+  "steps": [
+   {
+    "decision": {
+     "decision_id": "UUID",
+     "level": "relayed",
+     "option_id": "continue"
+    },
+    "limit": "Nothing is measured yet, no model and no performance figure. The only look at the target is the sample, counted.",
+    "moment": "frame",
+    "n": 1,
+    "name": "Data",
+    "next": "Next: the prediction moment, which fixes the columns the models may use.",
+    "no_chart": null,
+    "picture": {
+     "caption": "One row = not stated by the case. The columns are grouped as the case groups them.",
+     "data": {
+      "columns": {
+       "acceleration": {
+        "availability": {
+         "source": "Availability at prediction time is not documented",
+         "status": "unknown",
+         "value": "unknown"
+        },
+        "group": "Body and performance",
+        "role": "feature",
+        "type": "numeric"
+       },
+       "car_name": {
+        "availability": {
+         "source": "Teaching scenario assumption; the dataset documentation does not establish availability at prediction time",
+         "status": "scenario_assumption",
+         "value": "available_at_prediction"
+        },
+        "role": "group_id",
+        "type": "string"
+       },
+       "cylinders": {
+        "availability": {
+         "source": "Teaching scenario assumption; the dataset documentation does not establish availability at prediction time",
+         "status": "scenario_assumption",
+         "value": "available_at_prediction"
+        },
+        "group": "Engine",
+        "role": "feature",
+        "type": "integer"
+       },
+       "displacement": {
+        "availability": {
+         "source": "Teaching scenario assumption; the dataset documentation does not establish availability at prediction time",
+         "status": "scenario_assumption",
+         "value": "available_at_prediction"
+        },
+        "group": "Engine",
+        "role": "feature",
+        "type": "numeric",
+        "unit": "cubic inches (assumed)"
+       },
+       "horsepower": {
+        "availability": {
+         "source": "Teaching scenario assumption; the dataset documentation does not establish availability at prediction time",
+         "status": "scenario_assumption",
+         "value": "available_at_prediction"
+        },
+        "group": "Engine",
+        "role": "feature",
+        "special_missing": {
+         "meaning": "Missing value.",
+         "source": "data/auto-mpg.names:44 documents 6 missing horsepower values; structural inspection of data/auto-mpg.data shows that they are written \"?\"",
+         "status": "observed",
+         "value": "?"
+        },
+        "type": "numeric",
+        "unit": "horsepower (assumed)"
+       },
+       "model_year": {
+        "availability": {
+         "source": "Teaching scenario assumption; the dataset documentation does not establish availability at prediction time",
+         "status": "scenario_assumption",
+         "value": "available_at_prediction"
+        },
+        "role": "time",
+        "type": "integer",
+        "unit": "year (19xx)"
+       },
+       "mpg": {
+        "availability": {
+         "source": "Teaching scenario assumption; not established by the dataset documentation",
+         "status": "scenario_assumption",
+         "value": "not_available"
+        },
+        "role": "target",
+        "type": "numeric"
+       },
+       "origin": {
+        "availability": {
+         "source": "Teaching scenario assumption; the dataset documentation does not establish availability at prediction time",
+         "status": "scenario_assumption",
+         "value": "available_at_prediction"
+        },
+        "group": "Model",
+        "role": "feature",
+        "type": "category"
+       },
+       "weight": {
+        "availability": {
+         "source": "Teaching scenario assumption; the dataset documentation does not establish availability at prediction time",
+         "status": "scenario_assumption",
+         "value": "available_at_prediction"
+        },
+        "group": "Body and performance",
+        "role": "feature",
+        "type": "numeric",
+        "unit": "pounds (assumed)"
+       }
+      },
+      "target": "mpg"
+     },
+     "illustrative": false,
+     "kind": "row_card",
+     "more": "The data card shows the values as written in the file, before any preparation. A question mark or an odd code is read as it stands, then decided later."
+    },
+    "prepares": "These answers prepare the Prediction moment step, which fixes the columns allowed.",
+    "questions": [],
+    "short": "Data",
+    "state": "done",
+    "step": "discover_data"
+   }
+  ],
+  "total": 14
+ },
+ "deliverables": [],
+ "glossary": {
+  "baseline": {
+   "cited_example": "Here the mean of the development rows is {{slot:fit.baseline:train_mean|f2}} <unit>; each fold is predicted with the mean of the other folds.",
+   "definition": "The simplest reference model, here the mean of the target over the rows it is fitted on, predicted for every row (each fold gets the mean of the other folds). Keeping the baseline is a valid conclusion.",
+   "term": "Baseline"
+  },
+  "bias": {
+   "cited_example": "Here the mean residual of the linear model out of fold is {{slot:evaluate.regression:models.[fit.linear].mean_residual|f2}} <unit>.",
+   "definition": "The mean residual. A bias far from zero means the model is systematically too low or too high, for example on later periods than the ones it was fitted on.",
+   "term": "Bias"
+  },
+  "confidence_interval": {
+   "cited_example": "Here the linear model's MAE ranges from {{slot:evaluate.regression:intervals.[fit.linear].mae.low|f2}} to {{slot:evaluate.regression:intervals.[fit.linear].mae.high|f2}} <unit> on resamples of the out-of-fold predictions.",
+   "definition": "A range that shows how much a figure could move if other rows had been drawn. In this study it is a percentile interval of the paired bootstrap, so it describes the variability of these out-of-fold predictions, not a guaranteed range for future rows.",
+   "example": "Here the linear model's MAE ranges from <low> to <high> <unit> on resamples of the <n> development rows predicted out of fold; a wide range means the error is uncertain.",
+   "term": "Confidence interval"
+  },
+  "confirmed_decision": {
+   "definition": "A choice recorded with the user's own words in reply to a restatement. The engine records the words; it cannot verify who typed them.",
+   "term": "Confirmed decision"
+  },
+  "cross_validation": {
+   "definition": "Dividing the development set into k folds; each fold is in turn the validation fold, measured by a model fitted on the other folds, the training folds. Every development row is measured once, so the estimate rests on more rows than one validation set; a choice made with it is still optimistic. For example, with five folds of the cars, each model is fitted five times and its error measured each time on cars it did not see.",
+   "term": "k-fold cross-validation"
+  },
+  "data_contingent_decision": {
+   "definition": "A decision chosen after looking at the outcome in the data. It is allowed, but it is recorded with the analyses that motivated it, because a choice adapted to the development rows makes the out-of-fold figures slightly optimistic. For example, capping a variable because a chart of the outcome looked odd at its extremes is a data-contingent preparation.",
+   "term": "Data-contingent decision"
+  },
+  "development_rows": {
+   "definition": "Every row outside the sealed final test, the rows the study may explore, divide into folds, and use to choose. What they show is development evidence, not final evidence. For example, the cars in the development rows feed the exploration, the model fits, and the comparison of models, while the sealed cars stay unread.",
+   "term": "Development set (development rows)"
+  },
+  "distribution": {
+   "definition": "How the values of one column spread over the rows, read as how often each value occurs or, for a measurement, its range, quartiles, and missing cells. It is read on the development rows; the final test stays unread.",
+   "term": "Distribution"
+  },
+  "documented_fact": {
+   "definition": "A statement backed by the dataset documentation, with its source.",
+   "term": "Documented fact"
+  },
+  "example_errors": {
+   "definition": "The rows with the largest errors, shown with their values so a person can read what the model saw. They are examples to understand, not a sample to count. For example, the cars the model predicts worst can reveal a group of cars it was not fitted to describe.",
+   "term": "Example errors"
+  },
+  "exposure": {
+   "definition": "The record of which rows were read, by which activity, and why. Changing the split does not make rows already seen unseen.",
+   "term": "Data exposure"
+  },
+  "extrapolation": {
+   "definition": "Predicting for values outside the range the model was fitted on, such as later years. A model can be accurate inside its training range and biased outside it.",
+   "term": "Extrapolation"
+  },
+  "feature_availability": {
+   "definition": "Whether a variable is known at the prediction time. It is a decision about the use case, not a property the data can prove.",
+   "term": "Feature availability"
+  },
+  "final_test": {
+   "definition": "Rows set apart and sealed before any look at the data, opened once, after the model is chosen, to measure it on rows that played no part in any choice. It is the study's only independent evidence. For example, the cars sealed at the start are predicted once by the chosen model; any change made after that opening is reported as made after the final test.",
+   "term": "Holdout (final test)"
+  },
+  "fold": {
+   "definition": "One of the k parts the development set is divided into for k-fold cross-validation. Each fold is in turn the validation fold, measured by a model fitted on the other folds, the training folds. For example, with five folds the clients of the third fold are scored by a model that learnt from the clients of the four other folds.",
+   "term": "Fold"
+  },
+  "fold_spread": {
+   "definition": "How much a figure moves from one validation fold to another, given as its lowest and highest fold value. It is not a confidence interval, since it describes the folds of this development set, while a confidence interval describes how a figure could move with another sample. A difference between two models smaller than the spread is not a difference this study can see. For example, if the mean error ranges widely across folds, a small gain of the variant over the candidate says little.",
+   "term": "Fold spread"
+  },
+  "forward_chaining": {
+   "definition": "Cross-validation that follows the order of prediction time. The development rows are cut into consecutive windows; each later window is predicted once by a model fitted only on earlier rows whose target was already known, and the first window, the warm-up, only trains and is never predicted. A choice made with it is still optimistic. For example, the cars of the third window are predicted by a model fitted on the cars of the first two windows, never on later ones.",
+   "term": "Forward-chaining cross-validation"
+  },
+  "group_overlap": {
+   "definition": "Rows that describe the same entity, such as one name recorded in several years, falling in both partitions. Their validation rows are not independent of the training rows; the study reports how many groups are shared.",
+   "term": "Group overlap"
+  },
+  "heteroscedasticity": {
+   "definition": "Errors whose size changes with the prediction or across groups instead of staying about the same. The mean error stays a fair summary, but one interval width for every row would be wrong. For example, if a model of fuel efficiency errs more for the cars it predicts most efficient, its errors are heteroscedastic.",
+   "term": "Heteroscedasticity"
+  },
+  "imputation": {
+   "definition": "Filling a missing value with a substitute, such as the median of the training set, before fitting. The substitute is computed on the training set only, and an indicator can record that the value was missing. For example, the cars whose engine power is missing get the median engine power of the training cars, never a figure computed with validation cars.",
+   "term": "Imputation"
+  },
+  "leakage": {
+   "definition": "A variable that carries information from after the prediction time. It makes a model look better on past data than it can be in use. For example, a fuel consumption measured on a road test would reveal a car's fuel efficiency, but it is known only after the measurement the model is meant to anticipate.",
+   "term": "Leakage"
+  },
+  "linear_regression": {
+   "definition": "A model that predicts the target as a weighted sum of the features, with weights fitted by least squares on the rows it is fitted on (in each fold, the other folds). Its weights are associations, not effects.",
+   "term": "Linear regression"
+  },
+  "mae": {
+   "cited_example": "Here the linear model's out-of-fold MAE is {{slot:evaluate.regression:models.[fit.linear].mae|f2}} <unit>, against {{slot:evaluate.regression:models.[fit.baseline].mae|f2}} <unit> for the mean baseline.",
+   "definition": "The average size of the residuals, in the unit of the target. It reads directly as the typical error of one prediction.",
+   "term": "Mean absolute error (MAE)"
+  },
+  "one_hot_encoding": {
+   "definition": "Turning a category column into one indicator column per category, set for the rows that have that category. A linear model needs it because categories have no order. For example, the origin of a car is coded as a region number; it becomes one indicator per region instead of a number the model would read as a measurement.",
+   "term": "One-hot encoding"
+  },
+  "ordinal_split": {
+   "definition": "A split on an ordered column such as a model year. Rows at or after a cutoff are validation rows and earlier rows train the model, so the validation asks whether a model fitted on the past holds on later periods.",
+   "term": "Ordinal (temporal) split"
+  },
+  "out_of_fold": {
+   "definition": "The prediction for a development row made by the model fitted on the training folds, the folds other than the row's own validation fold, so by a model that never saw that row. Every development row gets one, and the errors and the model choice are read on them; they are development evidence, because the choice is made on them. For example, a car in the third fold is predicted by the model fitted on the other folds' cars.",
+   "term": "Out-of-fold predictions"
+  },
+  "overfitting": {
+   "definition": "A model that fits the noise of its training set as well as its pattern. It looks better on the rows it was fitted on than on new rows. For example, a model that memorises the fuel efficiency of the car names it was fitted on predicts those cars well and later model years badly; the gap between training and validation errors reveals it.",
+   "term": "Overfitting"
+  },
+  "paired_bootstrap": {
+   "definition": "Resampling the same out-of-fold predictions for both models at once, so the interval describes their difference rather than each one separately.",
+   "example": "Here the development rows are drawn again with replacement <replicates> times, and each draw measures both models on the same out-of-fold predictions.",
+   "term": "Paired bootstrap"
+  },
+  "paired_difference": {
+   "cited_example": "Here the linear model's MAE minus the baseline's is {{slot:evaluate.regression:deltas.[fit.linear].mae.point|f2}} <unit>, between {{slot:evaluate.regression:deltas.[fit.linear].mae.low|f2}} and {{slot:evaluate.regression:deltas.[fit.linear].mae.high|f2}} on resamples of the out-of-fold predictions.",
+   "definition": "The difference between two models measured on the same rows, such as the linear model's MAE minus the baseline's. Pairing removes the noise of which rows each model was measured on.",
+   "example": "Here the linear model's MAE minus the baseline's is <delta> <unit>, between <low> and <high> on resamples of the out-of-fold predictions. Below zero means the linear model errs less on these rows; an interval that contains zero does not show that one model is better.",
+   "term": "Paired difference"
+  },
+  "percentile_interval": {
+   "definition": "The range between two percentiles of the bootstrap replicates. It shows sampling variability on these rows, not the error on future rows.",
+   "term": "Percentile interval"
+  },
+  "permutation_null_band": {
+   "definition": "The range of a chart's figures after shuffling the outcome among the development rows several times with a fixed seed, which breaks any real link between the variable and the outcome. A pattern that stays inside the band is what chance alone draws; one above every shuffle is unlikely to be chance alone.",
+   "term": "Permutation null band"
+  },
+  "prediction": {
+   "definition": "The value a model gives for the target of a row, in the unit of the target.",
+   "term": "Prediction"
+  },
+  "prediction_time": {
+   "definition": "The moment when the prediction is made and used. Only information known at that moment may enter the model.",
+   "term": "Prediction time"
+  },
+  "proposal": {
+   "definition": "A restated choice waiting for the user's answer. It is not a decision until it is confirmed.",
+   "term": "Proposal"
+  },
+  "qq_plot": {
+   "definition": "The quantiles of the residuals, rescaled, plotted against the same quantiles of a normal distribution; points on the diagonal mean normal residuals. Normality is a question about the residuals after the fit, never about the raw variables, and it matters for prediction intervals rather than for the mean error. For example, a few cars with very large errors bend the ends of the plot away from the diagonal.",
+   "term": "Quantile-quantile plot"
+  },
+  "random_split": {
+   "definition": "A random division of the rows between training and validation, with a recorded seed. It assumes the rows are exchangeable, which a time order or repeated entities can contradict.",
+   "term": "Random split"
+  },
+  "regularisation": {
+   "definition": "A penalty on large model weights during fitting. It trades a little fit on the training set for steadier predictions on new rows. For example, with few cars and closely related features such as weight and displacement, a penalty keeps their weights from offsetting each other with large opposite values.",
+   "term": "Regularisation"
+  },
+  "residual": {
+   "definition": "Observed minus predicted value for one row. A positive residual means the model predicted too low.",
+   "term": "Residual"
+  },
+  "rmse": {
+   "cited_example": "Here the linear model's out-of-fold RMSE is {{slot:evaluate.regression:models.[fit.linear].rmse|f2}} <unit>, against {{slot:evaluate.regression:models.[fit.baseline].rmse|f2}} <unit> for the mean baseline.",
+   "definition": "The square root of the average squared residual, in the unit of the target. Squaring weighs large errors more, so a gap between RMSE and MAE signals a few large errors.",
+   "term": "Root mean squared error (RMSE)"
+  },
+  "sample": {
+   "definition": "A set of rows drawn from the population the study is about; a figure computed on it would move with another sample of the same size. For example, the development set is one sample of the clients, and the holdout another one.",
+   "term": "Sample"
+  },
+  "scenario_assumption": {
+   "definition": "A statement the scenario takes as given without evidence. It can be challenged and is never a decision.",
+   "term": "Scenario assumption"
+  },
+  "selection_on_validation": {
+   "definition": "Choosing a model by looking at out-of-fold results. The chosen model's out-of-fold error is optimistic for that reason; only the final test, opened once, is independent.",
+   "term": "Selection on development evidence"
+  },
+  "single_feature_signal": {
+   "definition": "How well one variable alone predicts the outcome, measured out of fold on the development rows. A variable that predicts far better than the others raises a question about when its value becomes known, because a value recorded at or after the outcome would leak it. It never decides which variables to keep.",
+   "term": "Single-feature signal"
+  },
+  "smearing": {
+   "definition": "When a model predicts the logarithm of the target, turning its predictions back to the original unit underestimates the mean, and a correction such as Duan's smearing is needed. For example, a model of the log of fuel efficiency would need it; this engine does not transform the target, so it does not apply here.",
+   "term": "Retransformation (smearing)"
+  },
+  "special_value": {
+   "definition": "A code that stands for something other than a measurement, such as \"never\" or \"unknown\". Treating it as an ordinary number distorts a model.",
+   "term": "Special value"
+  },
+  "stale_result": {
+   "definition": "A result computed under decisions that have since changed. It is kept for the record but is not cited.",
+   "term": "Stale result"
+  },
+  "standardisation": {
+   "definition": "Rescaling a numeric column to a mean of zero and a standard deviation of one, with both computed on the training set. It puts features on one scale, so their weights and a penalty treat them alike. For example, weight in pounds and acceleration in seconds are rescaled so that the weight given to a car's weight is not tiny only because pounds are large numbers.",
+   "term": "Standardisation"
+  },
+  "success_criterion": {
+   "definition": "The smallest reduction of the baseline's error that would make the model worth adopting, fixed before any model is fitted, so the result cannot move the bar. The conclusion is read against it. For example, deciding before the models that the linear model must make errors at least a tenth smaller than predicting the mean for every car, and keeping the mean when it does not.",
+   "term": "Success criterion"
+  },
+  "target_distribution": {
+   "cited_example": "On this study's development rows the target has a mean of {{slot:eda.target_summary:mean|f2}} <unit> and a standard deviation of {{slot:eda.target_summary:sd|f2}} <unit>.",
+   "definition": "How the values of the target spread, summarised by the mean, the standard deviation, and the quartiles. Any model is compared with the simplest guess, the mean.",
+   "term": "Target distribution"
+  },
+  "target_look": {
+   "definition": "An analysis that read the variable to predict, such as its distribution or its summary, the special values read with it, or its mean by group. Each one is counted. The more looks, the more a pattern found among them can be chance. For example, the quality check of the columns reads no target and is not a look; the distribution of the variable to predict is one.",
+   "term": "Look at the target"
+  },
+  "training_set": {
+   "definition": "The rows a model is fitted on. Under k-fold cross-validation each model's training set is the training folds, every fold but the one it is measured on. For example, with five folds of the clients, each model learns from four folds of clients.",
+   "term": "Training set"
+  },
+  "validation_partition": {
+   "cited_example": "Here {{slot:split:partitions.validation.n_rows|int}} rows are held apart for validation and {{slot:split:partitions.train.n_rows|int}} rows train the models.",
+   "definition": "Rows held apart from model fitting and used to compare models and choose one. Once used to choose, they are no longer independent evidence.",
+   "term": "Validation set"
+  }
+ },
+ "language": "en",
+ "ledger": {
+  "lines": [],
+  "target_looks": 7
+ },
+ "ok": true,
+ "pause": {
+  "change_note": null,
+  "choice_options": [],
+  "cited_ids": [
+   "SHA256",
+   "UUID",
+   "UUID"
+  ],
+  "delegable": false,
+  "digest": [
+   {
+    "text": "Variant: one change of the candidate model (the penalty chosen by nested cross-validation, a stronger or weaker regularisation, the model without one group of variables, or another model family), compared under the same evaluation; at most three, each with its question. Each configuration compared on the same rows is a trial; the more trials, the more the best of them may owe to chance."
+   },
+   {
+    "text": " "
+   },
+   {
+    "text": "Recommended: The diagnostics of the linear model flag the shape of horsepower and weight: the Explainable Boosting Machine (EBM), a readable non-linear model, is drafted beside the penalty chosen by nested cross-validation to test it. Each variant spends one trial of the budget of three and adds a little selection optimism; the EBM, chosen after the diagnostics, is recorded as data-contingent."
+   },
+   {
+    "text": " "
+   },
+   {
+    "text": "Boosting here is tree boosting, the same family as XGBoost and LightGBM. A random forest is not offered: a random forest usually does less well than a tuned boosting on tabular data, and a variant of the same kind would spend a trial for little new information."
+   },
+   {
+    "text": " "
+   },
+   {
+    "text": "The diagnostics of the linear model show a pattern it cannot follow; a non-linear family may be compared as one variant (a trial, chosen after seeing the diagnostics)."
+   }
+  ],
+  "evidence": [],
+  "explain": [],
+  "id": "model_variant",
+  "kind": "decision",
+  "limitations": [],
+  "options": [
+   {
+    "description": "You compare two variants with the linear model under the same evaluation: the ridge penalty chosen by nested cross-validation, and the Explainable Boosting Machine (EBM), because the diagnostics flag the shape of horsepower and weight.",
+    "id": "adopt",
+    "label": "I adopt this decision",
+    "recommended": true
+   },
+   {
+    "id": "change",
+    "label": "Change something",
+    "recommended": false
+   },
+   {
+    "id": "explain",
+    "label": "Explain first",
+    "recommended": false
+   }
+  ],
+  "panel_line": null,
+  "position": {
+   "completed": 10,
+   "n": 11,
+   "step_id": "model_variant",
+   "total": 14
+  },
+  "proposal": [
+   {
+    "text": "Proposal on the variant to compare: \"You compare two variants with the linear model under the same evaluation: the ridge penalty chosen by nested cross-validation, and the Explainable Boosting Machine (EBM), because the diagnostics flag the shape of horsepower and weight.\" If it suits you, say that you adopt it; otherwise say what you change."
+   }
+  ],
+  "question": "You compare two variants with the linear model under the same evaluation: the ridge penalty chosen by nested cross-validation, and the Explainable Boosting Machine (EBM), because the diagnostics flag the shape of horsepower and weight.\n\nDo you adopt this decision?",
+  "recommended": null,
+  "schema_version": "journey-pause/1",
+  "then": {
+   "commands": [
+    {
+     "arguments": [
+      "ml",
+      "--config=ridge_nested_cv",
+      "--partition=dev"
+     ],
+     "command": "run"
+    },
+    {
+     "arguments": [
+      "--scorer=regression_mae_v1",
+      "--references=tabular_dev"
+     ],
+     "command": "assess"
+    },
+    {
+     "arguments": [
+      "ml",
+      "--config=ebm",
+      "--partition=dev"
+     ],
+     "command": "run"
+    },
+    {
+     "arguments": [
+      "--scorer=regression_mae_v1",
+      "--references=tabular_dev"
+     ],
+     "command": "assess"
+    }
+   ],
+   "text": [
+    {
+     "text": "\nNext: the variant model, run without asking you. Once it is done, you decide: Which variants of the candidate model, at most three and each with the question it answers, should be compared with it under the same evaluation: the penalty chosen by nested cross-validation, a stronger or weaker regularisation, the model without one group of variables, or another model family when the diagnostics show a pattern the linear model cannot follow?\n\nNext: the second variant model, run without asking you. Once it is done, you decide: Which variants of the candidate model, at most three and each with the question it answers, should be compared with it under the same evaluation: the penalty chosen by nested cross-validation, a stronger or weaker regularisation, the model without one group of variables, or another model family when the diagnostics show a pattern the linear model cannot follow?"
+    }
+   ]
+  },
+  "value": {
+   "id": "variants:[\"ridge_nested_cv\",\"ebm\"]",
+   "words": [
+    {
+     "text": "You compare two variants with the linear model under the same evaluation: the ridge penalty chosen by nested cross-validation, and the Explainable Boosting Machine (EBM), because the diagnostics flag the shape of horsepower and weight."
+    }
+   ]
+  }
+ },
+ "pills": {
+  "defensible": {
+   "points": [],
+   "state": "pending"
+  },
+  "final_test": {
+   "exposures": 0,
+   "rows": 40,
+   "state": "sealed"
+  },
+  "mode": "guided"
+ },
+ "predictions": [],
+ "schema_version": "journey/1",
+ "since": [],
+ "steps": {
+  "current": {
+   "n": 11,
+   "step": "model_variant"
+  },
+  "list": [
+   {
+    "decision": {
+     "decision_id": "UUID",
+     "level": "relayed",
+     "option_id": "continue"
+    },
+    "moment": "frame",
+    "n": 1,
+    "name": "Data",
+    "reopened": false,
+    "results": [],
+    "short": "Data",
+    "state": "done",
+    "step": "discover_data",
+    "title": "Discover the data",
+    "value_words": "Let's continue"
+   },
+   {
+    "decision": {
+     "decision_id": "UUID",
+     "level": "relayed",
+     "option_id": "declared"
+    },
+    "moment": "frame",
+    "n": 2,
+    "name": "Prediction moment",
+    "reopened": false,
+    "results": [],
+    "short": "Moment",
+    "state": "done",
+    "step": "prediction_time",
+    "title": "Define the prediction moment",
+    "value_words": "I adopt this decision"
+   },
+   {
+    "decision": {
+     "decision_id": "UUID",
+     "level": "relayed",
+     "option_id": "keep:[]"
+    },
+    "moment": "frame",
+    "n": 3,
+    "name": "Available variables",
+    "reopened": false,
+    "results": [],
+    "short": "Variables",
+    "state": "done",
+    "step": "feature_availability",
+    "title": "Decide which variables are available at prediction time",
+    "value_words": "I adopt this decision"
+   },
+   {
+    "decision": {
+     "decision_id": "UUID",
+     "level": "relayed",
+     "option_id": "declared"
+    },
+    "moment": "frame",
+    "n": 4,
+    "name": "Split",
+    "panel_line": [
+     {
+      "text": "> 🧭 **Panel** · the path, Split → the split"
+     }
+    ],
+    "reopened": false,
+    "results": [
+     "exploration-SHA256"
+    ],
+    "short": "Split",
+    "state": "done",
+    "step": "split",
+    "title": "Split the data before exploring it",
+    "value_words": "I adopt this decision"
+   },
+   {
+    "decision": {
+     "decision_id": "UUID",
+     "level": "relayed",
+     "option_id": "mae"
+    },
+    "moment": "frame",
+    "n": 5,
+    "name": "Error measure",
+    "reopened": false,
+    "results": [],
+    "short": "Measure",
+    "state": "done",
+    "step": "error_metric",
+    "title": "Choose how the error is measured",
+    "value_words": "I adopt this decision"
+   },
+   {
+    "decision": {
+     "decision_id": "UUID",
+     "level": "relayed",
+     "option_id": "mae_reduction:0.1"
+    },
+    "moment": "frame",
+    "n": 6,
+    "name": "Success criterion",
+    "reopened": false,
+    "results": [],
+    "short": "Criterion",
+    "state": "done",
+    "step": "success_criterion",
+    "title": "Fix the success criterion before seeing a model",
+    "value_words": "I adopt this decision"
+   },
+   {
+    "decision": null,
+    "moment": "evidence",
+    "n": 7,
+    "name": "Quality check",
+    "panel_line": [
+     {
+      "text": "> 🧭 **Panel** · the path, Quality → Distribution · horsepower"
+     }
+    ],
+    "reopened": false,
+    "results": [
+     "exploration-SHA256",
+     "exploration-SHA256"
+    ],
+    "short": "Quality",
+    "state": "done",
+    "step": "structural_eda",
+    "title": "Check the structure of the data",
+    "value_words": null
+   },
+   {
+    "decision": {
+     "decision_id": "UUID",
+     "level": "relayed",
+     "option_id": "draft"
+    },
+    "moment": "evidence",
+    "n": 8,
+    "name": "Preparation",
+    "reopened": false,
+    "results": [],
+    "short": "Preparation",
+    "state": "done",
+    "step": "preprocessing",
+    "title": "Decide how the model prepares the variables",
+    "value_words": "I adopt this decision"
+   },
+   {
+    "decision": {
+     "decision_id": "UUID",
+     "level": "relayed",
+     "option_id": "continue"
+    },
+    "moment": "evidence",
+    "n": 9,
+    "name": "Exploration",
+    "reopened": false,
+    "results": [
+     "exploration-SHA256",
+     "exploration-SHA256",
+     "exploration-SHA256",
+     "exploration-SHA256",
+     "exploration-SHA256",
+     "exploration-SHA256",
+     "exploration-SHA256",
+     "exploration-SHA256",
+     "exploration-SHA256",
+     "exploration-SHA256",
+     "exploration-SHA256",
+     "exploration-SHA256"
+    ],
+    "short": "Explore",
+    "state": "done",
+    "step": "train_eda",
+    "title": "Explore the target on the development rows",
+    "value_words": "Let's continue"
+   },
+   {
+    "decision": null,
+    "moment": "compare",
+    "n": 10,
+    "name": "Models",
+    "panel_line": [
+     {
+      "text": "> 🧭 **Panel** · the path, Models → the diagnostics"
+     }
+    ],
+    "reopened": false,
+    "results": [
+     "UUID",
+     "UUID"
+    ],
+    "short": "Models",
+    "state": "done",
+    "step": "models",
+    "title": "Fit a mean baseline and a linear model",
+    "value_words": null
+   },
+   {
+    "decision": null,
+    "moment": "compare",
+    "n": 11,
+    "name": "Variants",
+    "reopened": false,
+    "results": [],
+    "short": "Variants",
+    "state": "current",
+    "step": "model_variant",
+    "title": "Choose the variants to compare",
+    "value_words": null
+   },
+   {
+    "decision": null,
+    "moment": "compare",
+    "n": 12,
+    "name": "Model choice",
+    "reopened": false,
+    "results": [],
+    "short": "Choice",
+    "state": "upcoming",
+    "step": "model_choice",
+    "title": "Choose the model",
+    "value_words": null
+   },
+   {
+    "decision": null,
+    "moment": "conclude",
+    "n": 13,
+    "name": "Final test",
+    "reopened": false,
+    "results": [],
+    "short": "Final test",
+    "state": "upcoming",
+    "step": "final_test",
+    "title": "Open the final test once",
+    "value_words": null
+   },
+   {
+    "decision": null,
+    "moment": "conclude",
+    "n": 14,
+    "name": "Conclusion",
+    "reopened": false,
+    "results": [],
+    "short": "Conclusion",
+    "state": "upcoming",
+    "step": "conclusion",
+    "title": "Conclude proportionately",
+    "value_words": null
+   }
+  ],
+  "moments": [
+   {
+    "id": "frame",
+    "steps": [
+     "discover_data",
+     "prediction_time",
+     "feature_availability",
+     "split",
+     "error_metric",
+     "success_criterion"
+    ],
+    "title": "Frame the change"
+   },
+   {
+    "id": "evidence",
+    "steps": [
+     "structural_eda",
+     "preprocessing",
+     "train_eda"
+    ],
+    "title": "Prepare evidence"
+   },
+   {
+    "id": "compare",
+    "steps": [
+     "models",
+     "model_variant",
+     "model_choice"
+    ],
+    "title": "Work and compare"
+   },
+   {
+    "id": "conclude",
+    "steps": [
+     "final_test",
+     "conclusion"
+    ],
+    "title": "Conclude and hand over"
+   }
+  ],
+  "recap": "The plan, in order: Frame the change (Data, Prediction moment, Available variables, Split, Error measure, Success criterion); Prepare evidence (Quality check, Preparation, Exploration); Work and compare (Models, Variants, Model choice); Conclude and hand over (Final test, Conclusion). Current step: Variants (11 of 14).",
+  "total": 14
+ },
+ "todo": [],
+ "whatif": null,
+ "write_sequence": 56
+}
