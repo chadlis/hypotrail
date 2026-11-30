@@ -654,26 +654,31 @@ def variant_selection(
     completed = evidence.continuation["write_sequence"] + 9
     revision = evidence.spec["revision"]
     citations = {revision, *pair}
-    matching = [
-        record for record in recorded_decisions
-        if record.get("question_id") == "journey:model_variant" and record["revision"] == revision
-        and len(record["cited_ids"]) == len(citations) and set(record["cited_ids"]) == citations
-        and record["write_sequence"] > completed
-    ]
-    if not matching:
+    history = decisions.history_in_scope(recorded_decisions, "journey:model_variant", revision, verified_ids=pair)
+    if not history:
         return selection
-    record = max(matching, key=lambda row: row["write_sequence"])
-    if (
-        record["read_sequence"] not in (None, record["write_sequence"] - 1)
-        or not decisions.receipt_matches(entries, record)
-    ):
-        raise _invalid_prefix()
-    row, = decisions.history_in_scope([record], record["question_id"], revision, verified_ids=pair)
-    try:
-        chosen = variants.applied_variants(evidence.declaration, [row])
-    except ValueError:
-        raise _invalid_prefix() from None
     used = variants.used_variants(evidence.spec, manifests)
-    if len(used.union(chosen)) <= variants.MAX_VARIANTS:
-        selection.update(adopted=chosen, decision=row)
+    latest = max(history, key=lambda row: row["write_sequence"])
+    for row in history:
+        if (
+            row["read_sequence"] not in (None, row["write_sequence"] - 1)
+            or not decisions.receipt_matches(entries, row)
+        ):
+            raise _invalid_prefix()
+        row["applies"] = (
+            row["applies"] and row["write_sequence"] > completed
+            and len(row["cited_ids"]) == len(citations) and set(row["cited_ids"]) == citations
+        )
+        if row["applies"]:
+            try:
+                chosen = variants.applied_variants(evidence.declaration, [row])
+            except ValueError:
+                raise _invalid_prefix() from None
+            row["applies"] = len(used.union(chosen)) <= variants.MAX_VARIANTS
+            if row is latest and row["applies"]:
+                selection.update(adopted=chosen, decision=row)
+
+    # The path keeps an earlier applicable value even when the newer record
+    # reopens this step. Only the current applicable record can authorize work.
+    selection["decision_history"] = history
     return selection

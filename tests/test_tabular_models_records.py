@@ -534,6 +534,32 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         assert held["pause"]["kind"] == "blocked" and held["pause"]["options"] == []
         assert held["pause"]["cited_ids"] == [*cited, kept["decision_id"]]
         assert write_journal.entries(study) == journal
+
+        with monkeypatch.context() as fixture:
+            fixture.setattr(decisions, "held_ids", lambda _: set(cited))
+            decisions.decide(
+                study, author="proxy", request_id="synthetic-outside-variants", read_sequence=len(journal),
+                prepare_answer=lambda _: {
+                    "question_id": kept["question_id"], "option_id": kept["option_id"], "question": kept["question"],
+                    "option": "Synthetic outside selection", "author": "proxy", "source": "Synthetic fixture",
+                    "words": None, "cited_ids": cited[:-1],
+                },
+            )
+        snapshot = write_journal.entries(study)
+        with monkeypatch.context() as guard:
+            guard.setattr(layout, "assessment_records", no_inventory)
+            guard.setattr(layout, "comparison_records", no_inventory)
+            guard.setattr(models_records, "models_diagnostics", lambda _: {
+                "linear_checks": {"flags": [{"check": "nonlinearity", "feature": "synthetic-shape"}]},
+            })
+            code, refreshed, err = run_json("journey", "--study", study, "--part", "pause")
+        assert code == 0 and not err
+        row = next(step for step in refreshed["steps"]["list"] if step["step"] == "model_variant")
+        assert row["state"] == "current" and row["reopened"] and row["decision"] == variants["decision"]
+        assert row["value_words"] == kept["option"] and row["results"] == []
+        assert refreshed["pause"]["kind"] == "decision" and refreshed["pause"]["question"].endswith("Do you adopt this decision?")
+        assert refreshed["pause"]["then"] is None and "work" not in refreshed["steps"]["current"]
+        assert write_journal.entries(study) == snapshot
         return
     with pytest.raises(SystemExit), lock.writer_lock(study), write_journal.writing(
         study, study_write.RUN_ML, "synthetic-interrupted-variant", has_attempt=True,
