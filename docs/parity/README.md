@@ -34,6 +34,24 @@ Compare figures at the precision shown in the reference. Only EBM differences
 within 0.15 mpg are eligible for an owner-signed row. A conflict between a new
 rule and the reference is an owner decision.
 
+## Build a panel view before the kept reads
+
+`clients/vscode/test/parity-harness.ts` is the shared harness of the wave-4
+panel tickets. `renderState` renders a journey state through the real host
+receiver and webview document in headless Chrome and projects it as T01
+projected the twin. `region`, `excluding`, `BLOCKS` and `CHARTS` cut the same
+part of both flat element lists. `compare` runs the checks in order:
+structure, text with each number replaced by "#", then each number as
+displayed. An exception names a row of [the parity table](table.md), the
+anchor it applies under and, for a number, a tolerance.
+
+`tests/fixtures/parity/synthetic/` holds 18 synthetic `journey/1` states,
+one per English capture, written by
+`python -I scripts/parity/synthesize_states.py` and checked by
+`tests/test_parity_synthetic_states.py`. They hold aggregates only and copy
+every value from their capture. They are for building a view; they are not
+kept reads, and a surface is accepted only on the kept reads of T19b.
+
 ## Compare passive replay evidence
 
 ```sh
