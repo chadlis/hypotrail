@@ -654,19 +654,27 @@ def _answer_current_pair(study, cited, proposal, snapshot, monkeypatch, no_inven
         native = cli._journey_pause(study, layout.read_spec(study))
         proof = native["_variant_proposal"]
         foreign = "fff00000-0000-4000-8000-000000000001"
-        for pair in ((foreign, cited[2]), (cited[2], cited[1])):
-            forged = replace(proof, assessments=pair)
-            citations = sorted([proof.revision, *pair])
+        class OverrideEvidence(decisions.VariantProposalEvidence):
+            def require_match(self, *_args):
+                pytest.fail("The writer called an overridable proof method")
+
+        # Both genuine-looking and subclass evidence in ordinary callbacks still use the inventory.
+        for forged in (
+            replace(proof, assessments=(foreign, cited[2])), replace(proof, assessments=(cited[2], cited[1])),
+            OverrideEvidence(**proof.__dict__),
+        ):
+            citations = sorted([proof.revision, *forged.assessments])
             def forged_choice(*_args):
                 return {"question": proof.question, "option": adopt, "cited_ids": citations, "_variant_proposal": forged}
 
-            with pytest.raises(InvalidInputError):
+            with monkeypatch.context() as ordinary, pytest.raises(InvalidInputError) as missing:
+                ordinary.setattr(decisions, "held_ids", lambda _: set())
                 decisions.decide(
                     study, author="proxy", request_id="synthetic-reject-substitution", read_sequence=len(snapshot),
                     prepare_answer=lambda _: {**prepared, "cited_ids": citations},
                     journey_pause=lambda *_: native, journey_choice=forged_choice,
                 )
-            assert write_journal.entries(study) == snapshot
+            assert missing.value.code == "CITED_ID_NOT_FOUND" and write_journal.entries(study) == snapshot
         # Without the native resolver, even a private-looking input key grants no citation authority.
         with monkeypatch.context() as ordinary:
             ordinary.setattr(decisions, "held_ids", lambda _: set(cited))
