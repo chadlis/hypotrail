@@ -3955,7 +3955,7 @@ uv run python -m hypotrail figures --study runs/bike --json</pre>
 
 <p class="sub2" id="journey-answer-tool-section">The journey answer tool</p>
 <div class="prose">
-<p>The answer tool for an accompanied journey relays the person's reply through <code>journey answer</code>. Its confirmation shows the current step, restatement, answer and recording level. A picked label is recorded as the person's words with the <code>chat_choice</code> channel. Typed messages stay whole with the <code>chat_relayed</code> channel. The CLI supplies the recorded card and refreshed pause.</p>
+<p>The answer tool for an accompanied journey relays the person's reply through <code>journey answer</code>. Its confirmation shows the current step, restatement, answer and recording level. A picked label is recorded as what the person said, through <code>chat_choice</code>. Typed messages stay whole, through <code>chat_relayed</code>. The CLI supplies the recorded card and refreshed pause.</p>
 <p>The final test requires a separate modal in the extension, even if VS Code's tool confirmation was set to "Always Allow". Dismissing it leaves the Study unchanged. The tool never retries a refused write.</p>
 </div>
 
