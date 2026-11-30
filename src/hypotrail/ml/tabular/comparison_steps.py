@@ -64,7 +64,9 @@ def _configuration(manifest: Mapping) -> str | None:
     return name if isinstance(name, str) else None
 
 
-def fits(study, spec: dict, configurations: Sequence[str], recorded: Mapping[str, int], measure: str) -> dict[str, Fitted]:
+def fits(
+    study, spec: dict, configurations: Sequence[str], recorded: Mapping[str, int], measure: str, *, partition: str = DEV,
+) -> dict[str, Fitted]:
     """The latest development fit of each Configuration among the records written after a Decision, with its Assessment.
 
     An Assessment counts when it scores that fit with the step's measure for the Study's current revision.
@@ -79,13 +81,13 @@ def fits(study, spec: dict, configurations: Sequence[str], recorded: Mapping[str
         name = _configuration(manifest)
         if (
             name not in configurations or manifest["operation"] != "execute" or manifest["mode"] != MODE
-            or manifest["technical_status"] != "completed" or effective.get("partition") != DEV
+            or manifest["technical_status"] != "completed" or effective.get("partition") != partition
         ):
             continue
         for ref in layout.observation_set_refs(manifest):
             observation = canonical.loads(artifacts.read_verified(study, ref))
             contracts.validate(observation)
-            if observation["provenance"].get("partition") != DEV:
+            if observation["provenance"].get("partition") != partition:
                 continue
             position = recorded[attempt_id]
             if name not in latest or latest[name][0] < position:
@@ -105,19 +107,20 @@ def fits(study, spec: dict, configurations: Sequence[str], recorded: Mapping[str
 
 def fit_progress(
     study, spec: dict, configurations: Sequence[str], recorded: Mapping[str, int], measure: str, lines: Mapping[str, Sequence[str]],
+    *, partition: str = DEV,
 ) -> Progress:
     """The fits and Assessments of `configurations` still due, in order: `run ml` then `assess` for each.
 
     `lines` gives, for each Configuration, the progress line of its run and of its Assessment.
     """
-    fitted = fits(study, spec, configurations, recorded, measure)
+    fitted = fits(study, spec, configurations, recorded, measure, partition=partition)
     scoring = [f"--scorer={scorer_id(measure)}", f"--references={assess.REFERENCES_ID}"]
     commands, shown = [], []
     for name in configurations:
         fit = fitted.get(name)
         run_line, assess_line = lines[name]
         if fit is None:
-            commands.append({"command": "run", "arguments": ["ml", f"--config={name}", f"--partition={DEV}"]})
+            commands.append({"command": "run", "arguments": ["ml", f"--config={name}", f"--partition={partition}"]})
             commands.append({"command": "assess", "arguments": list(scoring)})
             shown += [run_line, assess_line]
         elif fit.assessment_id is None:

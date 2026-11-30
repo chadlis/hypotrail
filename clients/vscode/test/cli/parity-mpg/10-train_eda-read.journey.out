@@ -483,7 +483,7 @@
   },
   "final_test": {
    "exposures": 0,
-   "rows": 4,
+   "rows": 40,
    "state": "sealed"
   },
   "mode": "guided"

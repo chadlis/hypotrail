@@ -418,8 +418,8 @@
     "format": "int",
     "path": "memberships.public_check",
     "record_id": "workload-SHORT",
-    "text": "4",
-    "value": 4
+    "text": "40",
+    "value": 40
    },
    {
     "text": " rows, stays sealed and is opened once at the end."
@@ -502,7 +502,7 @@
   },
   "final_test": {
    "exposures": 0,
-   "rows": 4,
+   "rows": 40,
    "state": "sealed"
   },
   "mode": "guided"

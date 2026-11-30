@@ -782,6 +782,8 @@ def test_a_read_while_an_exploration_is_being_written_shows_the_work_still_pendi
 
 # --- T19b: Models, Variants and Model choice (states 11 to 14), and the kept reads --------------------------------
 
+import re
+
 from _parity_late_walk import KEPT, KEPT_STATES, MODEL_CHOICE_WORDS, kept_reads, late_walk_study, read_pause
 from _parity_late_walk import walk as late_walk
 
@@ -800,7 +802,7 @@ def _joined(segments):
 
 @pytest.fixture(scope="module")
 def comparison_walk(tmp_path_factory):
-    """One walk of a fresh synthetic Study through states 01 to 14 and the Model choice answer, with every read kept."""
+    """One walk of a fresh synthetic Study through the 18 kept states to the end, with every read kept."""
     with pytest.MonkeyPatch.context() as patch:
         study = late_walk_study(tmp_path_factory.mktemp("comparison-walk"), patch)
         reads, kept = {}, {}
@@ -813,6 +815,8 @@ def comparison_walk(tmp_path_factory):
                 reads["13-explicit"] = read_pause(study, "--step", "model_choice")
             if state == "14-model_choice-pause":
                 reads["14-linear"] = read_pause(study, "--step", "model_choice", "--value", "linear")
+            if state == "17-conclusion-pause":
+                reads["17-adopt"] = read_pause(study, "--step", "conclusion", "--value", "adopt_model")
 
         replies = {state: reply for state, _, reply in late_walk(study, observe)}
         yield study, reads, replies, kept
@@ -883,8 +887,8 @@ def test_state_fourteen_offers_the_four_models_then_the_approved_linear_proposal
     linear = reads["14-linear"]
     assert _served(linear) == _expected_pause("14-model_choice-pause.json", 12)
     assert _joined(linear["pause"]["proposal"]) == _english(chat[3])[0]
-    comparisons = [record["comparison_id"] for record in layout_comparisons(study)]
-    assert len(comparisons) == 3 and set(comparisons) <= set(pause["cited_ids"])
+    comparisons = [record["comparison_id"] for record in layout_comparisons(study) if record["comparison_id"] in pause["cited_ids"]]
+    assert len(comparisons) == 3 and len(layout_comparisons(study)) == 4  # three on the development rows, then the final one
     recorded = replies["14-model_choice-pause"]["decision"]
     assert (recorded["question_id"], recorded["option_id"], recorded["author"]) == ("journey:model_choice", "linear", "human")
     assert recorded["words"] == {**recorded["words"], "texts": [MODEL_CHOICE_WORDS], "channel": "chat_relayed"}
@@ -893,12 +897,84 @@ def test_state_fourteen_offers_the_four_models_then_the_approved_linear_proposal
     assert " · restated · " in replies["14-model_choice-pause"]["recorded"]
 
 
-def test_after_the_model_choice_the_final_test_is_current_and_the_path_is_done_to_step_twelve(comparison_walk):
-    _, reads, _, _ = comparison_walk
-    after = reads["after"]
-    assert after["steps"]["current"] == {"step": "final_test", "n": 13}
-    assert [row["state"] for row in after["steps"]["list"]] == ["done"] * 12 + ["current", "upcoming"]
-    assert after["steps"]["list"][11]["decision"]["level"] == "relayed"
+def _masked(text):
+    """A text with its figures masked: the synthetic Study's numbers differ from the reference's (spec v2 §1.2, item 4)."""
+    return re.sub(r"\d+(?:\.\d+)?", "N", text)
+
+
+def _decision(study, step):
+    from hypotrail.core import decisions
+
+    rows = [row for row in decisions.history(study, question_id=f"journey:{step}") if row["applies"]]
+    assert len(rows) == 1, step
+    return rows[0]
+
+
+def test_states_fifteen_and_sixteen_propose_to_open_the_final_test_once(comparison_walk):
+    study, reads, replies, _ = comparison_walk
+    for state in ("15-final_test-run", "16-final_test-pause"):
+        read = reads[state]
+        assert _served(read) == _expected_pause("16-final_test-pause.json", 13), state
+    pause = reads["16-final_test-pause"]["pause"]
+    chat = _chat("13-final_test.chat.json")
+    assert _masked(_joined(pause["digest"])) == _masked(_english(chat[1])[1])
+    assert _joined(pause["proposal"]) == _english(chat[2])[0]
+    assert pause["explain"] == [] == chat[3]["explain"]
+    opening = _decision(study, "final_test")
+    assert (opening["author"], opening["option_id"], opening["words"]["channel"]) == ("human", "open", "chat_relayed")
+    assert opening["words"]["texts"] == [chat[3]["record"]["capturedWords"]]
+    linear_run = next(
+        attempt for attempt in run_json("status", "--study", study)[1]["attempts"]
+        if attempt["request_id"].startswith("synthetic-parity-walk-11-") and attempt["request_id"].endswith("-3")
+    )
+    assert linear_run["attempt_id"] in opening["cited_ids"]  # the opening names its Configuration by its development run
+    ran = replies["16-final_test-pause"]
+    progress, panel = _english(chat[4])
+    assert [(item["command"], item["line"]) for item in ran["ran"]] == [
+        ("run", ""), ("assess", ""), ("run", ""), ("assess", ""), ("compare", progress),
+    ]
+    assert ran["panel_line"] == [{"text": panel}]
+
+
+def test_state_seventeen_offers_the_verdicts_then_the_approved_conclusion(comparison_walk):
+    study, reads, _, _ = comparison_walk
+    chat = _chat("14-conclusion.chat.json")
+    picker = chat[1]
+    pause = reads["17-conclusion-pause"]["pause"]
+    assert (pause["kind"], pause["question"]) == ("choice", picker["question"])
+    assert [(option["id"], option["label"], option["recommended"]) for option in pause["options"]] == [
+        (option["id"], option["label"], option["rec"]) for option in picker["options"]
+    ]
+    assert _joined(pause["digest"]) == _english(chat[0])[1]
+    assert _joined(pause["explain"]) == "\n\n".join(part["text"] for part in picker["explain"] if part["k"] == "eng")
+    assert reads["17-conclusion-pause"]["pills"]["final_test"] == {"state": "opened", "rows": 40, "exposures": 3}
+    adopt = reads["17-adopt"]
+    expected = _expected_pause("17-conclusion-pause.json", 14)
+    served = _served(adopt)
+    assert _masked(served[1].pop("question")) == _masked(expected[1].pop("question")) and served == expected
+    assert _masked(_joined(adopt["pause"]["proposal"])) == _masked(_english(chat[2])[0])
+    mae = next(segment for segment in adopt["pause"]["value"]["words"] if "record_id" in segment)
+    conclusion = _decision(study, "conclusion")
+    final = {record["comparison_id"] for record in layout_comparisons(study)} - set(_decision(study, "model_choice")["cited_ids"])
+    assert mae["record_id"] in final and len(final) == 1
+    # The revision, the two final Assessments and the final Comparison.
+    assert final <= set(conclusion["cited_ids"]) and len(conclusion["cited_ids"]) == 4
+    reference = json.loads(REFERENCE.with_name("18-done.json").read_bytes())["summary"]["decisions"]["conclusion"]
+    assert _masked(conclusion["option"]) == _masked(reference["value"]["text"])
+    assert conclusion["words"]["texts"] == [reference["user_words"]] and conclusion["option_id"] == "adopt_model"
+
+
+def test_state_eighteen_is_finished_with_no_pending_decision(comparison_walk):
+    study, reads, _, _ = comparison_walk
+    done = reads["18-done"]
+    assert done["pause"]["kind"] == "complete" and done["steps"]["current"] is None
+    assert done["steps"]["recap"].endswith("Every step of the plan is done.")
+    assert _joined(done["pause"]["digest"]) == _english(_chat("15-done.chat.json")[0])[0]
+    code, path, err = run_json("journey", "--study", study, "--part", "path")
+    assert code == 0 and err == "" and [row["state"] for row in path["steps"]["list"]] == ["done"] * 14
+    code, status, err = run_json("status", "--study", study)
+    assert code == 0 and err == ""
+    assert status["next_step"]["kind"] is None and status["next_step"]["to_handle"] == []
 
 
 def test_a_model_without_an_approved_restatement_cannot_be_proposed(comparison_walk):

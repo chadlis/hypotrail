@@ -11,6 +11,7 @@ from ...core import artifacts, canonical, decisions, explorations, journey as gu
 from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fmt_number, parse_path
 from ...core.errors import IntegrityError, InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
+from . import final_test
 from .development import PIN_ENV
 from .exploration_records import (
     TRAIN_EXPLORATIONS, current_split, journal_before_training, preparation_evidence, target_looks, training_progress,
@@ -41,6 +42,10 @@ _TRAIN_EDA = "train_eda"
 _MODELS = "models"
 _MODEL_VARIANT = "model_variant"
 _MODEL_CHOICE = "model_choice"
+_FINAL_TEST = "final_test"
+_CONCLUSION = "conclusion"
+_VERDICTS = ("adopt_model", "keep_baseline", "inconclusive")
+FINAL_TEST_VALUE = "open"
 _REVIEW_POSITIONS = {
     _FEATURE_AVAILABILITY: 3, _ERROR_METRIC: 5, _SUCCESS_CRITERION: 6, _PREPARATION: 8, _MODEL_VARIANT: 11,
 }
@@ -135,7 +140,7 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
         return None
     if step == _MODEL_VARIANT and part == "pause" and value is None:
         return None
-    if step == _MODEL_CHOICE and part == "pause":
+    if step in (_MODEL_CHOICE, _CONCLUSION) and part == "pause":
         return None
     if step not in ("current", _DISCOVER_DATA):
         return "That step is unavailable in this journey"
@@ -147,8 +152,9 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
 def declared_choice(pause: Mapping, option_id: str) -> dict | None:
     """Resolve the declared prediction moment or split from the current Decision pause."""
     if (
-        pause["id"] not in (_PREDICTION_TIME, _SPLIT) or pause["kind"] != "decision"
-        or option_id != "declared" or (pause.get("value") or {}).get("id") != option_id
+        pause["id"] not in (_PREDICTION_TIME, _SPLIT, _FINAL_TEST) or pause["kind"] != "decision"
+        or option_id != (FINAL_TEST_VALUE if pause["id"] == _FINAL_TEST else "declared")
+        or (pause.get("value") or {}).get("id") != option_id
     ):
         return None
     adopt = next((option for option in pause["options"] if option["id"] == "adopt"), None)
@@ -353,7 +359,7 @@ def read(
     training_results = ()
     training_summary = None
     comparison = None
-    native = step in ("current", _STRUCTURAL_EDA, _TRAIN_EDA, _MODEL_CHOICE)
+    native = step in ("current", _STRUCTURAL_EDA, _TRAIN_EDA, _MODEL_CHOICE, _CONCLUSION)
     if native and steps["current"] is not None:
         steps = _steps_after_data_card({"decisions": first_decisions}, content, copy["companion"])
     elif native:
@@ -486,6 +492,15 @@ def read(
                 question = approved["read_question"]
             pause = guide.enrich(guide.pause(review, spec["revision"], {"question": question}), {}, lambda *_: None)
             pause["id"] = _TRAIN_EDA
+    elif step == _CONCLUSION:
+        if current and current["step"] == _CONCLUSION and comparison and comparison["conclusion"]:
+            context, templates, values, conclusion_text = _conclusion_pause(
+                study, spec, workload, declaration, steps, comparison["conclusion"], value, copy, glossary, content,
+            )
+            pause = guide.enrich(guide.pause(steps, spec["revision"], context), templates, lambda *_: None, values=values)
+            if conclusion_text is not None:
+                pause["conclusion_text"] = conclusion_text
+            pause["evidence"] = []
     elif step == _MODEL_CHOICE:
         if current and current["step"] == _MODEL_CHOICE and "work" in current:
             # Like the Quality check, the comparison's run is described by an action frame and waits for no answer.
@@ -516,9 +531,13 @@ def read(
         pause["evidence"] = []
     elif part in ("pause", "all") and (current is None or "work" not in current):
         resolver = lambda *_: None
+        conclusion_text = None
         facts = None
         values = None
-        if current is None or current["step"] == _DISCOVER_DATA:
+        if current is None and comparison and comparison["conclusion"]:
+            context = {}
+            templates = {"digest": [_finished_digest(study, declaration, steps, comparison["conclusion"], copy)]}
+        elif current is None or current["step"] == _DISCOVER_DATA:
             term = glossary["development_rows"]
             explanation = content["steps"][_DISCOVER_DATA]
             context = {"question": copy["pickers"]["questions"]["data_card"]}
@@ -629,6 +648,12 @@ def read(
                 templates.update(_variant_templates({**context, **private}, comparison["variant_offer"], copy))
         elif current["step"] == _MODEL_CHOICE and comparison and comparison["choice"]:
             context, templates = _model_choice_pause(study, declaration, steps, comparison["choice"], value, criterion_measure, copy)
+        elif current["step"] == _FINAL_TEST and comparison and comparison["final_offer"]:
+            context, templates, values = _final_test_pause(spec, workload, declaration, comparison["final_offer"], copy)
+        elif current["step"] == _CONCLUSION and comparison and comparison["conclusion"]:
+            context, templates, values, conclusion_text = _conclusion_pause(
+                study, spec, workload, declaration, steps, comparison["conclusion"], value, copy, glossary, content,
+            )
         elif current["step"] == _TRAIN_EDA and len(training_results) == len(TRAIN_EXPLORATIONS):
             approved = copy["training_work"]
             explanation = content["steps"][_TRAIN_EDA]
@@ -661,6 +686,9 @@ def read(
             pause["id"] = _TRAIN_EDA
         if quality_locator is not None:
             pause["quality_fold"] = quality_locator
+        if conclusion_text is not None:
+            # The conclusion's text is recorded as the Decision's option (spec v2 §4.2), beside the restatement.
+            pause["conclusion_text"] = conclusion_text
         pause["evidence"] = []
     cards = []
     if part in ("cards", "all"):
@@ -681,7 +709,7 @@ def read(
         "pills": {
             "defensible": {"state": "pending", "points": []},
             "mode": "guided",
-            "final_test": {"state": "sealed", "rows": declaration["memberships"][PUBLIC_CHECK], "exposures": 0},
+            "final_test": _final_test_pill(study, declaration, comparison),
         },
         "glossary": glossary if part in ("glossary", "all") else {},
         "predictions": [],
@@ -859,6 +887,7 @@ def _comparison_steps(study, spec, declaration, journal, continued, measure, cop
     work = copy["comparison_work"]
     found = {
         "decisions": [], "completion": {}, "work": {}, "panel": {}, "variant_offer": None, "choice": None,
+        "final_offer": None, "conclusion": None, "opened": None,
     }
     if measure is None:
         return found
@@ -909,8 +938,47 @@ def _comparison_steps(study, spec, declaration, journal, continued, measure, cop
         return found
     found["choice"] = {"comparisons": ordered, "by_candidate": compared, "variants": selected}
     chosen = _late_decision(study, _MODEL_CHOICE, max(after_variants[identifier] for identifier in ordered), ordered)
-    if chosen is not None and chosen["option_id"] in (late.LINEAR, *selected, late.BASELINE):
-        found["decisions"].append(chosen)
+    if chosen is None or chosen["option_id"] not in (late.LINEAR, *selected):
+        # Choosing the reference leaves nothing to open: the old engine's final test measures a chosen model.
+        if chosen is not None and chosen["option_id"] == late.BASELINE:
+            found["decisions"].append(chosen)
+        return found
+    found["decisions"].append(chosen)
+    configuration = chosen["option_id"]
+    development = {**models.fitted, **variants.fitted}[configuration].attempt_id
+    found["final_offer"] = {"configuration": configuration, "attempt": development, "measure": measure}
+    opening = final_test.opening(study, spec, declaration)
+    opened = _late_decision(study, _FINAL_TEST, chosen["write_sequence"], [development])
+    if opening is None or opened is None or opened["decision_id"] != opening.decision_id:
+        return found
+    found["decisions"].append(opened)
+    after_opening = late.written_after(journal, opened["write_sequence"])
+    pair = (late.BASELINE, configuration)
+    final = late.fit_progress(
+        study, spec, pair, after_opening, measure, {configuration: ("", ""), late.BASELINE: ("", "")}, partition=PUBLIC_CHECK,
+    )
+    assessed = [final.fitted[name].assessment_id for name in pair if name in final.fitted and final.fitted[name].assessment_id]
+    commands = list(final.commands)
+    if not assessed:
+        commands.append({"command": "compare", "arguments": []})  # the two Assessments this advance makes
+    compared = {}
+    if final.complete:
+        baseline_final = final.fitted[late.BASELINE].assessment_id
+        compared = late.comparisons(study, baseline_final, {configuration: final.fitted[configuration].assessment_id}, after_opening)
+        commands = late.comparison_commands(baseline_final, {configuration: final.fitted[configuration].assessment_id}, compared)
+    results = [*assessed, *compared.values()]
+    found["opened"] = {"attempts": [final.fitted[name].attempt_id for name in pair if name in final.fitted], "results": results}
+    found["completion"][_FINAL_TEST] = {"complete": not commands, "results": results}
+    if commands:
+        progress = copy["conclusion_work"]["final_test"]["progress"]
+        found["work"][_FINAL_TEST] = pending(commands, [*([""] * (len(commands) - 1)), progress])
+        return found
+    found["panel"][_FINAL_TEST] = copy["conclusion_work"]["final_test"]["panel"]
+    found["completion"][_CONCLUSION] = {"complete": True, "results": results}
+    found["conclusion"] = {"configuration": configuration, "assessments": assessed, "comparison": compared[configuration]}
+    concluded = _late_decision(study, _CONCLUSION, max(after_opening[identifier] for identifier in results), results)
+    if concluded is not None and concluded["option_id"] in _VERDICTS:
+        found["decisions"].append(concluded)
     return found
 
 
@@ -940,6 +1008,142 @@ def _variant_templates(context, offer, copy) -> dict:
         "proposal": _guided_proposal(_MODEL_VARIANT, context["restatement"], copy),
         "then": {"text": late.as_text(shown), "commands": commands},
     }
+
+
+def _final_test_pill(study, declaration, comparison) -> dict:
+    """G-7: "opened" while one opening applies and every Exposure is one of its writes; "changed" otherwise once opened."""
+    from ...core import exposure
+
+    entries = exposure.entries(study)
+    state = "sealed"
+    opened = (comparison or {}).get("opened")
+    if opened is not None:
+        openings = [
+            row for row in decisions.history(study, question_id=f"journey:{_FINAL_TEST}")
+            if row["applies"] and row["author"] == "human"
+        ]
+        own = {*opened["attempts"], *opened["results"]}
+        written = all(
+            set(entry["attempt_ids"]) | set(entry["assessment_ids"]) | set(entry["comparison_ids"]) <= own for entry in entries
+        )
+        state = "opened" if len(openings) == 1 and written else "changed"
+    elif entries:
+        state = "changed"
+    return {"state": state, "rows": declaration["memberships"][PUBLIC_CHECK], "exposures": len(entries)}
+
+
+def _sealed_value(spec, workload, declaration) -> CitedValue:
+    """The declared count of final-test rows, a frozen fact of the Workload, citable before the opening."""
+    workload_id = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
+    return CitedValue(declaration["memberships"][PUBLIC_CHECK], f"memberships.{PUBLIC_CHECK}", workload_id, "int")
+
+
+def _final_test_pause(spec, workload, declaration, offer, copy):
+    """Step 13: the proposal to open the final test once, for the chosen model (state 16 of the approved twin).
+
+    The approved restatement names the linear model; another chosen model has no approved sentence and stays blocked.
+    The proposal cites the chosen Configuration's development run, which is how the opening names it (T18).
+    """
+    from . import comparison_steps as late
+
+    approved = copy["conclusion_work"]["final_test"]
+    guide_copy = copy["guide"]
+    values = {"sealed_rows": _sealed_value(spec, workload, declaration)}
+    if offer["configuration"] != late.LINEAR:
+        return {"availability": "blocked"}, {}, values
+    restatement = approved["restatement"]
+    reason = f'{guide_copy["recommendation_reasons"][_FINAL_TEST]} {guide_copy["decision_summary"]["final_count"]}'
+    scoring = [f"--scorer={late.scorer_id(offer['measure'])}", f"--references={late.assess.REFERENCES_ID}"]
+    # The reference first, so that the comparison of the two Assessments just made takes it as Control.
+    commands = [
+        {"command": "run", "arguments": ["ml", f"--config={late.BASELINE}", f"--partition={PUBLIC_CHECK}"]},
+        {"command": "assess", "arguments": list(scoring)},
+        {"command": "run", "arguments": ["ml", f"--config={offer['configuration']}", f"--partition={PUBLIC_CHECK}"]},
+        {"command": "assess", "arguments": list(scoring)},
+        {"command": "compare", "arguments": []},
+    ]
+    return (
+        {"restatement": restatement, "cited_ids": [offer["attempt"]]},
+        {
+            "digest": [guide_copy["decision_summary"][_FINAL_TEST], guide_copy["recommendation"].format(reason=reason)],
+            "value": {"id": FINAL_TEST_VALUE, "words": restatement},
+            "proposal": _guided_proposal(_FINAL_TEST, restatement, copy),
+            "then": {"text": late.as_text(["", "", "", "", approved["progress"]]), "commands": commands},
+        },
+        values,
+    )
+
+
+def _final_records(study, conclusion) -> tuple[dict, dict]:
+    from ...core import study as layout
+
+    record = next(item for item in layout.comparison_records(study) if item["comparison_id"] == conclusion["comparison"])
+    return record, record["tabular"]["models"]["candidate"]
+
+
+def _final_criterion(study, declaration, steps, conclusion) -> str:
+    record, _ = _final_records(study, conclusion)
+    criterion = applied_criterion(declaration, steps)
+    return criterion_assessment(criterion, record, configuration=conclusion["configuration"])["status"]
+
+
+def _criterion_line(state: str, population: str, copy) -> str:
+    status = copy["guide"]["criterion_status"]
+    return status["line"].format(status=status[state], population=status[population]) if state in ("met", "not_met") else ""
+
+
+def _conclusion_pause(study, spec, workload, declaration, steps, conclusion, value, copy, glossary, content):
+    """Step 14: the verdict picker, or the proposal for one verdict, from the final Assessments and Comparison."""
+    approved = copy["conclusion_work"]["conclusion"]
+    record, candidate = _final_records(study, conclusion)
+    state = _final_criterion(study, declaration, steps, conclusion)
+    cited = [*conclusion["assessments"], conclusion["comparison"]]
+    metric = next(row for row in steps["list"] if row["step"] == _ERROR_METRIC)["decision"]["option_id"]
+    values = {
+        "sealed_rows": _sealed_value(spec, workload, declaration),
+        "final_mae": CitedValue(candidate[metric], f"tabular.models.candidate.{metric}", record["comparison_id"], "f2"),
+    }
+    if value is None:
+        term = glossary["confirmed_decision"]
+        explanation = content["steps"][_CONCLUSION]
+        digest = copy["guide"]["decision_summary"][_CONCLUSION]
+        if line := _criterion_line(state, "final", copy):
+            digest = f"{digest} {line}"
+        options = [{"id": verdict, "label": copy["pickers"]["verdicts"][verdict], "value": verdict} for verdict in _VERDICTS]
+        return (
+            {"question": copy["pickers"]["questions"][_CONCLUSION], "choice_options": options, "cited_ids": cited},
+            {
+                "digest": [digest],
+                "explain": [
+                    f'**{term["term"]}**: {term["definition"]}',
+                    *(explanation[key] for key in ("context", "method", "interpretation", "consequence")),
+                ],
+            },
+            values, None,
+        )
+    template = approved["restatements"].get(value) if value in _VERDICTS else None
+    if value == "adopt_model" and (conclusion["configuration"] != "linear" or state != "met" or metric != "mae"):
+        template = None  # the approved sentence names the linear model, its MAE and the criterion met
+    if template is None:
+        raise study_write.invalid_arguments("That verdict has no approved restatement in this journey.", study_write.JOURNEY)
+    shown = {name: fmt_number(item.value, item.format) for name, item in values.items()}
+    restatement = template.format(**shown)
+    text = approved["text"].format(**shown) if value == "adopt_model" else restatement
+    return (
+        {"restatement": restatement, "cited_ids": cited},
+        {
+            "value": {"id": value, "words": template},
+            "proposal": _guided_proposal(_CONCLUSION, restatement, copy),
+        },
+        values, text,
+    )
+
+
+def _finished_digest(study, declaration, steps, conclusion, copy) -> str:
+    """The end: the old engine's closing sentence, then the criterion's state on the final test (state 18)."""
+    done = copy["audience"]["guide_status"]["done"]
+    line = _criterion_line(_final_criterion(study, declaration, steps, conclusion), "final", copy)
+    return f"{done} {line}" if line else done
 
 
 def _choice_label(name: str, selected: Sequence[str], copy: Mapping) -> str:
@@ -1997,6 +2201,10 @@ def recorded_proposal(study: Path, step_name: str, record: Mapping) -> str:
         value = {"metric": record["option_id"]}
     elif step == _MODEL_CHOICE:
         value = record["option_id"]  # the chosen Configuration, as the old engine's model slot
+    elif step == _FINAL_TEST:
+        value = record["question"].rsplit("\n\n", 1)[0]
+    elif step == _CONCLUSION:
+        value = {"text": record["option"], "verdict": record["option_id"]}
     else:
         value = copy["evidence_values"][step]
     if step == _PREPARATION and record["words"]["channel"] != "chat_choice":

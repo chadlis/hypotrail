@@ -3200,6 +3200,40 @@ def _approved_comparison_work() -> dict:
     }
 
 
+def _approved_conclusion_work() -> dict:
+    """Steps 13 and 14 and the end: restatements, progress and panel lines of the approved English twin (T19b)."""
+    opening = _approved_capture("13-final_test.chat.json", "a0c6f363c2da688d75e777315ace0cb496c10aa223c8d1273f65f96ed0c96cb2")
+    done = _approved_capture("18-done.json", "c3becec4f732e8a4d6bf97a0e8a31f95f5815fa562ee2b8ae6780b858a374069")
+    progress, panel = (part["text"] for part in opening[-1]["parts"] if part["k"] == "eng")
+    linear = _approved_proposal("17-conclusion-pause.json", "40918d21ff3c3d78b71fb712d79edcd048260c754b1ef5dc157348dafdbac7cb")
+    text = done["summary"]["decisions"]["conclusion"]["value"]["text"]
+    for captured, sentence in (("2.88", linear), ("2.88", text), ("80", text)):
+        if sentence.count(captured) != 1:
+            raise ValueError("Cannot bind the conclusion's figures")
+    return {
+        "final_test": {
+            "restatement": _approved_proposal(
+                "16-final_test-pause.json", "de113e21b308e4e38c9234301b56559578bb8abfae9f58dcf7c2dd30bf7c7563",
+            ),
+            "progress": progress, "panel": panel,
+        },
+        "conclusion": {
+            "restatements": {
+                "adopt_model": linear.replace("2.88", "{final_mae}"),
+                "keep_baseline": _approved_proposal(
+                    "17-conclusion-pause.keep-reference.json",
+                    "f9476faa59b3227d46784a15795037e6f46cf76af48a21029e2131b6bd7b4911",
+                ),
+                "inconclusive": _approved_proposal(
+                    "17-conclusion-pause.do-not-conclude.json",
+                    "bb339a5943a65c4123a9bfa0a8e77ed8a0cf1aac6d8e1d2a75ba26f0e4f9f7cb",
+                ),
+            },
+            "text": text.replace("2.88", "{final_mae}").replace("80", "{sealed_rows}"),
+        },
+    }
+
+
 def static_catalogs(sources: list[Source]) -> dict[str, dict]:
     sources = {source.path: source for source in sources}
     feature_capture = _approved_capture(
@@ -3285,6 +3319,7 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "structural_work": _approved_structural_work(),
                 "training_work": _approved_training_work(),
                 "comparison_work": _approved_comparison_work(),
+                "conclusion_work": _approved_conclusion_work(),
                 "guidance": read_english_pairs(sources[f"{_ENGINE}/guidance.py"], "OPTION_LABELS"),
                 # Parity v1 §4.2 specifies the receipt around the old engine's value and basis.
                 "recorded_decision": {

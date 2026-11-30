@@ -529,9 +529,9 @@
    "code_environment": {
     "candidate": {
      "code_revision": {
-      "commit": "35f63d2cbdc395c74e8ff8f0c2f875b3cd69fad1",
-      "dirty": false,
-      "local_code_fingerprint": null
+      "commit": "828d11e74576b71fe0a924c9787832493144a17f",
+      "dirty": true,
+      "local_code_fingerprint": "SHA256"
      },
      "dependency_lock": {
       "path": "uv.lock",
@@ -541,9 +541,9 @@
     },
     "control": {
      "code_revision": {
-      "commit": "35f63d2cbdc395c74e8ff8f0c2f875b3cd69fad1",
-      "dirty": false,
-      "local_code_fingerprint": null
+      "commit": "828d11e74576b71fe0a924c9787832493144a17f",
+      "dirty": true,
+      "local_code_fingerprint": "SHA256"
      },
      "dependency_lock": {
       "path": "uv.lock",
@@ -716,9 +716,9 @@
    "code_environment": {
     "candidate": {
      "code_revision": {
-      "commit": "35f63d2cbdc395c74e8ff8f0c2f875b3cd69fad1",
-      "dirty": false,
-      "local_code_fingerprint": null
+      "commit": "828d11e74576b71fe0a924c9787832493144a17f",
+      "dirty": true,
+      "local_code_fingerprint": "SHA256"
      },
      "dependency_lock": {
       "path": "uv.lock",
@@ -728,9 +728,9 @@
     },
     "control": {
      "code_revision": {
-      "commit": "35f63d2cbdc395c74e8ff8f0c2f875b3cd69fad1",
-      "dirty": false,
-      "local_code_fingerprint": null
+      "commit": "828d11e74576b71fe0a924c9787832493144a17f",
+      "dirty": true,
+      "local_code_fingerprint": "SHA256"
      },
      "dependency_lock": {
       "path": "uv.lock",
@@ -903,9 +903,9 @@
    "code_environment": {
     "candidate": {
      "code_revision": {
-      "commit": "35f63d2cbdc395c74e8ff8f0c2f875b3cd69fad1",
-      "dirty": false,
-      "local_code_fingerprint": null
+      "commit": "828d11e74576b71fe0a924c9787832493144a17f",
+      "dirty": true,
+      "local_code_fingerprint": "SHA256"
      },
      "dependency_lock": {
       "path": "uv.lock",
@@ -915,9 +915,9 @@
     },
     "control": {
      "code_revision": {
-      "commit": "35f63d2cbdc395c74e8ff8f0c2f875b3cd69fad1",
-      "dirty": false,
-      "local_code_fingerprint": null
+      "commit": "828d11e74576b71fe0a924c9787832493144a17f",
+      "dirty": true,
+      "local_code_fingerprint": "SHA256"
      },
      "dependency_lock": {
       "path": "uv.lock",

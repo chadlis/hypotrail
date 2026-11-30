@@ -12,10 +12,10 @@ from test_tabular_init import initialize
 from test_tabular_run import authorize_export
 
 FOLDS = 5
-SEALED = 4
+SEALED = 40
 
 
-def _rows():
+def _rows(seed=3):
     """400 invented rows whose linear fit misses a curve in horsepower and in weight, under per-year offsets.
 
     The offsets make the folds' errors spread, so the linear model stays within one standard error of the EBM while
@@ -23,7 +23,7 @@ def _rows():
     """
     cp, cm, noise, shift, grid = 0.5, 0.5, 1.0, 8.0, 20
     shifts = (-1, 0.7, -0.3, 1, -0.4)
-    draw = random.Random(3)
+    draw = random.Random(seed)
     rows = []
     for i in range(grid):
         for j in range(grid):
@@ -64,6 +64,18 @@ def late_walk_study(tmp_path, monkeypatch):
         writer.writeheader()
         writer.writerows(reversed(rows))
     authorize_export(monkeypatch, export)
+    # The sealed rows follow the same invented law; only the opened final test's fits read them.
+    final = tmp_path / "final.csv"
+    sealed = [
+        {**row, "row_id": f"synthetic-sealed-{index}", "fold": ""}
+        for index, row in enumerate(_rows(seed=11)[index * 10 + 3] for index in range(SEALED))
+    ]
+    with final.open("w", encoding="utf-8", newline="") as target:
+        writer = csv.DictWriter(target, ["row_id", "fold", *declaration["columns"]], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(sealed)
+    monkeypatch.setenv("HYPOTRAIL_TABULAR_FINAL_FILE", str(final))
+    monkeypatch.setenv("HYPOTRAIL_TABULAR_FINAL_SHA256", hashlib.sha256(final.read_bytes()).hexdigest())
     return study
 
 
@@ -106,10 +118,17 @@ STATES = (
     ("07-structural_eda-run", "advance"), ("08-preprocessing-pause", "adopt"), ("09-train_eda-run", "advance"),
     ("10-train_eda-read", "continue"), ("11-models-run", "advance"), ("12-model_variant-pause", "adopt"),
     ("12b-model_variant-run", "advance"), ("13-model_choice-run", "advance"), ("14-model_choice-pause", "linear"),
+    ("15-final_test-run", None), ("16-final_test-pause", "adopt+advance"), ("17-conclusion-pause", "adopt_model"),
+    ("18-done", None),
 )
 KEPT_STATES = tuple(state for state, _ in STATES if state != "12b-model_variant-run")
-# The words the person types at the Model choice in the approved twin (spec v2 §1.4, step 12).
+# The words the person types in the approved twin (spec v2 §1.4, steps 12 to 14).
 MODEL_CHOICE_WORDS = "Yes, I adopt the linear model, because it is the simplest within one standard error of the best."
+WORDS = {
+    "14-model_choice-pause": MODEL_CHOICE_WORDS,
+    "16-final_test-pause": "Yes, I open the final test now, because my choices are fixed.",
+    "17-conclusion-pause": "Yes, I adopt the linear model, because the criterion fixed in advance is met on the final test, with its limits.",
+}
 
 
 def walk(study, observe=lambda state, read: None):
@@ -120,12 +139,15 @@ def walk(study, observe=lambda state, read: None):
     for number, (state, action) in enumerate(STATES, 1):
         read = read_pause(study)
         observe(state, read)
+        if action is None:  # a state read twice, or the end: nothing waits for a reply
+            yield state, read, None
+            continue
         if action == "advance":
             code, reply = advance(study, read["write_sequence"], f"synthetic-parity-walk-{number}")
         else:
             value = None if action in ("continue", "adopt", "adopt+advance") else action
             option = "continue" if action == "continue" else "adopt"
-            words = (MODEL_CHOICE_WORDS,) if state == "14-model_choice-pause" else ()
+            words = (WORDS[state],) if state in WORDS else ()
             code, reply = answer(
                 study, read, option=option, value=value, words=words, request_id=f"synthetic-parity-walk-{number}",
             )
