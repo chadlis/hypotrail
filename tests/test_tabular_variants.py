@@ -311,13 +311,13 @@ def test_current_variant_pause_uses_the_verified_shape_signals_and_the_revision_
     frame = {"current": {"step": "model_variant", "n": 11}, "total": 14,
              "list": [{"state": "done"}] * 10 + [{"state": "current"}] + [{"state": "upcoming"}] * 3}
 
-    def render(features, attempts=(), recorded_questions=()):
+    def render(features, attempts=(), recorded_questions=(), selected=None):
         flags = [{"check": "nonlinearity", "feature": feature} for feature in features]
         selection = variants.selection_from_diagnostics(
             declaration, CURRENT, attempts, {"linear_checks": {"flags": flags}}, ("baseline-evidence", "linear-evidence"),
             include_flags=True,
         )
-        context, templates = journey._current_variant_pause(declaration, selection, set(recorded_questions))
+        context, templates = journey._current_variant_pause(declaration, selection, set(recorded_questions), selected=selected)
         return guide.enrich(guide.pause(frame, CURRENT["revision"], context), templates, lambda *_: None)
 
     def visible(segments):
@@ -347,6 +347,15 @@ def test_current_variant_pause_uses_the_verified_shape_signals_and_the_revision_
     limited = render(("invented feature",), [manifest("ridge_weaker"), manifest("ridge_stronger")])
     assert [option["value"] for option in limited["choice_options"]] == [("ridge_nested_cv",)]
     assert "EBM" not in visible(limited["recommended"]["why"])
+    offered, = limited["options"]
+    selected = render(("invented feature",), [manifest("ridge_weaker"), manifest("ridge_stronger")], selected=offered["id"])
+    assert selected["kind"] == "decision" and selected["cited_ids"] == limited["cited_ids"]
+    assert visible(selected["value"]["words"]) == offered["label"] == "penalty chosen by nested cross-validation"
+    assert selected["question"] == offered["label"] + "\n\nDo you adopt this decision?"
+    assert selected["recommended"] == limited["recommended"]
+    from hypotrail.core.errors import InvalidInputError
+    with pytest.raises(InvalidInputError):
+        render(("horsepower", "weight"), selected=offered["id"])
     assert render((), [manifest("ridge_weaker"), manifest("ridge_stronger"), manifest("ebm")])["kind"] == "blocked"
 
 
@@ -449,7 +458,13 @@ def test_native_variants_decision_binds_the_completed_models_pair_and_its_write(
     with monkeypatch.context() as linear:
         linear.setattr(models_records, "models_diagnostics", lambda _: {"linear_checks": {"flags": []}})
         tuned = {**kept, "option_id": variants.variant_choice_id(DECLARATION, ("ridge_nested_cv",))}
-        reopened(project(tuned, outside), tuned, unchanged=True)
+        reconfirmation = project(tuned, outside)
+        reopened(reconfirmation, tuned, unchanged=True)
+        from hypotrail.core.errors import InvalidInputError
+        with pytest.raises(InvalidInputError) as refused:
+            journey._current_variant_pause(DECLARATION, reconfirmation, {kept["question_id"]}, selected=tuned["option_id"])
+        assert refused.value.code == "INVALID_ARGUMENTS"
+        reopened(reconfirmation, tuned, unchanged=True)
     assert project(outside)["adopted"] == ()
     assert project({**kept, "revision": EARLIER["revision"]})["adopted"] == ()
     assert project({**kept, "cited_ids": [*kept["cited_ids"], "outside"]})["adopted"] == ()
