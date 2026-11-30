@@ -13,7 +13,7 @@ from hypotrail.core import study as layout
 from hypotrail.core.errors import InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 from hypotrail.ml.study import MODE
-from hypotrail.ml.tabular import development, families, variants
+from hypotrail.ml.tabular import development, families, final_test, variants
 from hypotrail.ml.tabular.configuration import (
     INNER_FOLDS, INNER_SEED, RIDGE_ALPHA, RIDGE_GRID, Preparation, choose_ridge,
 )
@@ -40,13 +40,16 @@ def run_locked(
 ) -> tuple[dict, bool]:
     """The tabular branch of run ml, entered under its Study writer lock."""
     evaluator.refuse_protected(spec, stage="study")
-    exposure.refuse_public_check(PUBLIC_CHECK, partition)
-    if partition != DEV:
+    if partition not in (DEV, PUBLIC_CHECK):
         raise InvalidInputError(
             "PARTITION_NOT_DECLARED", "This writer accepts only the development Partition.",
             stage="metrics", details={"partition": partition},
         )
     declaration = canonical.loads(artifacts.read_verified(study, workload_ref))
+    final = partition == PUBLIC_CHECK
+    if final:
+        # Under the writer lock, before any export is opened: the opening and its two fits only.
+        final_test.require_fit(study, spec, declaration, config_id, request_id)
     variant = variants.declared_variant(declaration, config_id)
     if config_id not in ("mean_baseline", "linear") and variant is None:
         raise InvalidInputError(
@@ -60,6 +63,8 @@ def run_locked(
         )
 
     declared = variant or {"kind": config_id}
+    if final and declared["kind"] in variants.MODEL_FAMILIES:
+        raise final_test.refusal("this version fits only linear and penalized linear Configurations on the final test", config_id=config_id)
     try:
         preparation = (
             None if config_id == "mean_baseline"
@@ -68,25 +73,27 @@ def run_locked(
     except ValueError as error:
         raise InvalidInputError("WORKLOAD_DECLARATION_INVALID", str(error), stage="config") from None
     data = development.read(study, spec, declaration)
-    targets = [row[declaration["target_column"]] for row in data.rows]
-    references_csv = _csv(("row_id", "y_true"), zip(data.ids, targets, strict=True))
+    scored = development.read_final(study, spec, declaration) if final else data
+    targets = [row[declaration["target_column"]] for row in scored.rows]
+    references_csv = _csv(("row_id", "y_true"), zip(scored.ids, targets, strict=True))
     effective_config = {
         "command": study_write.RUN_ML,
         "workload": spec["workload"],
         "mode": MODE,
-        "partition": DEV,
+        "partition": partition,
         "configuration": {
             "id": config_id,
             "declared": {**declared, **({"preparation": asdict(preparation)} if preparation else {})},
         },
         "protocol": {"protocol_id": spec["protocol_id"], "protocol_digest": spec["protocol_digest"]},
         "input_digests": {
-            "dataset": data.digest,
-            "population": data.population["sha256"],
+            "dataset": scored.digest,
+            "population": scored.population["sha256"],
             "references": canonical.sha256_hex(references_csv),
+            **({"development": data.digest} if final else {}),
         },
         "effective_parameters": None,
-        "bounds": {"fit_partition": DEV, "validation": "out_of_fold"},
+        "bounds": dict(final_test.BOUNDS) if final else {"fit_partition": DEV, "validation": "out_of_fold"},
     }
     if variant is not None:
         effective_config["study_revision"] = revisions.identity(spec)
@@ -94,14 +101,18 @@ def run_locked(
     recorded = attempts.replayed(study, write, request_id, effective_config, code_environment)
     if recorded is not None:
         return recorded, True
-    if variant is not None:
+    if variant is not None and not final:
         manifests = (layout.read_manifest(study, attempt_id) for attempt_id in layout.attempt_ids(study))
         variants.require_variant_slot(spec, manifests, config_id)
 
     def produce(recording: attempts.Recording) -> attempts.Produced:
         model = "linear" if declared["kind"] == "drop_group" else config_id
-        predictions, parameters = _fit_development(data.rows, targets, data.folds, model, preparation)
-        pairs = tuple(zip(data.ids, predictions, strict=True))
+        if final:
+            development_targets = [row[declaration["target_column"]] for row in data.rows]
+            predictions, parameters = predict_final(data.rows, development_targets, scored.rows, model, preparation)
+        else:
+            predictions, parameters = _fit_development(data.rows, targets, data.folds, model, preparation)
+        pairs = tuple(zip(scored.ids, predictions, strict=True))
         raw = _csv(("row_id", "y_pred_raw", "y_pred"), ((row_id, value, value) for row_id, value in pairs))
         normalized = _csv(
             ("row_id", "status", "reason", "y_pred_raw", "y_pred"),
@@ -112,8 +123,8 @@ def run_locked(
         references_ref = writes.publish(f"{folder}/references.csv", references_csv, media_type="text/csv", role="references")
         recording.observations(
             "observations.csv", normalized, ["produced"] * len(pairs), media_type="text/csv", domain=spec["domain"], origin="generated",
-            population_ref=data.population, raw_refs=[predictions_ref],
-            provenance={"produced_by": "hypotrail", "configuration": config_id, "partition": DEV}, unknown_fields=[],
+            population_ref=scored.population, raw_refs=[predictions_ref],
+            provenance={"produced_by": "hypotrail", "configuration": config_id, "partition": partition}, unknown_fields=[],
         )
         completed = {**effective_config, "effective_parameters": parameters}
         return attempts.Produced(inputs=[references_ref], outputs=[predictions_ref], effective_config=completed)
@@ -121,10 +132,41 @@ def run_locked(
     terminal = attempts.record(
         study, write, request_id=request_id, operation="execute", mode=MODE,
         effective_config=effective_config, code_environment=code_environment,
-        input_refs=[workload_ref, data.population], produce=produce, retry_of=retry_of,
+        input_refs=[workload_ref, scored.population], produce=produce, retry_of=retry_of,
         marks=exposure.marks(study, [{"effective_config": effective_config}]),
     )
     return terminal, False
+
+
+def predict_final(
+    rows: Sequence[Mapping[str, float | str | None]],
+    targets: Sequence[float],
+    evaluation: Sequence[Mapping[str, float | str | None]],
+    configuration: str,
+    preparation: Preparation | None,
+) -> tuple[tuple[float, ...], dict | None]:
+    """Fit on every development row and predict the final-test rows, as the old engine's final evaluation does."""
+    observed = np.asarray(targets, dtype=float)
+    if observed.shape != (len(rows),) or not len(rows) or not evaluation or not np.isfinite(observed).all():
+        raise ValueError("The final fit needs finite development targets and final-test rows.")
+    parameters = None
+    if configuration == "mean_baseline":
+        return tuple(np.full(len(evaluation), observed.mean()).tolist()), None
+    if (configuration == "linear" or configuration in variants.RIDGE_VARIANTS) and preparation is not None:
+        train, pending = preparation.inputs(rows), preparation.inputs(evaluation)
+        alpha = RIDGE_ALPHA.get(configuration)
+        if configuration == "ridge_nested_cv":
+            choice = choose_ridge(preparation, train, observed)
+            alpha = choice["value"]
+            parameters = {"tuning": {
+                "parameter": "alpha", "values": RIDGE_GRID, "inner_folds": INNER_FOLDS, "seed": INNER_SEED,
+                "metric": "mae", "choice": choice,
+            }}
+        elif alpha is not None:
+            parameters = {"alpha": alpha}
+        predictions = preparation.pipeline(alpha).fit(train, observed).predict(pending)
+        return tuple(np.asarray(predictions, dtype=float).tolist()), parameters
+    raise ValueError("This Configuration has no final fit in this version.")
 
 
 def predict_development(
