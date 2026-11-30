@@ -506,6 +506,7 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         assert all(word in advanced["details_line"] for word in (configuration, receipt["request_id"], observation_id))
 
     if first_fit_already_written:
+        _check_native_tuned_adoption(tmp_path, study, spec, run_receipts[-1]["written"][0]["id"], monkeypatch)
         # Seed a historical proxy selection. The unrelated sentinel stays on disk.
         pair = [receipt["written"][0]["id"] for receipt in writes[3::4]]
         cited = [spec["revision"], *pair]
@@ -1010,3 +1011,66 @@ def _check_selected_model_decision(tmp_path, native, proposal, monkeypatch):
     assert model_choice["state"] == "done" and not any(row["reopened"] for row in held["steps"]["list"])
     assert model_choice["results"] == prior["results"]
     assert [entry["command"] for entry in write_journal.entries(choice_study)[len(snapshot):]] == [study_write.DECIDE] * 6
+
+
+def _check_native_tuned_adoption(tmp_path, source, spec, linear_id, monkeypatch):
+    study = tmp_path / "synthetic-tuned-adoption"
+    shutil.copytree(source, study)
+    linear = layout.read_manifest(study, linear_id)
+    # Two unrelated historical variant Attempts reserve places in the revision budget.
+    for digit, configuration in enumerate(("ridge_weaker", "ridge_stronger"), 1):
+        identifier = f"dddddddd-0000-4000-8000-{digit:012d}"
+        effective = {**linear["effective_config"], "study_revision": revisions.identity(spec),
+                     "configuration": {"id": configuration, "declared": {"kind": configuration}}}
+        path = study / layout.attempt_manifest_path(identifier)
+        path.parent.mkdir()
+        path.write_bytes(canonical.dumps({
+            **linear, "attempt_id": identifier, "request_id": f"synthetic-reserved-{digit}",
+            "effective_config": effective, "effective_config_digest": canonical.digest(effective),
+        }))
+    read = ("journey", "--study", study, "--part", "pause", "--step", "current")
+    code, picker, err = run_json(*read)
+    assert code == 0 and not err and picker["pause"]["kind"] == "choice", picker
+    offered, = picker["pause"]["options"]
+    assert offered["id"] == 'variants:["ridge_nested_cv"]'
+    code, selected, err = run_json(*read, "--value", offered["id"])
+    assert code == 0 and not err, selected
+    proposal = selected["pause"]
+    before = write_journal.entries(study)
+    arguments = (
+        "decide", "--study", study, "--author", "proxy", "--source", "Synthetic fixture",
+        "--question-id", "journey:model_variant", "--option-id", offered["id"], "--question", proposal["question"],
+        "--option", proposal["options"][0]["label"], "--request-id", "synthetic-adopt-tuned", "--read-sequence", len(before),
+    )
+    citations = tuple(arg for cited in proposal["cited_ids"] for arg in ("--artifact", cited))
+    for extra in [citations[:-2], (*citations, "--question", "Forged"), (*citations, "--option-id", 'variants:["ebm"]')]:
+        code, refused, _ = run_json(*arguments, *extra)
+        assert code != 0 and refused["error"]["code"] == "INVALID_ARGUMENTS", refused
+    chat = (
+        "journey", "answer", "--study", study, "--pause", "model_variant", "--option", "adopt", "--channel", "chat_choice",
+        "--request-id", "synthetic-tuned-preflight", "--read-sequence", len(before),
+    )
+    with lock.writer_lock(study):
+        for value, expected in [((), "OPTION_NOT_OFFERED"), (("--value", 'variants:["ebm"]'), "OPTION_NOT_OFFERED"),
+                                (("--value", offered["id"]), "STUDY_LOCKED")]:
+            code, refused, _ = run_json(*chat, *value)
+            assert code != 0 and refused["error"]["code"] == expected
+    assert write_journal.entries(study) == before
+    code, receipt, err = run_json(*arguments, *citations)
+    assert code == 0 and not err and not receipt["replayed"], receipt
+    record = receipt["decision"]
+    assert record["author"] == "proxy" and record["option_id"] == offered["id"]
+    assert record["question"] == proposal["question"] and record["cited_ids"] == sorted(proposal["cited_ids"])
+    with monkeypatch.context() as guard:
+        def unexpected_offer(*args, **kwargs):
+            pytest.fail("An exact replay opened the Variants proposal")
+        guard.setattr(journey, "_current_model_offer", unexpected_offer)
+        code, replay, err = run_json(*arguments, *citations)
+        assert code == 0 and not err and replay["replayed"] and replay["decision"] == record
+        code, conflict, _ = run_json(*arguments, *citations, "--option-id", 'variants:["ebm"]')
+        assert code != 0 and conflict["error"]["code"] == "REQUEST_CONFLICT"
+    code, current, err = run_json(*read)
+    assert code == 0 and not err and current["pause"] is None, current
+    commands = current["steps"]["current"]["work"]["commands"]
+    assert len(commands) == 1 and "--config=ridge_nested_cv" in commands[0]["arguments"]
+    assert len(write_journal.entries(study)) == len(before) + 2
