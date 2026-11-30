@@ -44,7 +44,8 @@ def test_single_variant_and_rmse_keep_the_original_regression_summary():
     assert templates["digest"][0].endswith("The success criterion is not met on the development set.")
 
 
-def test_model_choice_explanation_cites_the_checked_comparison():
+@pytest.mark.parametrize("objective", ["Test a synthetic prediction.", "Aim for {target_error}.", "Predict within 3 units."])
+def test_model_choice_explanation_cites_the_checked_comparison(objective):
     checked = {"verified_comparison": {
         "comparison_id": "synthetic-comparison",
         "tabular": {
@@ -53,7 +54,7 @@ def test_model_choice_explanation_cites_the_checked_comparison():
         },
     }}
     declaration = {
-        "target_unit": "mpg", "brief": {"objective": "Test a synthetic prediction."},
+        "target_unit": "mpg", "brief": {"objective": objective},
     }
     templates, facts, resolver = journey._model_choice_explanation(checked, declaration, workload_id="synthetic")
     explanation = guide.enrich({}, {"explain": templates}, resolver, facts=facts)["explain"]
@@ -68,5 +69,6 @@ def test_model_choice_explanation_cites_the_checked_comparison():
     ]
     assert {part["record_id"] for part in cited} == {"synthetic-comparison"}
     text = "".join(part["text"] for part in explanation)
-    assert "The intended use is: Test a synthetic prediction" in text
+    assert ("The intended use is: " in text) == (objective == "Test a synthetic prediction.")
+    assert "{target_error}" not in text and "Predict within 3 units" not in text
     assert text.endswith("Changing the model choice reuses the stored predictions and the evaluation; nothing is refitted.")

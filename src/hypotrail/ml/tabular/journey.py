@@ -984,16 +984,16 @@ def _model_choice_explanation(checked: Mapping, declaration: Mapping, *, workloa
     copy = _catalog("steps")["steps"]["model_choice"]
     concept = _catalog("glossary")["terms"][copy["concept"]]
     example = concept["cited_example"].replace("<unit>", declaration["target_unit"])
-    templates = [
-        f'**{concept["term"]}**: {concept["definition"]} {example}',
-        *(copy[key] for key in ("context", "method", "interpretation", "consequence")),
-    ]
+    templates = [f'**{concept["term"]}**: {concept["definition"]} {example}']
     intent = declaration["brief"]["objective"]
     if (
         workload_id == "auto_mpg" and declaration.get("data_source") == _AUTO_MPG_DATA_SOURCE
         and declaration["prediction_moment"] == _AUTO_MPG_PREDICTION_MOMENT
     ):
         intent = "Exercise: estimate a future model fuel efficiency from technical characteristics"
+    if intent and not any(character in "{}" or character.isnumeric() for character in intent):
+        templates.append(copy["context"])
+    templates.extend(copy[key] for key in ("method", "interpretation", "consequence"))
     paths = {
         "models.[fit.linear].mae": "tabular.models.candidate.mae",
         "models.[fit.baseline].mae": "tabular.models.control.mae",
