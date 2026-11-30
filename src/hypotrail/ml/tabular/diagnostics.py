@@ -27,6 +27,7 @@ _MISSING = "(missing)"
 _OTHER = "(other values)"
 _QUANTILES = 5
 _SMALL_CELL_ROWS = 30
+SMALL_CELL_ROWS = _SMALL_CELL_ROWS  # the bound under which a group keeps its count only
 _SEGMENT_ROWS = 100
 _SCATTER_POINTS = 150
 _CHECK_ALPHA = 0.01

@@ -25,7 +25,7 @@ _CONTENT = Path(__file__).with_suffix("")
 _DISCOVER_DATA = "discover_data"
 _PREDICTION_TIME = "prediction_time"
 _AUTO_MPG_PREDICTION_MOMENT = "When technical characteristics are fixed, before measuring fuel efficiency"
-_AUTO_MPG_DATA_SOURCE = {
+AUTO_MPG_DATA_SOURCE = {
     "dataset_id": "uci-auto-mpg-v1", "row_id": "source_line",
     "sha256": "48b830e11feee5572525f8f1691ddb9d38d3d7b7063edcd8fca672c2a5e17d8d",
 }
@@ -80,27 +80,20 @@ def _catalog(kind: str) -> dict:
     return json.loads((_CONTENT / f"{kind}.json").read_bytes())["data"]
 
 
+def _panel_catalogs() -> dict:
+    """The content the panel parts read: the texts, the step cards, the lesson's report words, the glossary, the step
+    explanations and the predictions."""
+    texts = _catalog("texts")
+    return {
+        "python": texts["python"], "panel": texts["panel"], "step_cards": _catalog("step_cards"),
+        "lesson": _catalog("lesson"), "glossary": _catalog("glossary"), "steps": _catalog("steps"),
+        "learn": _catalog("learn"),
+    }
+
+
 def step_name(step: str) -> str:
     """Return the English name of a Track journey step."""
     return _catalog("texts")["python"]["companion"]["step_names"][step]
-
-
-def _data_card(step: Mapping, card: Mapping, declaration: Mapping, data_copy: Mapping) -> dict:
-    return {
-        **{key: step[key] for key in ("step", "n", "name", "short", "moment", "state", "decision")},
-        "picture": {
-            "kind": "row_card",
-            "caption": card["caption"]["en"].format(row_unit=data_copy["labels"]["not_stated"]),
-            "more": card["more"]["en"],
-            "illustrative": False,
-            "data": {"columns": declaration["columns"], "target": declaration["target_column"]},
-        },
-        "prepares": card["prepares"]["en"],
-        "questions": [],
-        "no_chart": None,
-        "limit": card["limit"]["en"],
-        "next": card["next"]["en"],
-    }
 
 
 def _exploration_read(steps: Mapping) -> dict:
@@ -122,6 +115,13 @@ def _exploration_read(steps: Mapping) -> dict:
 
 def argument_error(step: str, value: str | None, *, part: str) -> str | None:
     """Explain which explicit review or current-step selector is unavailable."""
+    if part in ("cards", "data", "evidence"):
+        steps = [entry["step"] for entry in json.loads((_CONTENT / "step_order.json").read_bytes())]
+        if value is not None:
+            return "This pause has no choice value"
+        if part != "cards" and step != "current" or step not in ("current", *steps):
+            return "That step is unavailable in this journey"
+        return None
     if step == _SUCCESS_CRITERION and part == "pause":
         if value is not None and value not in _CRITERION_PICKER_IDS:
             return "That value is unavailable for the success criterion"
@@ -324,6 +324,10 @@ def read(
     quality_part: str | None = None, at_sequence: int | None = None,
 ) -> dict:
     """Read the framing pause from the frozen declaration and the Study's Write journal."""
+    card_step = None
+    if part == "cards":
+        # A cards read selects one card; the pause is always read at the current step.
+        card_step, step = step, "current"
     quality_read = part == PREPARATION_QUALITY_PART
     if quality_read and (at_sequence is None or quality_part not in QUALITY_PARTS):
         raise study_write.invalid_arguments("Select a Quality part and the pause sequence.", study_write.JOURNEY)
@@ -533,7 +537,7 @@ def read(
         frame = guide.pause(review, spec["revision"], context)
         pause = guide.enrich(frame, templates, lambda *_: None)
         pause["evidence"] = []
-    elif part in ("pause", "all") and (current is None or "work" not in current):
+    elif part in ("pause", "glossary", "all") and (current is None or "work" not in current):
         resolver = lambda *_: None
         conclusion_text = None
         facts = None
@@ -581,7 +585,7 @@ def read(
                     f'**{term["term"]}**: {term["definition"]}',
                     *(explanation[key] for key in ("context", "method", "interpretation", "consequence")),
                 ]
-                if declaration["data_source"] == _AUTO_MPG_DATA_SOURCE:
+                if declaration["data_source"] == AUTO_MPG_DATA_SOURCE:
                     facts = {"observation_unit": approved["feature_observation_unit"]}
         elif current["step"] == _SPLIT and _approved_split(spec, declaration):
             restatement = copy["split_pause"]["restatement"]
@@ -698,12 +702,33 @@ def read(
             # The conclusion's text is recorded as the Decision's option (spec v2 §4.2), beside the restatement.
             pause["conclusion_text"] = conclusion_text
         pause["evidence"] = []
+    from . import step_cards
+
+    applied = applied_criterion(declaration, steps)
+    workload_id = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
+    looks = target_looks(study, journal) if look_count is None else look_count
+    evidence = step_cards.Evidence(
+        study, spec, declaration, workload_id, steps, journal, comparison, criterion_measure, applied, looks,
+        _panel_catalogs(),
+    )
+    if part in ("path", "cards", "glossary", "data", "evidence", "all"):
+        # The panel's path lines (D-627 item 2); the chat's pause read keeps the recorded option, within its byte bound.
+        step_cards.path_words(evidence)
+    if part == "data":
+        return {"schema_version": "journey/1", "language": language, "write_sequence": sequence, **step_cards.data(evidence)}
+    if part == "evidence":
+        return {"schema_version": "journey/1", "language": language, "write_sequence": sequence, **step_cards.evidence(evidence)}
     final_pill = _final_test_pill(study, declaration, comparison)
-    look_count = target_looks(study, journal) if look_count is None else look_count
+    look_count = looks
     deliverables: list[dict] = []  # T19e records them
-    cards = []
+    cards = {"schema_version": step_cards.SCHEMA, "current": None, "total": steps["total"], "steps": []}
     if part in ("cards", "all"):
-        cards.append(_data_card(steps["list"][0], card_copy, declaration, copy["data_card_text"]))
+        row_card = {"columns": declaration["columns"], "target": declaration["target_column"]}
+        select = card_step if part == "cards" else None if step == "current" else step
+        cards = step_cards.build(evidence, select=select, data_card=row_card)
+    else:
+        cards["current"] = step_cards.build(evidence, select="none")["current"]
+    on_screen = part in ("glossary", "all")
     return {
         "schema_version": "journey/1",
         "language": language,
@@ -712,7 +737,7 @@ def read(
         "pause": pause,
         **({"structural_completed": structural_completed} if training_execution and structural_completed else {}),
         **({"training_preparation": training_preparation} if training_execution and training_preparation else {}),
-        "cards": {"schema_version": "step-cards/1", "current": current["n"] if current else None, "total": steps["total"], "steps": cards},
+        "cards": cards,
         "todo": handle.todo(study, steps, deliverables, copy),
         # "Since your last visit" comes with the path's parts; the chat's read keeps its bound.
         "since": handle.since(
@@ -722,7 +747,7 @@ def read(
         # The ledger line is drawn at the foot of the path: it comes with the path's parts.
         "ledger": {"target_looks": look_count, "lines": handle.ledger_lines(
             study, journal, steps, final_pill, look_count, bool(declaration["memberships"].get(PUBLIC_CHECK)),
-        ) if part in ("path", "all") else []},
+        ) if part in ("path", "all") else [], **({"variants": step_cards.variants(evidence)} if part in ("path", "all") else {})},
         "deliverables": deliverables,
         "pills": {
             # The chat's read (`--part pause`) keeps its bound: the limits and points come with the path's parts.
@@ -730,8 +755,9 @@ def read(
             "mode": "guided",
             "final_test": final_pill,
         },
-        "glossary": glossary if part in ("glossary", "all") else {},
-        "predictions": [],
+        "glossary": step_cards.glossary(evidence, pause) if on_screen else {},
+        "predictions": step_cards.predictions(evidence) if part == "all" else [],
+        **({"brief": step_cards.brief(evidence) if step_cards.now_step(steps) == _DISCOVER_DATA else None} if part == "all" else {}),
         "whatif": None,
         "after": None,
         "claims": claims.claims(study, steps, declaration, comparison) if part in ("path", "all") else None,
@@ -1215,7 +1241,7 @@ def _finished_digest(study, declaration, steps, conclusion, copy) -> str:
     return f"{done} {line}" if line else done
 
 
-def _choice_label(name: str, selected: Sequence[str], copy: Mapping) -> str:
+def choice_label(name: str, selected: Sequence[str], copy: Mapping) -> str:
     """A model in the person's words, as the old engine's junior._model_label composes it."""
     from .variants import declared_variant
 
@@ -1299,7 +1325,7 @@ def _model_choice_pause(study, declaration, steps, choice, value, measure, copy)
         digest = copy["guide"]["decision_summary"][_MODEL_CHOICE]
         if state in ("met", "not_met"):
             digest += " " + status["line"].format(status=status[state], population=status["development"])
-        options = [{"id": name, "label": _choice_label(name, selected, copy), "value": name} for name in names]
+        options = [{"id": name, "label": choice_label(name, selected, copy), "value": name} for name in names]
         return (
             {"question": copy["pickers"]["questions"][_MODEL_CHOICE], "choice_options": options, "cited_ids": cited},
             {"digest": [digest], "explain": explain, "_resolver": resolver},
@@ -2297,6 +2323,11 @@ def _criterion_explanation(measure: str, step: Mapping, term: Mapping) -> list[s
 
 def recorded_criterion(study: Path, step_name: str, record: Mapping) -> str:
     """Render a criterion receipt using the Workload pinned by its Decision."""
+    value = _criterion_value(study, record)
+    return guide.recorded_decision(step_name, record, value, _catalog("texts")["python"]["recorded_decision"])
+
+
+def _criterion_value(study: Path, record: Mapping) -> Mapping:
     from ...core import revisions, study as layout
 
     original_spec = layout.read_spec(study)
@@ -2308,13 +2339,20 @@ def recorded_criterion(study: Path, step_name: str, record: Mapping) -> str:
         choice["value"] for choice in criterion_options(workload, metric)
         if criterion_id(choice["value"]) == record["option_id"]
     )
-    return guide.recorded_decision(step_name, record, value, _catalog("texts")["python"]["recorded_decision"])
+    return value
 
 
 def recorded_proposal(study: Path, step_name: str, record: Mapping) -> str:
     """Render the receipt from the adopted text and the ledger at the time of the Decision."""
     copy = _catalog("texts")["python"]["recorded_decision"]
+    return guide.recorded_decision(step_name, record, proposal_value(study, record, copy), copy)
+
+
+def proposal_value(study: Path, record: Mapping, copy: Mapping) -> object:
+    """The value a recorded journey Decision adopted, as the receipt's basis compares the person's words with it."""
     step = record["question_id"].removeprefix("journey:")
+    if step == _SUCCESS_CRITERION:
+        return _criterion_value(study, record)
     guided = record.get("source") == decisions.GUIDE_RESTATEMENT_SOURCE and step in (_FEATURE_AVAILABILITY, _MODEL_VARIANT)
     if step == _PREDICTION_TIME or guided:
         # A guide-restated alternative has no evidence value: its restatement is what the words are read against.
@@ -2338,7 +2376,7 @@ def recorded_proposal(study: Path, step_name: str, record: Mapping) -> str:
             **value, "rare_category_min_rows": 0,
             "data_contingent": looks_before > 0, "target_looks_before": looks_before,
         }
-    return guide.recorded_decision(step_name, record, value, copy)
+    return value
 
 
 def applied_criterion(workload: Mapping, step_view: Mapping) -> _CriterionValue | None:

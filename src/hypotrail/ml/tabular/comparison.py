@@ -248,6 +248,25 @@ def _fold_differences(by_fold: dict, metric: str) -> dict:
     return result
 
 
+def fold_errors(study: Path, control_id: str, candidate_id: str) -> dict[str, list[dict]]:
+    """Read two development Assessments' errors on the declared folds, by Configuration, without refitting."""
+    spec = layout.read_spec(study)
+    evaluator.refuse_protected(spec, stage="study")
+    if layout.tabular_workload_ref(spec) is None:
+        raise _invalid_comparison()
+    control, candidate, _ = _checked_pair(study, spec, control_id, candidate_id)
+    rows = csv_rows(artifacts.read_verified(study, control["population"]))
+    folds = {row["row_id"]: int(row["fold"]) for row in rows if row["partition"] == DEV}
+    _check_sizes(len(folds), control, candidate)
+    targets, reference = _points(study, control, tuple(folds))
+    other, predictions = _points(study, candidate, tuple(folds))
+    if list(other.items()) != list(targets.items()):
+        raise _invalid_comparison()
+    return intervals.per_fold_errors(
+        targets, {control["configuration"]: reference, candidate["configuration"]: predictions}, folds,
+    )
+
+
 def selection(study: Path, comparison_ids: Sequence[str], *, metric: str = "mae") -> dict:
     """Read the fold errors, paired fold differences and one-standard-error rule without refitting."""
     spec = layout.read_spec(study)

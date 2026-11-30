@@ -812,6 +812,10 @@ def comparison_walk(tmp_path_factory):
             reads[state] = read
             if state in KEPT_STATES:
                 kept.update(kept_reads(study, state))
+                for part in ("cards", "glossary", "data", "evidence", "all"):
+                    code, raw, err = run_cli("journey", "--study", study, "--part", part, "--json")
+                    assert code == 0 and err == "", (state, part, raw)
+                    reads[f"{state}.{part}"] = raw
             if state == "13-model_choice-run":
                 reads["13-explicit"] = read_pause(study, "--step", "model_choice")
             if state == "14-model_choice-pause":
@@ -976,6 +980,86 @@ def test_state_eighteen_is_finished_with_no_pending_decision(comparison_walk):
     code, status, err = run_json("status", "--study", study)
     assert code == 0 and err == ""
     assert status["next_step"]["kind"] is None and status["next_step"]["to_handle"] == []
+
+
+def _keys(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield key
+            yield from _keys(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _keys(item)
+
+
+def test_the_panel_parts_the_chat_and_the_panel_read_at_each_state(comparison_walk):
+    """`--part cards` serves Now's card alone (the read tool's bound is checked on it in tools-read.test.ts);
+    `--part glossary` the screen's terms; `data` holds no sampled row before a write records that look;
+    `evidence` holds aggregates and no per-row value (D-627, #306)."""
+    _, reads, _, _ = comparison_walk
+    for state in KEPT_STATES:
+        cards = json.loads(reads[f"{state}.cards"])["cards"]
+        whole = json.loads((KEPT / f"{state}.journey.out").read_text(encoding="utf-8"))["cards"]
+        assert cards["current"] == whole["current"], state
+        assert [card["n"] for card in cards["steps"]] == ([whole["current"]] if whole["current"] else []), state
+        glossary = json.loads(reads[f"{state}.glossary"])["glossary"]
+        assert set(glossary) == set(json.loads((KEPT / f"{state}.journey.out").read_text(encoding="utf-8"))["glossary"]), state
+        data = json.loads(reads[f"{state}.data"])
+        assert data["sample"] is None and data["development"]["rows"] == 400, state
+        evidence = json.loads(reads[f"{state}.evidence"])["values"]
+        assert not set(_keys(evidence)) & {"row_id", "points", "rows", "items", "cells", "per_item"}, state
+    final = json.loads(reads["18-done.evidence"])["values"]
+    assert {"final_test.evaluation", "evaluate.regression", "diag.regression", "fit.linear", "split"} <= set(final["bySlot"])
+
+
+def _resolved(by_id, record_id, path):
+    from hypotrail.core.cite import parse_path
+
+    node = by_id.get(record_id)
+    for name in parse_path(path):
+        if isinstance(node, list) and name.isdigit() and int(name) < len(node):
+            node = node[int(name)]
+        elif isinstance(node, dict) and name in node:
+            node = node[name]
+        else:
+            return None
+    return node
+
+
+def _citations(value):
+    """Every citation in a read: a cited segment, a card's `cites` entry or a verdict, each naming a record, a path and
+    the value cited there."""
+    if isinstance(value, dict):
+        record = value.get("record_id", value.get("result_id"))
+        if isinstance(record, str) and isinstance(value.get("path"), str) and "value" in value:
+            yield record, value["path"], value["value"]
+        for item in value.values():
+            yield from _citations(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _citations(item)
+
+
+# Debt of #450: `claims` (T19c, #475) cites each criterion bound at the reference's MAE path, which holds the reference's
+# error and not the bound (`claims.py` `_criterion`); the evidence part cannot resolve it until claims cites a served bound.
+UNRESOLVED_PARTS = ("claims",)
+
+
+def test_every_citation_of_the_read_resolves_in_the_evidence_part(comparison_walk):
+    """Each citation of the `--part all` read (cards, their cites and verdicts, the path's lines, the glossary's
+    examples, the predictions, the pause and the pills) is served by `--part evidence` at the cited record and path,
+    with the cited value (#306 item 4). `UNRESOLVED_PARTS` is named Debt."""
+    _, reads, _, _ = comparison_walk
+    for state in KEPT_STATES:
+        read = json.loads(reads[f"{state}.all"])
+        by_id = json.loads(reads[f"{state}.evidence"])["values"]["byId"]
+        cited = list(_citations({key: value for key, value in read.items() if key not in UNRESOLVED_PARTS}))
+        assert cited, state
+        for record_id, path, value in cited:
+            served = _resolved(by_id, record_id, path)
+            assert isinstance(served, (int, float)) and isinstance(value, (int, float)) and math.isclose(
+                served, value, rel_tol=1e-9, abs_tol=1e-12,
+            ), (state, record_id, path, value, served)
 
 
 def test_the_kept_reads_are_the_walks_own(comparison_walk):
