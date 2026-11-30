@@ -73,7 +73,7 @@ def test_each_assembled_turn_equals_the_twins_chat_turn(walked):
     ])
 
 
-def test_each_run_report_ends_with_its_details_line(walked):
+def test_each_advance_report_ends_with_its_details_line(walked):
     _, result = walked
     details = result["walk"]["details"]
     # The models, the two variants, and the opening of the final test (B4 of §4.5).
