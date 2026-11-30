@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from hypotrail.ml.tabular import journey
+from hypotrail.core import journey as guide
 
 
 @pytest.mark.parametrize("status", ["met", "not_met", "uncertain", "not_assessed"])
@@ -41,3 +42,91 @@ def test_single_variant_and_rmse_keep_the_original_regression_summary():
     ]
     assert "the mean absolute error (MAE) and its paired interval" in templates["digest"][0]
     assert templates["digest"][0].endswith("The success criterion is not met on the development set.")
+
+
+@pytest.mark.parametrize("objective", ["Test a synthetic prediction.", "Aim for {target_error}.", "Predict within 3 units."])
+def test_model_choice_explanation_cites_the_checked_comparison(objective):
+    checked = {"verified_comparison": {
+        "comparison_id": "synthetic-comparison",
+        "tabular": {
+            "models": {"control": {"mae": 7.25}, "candidate": {"mae": 3.75, "mean_residual": 0.25}},
+            "differences": {"mae": {"point": -3.50, "low": -4.0, "high": -3.0}},
+        },
+    }}
+    declaration = {
+        "target_unit": "mpg", "brief": {"objective": objective},
+    }
+    templates, facts, resolver = journey._model_choice_explanation(checked, declaration, workload_id="synthetic")
+    explanation = guide.enrich({}, {"explain": templates}, resolver, facts=facts)["explain"]
+    cited = [part for part in explanation if "record_id" in part]
+    assert [(part["path"], part["text"]) for part in cited] == [
+        ("tabular.models.candidate.mae", "3.75"),
+        ("tabular.models.control.mae", "7.25"),
+        ("tabular.differences.mae.point", "-3.50"),
+        ("tabular.differences.mae.low", "-4.00"),
+        ("tabular.differences.mae.high", "-3.00"),
+        ("tabular.models.candidate.mean_residual", "0.25"),
+    ]
+    assert {part["record_id"] for part in cited} == {"synthetic-comparison"}
+    text = "".join(part["text"] for part in explanation)
+    assert ("The intended use is: " in text) == (objective == "Test a synthetic prediction.")
+    assert "{target_error}" not in text and "Predict within 3 units" not in text
+    assert text.endswith("Changing the model choice reuses the stored predictions and the evaluation; nothing is refitted.")
+
+
+@pytest.mark.parametrize("selected, capture", [
+    ("fit.linear", None), ("fit.variant:2", "ebm"), ("fit.baseline", "reference"),
+])
+def test_selected_model_binds_the_kept_proposal_and_all_comparisons(selected, capture):
+    folder = Path(__file__).parent / "fixtures/parity/reference-en"
+    transcript = json.loads((folder / "12-model_choice.chat.json").read_text())
+    expected = (json.loads((folder / f"14-model_choice-pause.{capture}.json").read_text())["proposal"]["result"]["restatement"]
+                if capture else transcript[4]["record"]["value"])
+    checked = _checked_models()
+    context, templates = journey._model_choice_picker(checked, selected)
+    assert context == {"restatement": expected, "cited_ids": list(checked["comparison_ids"])}
+    assert templates["value"] == {"id": selected, "words": expected}
+    assert templates["proposal"] == transcript[3]["parts"][1]["text"].replace(transcript[4]["record"]["value"], expected)
+
+
+def _checked_models():
+    return {
+        "configurations": {"linear": [], "ridge_nested_cv": [], "ebm": []}, "metric": "mae",
+        "comparison_ids": ("linear-comparison", "ridge-comparison", "ebm-comparison"),
+        "one_se": {"pick": "linear"}, "criterion": {"assessment": {"status": "met", "business_met": True}},
+    }
+
+
+@pytest.mark.parametrize("selected, pick, status, business_met", [
+    ("fit.linear", "ebm", "met", True), ("fit.linear", "linear", "uncertain", True),
+    ("fit.linear", "linear", "met", False),
+    ("fit.variant:3", "linear", "met", True),
+])
+def test_unsubstantiated_model_proposals_are_unavailable(selected, pick, status, business_met):
+    from hypotrail.core.errors import InvalidInputError
+
+    checked = _checked_models()
+    checked.update(one_se={"pick": pick}, criterion={"assessment": {"status": status, "business_met": business_met}})
+    with pytest.raises(InvalidInputError):
+        journey._model_choice_picker(checked, selected)
+
+
+@pytest.mark.parametrize("configurations", [
+    ("ridge_nested_cv", "ridge_weaker", "ridge_stronger"),
+    ("hgb", "drop_group:Engine"),
+    ("ridge_nested_cv",),
+])
+def test_variants_without_a_captured_proposal_repeat_the_offered_label(configurations):
+    # No approved capture records these selected restatements. The contract here is
+    # exact reuse of the offered label, including the variant's ordinal and change.
+    checked = _checked_models()
+    checked["configurations"] = dict.fromkeys(("linear", *configurations), [])
+    checked["comparison_ids"] = tuple(f"{name}-comparison" for name in checked["configurations"])
+    picker, _ = journey._model_choice_picker(checked)
+    transcript = json.loads((Path(__file__).parent / "fixtures/parity/reference-en/12-model_choice.chat.json").read_text())
+    for option in picker["choice_options"][1:-1]:
+        context, templates = journey._model_choice_picker(checked, option["id"])
+        label = option["label"]
+        assert context == {"restatement": label, "cited_ids": picker["cited_ids"]}
+        assert templates["value"] == {"id": option["id"], "words": label}
+        assert templates["proposal"] == transcript[3]["parts"][1]["text"].replace(transcript[4]["record"]["value"], label)

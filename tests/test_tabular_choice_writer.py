@@ -1,6 +1,7 @@
 """Scoped native Model choice writes on invented Development fits."""
 
 import csv
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -10,7 +11,7 @@ from test_tabular_run import authorize_export, development_study, execute
 
 from hypotrail.core import artifacts, canonical, decisions, lock, study as layout, write_journal
 from hypotrail.core.errors import HypotrailError, IntegrityError
-from hypotrail.ml.tabular import comparison, development, models_records, variants
+from hypotrail.ml.tabular import comparison, development, journey, models_records, variants
 from hypotrail.ml.tabular.configuration import Preparation
 
 
@@ -211,7 +212,13 @@ def test_scoped_writer_compares_only_the_next_bound_development_pair(development
         return bootstrap(control, challenger, *args)
     with monkeypatch.context() as guard:
         guard.setattr(comparison, "_bootstrap", count_bootstrap)
-        judged = models_records.choice_selection_evidence(token, criterion_for="linear")["criterion"]
+        selection = models_records.choice_selection_evidence(token, criterion_for="linear")
+        judged = selection["criterion"]
+    proposal, templates = journey._model_choice_picker(selection, "fit.linear")
+    capture = Path(__file__).parent / "fixtures/parity/reference-en/12-model_choice.chat.json"
+    words = canonical.loads(capture.read_bytes())[4]["record"]["value"]
+    assert proposal == {"restatement": words, "cited_ids": comparison_ids}
+    assert templates["value"] == {"id": "fit.linear", "words": words}
     assert checked == ["linear"]
     assert judged["decision_id"] == criterion["decision_id"] and judged["measure_decision_id"] == measure["decision_id"]
     assert judged["value"]["min_share"] == 0.2
