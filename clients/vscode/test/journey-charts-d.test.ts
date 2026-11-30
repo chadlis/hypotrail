@@ -49,7 +49,7 @@ test("step 12's two charts, the paired intervals' fold and the budget line equal
   const budget = matching(current, (e) => e.tag === "div" && e.classes.includes("sc-budget"), 6)[0];
   const drawn = await evaluate(`(() => {
     const chartState = ${JSON.stringify(chartState)};
-    return ChartHarness.render([Hypotrail.components.stepBudget(ChartHarness.context(chartState), chartState.card)]);
+    return ChartHarness.render([Hypotrail.parts.stepcard.budget(ChartHarness.context(chartState), chartState.card)]);
   })()`);
   assert.deepEqual(differences(drawn, budget), []);
 });
