@@ -23,7 +23,13 @@ CAPTURES = (
     ("09-train_eda-run.json", "043f0305778867172a73087ccfee4039fd8169136bca99e0741356dd26b68343"),
     ("10-train_eda-read.json", "00bdd819f7ed5508f7d84519a46447b3287df30299192fc4a15b403ba0bbab98"),
 )
-ORACLE_SHA256 = "9aadc7530e2878b60caeccd510dcf928352ff49eb5acb8b14592593713af5515"
+CHAT_CAPTURES = {
+    2: ("02-prediction_time.chat.json", "b8d78fbb80fca876dcd61fe82d2e01cd1609dd36975929dd6c32ee96e9367815"),
+    3: ("03-feature_availability.chat.json", "f5720835761604c39b3f9e5d4cd622bd962f257c55978950bd845882de27102f"),
+    5: ("05-error_metric.chat.json", "4dff003d7df260583c6fd52ef6b03b7f88bd9613e1638ff66c5a4c3f8c4ffba3"),
+    8: ("08-preprocessing.chat.json", "32b6e2ff266816c18f582428da65e7a6b37955f762844bb44be743a5391964d7"),
+}
+ORACLE_SHA256 = "70e26cb274597552ece0bed898cfd83f6542cbac0d84b19c2c61bfd38d03a32c"
 VALUES = ("continue", "declared", "keep:[]", "declared", "mae", "mae_reduction:0.1")
 
 
@@ -36,13 +42,28 @@ def require(condition):
         raise FramingMismatch
 
 
+def _pinned_capture(reference, name, digest):
+    raw = bounded(reference / name)
+    if hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError("The public framing capture did not verify")
+    return json.loads(raw)
+
+
+def _explanation(chat):
+    return "\n\n".join(block["text"] for block in chat[2]["explain"] if block["k"] == "eng")
+
+
 def project(reference):
+    chats = {number: _pinned_capture(reference, *capture) for number, capture in CHAT_CAPTURES.items()}
+    copy = {
+        2: {"explain": _explanation(chats[2])},
+        3: {"digest": chats[3][0]["parts"][1]["text"], "explain": _explanation(chats[3])},
+        5: {"digest": chats[5][0]["parts"][1]["text"]},
+        8: {"comparison_option": chats[8][0]["parts"][3]["text"]},
+    }
     expected = []
     for number, (name, digest) in enumerate(CAPTURES, 1):
-        raw = bounded(reference / name)
-        if hashlib.sha256(raw).hexdigest() != digest:
-            raise ValueError("The public framing capture did not verify")
-        action = json.loads(raw)["summary"]["next_action"]
+        action = _pinned_capture(reference, name, digest)["summary"]["next_action"]
         pause = action["pause"]
         position = {**pause["position"], "n": number}
         expected.append({
@@ -55,6 +76,8 @@ def project(reference):
                 ],
             },
         })
+        if number in copy:
+            expected[-1]["copy"] = copy[number]
     return json.dumps(expected, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
 
 
@@ -70,6 +93,11 @@ def check_pause(response, expected, sequence):
         and all(type(actual["position"][key]) is int for key in ("n", "total", "completed"))
         and options == wanted["options"] and all(type(option["recommended"]) is bool for option in options)
     )
+    for name, text in expected.get("copy", {}).items():
+        segments = actual.get(name)
+        require(isinstance(segments, list)
+                and all(isinstance(segment, dict) and isinstance(segment.get("text"), str) for segment in segments)
+                and "".join(segment["text"] for segment in segments) == text)
     return actual
 
 
