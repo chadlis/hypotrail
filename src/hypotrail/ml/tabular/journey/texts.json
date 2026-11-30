@@ -1191,6 +1191,7 @@
         "target_looks": "This preparation is proposed after {looks} look(s) at the target ({activities}).",
         "motivating_analyses": "{motivating} of the analyses that motivate it read the target.",
         "variant_explanation": "{variant} is proposed after the diagnostics of the linear model showed a pattern it does not follow: a trial chosen after seeing these rows, so its comparison is recorded as data-contingent.",
+        "shape_signal": "the shape of {features}",
         "interaction_signal": "an effect that varies with {features}",
         "ebm_question": "Does a readable non-linear model predict with a smaller error by following what the linear model misses: {signal}?",
         "ebm_recommendation": "The diagnostics of the linear model flag {signal}: the Explainable Boosting Machine (EBM), a readable non-linear model, is drafted beside the penalty chosen by nested cross-validation to test it. Each variant spends one trial of the budget of three and adds a little selection optimism; the EBM, chosen after the diagnostics, is recorded as data-contingent.",

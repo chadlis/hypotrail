@@ -700,7 +700,10 @@ def read(
             }
             resolver = _training_resolver(training_summary)
         elif current["step"] == _MODEL_VARIANT and model_selection is not None:
-            context, templates = _variant_proposal(declaration, model_selection)
+            recorded_questions = {
+                row["question_id"] for row in scoped_records if row["revision"] == spec["revision"]
+            }
+            context, templates = _current_variant_pause(declaration, model_selection, recorded_questions)
         else:
             context = {"availability": "blocked"}
             templates = {}
@@ -889,6 +892,50 @@ def _variant_proposal(workload: Mapping, read: Mapping) -> tuple[guide.PauseCont
         return {"availability": "blocked"}, {}
     option = {"id": identifier, "label": copy["trials"]["tuned"], "value": draft, "recommended": True}
     return {"question": copy["pickers"]["questions"][_MODEL_VARIANT], "choice_options": [option], "cited_ids": cited_ids}, {}
+
+
+def _current_variant_pause(
+    workload: Mapping, read: Mapping, recorded_questions: set[str],
+) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+    # The pinned draft describes the first three nonlinearity flags, in diagnostic order.
+    features = read["nonlinear_features"][:3]
+    context, templates = _variant_proposal(workload, {**read, "nonlinear_features": features})
+    if context.get("availability") == "blocked":
+        return context, templates
+
+    copy = _catalog("texts")["python"]
+    if "restatement" in context:
+        value = templates["value"]
+        identifier = value["id"]
+        templates["proposal"] = _guided_proposal(_MODEL_VARIANT, value["words"], copy)
+        preparation = copy["preparation"]
+        signal = preparation["shape_signal"].format(features=_join_guide_words(features))
+        why = " ".join((
+            preparation["ebm_recommendation"].format(signal=signal), preparation["family_summary"],
+            copy["trials"]["advice"]["shortlist.try_nonlinear"],
+        ))
+    else:
+        identifier = context["choice_options"][0]["id"]
+        why = copy["guide"]["recommendation_reasons"][_MODEL_VARIANT]
+    templates["digest"] = [copy["guide"]["decision_summary"][_MODEL_VARIANT]]
+    templates["recommended"] = {"value_id": identifier, "why": why}
+
+    audience = copy["audience"]
+    pending = [
+        _guide_decision_words(step, audience) for step in (_MODEL_VARIANT, "model_choice", "final_test", "conclusion")
+        if f"journey:{step}" not in recorded_questions
+    ]
+    limits = []
+    if pending:
+        limits.append({
+            "code": "unconfirmed_decisions", "text": audience["guide_status"]["unconfirmed"].format(decisions=_join_guide_words(pending)),
+        })
+    wording = copy["defensibility"]["limits"]
+    limits.append({"code": "validation_is_not_independent", "text": wording["validation_is_not_independent"]})
+    if workload.get("data_source") == _AUTO_MPG_DATA_SOURCE:
+        limits.append({"code": "public_data_already_explored", "text": wording["public_data_already_explored"]})
+    templates["limitations"] = limits
+    return context, templates
 
 
 def duplicate_counts(out: Mapping[str, int]) -> dict[str, int]:
