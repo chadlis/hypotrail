@@ -753,13 +753,18 @@ def variant_fit_receipts(
     return tuple(fits)
 
 
-def _variant_manifests(study: Path) -> list[dict]:
+def _variant_manifests(study: Path, *, owned_handles=False) -> list[dict]:
     manifests = []
     # The writer counts an Attempt once its manifest exists, even without an end receipt.
     for identifier in layout.attempt_ids(study):
         if not _ID.fullmatch(identifier):
             raise _invalid_prefix()
-        manifest = _owned_record(study, layout.attempt_manifest_path(identifier))
+        relative = layout.attempt_manifest_path(identifier)
+        if owned_handles:
+            manifest = _owned_record(study, relative)
+        else:
+            _require_owned_path(study, relative)
+            manifest = layout.read_manifest(study, identifier)
         if manifest["attempt_id"] != identifier:
             raise _invalid_prefix()
         manifests.append(manifest)
@@ -806,7 +811,7 @@ def pending_variant_fit(
         or not history or not history[0]["applies"] or variant_fit_receipts(evidence, entries, stored, chosen) != fits
     ):
         raise _invalid_prefix()
-    manifests = _variant_manifests(study)
+    manifests = _variant_manifests(study, owned_handles=True)
     variants.require_variant_slot(spec, manifests, config_id)
     if len(variants.used_variants(spec, manifests).union(chosen)) > variants.MAX_VARIANTS:
         raise _invalid_prefix()
