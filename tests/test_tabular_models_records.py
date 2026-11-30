@@ -596,6 +596,7 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         assert refreshed["pause"]["kind"] == "decision" and refreshed["pause"]["question"].endswith("Do you adopt this decision?")
         assert refreshed["pause"]["then"] is None and "work" not in refreshed["steps"]["current"]
         assert write_journal.entries(study) == snapshot
+        _answer_current_pair(study, cited, refreshed["pause"], snapshot, monkeypatch, no_inventory)
         return
     with pytest.raises(SystemExit), lock.writer_lock(study), write_journal.writing(
         study, study_write.RUN_ML, "synthetic-interrupted-variant", has_attempt=True,
@@ -611,3 +612,98 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
     assert code == 0 and err == "", pending
     assert pending["pause"]["id"] == "model_variant"
     assert pending["pause"]["kind"] == "blocked" and pending["pause"]["options"] == []
+
+
+def _answer_current_pair(study, cited, proposal, snapshot, monkeypatch, no_inventory):
+    from hypotrail import cli
+    from hypotrail.ml.tabular import journey
+
+    option_id = proposal["value"]["id"]
+    assert option_id == 'variants:["ridge_nested_cv","ebm"]'
+    adopt, = (item["label"] for item in proposal["options"] if item["id"] == "adopt")
+    args = [
+        "decide", "--study", study, "--author", "proxy", "--source", "Synthetic fixture",
+        "--question-id", "journey:model_variant", "--option-id", option_id,
+        "--question", proposal["question"], "--option", adopt, "--request-id", "synthetic-adopt-bound",
+    ]
+    with monkeypatch.context() as guard:
+        guard.setattr(models_records, "models_diagnostics", lambda _: {
+            "linear_checks": {"flags": [{"check": "nonlinearity", "feature": "synthetic-shape"}]},
+        })
+        guard.setattr(decisions, "held_ids", no_inventory)
+        guard.setattr(layout, "assessment_records", no_inventory)
+        guard.setattr(layout, "comparison_records", no_inventory)
+        guard.setattr(journey, "_variant_review", no_inventory)
+        for channel, words in (("chat_choice", []), ("chat_relayed", ["Synthetic typed fixture words"])):
+            def capture(_study, *, prepare_answer, **_kwargs):
+                answer = prepare_answer(None)
+                assert answer["question"] == proposal["question"] and answer["option"] == adopt
+                assert answer["option_id"] == option_id and answer["cited_ids"] == sorted(cited)
+                assert answer["words"] == {
+                    "texts": words or [adopt], "channel": channel, "by": None, "authenticated": False,
+                }
+                assert "_variant_proposal" not in answer
+                return answer, False
+
+            with monkeypatch.context() as intercept:
+                intercept.setattr(decisions, "decide", capture)
+                code, receipt, err = run_json(
+                    "journey", "answer", "--study", study, "--pause", "model_variant", "--option", "adopt",
+                    "--channel", channel, "--request-id", "synthetic-capture-only", "--read-sequence", len(snapshot),
+                    *(["--words", *words] if words else []),
+                )
+                assert code == 0 and not err, receipt
+                assert receipt["decision"]["words"]["channel"] == channel
+        cite = [arg for identifier in cited for arg in ("--artifact", identifier)]
+        with monkeypatch.context() as tuned_only:
+            tuned_only.setattr(models_records, "models_diagnostics", lambda _: {"linear_checks": {"flags": []}})
+            code, tuned, err = run_json("journey", "--study", study, "--part", "pause")
+            assert code == 0 and not err and tuned["pause"]["kind"] == "choice"
+            code, refused, _ = run_json(*args, "--read-sequence", len(snapshot), *cite)
+            assert code != 0 and refused["error"]["code"] == "INVALID_ARGUMENTS"
+        with monkeypatch.context() as malformed:
+            native_read = journey.read
+
+            def broken_pause(*args, **kwargs):
+                view = native_read(*args, **kwargs)
+                view["pause"].update(kind="action", options=[{"id": "continue", "label": "Continue"}])
+                return view
+
+            malformed.setattr(journey, "read", broken_pause)
+            code, refused, _ = run_json(
+                *args, "--option-id", "continue", "--option", "Continue", "--read-sequence", len(snapshot), *cite,
+            )
+            assert code != 0 and refused["error"]["code"] == "INVALID_ARGUMENTS"
+        # The core rebuilds the proposal under DECIDE's lock even for a prepared answer.
+        prepared = {
+            "question": proposal["question"], "option": adopt, "author": "proxy", "source": "Synthetic fixture",
+            "question_id": "journey:model_variant", "option_id": option_id, "words": None,
+            "cited_ids": sorted(cited[:-1]),
+        }
+        with pytest.raises(InvalidInputError, match="must cite the current journey proposal"):
+            decisions.decide(
+                study, author="proxy", request_id="synthetic-misprepared", read_sequence=len(snapshot),
+                prepare_answer=lambda _: prepared, journey_pause=cli._journey_pause, journey_choice=cli._journey_choice,
+            )
+        # Without the native resolver, even a private-looking input key grants no citation authority.
+        with monkeypatch.context() as ordinary:
+            ordinary.setattr(decisions, "held_ids", lambda _: set(cited))
+            with pytest.raises(InvalidInputError) as missing:
+                decisions.decide(
+                    study, author="proxy", request_id="synthetic-generic", read_sequence=len(snapshot),
+                    prepare_answer=lambda _: {**prepared, "_variant_proposal": True, "cited_ids": ["outside"]},
+                )
+            assert missing.value.code == "CITED_ID_NOT_FOUND"
+        code, wrong, _ = run_json(*args, "--read-sequence", len(snapshot), *cite[:-2])
+        assert code != 0 and wrong["error"]["code"] == "INVALID_ARGUMENTS"
+        code, outside, _ = run_json(*args, "--option-id", 'variants:["ridge_stronger"]', "--read-sequence", len(snapshot), *cite)
+        assert code != 0 and outside["error"]["code"] == "INVALID_ARGUMENTS"
+        code, stale, _ = run_json(*args, "--read-sequence", len(snapshot) - 1, *cite)
+        assert code != 0 and stale["error"]["code"] == "STUDY_CHANGED"
+        assert write_journal.entries(study) == snapshot
+        code, answer, err = run_json(*args, "--read-sequence", len(snapshot), *cite)
+        assert code == 0 and not err, answer
+        assert answer["decision"]["cited_ids"] == sorted(cited)
+        code, replay, err = run_json(*args, "--read-sequence", len(snapshot), *cite)
+        assert code == 0 and not err and replay["replayed"] and replay["decision"] == answer["decision"]
+        assert len(write_journal.entries(study)) == len(snapshot) + 2

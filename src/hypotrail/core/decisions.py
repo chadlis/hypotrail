@@ -60,12 +60,13 @@ a later Assessment, and no decision that applies cites it. Each comes with the o
 
 import contextlib
 from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass
 from functools import partial
 import re
 import uuid
 from pathlib import Path
 
-from hypotrail.core import artifacts, contracts, deviations, evaluator, exposure, ranking_reviews, requests, revisions, study_write, write_journal  # `deviations` imports this module too: each uses the other only when called
+from hypotrail.core import artifacts, canonical, contracts, deviations, evaluator, exposure, ranking_reviews, requests, revisions, study_write, write_journal  # `deviations` imports this module too: each uses the other only when called
 from hypotrail.core import explorations
 from hypotrail.core import study as layout
 from hypotrail.core.errors import InvalidInputError
@@ -451,7 +452,32 @@ def _is_journey_question(question_id) -> bool:
     return isinstance(question_id, str) and question_id.startswith("journey:")
 
 
-def _check_journey_reply(study, spec, wanted, journey_pause, journey_choice) -> None:
+@dataclass(frozen=True)
+class VariantProposalEvidence:
+    """The current native proposal and its authenticated Models receipt pair."""
+
+    study: Path
+    revision: str
+    sequence: int
+    journal_digest: str
+    assessments: tuple[str, str]
+    question: str
+    option: str
+    option_id: str
+
+    def require_match(self, study, spec, read_sequence, wanted):
+        citations = {self.revision, *self.assessments}
+        if (
+            self.study != study.resolve() or self.revision != spec["revision"] or self.sequence != read_sequence
+            or canonical.digest(write_journal.entries(study)) != self.journal_digest
+            or len(citations) != 3 or sorted(citations) != wanted["cited_ids"]
+            or wanted["question_id"] != "journey:model_variant" or wanted["option_id"] != self.option_id
+            or self.question != wanted["question"] or self.option != wanted["option"]
+        ):
+            raise _invalid("The Decision must match the current Models evidence and Variants proposal.")
+
+
+def _check_journey_reply(study, spec, wanted, journey_pause, journey_choice) -> VariantProposalEvidence | None:
     pause = journey_pause(study, spec) if journey_pause is not None else None
     if pause is None or not pause["id"] or wanted["question_id"] != f"journey:{pause['id']}":
         raise _invalid("--question-id must name the current journey step")
@@ -465,6 +491,8 @@ def _check_journey_reply(study, spec, wanted, journey_pause, journey_choice) -> 
         if set(selection["cited_ids"]) != set(wanted["cited_ids"]):
             raise _invalid("--artifact must cite the current journey proposal")
     else:
+        if "_variant_proposal" in pause:
+            raise _invalid("--option-id must name the verified option of the current Variants proposal")
         offered = next((entry for entry in pause["options"] if entry["id"] == option_id), None)
         if pause["kind"] != "action" or option_id != "continue" or offered is None:
             raise _invalid("--option-id must name a recordable option of the current journey pause")
@@ -473,6 +501,7 @@ def _check_journey_reply(study, spec, wanted, journey_pause, journey_choice) -> 
         raise _invalid("--question must match the text of the current journey question")
     if wanted["option"] != option:
         raise _invalid("--option must match the label of the current journey option")
+    return selection.get("_variant_proposal") if selection else None
 
 
 
@@ -571,12 +600,19 @@ def _decide_locked(
     if recorded is not None:
         return recorded, True
     spec = layout.read_spec(study)  # read under the lock, after the stale check
-    held = held_ids(study)
     wanted = wanted(None) if prepared else wanted
     journey_reply = not prepared and _is_journey_question(wanted["question_id"])
-    if journey_reply and journey_before_citations:
+    variant_reply = wanted["question_id"] == "journey:model_variant" and journey_pause is not None
+    proposal = None
+    if variant_reply:
+        proposal = _check_journey_reply(study, spec, wanted, journey_pause, journey_choice)
+    if isinstance(proposal, VariantProposalEvidence):
+        proposal.require_match(study, spec, read_sequence, wanted)
+        missing = set()
+    else:
+        missing = set(wanted["cited_ids"]) - held_ids(study)
+    if journey_reply and journey_before_citations and not variant_reply:
         _check_journey_reply(study, spec, wanted, journey_pause, journey_choice)
-    missing = set(wanted["cited_ids"]) - held
     cited_explorations = {identifier for identifier in missing if identifier.startswith("exploration-")}
     if cited_explorations:
         missing.difference_update(explorations.citations(study, cited_explorations, revisions.revision_specs(study)))
@@ -588,7 +624,7 @@ def _decide_locked(
             stage=STAGE,
             details={"ids": unknown},
         )
-    if journey_reply and not journey_before_citations:
+    if journey_reply and not journey_before_citations and not variant_reply:
         _check_journey_reply(study, spec, wanted, journey_pause, journey_choice)
     if wanted["question_id"] == ranking_reviews.QUESTION_ID:
         ranking_reviews.require_confirmation(study, spec, wanted)

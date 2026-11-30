@@ -338,6 +338,7 @@ def read(
     step: str = "current", value: str | None = None, marked_preparation: bool = False, training_execution: bool = False,
     quality_part: str | None = None, at_sequence: int | None = None,
     capture_models: Callable[[models_records.ModelsEvidence], None] | None = None,
+    _capture_variant_models: Callable[[models_records.ModelsEvidence | None], None] | None = None,
 ) -> dict:
     """Read the framing pause from the frozen declaration and the Study's Write journal."""
     quality_read = part == PREPARATION_QUALITY_PART
@@ -711,6 +712,10 @@ def read(
                 row["question_id"] for row in scoped_records if row["revision"] == spec["revision"]
             }
             context, templates = _current_variant_pause(declaration, model_selection, recorded_questions)
+            if _capture_variant_models is not None:
+                # A native picker or blocked pause must also suppress the standalone review fallback.
+                supported = model_selection["draft"] == ("ridge_nested_cv", "ebm") and "restatement" in context
+                _capture_variant_models(models if supported else None)
         else:
             context = {"availability": "blocked"}
             templates = {}

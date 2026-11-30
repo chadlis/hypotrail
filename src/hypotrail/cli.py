@@ -1274,9 +1274,11 @@ def _journey_answer(args) -> int:
     if read_sequence < 0:
         raise invalid
 
-    def read_pause(*, step="current", value=None, **proof):
+    def read_pause(*, step="current", value=None, for_answer=False, **proof):
         current = layout.read_spec(args.study)
         evaluator.refuse_protected(current, stage="journey")
+        if for_answer and args.pause == "model_variant":
+            return {"pause": _journey_pause(args.study, current)}
         return journey.read(
             args.study, current, layout.tabular_workload_ref(current), part="pause", since=None, language="en",
             step=step, value=value, **proof,
@@ -1286,7 +1288,7 @@ def _journey_answer(args) -> int:
         question_id = f"journey:{args.pause}"
         option_id = args.option
         if recorded is None:
-            pause = read_pause()["pause"]
+            pause = read_pause(for_answer=True)["pause"]
             if pause is None:
                 raise InvalidInputError("PAUSE_NOT_WAITING", "This pause is no longer waiting. Read the Study again.", stage="journey")
             selection = None
@@ -1317,6 +1319,7 @@ def _journey_answer(args) -> int:
 
     record, replayed = decisions.decide(
         args.study, author="human", request_id=args.request_id, read_sequence=read_sequence, prepare_answer=prepare,
+        journey_pause=_journey_pause, journey_choice=_journey_choice,
     )
     view = read_pause()
     step_id = record["question_id"].removeprefix("journey:")
@@ -1809,13 +1812,33 @@ def _profile_lines(read: dict) -> list:
 
 
 def _journey_pause(study, spec):
+    """Read the current answer and carry the Models receipts only inside the writer adapter."""
     from hypotrail.core import study as layout
+    from hypotrail.core.decisions import VariantProposalEvidence
     from hypotrail.ml.tabular import journey
 
     workload = layout.tabular_workload_ref(spec)
     if workload is None:
         return None
-    return journey.read(study, spec, workload, part="pause", since=None, language="en")["pause"]
+    models = []
+    view = journey.read(
+        study, spec, workload, part="pause", since=None, language="en", _capture_variant_models=models.append,
+    )
+    if models:
+        evidence, = models
+        pause = view["pause"]
+        pause["_variant_proposal"] = None
+        adopt = next((entry for entry in pause["options"] if entry["id"] == "adopt"), None)
+        if (
+            evidence is not None and adopt and pause["kind"] == "decision"
+            and (pause.get("value") or {}).get("id") in _TYPED_PROPOSALS["model_variant"]
+        ):
+            pair = tuple(item.assessment_id for item in evidence.progress)
+            pause["_variant_proposal"] = VariantProposalEvidence(
+                evidence.study, evidence.spec["revision"], evidence.sequence, evidence.journal_digest, pair,
+                pause["question"], adopt["label"], pause["value"]["id"],
+            )
+    return view["pause"]
 
 
 def _criterion_reply(pause, selected, read_pause, *, persisted=False):
@@ -1866,6 +1889,14 @@ def _verified_journey_proposal(pause, option_id, read_pause):
 
         return journey.declared_choice(pause, option_id)
     active = (pause.get("value") or {}).get("id")
+    if step == "model_variant" and "_variant_proposal" in pause:
+        proof = pause["_variant_proposal"]
+        if proof is None or active != option_id:
+            return None
+        return {
+            "question": proof.question, "option": proof.option, "cited_ids": pause["cited_ids"],
+            "option_id": option_id, "_variant_proposal": proof,
+        }
     alternate = step == "error_metric" or (step == "preprocessing" and active == "draft" and option_id == "default")
     if active not in _TYPED_PROPOSALS[step] or (active != option_id and not alternate):
         return None
