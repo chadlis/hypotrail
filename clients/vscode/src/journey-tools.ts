@@ -70,6 +70,7 @@ type Ready = {
   study: string;
   pause: RecordValue;
   steps: RecordValue[];
+  final: boolean;
   label: string;
   pauseId: string;
   optionId: string;
@@ -90,7 +91,7 @@ function finalProposal(ready: Ready): { configuration: string; snapshot: string 
   const value = object(ready.pause.value);
   const snapshot = JSON.stringify([
     ready.study, ready.readSequence, decision.decision_id, decision.option_id,
-    ready.pauseId, ready.optionId, ready.valueId, ready.words,
+    ready.pauseId, ready.optionId, ready.valueId, ready.label, ready.words,
     value?.id, text(value?.words), text(ready.pause.question), ready.pause.cited_ids,
   ]);
   return { configuration: decision.option_id, snapshot };
@@ -112,8 +113,8 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   }
   let pause = object(current.object.pause);
   if (!pause || pause.id !== pause_id || !["action", "decision", "choice"].includes(String(pause.kind))) return stalePause;
-  const final = isFinalPause(pause);
-  if (final && current.object.write_sequence !== read_sequence) return finalTestChanged;
+  let final = isFinalPause(pause);
+  let selectedSequenceChanged = false;
   if (option_id === "change") return { code: "OPTION_RECORDS_NOTHING", message: "What do you want to change?" };
   if (option_id === "explain") return { code: "OPTION_RECORDS_NOTHING", message: "Show the explanation, then offer the pause again." };
 
@@ -123,11 +124,8 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
     if (selected.outcome !== "success") return fromCli(selected, false);
     pause = object(selected.object.pause);
     if (!pause || pause.id !== pause_id || pause.kind !== "decision") return stalePause;
-    if (final || isFinalPause(pause)) {
-      if (current.object.write_sequence !== read_sequence || selected.object.write_sequence !== read_sequence) {
-        return finalTestChanged;
-      }
-    }
+    final ||= isFinalPause(pause);
+    selectedSequenceChanged = selected.object.write_sequence !== read_sequence;
   }
 
   const option = records(pause.options).find((candidate) => candidate.id === option_id);
@@ -136,8 +134,9 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
       || (value_id !== undefined && value_id !== object(pause.value)?.id)) {
     return unoffered;
   }
+  if (final && (current.object.write_sequence !== read_sequence || selectedSequenceChanged)) return finalTestChanged;
   const steps = records(object(current.object.steps)?.list);
-  return { study, pause, steps, label: option.label, pauseId: pause_id, optionId: option_id, valueId: value_id, words, readSequence: read_sequence };
+  return { study, pause, steps, final, label: option.label, pauseId: pause_id, optionId: option_id, valueId: value_id, words, readSequence: read_sequence };
 }
 
 function confirmation(ready: Ready): string {
@@ -160,7 +159,7 @@ export const answerTool: vscode.LanguageModelTool<AnswerInput> = {
   async invoke(options, token) {
     const ready = await check(options.input);
     if ("code" in ready) return reply(refusalText(ready));
-    if (isFinalPause(ready.pause)) {
+    if (ready.final) {
       const proposal = finalProposal(ready);
       if (!proposal || token.isCancellationRequested
           || await vscode.window.showWarningMessage(`Open the final test once, for ${proposal.configuration}?`, { modal: true }, OPEN_FINAL_TEST) !== OPEN_FINAL_TEST
@@ -170,7 +169,7 @@ export const answerTool: vscode.LanguageModelTool<AnswerInput> = {
       const refreshed = await check(options.input);
       if (token.isCancellationRequested) return reply(refusalText(finalTestUnconfirmed));
       if ("code" in refreshed) return reply(refusalText(refreshed));
-      if (!isFinalPause(refreshed.pause) || finalProposal(refreshed)?.snapshot !== proposal.snapshot) {
+      if (!refreshed.final || finalProposal(refreshed)?.snapshot !== proposal.snapshot) {
         return reply(refusalText(finalTestChanged));
       }
     }

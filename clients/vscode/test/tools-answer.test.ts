@@ -123,11 +123,27 @@ test("a stale final test answer refuses before showing the modal", async (t) => 
   assert.deepEqual(stub.callsOf("showWarningMessage"), []);
 });
 
+for (const [option_id, expected] of [
+  ["change", "OPTION_RECORDS_NOTHING"],
+  ["explain", "OPTION_RECORDS_NOTHING"],
+  ["unknown", "OPTION_NOT_OFFERED"],
+] as const) {
+  test(`the final-test ${expected} refusal precedes a stale sequence for ${option_id}`, async (t) => {
+    const { studies: [study] } = workspace(t, ["study"]);
+    const calls = recorder(t, read(finalPause, 9));
+    const result = await invokeAlone(TOOL, { study, ...input, pause_id: "final_test", option_id });
+    assert.match(result, new RegExp(expected));
+    assert.equal(calls.length, 1);
+    assert.deepEqual(stub.callsOf("showWarningMessage"), []);
+  });
+}
+
 for (const [name, refreshed, writes] of [
   ["matching", read(finalPause), true],
   ["changed sequence", read(finalPause, 9), false],
   ["changed model Decision", read(finalPause, 8, "different-choice"), false],
   ["changed opening text", read({ ...finalPause, question: "Different opening proposal" }), false],
+  ["changed adoption label", read({ ...finalPause, options: [{ ...option, label: "Different choice" }] }), false],
 ] as const) {
   test(`the final-test modal accepts only the ${name} preview before writing`, async (t) => {
     const { studies: [study] } = workspace(t, ["study"]);
