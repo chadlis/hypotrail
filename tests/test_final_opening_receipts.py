@@ -279,3 +279,19 @@ def test_final_citations_refuse_an_invalid_completed_snapshot(invalid):
     else:
         context["exposures"][0]["assessment_ids"] = [uid(9)]
     assert completed_opening_citations(**context) is None
+
+
+@pytest.mark.parametrize(("kind", "identifier"), [
+    ("attempt", uid(1)), ("assessment", uid(7)), ("comparison", uid(11)), ("assessment", uid(11)),
+])
+def test_later_receipts_cannot_remint_the_opening_records(kind, identifier):
+    from hypotrail.ml.tabular.final_opening import completed_opening_citations
+
+    context = completed_context()
+    command = {"attempt": "run ml", "assessment": "assess", "comparison": "compare"}[kind]
+    shared = dict(command=command, request_id=None)
+    context["journal"].extend([dict(shared, phase="begin"), dict(shared, phase="end", outcome="completed",
+                              written=[{"kind": kind, "id": identifier}])])
+    context["read_sequence"] += 2
+
+    assert completed_opening_citations(**context) is None

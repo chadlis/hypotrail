@@ -251,6 +251,15 @@ def completed_opening_citations(*, choice, confirmed_opening, records, journal, 
         later_records = [record for record in records if record["write_sequence"] > end]
         if any(record["question_id"] == "journey:final_test" for record in later_records):
             return None
+        initial_records = [record for record in records if record["write_sequence"] <= end]
+        if opening_fit_requests(
+            choice=choice, confirmed_opening=confirmed_opening, records=initial_records,
+            journal=journal[:end], exposures=exposures, read_sequence=end,
+        ) is None:
+            return None
+        opening_ids = {
+            item["id"] for row in journal[position + 2:end:2] for item in row["written"]
+        }
         for i in range(end, read_sequence, 2):
             begin, receipt = journal[i:i + 2]
             contracts.validate(begin)
@@ -258,18 +267,13 @@ def completed_opening_citations(*, choice, confirmed_opening, records, journal, 
             if (
                 begin["phase"] != write_journal.BEGIN or receipt["phase"] != write_journal.END
                 or (begin["command"], begin["request_id"]) != (receipt["command"], receipt["request_id"])
-                or any(item["kind"] in (write.EXPOSURE, write.FREEZE) for item in receipt["written"])
+                or any(item["kind"] in (write.EXPOSURE, write.FREEZE) or item["id"] in opening_ids
+                       for item in receipt["written"])
             ):
                 return None
-        initial_records = [record for record in records if record["write_sequence"] <= end]
-        if opening_fit_requests(
-            choice=choice, confirmed_opening=confirmed_opening, records=initial_records,
-            journal=journal[:end], exposures=exposures, read_sequence=end,
-        ) is not None:
-            return (
-                exposures[0]["assessment_ids"][0], exposures[1]["assessment_ids"][0],
-                exposures[2]["comparison_ids"][0],
-            )
+        return (
+            exposures[0]["assessment_ids"][0], exposures[1]["assessment_ids"][0],
+            exposures[2]["comparison_ids"][0],
+        )
     except (AttributeError, IntegrityError, KeyError, TypeError, ValueError):
         return None
-    return None
