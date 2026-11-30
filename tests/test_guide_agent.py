@@ -1,26 +1,117 @@
-"""The guide's tool list and rules, and its demonstration Bike path on the real CLI."""
+"""The guide's tool list and rules (spec v2 §4.3, T24 #454), its fixed texts, and its demonstration Bike path on the real CLI."""
 
 import json
 import re
 
 import pytest
-from test_run_tool_end_to_end import CLIENT, after, ok, the_tool
+from test_run_tool_end_to_end import CLIENT, ROOT, after, ok, the_tool
 
 AGENT = CLIENT / "hypotrail-guide.agent.md"
-BUILT_INS = {"read", "search"}
-GUIDE_TOOL_IDS = {"hypotrail_read_study", "hypotrail_run"}
+TEMPLATE = CLIENT / "copilot-instructions.md"
+TWIN = ROOT / "tests" / "fixtures" / "parity" / "reference-en"
+TRANSLATED = ROOT / "docs" / "parity" / "translated.md"
+BUILT_INS = {"read", "search", "todo", "vscode/askQuestions"}
+GUIDE_TOOL_IDS = {"hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_run", "hypotrail_check_text"}
+# The tools that record a Decision. The guide reaches exactly one of them.
+ACT_WRITERS = {"hypotrail_answer", "hypotrail_decide"}
+# The sentences spec v2 §4.3 marks ▸, word for word.
 RULES = (
-    "Read the Study with `hypotrail_read_study` at the start of every turn.",
-    "Explain a step with the exact `lesson` card returned for it.",
-    "If there is no card for the step, say so and do not write an explanation of your own.",
-    "For a number from a Study record, say where to find it in the panel without copying the value into chat.",
-    "Only the person records their choice, with Record in the panel.",
-    "You may draft their wording, but always identify a draft or relay as such and never present it as the person's act.",
-    "Never read or run anything on `public_check`.",
+    "Read the Study with `hypotrail_read_study` at the start of a conversation, after a refusal, and before you answer a pause.",
+    "Relay these texts word for word.",
+    "Say a number only when it is inside a text the tools gave you.",
+    "One pause is one message, and it ends with the picker.",
+    "The quoted block sits directly above the question every time.",
+    "You never record your own wording as the person's words, and you never record a decision the person did not state.",
+    "Never show a JSON path, a key name or a file path.",
+    "End a message that reports a run with the tool's `details_line`, word for word, as its last line",
+    "never ask for a kit's status to run a Hypotrail command",
+    'tell them to press Refresh in the panel\'s "more" menu',
+    "Never run anything on a held-out Partition of a protected Study",
     "Never call a paid live model.",
-    "For concepts, link to the corresponding pages of the learning booklet at the pinned commit below.",
-    "When a kit is in the workspace, read its commands from its C6 `kit-status/1` output.",
+    "Only the person records their choice, with Record in the panel: never call `hypotrail_answer`.",
 )
+# The rules of spec v2 §4.1 and §4.3 that make the pause loop, the recording and the checks of numbers, each with the tool it names.
+LOOP = (
+    "Use at most four tool calls per pause.",
+    "Never say that no Study exists from a read that named only a Track: read with `study` first.",
+    "Before you send a sentence of your own that holds a number, check it with `hypotrail_check_text` and fix every finding.",
+    "A figure the person gave you passes when you give their message as `user_text`.",
+    "You never choose the next step.",
+    "On the first message of a session, give `steps.recap` word for word, then the pause.",
+    "call `hypotrail_advance`, say what ran with the lines it returns, and stop at the next pause. It confirms no decision.",
+    "1. `panel_line`, when present, as the first line;",
+    "2. where the person is: `steps.recap` on the first message, else \"Current step: {name} ({i} of {n}).\";",
+    "3. `digest`, then where to look in the panel (`evidence`);",
+    "4. \"Recommended: \" and `recommended.why`, when `recommended` is present;",
+    "5. the restatement `value.words` as a quoted block, in the present tense;",
+    "6. the closed question, the last line of `question`;",
+    "7. the picker (`vscode/askQuestions`), single choice, with `options` labelled by their `label`, word for word.",
+    "Mark an option recommended only when its `recommended` is true.",
+    "Put the whole message inside the picker's question, at most 150 words, because text written before a tool call is folded.",
+    "Ask in plain text only when the picker call fails or the tool is missing.",
+    "When `pause.kind` is `choice`, offer `choice_options`, none recommended unless the read marks one.",
+    "A pick records nothing: read the pause again with that `value`, then ask the adoption question about it.",
+    '- "I adopt this decision" picked: call `hypotrail_answer` with `option_id` "adopt" and no `words`.',
+    '- A typed yes to that question ("yes", "ok", "I confirm"): call `hypotrail_answer` with `option_id` "adopt" and `words`, the person\'s message whole and unchanged.',
+    "Only when your last message asked that question about this value.",
+    '- "Change something": ask "What do you want to change?", then offer the choices again, or relay `change_note`.',
+    '- "Explain first": relay `explain` word for word, then show the block and ask again.',
+    '- "Let\'s continue": call `hypotrail_answer` with `option_id` "continue", then `hypotrail_advance`.',
+    '- A picker closed without an answer: say "Nothing is recorded yet: here is the decision again." and call the picker again.',
+    "After a recording, relay the \"Recorded\" card the tool returns, with its level, word for word.",
+    "record it only if the read says `delegable` is true.",
+    "The opening of the final test, the model choice and the conclusion are never delegated: ask the person, stating the default.",
+    "Propose the opening only when the read's pause is the final test.",
+    "relay it, and add no message of your own.",
+    "You have no terminal and you edit no file.",
+)
+# Sentences of the old guide, hypotrail/hypotrail@4ef4925 `framework/mlkit/study/agent/CLAUDE.md.in` (regression variant, as rendered
+# for the Auto MPG replay study), that the new guide keeps word for word. Whitespace is compared after folding.
+OLD = (
+    "Use at most four tool calls per pause.",
+    'Numbers in words are numbers ("the seven columns", "about six <unit>"), the target unit included.',
+    "Example: 'an error of <N> <unit>'.",
+    "Example replies you suggest contain no invented figures: a placeholder such as <N>, never a made-up number.",
+    'answered "not supported in this version".',
+    "the **development set** and the **holdout (final test)** (term first), the target, the column groups, the columns whose timing is doubtful",
+    'A request for one action ("update the report", "explain the split") does only that action: do it, name the next planned step, and stop.',
+    "Never replace it by a summary or by a pointer to the panel.",
+    "Their earlier words never confirm it, and a quiz answer or a guess confirms nothing.",
+    'An agreement that repeats a limit ("yes, and never an input") is an agreement.',
+    "Do not coach their wording.",
+    "A reason is optional.",
+    "Do not repeat the same option menu on consecutive turns: after a reply that decides nothing, ask a single question.",
+    'A bare "ok" or silence is never a delegation.',
+    "Say that it stopped, that its outcome is unknown, and that nothing was recorded from it.",
+    "No causal language: figures are associations on past rows.",
+    "Every figure before the opening is **development evidence**, not a forecast.",
+    'Write "on the out-of-fold predictions, the linear model was off by <A> <unit> on average (MAE)", not "the model will be off by <A>".',
+    "Give the MAE first, then the RMSE, each with its paired interval, and the mean residual as the bias (observed minus predicted: a positive bias means the model predicts too low).",
+    "Read the residuals by period.",
+    "When the model choice changes, say that nothing was refitted.",
+    "The time column orders the rows and is not a model feature; rows of a group in several folds are not independent.",
+    "never a home-made translation.",
+    "Nothing reads the final-test rows before the opening, and nothing you do should try.",
+    "its figures are the result, a disappointing one included",
+    'any later change is labelled "after the final test"',
+)
+# The fixed texts the guide says to the person, with the row of `docs/parity/translated.md` that gives them in the English twin.
+SAID = {
+    "Unanswered picker": "Nothing is recorded yet: here is the decision again.",
+    "Change prompt": "What do you want to change?",
+}
+# The guide sentences that the Copilot instructions template carries, where they apply to a chat that has no journey tool.
+TEMPLATE_RULES = (
+    "Say a number only when it is inside a text the tools gave you.",
+    "Do not compute a difference, a sum, a share or a count yourself: quote the engine's sentence, or write the two registered figures side by side.",
+    "Never show a JSON path, a key name or a file path.",
+    "Never run anything on a held-out Partition of a protected Study",
+    "Never call a paid live model.",
+)
+
+
+def folded(text):
+    return " ".join(text.split())
 
 
 def front_matter(source):
@@ -45,9 +136,16 @@ def allowed_tools(source):
     assert tools == BUILT_INS | {alias for alias, tool_id in references.items() if tool_id in GUIDE_TOOL_IDS}
 
 
-def test_the_guide_agent_reaches_no_act_writer():
+def guide():
+    return front_matter(AGENT.read_text(encoding="utf-8"))[1]
+
+
+def test_the_guide_agent_reaches_exactly_one_act_writer():
     source = AGENT.read_text(encoding="utf-8")
     allowed_tools(source)
+    tools, _ = front_matter(source)
+    references = contributed_tool_ids()
+    assert {references[tool] for tool in tools if tool in references} & ACT_WRITERS == {"hypotrail_answer"}
     for planted in ("hypotrail_decide", "hypotrailDecide", "execute", "execute/runInTerminal", "edit", "edit/editFiles"):
         mutated, count = re.subn(r"(?m)^(tools: \[.*)\]$", rf'\1, "{planted}"]', source)
         assert count == 1
@@ -60,21 +158,83 @@ def test_every_tool_named_exists():
     assert tools <= BUILT_INS | contributed_tool_ids().keys()
 
 
+def test_the_instructions_name_only_the_guide_tools_and_name_each_of_them():
+    named = set(re.findall(r"hypotrail_[a-z_]+", guide()))
+    assert named == GUIDE_TOOL_IDS
+
+
 def test_the_instructions_hold_each_rule():
-    _, instructions = front_matter(AGENT.read_text(encoding="utf-8"))
+    instructions = guide()
     for rule in RULES:
         assert rule in instructions
-    text = re.sub(r"https://[^)\s]+", "", instructions).replace("C6 `kit-status/1`", "")
-    assert not re.search(r"\d", text)
-    assert not re.search(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", text, re.IGNORECASE)
+    assert not re.search(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", instructions, re.IGNORECASE)
 
 
-def test_booklet_links_are_pinned():
-    _, instructions = front_matter(AGENT.read_text(encoding="utf-8"))
-    # The guide only links outside the workspace for the booklet.
-    urls = re.findall(r"https?://[^)\s]+", instructions)
-    assert len(urls) >= 2
-    assert all(re.fullmatch(r"https://github\.com/chadlis/hypotrail-learning/blob/[0-9a-f]{40}/\S+", url) for url in urls)
+def test_the_instructions_hold_the_pause_loop_and_its_recording():
+    instructions = guide()
+    for rule in LOOP:
+        assert rule in instructions, rule
+    # The seven parts of a pause message come in the order of spec v2 §4.1.
+    places = [instructions.index(f"\n{part}. ") for part in range(1, 8)]
+    assert places == sorted(places)
+
+
+def test_the_instructions_keep_the_old_guide_word_for_word_where_no_tool_changed():
+    instructions = folded(guide())
+    for sentence in OLD:
+        assert folded(sentence) in instructions, sentence
+
+
+def test_the_texts_the_guide_says_are_the_english_twin_s():
+    instructions = guide()
+    rows = dict(re.findall(r"(?m)^\| ([^|]+?) \| [^|]+ \| ([^|]+?) \|$", TRANSLATED.read_text(encoding="utf-8")))
+    for location, text in SAID.items():
+        assert rows[location] == text
+        assert f'"{text}"' in instructions
+
+
+def test_the_position_and_the_option_labels_are_those_of_the_twin_chat_turns():
+    instructions = guide()
+    # The fourteen steps; the end screen's picker offers what comes after the Study, not a pause's answers.
+    steps = [path for path in sorted(TWIN.glob("*.chat.json")) if int(path.name[:2]) <= 14]
+    assert len(steps) == 14
+    turns = [turn for path in steps for turn in json.loads(path.read_text(encoding="utf-8"))]
+    positions = [part["text"] for turn in turns if turn["t"] == "agent" for part in turn["parts"] if part.get("text", "").startswith("Current step: ")]
+    assert positions
+    [template] = re.findall(r'"(Current step: \{name\} \(\{i\} of \{n\}\)\.)"', instructions)
+    pattern = re.escape(template).replace(r"\{name\}", ".+").replace(r"\{i\}", "[0-9]+").replace(r"\{n\}", "[0-9]+")
+    assert all(re.fullmatch(pattern, position) for position in positions)
+    labels = {option["label"] for turn in turns if turn["t"] == "picker" and turn["kind"] in {"decision", "action"} for option in turn["options"]}
+    assert labels == {"I adopt this decision", "Change something", "Explain first", "Let's continue"}
+    for label in labels:
+        assert f'"{label}"' in instructions, label
+    recommended = [part["text"] for turn in turns if turn["t"] == "agent" for part in turn["parts"] if "Recommended: " in part.get("text", "")]
+    assert recommended and '"Recommended: "' in instructions
+
+
+def test_the_fixes_of_the_demo_bugs_hold():
+    instructions = guide()
+    # B1: Hypotrail's own commands need no kit status.
+    assert "`hypotrail_run` and `hypotrail_advance` give you the exact syntax of every Hypotrail command in their own descriptions" in instructions
+    # B5: the guide never asks for a position.
+    assert "which station" not in instructions.lower()
+    # B7 and B2 are rules above. B8: no link to GitHub's source view, and no link at all.
+    assert not re.search(r"github\.com/[^\s)]*/blob/", instructions)
+    assert not re.search(r"https?://", instructions)
+
+
+def test_the_only_figure_of_the_instructions_is_the_old_bound_of_a_pause_message():
+    """The guide holds no Study figure: its digits are its section and list numbers, the kit contract's name, and the old bound of 150 words."""
+    text = re.sub(r"(?m)^(## [0-9]+\. |[0-9]\. )", "", guide()).replace("`kit-status/1`", "")
+    assert re.findall(r"[0-9]+", text) == ["150", "150"]
+
+
+def test_the_copilot_template_carries_the_guide_sentences_that_apply_to_it():
+    template = TEMPLATE.read_text(encoding="utf-8")
+    instructions = guide()
+    for sentence in TEMPLATE_RULES:
+        assert sentence in instructions, sentence
+        assert sentence in template, sentence
 
 
 def test_the_guide_agent_tools_drive_bike_to_its_pending_decision(tmp_path):
