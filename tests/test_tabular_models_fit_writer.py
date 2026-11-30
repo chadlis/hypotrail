@@ -11,6 +11,7 @@ from _study_helpers import run_json
 from test_parity_walk import _adopt_drafted_preparation
 from test_tabular_split_pause import _advance
 
+from hypotrail import cli
 from hypotrail.core import artifacts, attempts, canonical, exposure, lock, study as layout, write_journal
 from hypotrail.core.errors import HypotrailError, IntegrityError
 from hypotrail.ml.tabular import development, models_records, run
@@ -138,6 +139,25 @@ def test_pending_fit_refuses_orphan_request_and_linked_namespace_metadata(monkey
     with pytest.raises(IntegrityError):
         fit()
     assert write_journal.entries(study) == before
+
+
+def test_models_child_reports_the_observation_id_from_its_write_receipt(captured, monkeypatch, capsys):
+    study, evidence, requests = captured
+
+    def forbidden(*_args, **_kwargs):
+        pytest.fail("The Models child reopened the produced Observation set to report its ID")
+
+    monkeypatch.setattr(attempts, "observation_set_id", forbidden)
+    code = cli.main([
+        "run", "ml", f"--study={study}", "--config=mean_baseline", "--partition=dev", f"--request-id={requests[0]}",
+        f"--read-sequence={evidence.sequence}", "--json",
+    ], _models_child=True)
+    result = capsys.readouterr()
+    assert code == 0 and result.err == ""
+    payload = canonical.loads(result.out)
+    written = write_journal.entries(study)[-1]["written"]
+    assert payload["observation_set_id"] == written[1]["id"]
+    assert payload["attempt"]["attempt_id"] == written[0]["id"]
 
 
 def test_both_models_writers_read_exposure_and_freeze_through_owned_files(captured, monkeypatch):

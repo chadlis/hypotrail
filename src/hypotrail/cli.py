@@ -750,13 +750,14 @@ def _run_ml(args, *, models=None) -> int:
             examples_dir=args.examples_dir,
             read_sequence=args.read_sequence,
         )
+        observation_set_id = attempts.observation_set_id(args.study, manifest)
     else:
-        from hypotrail.ml.tabular import run as tabular_run
+        from hypotrail.ml.tabular import models_records, run as tabular_run
 
         manifest, replayed = tabular_run.fit_model(
             args.study, models, args.config, args.request_id, read_sequence=args.read_sequence,
         )
-    observation_set_id = attempts.observation_set_id(args.study, manifest)
+        observation_set_id = models_records.fit_observation_id(args.study, manifest, read_sequence=args.read_sequence)
     counts = manifest.get("item_counts")
     human = (
         f"Attempt {manifest['attempt_id']} {manifest['technical_status']}"

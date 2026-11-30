@@ -88,6 +88,17 @@ def pending_commands(evidence: ModelsEvidence, continuation: Mapping, measure: s
     return commands
 
 
+def fit_observation_id(study: Path, manifest: Mapping, *, read_sequence: int) -> str:
+    """Return the ID minted by the verified Models fit receipt, without opening its Observation set."""
+    _, entries = write_journal.since(study, read_sequence)
+    attempt_id, observation_id = _written_ids(
+        entries[:2], study_write.RUN_ML, manifest["request_id"], study_write.ATTEMPT, "observation_set",
+    )
+    if attempt_id != manifest["attempt_id"] or attempt_id == observation_id:
+        raise _invalid_prefix()
+    return observation_id
+
+
 def _invalid_prefix() -> IntegrityError:
     return IntegrityError(
         "ARTIFACT_INTEGRITY", "The recorded development Models prefix could not be verified.", stage=_STAGE,
