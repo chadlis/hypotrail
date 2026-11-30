@@ -150,6 +150,11 @@ def test_native_preparation_quality_fold_is_bounded_sequence_checked_and_read_on
     )
     code, advanced, err = _advance(study, write_journal.write_sequence(study), "synthetic-quality-fold")
     assert code == 0 and err == "", advanced
+    code, unrelated, err = run_json(
+        "explore", "--study", study, "--analysis", "distribution", "--column", "weight",
+        "--request-id", "synthetic-unrelated-quality-fold", "--read-sequence", write_journal.write_sequence(study),
+    )
+    assert code == 0 and err == "", unrelated
     journal = write_journal.entries(study)
     sequence = write_journal.write_sequence(study)
 
@@ -165,6 +170,16 @@ def test_native_preparation_quality_fold_is_bounded_sequence_checked_and_read_on
         "title": reference["fold"], "parts": ["first", "second"], "write_sequence": sequence,
     }
     arguments = ("journey", "--study", study, "--part", "preparation-quality", "--at-sequence")
+    original_verify = explorations.verify_body
+    seen = set()
+
+    def verify_selected(header):
+        purpose = header.metadata["analysis"], header.metadata["column"]
+        assert purpose in {("split", None), ("quality", None), ("distribution", "horsepower")}
+        seen.add(purpose)
+        return original_verify(header)
+
+    monkeypatch.setattr(explorations, "verify_body", verify_selected)
     segments = []
     for part in pause["quality_fold"]["parts"]:
         code, output, err = run_cli(*arguments, sequence, "--quality-part", part, "--json")
@@ -180,9 +195,24 @@ def test_native_preparation_quality_fold_is_bounded_sequence_checked_and_read_on
     assert any(segment.get("path") == "values.n_rows" for segment in segments)
     cited = {segment["record_id"] for segment in segments if "record_id" in segment}
     assert len(cited) == 1 and cited <= set(pause["cited_ids"])
+    assert seen == {("split", None), ("quality", None), ("distribution", "horsepower")}
 
     code, stale, err = run_json(*arguments, sequence - 2, "--quality-part", "first")
     assert code != 0 and stale["error"]["code"] == "STUDY_CHANGED"
+    assert err.startswith("STUDY_CHANGED")
+
+    original_since = write_journal.since
+
+    def moved(folder, start, *, include_previous=False):
+        if include_previous:
+            return original_since(folder, start, include_previous=True)
+        assert start == sequence
+        return sequence + 1, []
+
+    monkeypatch.setattr(write_journal, "since", moved)
+    code, changed, err = run_json(*arguments, sequence, "--quality-part", "second")
+    assert code != 0 and changed["error"]["code"] == "STUDY_CHANGED"
+    assert changed["error"]["details"]["write_sequence"] == sequence + 1
     assert err.startswith("STUDY_CHANGED")
     assert write_journal.entries(study) == journal
 

@@ -297,8 +297,11 @@ def read(
         raise InvalidInputError("INVALID_ARGUMENTS", "Select a Quality part and the pause sequence.", stage="journey")
     requested_sequence = at_sequence if quality_read else since
     sequence, journal = write_journal.since(study, requested_sequence or 0, include_previous=True)
-    if quality_read and at_sequence != sequence:
-        raise write_journal.study_changed(at_sequence, sequence, journal[at_sequence:])
+    if quality_read:
+        if at_sequence != sequence:
+            raise write_journal.study_changed(at_sequence, sequence, journal[at_sequence:])
+        if journal and journal[-1]["phase"] == write_journal.BEGIN:
+            raise _quality_unavailable()
     changes = [] if since is None else journal[since:]
     declaration = canonical.loads(artifacts.read_verified(study, workload))
     content = _catalog("steps")
@@ -344,9 +347,12 @@ def read(
             if adopted is not None and adopted is latest[_SPLIT] and adopted["option_id"] == "declared":
                 pin = os.environ.get(PIN_ENV)
                 criterion_history, observed_measure, preparation_columns = _native_criterion_history(study, declaration, sequence)
-                framing = journal_before_training(study, spec, journal, development_sha256=pin) if pin and preparation_columns else journal
+                framing = journal
+                if not quality_read and pin and preparation_columns:
+                    framing = journal_before_training(study, spec, journal, development_sha256=pin)
                 result = current_split(
                     study, spec, declaration, framing, development_sha256=pin, preparation_columns=preparation_columns,
+                    selected_only=quality_read,
                 ) if pin else None
                 if result is not None:
                     framing_decisions.extend(criterion_history)
@@ -356,6 +362,7 @@ def read(
                     available = preparation_evidence(
                         study, spec, framing, development_sha256=pin,
                         distribution_columns=preparation_columns, marked_only=True, allow_partial=True,
+                        selected_only=quality_read,
                     )
                     if available is not None:
                         quality, distributions = available
@@ -414,7 +421,11 @@ def read(
     if quality_read:
         if current is None or current["step"] != _PREPARATION or structural_evidence is None:
             raise _quality_unavailable()
-        return _read_preparation_quality(study, spec, declaration, structural_evidence, sequence, quality_part, copy)
+        quality = _read_preparation_quality(study, spec, declaration, structural_evidence, sequence, quality_part, copy)
+        current_sequence, updates = write_journal.since(study, sequence)
+        if current_sequence != sequence:
+            raise write_journal.study_changed(sequence, current_sequence, updates)
+        return quality
     look_count = None
     quality_locator = None
     cards_copy = _catalog("step_cards")["steps"]

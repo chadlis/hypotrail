@@ -197,6 +197,7 @@ def target_looks(study: Path, entries: Sequence[Mapping]) -> int:
 def preparation_evidence(
     study: Path, spec: dict, entries: Sequence[Mapping], *, development_sha256: str,
     distribution_columns: Sequence[str], marked_only: bool = False, allow_partial: bool = False,
+    selected_only: bool = False,
 ) -> tuple[tuple[str, dict], dict[str, tuple[str, dict]]] | None:
     """Resolve current target-free analyses or retain a verified Quality prefix for resumption."""
     evaluator.refuse_protected(spec, stage="artifact")
@@ -223,6 +224,8 @@ def preparation_evidence(
         wanted = current and purpose in required
         if wanted and metadata["development_sha256"] != development_sha256:
             raise problem
+        if selected_only and not wanted:
+            continue
         evidence = explorations.verify_body(header)
         if evidence is None:
             raise problem
@@ -242,7 +245,7 @@ def preparation_evidence(
 
 def current_split(
     study: Path, spec: Mapping, declaration: Mapping, entries: Sequence[Mapping], *, development_sha256: str,
-    preparation_columns: Sequence[str] = (),
+    preparation_columns: Sequence[str] = (), selected_only: bool = False,
 ) -> str | None:
     """Resolve an authenticated target-free split of the active Development partition."""
     evaluator.refuse_protected(spec, stage="artifact")
@@ -270,6 +273,8 @@ def current_split(
             raise problem
         if current and ((wanted or preparation_columns and analysis == "quality") and column is not None):
             raise problem
+        if selected_only and not (wanted or preparing):
+            continue
         evidence = explorations.verify_body(header)
         if evidence is None:
             raise problem
