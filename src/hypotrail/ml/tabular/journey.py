@@ -11,7 +11,7 @@ from ...core import artifacts, canonical, decisions, explorations, journey as gu
 from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fmt_number, parse_path
 from ...core.errors import IntegrityError, InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
-from . import claims, final_test
+from . import claims, final_test, handle
 from .development import PIN_ENV
 from .exploration_records import (
     TRAIN_EXPLORATIONS, current_split, journal_before_training, preparation_evidence, target_looks, training_progress,
@@ -335,7 +335,6 @@ def read(
             raise write_journal.study_changed(at_sequence, sequence, journal[at_sequence:])
         if journal and journal[-1]["phase"] == write_journal.BEGIN:
             raise _quality_unavailable()
-    changes = [] if since is None else journal[since:]
     declaration = canonical.loads(artifacts.read_verified(study, workload))
     content = _catalog("steps")
     copy = _catalog("texts")["python"]
@@ -714,6 +713,8 @@ def read(
     if part == "evidence":
         return {"schema_version": "journey/1", "language": language, "write_sequence": sequence, **step_cards.evidence(evidence)}
     final_pill = _final_test_pill(study, declaration, comparison)
+    look_count = looks
+    deliverables: list[dict] = []  # T19e records them
     cards = {"schema_version": step_cards.SCHEMA, "current": None, "total": steps["total"], "steps": []}
     if part in ("cards", "all"):
         row_card = {"columns": declaration["columns"], "target": declaration["target_column"]}
@@ -731,10 +732,17 @@ def read(
         **({"structural_completed": structural_completed} if training_execution and structural_completed else {}),
         **({"training_preparation": training_preparation} if training_execution and training_preparation else {}),
         "cards": cards,
-        "todo": [],
-        "since": changes if part in ("path", "all") else [],
-        "ledger": {"target_looks": looks, "lines": [], **({"variants": step_cards.variants(evidence)} if part in ("path", "all") else {})},
-        "deliverables": [],
+        "todo": handle.todo(study, steps, deliverables, copy),
+        # "Since your last visit" comes with the path's parts; the chat's read keeps its bound.
+        "since": handle.since(
+            study, journal, since if part in ("path", "all") else None, steps,
+            json.loads((_CONTENT / "step_order.json").read_bytes()), copy, _catalog("texts")["yaml"]["digest"],
+        ),
+        # The ledger line is drawn at the foot of the path: it comes with the path's parts.
+        "ledger": {"target_looks": look_count, "lines": handle.ledger_lines(
+            study, journal, steps, final_pill, look_count, bool(declaration["memberships"].get(PUBLIC_CHECK)),
+        ) if part in ("path", "all") else [], **({"variants": step_cards.variants(evidence)} if part in ("path", "all") else {})},
+        "deliverables": deliverables,
         "pills": {
             # The chat's read (`--part pause`) keeps its bound: the limits and points come with the path's parts.
             "defensible": claims.defensible(steps, declaration, final_pill, copy, detailed=part in ("path", "all")),

@@ -3622,7 +3622,24 @@
  },
  "language": "en",
  "ledger": {
-  "lines": [],
+  "lines": [
+   {
+    "id": "final_test",
+    "max": 1,
+    "openings": 0
+   },
+   {
+    "eda": 8,
+    "id": "target_looks",
+    "sample": 0,
+    "total": 8
+   },
+   {
+    "id": "configurations",
+    "reference": true,
+    "tried": 1
+   }
+  ],
   "target_looks": 7,
   "variants": {
    "items": [],

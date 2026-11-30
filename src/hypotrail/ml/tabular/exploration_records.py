@@ -174,6 +174,11 @@ def _legacy_look(study: Path, identifier: str) -> bool:
     return analysis == b"data_card"
 
 
+def legacy_data_card(study: Path, identifier: str) -> bool:
+    """Whether an exploration written before the journal's access marks is the data card, from its bounded header."""
+    return _legacy_look(study, identifier)
+
+
 def target_looks(study: Path, entries: Sequence[Mapping]) -> int:
     """Count distinct target looks from completed exploration Writes in one journal prefix."""
     observed: dict[str, bool] = {}
