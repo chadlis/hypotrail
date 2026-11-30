@@ -50,5 +50,26 @@ export const withoutNoPicture = (records: DomRecord[]): DomRecord[] =>
 export function nowWithoutCharts(records: DomRecord[]): DomRecord[] {
   const now = region(records, BLOCKS.now);
   const end = now.findIndex((record) => record.tag === "footer");
-  return withoutNoPicture(excluding(end < 0 ? now : now.slice(0, end), [CHARTS, PICTURE]));
+  return withoutSampleFolds(withoutNoPicture(excluding(end < 0 ? now : now.slice(0, end), [CHARTS, PICTURE, BRIEF, PREDICT])));
+}
+
+// The use-case brief of block 0 (T11 gives the Workload's brief), and "Predict before you look" (T36): set apart on both sides.
+export const BRIEF: Span = { from: (record) => record.values["data-block"] === "brief", until: (record) => record.values["data-block"] === "picture" };
+export const PREDICT: Span = { from: hasClass("ht-predict-now"), until: (record) => record.tag === "details" || record.values["data-block"] === "path" };
+
+// G-2 applied to the twin: the counter the person saw, "revision N", is shown as "write N (Write sequence)".
+export const writeSequence = (records: DomRecord[]): DomRecord[] =>
+  records.map((record) => ({ ...record, text: record.text.replace(/\brevision (\d+)\b/g, "write $1 (Write sequence)") }));
+
+// The sample table's own folds (stepSampleFolds, T31: the dictionary of the columns and the rows with a special value), each a
+// closed fold and its summary, set apart in the twin until the sample chart is drawn.
+export function withoutSampleFolds(records: DomRecord[]): DomRecord[] {
+  const out: DomRecord[] = [];
+  for (let index = 0; index < records.length; index += 1) {
+    const next = records[index + 1];
+    if (records[index].tag === "details" && records[index].classes.includes("sc-f") && next?.tag === "summary"
+      && /^The \d+ (columns and their meaning|rows with )/.test(next.text)) { index += 1; continue; }
+    out.push(records[index]);
+  }
+  return out;
 }

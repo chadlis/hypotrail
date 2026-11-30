@@ -193,7 +193,7 @@
     // The PO's numbers as the brief writes them (4,5, not 4,50).
     const brief1 = (v: any) => (Number.isInteger(v) ? 'int' : 'f1');
     const unit = (n: any, fallback: any) => (n && n.unit) || fallback || '';
-    const target = ctx.snapshot.criterionConfigurations ? ctx.snapshot.criterionConfigurations.unit : '';
+    const target = snap.criterionConfigurations ? snap.criterionConfigurations.unit : '';
     const numbers = [b.currentMethodError && ok(b.currentMethodError.value) ? c.currentError(ctx.format.number(b.currentMethodError.value, brief1(b.currentMethodError.value)), unit(b.currentMethodError, target)) : null,
       b.targetError && ok(b.targetError.value) ? c.targetError(ctx.format.number(b.targetError.value, brief1(b.targetError.value)), unit(b.targetError, target)) : null].filter(Boolean);
     const links = b.links && typeof b.links === 'object' ? Object.values(b.links).filter(Boolean) : b.links ? [b.links] : [];

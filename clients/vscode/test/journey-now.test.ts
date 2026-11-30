@@ -10,7 +10,7 @@ import { pageModel } from "../src/journey/models/page";
 import * as stub from "./vscode-stub";
 import { hasChrome, startChrome } from "./chrome";
 import { livePage, until } from "./journey-live";
-import { nowWithoutCharts, withNow } from "./journey-states";
+import { nowWithoutCharts, withNow, writeSequence } from "./journey-states";
 import { SCREENS, compare, renderScreen, syntheticState, twin } from "./parity-harness";
 import { keptObject, panelOf, runCommand, success, workspace } from "./panel-harness";
 import { recorder } from "./recorder";
@@ -30,12 +30,12 @@ test("the page model gives Now the pause's kind, its question and its options as
   assert.equal(pageModel.toPageModel(syntheticState("18-done"), { stage: "v3" }).now.kind, "done");
 });
 
-// The first difference of a view whose Now waits for a later ticket: the reference's element where the build stops matching.
-// Everything before it is checked, element by element and word for word.
+// The views whose Now waits for a later ticket: the end's "What the study can claim" (T38). Elsewhere the blocks of later
+// tickets are set apart on both sides (nowWithoutCharts): the charts and the picture (T30 to T33b), the sample table's folds
+// (T31), the use-case brief (T11),
+// "Predict before you look" (T36). Two facts the synthetic states lack are taken from the old engine's capture of the same
+// state (withNow): a computing step's pause kind, and the variant budget; the core gives them with T19.
 const LATER: Record<string, { reference: string; ticket: string }> = {
-  "01-discover_data current": { reference: "section.sc-blk[data-block=brief]", ticket: "T11: the Workload's brief, block 0" },
-  "11-model_variant review": { reference: "div.ht-predict-now[data-predict-now]", ticket: "T36: Predict before you look" },
-  "12-model_choice current": { reference: "div.ht-predict-now[data-predict-now]", ticket: "T36: Predict before you look" },
   "14-conclusion review": { reference: "section.ht-now[data-anchor=now][data-block=now][data-now]", ticket: "T38: What the study can claim" },
   "15-done current": { reference: "section.ht-now[data-anchor=now][data-block=now][data-now]", ticket: "T38: What the study can claim" },
   "15-done review": { reference: "section.ht-now[data-anchor=now][data-block=now][data-now]", ticket: "T38: What the study can claim" },
@@ -50,7 +50,7 @@ test("on every screen of the twin, Now equals the reference's outside the charts
     for (const view of ["current", "review"] as const) {
       const key = `${screen.id} ${view}`;
       const build = nowWithoutCharts(await renderScreen(t, address, screen, view, withNow));
-      const reference = nowWithoutCharts(twin(screen.id)[view]);
+      const reference = writeSequence(nowWithoutCharts(twin(screen.id)[view]));
       assert.ok(reference.length > 0, key);
       const differences = compare(build, reference);
       const later = LATER[key];

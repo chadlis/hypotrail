@@ -21,7 +21,8 @@
     see: 'What we see',
     conclude: 'What we conclude',
     cannot: 'What we cannot conclude',
-    cited: (rev: any) => `numbers cited from the registered result · revision ${rev}`,
+    // G-2: the counter is the Write sequence, "write N (Write sequence)", not the companion's "revision N".
+    cited: (rev: any) => `numbers cited from the registered result · write ${rev} (Write sequence)`,
     citedNone: 'made-up example: no number of the study',
     how: 'How to read it',
     trap: 'Watch out',

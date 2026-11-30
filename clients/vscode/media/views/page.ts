@@ -364,8 +364,6 @@
 
   // --- Now (§6.5) -----------------------------------------------------------------------------------
 
-  // --- Now (§6.5) -----------------------------------------------------------------------------------
-
   function heading(now?: any, c?: any) {
     if (now.kind === 'done') return c.claim;
     if (now.kind === 'review') return c.nowReview;
@@ -410,7 +408,6 @@
     return el('p', { className: 'ht-next', 'data-next': now.next.id }, [el('b', { text: a }), b]);
   }
 
-  /** "What the study can claim" (§6.5.2 `done`), then "And after" (HO-3) and "Your path". */
 
   // The fold's body is the decisions view's preview of a proposal's effects (a later ticket); until it is ported, an open fold
   // of a proposal shows nothing rather than the sentence of a review or a reopened step.
@@ -463,8 +460,6 @@
       nextLine(now),
     ])];
   }
-
-  // --- Waiting (§6.5.3) ------------------------------------------------------------------------------
 
 
   // --- the page ----------------------------------------------------------------------------------------

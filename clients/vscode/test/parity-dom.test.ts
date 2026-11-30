@@ -4,7 +4,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { renderHtml } from "../src/journey/html";
 import { CHROME, opened, startChrome } from "./chrome";
-import { PICTURE, withDefensibility, withNow, withoutNoPicture } from "./journey-states";
+import { BRIEF, PICTURE, PREDICT, withDefensibility, withNow, withoutNoPicture, withoutSampleFolds, writeSequence } from "./journey-states";
 import { BLOCKS, CHARTS, SCREENS, compare, excluding, region, renderScreen, syntheticState, twin } from "./parity-harness";
 
 const fixture = path.join(__dirname, "../../../..", "tests/fixtures/parity/reference-en/01-discover_data.dom.json");
@@ -100,21 +100,22 @@ test("pending T19c: with the core's defensibility count, the header's numbers eq
   }
 });
 
-// T29: the whole document of every screen, outside the charts and the picture, matches the twin's up to the path: the header,
-// To handle, Since and Now. The first difference of each screen comes at or after the path (T34) or at a block of Now that a
-// later ticket draws (journey-now.test.ts, LATER).
+// T29: the whole document of every screen, outside the charts, the picture, the brief and "Predict before you look", matches the
+// twin's up to the path: the header, To handle, Since and Now. The first difference comes at or after the path (T34), or at
+// the end's Now (T38).
 test("on every screen, the whole document matches the twin's up to the path, outside the charts", async (t) => {
   assert.ok(fs.existsSync(CHROME), "The journey DOM check requires Chromium.");
   const address = await startChrome(t);
   assert.ok(address);
   const early: Record<string, unknown> = {};
   for (const screen of SCREENS) {
-    const reference = excluding(twin(screen.id).current, [CHARTS, PICTURE]);
-    const build = withoutNoPicture(excluding(await renderScreen(t, address, screen, "current", withNow), [CHARTS, PICTURE]));
-    const path = reference.findIndex((record) => record.values["data-block"] === "path");
+    const spans = [CHARTS, PICTURE, BRIEF, PREDICT];
+    const reference = writeSequence(withoutSampleFolds(excluding(twin(screen.id).current, spans)));
+    const build = withoutNoPicture(excluding(await renderScreen(t, address, screen, "current", withNow), spans));
+    const stop = screen.id === "15-done" ? reference.findIndex((record) => record.values["data-block"] === "now")
+      : reference.findIndex((record) => record.values["data-block"] === "path");
     const first = compare(build, reference)[0];
-    const later = ["01-discover_data", "12-model_choice", "15-done"].includes(screen.id);
-    if (!later && (first === undefined || first.index < path)) early[screen.id] = first;
+    if (first !== undefined && first.index < stop) early[screen.id] = first;
   }
   assert.deepEqual(early, {});
 });
