@@ -11,6 +11,7 @@ from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 from hypotrail.ml.study import MODE
 from hypotrail.ml.tabular import assess
+from hypotrail.ml.tabular.study import SAMPLING_ROLE
 
 if TYPE_CHECKING:
     from hypotrail.ml.tabular.configuration import Preparation
@@ -90,6 +91,13 @@ def _require_owned_path(study: Path, relative: str) -> Path:
     if path.resolve() != path or not path.is_file():
         raise _invalid_prefix()
     return path
+
+
+def _require_frozen_inputs(study: Path, spec: Mapping) -> None:
+    for entry in spec["artifacts"]:
+        ref = entry["ref"]
+        if ref["role"] in ("memberships", SAMPLING_ROLE):
+            _require_owned_path(study, ref["path"])
 
 
 def _attempt_observation(
@@ -321,6 +329,7 @@ def models_evidence(
     ]
     if len(recorded) != len(expected) or set(recorded) != expected:
         raise _invalid_prefix()
+    _require_frozen_inputs(study, spec)
     draft = draft_from_verified_evidence(study, spec, declaration, evidence, kept_uncertain)
     declared = Preparation.from_workload(declaration, kept_uncertain=kept_uncertain)
     linear = declared.with_adopted(draft, preparation["option_id"], cited)
@@ -339,6 +348,7 @@ def models_diagnostics(evidence: ModelsEvidence) -> dict:
     baseline, linear = evidence.records
     if baseline is None or linear is None or baseline.ids.assessment_id is None or linear.ids.assessment_id is None:
         raise _invalid_prefix()
+    _require_frozen_inputs(evidence.study, evidence.spec)
     for model in (baseline, linear):
         for ref in (*model.observation["raw_refs"], model.observation["normalized_ref"], model.references):
             _require_owned_path(evidence.study, ref["path"])

@@ -233,12 +233,14 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
         export_pins.append(expected_digest)
         return read_export(folder, spec, declared, expected_digest=expected_digest)
 
-    def diagnose(entries):
-        bound = models_records.models_evidence(
+    def bind_frozen(entries):
+        return models_records.models_evidence(
             study, spec, declaration, entries, decision, preparation=prepared, evidence=selected,
             kept_uncertain=(), measure="mae", development_sha256=pin,
         )
-        return models_records.models_diagnostics(bound)
+
+    def diagnose(entries):
+        return models_records.models_diagnostics(bind_frozen(entries))
 
     with monkeypatch.context() as guard:
         guard.setattr(decisions, "history", no_inventory)
@@ -257,6 +259,34 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
         assert diagnose(journal) == verified
     assert set(opened_assessments) == assessment_paths and len(opened_assessments) == 2
     assert export_pins == [pin]
+
+    bound = bind_frozen(journal)
+    unrelated = study / "synthetic-unrelated.txt"
+    unrelated.write_bytes(b"synthetic unrelated sentinel")
+    frozen_inputs = {
+        entry["ref"]["role"]: study / entry["ref"]["path"]
+        for entry in spec["artifacts"] if entry["ref"]["role"] in ("memberships", "tabular_sampling")
+    }
+    for role in ("tabular_sampling", "memberships"):
+        frozen = frozen_inputs[role]
+        backup = frozen.with_name(f"{frozen.name}.backup")
+        frozen.rename(backup)
+        frozen.symlink_to(unrelated)
+
+        def refuse_open(path, *args, **kwargs):
+            assert path not in (frozen, unrelated), "Opening an aliased frozen input"
+            return original_open(path, *args, **kwargs)
+
+        try:
+            with monkeypatch.context() as guard:
+                guard.setattr(Path, "open", refuse_open)
+                with pytest.raises(IntegrityError, match="Models"):
+                    bind_frozen(journal)
+                with pytest.raises(IntegrityError, match="Models"):
+                    models_records.models_diagnostics(bound)
+        finally:
+            frozen.unlink()
+            backup.rename(frozen)
     assert write_journal.entries(study) == journal
 
 
