@@ -1084,10 +1084,10 @@ def choice_sides_locked(
     return checked(control_id, baseline), checked(candidate_id, selected[slot - 1] if slot else linear)
 
 
-def _choice_criterion(
-    evidence: ModelsEvidence, entries: Sequence[Mapping], metric: str, comparison_end: int, *, criterion_end: int | None = None,
-) -> dict:
-    """Verify the original framing rule and any subsequent criterion-only changes."""
+def _choice_state(
+    evidence: ModelsEvidence, entries: Sequence[Mapping], metric: str, comparison_end: int, comparisons: Sequence[str],
+) -> tuple[dict, dict | None]:
+    """Authenticate the criterion and the latest model adoption against the same Development comparisons."""
     from hypotrail.ml.tabular.journey import criterion_id, criterion_options
 
     revision = evidence.spec["revision"]
@@ -1123,20 +1123,39 @@ def _choice_criterion(
         or not measure["write_sequence"] < criterion["write_sequence"] < evidence.continuation["write_sequence"]
     ):
         raise _invalid_prefix()
-    for offset in range(comparison_end, len(entries) if criterion_end is None else criterion_end, 2):
+    if any(row.get("question_id") == "journey:model_choice" and row["revision"] == revision for row in original):
+        raise _invalid_prefix()
+    variant_ids = ("fit.variant", "fit.variant:2", "fit.variant:3")[:len(comparisons) - 1]
+    offered = {"fit.linear", "fit.baseline", *variant_ids}
+    selection = None
+    for offset in range(comparison_end, len(entries), 2):
         pair = entries[offset:offset + 2]
         identifier, = _written_ids(pair, study_write.DECIDE, pair[0]["request_id"], study_write.DECISION)
         changed = recorded[identifier]
-        if (
-            changed["question_id"] != "journey:success_criterion" or changed["revision"] != revision
-            or changed["write_sequence"] != offset + 1 or changed["read_sequence"] not in (None, offset)
-            or changed["cited_ids"] != [revision] or changed["option_id"] not in options
-        ):
+        if changed["revision"] != revision or changed["write_sequence"] != offset + 1:
             raise _invalid_prefix()
-        criterion = changed
+        if changed["question_id"] == "journey:success_criterion":
+            if (
+                changed["read_sequence"] not in (None, offset) or changed["cited_ids"] != [revision]
+                or changed["option_id"] not in options
+            ):
+                raise _invalid_prefix()
+            criterion = changed
+            selection = None
+        elif changed["question_id"] == "journey:model_choice":
+            if (
+                selection is not None or changed["read_sequence"] != offset or changed["option_id"] not in offered
+                or changed["cited_ids"] != sorted([revision, *comparisons])
+            ):
+                raise _invalid_prefix()
+            selection, = decisions.history_in_scope([changed], "journey:model_choice", revision, verified_ids=comparisons)
+            if not selection["applies"]:
+                raise _invalid_prefix()
+        else:
+            raise _invalid_prefix()
     return {
         "decision_id": criterion["decision_id"], "measure_decision_id": measure["decision_id"], "value": options[criterion["option_id"]],
-    }
+    }, selection
 
 
 def choice_selection_evidence(
@@ -1188,7 +1207,11 @@ def choice_selection_from_snapshot(token, spec, entries, *, criterion_for, inclu
         candidates[name] = side(variant, identifier)
     criterion = None
     if criterion_for is not None or len(entries) != comparison_end:
-        criterion = _choice_criterion(evidence, entries, scorer.metric_id, comparison_end)
+        criterion, selection = _choice_state(
+            evidence, entries, scorer.metric_id, comparison_end, [row["comparison_id"] for row in comparisons],
+        )
+        if selection is not None:
+            return None
     numeric_check = None
     if criterion_for is not None:
         if criterion_for not in candidates:
@@ -1212,29 +1235,17 @@ def choice_selection_from_snapshot(token, spec, entries, *, criterion_for, inclu
 
 
 def _recorded_model_choice(evidence, entries, recorded, selection):
-    """Project the terminal selected-fit receipt after the complete Development comparison prefix."""
-    comparisons = selection["comparisons"]
+    """Only an adoption after the latest criterion can complete Model choice."""
     revision = evidence.spec["revision"]
-    history = decisions.history_in_scope(recorded, "journey:model_choice", revision, verified_ids=comparisons)
-    current = [row for row in history if row["revision"] == revision]
-    if not current:
+    if not any(row.get("question_id") == "journey:model_choice" and row["revision"] == revision for row in recorded):
         return None
+    comparisons = selection["comparisons"]
     chosen = selection["adopted"]
-    comparison_end = selection["decision"]["write_sequence"] + 1 + 4 * len(chosen) + 2 * len(comparisons)
-    variant_ids = ("fit.variant", "fit.variant:2", "fit.variant:3")[:len(chosen)]
-    offered = {"fit.linear", "fit.baseline", *variant_ids}
-    row = current[-1]
-    if (
-        len(current) != 1 or len(comparisons) != len(chosen) + 1 or not row["applies"]
-        or row["read_sequence"] != len(entries) - 2 or row["read_sequence"] < comparison_end
-        or row["write_sequence"] != len(entries) - 1 or not decisions.receipt_matches(entries, row)
-        or row["option_id"] not in offered or row["cited_ids"] != sorted([revision, *comparisons])
-    ):
+    if len(comparisons) != len(chosen) + 1:
         raise _invalid_prefix()
-    _choice_criterion(
-        evidence, entries, scorers.get(evidence.scorer_id).metric_id, comparison_end, criterion_end=row["read_sequence"],
-    )
-    return row
+    comparison_end = selection["decision"]["write_sequence"] + 1 + 4 * len(chosen) + 2 * len(comparisons)
+    _, adoption = _choice_state(evidence, entries, scorers.get(evidence.scorer_id).metric_id, comparison_end, comparisons)
+    return adoption
 
 
 def variant_selection(

@@ -901,3 +901,26 @@ def _check_selected_model_decision(tmp_path, native, proposal, monkeypatch):
         code, replay, err = run_json(*decide, *citations)
     assert code == 0 and not err and replay["replayed"] and replay["decision"] == receipt["decision"]
     assert len(write_journal.entries(choice_study)) == len(snapshot) + 2
+
+    # The generic criterion writer inventories Assessments. Remove the malformed decoy from this fixture copy.
+    shutil.rmtree(choice_study / layout.ASSESSMENTS_DIR / "fff00000-0000-4000-8000-000000000001")
+    criterion = {
+        "question_id": "journey:success_criterion", "option_id": "mae_reduction:0.2",
+        "question": "Which synthetic threshold?", "option": "Twenty percent", "author": "proxy",
+        "source": "Synthetic fixture", "cited_ids": [proposal["cited_ids"][0]], "words": None,
+    }
+    decisions.decide(
+        choice_study, author="proxy", request_id="synthetic-revised-criterion", read_sequence=len(snapshot) + 2,
+        prepare_answer=lambda _: criterion,
+    )
+    code, reopened, err = run_json("journey", "--study", choice_study, "--part", "pause")
+    assert code == 0 and not err, reopened
+    assert reopened["pause"]["id"] == "model_choice" and reopened["pause"]["kind"] == "choice"
+    assert reopened["pause"]["cited_ids"] == proposal["cited_ids"]
+    code, later, err = run_json(*decide, *citations, "--read-sequence", len(snapshot) + 4, "--request-id", "synthetic-readoption")
+    assert code == 0 and not err and not later["replayed"], later
+    code, held, err = run_json("journey", "--study", choice_study, "--part", "pause")
+    assert code == 0 and not err and held["pause"]["id"] == "final_test" and held["pause"]["kind"] == "blocked"
+    model_choice = next(row for row in held["steps"]["list"] if row["step"] == "model_choice")
+    assert model_choice["decision"]["decision_id"] == later["decision"]["decision_id"]
+    assert [entry["command"] for entry in write_journal.entries(choice_study)[len(snapshot):]] == [study_write.DECIDE] * 6
