@@ -51,6 +51,13 @@ def test_current_prediction_time_matches_the_approved_english_pause(tmp_path, in
     old_pause = expected["pause"]
     assert read["steps"]["current"] == {"step": "prediction_time", "n": 2}
     assert read["steps"]["list"][0]["state"] == "done"
+    code, path, err = run_json("journey", "--study", folder, "--part", "path")
+    assert code == 0 and err == ""
+    code, full, err = run_json("journey", "--study", folder, "--part", "all")
+    assert code == 0 and err == ""
+    assert len(path["steps"]["list"]) == 14
+    assert path["steps"] == full["steps"]
+    assert read["steps"] == {**path["steps"], "list": path["steps"]["list"][:2]}
     assert read["steps"]["recap"] == expected["plan_recap"]
     pause = read["pause"]
     assert pause["position"] == {**old_pause["position"], "n": 2}
@@ -71,8 +78,34 @@ def test_current_prediction_time_matches_the_approved_english_pause(tmp_path, in
                  if part.get("text", "").startswith("Proposal on the "))
     assert pause["proposal"] == [{"text": expected["junior_digest"]}] == [{"text": proposal}]
     assert pause["digest"] == []
+    picker, = (turn for turn in transcript if turn.get("kind") == "decision")
+    paragraphs = [part["text"] for part in picker["explain"] if part["k"] == "eng"]
+    assert "".join(segment["text"] for segment in pause["explain"]) == "\n\n".join(paragraphs)
     assert pause["cited_ids"] == [spec["revision"]]
     assert write_journal.entries(folder) == entries
+
+
+@pytest.mark.parametrize("tutorial_decision", (None, "Compare estimates for a synthetic teaching Case"))
+def test_prediction_explanation_uses_only_the_declared_teaching_decision(tmp_path, inputs, tutorial_decision):
+    _, workload, _ = inputs
+    declaration = json.loads(workload.read_bytes())
+    declaration.pop("tutorial_decision", None)
+    if tutorial_decision is not None:
+        declaration["tutorial_decision"] = {
+            "value": tutorial_decision, "status": "scenario_assumption", "source": "Synthetic test fixture",
+        }
+    workload.write_text(json.dumps(declaration), encoding="utf-8")
+    study = tmp_path / "study"
+    initialized = _continue_from_data_card(study, inputs)
+    assert initialized["question"] == declaration["brief"]["decision"]
+
+    workload.unlink()
+    code, response, err = run_json("journey", "--study", study, "--part", "pause")
+    assert code == 0 and err == "", response
+    explain = "".join(segment["text"] for segment in response["pause"]["explain"])
+    expected = tutorial_decision or "not stated by the case"
+    assert f"In this case the decision is: {expected}." in explain
+    assert declaration["brief"]["decision"] not in explain
 
 
 def _prediction_time_arguments(folder, read, **overrides):

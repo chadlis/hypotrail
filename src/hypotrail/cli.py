@@ -1206,7 +1206,7 @@ def _journey(args) -> int:
         }:
             # Leave room for the full explanation within the chat read's byte limit.
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == current]}
-        elif current in {"discover_data", "feature_availability", "structural_eda", "preprocessing"} or (
+        elif current in {"discover_data", "prediction_time", "feature_availability", "structural_eda", "preprocessing"} or (
             current, pause_kind
         ) in {("error_metric", "decision"), ("split", "decision")}:
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["state"] != "upcoming"]}
