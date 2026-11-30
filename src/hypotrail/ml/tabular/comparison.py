@@ -92,13 +92,17 @@ def check_side(study: Path, spec: dict, assessment_id: str, assessment: dict, ob
 
 def _checked_pair(study: Path, spec: dict, control_id: str, candidate_id: str) -> tuple[dict, dict, list]:
     control, candidate = (_side(study, spec, assessment_id) for assessment_id in (control_id, candidate_id))
+    return control, candidate, _comparison_checks(control, candidate)
+
+
+def _comparison_checks(control: dict, candidate: dict) -> list[dict]:
     if control["population"] != candidate["population"] or control["dataset"] != candidate["dataset"]:
         raise _invalid_comparison()
     checks = [{"check": "population", "passed": True, "reason": None}]
     comparison.check_assessments(control, candidate, checks)
     if control["metric"]["id"] != candidate["metric"]["id"]:
         raise _invalid_comparison()
-    return control, candidate, checks
+    return checks
 
 
 def _check_sizes(size: int, *sides: dict) -> None:
@@ -147,12 +151,22 @@ def prepare_comparison(
 ) -> tuple[dict, dict, list[tuple[str, float, float]]]:
     """Prepare paired dev errors from verified Assessments while the caller holds the Study lock."""
     evaluator.refuse_protected(spec, stage="study")
-    control, candidate, checks = _checked_pair(study, spec, control_id, candidate_id)
-    workload = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
-    expected = layout.expected_row_ids(study, control["population"], DEV)
+    control, candidate = (_side(study, spec, identifier) for identifier in (control_id, candidate_id))
+    return prepare_comparison_from_sides(study, spec, control, candidate)
+
+
+def prepare_comparison_from_sides(
+    study: Path, spec: dict, control: dict, candidate: dict, *, read_verified=None, read_record=None,
+) -> tuple[dict, dict, list[tuple[str, float, float]]]:
+    """Prepare a paired Development Comparison from checked sides under the caller's lock."""
+    evaluator.refuse_protected(spec, stage="study")
+    checks = _comparison_checks(control, candidate)
+    read_verified = read_verified or artifacts.read_verified
+    workload = canonical.loads(read_verified(study, layout.tabular_workload_ref(spec)))
+    expected = layout.expected_row_ids(study, control["population"], DEV, read_verified=read_verified)
     _check_sizes(len(expected), control, candidate)
-    targets, left = _points(study, control, expected)
-    other_targets, right = _points(study, candidate, expected)
+    targets, left = _points(study, control, expected, read_verified=read_verified)
+    other_targets, right = _points(study, candidate, expected, read_verified=read_verified)
     if list(other_targets.items()) != list(targets.items()):
         raise _invalid_comparison()
     summary = _bootstrap(control, candidate, targets, {CONTROL: left, CANDIDATE: right}, workload["resampling"])
@@ -160,6 +174,7 @@ def prepare_comparison(
     checks.extend({"check": name, "passed": True, "reason": None} for name in ("items", "mode", "coverage"))
 
     comparison_id = str(uuid.uuid4())
+    control_id, candidate_id = (side["assessment"]["assessment_id"] for side in (control, candidate))
     count = len(expected)
     population = {
         "partition": DEV, "row_ids": expected, "count": count,
@@ -186,7 +201,10 @@ def prepare_comparison(
         "interval": interval, "tabular": summary,
         "code_environment": environment, "warnings": [],
         "limitations": ["These out-of-fold development errors were used to compare Configurations.", environment_sentence],
-        **exposure.marks(study, [control["manifest"], candidate["manifest"]], [control["assessment"], candidate["assessment"]]),
+        **exposure.marks(
+            study, [control["manifest"], candidate["manifest"]], [control["assessment"], candidate["assessment"]],
+            read_record=read_record,
+        ),
     }
     return record, population, pair
 

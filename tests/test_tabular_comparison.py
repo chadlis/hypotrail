@@ -7,7 +7,7 @@ import pytest
 from _study_helpers import run_json
 from test_tabular_run import authorize_export, development_study, execute
 
-from hypotrail.core import artifacts, canonical, study as layout
+from hypotrail.core import artifacts, canonical, lock, study as layout
 from hypotrail.core.errors import IntegrityError
 
 
@@ -121,7 +121,7 @@ def test_cli_compares_three_matched_tabular_assessments_and_reads_selection(deve
         name: tabular_comparison._side(study, spec, assessments[name][1]["assessment_id"])
         for name in configurations[1:]
     }
-    allowed = {control_side["population"]["path"]}
+    allowed = {control_side["population"]["path"], layout.tabular_workload_ref(spec)["path"]}
     for side in (control_side, *candidate_sides.values()):
         observation = side["observation"]
         allowed.update(reference["path"] for reference in (
@@ -141,6 +141,10 @@ def test_cli_compares_three_matched_tabular_assessments_and_reads_selection(deve
         observation = canonical.loads(artifacts.read_verified(study, observation_ref))
         metadata[name] = (assessment, observation, manifest)
 
+    with lock.writer_lock(study):
+        expected_record, expected_population, expected_pairs = tabular_comparison.prepare_comparison(
+            study, spec, control["assessment_id"], assessments["linear"][1]["assessment_id"],
+        )
     with monkeypatch.context() as guard:
         for lookup in ("comparison_records", "assessment_records", "find_assessment", "find_observation_set"):
             guard.setattr(layout, lookup, unexpected_inventory)
@@ -158,6 +162,12 @@ def test_cli_compares_three_matched_tabular_assessments_and_reads_selection(deve
         assert tabular_comparison.selection_from_sides(
             study, control_side, candidate_sides, metric="mae", read_verified=read_scoped,
         ) == derived
+        with lock.writer_lock(study):
+            record, population, pairs = tabular_comparison.prepare_comparison_from_sides(
+                study, spec, control_side, candidate_sides["linear"], read_verified=read_scoped,
+            )
+        assert {**record, "comparison_id": expected_record["comparison_id"]} == expected_record
+        assert population == expected_population and pairs == expected_pairs
     assert command("status", "--study", study)["write_sequence"] == after["write_sequence"]
 
 
