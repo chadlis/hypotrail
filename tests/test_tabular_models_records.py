@@ -1063,12 +1063,27 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
             with pytest.raises(IntegrityError):
                 journey.read(study, spec, workload, part="path", since=None, language="en",
                              completed_final=final._replace(snapshot_digest="another-snapshot"))
+            approved = canonical.loads(REFERENCE.with_name("14-conclusion.chat.json").read_bytes())[1]
+            picker = journey.read(study, spec, workload, part="pause", since=None, language="en", completed_final=final)["pause"]
+            assert picker["kind"] == approved["kind"] == "choice"
+            assert picker["position"] == {"step_id": "conclusion", "n": 14, "total": 14, "completed": 13}
+            assert picker["question"] == approved["question"]
+            assert picker["options"] == [
+                {"id": item["id"], "label": item["label"], "recommended": bool(item.get("recommended"))}
+                for item in approved["options"]
+            ]
+            assert picker["recommended"] is None and not picker["delegable"]
+            assert picker["cited_ids"] == [spec["revision"], *citations]
+            assert picker["evidence"] == []
             with pytest.raises(IntegrityError):
-                journey.read(study, spec, workload, part="pause", since=None, language="en", completed_final=final)
+                journey.read(study, spec, workload, part="pause", since=None, language="en", step="success_criterion",
+                             completed_final=final)
             superseded = True
             changed = journey.read(study, spec, workload, part="path", since=None, language="en", completed_final=final)
             assert changed["steps"]["list"][-2]["state"] == "done"
             assert changed["pills"]["final_test"]["state"] == "changed"
+            with pytest.raises(IntegrityError):
+                journey.read(study, spec, workload, part="pause", since=None, language="en", completed_final=final)
             superseded = False
             verified_conclusion = {
                 **opening, "decision_id": "synthetic-conclusion", "question_id": "journey:conclusion",
@@ -1079,6 +1094,8 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
             assert finished["steps"]["current"] is None
             assert finished["steps"]["list"][-1]["decision"]["decision_id"] == "synthetic-conclusion"
             assert finished["steps"]["list"][-1]["results"] == list(citations)
+            with pytest.raises(IntegrityError):
+                journey.read(study, spec, workload, part="pause", since=None, language="en", completed_final=final)
     final_step, conclusion = view["steps"]["list"][-2:]
     assert final_step["state"] == "done" and final_step["decision"]["decision_id"] == opening_id
     assert view["steps"]["current"] == {"step": "conclusion", "n": 14}

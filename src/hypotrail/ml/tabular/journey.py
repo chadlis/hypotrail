@@ -404,6 +404,7 @@ def read(
     """Read the framing pause from the frozen declaration and the Study's Write journal.
 
     A caller supplying a verified completed opening must hold the same Study lock.
+    A pause on that snapshot is available only for the current Conclusion.
     """
     if completed_final is not None:
         from ...core import study as layout
@@ -412,7 +413,7 @@ def read(
         evaluator.refuse_protected(actual, stage="journey")
         if (
             actual != spec or actual["domain"] != "regression" or workload != layout.tabular_workload_ref(actual)
-            or part != "path" or step != "current" or value is not None
+            or part not in ("path", "pause") or step != "current" or value is not None
             or capture_models is not None or capture_model_proposal is not None or training_execution
         ):
             raise _completed_path_unavailable()
@@ -611,7 +612,7 @@ def read(
                             start = 0 if training_execution else len(training_results)
                             steps["current"]["work"] = _training_work(copy["training_work"], start)
                             training_preparation = confirmed
-                        elif model_commands and part in ("pause", "all"):
+                        elif model_commands and completed_final is None and part in ("pause", "all"):
                             steps["current"]["work"] = _models_work(copy, content["engine"][_MODELS]["question"], model_commands)
                         elif model_selection is not None:
                             companion = copy["companion"]
@@ -619,7 +620,7 @@ def read(
                             models_row["panel_line"] = [{"text": companion["lines"]["path_figure"].format(
                                 step=models_row["name"], figure=companion["figure_labels"]["diagnostics"],
                             )}]
-                            if part in ("pause", "all"):
+                            if completed_final is None and part in ("pause", "all"):
                                 work = None
                                 variant = models_records.pending_variant(models, model_selection)
                                 pending = (
@@ -692,7 +693,18 @@ def read(
     card_copy = cards_copy[_DISCOVER_DATA]
     glossary = _catalog("glossary")["terms"] if part in ("pause", "glossary", "all") else {}
     pause = None
-    if step == _STRUCTURAL_EDA:
+    if completed_final is not None and part == "pause":
+        if final_state != "opened" or current is None or current["step"] != "conclusion":
+            raise _completed_path_unavailable()
+        pickers = copy["pickers"]
+        context = {
+            "question": pickers["questions"]["conclusion"],
+            "choice_options": [{"id": identifier, "label": label} for identifier, label in pickers["verdicts"].items()],
+            "cited_ids": list(completed_final.citations),
+        }
+        pause = guide.enrich(guide.pause(steps, spec["revision"], context), {}, lambda *_: None)
+        pause["evidence"] = []
+    elif step == _STRUCTURAL_EDA:
         if current and current["step"] == _STRUCTURAL_EDA and "work" in current:
             # The historical run has an action descriptor but waits for no answer.
             context = {"question": content["engine"][_STRUCTURAL_EDA]["question"]}
