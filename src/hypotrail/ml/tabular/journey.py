@@ -414,7 +414,7 @@ def read(
 
     A caller supplying a verified completed opening must hold the same Study lock.
     A pause on that snapshot is available only for the current Conclusion.
-    For a selected verdict the caller also verifies the aggregate and its criterion assessment.
+    Adopting the chosen model also requires a caller-verified aggregate and criterion assessment.
     """
     if final_conclusion is not None and (completed_final is None or part != "pause" or value != "adopt_model"):
         raise _completed_path_unavailable()
@@ -426,7 +426,9 @@ def read(
         if (
             actual != spec or actual["domain"] != "regression" or workload != layout.tabular_workload_ref(actual)
             or part not in ("path", "pause") or step != "current"
-            or (value is not None and final_conclusion is None)
+            or (value is not None and (
+                part != "pause" or (value not in ("keep_baseline", "inconclusive") and final_conclusion is None)
+            ))
             or capture_models is not None or capture_model_proposal is not None or training_execution
         ):
             raise _completed_path_unavailable()
@@ -709,14 +711,16 @@ def read(
     if completed_final is not None and part == "pause":
         if final_state != "opened" or current is None or current["step"] != "conclusion":
             raise _completed_path_unavailable()
-        if final_conclusion is None:
-            pickers = copy["pickers"]
-            context = {
-                "question": pickers["questions"]["conclusion"],
-                "choice_options": [{"id": identifier, "label": label} for identifier, label in pickers["verdicts"].items()],
-                "cited_ids": list(completed_final.citations),
-            }
-            pause = guide.enrich(guide.pause(steps, spec["revision"], context), {}, lambda *_: None)
+        pickers = copy["pickers"]
+        context: guide.PauseContext = {"cited_ids": list(completed_final.citations)}
+        restatement: list[Segment] | None = None
+        if value is None:
+            context["question"] = pickers["questions"]["conclusion"]
+            context["choice_options"] = [
+                {"id": identifier, "label": label} for identifier, label in pickers["verdicts"].items()
+            ]
+        elif final_conclusion is None:
+            restatement = [{"text": f'{pickers["verdicts"][value]}.'}]
         else:
             criterion_row = next(row for row in steps["list"] if row["step"] == _SUCCESS_CRITERION)
             criterion_decision = criterion_row["decision"]
@@ -736,10 +740,12 @@ def read(
             if rendered is None:
                 raise _completed_path_unavailable()
             restatement, _ = rendered
-            context = {"restatement": restatement, "cited_ids": list(completed_final.citations)}
-            pause = guide.enrich(guide.pause(steps, spec["revision"], context), {}, lambda *_: None)
+        if restatement is not None:
+            context["restatement"] = restatement
+        pause = guide.enrich(guide.pause(steps, spec["revision"], context), {}, lambda *_: None)
+        if restatement is not None:
             lead, _, tail = _guided_proposal("conclusion", "{restatement}", copy).partition("{restatement}")
-            pause["value"] = {"id": "adopt_model", "words": restatement}
+            pause["value"] = {"id": value, "words": restatement}
             pause["proposal"] = [{"text": lead}, *restatement, {"text": tail}]
         pause["evidence"] = []
     elif step == _STRUCTURAL_EDA:

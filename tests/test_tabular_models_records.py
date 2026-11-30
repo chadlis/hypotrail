@@ -1095,6 +1095,8 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
             assert picker["evidence"] == []
             if model_choice["option_id"] == "fit.linear":
                 _check_linear_conclusion_proposal(study, spec, workload, final, criterion["decision_id"])
+            else:
+                _check_alternative_conclusion_proposals(study, spec, workload, final)
             with pytest.raises(IntegrityError):
                 journey.read(study, spec, workload, part="pause", since=None, language="en", step="success_criterion",
                              completed_final=final)
@@ -1123,6 +1125,32 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
     assert view["pills"]["final_test"]["state"] == "opened"
     assert view["pills"]["final_test"]["exposures"] == 3
     assert write_journal.entries(study) == journal
+
+
+def _check_alternative_conclusion_proposals(study, spec, workload, final):
+    def read(value, part="pause"):
+        return journey.read(study, spec, workload, part=part, since=None, language="en",
+                            value=value, completed_final=final)["pause"]
+
+    for verdict, capture in (("keep_baseline", "keep-reference"), ("inconclusive", "do-not-conclude")):
+        approved = canonical.loads(REFERENCE.with_name(f"17-conclusion-pause.{capture}.json").read_bytes())
+        expected = approved["summary"]["next_action"]["pause"]
+        restatement = approved["proposal"]["result"]["restatement"]
+        pause = read(verdict)
+        assert pause["kind"] == expected["kind"] == "decision"
+        assert {key: pause["position"][key] for key in expected["position"]} == expected["position"]
+        assert "".join(segment["text"] for segment in pause["question"]) == expected["question"]
+        assert pause["value"] == {"id": verdict, "words": [{"text": restatement}]}
+        assert pause["options"][0]["description"] == [{"text": restatement}]
+        assert [(option["id"], option["label"], option["recommended"]) for option in pause["options"]] == [
+            (option, expected["option_labels"][option], option == expected["recommended_option"])
+            for option in expected["options"]
+        ]
+        assert not pause["delegable"] and pause["cited_ids"] == [spec["revision"], *final.citations]
+
+    for value, part in (("unknown", "pause"), ("keep_baseline", "path")):
+        with pytest.raises(IntegrityError):
+            read(value, part)
 
 
 def _check_linear_conclusion_proposal(study, spec, workload, final, criterion_id):
