@@ -103,9 +103,9 @@ def test_cli_compares_three_matched_tabular_assessments_and_reads_selection(deve
     figures = command("figures", "--study", study)
     assert {entry["comparison_id"] for entry in figures["comparisons"]} == set(comparison_ids)
 
-    from hypotrail.ml.tabular.comparison import selection
+    from hypotrail.ml.tabular import comparison as tabular_comparison
 
-    derived = selection(study, comparison_ids)
+    derived = tabular_comparison.selection(study, comparison_ids)
     assert set(derived["configurations"]) == set(configurations[1:])
     assert set(derived["differences"]) == set(configurations[2:])
     assert derived["one_se"]["pick"] in configurations[1:]
@@ -115,6 +115,32 @@ def test_cli_compares_three_matched_tabular_assessments_and_reads_selection(deve
         np.abs(observations(study, assessments[best][0])).mean()
         + np.std([row["mae"] for row in rows], ddof=1) / math.sqrt(2)
     )
+    spec = layout.read_spec(study)
+    control_side = tabular_comparison._side(study, spec, control["assessment_id"])
+    candidate_sides = {
+        name: tabular_comparison._side(study, spec, assessments[name][1]["assessment_id"])
+        for name in configurations[1:]
+    }
+    allowed = {control_side["population"]["path"]}
+    for side in (control_side, *candidate_sides.values()):
+        observation = side["observation"]
+        allowed.update(reference["path"] for reference in (
+            side["assessment"]["per_item_ref"], side["references"], observation["normalized_ref"], *observation["raw_refs"],
+        ))
+
+    def read_scoped(folder, reference):
+        assert reference["path"] in allowed
+        return artifacts.read_verified(folder, reference)
+
+    def unexpected_inventory(*_args, **_kwargs):
+        pytest.fail("Selection reopened a generic evidence inventory after the sides were bound")
+
+    with monkeypatch.context() as guard:
+        for lookup in ("comparison_records", "assessment_records", "find_assessment", "find_observation_set"):
+            guard.setattr(layout, lookup, unexpected_inventory)
+        assert tabular_comparison.selection_from_sides(
+            study, control_side, candidate_sides, metric="mae", read_verified=read_scoped,
+        ) == derived
     assert command("status", "--study", study)["write_sequence"] == after["write_sequence"]
 
 

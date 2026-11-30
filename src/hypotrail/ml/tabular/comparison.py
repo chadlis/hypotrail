@@ -100,9 +100,12 @@ def _check_sizes(size: int, *sides: dict) -> None:
         raise _invalid_comparison()
 
 
-def _points(study: Path, side: dict, expected: Sequence[str]) -> tuple[dict, dict]:
-    recorded = artifacts.read_verified(study, side["assessment"]["per_item_ref"])
-    targets, predictions = development_values(study, side["observation"], side["references"], expected, stage=comparison.STAGE)
+def _points(study: Path, side: dict, expected: Sequence[str], *, read_verified=None) -> tuple[dict, dict]:
+    read_verified = read_verified or artifacts.read_verified
+    recorded = read_verified(study, side["assessment"]["per_item_ref"])
+    targets, predictions = development_values(
+        study, side["observation"], side["references"], expected, stage=comparison.STAGE, read_verified=read_verified,
+    )
     # The native Assessment uses canonical Item order, independent of fit order.
     canonical_scores = per_item_csv(
         (row, "produced", "scored", abs(targets[row] - predictions[row]), None)
@@ -231,16 +234,24 @@ def selection(study: Path, comparison_ids: Sequence[str], *, metric: str = "mae"
             raise _invalid_comparison()
         baseline = control
         sides[name] = candidate
-    if "linear" not in sides:
+    return selection_from_sides(study, baseline, sides, metric=metric)
+
+
+def selection_from_sides(study: Path, baseline: dict | None, sides: dict[str, dict], *, metric: str, read_verified=None) -> dict:
+    """Read selection figures from already checked, matched Development Assessment sides."""
+    if metric not in intervals.METRICS:
+        raise _invalid_comparison()
+    if baseline is None or "linear" not in sides:
         return {"configurations": {}, "differences": {}, "one_se": None}
+    read_verified = read_verified or artifacts.read_verified
     sides = {"linear": sides["linear"], **sides}
-    rows = csv_rows(artifacts.read_verified(study, baseline["population"]))
+    rows = csv_rows(read_verified(study, baseline["population"]))
     folds = {row["row_id"]: int(row["fold"]) for row in rows if row["partition"] == DEV}
     _check_sizes(len(folds), baseline, *sides.values())
-    targets, _ = _points(study, baseline, tuple(folds))
+    targets, _ = _points(study, baseline, tuple(folds), read_verified=read_verified)
     predictions = {}
     for name, side in sides.items():
-        other, predictions[name] = _points(study, side, tuple(folds))
+        other, predictions[name] = _points(study, side, tuple(folds), read_verified=read_verified)
         if list(other.items()) != list(targets.items()):
             raise _invalid_comparison()
     by_fold = intervals.per_fold_errors(targets, predictions, folds)
