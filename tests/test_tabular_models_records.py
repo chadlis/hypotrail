@@ -1165,11 +1165,29 @@ def _check_linear_conclusion_proposal(study, spec, workload, final, criterion_id
     assessment = {"status": "met", "result_id": comparison_id, "gain": 0.56, "low": 0.4, "high": 0.7, "business_met": True}
     summary = journey.FinalConclusionEvidence(criterion_id, assessment, comparison)
 
-    def read(evidence):
+    def read(evidence, value="adopt_model"):
         return journey.read(study, spec, workload, part="pause", since=None, language="en",
-                            value="adopt_model", completed_final=final, final_conclusion=evidence)["pause"]
+                            value=value, completed_final=final, final_conclusion=evidence)["pause"]
 
     chat = canonical.loads(REFERENCE.with_name("14-conclusion.chat.json").read_bytes())
+    digest = chat[0]["parts"][1]["text"]
+    met = " The success criterion is met on the holdout (final test)."
+    assert digest.endswith(met)
+    lead = digest.removesuffix(met)
+    for evidence, expected in (
+        (None, lead),
+        (summary, digest),
+        (summary._replace(assessment={**assessment, "status": "not_assessed", "result_id": None}), lead),
+        (summary._replace(assessment={**assessment, "status": "not_met"}),
+         f"{lead} The success criterion is not met on the holdout (final test)."),
+        (summary._replace(assessment={**assessment, "status": "uncertain"}),
+         f"{lead} The success criterion is uncertain (its confidence interval includes 0) on the holdout (final test)."),
+    ):
+        picker = read(evidence, value=None)
+        assert picker["kind"] == "choice" and picker["recommended"] is None
+        assert picker["cited_ids"] == [spec["revision"], *final.citations]
+        assert "".join(segment["text"] for segment in picker["digest"]) == expected
+
     proposal = read(summary)
     assert proposal["kind"] == chat[3]["kind"] == "decision"
     assert "".join(segment["text"] for segment in proposal["question"]) == chat[3]["question"]
@@ -1184,14 +1202,16 @@ def _check_linear_conclusion_proposal(study, spec, workload, final, criterion_id
         assert cited == {
             "text": "2.88", "value": 2.881, "path": "tabular.models.candidate.mae", "record_id": comparison_id, "format": "f2",
         }
+    with pytest.raises(IntegrityError):
+        read(None)
     for invalid in (
-        None,
         summary._replace(criterion_decision_id="different-criterion"),
         summary._replace(assessment={**assessment, "result_id": "development-comparison"}),
         summary._replace(comparison={**comparison, "comparison_id": "development-comparison"}),
     ):
-        with pytest.raises(IntegrityError):
-            read(invalid)
+        for value in (None, "adopt_model"):
+            with pytest.raises(IntegrityError):
+                read(invalid, value=value)
 
 
 def _check_native_tuned_adoption(tmp_path, source, spec, linear_id, monkeypatch):

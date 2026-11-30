@@ -414,9 +414,8 @@ def read(
 
     A caller supplying a verified completed opening must hold the same Study lock.
     A pause on that snapshot is available only for the current Conclusion.
-    Adopting the chosen model also requires a caller-verified aggregate and criterion assessment.
-    """
-    if final_conclusion is not None and (completed_final is None or part != "pause" or value != "adopt_model"):
+    Reporting the criterion outcome requires a caller-verified aggregate and criterion assessment.    """
+    if final_conclusion is not None and (completed_final is None or part != "pause" or value not in (None, "adopt_model")):
         raise _completed_path_unavailable()
     if completed_final is not None:
         from ...core import study as layout
@@ -713,23 +712,35 @@ def read(
             raise _completed_path_unavailable()
         pickers = copy["pickers"]
         context: guide.PauseContext = {"cited_ids": list(completed_final.citations)}
+        templates: guide.PauseTemplates = {}
         restatement: list[Segment] | None = None
+        outcome = "not_assessed"
+        if final_conclusion is not None:
+            criterion_row = next(row for row in steps["list"] if row["step"] == _SUCCESS_CRITERION)
+            criterion_decision = criterion_row["decision"]
+            criterion_id = final_conclusion.criterion_decision_id
+            comparison_id = completed_final.citations[2]
+            outcome = final_conclusion.assessment["status"]
+            result_id = final_conclusion.assessment["result_id"]
+            if (
+                criterion_row["state"] != "done" or criterion_decision is None
+                or criterion_decision["decision_id"] != criterion_id or criterion_id not in opening["cited_ids"]
+                or final_conclusion.comparison.get("comparison_id") != comparison_id
+                or (result_id != comparison_id and (outcome != "not_assessed" or result_id is not None))
+            ):
+                raise _completed_path_unavailable()
         if value is None:
             context["question"] = pickers["questions"]["conclusion"]
             context["choice_options"] = [
                 {"id": identifier, "label": label} for identifier, label in pickers["verdicts"].items()
             ]
+            templates["digest"] = [copy["guide"]["decision_summary"]["conclusion"]]
+            if outcome != "not_assessed":
+                templates["digest"].append(_criterion_status_sentence(copy, outcome, "final"))
         elif final_conclusion is None:
             restatement = [{"text": f'{pickers["verdicts"][value]}.'}]
         else:
-            criterion_row = next(row for row in steps["list"] if row["step"] == _SUCCESS_CRITERION)
-            criterion_decision = criterion_row["decision"]
-            criterion_id = final_conclusion.criterion_decision_id
-            if (
-                model_selection["model_choice"]["option_id"] != "fit.linear"
-                or criterion_row["state"] != "done" or criterion_decision is None
-                or criterion_decision["decision_id"] != criterion_id or criterion_id not in opening["cited_ids"]
-            ):
+            if model_selection["model_choice"]["option_id"] != "fit.linear":
                 raise _completed_path_unavailable()
             criterion = applied_criterion(declaration, steps)
             workload_id = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
@@ -742,7 +753,7 @@ def read(
             restatement, _ = rendered
         if restatement is not None:
             context["restatement"] = restatement
-        pause = guide.enrich(guide.pause(steps, spec["revision"], context), {}, lambda *_: None)
+        pause = guide.enrich(guide.pause(steps, spec["revision"], context), templates, lambda *_: None)
         if restatement is not None:
             lead, _, tail = _guided_proposal("conclusion", "{restatement}", copy).partition("{restatement}")
             pause["value"] = {"id": value, "words": restatement}
@@ -1429,14 +1440,17 @@ def _model_choice_picker(checked: Mapping, selected: str | None = None) -> tuple
     summary = guide_copy["decision_summary"]["model_choice"]
     status = checked["criterion"]["assessment"]["status"]
     if status != "not_assessed":
-        criterion = guide_copy["criterion_status"]
-        words = copy["legacy_zero_copy"]["uncertain"] if status == "uncertain" else criterion[status]
-        outcome = criterion["line"].format(status=words, population=criterion["development"])
-        summary = f"{summary} {outcome}"
+        summary = f'{summary} {_criterion_status_sentence(copy, status, "development")}'
     return {
         "question": copy["pickers"]["questions"]["model_choice"], "choice_options": options,
         "cited_ids": citations,
     }, {"digest": [summary]}
+
+
+def _criterion_status_sentence(copy: Mapping, status: str, population: str) -> str:
+    wording = copy["guide"]["criterion_status"]
+    outcome = copy["legacy_zero_copy"]["uncertain"] if status == "uncertain" else wording[status]
+    return wording["line"].format(status=outcome, population=wording[population])
 
 
 def _model_choice_explanation(checked: Mapping, declaration: Mapping, *, workload_id: str):
