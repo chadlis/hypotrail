@@ -2,8 +2,8 @@
 
 The contract is written in `docs/contracts/journey-todo.md`. The approved twin (`tests/fixtures/parity/reference-en/`) has nothing to
 handle at any of its states, a "Since your last visit" fold at every screen, and the ledger line at the foot of the path. The three
-states the twin does not have are made here through the CLI, on the shared synthetic walk: a writer killed in the middle of a run, a
-write read with `--since`, and a reopening (a development Assessment scored again after the model choice).
+states the twin does not have are made here through the CLI, on the shared synthetic walk: a writer killed in the middle of an
+Attempt, a write read with `--since`, and a reopening (a development Assessment scored again after the model choice).
 """
 
 import json
@@ -105,7 +105,7 @@ def test_after_a_write_since_lists_each_change_in_the_old_engines_sentence(walke
     _, since, sequences = walked
     read = since["03-feature_availability-pause"]
     assert read["since"] == [{
-        "write_sequence": sequences["03-feature_availability-pause"], "kind": "confirmed", "step": "prediction_time",
+        "write_sequence": sequences["03-feature_availability-pause"], "request_id": "synthetic-parity-walk-2", "kind": "confirmed", "step": "prediction_time",
         "activity": None, "column": None, "from_panel": False, "text": "You confirmed the prediction moment.",
         "engine_text": "The prediction moment was confirmed in the junior's words (channel chat_choice).",
     }]
@@ -114,16 +114,19 @@ def test_after_a_write_since_lists_each_change_in_the_old_engines_sentence(walke
     assert twin["junior_text"] == read["since"][0]["text"]
 
 
-def test_after_the_exploration_since_names_each_analysis_as_the_old_digest_did(walked):
+def test_after_the_exploration_since_lists_each_analysis_without_opening_its_record(walked):
     _, since, sequences = walked
     items = since["10-train_eda-read"]["since"]
     assert [item["write_sequence"] for item in items] == list(range(sequences["09-train_eda-run"] + 2, sequences["10-train_eda-read"] + 1, 2))
-    assert {item["kind"] for item in items} == {"result_added"}
-    texts = [item["text"] for item in items]
-    assert "The target summary was computed." in texts and "The special-value check was computed." in texts
-    assert "The target mean by group of horsepower was computed." in texts
-    twin = {item["text"] for item in _twin_items("10-train_eda-read") if item["kind"] == "result_added"}
-    assert {"The target summary was computed.", "The special-value check was computed."} <= twin
+    # The journal names each exploration, not its analysis, and the read opens no exploration record (the T14 guard of
+    # `tests/test_explore.py`): each reads in the old digest's words for an activity it does not name.
+    assert {(item["kind"], item["activity"], item["text"]) for item in items} == {("result_added", None, "An analysis was computed.")}
+    assert DIGEST["templates"]["result_added"].format(Activity="An analysis") == "An analysis was computed."
+    # The split, the one exploration of its step, keeps the old digest's name.
+    split = _journey(walked[0]["done"], "--part", "path", "--since", str(sequences["04-split-pause"]))["since"]
+    assert next(item for item in split if item["activity"] == "split")["text"] == "The split was computed."
+    twin = {item["text"] for item in _twin_items("08-preprocessing-pause") if item["kind"] == "result_added"}
+    assert "The split was computed." in twin
 
 
 def test_since_is_empty_without_since_and_for_the_chats_read(walked):
@@ -132,10 +135,10 @@ def test_since_is_empty_without_since_and_for_the_chats_read(walked):
     assert _journey(copies["done"], "--part", "pause", "--since", "0")["since"] == []
 
 
-# --- after a kill mid-run: an interrupted run to handle ---------------------------------------------------------------------------
+# --- after a kill mid-run: an interrupted Attempt to handle ---------------------------------------------------------------------------
 
 
-def test_a_run_killed_mid_way_is_to_handle_until_it_is_recorded_as_interrupted(walked, tmp_path):
+def test_an_attempt_killed_mid_way_is_to_handle_until_its_configuration_is_fitted_again(walked, tmp_path):
     copies, _, _ = walked
     study = tmp_path / "killed"
     shutil.copytree(copies["models"], study)
@@ -161,20 +164,30 @@ def test_a_run_killed_mid_way_is_to_handle_until_it_is_recorded_as_interrupted(w
             "text": GUIDE["outcome_unknown"].format(activity="the baseline model"),
         }],
     }]
-    assert read["todo"][0]["runs"][0]["text"] == (
-        "A run of the baseline model stopped before it finished, and its outcome is unknown. It is not in progress and does not "
-        "restart by itself; you will be asked before it is recorded as interrupted."
-    )
 
     before = read["write_sequence"]
     code, _, err = run_json("recover", "--study", study, "--attempt", attempt["attempt_id"], "--read-sequence", str(before))
     assert code == 0 and err == ""
     after = _journey(study, "--part", "path", "--since", str(before))
-    assert after["todo"] == []
-    assert [(item["kind"], item["text"]) for item in after["since"]] == [
-        ("run_interrupted", DIGEST["templates"]["run_interrupted"].format(Activity="The mean baseline")),
-    ]
+    # Recorded as interrupted, the Attempt stays to handle until its Configuration is fitted again, as the old engine kept it
+    # until a new reservation.
+    stopped, = after["todo"][0]["runs"]
+    assert (stopped["execution_id"], stopped["state"], stopped["recoverable"]) == (attempt["attempt_id"], "interrupted", False)
+    assert stopped["text"] == GUIDE["acknowledge_interruption"].format(
+        interruption=GUIDE["named_interruption"].format(activity="the baseline model"))
+    assert [(item["kind"], item["text"], item["engine_text"]) for item in after["since"]] == [(
+        "run_interrupted", DIGEST["templates"]["run_interrupted"].format(Activity="The mean baseline"),
+        "The mean baseline stopped before it finished: its outcome is unknown.",
+    )]
     assert after["since"][0]["text"] == "The mean baseline stopped before it finished: its outcome is unknown."
+
+    rerun = _journey(study, "--part", "pause")
+    assert len(json.dumps(rerun, ensure_ascii=False, separators=(",", ":")).encode()) <= 6000
+    code, reply, err = run_json(
+        "journey", "advance", "--study", study, "--read-sequence", str(rerun["write_sequence"]), "--request-id", "rerun-models",
+    )
+    assert code == 0 and err == "", reply
+    assert _journey(study, "--part", "pause")["todo"] == []
 
 
 # --- after a reopening: a decision that came back -----------------------------------------------------------------------------------
@@ -213,8 +226,11 @@ def test_a_decision_that_came_back_is_to_handle_with_the_old_reconfirmation_sent
         Decisions="The variant to compare and the model choice",
         cause=DIGEST["causes"]["result_replaced"].format(activity="the model evaluation"),
     )
-    # The chat's read carries the same item: a decision that came back stops the chat as the old engine's reconfirmation did.
-    assert _journey(study, "--part", "pause")["todo"] == read["todo"]
+    # The chat's read carries the same item, within its bound: a decision that came back stops the chat as the old engine's
+    # reconfirmation did.
+    code, raw, err = run_cli("journey", "--study", study, "--part", "pause", "--json")
+    assert code == 0 and err == "" and len(raw.encode("utf-8")) <= 6000
+    assert json.loads(raw)["todo"] == read["todo"]
 
 
 def test_the_contract_is_documented_with_every_kind_and_key():

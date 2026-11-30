@@ -9,19 +9,24 @@ chat, never reworded.
 ## `todo`: "To handle"
 
 A list, empty when nothing blocks; the panel draws no block then. It is in every part of the read, the chat's `--part pause`
-included: the guide stops on it (its rule 10). Whether a writer is alive is read only when an Attempt is recorded running, with the probe `status` uses (a shared lock taken and dropped at once); a read of a Study with no running Attempt probes nothing. The items come in this order, at most one per kind:
+included: the guide stops on it (its rule 10). Whether a writer is alive is read only when an Attempt is recorded running, with
+the probe `status` uses (a shared lock taken and dropped at once), taken before the Attempts are read again; a read of a Study with
+no running Attempt probes nothing. The probe covers the whole Study: while any writer is alive, no running Attempt is listed. The
+items come in this order, at most one per kind:
 
 | `kind` | `anchor` | When | Fields |
 |---|---|---|---|
-| `execution` | `todo:execution` | an Attempt is recorded `running` and no live writer holds the Study (the old `suspected_interrupted`); it leaves the list once `recover` records it as interrupted | `runs`: one per such Attempt |
+| `execution` | `todo:execution` | an Attempt is recorded `running` and no live writer holds the Study (the old `suspected_interrupted`), or `recover` recorded it `interrupted` and no later Attempt has run the same Configuration on the same Partition or named it `retry_of` (the old `interrupted`, kept until a new run) | `runs`: one per such Attempt, oldest first |
 | `deliverables` | `todo:deliverables` | an entry of `journey.deliverables` reads `stale` or `failed` (T19e records them; until then never) | `artifacts`: `[{name, status, write_sequence, message}]` |
-| `reopened` | `todo:reopened` | a step of `steps.list` is `reopened`: a Decision that came back | `decisions`: one per reopened step, in step order |
+| `reopened` | `todo:reopened` | a Decision that came back (ADR 0010, decision 2): the latest Decision of a journey step no longer applies, or `steps.list` flags the step `reopened` | `decisions`: one per such step, in step order |
 
 - A run, `runs[]`: `execution_id` (the Attempt id), `activity` (the old activity: `fit.baseline`, `fit.linear`, `fit.variant`,
-  `final_test.evaluation`, or `other`), `step` (the journey step that runs it, or null), `state` (`suspected`, the old state the
-  panel draws as "Interrupted run"), `recoverable` (always true here) and `text`, the old `guide_status.outcome_unknown` sentence.
+  `final_test.evaluation`, or `other`), `step` (the journey step that runs it, or null), `state` (`suspected` or `interrupted`, the
+  old states the panel draws as "Interrupted run"), `recoverable` (true while `recover` can record it) and `text`: the old
+  `guide_status.outcome_unknown` sentence for `suspected`, `acknowledge_interruption` for `interrupted`.
 - A Decision that came back, `decisions[]`: `step`, `n`, `name`, and `text`: `guide_status.reconfirm` ("Your answer on {decision}
-  must be confirmed again: …"), or `guide_status.conclusion_outdated` for the conclusion.
+  must be confirmed again: …"), or `guide_status.conclusion_outdated` for the conclusion. The old panel had no such item (it showed
+  the step in "Now"); spec v2 section 5.1 adds it.
 - Not derived yet, because no record of this Track holds them: the old `sources` (changed sources), `integrity` (a result that failed
   its integrity check) and `checks` (the deliverables' checks) items.
 
@@ -34,12 +39,19 @@ first, at most the 50 newest (the old digest's bound). It is filled for `--part 
 | Key | Value |
 |---|---|
 | `write_sequence` | the position of the write's `end` entry |
+| `request_id` | the write's request ID, as the journal records it (null for a command without one) |
 | `kind` | the old digest kind: `confirmed` (a Decision), `result_added`, `result_replaced` (the same analysis, Configuration, Assessment or Comparison computed again), `run_interrupted` (`recover`), `run_failed`, `other` (`init`, a refused write, another command) |
 | `step` | the journey step a Decision answers, else null |
-| `activity`, `column` | the old activity and its column for a computed result, else null |
+| `activity`, `column` | the old activity and its column for a computed result, else null. The journal names an exploration, not its analysis, and the read opens no exploration record (the guard of `tests/test_explore.py`): an exploration is `split` when the Split step lists it, otherwise its activity is null and it reads "An analysis was computed.", the old words for an activity the digest does not name |
 | `from_panel` | true when the Decision's words came from the panel (its level is `panel`) |
 | `text` | the old digest sentence for the person (`junior_templates`, else `templates`), with its effect: "{Decisions} needs confirmation again: {cause}." when the write sent Decisions back |
-| `engine_text` | the old digest sentence written for the agent (`templates`), with the same effect |
+| `engine_text` | the old digest sentence written for the agent (`templates`, with `activity_fallback` for an activity the digest does not name), with the agent's effect |
+
+Limits of the port. The old effect sentences `refit`, `stale` and `nothing_refitted` read the old per-revision invalidation
+records, which this Study does not keep; only `reconfirm_*` is given. It is derived from the current records (the Decisions that no
+longer apply because of what the write recorded, or the steps now reopened that depend on the step a Decision answered), so an
+item's effect sentence disappears once the Decision is confirmed again. A run started from the panel is not marked (`from_panel`
+reads the Decisions' level only), and the old `confirmed_delegated` and `confirmed_automatic` sentences have no case yet.
 
 The reference records proposals; this Study records none (a pause is read, not stored), so "Since your last visit" counts fewer
 changes than the reference's digest at the same state. The panel's count is its own: the number of items.
@@ -51,8 +63,8 @@ line (`panel_digest.ledger`), in its order, for `--part path` and `--part all` (
 
 | `id` | Fields |
 |---|---|
-| `final_test` | `openings` (1 once the final-test pill reads opened or changed, else 0) and `max` (1); absent when the Workload seals no final test |
-| `target_looks` | `eda`: each exploration that read the target, the step-1 sample apart, plus one development diagnostics look for each of the Models and Model choice steps once it holds results (`governance.ledger` counted each `diag.regression` run); `sample`: the data card's sampled rows (`explore --analysis=data_card`); `total` |
+| `final_test` | `openings`: 0 while the final-test pill reads sealed; otherwise each Decision `journey:final_test` followed by a run on the final test's Partition before the next such Decision, at least 1; `max` (1); absent when the Workload seals no final test |
+| `target_looks` | `eda`: each exploration that read the target, the step-1 sample apart, plus one development diagnostics look for each of the Models and Model choice steps once it holds results (`governance.ledger` counted each `diag.regression` run); `sample`: the explorations the Data step lists, the data card's sampled rows (`explore --analysis=data_card`); `total`. The diagnostics looks are a rule, not a record: this Track computes the development diagnostics at read and records no look for them; the rule counts the two runs of `diag.regression` the old engine made. |
 | `configurations` | `tried`: the Configurations fitted on `dev` besides `mean_baseline`; `reference`: whether `mean_baseline` was fitted |
 
 At the 18 kept states every count equals the twin's but `sample`: the walk's step 1 runs no `data_card` exploration, so `sample`

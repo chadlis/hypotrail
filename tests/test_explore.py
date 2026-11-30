@@ -467,7 +467,7 @@ def test_cli_step_nine_counts_each_look_and_replay_counts_once(target_analysis_s
             scope.setattr(artifacts, "resolve", resolve_journal_only)
             code, journey, err = run_json("journey", "--study", study, "--part", "path", "--since", sequence)
         assert code == 0, (journey, err)
-        assert journey["write_sequence"] == sequence + 2 and len(journey["since"]) == 2
+        assert journey["write_sequence"] == sequence + 2 and len(journey["since"]) == 1  # one change per ended write (T19d)
         assert journey["ledger"]["target_looks"] == min(index + 2, 8)
         assert study_bytes(study) == before
 
@@ -673,7 +673,7 @@ def test_journey_bounds_looks_to_the_captured_write_sequence(exploration_study, 
     monkeypatch.setattr(layout, "record_names", snapshot)
     code, journey, err = run_json("journey", "--study", study, "--part", "path", "--since", 2)
     assert code == 0 and journey["write_sequence"] == 4 and journey["ledger"]["target_looks"] == 1, (journey, err)
-    assert [entry["request_id"] for entry in journey["since"]] == ["first-sample", "first-sample"]
+    assert [(entry["write_sequence"], entry["request_id"]) for entry in journey["since"]] == [(4, "first-sample")]
     code, journey, err = run_json("journey", "--study", study, "--part", "path")
     assert code == 0 and journey["write_sequence"] == 6 and journey["ledger"]["target_looks"] == 2, (journey, err)
 

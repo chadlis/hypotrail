@@ -3,8 +3,8 @@
 The contract is `docs/contracts/journey-todo.md`. It ports, from the pinned old engine (`4ef4925`):
 
 - `todo`: the companion's `todoOf` (`lib/models/page.js`) over the old engine's `executions` (`view._executions`): an Attempt
-  recorded as running whose writer is gone is a run with an unknown outcome (the old `suspected_interrupted`), listed until
-  `recover` records it as interrupted. Spec v2 section 5.1 adds "a decision that came back": a step the journey reads as
+  recorded as running whose writer is gone has an unknown outcome (the old `suspected_interrupted`); one `recover` recorded as
+  interrupted stays listed until the same Configuration is fitted again. Spec v2 section 5.1 adds "a decision that came back": a step the journey reads as
   reopened, with the old `guide_status.reconfirm` sentence (`conclusion_outdated` for the conclusion). "Deliverables out of
   date" lists what `journey.deliverables` marks stale or failed (T19e records them).
 - `since`: `view.digest` over the Write journal after `--since N` (what `status --since N` lists): one item per write that ended,
@@ -19,24 +19,19 @@ Nothing here writes, and no text is composed outside the ported templates.
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from ...core import artifacts, canonical, decisions, lock, study_write, write_journal
+from ...core import decisions, lock, study_write, write_journal
 from ...core import study as layout
 from ...core.attempts import observation_set_partition
-from ...core.explorations import record_path
 from ..partitions import PUBLIC_CHECK
 
 # The old digest lists the newest items only (`view.DIGEST_MAX_ITEMS`).
 MAX_SINCE = 50
 _BASELINE, _LINEAR = "mean_baseline", "linear"
-# The old engine's activity of each exploration analysis (`activities.py`): the slot the digest names.
-_EXPLORATION_ACTIVITY = {
-    "split": "split", "quality": "eda.quality", "distribution": "eda.distribution", "correlation": "eda.correlation",
-    "target_summary": "eda.target_summary", "special_values": "eda.special_values", "mean_by": "eda.mean_by",
-    "data_card": "eda.sample",
-}
-_SAMPLE = "data_card"
+# The old activity of the one step whose exploration is a single analysis.
+_STEP_EXPLORATION = {"split": "split"}
+_DATA_STEP = "discover_data"
 # The steps whose development diagnostics the journey reads, once that step holds results: the old `diag.regression`, run after
-# the Models' fits and again for the model choice (`governance.ledger` counts each run as one look).
+# the Models' fits and again for the model choice (`governance.ledger` counts each of them as one look).
 _DIAGNOSTIC_STEPS = ("models", "model_choice")
 _MODEL_STEPS = {_BASELINE: "models", _LINEAR: "models"}
 
@@ -56,10 +51,16 @@ def _decision_words(step: str, copy: Mapping, digest: Mapping) -> str:
             or " ".join(step.split("_")))
 
 
-def _activity_words(activity: str, column: str | None, copy: Mapping, digest: Mapping) -> str:
-    """`view._Texts.slot` for the junior: the digest's label, else the guide's words, with its column."""
+def _activity_words(activity: str | None, column: str | None, copy: Mapping, digest: Mapping, *, agent: bool = False) -> str:
+    """`view._Texts.slot`: the digest's label, else the guide's words for the person (`activity_fallback` for the agent), with its
+    column."""
     audience = copy["audience"]
-    label = digest["activities"].get(activity) or audience["activity_words"].get(activity) or audience["activity_variants"]["fallback"]
+    if activity is None:  # an activity the read cannot name: the old words for an unnamed one
+        return audience["activity_variants"]["fallback"]
+    label = digest["activities"].get(activity) or (
+        digest["activity_fallback"].format(activity=activity) if agent
+        else audience["activity_words"].get(activity) or audience["activity_variants"]["fallback"]
+    )
     return digest["slot_with_column"].format(label=label, column=column) if column else label
 
 
@@ -82,36 +83,22 @@ def _run_activity(configuration: str | None, partition: str | None) -> tuple[str
 
 
 def _partition(study: Path, manifest: Mapping) -> str | None:
-    return observation_set_partition(study, dict(manifest))
+    """The Partition an Attempt fits on: its declared bounds, recorded from the start, else its Observation set's."""
+    bounds = (manifest.get("effective_config") or {}).get("bounds") or {}
+    return bounds.get("fit_partition") or observation_set_partition(study, dict(manifest))
 
 
 # --- To handle -----------------------------------------------------------------------------------------------------------------------
 
 
 def todo(study: Path, steps: Mapping, deliverables: Sequence[Mapping], copy: Mapping) -> list[dict]:
-    """The items of "To handle", in the order of spec v2 section 5.1: an interrupted run, deliverables out of date, a decision
+    """The items of "To handle", in the order of spec v2 section 5.1: an interrupted Attempt, deliverables out of date, a decision
     that came back. Empty when nothing blocks."""
     items: list[dict] = []
     guide = copy["audience"]["guide_status"]
-    running = []
-    for attempt_id in layout.attempt_ids(study):
-        manifest = layout.read_manifest(study, attempt_id)
-        if manifest["technical_status"] == "running":
-            running.append((attempt_id, manifest))
-    # Only an Attempt recorded as running needs the liveness probe `status` uses (a shared lock taken and dropped at once): a read
-    # of a Study with none probes nothing. A live writer's run is in progress, not to handle.
-    if running and lock.is_held(study):
-        running = []
-    runs = []
-    for attempt_id, manifest in running:
-        activity, step = _run_activity(_configuration(manifest), _partition(study, manifest))
-        words = copy["audience"]["activity_words"].get(activity, copy["audience"]["activity_variants"]["fallback"])
-        runs.append({
-            "execution_id": attempt_id, "activity": activity, "step": step, "state": "suspected", "recoverable": True,
-            "text": guide["outcome_unknown"].format(activity=words),
-        })
-    if runs:
-        items.append({"kind": "execution", "anchor": "todo:execution", "runs": runs})
+    stopped = _stopped_attempts(study, copy)
+    if stopped:
+        items.append({"kind": "execution", "anchor": "todo:execution", "runs": stopped})
     artifacts_out = [
         {key: entry.get(key) for key in ("name", "status", "write_sequence", "message")}
         for entry in deliverables if entry.get("status") in ("stale", "failed")
@@ -130,13 +117,58 @@ def todo(study: Path, steps: Mapping, deliverables: Sequence[Mapping], copy: Map
         {
             "step": row["step"], "n": row["n"], "name": row["name"],
             "text": guide["conclusion_outdated"] if row["step"] == "conclusion" else guide["reconfirm"].format(
-                decision=copy["audience"]["decision_words"].get(row["step"], " ".join(row["step"].split("_")))),
+                decision=_guide_words(row["step"], copy)),
         }
         for row in steps["list"] if row["reopened"] or row["step"] in withdrawn
     ]
     if came_back:
         items.append({"kind": "reopened", "anchor": "todo:reopened", "decisions": came_back})
     return items
+
+
+def _guide_words(step: str, copy: Mapping) -> str:
+    """The guide's words for a Decision (`audience.decision_words`, then `step_words`), as the guide's sentences use them."""
+    audience = copy["audience"]
+    return audience["decision_words"].get(step) or audience["step_words"].get(step) or " ".join(step.split("_"))
+
+
+def _stopped_attempts(study: Path, copy: Mapping) -> list[dict]:
+    """The Attempts to handle, as the old `executions` listed them: `suspected` for an Attempt recorded running whose writer is gone,
+    `interrupted` for one `recover` recorded, until a later Attempt runs the same Configuration on the same Partition again or
+    names it as `retry_of` (the old engine kept it until `run.acknowledge` or a new reservation)."""
+    guide, audience = copy["audience"]["guide_status"], copy["audience"]
+    manifests = {attempt_id: layout.read_manifest(study, attempt_id) for attempt_id in layout.attempt_ids(study)}
+    if any(manifest["technical_status"] == "running" for manifest in manifests.values()):
+        # The liveness probe `status` uses (a shared lock taken and dropped at once), taken before the Attempts are read again, as
+        # the old `_executions` took its lease probe before reading the state: an Attempt that ends in between is not listed. A read
+        # of a Study with no running Attempt probes nothing. While a writer is alive, a running Attempt is in progress.
+        alive = lock.is_held(study)
+        manifests = {attempt_id: layout.read_manifest(study, attempt_id) for attempt_id in manifests}
+    else:
+        alive = False
+    keys = {attempt_id: (_configuration(manifest), _partition(study, manifest)) for attempt_id, manifest in manifests.items()}
+    started = {attempt_id: manifest.get("started_at") or "" for attempt_id, manifest in manifests.items()}
+    retried = {manifest.get("retry_of") for manifest in manifests.values()}
+    found = []
+    for attempt_id, manifest in sorted(manifests.items(), key=lambda item: started[item[0]]):
+        status = manifest["technical_status"]
+        if status == "running" and not alive:
+            state, template = "suspected", guide["outcome_unknown"]
+        elif status == "interrupted" and attempt_id not in retried and not any(
+            keys[other] == keys[attempt_id] and started[other] > started[attempt_id] for other in manifests
+        ):
+            state, template = "interrupted", guide["acknowledge_interruption"]
+        else:
+            continue
+        activity, step = _run_activity(*keys[attempt_id])
+        words = audience["activity_words"].get(activity, audience["activity_variants"]["fallback"])
+        text = (template.format(activity=words) if state == "suspected"
+                else template.format(interruption=guide["named_interruption"].format(activity=words)))
+        found.append({
+            "execution_id": attempt_id, "activity": activity, "step": step, "state": state,
+            "recoverable": state == "suspected", "text": text,
+        })
+    return found
 
 
 # --- Since your last visit -----------------------------------------------------------------------------------------------------------
@@ -157,24 +189,25 @@ def since(study: Path, journal: Sequence[Mapping], read_sequence: int | None, st
     comparisons = {row["comparison_id"]: row for row in layout.comparison_records(study)}
     depends = {row["step"]: row.get("depends_on", []) for row in order}
     rows = {row["step"]: row for row in steps["list"]}
+    result_step = {result: row["step"] for row in steps["list"] for result in row["results"]}
     seen_keys: set = set()
     seen_questions: set = set()
     items = []
     for position, entry in _ended(journal):
         written = entry.get("written") or []
-        item = _item(study, entry, written, by_id, assessments, comparisons, seen_keys, seen_questions, copy, digest)
+        item = _item(study, entry, written, by_id, assessments, comparisons, seen_keys, seen_questions, copy, digest, result_step)
         if position <= read_sequence or item is None:
             continue
-        effects = _effects(item, written, history, depends, rows, by_id, copy, digest)
+        effects, agent_effects = (_effects(item, written, history, depends, rows, by_id, copy, digest, agent=agent) for agent in (False, True))
         text, engine = item.pop("_text"), item.pop("_engine")
         items.append({
-            "write_sequence": position, **item,
-            "text": " ".join([text, *effects]), "engine_text": " ".join([engine, *effects]),
+            "write_sequence": position, "request_id": entry.get("request_id"), **item,
+            "text": " ".join([text, *effects]), "engine_text": " ".join([engine, *agent_effects]),
         })
     return items[-MAX_SINCE:]
 
 
-def _item(study, entry, written, by_id, assessments, comparisons, seen_keys, seen_questions, copy, digest) -> dict | None:
+def _item(study, entry, written, by_id, assessments, comparisons, seen_keys, seen_questions, copy, digest, result_step) -> dict | None:
     """The digest item of one ended write (`view.digest`), before its effects; it also records what the write filled."""
     templates, junior = digest["templates"], digest["junior_templates"]
     item = {"kind": "other", "step": None, "activity": None, "column": None, "from_panel": False}
@@ -183,11 +216,11 @@ def _item(study, entry, written, by_id, assessments, comparisons, seen_keys, see
     if command == study_write.INIT:
         return {**item, "_text": templates["created"], "_engine": templates["created"]}
     if outcome != write_journal.COMPLETED:
-        activity = _activity_of_write(study, command, written, assessments, comparisons)
-        words = _activity_words(activity[0], activity[1], copy, digest) if activity else None
-        if outcome == write_journal.FAILED and words:
-            text = templates["run_failed"].format(Activity=_cap(words))
-            return {**item, "kind": "run_failed", "activity": activity[0], "_text": text, "_engine": text}
+        activity = _activity_of_write(study, command, written, assessments, comparisons, result_step)
+        if outcome == write_journal.FAILED and activity:
+            text, engine = (templates["run_failed"].format(Activity=_cap(_activity_words(*activity, copy, digest, agent=agent)))
+                            for agent in (False, True))
+            return {**item, "kind": "run_failed", "activity": activity[0], "_text": text, "_engine": engine}
         return {**item, "_text": junior["other"], "_engine": templates["other"].format(action=command)}
     if command == study_write.RECOVER:
         recovered = next((each["id"] for each in written if each["kind"] == "attempt"), None)
@@ -195,9 +228,13 @@ def _item(study, entry, written, by_id, assessments, comparisons, seen_keys, see
         if recovered is not None:
             manifest = layout.read_manifest(study, recovered)
             activity = _run_activity(_configuration(manifest), _partition(study, manifest))[0]
-        words = _activity_words(activity, None, copy, digest) if activity else copy["audience"]["activity_variants"]["fallback"]
-        text = templates["run_interrupted"].format(Activity=_cap(words))
-        return {**item, "kind": "run_interrupted", "activity": activity, "_text": text, "_engine": text}
+        text, engine = (
+            templates["run_interrupted"].format(Activity=_cap(
+                _activity_words(activity, None, copy, digest, agent=agent) if activity
+                else copy["audience"]["activity_variants"]["fallback"]))
+            for agent in (False, True)
+        )
+        return {**item, "kind": "run_interrupted", "activity": activity, "_text": text, "_engine": engine}
     if "decision" in kinds:
         decision = by_id.get(next(each["id"] for each in written if each["kind"] == "decision"))
         if decision is None:
@@ -216,25 +253,27 @@ def _item(study, entry, written, by_id, assessments, comparisons, seen_keys, see
             **item, "kind": "confirmed", "step": step, "from_panel": decision.get("level") == "panel",
             "_text": junior[name].format(**fields), "_engine": templates[name].format(**fields),
         }
-    activity = _activity_of_write(study, command, written, assessments, comparisons, keys=True)
+    activity = _activity_of_write(study, command, written, assessments, comparisons, result_step, keys=True)
     if activity is None:
         return {**item, "_text": junior["other"], "_engine": templates["other"].format(action=command)}
     name, column, key = activity
     replaced = key in seen_keys
     seen_keys.add(key)
     kind = "result_replaced" if replaced else "result_added"
-    text = templates[kind].format(Activity=_cap(_activity_words(name, column, copy, digest)))
-    return {**item, "kind": kind, "activity": name, "column": column, "_text": text, "_engine": text}
+    text, engine = (templates[kind].format(Activity=_cap(_activity_words(name, column, copy, digest, agent=agent)))
+                    for agent in (False, True))
+    return {**item, "kind": kind, "activity": name, "column": column, "_text": text, "_engine": engine}
 
 
-def _activity_of_write(study, command, written, assessments, comparisons, *, keys: bool = False):
+def _activity_of_write(study, command, written, assessments, comparisons, result_step, *, keys: bool = False):
     """(old activity, column[, key of what it fills]) of a write that computed something, or None."""
     for each in written:
         kind, identifier = each["kind"], each["id"]
         if kind == study_write.EXPLORATION:
-            record = canonical.loads(artifacts.resolve(study, record_path(identifier)).read_bytes())
-            activity = _EXPLORATION_ACTIVITY.get(record["analysis"], f"eda.{record['analysis']}")
-            return (activity, record.get("column"), ("exploration", record["analysis"], record.get("column"))) if keys else (activity, record.get("column"))
+            # The journal names the exploration, not its analysis, and the read opens no exploration record: the step that lists it
+            # names the split's; any other is "an analysis", the old digest's words for an activity it does not name.
+            activity = _STEP_EXPLORATION.get(result_step.get(identifier))
+            return (activity, None, ("exploration", identifier)) if keys else (activity, None)
         if kind == "attempt":
             manifest = layout.read_manifest(study, identifier)
             configuration, partition = _configuration(manifest), _partition(study, manifest)
@@ -254,7 +293,7 @@ def _activity_of_write(study, command, written, assessments, comparisons, *, key
     return None
 
 
-def _effects(item, written, history, depends, rows, by_id, copy, digest) -> list[str]:
+def _effects(item, written, history, depends, rows, by_id, copy, digest, *, agent: bool = False) -> list[str]:
     """The old digest's `reconfirm_*` sentence: the Decisions this write sends back for confirmation, and why."""
     effects = digest["effects"]
     if item["kind"] == "confirmed":
@@ -270,7 +309,7 @@ def _effects(item, written, history, depends, rows, by_id, copy, digest) -> list
                 continue
             if any(reason["id"] in ids for reason in row["reasons"]):
                 again.append(question.split(":", 1)[1])
-        cause = digest["causes"]["result_replaced"].format(activity=_activity_words(item["activity"], item["column"], copy, digest))
+        cause = digest["causes"]["result_replaced"].format(activity=_activity_words(item["activity"], item["column"], copy, digest, agent=agent))
     else:
         return []
     if not again:
@@ -291,15 +330,9 @@ def ledger_lines(study: Path, journal: Sequence[Mapping], steps: Mapping, final_
                  has_final_test: bool) -> list[dict]:
     """`panel_digest.ledger`: the final test's openings (none without a final test), the looks at the target and the
     configurations tried besides the reference."""
-    sample = 0
-    for _, entry in _ended(journal):
-        if entry["command"] != study_write.EXPLORE or entry.get("outcome") != write_journal.COMPLETED:
-            continue
-        for each in entry.get("written") or []:
-            if each["kind"] == study_write.EXPLORATION:
-                header = canonical.loads(artifacts.resolve(study, record_path(each["id"])).read_bytes())
-                sample += header["analysis"] == _SAMPLE
     rows = {row["step"]: row for row in steps["list"]}
+    # The step-1 sample is the data card's exploration, a result of the Data step; the read opens no exploration record.
+    sample = sum(1 for result in (rows.get(_DATA_STEP) or {}).get("results") or () if str(result).startswith("exploration-"))
     diagnostics = sum(1 for step in _DIAGNOSTIC_STEPS if rows.get(step) and rows[step]["results"])
     eda = exploration_looks - sample + diagnostics
     tried: set = set()
@@ -315,7 +348,23 @@ def ledger_lines(study: Path, journal: Sequence[Mapping], steps: Mapping, final_
             tried.add(configuration)
     lines = []
     if has_final_test:
-        lines.append({"id": "final_test", "openings": 1 if final_pill["state"] in ("opened", "changed") else 0, "max": 1})
+        lines.append({"id": "final_test", "openings": _openings(study, journal) if final_pill["state"] in ("opened", "changed") else 0, "max": 1})
     lines.append({"id": "target_looks", "eda": eda, "sample": sample, "total": eda + sample})
     lines.append({"id": "configurations", "tried": len(tried), "reference": reference})
     return lines
+
+
+def _openings(study: Path, journal: Sequence[Mapping]) -> int:
+    """The final test's openings (G-7): each Decision `journey:final_test` followed by an Attempt on the final test's Partition
+    before the next such Decision. At least one once the pill reads opened or changed."""
+    final_runs, opened = [], []
+    for position, entry in _ended(journal):
+        for each in entry.get("written") or []:
+            if each["kind"] == "attempt" and _partition(study, layout.read_manifest(study, each["id"])) == PUBLIC_CHECK:
+                final_runs.append(position)
+    marks = sorted(row["write_sequence"] for row in decisions.history(study, question_id="journey:final_test"))
+    for index, mark in enumerate(marks):
+        end = marks[index + 1] if index + 1 < len(marks) else float("inf")
+        if any(mark < run < end for run in final_runs):
+            opened.append(mark)
+    return max(len(opened), 1)
