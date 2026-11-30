@@ -7,7 +7,7 @@ import pytest
 from _study_helpers import run_json
 from test_tabular_run import authorize_export, development_study, execute
 
-from hypotrail.core import artifacts, canonical, lock, study as layout
+from hypotrail.core import artifacts, canonical, exposure, lock, study as layout
 from hypotrail.core.errors import IntegrityError
 
 
@@ -128,9 +128,19 @@ def test_cli_compares_three_matched_tabular_assessments_and_reads_selection(deve
             side["assessment"]["per_item_ref"], side["references"], observation["normalized_ref"], *observation["raw_refs"],
         ))
 
+    original_read = artifacts.read_verified
+    original_marks = exposure.marks
+
     def read_scoped(folder, reference):
         assert reference["path"] in allowed
-        return artifacts.read_verified(folder, reference)
+        return original_read(folder, reference)
+
+    def read_exposure(folder, relative):
+        return layout.read_record(folder, relative)
+
+    def check_marks(folder, manifests=(), assessments=(), *, read_record=None):
+        assert read_record is read_exposure
+        return original_marks(folder, manifests, assessments, read_record=read_record)
 
     def unexpected_inventory(*_args, **_kwargs):
         pytest.fail("Selection reopened a generic evidence inventory after the sides were bound")
@@ -146,6 +156,8 @@ def test_cli_compares_three_matched_tabular_assessments_and_reads_selection(deve
             study, spec, control["assessment_id"], assessments["linear"][1]["assessment_id"],
         )
     with monkeypatch.context() as guard:
+        guard.setattr(artifacts, "read_verified", unexpected_inventory)
+        guard.setattr(exposure, "marks", check_marks)
         for lookup in ("comparison_records", "assessment_records", "find_assessment", "find_observation_set"):
             guard.setattr(layout, lookup, unexpected_inventory)
         checked = {
@@ -164,7 +176,7 @@ def test_cli_compares_three_matched_tabular_assessments_and_reads_selection(deve
         ) == derived
         with lock.writer_lock(study):
             record, population, pairs = tabular_comparison.prepare_comparison_from_sides(
-                study, spec, control_side, candidate_sides["linear"], read_verified=read_scoped,
+                study, spec, control_side, candidate_sides["linear"], read_verified=read_scoped, read_record=read_exposure,
             )
         assert {**record, "comparison_id": expected_record["comparison_id"]} == expected_record
         assert population == expected_population and pairs == expected_pairs
