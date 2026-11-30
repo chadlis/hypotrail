@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
-from ...core import artifacts, canonical, decisions, explorations, journey as guide, write_journal
+from ...core import artifacts, canonical, decisions, explorations, journey as guide, study_write, write_journal
 from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fmt_number, parse_path
 from ...core.errors import InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
@@ -295,7 +295,7 @@ def read(
     """Read the framing pause from the frozen declaration and the Study's Write journal."""
     quality_read = part == PREPARATION_QUALITY_PART
     if quality_read and (at_sequence is None or quality_part not in QUALITY_PARTS):
-        raise InvalidInputError("INVALID_ARGUMENTS", "Select a Quality part and the pause sequence.", stage="journey")
+        raise study_write.invalid_arguments("Select a Quality part and the pause sequence.", "journey")
     requested_sequence = at_sequence if quality_read else since
     sequence, journal = write_journal.since(study, requested_sequence or 0, include_previous=True)
     if quality_read:
@@ -537,7 +537,7 @@ def read(
             counts = declaration["memberships"]
             # These are frozen declaration counts, available before the split or final test runs.
             values = {
-                "development_rows": CitedValue(counts["dev"], "memberships.dev", workload_id, "int"),
+                "development_rows": CitedValue(counts[DEV], f"memberships.{DEV}", workload_id, "int"),
                 "folds": CitedValue(counts["folds"], "memberships.folds", workload_id, "int"),
                 "sealed_rows": CitedValue(counts[PUBLIC_CHECK], f"memberships.{PUBLIC_CHECK}", workload_id, "int"),
             }
