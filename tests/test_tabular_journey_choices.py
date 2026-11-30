@@ -501,7 +501,7 @@ def test_criterion_answer_returns_the_full_recorded_card_without_snapshot_writes
     assert command("status", "--study", study) == before
 
 
-@pytest.fixture(params=("feature_availability", "error_metric", "rmse", "preprocessing", "preprocessing_draft", "model_variant"))
+@pytest.fixture(params=("feature_availability", "error_metric", "rmse", "preprocessing_draft", "model_variant"))
 def available_evidence_proposal(request):
     draft = request.param == "preprocessing_draft"
     step = {"preprocessing_draft": "preprocessing", "rmse": "error_metric"}.get(request.param, request.param)
@@ -511,7 +511,7 @@ def available_evidence_proposal(request):
             _skew_development(export, request.getfixturevalue("monkeypatch"))
         _structural_exploration(study, "quality")
         _structural_exploration(study, "distribution", column="horsepower")
-        selected = ("--value", "default")
+        selected = ()
     elif step == "model_variant":
         study, *_ = request.getfixturevalue("assessed_study")
         selected = ()
@@ -520,10 +520,9 @@ def available_evidence_proposal(request):
         selected = ("--value", "rmse") if request.param == "rmse" else ()
     read = ("journey", "--study", study, "--part", "pause", "--step", step)
     reviewed = command(*read, *selected)
-    current = command(*read) if draft or request.param == "rmse" else reviewed
+    current = command(*read) if request.param == "rmse" else reviewed
     if draft:
         assert current["pause"]["value"]["id"] == "draft"
-        assert reviewed["pause"]["value"]["id"] == "default"
     if request.param == "rmse":
         assert current["pause"]["value"]["id"] == "mae"
         assert reviewed["pause"]["value"]["id"] == "rmse"
@@ -597,7 +596,9 @@ def test_direct_typed_decision_binds_to_the_current_verified_proposal(available_
 
 
 
-def test_current_drafted_preparation_allows_the_verified_default_comparison(development_study, monkeypatch):
+def test_preparation_default_comparison_has_no_adoptable_restatement(development_study, monkeypatch):
+    # The twin shows the fixed preparation only as the comparison line "Comparison option · Without
+    # transformation: …". No approved restatement adopts it, so it is neither previewed nor recordable.
     from hypotrail.ml.tabular import journey
 
     study, export = development_study
@@ -606,9 +607,10 @@ def test_current_drafted_preparation_allows_the_verified_default_comparison(deve
     _structural_exploration(study, "distribution", column="horsepower")
     selector = ("journey", "--study", study, "--part", "pause", "--step", "preprocessing")
     proposed = command(*selector)
-    default = command(*selector, "--value", "default")["pause"]
-    assert proposed["pause"]["value"]["id"] == "draft" and default["value"]["id"] == "default"
-    assert default["question"] != proposed["pause"]["question"]
+    assert proposed["pause"]["value"]["id"] == "draft"
+    before = command("status", "--study", study)
+    code, refused, _ = run_json(*selector, "--value", "default")
+    assert code == 2 and refused["error"]["code"] == "INVALID_ARGUMENTS"
     native_read = journey.read
 
     def read(*args, **kwargs):
@@ -618,14 +620,23 @@ def test_current_drafted_preparation_allows_the_verified_default_comparison(deve
     arguments = (
         "decide", "--study", study, "--author", "proxy", "--source", "Synthetic test fixture",
         "--question-id", "journey:preprocessing", "--option-id", "default",
-        "--question", default["question"], "--option", default["options"][0]["label"],
+        "--question", "Nothing is added, to compare: the model keeps only the fixed preparation.\n\nDo you adopt this decision?",
+        "--option", proposed["pause"]["options"][0]["label"],
         "--read-sequence", proposed["write_sequence"], "--request-id", "synthetic-current-preparation-default",
-        *(arg for cited in default["cited_ids"] for arg in ("--artifact", cited)),
+        *(arg for cited in proposed["pause"]["cited_ids"] for arg in ("--artifact", cited)),
     )
-    decision = command(*arguments)["decision"]
-    assert decision["option_id"] == "default"
-    assert decision["question"] == default["question"] and decision["cited_ids"] == sorted(default["cited_ids"])
-    assert command(*arguments)["replayed"]
+    code, denied, _ = run_json(*arguments)
+    assert code == 2 and denied["error"]["code"] == "INVALID_ARGUMENTS"
+    assert "--option-id must name a recordable option" in denied["error"]["message"]
+    assert command("status", "--study", study) == before
+
+
+def test_preparation_without_a_drafted_change_offers_no_restatement(development_study):
+    study, _ = development_study
+    _structural_exploration(study, "quality")
+    _structural_exploration(study, "distribution", column="horsepower")
+    pause = command("journey", "--study", study, "--part", "pause", "--step", "preprocessing")["pause"]
+    assert pause["kind"] == "blocked" and pause["value"] is None and pause["question"] is None
 
 
 def test_current_tuned_only_picker_cannot_use_its_label_as_a_proposal(assessed_study, monkeypatch):
@@ -932,9 +943,8 @@ def test_adopted_preparation_changes_native_fit_and_preserves_the_fixed_missing_
     assert pause["kind"] == expected["kind"] and pause["question"] == expected["question"]
     assert pause["cited_ids"] == [layout.read_spec(study)["revision"], quality, distribution]
     assert pause["value"]["id"] == "draft"
-    comparison = command(*selector, "--value", "default")["pause"]
-    assert comparison["value"]["id"] == "default"
-    assert comparison["cited_ids"] == pause["cited_ids"]
+    code, _, _ = run_json(*selector, "--value", "default")
+    assert code == 2
     _record_synthetic_choice(study, "preprocessing", "draft", evidence=(quality, distribution))
     sequence = command("status", "--study", study)["write_sequence"]
     code, adopted, err = execute(study, sequence=sequence, request_id="synthetic-adopted-draft")

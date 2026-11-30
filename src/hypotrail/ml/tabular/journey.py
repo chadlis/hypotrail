@@ -79,7 +79,7 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
         return None
     if step == _ERROR_METRIC and part == "pause" and value in (None, "mae", "rmse"):
         return None
-    if step == _PREPARATION and part == "pause" and value in (None, "draft", "default"):
+    if step == _PREPARATION and part == "pause" and value in (None, "draft"):
         return None
     if step == _MODEL_VARIANT and part == "pause" and value is None:
         return None
@@ -219,11 +219,12 @@ def _preparation_review(study, spec, workload, journal, selected) -> tuple[guide
         workload, quality, distributions, kept_uncertain=applied_uncertain_features(workload, feature_history), column_order=order,
     )
     copy = _catalog("texts")["python"]["preparation"]
-    decision_id = selected or ("draft" if draft["drafted"] else "default")
+    # The fixed preparation is the comparison option. The reference has no restatement that adopts it.
+    decision_id = "draft"
     reasons = draft["reasons"]
-    if decision_id == "default":
-        proposal = draft["alternatives"][0]["why"]
-    elif len(reasons) == 1 and reasons[0]["rule"] == "signed_log":
+    if not draft["drafted"]:
+        return {"availability": "blocked"}, {}
+    if len(reasons) == 1 and reasons[0]["rule"] == "signed_log":
         proposal = copy["signed_log_proposal"].format(feature=reasons[0]["column"])
     else:
         return {"availability": "blocked"}, {}

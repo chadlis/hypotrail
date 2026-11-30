@@ -1184,7 +1184,7 @@ def _journey(args) -> int:
 _TYPED_PROPOSALS = {
     "feature_availability": ('keep:[]',),
     "error_metric": ("mae", "rmse"),
-    "preprocessing": ("draft", "default"),
+    "preprocessing": ("draft",),
     "model_variant": ('variants:["ridge_nested_cv","ebm"]',),
 }
 
@@ -1666,7 +1666,7 @@ def _verified_journey_proposal(pause, option_id, read_pause):
     if pause["kind"] != "decision" or option_id not in _TYPED_PROPOSALS.get(step, ()):
         return None
     active = (pause.get("value") or {}).get("id")
-    alternate = step == "error_metric" or (step == "preprocessing" and active == "draft" and option_id == "default")
+    alternate = step == "error_metric"
     if active not in _TYPED_PROPOSALS[step] or (active != option_id and not alternate):
         return None
     selectable = step in ("error_metric", "preprocessing")
