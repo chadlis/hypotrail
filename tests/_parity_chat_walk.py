@@ -17,6 +17,8 @@ from test_run_tool_end_to_end import CLIENT, LIVE_KEY
 
 HARNESS = CLIENT / "out" / "test" / "parity-walk-e2e.js"
 KEPT = CLIENT / "test" / "cli" / "parity-chat" / "walk.json"
+# The twin texts matched only with their figures masked: they hold the synthetic Study's own figures (parity-walk.test.ts lists them).
+MASKED_TEXTS = 7
 
 
 def chat_walk(tmp_path: Path, monkeypatch) -> tuple:
@@ -56,6 +58,7 @@ if __name__ == "__main__":
         made_study, made = chat_walk(Path(scratch), patch)
         # Keep only a walk that reached the end and matched the twin: a failed walk is not a kept output.
         assert made.get("error") is None and made["comparison"]["differences"] == [], made.get("error") or made["comparison"]
+        assert made["gaps_served"] == [] and len(made["comparison"]["masked"]) == MASKED_TEXTS, (made["gaps_served"], made["comparison"])
         calls = kept_calls(made, made_study)
     KEPT.parent.mkdir(parents=True, exist_ok=True)
     KEPT.write_text(json.dumps(calls, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

@@ -25,6 +25,7 @@ export type Walk = {
   details: string[]; // each `details_line` the guide ends a run report with (spec v2 §4.4 c, B4 of §4.5)
   answers: string[]; // every tool answer, whole, in order
   tools: string[]; // the tools called, in order
+  adoptionExplains: string[]; // the steps whose adoption pause, read with a picked value, carried its own explanation
 };
 
 export const READ = "hypotrail_read_study";
@@ -87,7 +88,7 @@ export function personReplies(chats: TwinChat = twinChats()): Reply[] {
 
 // The guide's part. `call` starts a registered tool as VS Code does and returns its answer's text.
 export async function walkChat(call: Call, study: string, replies: Reply[] = personReplies()): Promise<Walk> {
-  const walk: Walk = { stream: [], details: [], answers: [], tools: [] };
+  const walk: Walk = { stream: [], details: [], answers: [], tools: [], adoptionExplains: [] };
   // A line the guide has just said is not said again back to back: an answer announces the work its advance then reports.
   const say = (text: string): void => {
     const last = walk.stream.at(-1);
@@ -120,18 +121,16 @@ export async function walkChat(call: Call, study: string, replies: Reply[] = per
   };
   // Every picker that offers "Explain first" is answered with it once: the guide relays the texts, says the guide's sentence, then
   // offers the same picker again. Nothing is recorded.
-  // The adoption pause read with a picked value carries no explanation of its own: the guide relays the step's, read with its choice.
-  const offer = (pause: Json, step?: Json): void => {
+  const offer = (pause: Json): void => {
     picker(pause);
-    const explain = joined(pause.explain) || joined(step?.explain);
+    const explain = joined(pause.explain);
     if (explain === "" || !pause.options.some((option: Json) => option.id === "explain")) return;
     walk.stream.push({ kind: "explain", text: explain });
     say(AGAIN);
     picker(pause);
   };
   // Spec v2 §4.1: the panel line, the position, the digest and the places to look, the reasoned default, the proposal and the quoted
-  // block in the picker's question, the options. The core already writes "Recommended: …" into some digests: the guide does not say
-  // it twice.
+  // block in the picker's question, the options.
   const message = (current: Json, first: boolean): void => {
     const pause = current.pause;
     say(joined(pause.panel_line));
@@ -144,7 +143,7 @@ export async function walkChat(call: Call, study: string, replies: Reply[] = per
     say(digest);
     for (const place of pause.evidence ?? []) say(place.label);
     const why = joined(pause.recommended?.why);
-    if (why !== "" && !digest.includes(`Recommended: ${why}`)) say(`Recommended: ${why}`);
+    if (why !== "") say(`Recommended: ${why}`);
     say(joined(pause.comparison_option));
     say(joined(pause.proposal));
     offer(pause);
@@ -192,7 +191,8 @@ export async function walkChat(call: Call, study: string, replies: Reply[] = per
       if (!pause.options.some((option: Json) => option.id === value)) throw new Error(`${pause.id} does not offer ${value}`);
       target = await read({ part: "pause", value });
       say(joined(target.pause.proposal));
-      offer(target.pause, pause);
+      if (joined(target.pause.explain) !== "") walk.adoptionExplains.push(pause.id);
+      offer(target.pause);
     }
     const reply = replies.shift();
     if (reply === undefined) throw new Error(`The person has no reply left for ${pause.id}`);
@@ -221,25 +221,27 @@ export async function walkChat(call: Call, study: string, replies: Reply[] = per
 
 // --- The twin's side --------------------------------------------------------------------------------------------------------------
 
-// Texts of the twin that no chat tool serves on this head. Each is named, never compared, and checked absent from every tool answer
-// of the walk: once a tool serves it, `gapsServed` names it and the gap must leave this list.
-export const GAPS: { name: string; twin: (text: string) => boolean; served: RegExp }[] = [
-  { name: "the step-0 digest of step 1", twin: (text) => text.startsWith("Step 0, discover the data."), served: /Step 0, discover the data/ },
-  { name: "the data card's fold at step 1", twin: (text) => text.startsWith("fold: The data card"), served: /One row: [^"]*\\nDevelopment rows: / },
-  { name: "the quality check's fold at step 8", twin: (text) => text.startsWith("fold: What the quality check found"), served: /\d+ missing of \d+ \(/ },
+// Texts of the twin that no chat tool serves on this head. Each is named and never compared. Each is checked against every tool answer
+// of the walk by the twin's own text (`gapsServed`): once a tool serves it, the gap must leave this list and be compared.
+export type Gap = { name: string; twin: (text: string, afterPick: boolean) => boolean; served?: (walk: Walk) => boolean };
+export const GAPS: Gap[] = [
+  { name: "the step-0 digest of step 1", twin: (text) => text.startsWith("Step 0, discover the data.") },
+  { name: "the data card's fold at step 1", twin: (text) => text.startsWith("fold: The data card") },
+  { name: "the quality check's fold at step 8", twin: (text) => text.startsWith("fold: What the quality check found") },
   {
     name: "the panel lines between the analyses of step 9 (the advance gives only the last)",
     twin: (text) => /^> 🧭 \*\*Panel\*\* · the path, Quality → (Correlation|Distribution · (cylinders|displacement|weight))$/.test(text),
-    served: /the path, Quality → (Correlation|Distribution · (cylinders|displacement|weight))\b/,
   },
-  { name: "\"No pause at this step\" at steps 7 and 10", twin: (text) => text.startsWith("No pause at this step:"), served: /No pause at this step/ },
+  { name: "\"No pause at this step\" at steps 7 and 10", twin: (text) => text.startsWith("No pause at this step:") },
+  { name: "the model choice's explanation at step 12", twin: (text) => text.startsWith("explain: **Mean absolute error (MAE)**") },
   {
-    name: "the model choice's explanation at step 12",
-    twin: (text) => text.startsWith("explain: **Mean absolute error (MAE)**"),
-    served: /\*\*Mean absolute error \(MAE\)\*\*: The average size/,
+    // The explanation itself is served with the conclusion's choice: what is missing is the adoption read's own copy of it.
+    name: "the conclusion's explanation at its adoption picker (step 14)",
+    twin: (text, afterPick) => afterPick && text.startsWith("explain: **Confirmed decision**"),
+    served: (walk) => walk.adoptionExplains.includes("conclusion"),
   },
-  { name: "the end's \"What comes next\" text", twin: (text) => text.startsWith("What comes next:"), served: /What comes next:/ },
-  { name: "the handoff pack's fold at the end", twin: (text) => text.startsWith("fold: The handoff pack"), served: /# Handoff pack:/ },
+  { name: "the end's \"What comes next\" text", twin: (text) => text.startsWith("What comes next:") },
+  { name: "the handoff pack's fold at the end", twin: (text) => text.startsWith("fold: The handoff pack") },
 ];
 
 // The differences the parity table declares (docs/parity/table.md): the tool lines name the new tools (G-8), and the capture of the
@@ -266,15 +268,16 @@ export function unserialized(text: string): string {
     [...list.matchAll(/'text': (?:"([^"]*)"|'([^']*)')/g)].map((match) => match[1] ?? match[2]).join(""));
 }
 
-export type TwinStream = { stream: Item[]; gaps: { screen: string; name: string }[] };
+export type TwinGap = { screen: string; name: string; text: string };
+export type TwinStream = { stream: Item[]; gaps: TwinGap[] };
 
 export function twinStream(chats: TwinChat = twinChats()): TwinStream {
   const stream: Item[] = [];
-  const gaps: { screen: string; name: string }[] = [];
+  const gaps: TwinGap[] = [];
   let step = "";
-  const text = (screen: string, value: string): void => {
-    const gap = GAPS.find((each) => each.twin(value));
-    if (gap) gaps.push({ screen, name: gap.name });
+  const text = (screen: string, value: string, content = value): void => {
+    const gap = GAPS.find((each) => each.twin(value, false));
+    if (gap) gaps.push({ screen, name: gap.name, text: content });
     else if (value !== "" && !G6_TEXT(value)) stream.push({ kind: "text", text: value });
     step = /Current step: (.+) \(\d+ of \d+\)\.$/.exec(value)?.[1] ?? step;
   };
@@ -283,7 +286,8 @@ export function twinStream(chats: TwinChat = twinChats()): TwinStream {
       if (turn.t === "agent") {
         for (const part of turn.parts) {
           if (part.tool !== undefined || part.k === "mock") continue; // G-8; the twin's notes on the old tool
-          text(name, part.fold === undefined ? part.text : `fold: ${part.fold}`);
+          if (part.fold === undefined) text(name, part.text);
+          else text(name, `fold: ${part.fold}`, part.pre);
         }
       } else if (turn.t === "picker") {
         const options = turn.options.filter((option: Json) => option.id !== G6_OPTION).map((option: Json) => ({
@@ -293,8 +297,9 @@ export function twinStream(chats: TwinChat = twinChats()): TwinStream {
         stream.push(picker);
         const explain = (turn.explain ?? []).filter((part: Json) => part.k === "eng").map((part: Json) => part.text);
         // A choice picker offers no "Explain first": its texts are compared at the adoption picker that follows.
-        const gap = GAPS.find((each) => explain.length > 0 && each.twin(`explain: ${explain[0]}`));
-        if (gap) gaps.push({ screen: name, name: gap.name });
+        const afterPick = turn.kind === "decision" && turns.some((each: Json) => each.t === "picker" && each.kind === "choice");
+        const gap = GAPS.find((each) => explain.length > 0 && each.twin(`explain: ${explain[0]}`, afterPick));
+        if (gap) gaps.push({ screen: name, name: gap.name, text: unserialized(explain.join("\n\n")) });
         else if (explain.length > 0 && turn.options.some((option: Json) => option.id === "explain")) {
           stream.push({ kind: "explain", text: unserialized(explain.join("\n\n")) });
           for (const part of turn.explain.filter((each: Json) => each.k === "rec")) stream.push({ kind: "text", text: part.text });
@@ -328,12 +333,17 @@ export function collapsed(stream: Item[]): Item[] {
 }
 
 // `masked` lists each twin text matched only once its figures are masked, so that a test can bound them.
-export type Comparison = { differences: string[]; exact: number; masked: string[]; items: number };
+// `repeated` counts the guide's "Recommended: …" lines that repeat a sentence the digest just said (guide §4, part 4): the twin
+// says it once, inside the digest, so the comparison leaves the repeat out and a test bounds it.
+export type Comparison = { differences: string[]; exact: number; masked: string[]; items: number; repeated: number };
 
 export function compare(ours: Item[], twin: Item[]): Comparison {
-  const left = ours;
+  const left = ours.filter((item, index) => {
+    const before = ours[index - 1];
+    return !(item.kind === "text" && item.text.startsWith("Recommended: ") && before?.kind === "text" && before.text.includes(item.text));
+  });
   const right = collapsed(twin);
-  const result: Comparison = { differences: [], exact: 0, masked: [], items: right.length };
+  const result: Comparison = { differences: [], exact: 0, masked: [], items: right.length, repeated: ours.length - left.length };
   const matches = (mine: string, theirs: string): boolean => {
     const match = same(mine, theirs);
     if (match === "exact") result.exact += 1;
@@ -364,7 +374,21 @@ export function compare(ours: Item[], twin: Item[]): Comparison {
   return result;
 }
 
+// The longest line of a twin text, cut at quotes and backslashes: what a tool answer that serves the text holds, whatever its JSON
+// escaping. Its figures may be the synthetic Study's own, so they match any figure.
+export function fragment(text: string): RegExp {
+  const line = text.split(/["\\\n]/).reduce((longest, part) => (part.trim().length > longest.length ? part.trim() : longest), "");
+  return new RegExp(line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\d+(?:[.,]\d+)*/g, "\\d+(?:[.,]\\d+)*"));
+}
+
+function decoded(answer: string): string {
+  return answer.replace(/\\u([0-9a-fA-F]{4})/g, (_, code: string) => String.fromCharCode(parseInt(code, 16)));
+}
+
 // The gaps a tool now serves: each must leave GAPS and be compared.
-export function gapsServed(answers: string[]): string[] {
-  return GAPS.filter((gap) => answers.some((answer) => gap.served.test(answer))).map((gap) => gap.name);
+export function gapsServed(walk: Walk, gaps: TwinGap[]): string[] {
+  return GAPS.filter((gap) => (gap.served
+    ? gap.served(walk)
+    : gaps.filter((each) => each.name === gap.name).some((each) => walk.answers.some((answer) => fragment(each.text).test(decoded(answer))))
+  )).map((gap) => gap.name);
 }

@@ -814,6 +814,8 @@ def comparison_walk(tmp_path_factory):
                 kept.update(kept_reads(study, state))
             if state == "13-model_choice-run":
                 reads["13-explicit"] = read_pause(study, "--step", "model_choice")
+            if state in ("12b-model_variant-run", "13-model_choice-run", "15-final_test-run"):
+                reads[f"{state}-refused"] = _refused_before_the_read(study, patch)
             if state == "14-model_choice-pause":
                 reads["14-linear"] = read_pause(study, "--step", "model_choice", "--value", "linear")
                 reads["14-current"] = _current_picks(study, "linear")
@@ -831,6 +833,23 @@ def _current_picks(study, value):
     picked = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", value, "--json")
     unoffered = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", "unoffered", "--json")
     return picked, unoffered, before == write_journal.entries(study)
+
+
+def _refused_before_the_read(study, patch):
+    """T25: a late value read at `--step=current` while no late choice waits, each refusal's code, with the journey never read."""
+    codes = []
+    with patch.context() as inner:
+        inner.setattr(journey, "read", lambda *_a, **_k: pytest.fail("A value with no late choice waiting must be refused before the read"))
+        for value in ("linear", "adopt_model", "unoffered"):
+            code, raw, _ = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", value, "--json")
+            codes.append((code != 0, json.loads(raw)["error"]["code"]))
+    return codes
+
+
+def test_a_late_value_is_refused_before_the_read_while_no_late_choice_waits(comparison_walk):
+    _, reads, _, _ = comparison_walk
+    for state in ("12b-model_variant-run", "13-model_choice-run", "15-final_test-run"):
+        assert reads[f"{state}-refused"] == [(True, "INVALID_ARGUMENTS")] * 3, state
 
 
 def test_a_pick_at_the_model_choice_or_the_conclusion_reads_at_the_current_step(comparison_walk):
@@ -988,6 +1007,9 @@ def test_state_eighteen_is_finished_with_no_pending_decision(comparison_walk):
     study, reads, _, _ = comparison_walk
     done = reads["18-done"]
     assert done["pause"]["kind"] == "complete" and done["steps"]["current"] is None
+    # T25: the chat's read of the finished journey keeps no step row, within the read tool's 8,000 bytes; the path keeps every row.
+    code, raw, err = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--json")
+    assert code == 0 and err == "" and json.loads(raw)["steps"]["list"] == [] and len(raw.encode("utf-8")) <= 6000
     assert done["steps"]["recap"].endswith("Every step of the plan is done.")
     assert _joined(done["pause"]["digest"]) == _english(_chat("15-done.chat.json")[0])[0]
     code, path, err = run_json("journey", "--study", study, "--part", "path")

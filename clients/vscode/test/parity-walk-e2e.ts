@@ -60,8 +60,8 @@ async function main(): Promise<void> {
     error,
     walk,
     comparison: walk === undefined ? undefined : chat.compare(walk.stream, twin.stream),
-    gaps: twin.gaps,
-    gaps_served: walk === undefined ? [] : chat.gapsServed(walk.answers),
+    gaps: twin.gaps.map(({ screen, name }) => ({ screen, name })),
+    gaps_served: walk === undefined ? [] : chat.gapsServed(walk, twin.gaps),
     modals: stub.callsOf("showWarningMessage").map(({ args }) => args),
     calls,
   }));

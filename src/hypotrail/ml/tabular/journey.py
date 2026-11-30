@@ -150,17 +150,24 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
 
 
 def open_choice(study: Path) -> str | None:
-    """The late choice step that waits, from the Decisions alone: a value picked there is read as that step's own pause.
+    """The late choice step that may wait for a pick, from the Decisions and the Write journal alone.
 
     The success criterion reads a picked value at `current`; the model choice and the conclusion read it at their own step. The guide
-    reads every pick at `current` (spec v2 §4.1), so the CLI names the step. It reads the Decisions only and takes no lock: a value at a
-    pause that waits for no late choice is still refused before the journey is read, and a value the waiting choice does not offer is
-    refused by that step's own read.
+    reads every pick at `current` (spec v2 §4.1), so the CLI names the step. A late choice can wait only once its step's preceding
+    Decision applies, its own does not, and the last completed write is a Comparison made after that Decision: the comparisons the
+    model choice rests on, or the final test's. Otherwise the value is refused before the journey is read. It takes no lock.
     """
+    journal = write_journal.entries(study)
+    completed = [
+        (position, entry) for position, entry in enumerate(journal, 1)
+        if entry["phase"] == write_journal.END and entry.get("outcome") == write_journal.COMPLETED
+    ]
+    if not completed or not any(item["kind"] == study_write.COMPARISON for item in completed[-1][1].get("written", ())):
+        return None
     for step, before in ((_CONCLUSION, _FINAL_TEST), (_MODEL_CHOICE, _MODEL_VARIANT)):
-        _, previous = guide.step_decisions(decisions.history(study, question_id=f"journey:{before}"))
+        latest, previous = guide.step_decisions(decisions.history(study, question_id=f"journey:{before}"))
         _, own = guide.step_decisions(decisions.history(study, question_id=f"journey:{step}"))
-        if before in previous and step not in own:
+        if before in previous and step not in own and previous[before]["write_sequence"] < completed[-1][0]:
             return step
     return None
 

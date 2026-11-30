@@ -22,7 +22,7 @@ type Kept = { args: string[]; exit: number; stdout: string };
 const MASKED = [
   "k-fold cross-validation: the development set (31", "**Target distribution**: How the values of the t",
   "Holdout (final test): rows sealed since the star", "Proposal on the conclusion: \"You adopt the linea",
-  ...Array(4).fill("You adopt the linear model: on the final test it"), "Recorded · Conclusion · You adopt the linear mod",
+  ...Array(2).fill("You adopt the linear model: on the final test it"), "Recorded · Conclusion · You adopt the linear mod",
 ];
 const CALLS: Kept[] = JSON.parse(fs.readFileSync(path.join(KEPT, "parity-chat", "walk.json"), "utf8"));
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
@@ -44,10 +44,12 @@ test("the scripted guide's chat equals the English twin's through the fourteen s
   const twin = twinStream();
   const comparison = compare(walk.stream, twin.stream);
   assert.deepEqual(comparison.differences, []);
+  // The guide says "Recommended: …" as §4 part 4 asks; at step 6 the digest already holds that sentence, which the twin says once.
+  assert.equal(comparison.repeated, 1);
   assert.ok(comparison.items > 100 && comparison.exact > 150, JSON.stringify(comparison));
   // Only the Study's own figures differ: never a position, a share of the criterion or a step count.
   assert.deepEqual(comparison.masked.map((text) => text.slice(0, 48)), MASKED);
-  assert.deepEqual(gapsServed(walk.answers), []);
+  assert.deepEqual(gapsServed(walk, twin.gaps), []);
   assert.deepEqual([...new Set(twin.gaps.map((gap) => gap.name))].sort(), GAPS.map((gap) => gap.name).sort());
   // Each gap drops a bounded number of the twin's items: two "No pause" lines, four step 9 panel lines, the model choice's explanation
   // at its two pickers, and one item for each other gap.
@@ -57,7 +59,7 @@ test("the scripted guide's chat equals the English twin's through the fourteen s
     kind: "picker", question: END_QUESTION,
     options: [{ label: END_PRESENT, recommended: false }, { label: END_HANDOFF, recommended: false }],
   });
-  assert.equal(walk.stream.filter((item) => item.kind === "explain").length, 8);
+  assert.equal(walk.stream.filter((item) => item.kind === "explain").length, 7);
   // The final test opens only through the extension's own modal (spec v2 §4.2).
   assert.deepEqual(stub.callsOf("showWarningMessage").map(({ args: argv }) => argv), [
     ["Open the final test once, for linear?", { modal: true }, "Open the final test"],
