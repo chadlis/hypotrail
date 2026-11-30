@@ -217,6 +217,64 @@ def test_native_preparation_quality_fold_is_bounded_sequence_checked_and_read_on
     assert write_journal.entries(study) == journal
 
 
+def test_preparation_quality_parts_run_through_the_real_read_tool(tmp_path, monkeypatch):
+    from test_run_tool_end_to_end import the_tool
+
+    study = _walk_native_framing(
+        tmp_path, monkeypatch, horsepower=(10, 12, 11, 11, 100), target_values=(12, 28, 25, 36, 44),
+    )
+    code, advanced, err = _advance(study, write_journal.write_sequence(study), "synthetic-quality-tool-read")
+    assert code == 0 and err == "", advanced
+    journal = write_journal.entries(study)
+    study_arg = f"--study={study}"
+
+    def through_tool(selectors, *args):
+        answer = the_tool(tmp_path, {"study": str(study), **selectors}, tool="hypotrail_read_study")
+        assert answer["calls"] == [["journey", study_arg, *args, "--json"]]
+        assert len(answer["text"].encode("utf-8")) <= 8000
+        _, encoded = answer["text"].split("\n", 1)
+        return json.loads(encoded)
+
+    pause = through_tool({}, "--part=pause", "--step=current")
+    direct = _check_framing_pause(study, "08-preprocessing-pause.json", 8)
+    assert pause == {key: direct[key] for key in ("pause", "steps", "write_sequence")}
+    locator = pause["pause"]["quality_fold"]
+    sequence = locator["write_sequence"]
+    assert sequence == pause["write_sequence"]
+    assert locator["parts"] == ["first", "second"]
+
+    rendered = []
+    for part in locator["parts"]:
+        selectors = {"part": "preparation-quality", "quality_part": part, "at_sequence": sequence}
+        args = ("--part=preparation-quality", f"--quality-part={part}", f"--at-sequence={sequence}")
+        code, expected, err = run_json("journey", study_arg, *args)
+        assert code == 0 and err == ""
+        reply = through_tool(selectors, *args)
+        assert reply == {key: expected[key] for key in ("schema_version", "write_sequence", "part", "title", "segments")}
+        rendered.extend(reply["segments"])
+
+    visible = "".join(segment["text"] for segment in rendered)
+    assert visible.startswith("horsepower:")
+    assert len(visible.splitlines()) == 8
+    assert any(segment.get("path") == "values.n_rows" for segment in rendered)
+
+    previous = through_tool({"part": "pause", "step": "preprocessing"}, "--part=pause", "--step=preprocessing")
+    code, expected, err = run_json("journey", study_arg, "--part=pause", "--step=preprocessing")
+    assert code == 0 and err == ""
+    assert previous == {key: expected[key] for key in ("pause", "steps", "write_sequence")}
+    assert "quality_fold" not in previous["pause"]
+
+    previous_sequence = sequence - 2
+    stale = through_tool(
+        {"part": "preparation-quality", "quality_part": "first", "at_sequence": previous_sequence},
+        "--part=preparation-quality", "--quality-part=first", f"--at-sequence={previous_sequence}",
+    )
+    assert stale["code"] == "STUDY_CHANGED"
+    assert stale["details"]["write_sequence"] == sequence
+    assert "segments" not in stale
+    assert write_journal.entries(study) == journal
+
+
 def test_native_preparation_digest_does_not_claim_no_prior_target_look(tmp_path, monkeypatch):
     study = _walk_native_framing(
         tmp_path, monkeypatch, horsepower=(10, 12, 11, 11, 100), target_values=(12, 28, 25, 36, 44),
