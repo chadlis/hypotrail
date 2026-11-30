@@ -721,7 +721,7 @@ def train_view(study, commands=TRAIN_COMMANDS, *, step="train_eda", with_pause=F
 
 def test_training_advance_resumes_only_the_verified_suffix_with_a_new_request(target_analysis_study, monkeypatch):
     study, _ = target_analysis_study
-    preparation = _record_synthetic_choice(study, "preprocessing", "default")
+    preparation = _record_synthetic_choice(study, "preprocessing", "draft")
     initial = write_journal.write_sequence(study)
 
     def active_plan(folder):
@@ -778,7 +778,7 @@ def test_training_advance_reports_an_unexpected_replay_as_a_stale_read(
     target_analysis_study, monkeypatch, raced_slot, later_write,
 ):
     study, _ = target_analysis_study
-    preparation = _record_synthetic_choice(study, "preprocessing", "default")
+    preparation = _record_synthetic_choice(study, "preprocessing", "draft")
     initial = write_journal.write_sequence(study)
     views = []
 
@@ -840,7 +840,7 @@ def test_training_advance_reports_an_unexpected_replay_as_a_stale_read(
 def test_training_advance_reports_initial_staleness_from_its_captured_journal(target_analysis_study, monkeypatch):
     study, _ = target_analysis_study
     read_sequence = write_journal.write_sequence(study)
-    preparation = _record_synthetic_choice(study, "preprocessing", "default")
+    preparation = _record_synthetic_choice(study, "preprocessing", "draft")
     captured = write_journal.entries(study)
     real_since = write_journal.since
 
@@ -871,7 +871,7 @@ def test_training_advance_reports_initial_staleness_from_its_captured_journal(ta
 @pytest.mark.parametrize("damage", ["pin", "analysis", "gap", "marker", "extra", "body"])
 def test_training_advance_refuses_ineligible_or_damaged_prefix(target_analysis_study, monkeypatch, damage):
     study, _ = target_analysis_study
-    preparation = _record_synthetic_choice(study, "preprocessing", "default")
+    preparation = _record_synthetic_choice(study, "preprocessing", "draft")
     identity = canonical.digest([preparation["revision"], preparation["decision_id"]])
     index = 2 if damage == "gap" else 1
     request = f"journey-train-eda-{identity}-{index}"
