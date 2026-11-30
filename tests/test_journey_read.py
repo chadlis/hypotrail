@@ -73,7 +73,7 @@ def test_card_and_path_use_the_frozen_declaration_without_opening_memberships(st
     assert card["picture"]["caption"]
     assert "mpg" in card["picture"]["data"]["columns"]
     assert result["glossary"]
-    assert [entry["phase"] for entry in result["since"]] == ["begin", "end"]
+    assert [(item["write_sequence"], item["text"]) for item in result["since"]] == [(2, "The study was created.")]
     for part in ("cards", "path", "glossary", "whatif"):
         code, result, err = run_json("journey", "--study", study, "--part", part)
         assert code == 0 and err == ""
@@ -95,7 +95,9 @@ def test_pause_stays_bounded_with_a_long_write_journal(study):
     assert pause["write_sequence"] == 38 and pause["since"] == []
     code, path, err = run_json("journey", "--study", study, "--part", "path", "--since", 0)
     assert code == 0 and err == ""
-    assert path["write_sequence"] == 38 and len(path["since"]) == 38
+    # One change per ended write (T19d): `init`, then the eighteen reports, each "The study changed." in the old digest's words.
+    assert path["write_sequence"] == 38 and len(path["since"]) == 19
+    assert [item["kind"] for item in path["since"]] == ["other"] * 19
 
 
 def test_explain_first_serves_the_old_development_glossary_and_step_copy(study):
