@@ -99,6 +99,40 @@ def test_quality_counts_non_target_duplicates_missing_patterns_and_quantiles():
     assert origin["rare"] == [{"value": "b", "n_rows": 1}, {"value": "a", "n_rows": 2}]
 
 
+@pytest.mark.parametrize(("power", "declared", "bound", "outside"), [
+    ((2, 3, 9), {"min": 3, "max": 8}, 26.64, 2),
+    ((2, 3, 9), {"max": 9}, 26.64, 0),
+    ((2, 3, 9), None, 26.64, None),
+    ((-3, -2, 0), None, None, None),
+    ((0, 0, 0), None, None, None),
+    ((None, None, None), {"min": 1}, None, 0),
+])
+def test_quality_records_citable_preparation_numbers(power, declared, bound, outside):
+    from hypotrail.ml.tabular.explore import compute
+
+    columns = {name: {**column} for name, column in DECLARATION["columns"].items()}
+    if declared is not None:
+        columns["power"]["range"] = declared
+    rows = {
+        f"L{index}": dict(power=value, mass=1, origin="rare" if index == 1 else "usual", group="usual", period=1)
+        for index, value in enumerate(power, 1)
+    }
+    source, calls = projected(rows)
+    result = compute("quality", {**DECLARATION, "columns": columns}, source)
+
+    assert calls == [(tuple(rows), ("power", "mass", "origin", "group", "period"))]
+    assert result["reads_target"] is False
+    quality = result["values"]
+    assert quality["preparation_rules"] == {
+        "missing_min_share": 0.05, "skew_log_min": 1, "extreme_tail_ratio": 3, "extreme_tail_quantile": 0.99,
+    }
+    power_range, = (item for item in quality["ranges"] if item["column"] == "power")
+    assert power_range["extreme_tail_bound"] == (None if bound is None else pytest.approx(bound))
+    assert power_range["n_outside"] == outside
+    origin, = (item for item in quality["cardinality"] if item["column"] == "origin")
+    assert origin["n_rare"] == len(origin["rare"]) == 2
+
+
 def test_distribution_ports_numeric_bins_and_skew_bins_without_reading_the_target():
     from hypotrail.ml.tabular.explore import compute
 
@@ -277,6 +311,11 @@ def test_cli_records_steps_one_four_and_seven_from_projected_development_cells(e
     assert sample["rows"]["items"][0]["values"]["car_name"] == 'café, "synthetic"\ncar'
     assert split == {"n_rows": 10, "folds": 2, "fold_rows": [{"fold": 1, "n_rows": 5}, {"fold": 2, "n_rows": 5}], "public_check_rows": 1}
     assert quality["n_rows"] == 10 and quality["target_read"] is False
+    assert quality["preparation_rules"]["extreme_tail_quantile"] == 0.99
+    horsepower, = (item for item in quality["ranges"] if item["column"] == "horsepower")
+    assert horsepower["extreme_tail_bound"] == 3 * horsepower["quantiles"]["0.99"]
+    for group in quality["cardinality"]:
+        assert group["n_rare"] == len(group["rare"])
     assert distribution["column"] == "horsepower" and distribution["n_groups"] == 9
     assert distribution["special_values"] == [{"value": "?", "meaning": "Missing value.", "n_rows": 1, "share": 0.1}]
     assert correlation["n_flagged"] >= 1 and "mpg" not in correlation["order"]
@@ -543,16 +582,35 @@ def test_target_replay_authenticates_a_matching_body_without_the_export(target_a
 
 @pytest.mark.parametrize("analysis", ("data_card", "quality"))
 def test_legacy_unmarked_exploration_receipts_still_replay(target_analysis_study, monkeypatch, analysis):
+    from hypotrail.ml.tabular import explore
+
     study, export = target_analysis_study
     wrote = study_write.Write.wrote
+    compute = explore.compute
+
+    def compute_legacy(*args, **kwargs):
+        result = compute(*args, **kwargs)
+        values = result["values"]
+        values.pop("preparation_rules")
+        for column in values["ranges"]:
+            del column["extreme_tail_bound"], column["n_outside"]
+        for column in values["cardinality"]:
+            del column["n_rare"]
+        return result
+
     with monkeypatch.context() as scope:
         def write_without_access_marker(write, kind, identifier):
             if kind == study_write.EXPLORATION:
                 wrote(write, kind, identifier)
 
         scope.setattr(study_write.Write, "wrote", write_without_access_marker)
+        if analysis == "quality":
+            scope.setattr(explore, "compute", compute_legacy)
         code, first, err = explore_cli(study, analysis, sequence=2)
     assert code == 0, (first, err)
+    if analysis == "quality":
+        record = canonical.loads(artifacts.read_verified(study, first["exploration"]["artifact"]))
+        assert "preparation_rules" not in record["values"]
     export.unlink()
     before = study_bytes(study)
     code, replay, err = explore_cli(study, analysis, sequence=2)

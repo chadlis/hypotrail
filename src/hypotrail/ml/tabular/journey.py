@@ -14,6 +14,7 @@ from .development import PIN_ENV
 from .exploration_records import (
     TRAIN_EXPLORATIONS, current_split, journal_before_training, preparation_evidence, target_looks, training_progress,
 )
+from .preparation_rules import EXTREME_TAIL_QUANTILE, EXTREME_TAIL_RATIO, MISSING_MIN_SHARE, SKEW_LOG_MIN
 from .study import feature_availability_snapshot, feature_availability_source
 
 
@@ -1782,11 +1783,8 @@ def criterion_unit_fields(unit: str | None) -> dict[str, str]:
 
 _STRUCTURAL_BASIS = ("study_revision", "membership_sha256", "development_sha256")
 _CAP_QUANTILES = (0.005, 0.995)
-_MISSING_MIN_SHARE = 0.05
 _RARE_MIN_SHARE = 0.01
 _RARE_MIN_DISTINCT = 20
-_EXTREME_TAIL_RATIO = 3
-_SKEW_LOG_MIN = 1.0
 
 
 def _structural_values(record: Mapping, analysis: str, column: str | None, basis: tuple) -> Mapping:
@@ -1842,7 +1840,7 @@ def preprocessing_draft(
     missing = {}
     for index, item in enumerate(profile.get("missing", ())):
         name, cells = item["column"], item["n_missing"]
-        if name in keep and count and cells / count >= _MISSING_MIN_SHARE:
+        if name in keep and count and cells / count >= MISSING_MIN_SHARE:
             missing[name] = "indicator"
             reason("missing", name, "missing_indicator", f"missing.{index}.n_missing",
                    "missing_indicator", draft_imputation_fields(name, cells, count))
@@ -1854,21 +1852,21 @@ def preprocessing_draft(
         if name not in numeric:
             continue
         above, below = item.get("n_above"), item.get("n_below")
-        top, q99 = item.get("max"), (item.get("quantiles") or {}).get("0.99")
+        top, q99 = item.get("max"), (item.get("quantiles") or {}).get(str(EXTREME_TAIL_QUANTILE))
         if above or below:
             caps[name] = list(_CAP_QUANTILES)
             path = "n_above" if above else "n_below"
             reason("caps", name, "cap_declared_range", f"ranges.{index}.{path}",
                    "outside_range", draft_range_cap_fields(name, *_CAP_QUANTILES))
-        elif top is not None and q99 is not None and q99 > 0 and top > _EXTREME_TAIL_RATIO * q99:
+        elif top is not None and q99 is not None and q99 > 0 and top > EXTREME_TAIL_RATIO * q99:
             caps[name] = list(_CAP_QUANTILES)
             reason("caps", name, "cap_extreme_tail", f"ranges.{index}.max",
-                   "extreme_tail", draft_tail_cap_fields(name, top, q99, 0.99, *_CAP_QUANTILES))
+                   "extreme_tail", draft_tail_cap_fields(name, top, q99, EXTREME_TAIL_QUANTILE, *_CAP_QUANTILES))
 
     logs = []
     for index, item in enumerate(ranges):
         name, skew = item["column"], item.get("skewness")
-        if name in numeric and name not in caps and skew is not None and skew >= _SKEW_LOG_MIN:
+        if name in numeric and name not in caps and skew is not None and skew >= SKEW_LOG_MIN:
             logs.append(name)
             reason("log_transform", name, "signed_log", f"ranges.{index}.skewness",
                    "strong_skew", draft_column_fields(name))
