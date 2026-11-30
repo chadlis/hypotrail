@@ -854,6 +854,76 @@
       ],
       "additionalProperties": false
     },
+    "TabularMetricBounds": {
+      "type": "object",
+      "properties": {
+        "low": { "type": "number" },
+        "high": { "type": "number" }
+      },
+      "required": ["low", "high"],
+      "additionalProperties": false
+    },
+    "TabularPairBounds": {
+      "type": "object",
+      "properties": {
+        "point": { "type": ["number", "null"] },
+        "low": { "type": ["number", "null"] },
+        "high": { "type": ["number", "null"] }
+      },
+      "required": ["point", "low", "high"],
+      "additionalProperties": false
+    },
+    "TabularPairedMetrics": {
+      "type": "object",
+      "properties": {
+        "mae": { "$ref": "#/$defs/TabularPairBounds" },
+        "rmse": { "$ref": "#/$defs/TabularPairBounds" }
+      },
+      "required": ["mae", "rmse"],
+      "additionalProperties": false
+    },
+    "TabularModelMetrics": {
+      "type": "object",
+      "properties": {
+        "configuration": { "type": "string", "minLength": 1 },
+        "mae": { "type": "number" },
+        "rmse": { "type": "number" },
+        "mean_residual": { "type": "number" },
+        "intervals": {
+          "type": "object",
+          "properties": {
+            "mae": { "$ref": "#/$defs/TabularMetricBounds" },
+            "rmse": { "$ref": "#/$defs/TabularMetricBounds" }
+          },
+          "required": ["mae", "rmse"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["configuration", "mae", "rmse", "mean_residual", "intervals"],
+      "additionalProperties": false
+    },
+    "TabularComparison": {
+      "type": "object",
+      "properties": {
+        "method": { "const": "paired percentile bootstrap over validation rows" },
+        "level": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+        "replicates": { "type": "integer", "minimum": 1 },
+        "seed": { "type": "integer", "minimum": 0 },
+        "models": {
+          "type": "object",
+          "properties": {
+            "control": { "$ref": "#/$defs/TabularModelMetrics" },
+            "candidate": { "$ref": "#/$defs/TabularModelMetrics" }
+          },
+          "required": ["control", "candidate"],
+          "additionalProperties": false
+        },
+        "differences": { "$ref": "#/$defs/TabularPairedMetrics" },
+        "relative_reductions": { "$ref": "#/$defs/TabularPairedMetrics" }
+      },
+      "required": ["method", "level", "replicates", "seed", "models", "differences", "relative_reductions"],
+      "additionalProperties": false
+    },
     "Comparison": {
       "type": "object",
       "properties": {
@@ -1053,6 +1123,7 @@
         "matrix_ref": {
           "$ref": "#/$defs/ArtifactRef"
         },
+        "tabular": { "$ref": "#/$defs/TabularComparison" },
         "interval": {
           "type": "object",
           "properties": {

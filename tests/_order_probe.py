@@ -124,11 +124,17 @@ def ranking_world(folder):
     return {"study": study, "stale": stale}
 
 
-WORLDS = {"bike": bike_world, "chinook": chinook_world, "public": public_world, "killed": killed_world, "ranking": ranking_world}
+def tabular_world(folder):
+    study, initialize = new_tabular_study(folder)
+    ok(initialize(None))
+    return {"study": study, "stale": 0}
+
+
+WORLDS = {"bike": bike_world, "chinook": chinook_world, "public": public_world, "killed": killed_world, "ranking": ranking_world, "tabular": tabular_world}
 WORLD_OF = {
     "init --new-revision": "bike", "run ml": "bike", "run agent": "chinook", "import ml": "bike", "import agent": "chinook", "assess": "bike",
     "compare": "bike", "recover": "killed", "report": "public", "decide": "bike", "deviation": "bike",
-    "review import": "ranking",
+    "review import": "ranking", "explore": "tabular",
 }
 
 
@@ -164,6 +170,7 @@ def options_of(writer, built):
         },
         "deviation": lambda: {"--text": "owner review of References pending", "--author": "human", "--artifact": facts["attempt"], "--request-id": "new"},
         "review import": lambda: {"--receipt": built.tmp_path / "missing.json"},
+        "explore": lambda: {"--analysis": "split", "--request-id": "new"},
     }[writer]()
 
 
@@ -403,6 +410,7 @@ CHECKS_BEFORE_THE_LOCK = {
 }
 
 UNDER_THE_LOCK = {
+    "explore Workload artifact": of("explore", setup=lambda built: flipped(built.study / "artifacts/workload.json")),
     "init --new-revision examples": of("init --new-revision", around=the_default_examples_are_missing),
     "init --new-revision agent examples": of("init --new-revision", world="chinook", around=the_default_examples_are_missing),
     "run ml declaration keys": of("run ml", options=bike_without("id_prefix")),

@@ -83,7 +83,8 @@ def test_the_core_depends_on_one_schema_validator_and_inspect_scikit_learn_numpy
     assert project["dependencies"] == ["jsonschema==4.26.0"]
     extras = project["optional-dependencies"]
     assert any(d.startswith("inspect-ai") for d in extras["agent"])
-    assert {d.split("==")[0] for d in extras["ml"]} == {"numpy", "scikit-learn", "scipy"}
+    assert {d.split("==")[0] for d in extras["ml"]} == {"interpret-core", "numpy", "scikit-learn", "scipy"}
+    assert "interpret-core==0.7.3" in extras["ml"]
 
 
 def test_every_dependency_is_pinned_exactly_and_matches_the_committed_lock():

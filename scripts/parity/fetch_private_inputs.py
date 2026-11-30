@@ -14,6 +14,7 @@ ROLES = ("french_reference", "english_twin", "t11_assignment")
 INPUT_PROFILES = {
     "all": ROLES,
     "references": ("french_reference", "english_twin"),
+    "development": ("t11_assignment", "t13_development"),
 }
 INDEX_LIMIT = 16 * 1024
 FILE_LIMIT = 32 * 1024 * 1024
@@ -66,9 +67,18 @@ def unique_keys(items):
     return result
 
 
-def stage(token, index_path, index_ref, index_sha256, destination, fetch=contents, *, profile="all"):
+def validate_entry(entry):
+    require(isinstance(entry, dict) and set(entry) == {"path", "commit", "sha256"})
+    validate_path(entry["path"])
+    require(matches(entry["commit"], r"[0-9a-f]{40}"))
+    require(matches(entry["sha256"], r"[0-9a-f]{64}"))
+
+
+def stage(token, index_path, index_ref, index_sha256, destination, fetch=contents, *, profile="all", development=None):
     require(profile in INPUT_PROFILES)
     require(matches(token, r"[!-~]+"))
+    if profile == "development":
+        validate_entry(development)
     validate_path(index_path)
     # The trusted workflow selects this discovery branch and independently pins its index bytes.
     require(matches(index_ref, r"[A-Za-z][A-Za-z0-9_-]{0,62}") and index_ref != "HEAD")
@@ -85,12 +95,12 @@ def stage(token, index_path, index_ref, index_sha256, destination, fetch=content
     except (ValueError, RecursionError):
         raise Invalid("Private input verification failed") from None
     require(isinstance(entries, dict) and set(entries) == set(ROLES))
+    if profile == "development":
+        entries["t13_development"] = development
     paths = {index_path}
     for entry in entries.values():
-        require(isinstance(entry, dict) and set(entry) == {"path", "commit", "sha256"})
-        validate_path(entry["path"])
-        require(matches(entry["commit"], r"[0-9a-f]{40}"))
-        require(matches(entry["sha256"], r"[0-9a-f]{64}") and entry["path"] not in paths)
+        validate_entry(entry)
+        require(entry["path"] not in paths)
         paths.add(entry["path"])
 
     payloads = {}
@@ -110,11 +120,18 @@ def stage(token, index_path, index_ref, index_sha256, destination, fetch=content
 
 def main():
     try:
+        profile = os.environ.get("PARITY_INPUT_PROFILE", "all")
+        token = os.environ.pop("PARITY_LEARNING_READ_TOKEN", "")
+        development = None
+        if profile == "development":
+            raw_pin = os.environ["PARITY_DEVELOPMENT_PIN"]
+            require(len(raw_pin) <= INDEX_LIMIT)
+            development = json.loads(raw_pin, object_pairs_hook=unique_keys)
         stage(
-            os.environ.pop("PARITY_LEARNING_READ_TOKEN", ""),
+            token,
             os.environ["PARITY_INDEX_PATH"], os.environ["PARITY_INDEX_REF"],
             os.environ["PARITY_INDEX_SHA256"], Path(os.environ["RUNNER_TEMP"]) / "parity-inputs",
-            profile=os.environ.get("PARITY_INPUT_PROFILE", "all"),
+            profile=profile, development=development,
         )
     except Exception:
         print("Private input verification failed", file=sys.stderr)

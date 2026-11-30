@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.13.*"
 resolution-markers = [
     "sys_platform == 'win32'",
@@ -518,6 +518,7 @@ agent = [
     { name = "inspect-ai" },
 ]
 ml = [
+    { name = "interpret-core" },
     { name = "numpy" },
     { name = "scikit-learn" },
     { name = "scipy" },
@@ -535,6 +536,7 @@ requires-dist = [
     { name = "anthropic", marker = "extra == 'agent'", specifier = "==2.3.0" },
     { name = "anyio", marker = "extra == 'agent'", specifier = "==4.16.0" },
     { name = "inspect-ai", marker = "extra == 'agent'", specifier = "==0.3.287" },
+    { name = "interpret-core", marker = "extra == 'ml'", specifier = "==0.7.3" },
     { name = "jsonschema", specifier = "==4.26.0" },
     { name = "numpy", marker = "extra == 'ml'", specifier = "==2.5.4" },
     { name = "scikit-learn", marker = "extra == 'ml'", specifier = "==1.9.1" },
@@ -645,6 +647,21 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/28/5b/202a48a1ccdef721a95357fbe263c54ef87c18c4972df1ab5c22fe0f33d5/interface_meta-2.0.1.tar.gz", hash = "sha256:902bd9a95a12f195f15753a1080075d4eca7a2cb934fac7ac03c9e362b50796a", size = 15281, upload-time = "2026-04-30T22:35:36.882Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a1/d3/20a61a248feb1249cd81f83ce731f0bdf5170ed96a08a298f7081cda9e90/interface_meta-2.0.1-py3-none-any.whl", hash = "sha256:f38016bef9a4429b6d0792d809be7b65e9781820c674bf7f463999086b6e6323", size = 15330, upload-time = "2026-04-30T22:35:35.201Z" },
+]
+
+[[package]]
+name = "interpret-core"
+version = "0.7.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "joblib" },
+    { name = "numpy" },
+    { name = "pandas" },
+    { name = "scikit-learn" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/cc/7b/728b86a69c647675ccc3038d4df410bd785e2523ea27d504ef95d285af8c/interpret_core-0.7.3.tar.gz", hash = "sha256:01f94a353591755dcb3ea7016e7c6182f8cd63502e834b133b37acc16bf46378", size = 2302830, upload-time = "2025-10-14T06:25:54.783Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a0/44/a8114eabc204e559b6a99ca922b6337dfc472209059e34db4ab21e31cafb/interpret_core-0.7.3-py3-none-any.whl", hash = "sha256:f62563a5ff3fe0d72a01a3295487271107eb7e21c61d110e7c5a4c50552ee596", size = 16558951, upload-time = "2025-10-14T06:25:51.373Z" },
 ]
 
 [[package]]

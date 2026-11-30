@@ -63,7 +63,7 @@ def _refuse(code, message, **details):
     return InvalidInputError(code, message, stage=STAGE, details=details)
 
 
-def _rows(data: bytes) -> list:
+def csv_rows(data: bytes) -> list:
     return list(csv.DictReader(io.StringIO(data.decode("utf-8"), newline="")))
 
 
@@ -109,7 +109,7 @@ def _metric(scorer, scored_values, unit):
     return {**base, "value": value, "status": "scored", "reason": None}
 
 
-def _per_item_csv(entries) -> bytes:
+def per_item_csv(entries) -> bytes:
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
     writer.writerow(PER_ITEM_COLUMNS)
@@ -147,7 +147,10 @@ def assess(
 def _assess_locked(study: Path, write, observation_set_id: str, scorer_id: str, references_id: str, examples_dir, notes: list, run_tool: bool) -> dict:
     spec = layout.read_spec(study)
     scorer = scorers.get(scorer_id)
-    layout.refuse_tabular(spec, study_write.ASSESS)
+    if layout.tabular_workload_ref(spec) is not None:
+        from hypotrail.ml.tabular.assess import assess_locked as assess_tabular
+
+        return assess_tabular(study, write, spec, observation_set_id, scorer, references_id)
     if spec["domain"] == scorers.RANKING:
         return ranking_assess.assess_locked(study, write, spec, observation_set_id, scorer, references_id)
 
@@ -191,7 +194,7 @@ def _assess_locked(study: Path, write, observation_set_id: str, scorer_id: str, 
 
     expected = layout.expected_row_ids(study, observation_set["population_ref"], partition)
     observed = {}
-    for row in _rows(normalized):
+    for row in csv_rows(normalized):
         row_id = row["row_id"]
         if row_id in observed:
             raise _refuse("OBSERVATIONS_INVALID", f"{row_id} appears twice in the Observation set", problem="duplicate_item", row_id=row_id)
@@ -204,7 +207,7 @@ def _assess_locked(study: Path, write, observation_set_id: str, scorer_id: str, 
     assessment_id = str(uuid.uuid4())
     if exposed:  # before any Item is scored
         exposure.record(study, write, spec, _live_basis(examples_dir), attempt_ids=[manifest["attempt_id"]], assessment_ids=[assessment_id])
-    reference_cells = {row["row_id"]: row["y_true"] for row in _rows(references_bytes)}
+    reference_cells = {row["row_id"]: row["y_true"] for row in csv_rows(references_bytes)}
 
     entries = []
     for row_id in expected:  # a fixed order, whatever the file order
@@ -234,7 +237,7 @@ def _assess_locked(study: Path, write, observation_set_id: str, scorer_id: str, 
             notes.append(note)
 
     folder = f"{layout.ASSESSMENTS_DIR}/{assessment_id}"
-    per_item = _per_item_csv(entries)
+    per_item = per_item_csv(entries)
     per_item_ref = {
         "path": f"{folder}/per_item.csv",
         "sha256": canonical.sha256_hex(per_item),

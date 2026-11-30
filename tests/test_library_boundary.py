@@ -52,6 +52,15 @@ def test_rejected_libraries_are_not_declared_directly():
     assert "hypothesis" not in runtime
 
 
+def is_approved_ebm_import(path: Path, node: ast.ImportFrom) -> bool:
+    """The interpret-core wheel exposes just this accepted estimator import (D-285)."""
+    return (
+        path == ROOT / "src/hypotrail/ml/tabular/families.py"
+        and node.module == "interpret.glassbox"
+        and [(alias.name, alias.asname) for alias in node.names] == [("ExplainableBoostingRegressor", None)]
+    )
+
+
 def test_runtime_avoids_rejected_imports_and_forbidden_apis():
     violations = []
     for directory in ("src", "examples"):
@@ -62,7 +71,7 @@ def test_runtime_avoids_rejected_imports_and_forbidden_apis():
                 if isinstance(node, ast.Import):
                     forbidden = {normalise(alias.name.split(".")[0]) for alias in node.names} & FORBIDDEN_IMPORTS
                 elif isinstance(node, ast.ImportFrom):
-                    if not node.level and node.module:
+                    if not node.level and node.module and not is_approved_ebm_import(path, node):
                         name = normalise(node.module.split(".")[0])
                         forbidden = {name} & FORBIDDEN_IMPORTS
                     forbidden |= {alias.name for alias in node.names} & FORBIDDEN_APIS
@@ -80,3 +89,23 @@ def test_client_does_not_declare_rejected_libraries():
         for name in manifest.get(group, {})
     }
     assert not declared & REJECTED_DISTRIBUTIONS, sorted(declared & REJECTED_DISTRIBUTIONS)
+
+
+def test_the_approved_ebm_pin_is_only_in_the_ml_extra_and_locked_without_extras():
+    manifest = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    project = manifest["project"]
+    extras = project["optional-dependencies"]
+    pin = "interpret-core==0.7.3"
+    assert [item for item in extras["ml"] if "interpret-core" in item] == [pin]
+    other = [
+        *project.get("dependencies", []),
+        *(item for name, group in extras.items() if name != "ml" for item in group),
+        *(item for group in manifest.get("dependency-groups", {}).values() for item in group),
+    ]
+    assert "interpret-core" not in dependency_names(other)
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    [entry] = [package for package in lock["package"] if package["name"] == "interpret-core"]
+    assert entry["version"] == "0.7.3"
+    host = next(package for package in lock["package"] if package["name"] == project["name"])
+    dependencies = [item for item in host["optional-dependencies"]["ml"] if item["name"] == "interpret-core"]
+    assert dependencies == [{"name": "interpret-core"}]
