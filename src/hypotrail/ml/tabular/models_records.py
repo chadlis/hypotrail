@@ -376,10 +376,13 @@ def models_diagnostics(evidence: ModelsEvidence) -> dict:
     )
 
 
-def variant_selection(evidence: ModelsEvidence, entries: Sequence[Mapping]) -> dict:
+def variant_selection(evidence: ModelsEvidence, entries: Sequence[Mapping]) -> dict | None:
     """Draft Variants from the Models evidence and recorded run metadata."""
     from hypotrail.ml.tabular.variants import selection_from_diagnostics
 
+    if entries and entries[-1]["phase"] == write_journal.BEGIN and entries[-1]["command"] == study_write.RUN_ML:
+        # A started Attempt can consume a place before its ID reaches an end receipt.
+        return None
     values = models_diagnostics(evidence)
     identifiers = {
         record["id"]

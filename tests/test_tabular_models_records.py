@@ -13,7 +13,7 @@ from test_parity_walk import _adopt_drafted_preparation
 from test_tabular_run import execute
 from test_tabular_split_pause import _advance
 
-from hypotrail.core import artifacts, canonical, decisions, scorers, study as layout, study_write, write_journal
+from hypotrail.core import artifacts, canonical, decisions, lock, scorers, study as layout, study_write, write_journal
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.tabular import development, diagnostics, exploration_records, models_records
 from hypotrail.ml.tabular.configuration import Preparation
@@ -390,3 +390,20 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
             continue
         observation_id, = (record["id"] for record in receipt["written"] if record["kind"] == "observation_set")
         assert all(word in advanced["details_line"] for word in (configuration, receipt["request_id"], observation_id))
+
+    if first_fit_already_written:
+        return
+    with pytest.raises(SystemExit), lock.writer_lock(study), write_journal.writing(
+        study, study_write.RUN_ML, "synthetic-interrupted-variant", has_attempt=True,
+    ) as write:
+        write.begin()
+        raise SystemExit("Synthetic interruption")
+    def no_proposal_without_known_budget(_evidence):
+        pytest.fail("Variants started diagnostics before the interrupted writer's budget was known")
+
+    with monkeypatch.context() as guard:
+        guard.setattr(models_records, "models_diagnostics", no_proposal_without_known_budget)
+        code, pending, err = run_json("journey", "--study", study, "--part", "pause")
+    assert code == 0 and err == "", pending
+    assert pending["pause"]["id"] == "model_variant"
+    assert pending["pause"]["kind"] == "blocked" and pending["pause"]["options"] == []
