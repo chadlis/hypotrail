@@ -645,9 +645,16 @@ type StepchartsNamespace = {
     return [box(300, 18 + rows.length * 22, c.missingAria, kids, { 'data-missing-bars': rid || '' })];
   }
 
+  /** The verdicts of a journey/1 question's `chart_data`, keyed as the old digest's `quality_verdicts`; null without columns. */
+  function verdictsOf(data: any) {
+    if (!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(data.columns)) return null;
+    return { resultId: typeof data.result_id === 'string' ? data.result_id : null, columns: data.columns };
+  }
+
   function verdictsTable(ctx: any, q: any, which: any = 'all') {
     const c = C().verdicts;
-    const qv = ctx.snapshot && ctx.snapshot.qualityVerdicts;
+    // A journey/1 read carries the verdicts in the question's chart data; the companion's snapshot carried them beside the cards.
+    const qv = verdictsOf(q && q.chartData) || (ctx.snapshot && ctx.snapshot.qualityVerdicts);
     if (!qv || !arr(qv.columns).length) return [unavailable()];
     let cols = arr(qv.columns);
     if (which === 'unchanged') cols = cols.filter((x: any) => !x.changed);

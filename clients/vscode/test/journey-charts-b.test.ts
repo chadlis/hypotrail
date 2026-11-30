@@ -25,6 +25,18 @@ test("step 8's two charts equal the reference's elements", async (t) => {
   assert.deepEqual(differences(await section(evaluate, chartState, "prep.unchanged"), chartSlice(current, "verdicts_table")), []);
 });
 
+// A journey/1 read carries no `qualityVerdicts` beside its cards: the verdicts table draws from the question's `chart_data`
+// (spec 2.4, row 20), keyed as the old digest's `quality_verdicts`. The verdicts are the twin's, moved there.
+test("step 8's verdicts table draws from the question's chart_data of a journey/1 read, as the reference", async (t) => {
+  const evaluate = await chartPage(t);
+  const chartState = state("08-preprocessing");
+  const { resultId, columns } = chartState.snapshot.qualityVerdicts;
+  delete chartState.snapshot.qualityVerdicts;
+  const question = chartState.card.questions.find((q: { id: string }) => q.id === "prep.unchanged");
+  question.chartData = { result_id: resultId, columns };
+  assert.deepEqual(differences(await section(evaluate, chartState, "prep.unchanged"), chartSlice(fixture("08-preprocessing").current, "verdicts_table")), []);
+});
+
 test("step 9's three charts and their other-charts folds equal the reference's elements", async (t) => {
   const evaluate = await chartPage(t);
   const current = fixture("09-train_eda").current;
