@@ -300,3 +300,49 @@ def test_variant_choice_id_requires_an_ordered_sequence(selection):
 
     with pytest.raises(ValueError, match="ordered selection"):
         variant_choice_id(DECLARATION, selection)
+
+
+def test_current_variant_pause_uses_the_verified_shape_signals_and_the_revision_budget():
+    from hypotrail.core import journey as guide
+    from hypotrail.ml.tabular import journey, variants
+
+    reference = Path(__file__).parent / "fixtures" / "parity" / "reference-en"
+    captured = json.loads((reference / "11-model_variant.chat.json").read_bytes())
+    approved = json.loads((reference / "12-model_variant-pause.json").read_bytes())["summary"]["next_action"]["pause"]
+    declaration = {**DECLARATION, "data_source": journey._AUTO_MPG_DATA_SOURCE}
+    frame = {"current": {"step": "model_variant", "n": 11}, "total": 14,
+             "list": [{"state": "done"}] * 10 + [{"state": "current"}] + [{"state": "upcoming"}] * 3}
+
+    def render(features, attempts=()):
+        flags = [{"check": "nonlinearity", "feature": feature} for feature in features]
+        selection = variants.selection_from_diagnostics(
+            declaration, CURRENT, attempts, {"linear_checks": {"flags": flags}}, ("baseline-evidence", "linear-evidence"),
+        )
+        context, templates = journey._variant_proposal(declaration, selection, current=True)
+        return guide.enrich(guide.pause(frame, CURRENT["revision"], context), templates, lambda *_: None)
+
+    def visible(segments):
+        return "".join(segment["text"] for segment in segments)
+
+    pause = render(("horsepower", "weight"), [manifest("ebm", spec=EARLIER)])
+    assert pause["position"] == {**approved["position"], "n": 11}
+    assert pause["kind"] == approved["kind"] and pause["question"] == approved["question"]
+    assert [opt["id"] for opt in pause["options"]] == approved["options"]
+    assert {opt["id"]: opt["label"] for opt in pause["options"]} == approved["option_labels"]
+    assert [opt["id"] for opt in pause["options"] if opt["recommended"]] == [approved["recommended_option"]]
+    assert pause["options"][0]["description"] == approved["proposal_text"] == visible(pause["value"]["words"])
+    assert visible(pause["proposal"]) == captured[1]["parts"][1]["text"]
+    assert visible(pause["digest"]) + " Recommended: " + visible(pause["recommended"]["why"]) == captured[0]["parts"][1]["text"]
+    assert pause["recommended"]["value_id"] == pause["value"]["id"]
+    assert pause["explain"] == captured[2]["explain"]
+    assert pause["cited_ids"] == [CURRENT["revision"], "baseline-evidence", "linear-evidence"]
+    assert [{"code": entry["code"], "text": visible(entry["text"])} for entry in pause["limitations"]] == approved["limitations"]
+    assert pause["then"] is None and pause["panel_line"] is None
+
+    other = render(("invented feature",))
+    assert "the shape of invented feature" in visible(other["recommended"]["why"])
+    assert "horsepower" not in visible(other["value"]["words"])
+    limited = render(("invented feature",), [manifest("ridge_weaker"), manifest("ridge_stronger")])
+    assert [option["value"] for option in limited["choice_options"]] == [("ridge_nested_cv",)]
+    assert "EBM" not in visible(limited["recommended"]["why"])
+    assert render((), [manifest("ridge_weaker"), manifest("ridge_stronger"), manifest("ebm")])["kind"] == "blocked"
