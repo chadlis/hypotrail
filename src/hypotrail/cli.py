@@ -1358,6 +1358,14 @@ def _advance_view(study):
     return journey.read(study, spec, workload, part="pause", since=None, language="en", training_execution=True)
 
 
+def _require_advance_cursor(study, sequence):
+    from hypotrail.core import write_journal
+
+    current, changes = write_journal.since(study, sequence)
+    if current > sequence:
+        raise write_journal.study_changed(sequence, current, changes)
+
+
 def _advance_options(plan, *, exploration: tuple[str, str | None] | None = None):
     if not isinstance(plan, dict):
         raise _advance_refusal("ARGUMENTS_NOT_VALID", "A planned command requires a command and its arguments.")
@@ -1595,13 +1603,12 @@ def _journey_advance(args) -> int:
             break
         try:
             if models:
-                latest, changes = write_journal.since(args.study, sequence)
-                if latest > sequence:
-                    raise write_journal.study_changed(sequence, latest, changes)
-            refreshed = _advance_view(args.study)
-            if models and refreshed["write_sequence"] > sequence:
-                latest, changes = write_journal.since(args.study, sequence)
-                raise write_journal.study_changed(sequence, latest, changes)
+                _require_advance_cursor(args.study, sequence)
+            try:
+                refreshed = _advance_view(args.study)
+            finally:
+                if models:
+                    _require_advance_cursor(args.study, sequence)
             view = refreshed
         except (HypotrailError, OSError) as failure:
             refresh_error = coded_error(failure)
@@ -1615,8 +1622,8 @@ def _journey_advance(args) -> int:
             view = _advance_view(args.study)
         except (HypotrailError, OSError):
             pass  # Keep the last verified view and the original refusal.
-    if error and verified_prefix and error["code"] == "STUDY_CHANGED":
-        sequence = max(view["write_sequence"], error["details"].get("write_sequence", sequence))
+        if verified_prefix and error["code"] == "STUDY_CHANGED":
+            sequence = max(view["write_sequence"], error["details"].get("write_sequence", sequence))
     if error and models:
         sequence = write_journal.write_sequence(args.study)
         pause = None

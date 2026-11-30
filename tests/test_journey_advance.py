@@ -172,22 +172,30 @@ def test_an_intervening_writer_does_not_supply_the_next_sequence(study, monkeypa
     ]
 
 
-def test_models_advance_does_not_return_a_pause_beyond_its_verified_writes(study, monkeypatch):
+@pytest.mark.parametrize("interleave", ["before_refresh", "during_refresh", "failed_refresh"])
+def test_models_advance_does_not_return_a_pause_beyond_its_verified_writes(study, monkeypatch, interleave):
     _, child = journal_child(study)
+
+    def other_writer():
+        with lock.writer_lock(study), write_journal.writing(study, study_write.COMPARE) as write:
+            write.begin()
+            write.wrote("comparison", "synthetic-intervening-comparison")
 
     def refreshed(folder):
         view = plan_view(folder, [RUN, ASSESS])
         if view["write_sequence"] < 6:
             work = view.pop("pause")["then"]
             view["steps"] = {"current": {"step": "models", "work": work}}
+        elif interleave != "before_refresh":
+            other_writer()
+            if interleave == "failed_refresh":
+                raise OSError("Synthetic publication overlapped the refresh")
         return view
 
     def interrupted(argv):
         result = child(argv)
-        if argv[0] == "assess":
-            with lock.writer_lock(study), write_journal.writing(study, study_write.COMPARE) as write:
-                write.begin()
-                write.wrote("comparison", "synthetic-intervening-comparison")
+        if argv[0] == "assess" and interleave == "before_refresh":
+            other_writer()
         return result
 
     monkeypatch.setattr(cli, "_advance_view", refreshed)
