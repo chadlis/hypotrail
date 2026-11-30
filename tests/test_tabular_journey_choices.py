@@ -594,7 +594,8 @@ def test_direct_typed_decision_binds_to_the_current_verified_proposal(available_
         code, reply, _ = run_json(
             *base, *citations, "--option-id", 'keep:["acceleration"]', "--request-id", "synthetic-unbound-words",
         )
-        assert code != 0 and "recordable option" in reply["error"]["message"]
+        assert code != 0 and reply["error"]["code"] == "INVALID_ARGUMENTS"
+        assert "text of the current journey question" in reply["error"]["message"]
         assert command("status", "--study", study) == before
 
     if step == "preprocessing":

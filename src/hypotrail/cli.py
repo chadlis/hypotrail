@@ -1246,7 +1246,7 @@ def _journey(args) -> int:
 
 _TYPED_PROPOSALS = {
     "prediction_time": ("declared",),
-    "feature_availability": ('keep:[]',),
+    "feature_availability": ('keep:[]', 'keep:["acceleration"]'),
     "split": ("declared",),
     "error_metric": ("mae", "rmse"),
     "preprocessing": ("draft", "default"),
@@ -1935,10 +1935,12 @@ def _verified_journey_proposal(pause, option_id, read_pause):
 
         return journey.declared_choice(pause, option_id)
     active = (pause.get("value") or {}).get("id")
-    alternate = step == "error_metric" or (step == "preprocessing" and active == "draft" and option_id == "default")
+    alternate = step in ("feature_availability", "error_metric") or (
+        step == "preprocessing" and active == "draft" and option_id == "default"
+    )
     if active not in _TYPED_PROPOSALS[step] or (active != option_id and not alternate):
         return None
-    selectable = step in ("error_metric", "preprocessing")
+    selectable = step in ("feature_availability", "error_metric", "preprocessing")
     proof = {"marked_preparation": True} if step == "preprocessing" else {}
     proposal = read_pause(step=step, value=active if selectable else None, **proof)["pause"]
     if (

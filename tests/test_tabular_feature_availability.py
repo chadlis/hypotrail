@@ -129,6 +129,31 @@ def test_availability_counts_cover_undocumented_features_outside_the_choice_list
     assert evidence.endswith("From the case: 5 columns available, 0 not available, 2 doubtful. Doubtful: acceleration, undocumented.")
 
 
+def test_current_feature_choice_records_only_the_exact_declared_alternate(at_features):
+    study, spec = at_features
+    before = write_journal.entries(study)
+    current = _read(study)
+    selected = 'keep:["acceleration"]'
+    preview = _read(study, "pause", "--step", "feature_availability", "--value", selected)
+    common = {"option-id": selected, "request-id": "synthetic-feature-alternate"}
+    code, denied, _ = run_json(*_feature_arguments(study, current, **common))
+    assert code != 0 and denied["error"]["code"] == "INVALID_ARGUMENTS"
+    assert write_journal.entries(study) == before
+
+    arguments = _feature_arguments(study, preview, **common)
+    code, accepted, err = run_json(*arguments)
+    assert code == 0 and not err, accepted
+    kept = accepted["decision"]
+    assert kept["option_id"] == selected and kept["question"] == preview["pause"]["question"]
+    assert kept["cited_ids"] == [spec["revision"]]
+    after = _read(study)
+    features = next(row for row in after["steps"]["list"] if row["step"] == "feature_availability")
+    assert features["state"] == "done" and features["decision"]["decision_id"] == kept["decision_id"]
+    code, replay, err = run_json(*arguments)
+    assert code == 0 and not err and replay["replayed"] and replay["decision"] == kept
+    assert len(write_journal.entries(study)) == len(before) + 2
+
+
 def test_feature_counts_are_unavailable_without_a_source_and_refuse_a_corrupt_one(at_features):
     study, spec = at_features
     role = "tabular_feature_availability"
@@ -265,14 +290,15 @@ def test_default_feature_choice_uses_the_existing_proxy_writer(at_features):
     assert write_journal.entries(study) == written
 
 
-def test_feature_choice_refuses_unsupported_alternate_and_changed_identifiers(at_features):
+def test_feature_choice_refuses_unbound_alternate_and_changed_identifiers(at_features):
     study, spec = at_features
     read = _read(study)
     before = write_journal.entries(study)
     workload_id = next(item["artifact_id"] for item in spec["artifacts"] if item["ref"]["role"] == "tabular_workload")
 
     for fields, message in (
-        ({"option-id": 'keep:["acceleration"]'}, "recordable option"),
+        ({"option-id": 'keep:["mpg"]'}, "recordable option"),
+        ({"option-id": 'keep:["acceleration"]'}, "text of the current journey question"),
         ({"question": "Synthetic changed question"}, "text of the current journey question"),
         ({"option": "Synthetic changed label"}, "label of the current journey option"),
         ({"artifact": workload_id}, "must cite the current journey proposal"),
