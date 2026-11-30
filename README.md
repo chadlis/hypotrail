@@ -37,7 +37,7 @@ uv run python -m hypotrail status --study runs/bike --json                 # the
 
 `assess` takes two ids that the commands before it print: `OBSERVATION_SET_ID` is the Observation set ID that `run ml`, `import ml`, `run agent` and `import agent` print at the end of their line, after `Observation set`, and under `observation_set_id` with `--json`; `REFERENCES_ID` is the References ID that, for Bike and Chinook, `init` and `init --new-revision` print at the end of theirs, after `references_id`, and under `references_id` with `--json`.
 
-The same `compare` command compares two tabular Assessments on development folds. [Tabular regression Track](docs/handbook/handbook.html#tabular-regression-track)
+The same `compare` command compares two tabular Assessments on development folds. A tabular Study's final test opens once, after a human Decision `journey:final_test`: then `run ml`, `assess` and `compare` take `public_check` for the chosen Configuration and the reference, from a separate pinned export (`HYPOTRAIL_TABULAR_FINAL_FILE`). [Tabular regression Track](docs/handbook/handbook.html#tabular-regression-track)
 
 Every command that writes to an existing Study takes `--read-sequence N`, the write sequence its author read (`write_sequence` of `status --json`). A new write made on an older sequence is refused with `STUDY_CHANGED`. `decide`, `review import` and `explore` require the flag. `init` that creates a Study takes none. `report` compares it when its page records an Exposure or the evaluator reads a protected ranking Study. `status --study runs/bike --since N --json` gives the same object as `status --json` plus `writes_since`, the write-journal entries after write sequence N. A value above the Study's is refused with `WRITE_SEQUENCE_AHEAD`. The contract between a client and the CLI is [ADR 0004](docs/adr/0004-panel-cli-contract.md).
 
@@ -79,8 +79,10 @@ The VS Code client shows a Study on one page: a band with the Write sequence and
 
 Then open the checkout, or a Study's folder, and run the command "Hypotrail: Open the Study panel". The handbook's chapter on the client gives the detail.
 
-The extension also gives Copilot chat in VS Code five tools: `hypotrail_read_study` reads one part of the Study, starting with the journey pause, or lists the stations of a selected Track before a Study exists, and `hypotrail_decide` records a Decision through `decide` once you confirm it in VS Code (unless you chose "Always Allow" for the tool). Given your own messages as `words`, it records them whole on the Decision as relayed by Copilot (`chat_relayed`), and its confirmation shows them.
+The extension also gives Copilot chat in VS Code six tools: `hypotrail_read_study` reads one part of the Study, starting with the journey pause, or lists the stations of a selected Track before a Study exists, and `hypotrail_decide` records a Decision through `decide` once you confirm it in VS Code (unless you chose "Always Allow" for the tool). Given your own messages as `words`, it records them whole on the Decision as relayed by Copilot (`chat_relayed`), and its confirmation shows them.
 `hypotrail_run` can run `run`, `assess`, `compare`, `profile`, `report` and `explore` on the Study once you confirm it. It refuses other commands, the paid Mode `llm_live` and reads of `public_check` Items. The CLI checks the Partition again under the Study's lock before opening the payloads of a guarded Assessment, Comparison or report. See `clients/vscode/run-tool.contract.md` for the command and refusal lists.
+
+`hypotrail_advance` confirms the journey’s planned work and relays its progress up to the next pause.
 
 `hypotrail_check_text` checks a draft for figures the Study or the person's words do not support. It needs no confirmation.
 

@@ -111,8 +111,64 @@ def assess_locked(
             "UNSUPPORTED_CAPABILITY", "The tabular Track requires a regression Scorer.", stage=STAGE,
             details={"scorer": scorer.id, "scorer_domain": scorer.domain, "observation_set_domain": scorers.REGRESSION},
         )
+    from hypotrail.ml.tabular import final_test
+
+    final = final_test.final_side(study, observation_set_id)
+    if final is not None:
+        return _assess_final(study, write, spec, scorer, *final)
     observation, manifest, references = development_observation_record(study, spec, observation_set_id, stage=STAGE)
     expected, values, predictions = read_development_observations(study, observation, references, stage=STAGE)
+    return _record(study, write, spec, scorer, observation_set_id, manifest, references, expected, values, predictions,
+                   ["These are development errors on out-of-fold predictions."])
+
+
+def final_sources(spec: dict, observation: dict, manifest: dict, *, stage=STAGE) -> dict:
+    """Verify a final-test Observation set's provenance before opening point data; return its References ref."""
+    from hypotrail.ml.tabular import final_test
+
+    config = manifest["effective_config"]
+    references = next((ref for ref in manifest["input_refs"] if ref["role"] == "references"), None)
+    population = next(entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == "memberships")
+    digests = config.get("input_digests", {})
+    attempt_folder = f"{layout.ATTEMPTS_DIR}/{manifest['attempt_id']}"
+    if (
+        observation["provenance"].get("partition") != PUBLIC_CHECK or config.get("partition") != PUBLIC_CHECK
+        or config.get("bounds") != final_test.BOUNDS or observation["domain"] != scorers.REGRESSION
+        or config.get("command") != study_write.RUN_ML or observation["attempt_id"] != manifest["attempt_id"]
+        or references is None or references["sha256"] != digests.get("references")
+        or references["path"] != f"{attempt_folder}/references.csv"
+        or population != observation["population_ref"] or population["sha256"] != digests.get("population")
+        or observation["normalized_ref"]["path"] != f"{attempt_folder}/observations.csv"
+        or [ref["path"] for ref in observation["raw_refs"]] != [f"{attempt_folder}/predictions.csv"]
+    ):
+        raise _invalid_observations(stage)
+    return references
+
+
+def _assess_final(study: Path, write: study_write.Write, spec: dict, scorer: scorers.Scorer, observation: dict, manifest: dict) -> dict:
+    """Score one of the opening's two final fits: an Exposure, journaled before any final-test value is read."""
+    from hypotrail.ml.tabular import final_test
+
+    declaration = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
+    final_test.require_assessment(study, spec, declaration, observation, manifest)
+    references = final_sources(spec, observation, manifest)
+    assessment_id = str(uuid.uuid4())
+    exposure.record(
+        study, write, spec, final_test.freeze_basis(study, declaration),
+        attempt_ids=[manifest["attempt_id"]], assessment_ids=[assessment_id],
+    )
+    expected = layout.expected_row_ids(study, observation["population_ref"], PUBLIC_CHECK)
+    observed, predicted = development_values(study, observation, references, expected, stage=STAGE)
+    values, predictions = [observed[row_id] for row_id in expected], [predicted[row_id] for row_id in expected]
+    return _record(study, write, spec, scorer, observation["observation_set_id"], manifest, references, expected, values, predictions,
+                   ["These are final-test errors of a Configuration fitted on every development row."], assessment_id=assessment_id)
+
+
+def _record(
+    study: Path, write: study_write.Write, spec: dict, scorer: scorers.Scorer, observation_set_id: str, manifest: dict,
+    references: dict, expected: Sequence[str], values: Sequence[float], predictions: Sequence[float], limitations: list,
+    *, assessment_id: str | None = None,
+) -> dict:
     try:
         results = regression_metrics(values, predictions)
     except (OverflowError, ValueError):
@@ -132,7 +188,7 @@ def assess_locked(
         (row_id, "produced", "scored", abs(target - prediction), None)
         for row_id, target, prediction in zip(expected, values, predictions, strict=True)
     )
-    assessment_id = str(uuid.uuid4())
+    assessment_id = assessment_id or str(uuid.uuid4())
     folder = f"{layout.ASSESSMENTS_DIR}/{assessment_id}"
     per_item_ref = {
         "path": f"{folder}/per_item.csv", "sha256": canonical.sha256_hex(per_item), "size_bytes": len(per_item),
@@ -147,7 +203,7 @@ def assess_locked(
             "correct": None, "incorrect": None, "unscored": 0, "errored": 0,
         },
         "per_item_ref": per_item_ref, "metrics": metrics,
-        "limitations": ["These are development errors on out-of-fold predictions."],
+        "limitations": limitations,
         "study_revision": revisions.identity(spec), "recorded_at": now(),
         "rescoring": rescoring.describe(
             study, observation_set_id=observation_set_id, scorer=scorer_record, references_ref=references, per_item=per_item,
