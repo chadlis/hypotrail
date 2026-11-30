@@ -1317,7 +1317,8 @@ def _journey_answer(args) -> int:
             "words": {"texts": args.words or [option], "channel": args.channel, "by": None, "authenticated": False},
         }
 
-    record, replayed = decisions.decide(
+    decide = journey.record_variant_decision if args.pause == "model_variant" else decisions.decide
+    record, replayed = decide(
         args.study, author="human", request_id=args.request_id, read_sequence=read_sequence, prepare_answer=prepare,
         journey_pause=_journey_pause, journey_choice=_journey_choice,
     )
@@ -1814,34 +1815,9 @@ def _profile_lines(read: dict) -> list:
 
 
 def _journey_pause(study, spec):
-    """Read the current answer and carry the Models receipts only inside the writer adapter."""
-    from hypotrail.core import study as layout
-    from hypotrail.core.decisions import VariantProposalEvidence
     from hypotrail.ml.tabular import journey
 
-    workload = layout.tabular_workload_ref(spec)
-    if workload is None:
-        return None
-    models = []
-    view = journey.read(
-        study, spec, workload, part="pause", since=None, language="en", _capture_variant_models=models.append,
-    )
-    if models:
-        evidence, = models
-        pause = view["pause"]
-        pause["_variant_proposal"] = None
-        adopt = next((entry for entry in pause["options"] if entry["id"] == "adopt"), None)
-        if (
-            evidence is not None and adopt and pause["kind"] == "decision"
-            and (pause.get("value") or {}).get("id") in _TYPED_PROPOSALS["model_variant"]
-        ):
-            pair = tuple(item.assessment_id for item in evidence.progress)
-            pause["_variant_proposal"] = VariantProposalEvidence(
-                evidence.study, evidence.spec["revision"], evidence.sequence, evidence.journal_digest,
-                evidence.continuation["decision_id"], pair,
-                pause["question"], adopt["label"], pause["value"]["id"],
-            )
-    return view["pause"]
+    return journey.answer_pause(study, spec)
 
 
 def _criterion_reply(pause, selected, read_pause, *, persisted=False):
@@ -1945,7 +1921,12 @@ def _journey_choice(study, spec, pause, option_id):
 def _decide(args) -> int:
     from hypotrail.core import decisions
 
-    record, replayed = decisions.decide(
+    decide = decisions.decide
+    if args.question_id == "journey:model_variant":
+        from hypotrail.ml.tabular import journey
+
+        decide = journey.record_variant_decision
+    record, replayed = decide(
         args.study,
         question=args.question,
         option=args.option,

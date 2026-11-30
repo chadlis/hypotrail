@@ -693,6 +693,7 @@ def test_chat_receipt_preserves_words_and_replays_without_reading_the_selected_p
 
     monkeypatch.setattr(journey, "read", read_chat)
     monkeypatch.setattr(decisions, "decide", capture_only)
+    monkeypatch.setattr(journey, "record_variant_decision", capture_only)
     chat = (
         "journey", "answer", "--study", study, "--pause", step, "--option", "adopt",
         "--read-sequence", before_chat["write_sequence"],

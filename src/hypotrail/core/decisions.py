@@ -466,30 +466,31 @@ class VariantProposalEvidence:
     option: str
     option_id: str
 
-    def require_match(self, study, spec, read_sequence, wanted):
-        entries = write_journal.entries(study)
-        training = (row for row in records(study) if row.get("question_id") == "journey:train_eda")
-        continuation = max(training, key=lambda row: row["write_sequence"], default=None)
-        if (
-            continuation is None or continuation["decision_id"] != self.continuation_id
-            or continuation["option_id"] != "continue" or continuation["revision"] != spec["revision"]
-            or continuation["cited_ids"] != [spec["revision"]] or not receipt_matches(entries, continuation)
-        ):
-            raise _invalid("The Variants proposal requires the current Training Continue Decision.")
-        pair = models_receipts.assessment_pair(entries, spec, continuation)
-        citations = {self.revision, *pair}
-        if (
-            self.study != study.resolve() or self.revision != spec["revision"] or self.sequence != read_sequence
-            or self.assessments != pair or canonical.digest(entries) != self.journal_digest
-            or len(citations) != 3 or sorted(citations) != wanted["cited_ids"]
-            or wanted["question_id"] != "journey:model_variant" or wanted["option_id"] != self.option_id
-            or self.option_id != 'variants:["ridge_nested_cv","ebm"]'
-            or self.question != wanted["question"] or self.option != wanted["option"]
-        ):
-            raise _invalid("The Decision must match the current Models evidence and Variants proposal.")
+
+def _require_variant_match(proof: VariantProposalEvidence, study, spec, read_sequence, wanted):
+    entries = write_journal.entries(study)
+    training = (row for row in records(study) if row.get("question_id") == "journey:train_eda")
+    continuation = max(training, key=lambda row: row["write_sequence"], default=None)
+    if (
+        continuation is None or continuation["decision_id"] != proof.continuation_id
+        or continuation["option_id"] != "continue" or continuation["revision"] != spec["revision"]
+        or continuation["cited_ids"] != [spec["revision"]] or not receipt_matches(entries, continuation)
+    ):
+        raise _invalid("The Variants proposal requires the current Training Continue Decision.")
+    pair = models_receipts.assessment_pair(entries, spec, continuation)
+    citations = {proof.revision, *pair}
+    if (
+        proof.study != study.resolve() or proof.revision != spec["revision"] or proof.sequence != read_sequence
+        or proof.assessments != pair or canonical.digest(entries) != proof.journal_digest
+        or len(citations) != 3 or sorted(citations) != wanted["cited_ids"]
+        or wanted["question_id"] != "journey:model_variant" or wanted["option_id"] != proof.option_id
+        or proof.option_id != 'variants:["ridge_nested_cv","ebm"]'
+        or proof.question != wanted["question"] or proof.option != wanted["option"]
+    ):
+        raise _invalid("The Decision must match the current Models evidence and Variants proposal.")
 
 
-def _check_journey_reply(study, spec, wanted, journey_pause, journey_choice) -> VariantProposalEvidence | None:
+def _check_journey_reply(study, spec, wanted, journey_pause, journey_choice) -> None:
     pause = journey_pause(study, spec) if journey_pause is not None else None
     if pause is None or not pause["id"] or wanted["question_id"] != f"journey:{pause['id']}":
         raise _invalid("--question-id must name the current journey step")
@@ -513,38 +514,57 @@ def _check_journey_reply(study, spec, wanted, journey_pause, journey_choice) -> 
         raise _invalid("--question must match the text of the current journey question")
     if wanted["option"] != option:
         raise _invalid("--option must match the label of the current journey option")
-    return selection.get("_variant_proposal") if selection else None
 
 
 
-def decide(
-    study,
-    *,
-    question: str = "",
-    option: str = "",
-    author: str,
-    source: str | None = None,
-    cited_ids: Sequence[str] = (),
-    request_id: str,
-    read_sequence: int,
-    question_id: str | None = None,
-    option_id: str | None = None,
-    words: list = (),
-    channel: str | None = None,
-    by: str | None = None,
-    journey_pause=None,
-    journey_choice=None,
-    journey_before_citations: bool = False,
-    prepare_answer=None,
-) -> tuple[dict, bool]:
-    """Record (or replay) one decision under the Study's writer lock; return the record and whether it was recorded already.
+class DecisionRecorder:
+    """Use the shared DECIDE transaction. Ordinary Decisions verify citations against the Study inventory."""
 
-    `words` lists `("text", TEXT)` for a `--words` and `("file", PATH)` for a `--words-file`, in the order given.
-    `journey_pause` reads the current pause for a supported Study and returns None for other Tracks.
-    `journey_choice` resolves a typed option against the current pause, if that Track offers one.
-    `journey_before_citations` allows that Track to check a restricted evidence scope before general citations.
-    `prepare_answer` builds the journey answer identity from the live pause or an already recorded Decision.
-    """
+    __slots__ = ()
+    current_variant_pause = None
+
+    def decide(
+        self, study,
+        *,
+        question: str = "",
+        option: str = "",
+        author: str,
+        source: str | None = None,
+        cited_ids: Sequence[str] = (),
+        request_id: str,
+        read_sequence: int,
+        question_id: str | None = None,
+        option_id: str | None = None,
+        words: list = (),
+        channel: str | None = None,
+        by: str | None = None,
+        journey_pause=None,
+        journey_choice=None,
+        journey_before_citations: bool = False,
+        prepare_answer=None,
+    ) -> tuple[dict, bool]:
+        """Record (or replay) one decision under the Study's writer lock; return the record and whether it was recorded already.
+
+        `words` lists `("text", TEXT)` for a `--words` and `("file", PATH)` for a `--words-file`, in the order given.
+        `journey_pause` reads the current pause for a supported Study and returns None for other Tracks.
+        `journey_choice` resolves a typed option against the current pause, if that Track offers one.
+        `journey_before_citations` allows that Track to check a restricted evidence scope before general citations.
+        `prepare_answer` builds the journey answer identity from the live pause or an already recorded Decision.
+        """
+        decision_input = partial(
+            _decision_input, study, question, option, author, source, cited_ids, question_id, option_id, words, channel, by,
+        )
+        return _record_decision(
+            study, request_id, read_sequence, author=author, question_id=question_id, decision_input=decision_input,
+            prepare_answer=prepare_answer, journey_pause=journey_pause, journey_choice=journey_choice,
+            journey_before_citations=journey_before_citations, current_variant_pause=self.current_variant_pause,
+        )
+
+
+def _record_decision(
+    study, request_id, read_sequence, *, author, question_id, decision_input, prepare_answer,
+    journey_pause, journey_choice, journey_before_citations, current_variant_pause,
+):
     study = Path(study)
     study_write.check_arguments(study_write.DECIDE, read_sequence, request_id)
     if author not in AUTHORS:
@@ -557,7 +577,7 @@ def decide(
         wanted = prepare_answer
         check_new_request = partial(prepare_answer, None)
     else:
-        spec, wanted = _decision_input(study, question, option, author, source, cited_ids, question_id, option_id, words, channel, by)
+        spec, wanted = decision_input()
         check_new_request = None
         if _is_journey_question(question_id):
             evaluator.refuse_protected(spec, stage=STAGE)
@@ -568,7 +588,11 @@ def decide(
     ) as write:
         return _decide_locked(
             study, write, wanted, request_id, read_sequence, journey_pause, journey_choice, journey_before_citations,
+            current_variant_pause,
         )
+
+
+decide = DecisionRecorder().decide
 
 
 def _decision_input(study, question, option, author, source, cited_ids, question_id, option_id, words, channel, by):
@@ -598,6 +622,7 @@ def _decision_input(study, question, option, author, source, cited_ids, question
 
 def _decide_locked(
     study: Path, write, wanted, request_id: str, read_sequence: int, journey_pause, journey_choice, journey_before_citations: bool,
+    current_variant_pause,
 ) -> tuple[dict, bool]:
     prepared = callable(wanted)
 
@@ -612,18 +637,24 @@ def _decide_locked(
     if recorded is not None:
         return recorded, True
     spec = layout.read_spec(study)  # read under the lock, after the stale check
+    held = held_ids(study) if current_variant_pause is None else None
     wanted = wanted(None) if prepared else wanted
     journey_reply = not prepared and _is_journey_question(wanted["question_id"])
-    variant_reply = wanted["question_id"] == "journey:model_variant" and journey_pause is not None
-    proposal = None
-    if variant_reply:
-        proposal = _check_journey_reply(study, spec, wanted, journey_pause, journey_choice)
-    if isinstance(proposal, VariantProposalEvidence):
-        proposal.require_match(study, spec, read_sequence, wanted)
+    variant_view = None
+    if current_variant_pause is not None and wanted["question_id"] == "journey:model_variant":
+        variant_view = current_variant_pause(study, spec)
+    scoped = variant_view is not None and "_variant_proposal" in variant_view
+    if scoped:
+        proof = variant_view["_variant_proposal"]
+        if type(proof) is not VariantProposalEvidence:
+            raise _invalid("The current Variants pause must offer its verified two-variant proposal.")
+        _require_variant_match(proof, study, spec, read_sequence, wanted)
         missing = set()
     else:
-        missing = set(wanted["cited_ids"]) - held_ids(study)
-    if journey_reply and journey_before_citations and not variant_reply:
+        if held is None:
+            held = held_ids(study)
+        missing = set(wanted["cited_ids"]) - held
+    if journey_reply and journey_before_citations and not scoped:
         _check_journey_reply(study, spec, wanted, journey_pause, journey_choice)
     cited_explorations = {identifier for identifier in missing if identifier.startswith("exploration-")}
     if cited_explorations:
@@ -636,7 +667,7 @@ def _decide_locked(
             stage=STAGE,
             details={"ids": unknown},
         )
-    if journey_reply and not journey_before_citations and not variant_reply:
+    if journey_reply and not journey_before_citations and not scoped:
         _check_journey_reply(study, spec, wanted, journey_pause, journey_choice)
     if wanted["question_id"] == ranking_reviews.QUESTION_ID:
         ranking_reviews.require_confirmation(study, spec, wanted)
