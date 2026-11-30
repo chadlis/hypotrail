@@ -1,0 +1,1806 @@
+{
+ "card": {
+  "n": 8,
+  "name": "Preparation",
+  "questions": [
+   {
+    "chart": "distribution_before_after",
+    "chartData": null,
+    "cites": [
+     {
+      "name": "value",
+      "path": "ranges.2.skewness",
+      "resultId": "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e",
+      "text": "1.05",
+      "value": 1.0522043350803072
+     },
+     {
+      "name": "threshold",
+      "path": "engine:drafts.SKEW_THRESHOLD",
+      "resultId": null,
+      "text": "1",
+      "value": 1
+     }
+    ],
+    "folds": {
+     "how": "Left, the column as written; right, its log.",
+     "trap": "The right axis is in log; a step is a ratio, not a difference."
+    },
+    "frame": {
+     "evidence": "structure",
+     "rows": "Structure · development rows (318), without the target"
+    },
+    "id": "prep.changed",
+    "n": 1,
+    "otherCharts": [],
+    "reading": {
+     "cannot": "The histogram does not read the target; it does not say whether the log will reduce the error.",
+     "conclude": "The log narrows the large values, which would otherwise weigh much on a straight line; it is learnt on the training part of each fold.",
+     "see": "horsepower has a tail of high values, skewness 1.05 for a limit of 1; the log draws the large values closer."
+    },
+    "resultId": "16443debaadb78bc27897be6cf7bc39544797906c61e631ac74871531128525e",
+    "resultRevision": 17,
+    "source": {
+     "key": "quality_verdicts",
+     "kind": "digest",
+     "slot": null
+    },
+    "status": "answered",
+    "text": "Which columns get a transformation, and why?",
+    "verdict": null
+   },
+   {
+    "chart": "verdicts_table",
+    "chartData": null,
+    "cites": [
+     {
+      "name": "n_unchanged",
+      "path": "ranges",
+      "resultId": "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e",
+      "text": "4",
+      "value": 4
+     }
+    ],
+    "folds": {
+     "how": "One line per column left as it is, with the rule that leaves it.",
+     "trap": "No change is a decision like any other; it has its reason, here the limit."
+    },
+    "frame": {
+     "evidence": "structure",
+     "rows": "Structure · development rows (318), without the target"
+    },
+    "id": "prep.unchanged",
+    "n": 2,
+    "otherCharts": [],
+    "reading": {
+     "cannot": "Under the limit does not mean without effect; a transformation could still change the error.",
+     "conclude": "These columns enter the models as they are; no rule asks to change them, and a change without a recorded reason would be made by eye.",
+     "see": "Columns left as they are: 4; each of their checks stays under its limit."
+    },
+    "resultId": "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e",
+    "resultRevision": 15,
+    "source": {
+     "key": "quality_verdicts",
+     "kind": "digest",
+     "slot": null
+    },
+    "status": "answered",
+    "text": "Why are the other columns left as they are?",
+    "verdict": null
+   }
+  ],
+  "step": "preprocessing"
+ },
+ "nextAction": {
+  "kind": "await_user_words"
+ },
+ "running": false,
+ "snapshot": {
+  "caseDisplay": {
+   "columns": {
+    "acceleration": {
+     "en": "acceleration",
+     "fr": "accélération"
+    },
+    "car_name": {
+     "en": "car name",
+     "fr": "nom de la voiture"
+    },
+    "cylinders": {
+     "en": "cylinders",
+     "fr": "cylindres"
+    },
+    "displacement": {
+     "en": "displacement",
+     "fr": "cylindrée"
+    },
+    "horsepower": {
+     "en": "horsepower",
+     "fr": "puissance"
+    },
+    "model_year": {
+     "en": "model year",
+     "fr": "année du modèle"
+    },
+    "mpg": {
+     "en": "mpg",
+     "fr": "mpg"
+    },
+    "origin": {
+     "en": "origin",
+     "fr": "origine"
+    },
+    "weight": {
+     "en": "weight",
+     "fr": "poids"
+    }
+   }
+  },
+  "qualityVerdicts": {
+   "columns": [
+    {
+     "changed": true,
+     "checks": [
+      {
+       "exceeds": false,
+       "path": "missing.2.n_missing",
+       "rule": "missing_indicator",
+       "threshold": 0.05,
+       "value": 0.018867924528301886,
+       "words": "6 missing of 318 (1.9%) < 5%"
+      },
+      {
+       "exceeds": true,
+       "path": "ranges.2.skewness",
+       "rule": "signed_log",
+       "threshold": 1,
+       "value": 1.0522043350803072,
+       "words": "skewness 1.05 ≥ 1"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.2.max",
+       "rule": "cap_extreme_tail",
+       "threshold": 658.3499999999998,
+       "value": 230,
+       "words": "max 230 ≤ 3 × q99 (658.35)"
+      }
+     ],
+     "column": "horsepower",
+     "kept": true,
+     "parameters": [
+      "log_transform"
+     ],
+     "text": "horsepower: 6 missing of 318 (1.9%) < 5%, skewness 1.05 ≥ 1, max 230 ≤ 3 × q99 (658.35): drafted: a signed log."
+    },
+    {
+     "changed": false,
+     "checks": [
+      {
+       "exceeds": false,
+       "path": "missing.0.n_missing",
+       "rule": "missing_indicator",
+       "threshold": 0.05,
+       "value": 0,
+       "words": "0 missing of 318 (0%) < 5%"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.0.skewness",
+       "rule": "signed_log",
+       "threshold": 1,
+       "value": 0.5592211132140309,
+       "words": "skewness 0.56 < 1"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.0.max",
+       "rule": "cap_extreme_tail",
+       "threshold": 24,
+       "value": 8,
+       "words": "max 8 ≤ 3 × q99 (24)"
+      }
+     ],
+     "column": "cylinders",
+     "kept": true,
+     "parameters": [],
+     "text": "cylinders: 0 missing of 318 (0%) < 5%, skewness 0.56 < 1, max 8 ≤ 3 × q99 (24): no change."
+    },
+    {
+     "changed": false,
+     "checks": [
+      {
+       "exceeds": false,
+       "path": "missing.1.n_missing",
+       "rule": "missing_indicator",
+       "threshold": 0.05,
+       "value": 0,
+       "words": "0 missing of 318 (0%) < 5%"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.1.skewness",
+       "rule": "signed_log",
+       "threshold": 1,
+       "value": 0.7525518764501847,
+       "words": "skewness 0.75 < 1"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.1.max",
+       "rule": "cap_extreme_tail",
+       "threshold": 1314.3899999999994,
+       "value": 455,
+       "words": "max 455 ≤ 3 × q99 (1314.39)"
+      }
+     ],
+     "column": "displacement",
+     "kept": true,
+     "parameters": [],
+     "text": "displacement: 0 missing of 318 (0%) < 5%, skewness 0.75 < 1, max 455 ≤ 3 × q99 (1314.39): no change."
+    },
+    {
+     "changed": false,
+     "checks": [
+      {
+       "exceeds": false,
+       "path": "missing.3.n_missing",
+       "rule": "missing_indicator",
+       "threshold": 0.05,
+       "value": 0,
+       "words": "0 missing of 318 (0%) < 5%"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.3.skewness",
+       "rule": "signed_log",
+       "threshold": 1,
+       "value": 0.5545371594372033,
+       "words": "skewness 0.55 < 1"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.3.max",
+       "rule": "cap_extreme_tail",
+       "threshold": 14830.05,
+       "value": 5140,
+       "words": "max 5140 ≤ 3 × q99 (14830.05)"
+      }
+     ],
+     "column": "weight",
+     "kept": true,
+     "parameters": [],
+     "text": "weight: 0 missing of 318 (0%) < 5%, skewness 0.55 < 1, max 5140 ≤ 3 × q99 (14830.05): no change."
+    },
+    {
+     "changed": false,
+     "checks": [
+      {
+       "exceeds": false,
+       "path": "missing.6.n_missing",
+       "rule": "missing_indicator",
+       "threshold": 0.05,
+       "value": 0,
+       "words": "0 missing of 318 (0%) < 5%"
+      },
+      {
+       "exceeds": false,
+       "path": "cardinality.0.rare",
+       "rule": "rare_categories",
+       "threshold": 30,
+       "value": 0,
+       "words": "no category under 30 rows"
+      }
+     ],
+     "column": "origin",
+     "kept": true,
+     "parameters": [],
+     "text": "origin: 0 missing of 318 (0%) < 5%, no category under 30 rows: no change."
+    },
+    {
+     "changed": false,
+     "checks": [
+      {
+       "exceeds": false,
+       "path": "missing.4.n_missing",
+       "rule": "missing_indicator",
+       "threshold": 0.05,
+       "value": 0,
+       "words": "0 missing of 318 (0%) < 5%"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.4.skewness",
+       "rule": "signed_log",
+       "threshold": 1,
+       "value": 0.24350896763584787,
+       "words": "skewness 0.24 < 1"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.4.max",
+       "rule": "cap_extreme_tail",
+       "threshold": 66.44699999999997,
+       "value": 24.8,
+       "words": "max 24.8 ≤ 3 × q99 (66.45)"
+      }
+     ],
+     "column": "acceleration",
+     "kept": false,
+     "parameters": [],
+     "text": "acceleration: 0 missing of 318 (0%) < 5%, skewness 0.24 < 1, max 24.8 ≤ 3 × q99 (66.45): no change."
+    },
+    {
+     "changed": false,
+     "checks": [
+      {
+       "exceeds": false,
+       "path": "missing.5.n_missing",
+       "rule": "missing_indicator",
+       "threshold": 0.05,
+       "value": 0,
+       "words": "0 missing of 318 (0%) < 5%"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.5.skewness",
+       "rule": "signed_log",
+       "threshold": 1,
+       "value": -0.019726195913936255,
+       "words": "skewness -0.02 < 1"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.5.max",
+       "rule": "cap_extreme_tail",
+       "threshold": 246,
+       "value": 82,
+       "words": "max 82 ≤ 3 × q99 (246)"
+      }
+     ],
+     "column": "model_year",
+     "kept": false,
+     "parameters": [],
+     "text": "model_year: 0 missing of 318 (0%) < 5%, skewness -0.02 < 1, max 82 ≤ 3 × q99 (246): no change."
+    },
+    {
+     "changed": false,
+     "checks": [
+      {
+       "exceeds": false,
+       "path": "missing.7.n_missing",
+       "rule": "missing_indicator",
+       "threshold": 0.05,
+       "value": 0,
+       "words": "0 missing of 318 (0%) < 5%"
+      },
+      {
+       "exceeds": true,
+       "path": "cardinality.1.rare",
+       "rule": "rare_categories",
+       "threshold": 30,
+       "value": 254,
+       "words": "254 categories under 30 rows"
+      }
+     ],
+     "column": "car_name",
+     "kept": false,
+     "parameters": [],
+     "text": "car_name: 0 missing of 318 (0%) < 5%, 254 categories under 30 rows: no change."
+    }
+   ],
+   "resultId": "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e"
+  },
+  "task": "regression"
+ },
+ "source": {
+  "note": "Synthetic chart state: the old panel inputs of the English twin at this tape, not a kept read of the new CLI.",
+  "screen": "08-preprocessing",
+  "tape": "08-preprocessing-pause",
+  "twin_index_sha256": "d44421bf0aad8e9e50e1bf71a160a1a7e598014304223906bb642c64ae9b2932"
+ },
+ "values": {
+  "byId": {
+   "16443debaadb78bc27897be6cf7bc39544797906c61e631ac74871531128525e": {
+    "column": "horsepower",
+    "groups": null,
+    "kind": "numeric",
+    "max_groups": 20,
+    "min_group_rows": 30,
+    "n_groups": null,
+    "n_missing": 0,
+    "n_rows": 318,
+    "note": "Counts of development rows only. A distribution describes this sample; it is not a rate of the outcome and says nothing about causes.",
+    "numeric": {
+     "bin_width": 18.4,
+     "bins": [
+      {
+       "closed": "left",
+       "high": 64.4,
+       "low": 46,
+       "n_rows": 19,
+       "share": 0.059748427672955975
+      },
+      {
+       "closed": "left",
+       "high": 82.8,
+       "low": 64.4,
+       "n_rows": 76,
+       "share": 0.2389937106918239
+      },
+      {
+       "closed": "left",
+       "high": 101.19999999999999,
+       "low": 82.8,
+       "n_rows": 96,
+       "share": 0.3018867924528302
+      },
+      {
+       "closed": "left",
+       "high": 119.6,
+       "low": 101.19999999999999,
+       "n_rows": 38,
+       "share": 0.11949685534591195
+      },
+      {
+       "closed": "left",
+       "high": 138,
+       "low": 119.6,
+       "n_rows": 15,
+       "share": 0.04716981132075472
+      },
+      {
+       "closed": "left",
+       "high": 156.39999999999998,
+       "low": 138,
+       "n_rows": 37,
+       "share": 0.11635220125786164
+      },
+      {
+       "closed": "left",
+       "high": 174.79999999999998,
+       "low": 156.39999999999998,
+       "n_rows": 10,
+       "share": 0.031446540880503145
+      },
+      {
+       "closed": "left",
+       "high": 193.2,
+       "low": 174.79999999999998,
+       "n_rows": 13,
+       "share": 0.040880503144654086
+      },
+      {
+       "closed": "left",
+       "high": 211.6,
+       "low": 193.2,
+       "n_rows": 3,
+       "share": 0.009433962264150943
+      },
+      {
+       "closed": "both",
+       "high": 230,
+       "low": 211.6,
+       "n_rows": 5,
+       "share": 0.015723270440251572
+      }
+     ],
+     "log_bins": null,
+     "max": 230,
+     "mean": 104.53525641025641,
+     "median": 95,
+     "min": 46,
+     "n": 312,
+     "n_bins": 10,
+     "q25": 76.75,
+     "q75": 125,
+     "sd": 37.5492650533052,
+     "skewed": false,
+     "zeros": {
+      "n_rows": 0,
+      "share": 0
+     }
+    },
+    "other": null,
+    "partition": "train",
+    "question": "How are the values of horsepower distributed among the development rows?",
+    "role": "feature",
+    "special_values": [
+     {
+      "meaning": "Missing value.",
+      "n_rows": 6,
+      "share": 0.018867924528301886,
+      "value": "?"
+     }
+    ],
+    "type": "numeric",
+    "warnings": []
+   },
+   "360b57b1660a216f46c10a5d10a2ec40e01ca1053c7380477683dd0b58905264": {
+    "fold_ranges": [
+     {
+      "fold": 1,
+      "max": 72,
+      "min": 70
+     },
+     {
+      "fold": 2,
+      "max": 75,
+      "min": 72
+     },
+     {
+      "fold": 3,
+      "max": 78,
+      "min": 75
+     },
+     {
+      "fold": 4,
+      "max": 80,
+      "min": 78
+     },
+     {
+      "fold": 5,
+      "max": 82,
+      "min": 80
+     }
+    ],
+    "fold_rows": [
+     {
+      "fold": 1,
+      "n_rows": 64
+     },
+     {
+      "fold": 2,
+      "n_rows": 64
+     },
+     {
+      "fold": 3,
+      "n_rows": 64
+     },
+     {
+      "fold": 4,
+      "n_rows": 63
+     },
+     {
+      "fold": 5,
+      "n_rows": 63
+     }
+    ],
+    "folds": 5,
+    "groups": {
+     "capability": "grouped split (v0.2)",
+     "column": "car_name",
+     "examples": [
+      "amc gremlin",
+      "amc hornet",
+      "amc matador",
+      "amc matador (sw)",
+      "audi 100ls"
+     ],
+     "groups_in_several_folds": 33,
+     "n_groups": 254,
+     "note": "Grouped folds are not available in this version: a row whose group is in another fold is predicted by a model that saw that group.",
+     "rows_in_shared_groups": 86
+    },
+    "implementation": "mlkit.study.activities (contiguous blocks in time order)",
+    "method": "temporal_folds",
+    "n_rows": 318,
+    "note": "Every development row is explored and predicted once, by a model fitted on the other folds; out-of-fold figures are development evidence.",
+    "order_column": "model_year",
+    "overlap": null,
+    "partitions": {
+     "train": {
+      "n_rows": 318
+     },
+     "validation": {
+      "n_rows": 318
+     }
+    },
+    "scheme": "cross_validation",
+    "seed": null,
+    "stratified_on": null
+   },
+   "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e": {
+    "cardinality": [
+     {
+      "column": "origin",
+      "n_distinct": 3,
+      "rare": [],
+      "rare_rows": 30,
+      "type": "category"
+     },
+     {
+      "column": "car_name",
+      "n_distinct": 254,
+      "rare": [
+       {
+        "n_rows": 1,
+        "value": "amc ambassador brougham"
+       },
+       {
+        "n_rows": 1,
+        "value": "amc ambassador dpl"
+       },
+       {
+        "n_rows": 1,
+        "value": "amc ambassador sst"
+       },
+       {
+        "n_rows": 1,
+        "value": "amc concord d/l"
+       },
+       {
+        "n_rows": 1,
+        "value": "amc concord dl"
+       },
+       {
+        "n_rows": 1,
+        "value": "amc concord dl 6"
+       },
+       {
+        "n_rows": 1,
+        "value": "amc hornet sportabout (sw)"
+       },
+       {
+        "n_rows": 1,
+        "value": "amc pacer"
+       },
+       {
+        "n_rows": 1,
+        "value": "amc pacer d/l"
+       },
+       {
+        "n_rows": 1,
+        "value": "amc rebel sst"
+       },
+       {
+        "n_rows": 1,
+        "value": "amc spirit dl"
+       },
+       {
+        "n_rows": 1,
+        "value": "audi 100 ls"
+       },
+       {
+        "n_rows": 1,
+        "value": "audi 4000"
+       },
+       {
+        "n_rows": 1,
+        "value": "audi 5000"
+       },
+       {
+        "n_rows": 1,
+        "value": "audi 5000s (diesel)"
+       },
+       {
+        "n_rows": 1,
+        "value": "bmw 2002"
+       },
+       {
+        "n_rows": 1,
+        "value": "bmw 320i"
+       },
+       {
+        "n_rows": 1,
+        "value": "buick century 350"
+       },
+       {
+        "n_rows": 1,
+        "value": "buick century limited"
+       },
+       {
+        "n_rows": 1,
+        "value": "buick century luxus (sw)"
+       },
+       {
+        "n_rows": 1,
+        "value": "buick century special"
+       },
+       {
+        "n_rows": 1,
+        "value": "buick electra 225 custom"
+       },
+       {
+        "n_rows": 1,
+        "value": "buick lesabre custom"
+       },
+       {
+        "n_rows": 1,
+        "value": "buick opel isuzu deluxe"
+       },
+       {
+        "n_rows": 1,
+        "value": "buick regal sport coupe (turbo)"
+       },
+       {
+        "n_rows": 1,
+        "value": "buick skylark 320"
+       },
+       {
+        "n_rows": 1,
+        "value": "buick skylark limited"
+       },
+       {
+        "n_rows": 1,
+        "value": "cadillac eldorado"
+       },
+       {
+        "n_rows": 1,
+        "value": "cadillac seville"
+       },
+       {
+        "n_rows": 1,
+        "value": "capri ii"
+       },
+       {
+        "n_rows": 1,
+        "value": "chevroelt chevelle malibu"
+       },
+       {
+        "n_rows": 1,
+        "value": "chevrolet bel air"
+       },
+       {
+        "n_rows": 1,
+        "value": "chevrolet cavalier"
+       },
+       {
+        "n_rows": 1,
+        "value": "chevrolet cavalier 2-door"
+       },
+       {
+        "n_rows": 1,
+        "value": "chevrolet cavalier wagon"
+       },
+       {
+        "n_rows": 1,
+        "value": "chevrolet chevelle concours (sw)"
+       },
+       {
+        "n_rows": 1,
+        "value": "chevrolet chevelle malibu"
+       },
+       {
+        "n_rows": 1,
+        "value": "chevrolet chevelle malibu classic"
+       },
+       {
+        "n_rows": 1,
+        "value": "chevrolet concours"
+       },
+       {
+        "n_rows": 1,
+        "value": "chevrolet malibu classic (sw)"
+       },
+       {
+        "n_rows": 1,
+        "value": "chevrolet monza 2+2"
+       },
+       {
+        "n_rows": 1,
+        "value": "chevrolet nova custom"
+       },
+       {
+        "n_rows": 1,
+        "value": "chevrolet vega (sw)"
+       },
+       {
+        "n_rows": 1,
+        "value": "chevrolet vega 2300"
+       },
+       {
+        "n_rows": 1,
+        "value": "chevy c10"
+       },
+       {
+        "n_rows": 1,
+        "value": "chevy c20"
+       },
+       {
+        "n_rows": 1,
+        "value": "chevy s-10"
+       },
+       {
+        "n_rows": 1,
+        "value": "chrysler cordoba"
+       },
+       {
+        "n_rows": 1,
+        "value": "chrysler lebaron medallion"
+       },
+       {
+        "n_rows": 1,
+        "value": "chrysler lebaron salon"
+       },
+       {
+        "n_rows": 1,
+        "value": "chrysler newport royal"
+       },
+       {
+        "n_rows": 1,
+        "value": "datsun 1200"
+       },
+       {
+        "n_rows": 1,
+        "value": "datsun 200-sx"
+       },
+       {
+        "n_rows": 1,
+        "value": "datsun 200sx"
+       },
+       {
+        "n_rows": 1,
+        "value": "datsun 210 mpg"
+       },
+       {
+        "n_rows": 1,
+        "value": "datsun 280-zx"
+       },
+       {
+        "n_rows": 1,
+        "value": "datsun 310"
+       },
+       {
+        "n_rows": 1,
+        "value": "datsun 310 gx"
+       },
+       {
+        "n_rows": 1,
+        "value": "datsun 510"
+       },
+       {
+        "n_rows": 1,
+        "value": "datsun 510 (sw)"
+       },
+       {
+        "n_rows": 1,
+        "value": "datsun 510 hatchback"
+       },
+       {
+        "n_rows": 1,
+        "value": "datsun 610"
+       },
+       {
+        "n_rows": 1,
+        "value": "datsun 810"
+       },
+       {
+        "n_rows": 1,
+        "value": "datsun 810 maxima"
+       },
+       {
+        "n_rows": 1,
+        "value": "datsun b-210"
+       },
+       {
+        "n_rows": 1,
+        "value": "datsun b210 gx"
+       },
+       {
+        "n_rows": 1,
+        "value": "datsun f-10 hatchback"
+       },
+       {
+        "n_rows": 1,
+        "value": "dodge aries se"
+       },
+       {
+        "n_rows": 1,
+        "value": "dodge aries wagon (sw)"
+       },
+       {
+        "n_rows": 1,
+        "value": "dodge aspen 6"
+       },
+       {
+        "n_rows": 1,
+        "value": "dodge aspen se"
+       },
+       {
+        "n_rows": 1,
+        "value": "dodge challenger se"
+       },
+       {
+        "n_rows": 1,
+        "value": "dodge colt (sw)"
+       },
+       {
+        "n_rows": 1,
+        "value": "dodge colt hardtop"
+       },
+       {
+        "n_rows": 1,
+        "value": "dodge colt hatchback custom"
+       },
+       {
+        "n_rows": 1,
+        "value": "dodge colt m/m"
+       },
+       {
+        "n_rows": 1,
+        "value": "dodge coronet custom (sw)"
+       },
+       {
+        "n_rows": 1,
+        "value": "dodge d100"
+       },
+       {
+        "n_rows": 1,
+        "value": "dodge dart custom"
+       },
+       {
+        "n_rows": 1,
+        "value": "dodge diplomat"
+       },
+       {
+        "n_rows": 1,
+        "value": "dodge monaco brougham"
+       },
+       {
+        "n_rows": 1,
+        "value": "dodge omni"
+       },
+       {
+        "n_rows": 1,
+        "value": "dodge rampage"
+       },
+       {
+        "n_rows": 1,
+        "value": "fiat 124 sport coupe"
+       },
+       {
+        "n_rows": 1,
+        "value": "fiat 124 tc"
+       },
+       {
+        "n_rows": 1,
+        "value": "fiat 131"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford country"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford escort 2h"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford f108"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford fairmont"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford fairmont (auto)"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford fairmont 4"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford fairmont futura"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford futura"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford granada"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford granada ghia"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford ltd"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford ltd landau"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford mustang"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford mustang cobra"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford mustang gl"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford mustang ii 2+2"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford pinto (sw)"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford ranger"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford thunderbird"
+       },
+       {
+        "n_rows": 1,
+        "value": "ford torino"
+       },
+       {
+        "n_rows": 1,
+        "value": "hi 1200d"
+       },
+       {
+        "n_rows": 1,
+        "value": "honda accord"
+       },
+       {
+        "n_rows": 1,
+        "value": "honda accord cvcc"
+       },
+       {
+        "n_rows": 1,
+        "value": "honda civic (auto)"
+       },
+       {
+        "n_rows": 1,
+        "value": "honda civic 1500 gl"
+       },
+       {
+        "n_rows": 1,
+        "value": "honda civic cvcc"
+       },
+       {
+        "n_rows": 1,
+        "value": "honda prelude"
+       },
+       {
+        "n_rows": 1,
+        "value": "maxda rx3"
+       },
+       {
+        "n_rows": 1,
+        "value": "mazda glc"
+       },
+       {
+        "n_rows": 1,
+        "value": "mazda glc 4"
+       },
+       {
+        "n_rows": 1,
+        "value": "mazda glc custom"
+       },
+       {
+        "n_rows": 1,
+        "value": "mazda glc custom l"
+       },
+       {
+        "n_rows": 1,
+        "value": "mazda glc deluxe"
+       },
+       {
+        "n_rows": 1,
+        "value": "mazda rx-4"
+       },
+       {
+        "n_rows": 1,
+        "value": "mazda rx2 coupe"
+       },
+       {
+        "n_rows": 1,
+        "value": "mercedes benz 300d"
+       },
+       {
+        "n_rows": 1,
+        "value": "mercedes-benz 240d"
+       },
+       {
+        "n_rows": 1,
+        "value": "mercedes-benz 280s"
+       },
+       {
+        "n_rows": 1,
+        "value": "mercury capri 2000"
+       },
+       {
+        "n_rows": 1,
+        "value": "mercury capri v6"
+       },
+       {
+        "n_rows": 1,
+        "value": "mercury lynx l"
+       },
+       {
+        "n_rows": 1,
+        "value": "mercury marquis brougham"
+       },
+       {
+        "n_rows": 1,
+        "value": "mercury monarch ghia"
+       },
+       {
+        "n_rows": 1,
+        "value": "mercury zephyr"
+       },
+       {
+        "n_rows": 1,
+        "value": "mercury zephyr 6"
+       },
+       {
+        "n_rows": 1,
+        "value": "nissan stanza xe"
+       },
+       {
+        "n_rows": 1,
+        "value": "oldsmobile cutlass ciera (diesel)"
+       },
+       {
+        "n_rows": 1,
+        "value": "oldsmobile cutlass ls"
+       },
+       {
+        "n_rows": 1,
+        "value": "oldsmobile cutlass salon brougham"
+       },
+       {
+        "n_rows": 1,
+        "value": "oldsmobile cutlass supreme"
+       },
+       {
+        "n_rows": 1,
+        "value": "oldsmobile delta 88 royale"
+       },
+       {
+        "n_rows": 1,
+        "value": "oldsmobile omega"
+       },
+       {
+        "n_rows": 1,
+        "value": "oldsmobile omega brougham"
+       },
+       {
+        "n_rows": 1,
+        "value": "oldsmobile starfire sx"
+       },
+       {
+        "n_rows": 1,
+        "value": "oldsmobile vista cruiser"
+       },
+       {
+        "n_rows": 1,
+        "value": "opel 1900"
+       },
+       {
+        "n_rows": 1,
+        "value": "peugeot 304"
+       },
+       {
+        "n_rows": 1,
+        "value": "peugeot 505s turbo diesel"
+       },
+       {
+        "n_rows": 1,
+        "value": "peugeot 604sl"
+       },
+       {
+        "n_rows": 1,
+        "value": "plymouth arrow gs"
+       },
+       {
+        "n_rows": 1,
+        "value": "plymouth champ"
+       },
+       {
+        "n_rows": 1,
+        "value": "plymouth cricket"
+       },
+       {
+        "n_rows": 1,
+        "value": "plymouth custom suburb"
+       },
+       {
+        "n_rows": 1,
+        "value": "plymouth duster"
+       },
+       {
+        "n_rows": 1,
+        "value": "plymouth fury"
+       },
+       {
+        "n_rows": 1,
+        "value": "plymouth fury gran sedan"
+       },
+       {
+        "n_rows": 1,
+        "value": "plymouth grand fury"
+       },
+       {
+        "n_rows": 1,
+        "value": "plymouth horizon tc3"
+       },
+       {
+        "n_rows": 1,
+        "value": "plymouth sapporo"
+       },
+       {
+        "n_rows": 1,
+        "value": "plymouth satellite"
+       },
+       {
+        "n_rows": 1,
+        "value": "plymouth satellite custom"
+       },
+       {
+        "n_rows": 1,
+        "value": "plymouth satellite custom (sw)"
+       },
+       {
+        "n_rows": 1,
+        "value": "plymouth valiant custom"
+       },
+       {
+        "n_rows": 1,
+        "value": "plymouth volare custom"
+       },
+       {
+        "n_rows": 1,
+        "value": "plymouth volare premier v8"
+       },
+       {
+        "n_rows": 1,
+        "value": "pontiac astro"
+       },
+       {
+        "n_rows": 1,
+        "value": "pontiac catalina brougham"
+       },
+       {
+        "n_rows": 1,
+        "value": "pontiac firebird"
+       },
+       {
+        "n_rows": 1,
+        "value": "pontiac grand prix"
+       },
+       {
+        "n_rows": 1,
+        "value": "pontiac grand prix lj"
+       },
+       {
+        "n_rows": 1,
+        "value": "pontiac j2000 se hatchback"
+       },
+       {
+        "n_rows": 1,
+        "value": "pontiac lemans v6"
+       },
+       {
+        "n_rows": 1,
+        "value": "pontiac phoenix"
+       },
+       {
+        "n_rows": 1,
+        "value": "pontiac phoenix lj"
+       },
+       {
+        "n_rows": 1,
+        "value": "pontiac safari (sw)"
+       },
+       {
+        "n_rows": 1,
+        "value": "pontiac sunbird coupe"
+       },
+       {
+        "n_rows": 1,
+        "value": "pontiac ventura sj"
+       },
+       {
+        "n_rows": 1,
+        "value": "renault 12 (sw)"
+       },
+       {
+        "n_rows": 1,
+        "value": "renault 12tl"
+       },
+       {
+        "n_rows": 1,
+        "value": "renault 18i"
+       },
+       {
+        "n_rows": 1,
+        "value": "renault lecar deluxe"
+       },
+       {
+        "n_rows": 1,
+        "value": "saab 99e"
+       },
+       {
+        "n_rows": 1,
+        "value": "saab 99gle"
+       },
+       {
+        "n_rows": 1,
+        "value": "subaru dl"
+       },
+       {
+        "n_rows": 1,
+        "value": "toyota carina"
+       },
+       {
+        "n_rows": 1,
+        "value": "toyota celica gt"
+       },
+       {
+        "n_rows": 1,
+        "value": "toyota celica gt liftback"
+       },
+       {
+        "n_rows": 1,
+        "value": "toyota corolla 1200"
+       },
+       {
+        "n_rows": 1,
+        "value": "toyota corolla 1600 (sw)"
+       },
+       {
+        "n_rows": 1,
+        "value": "toyota corolla liftback"
+       },
+       {
+        "n_rows": 1,
+        "value": "toyota corolla tercel"
+       },
+       {
+        "n_rows": 1,
+        "value": "toyota corona hardtop"
+       },
+       {
+        "n_rows": 1,
+        "value": "toyota cressida"
+       },
+       {
+        "n_rows": 1,
+        "value": "toyota starlet"
+       },
+       {
+        "n_rows": 1,
+        "value": "toyota tercel"
+       },
+       {
+        "n_rows": 1,
+        "value": "toyouta corona mark ii (sw)"
+       },
+       {
+        "n_rows": 1,
+        "value": "triumph tr7 coupe"
+       },
+       {
+        "n_rows": 1,
+        "value": "volkswagen 1131 deluxe sedan"
+       },
+       {
+        "n_rows": 1,
+        "value": "volkswagen 411 (sw)"
+       },
+       {
+        "n_rows": 1,
+        "value": "volkswagen jetta"
+       },
+       {
+        "n_rows": 1,
+        "value": "volkswagen model 111"
+       },
+       {
+        "n_rows": 1,
+        "value": "volkswagen rabbit custom"
+       },
+       {
+        "n_rows": 1,
+        "value": "volkswagen rabbit custom diesel"
+       },
+       {
+        "n_rows": 1,
+        "value": "volkswagen rabbit l"
+       },
+       {
+        "n_rows": 1,
+        "value": "volkswagen scirocco"
+       },
+       {
+        "n_rows": 1,
+        "value": "volkswagen super beetle"
+       },
+       {
+        "n_rows": 1,
+        "value": "volkswagen type 3"
+       },
+       {
+        "n_rows": 1,
+        "value": "volvo 144ea"
+       },
+       {
+        "n_rows": 1,
+        "value": "volvo 145e (sw)"
+       },
+       {
+        "n_rows": 1,
+        "value": "volvo 244dl"
+       },
+       {
+        "n_rows": 1,
+        "value": "volvo 264gl"
+       },
+       {
+        "n_rows": 1,
+        "value": "volvo diesel"
+       },
+       {
+        "n_rows": 1,
+        "value": "vw pickup"
+       },
+       {
+        "n_rows": 1,
+        "value": "vw rabbit c (diesel)"
+       },
+       {
+        "n_rows": 1,
+        "value": "vw rabbit custom"
+       },
+       {
+        "n_rows": 2,
+        "value": "amc concord"
+       },
+       {
+        "n_rows": 2,
+        "value": "amc matador (sw)"
+       },
+       {
+        "n_rows": 2,
+        "value": "audi 100ls"
+       },
+       {
+        "n_rows": 2,
+        "value": "buick century"
+       },
+       {
+        "n_rows": 2,
+        "value": "buick estate wagon (sw)"
+       },
+       {
+        "n_rows": 2,
+        "value": "buick skylark"
+       },
+       {
+        "n_rows": 2,
+        "value": "chevrolet caprice classic"
+       },
+       {
+        "n_rows": 2,
+        "value": "chevrolet malibu"
+       },
+       {
+        "n_rows": 2,
+        "value": "chevrolet monte carlo landau"
+       },
+       {
+        "n_rows": 2,
+        "value": "chevrolet nova"
+       },
+       {
+        "n_rows": 2,
+        "value": "chevrolet vega"
+       },
+       {
+        "n_rows": 2,
+        "value": "datsun 210"
+       },
+       {
+        "n_rows": 2,
+        "value": "datsun 710"
+       },
+       {
+        "n_rows": 2,
+        "value": "dodge aspen"
+       },
+       {
+        "n_rows": 2,
+        "value": "fiat 128"
+       },
+       {
+        "n_rows": 2,
+        "value": "ford country squire (sw)"
+       },
+       {
+        "n_rows": 2,
+        "value": "ford gran torino (sw)"
+       },
+       {
+        "n_rows": 2,
+        "value": "mazda 626"
+       },
+       {
+        "n_rows": 2,
+        "value": "opel manta"
+       },
+       {
+        "n_rows": 2,
+        "value": "plymouth fury iii"
+       },
+       {
+        "n_rows": 2,
+        "value": "plymouth reliant"
+       },
+       {
+        "n_rows": 2,
+        "value": "plymouth valiant"
+       },
+       {
+        "n_rows": 2,
+        "value": "pontiac catalina"
+       },
+       {
+        "n_rows": 2,
+        "value": "saab 99le"
+       },
+       {
+        "n_rows": 2,
+        "value": "subaru"
+       },
+       {
+        "n_rows": 2,
+        "value": "volkswagen dasher"
+       },
+       {
+        "n_rows": 2,
+        "value": "volkswagen rabbit"
+       },
+       {
+        "n_rows": 2,
+        "value": "vw rabbit"
+       },
+       {
+        "n_rows": 3,
+        "value": "amc gremlin"
+       },
+       {
+        "n_rows": 3,
+        "value": "amc hornet"
+       },
+       {
+        "n_rows": 3,
+        "value": "chevrolet chevette"
+       },
+       {
+        "n_rows": 3,
+        "value": "chevrolet citation"
+       },
+       {
+        "n_rows": 3,
+        "value": "chevrolet impala"
+       },
+       {
+        "n_rows": 3,
+        "value": "dodge colt"
+       },
+       {
+        "n_rows": 3,
+        "value": "ford galaxie 500"
+       },
+       {
+        "n_rows": 3,
+        "value": "ford gran torino"
+       },
+       {
+        "n_rows": 3,
+        "value": "ford maverick"
+       },
+       {
+        "n_rows": 3,
+        "value": "honda civic"
+       },
+       {
+        "n_rows": 3,
+        "value": "peugeot 504"
+       },
+       {
+        "n_rows": 4,
+        "value": "toyota corolla"
+       },
+       {
+        "n_rows": 4,
+        "value": "toyota corona"
+       },
+       {
+        "n_rows": 5,
+        "value": "amc matador"
+       },
+       {
+        "n_rows": 5,
+        "value": "ford pinto"
+       }
+      ],
+      "rare_rows": 30,
+      "type": "string"
+     }
+    ],
+    "co_missing": [
+     {
+      "columns": [
+       "horsepower"
+      ],
+      "n_rows": 6,
+      "share": 0.018867924528301886
+     }
+    ],
+    "duplicates": {
+     "definition": "rows identical on every column except the target",
+     "n_groups": 0,
+     "n_rows": 0
+    },
+    "missing": [
+     {
+      "column": "cylinders",
+      "n_missing": 0,
+      "share": 0
+     },
+     {
+      "column": "displacement",
+      "n_missing": 0,
+      "share": 0
+     },
+     {
+      "column": "horsepower",
+      "n_missing": 6,
+      "share": 0.018867924528301886
+     },
+     {
+      "column": "weight",
+      "n_missing": 0,
+      "share": 0
+     },
+     {
+      "column": "acceleration",
+      "n_missing": 0,
+      "share": 0
+     },
+     {
+      "column": "model_year",
+      "n_missing": 0,
+      "share": 0
+     },
+     {
+      "column": "origin",
+      "n_missing": 0,
+      "share": 0
+     },
+     {
+      "column": "car_name",
+      "n_missing": 0,
+      "share": 0
+     }
+    ],
+    "n_columns": 8,
+    "n_rows": 318,
+    "n_rows_with_missing": 6,
+    "note": "Structural reading of the development rows: the target is not read, and nothing here is a rate or an association. A range is checked only against a range the case declares.",
+    "partition": "development",
+    "question": "Are there missing cells, repeated rows, rare categories, or values outside their possible range in the development rows?",
+    "ranges": [
+     {
+      "column": "cylinders",
+      "declared": null,
+      "max": 8,
+      "min": 3,
+      "n_above": null,
+      "n_below": null,
+      "n_special": 0,
+      "quantiles": {
+       "0.01": 4,
+       "0.5": 4,
+       "0.99": 8
+      },
+      "skewness": 0.5592211132140309,
+      "type": "integer"
+     },
+     {
+      "column": "displacement",
+      "declared": null,
+      "max": 455,
+      "min": 68,
+      "n_above": null,
+      "n_below": null,
+      "n_special": 0,
+      "quantiles": {
+       "0.01": 71.17,
+       "0.5": 146,
+       "0.99": 438.1299999999998
+      },
+      "skewness": 0.7525518764501847,
+      "type": "numeric"
+     },
+     {
+      "column": "horsepower",
+      "declared": null,
+      "max": 230,
+      "min": 46,
+      "n_above": null,
+      "n_below": null,
+      "n_special": 6,
+      "quantiles": {
+       "0.01": 48.11,
+       "0.5": 95,
+       "0.99": 219.44999999999993
+      },
+      "skewness": 1.0522043350803072,
+      "type": "numeric"
+     },
+     {
+      "column": "weight",
+      "declared": null,
+      "max": 5140,
+      "min": 1613,
+      "n_above": null,
+      "n_below": null,
+      "n_special": 0,
+      "quantiles": {
+       "0.01": 1776.74,
+       "0.5": 2781.5,
+       "0.99": 4943.349999999999
+      },
+      "skewness": 0.5545371594372033,
+      "type": "numeric"
+     },
+     {
+      "column": "acceleration",
+      "declared": null,
+      "max": 24.8,
+      "min": 8.5,
+      "n_above": null,
+      "n_below": null,
+      "n_special": 0,
+      "quantiles": {
+       "0.01": 9.585,
+       "0.5": 15.5,
+       "0.99": 22.148999999999994
+      },
+      "skewness": 0.24350896763584787,
+      "type": "numeric"
+     },
+     {
+      "column": "model_year",
+      "declared": null,
+      "max": 82,
+      "min": 70,
+      "n_above": null,
+      "n_below": null,
+      "n_special": 0,
+      "quantiles": {
+       "0.01": 70,
+       "0.5": 76,
+       "0.99": 82
+      },
+      "skewness": -0.019726195913936255,
+      "type": "integer"
+     }
+    ],
+    "target_read": false
+   }
+  },
+  "bySlot": {
+   "eda.distribution:horsepower": "16443debaadb78bc27897be6cf7bc39544797906c61e631ac74871531128525e",
+   "eda.quality": "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e",
+   "split": "360b57b1660a216f46c10a5d10a2ec40e01ca1053c7380477683dd0b58905264"
+  }
+ }
+}
