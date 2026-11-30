@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { renderHtml } from "../src/journey/html";
-import { CHROME, opened, startChrome } from "./chrome";
+import { CHROME, openDocument, opened, startChrome } from "./chrome";
 import { PROJECT, fixture, type Projected } from "./parity-projection";
 
 type Screen = { questions: { id: string; n: number; chart: string; chartData: unknown }[]; snapshot?: unknown; data?: unknown };
@@ -160,6 +160,42 @@ test("moving the prediction-moment slider redraws the timeline and posts no mess
   assert.equal(result.dropped, "Known after (1): weight");
   // The only message the document ever posted is its own "ready": the slider sends nothing.
   assert.deepEqual(result.posted, [{ v: 2, type: "ready" }]);
+});
+
+test("the slider moved by the keyboard, by a change event and by the pointer posts no message", async (t) => {
+  assert.ok(fs.existsSync(CHROME), "The chart check requires Chromium.");
+  const address = await startChrome(t);
+  assert.ok(address, "Chromium must start for the chart check.");
+  const page = await openDocument(t, address, renderHtml(), 420, 700, `
+    window.posted = [];
+    window.acquireVsCodeApi = () => ({ postMessage: (message) => window.posted.push(message), getState() {}, setState() {} });
+  `);
+  const evaluate = async (expression: string) => (await page.send("Runtime.evaluate", { expression, returnByValue: true })).result.value;
+  const box = await evaluate(`(() => {
+    const ctx = ${CONTEXT("02-prediction_time")};
+    const [q] = ${JSON.stringify(INPUTS.screens["02-prediction_time"].questions)};
+    document.getElementById("app").append(...Hypotrail.components.stepChart(ctx, q, null));
+    const slider = document.querySelector("[data-timeline-slider]");
+    slider.focus();
+    const r = slider.getBoundingClientRect();
+    return { x: r.left + 2, y: r.top + r.height / 2, focused: document.activeElement === slider };
+  })()`);
+  assert.equal(box.focused, true);
+  const key = async (code: string, keyCode: number) => {
+    for (const type of ["keyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: code, code, windowsVirtualKeyCode: keyCode });
+  };
+  await key("ArrowLeft", 37);
+  const afterKey = await evaluate(`document.querySelector("[data-timeline-slider]").getAttribute("aria-valuetext")`);
+  await key("ArrowRight", 39);
+  await key("ArrowRight", 39);
+  const afterKeys = await evaluate(`document.querySelector("[data-timeline-slider]").getAttribute("aria-valuetext")`);
+  await evaluate(`document.querySelector("[data-timeline-slider]").dispatchEvent(new Event("change", { bubbles: true }))`);
+  for (const type of ["mousePressed", "mouseReleased"]) {
+    await page.send("Input.dispatchMouseEvent", { type, x: box.x, y: box.y, button: "left", clickCount: 1 });
+  }
+  const afterPointer = await evaluate(`document.querySelector("[data-timeline-slider]").getAttribute("aria-valuetext")`);
+  assert.deepEqual([afterKey, afterKeys, afterPointer], ['after "Engine designed"', 'after "Performance tests"', 'after "Engine designed"']);
+  assert.deepEqual(await evaluate("window.posted"), [{ v: 2, type: "ready" }]);
 });
 
 test("the sample's folds name the dictionary and the rows with a question mark as the twin does", async (t) => {
