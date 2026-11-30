@@ -1,0 +1,297 @@
+from copy import deepcopy
+from uuid import UUID
+
+import pytest
+
+from hypotrail.ml.tabular.final_opening import opening_receipts_match
+
+
+def uid(n):
+    return str(UUID(int=n))
+
+
+def metadata():
+    writes, exposures = [], []
+    for i, (command, request, written) in enumerate((
+        ("run ml", "selected-fit", [("attempt", 1), ("observation_set", 2)]),
+        ("run ml", "reference-fit", [("attempt", 3), ("observation_set", 4)]),
+        ("assess", None, [("freeze", 5), ("exposure", 6), ("assessment", 7)]),
+        ("assess", None, [("exposure", 8), ("assessment", 9)]),
+        ("compare", None, [("exposure", 10), ("comparison", 11)]),
+    )):
+        shared = {"command": command, "request_id": request}
+        writes.extend([dict(shared, phase="begin"), dict(shared, phase="end", outcome="completed",
+                      written=[{"kind": k, "id": uid(n)} for k, n in written])])
+        if i >= 2:
+            exposures.append(dict(kind="exposure", schema_version="exposure/1",
+                                  recorded_at="2026-01-01T00:00:00Z", freeze_id=uid(5),
+                                  entry_id=uid((6, 8, 10)[i-2]),
+                                  attempt_ids=[[uid(1)], [uid(3)], [uid(1), uid(3)]][i-2],
+                                  assessment_ids=[[uid(7)], [uid(9)], [uid(7), uid(9)]][i-2],
+                                  comparison_ids=[uid(11)] if i == 4 else []))
+    return writes, exposures
+
+
+def decision_receipt(offset=0):
+    decision = dict(question_id="journey:final_test", author="human", write_sequence=offset+1,
+                    request_id="invented-final-mark", decision_id=uid(99))
+    shared = dict(command="decide", request_id=decision["request_id"])
+    return decision, [dict(shared, phase="begin"), dict(shared, phase="end", outcome="completed",
+                      written=[{"kind": "decision", "id": uid(99)}])]
+
+
+def matches(writes, exposures):
+    decision, anchor = decision_receipt()
+    writes = anchor + writes
+    return opening_receipts_match(writes, exposures, decision=decision, read_sequence=len(writes),
+                                  fit_requests=("selected-fit", "reference-fit"))
+
+
+@pytest.mark.parametrize("count", range(6))
+def test_ordered_prefix(count):
+    writes, exposures = metadata()
+    assert matches(writes[:2*count], exposures[:max(0, count-2)])
+
+
+def test_interrupted_foreign_retry_and_extra_writes():
+    writes, exposures = metadata()
+    for i in range(5):
+        assert not matches(writes[:2*i+1], exposures[:max(0, i-2)])
+        damaged = deepcopy(writes)
+        damaged[2*i+1]["outcome"] = "failed"
+        assert not matches(damaged, exposures)
+    assert not matches(writes + writes[:2], exposures)
+    assert not matches(writes[2:4] + writes[:2] + writes[4:], exposures)
+    assert not matches(writes, exposures + exposures[:1])
+
+
+def test_foreign_exposure_and_reused_ids():
+    writes, exposures = metadata()
+    for field in ("freeze_id", "entry_id", "attempt_ids", "assessment_ids", "comparison_ids"):
+        damaged = deepcopy(exposures)
+        damaged[-1][field] = exposures[0][field] if field != "freeze_id" else uid(12)
+        assert not matches(writes, damaged)
+    writes[3]["written"][0]["id"] = uid(1)
+    assert not matches(writes[:4], [])
+
+
+def test_stale_cursor_prior_exposure_and_prior_claim():
+    writes, exposures = metadata()
+    def check(history, offset, cursor):
+        decision, anchor = decision_receipt(offset)
+        history = history[:offset] + anchor + history[offset:]
+        return opening_receipts_match(history, [], decision=decision, read_sequence=cursor + 2,
+                                      fit_requests=("selected-fit", "reference-fit"))
+    assert not check(writes[:2], 0, 0)
+    assert not check(writes[:2] + writes[:2], 2, 4)
+    assert not check(writes[:6], 6, 6)
+
+
+@pytest.mark.parametrize("field,value", [("author", "proxy"), ("question_id", "journey:model_choice"),
+                                         ("write_sequence", True), ("decision_id", uid(20))])
+def test_wrong_decision_anchor(field, value):
+    decision, anchor = decision_receipt()
+    decision[field] = value
+    assert not opening_receipts_match(anchor, [], decision=decision, read_sequence=2,
+                                      fit_requests=("selected-fit", "reference-fit"))
+
+
+@pytest.mark.parametrize("replacement", [None, {}, {"phase": "end"}, {"outcome": "unknown"}])
+def test_malformed_receipts(replacement):
+    writes, exposures = metadata()
+    writes[5] = replacement
+    assert not matches(writes, exposures)
+
+
+def opening_context(slot="fit.linear", config="linear"):
+    from hypotrail.ml.tabular.final_opening import OpeningChoice
+    choice = OpeningChoice('{"model":"' + slot + '","rule":null}', config, "r1", uid(22), uid(21))
+    records = []
+    journal = []
+    for i, (name, identifier, option) in enumerate((
+        ("success_criterion", 21, "mae:0.1"), ("model_choice", 22, slot), ("final_test", 23, choice.option_id)
+    )):
+        record = dict(kind="decision", schema_version="decision/2", decision_id=uid(identifier),
+                      revision="r1", request_id=f"invented-{i}", read_sequence=2*i, write_sequence=2*i+1,
+                      question_id="journey:" + name, option_id=option, author="proxy", source="invented",
+                      question="Synthetic question", option="Synthetic option", words=None, cited_ids=["r1"])
+        records.append(record)
+        shared = dict(command="decide", request_id=record["request_id"])
+        journal.extend([dict(shared, phase="begin"), dict(shared, phase="end", outcome="completed",
+                            written=[{"kind": "decision", "id": uid(identifier)}])])
+    records[-1].update(author="human", source=None, cited_ids=sorted(["r1", uid(21), uid(22)]))
+    return dict(choice=choice, confirmed_opening=deepcopy(records[-1]), records=records, journal=journal,
+                exposures=[], read_sequence=len(journal))
+
+
+def test_verified_opening_derives_distinct_fit_roles_even_when_baseline_is_selected():
+    from hypotrail.ml.tabular.final_opening import opening_fit_requests
+    kwargs = opening_context("fit.baseline", "mean_baseline")
+    pair = opening_fit_requests(**kwargs)
+    assert pair and len(set(pair)) == 2
+    assert pair == opening_fit_requests(**kwargs)
+    assert pair != opening_fit_requests(**opening_context())
+    writes, exposures = metadata()
+    for i in range(4):
+        writes[i]["request_id"] = pair[i // 2]
+    for count in range(1, 6):
+        journal = kwargs["journal"] + writes[:2*count]
+        assert opening_fit_requests(**{**kwargs, "journal": journal, "read_sequence": len(journal),
+                                       "exposures": exposures[:max(0, count-2)]}) == pair
+    writes[0]["request_id"] = "foreign-fit"
+    assert opening_fit_requests(**{**kwargs, "journal": kwargs["journal"] + writes,
+                                   "read_sequence": 16, "exposures": exposures}) is None
+
+
+@pytest.mark.parametrize("change", ["proxy", "foreign_confirmation", "missing_confirmation", "wrong_citations",
+                                    "stale_cursor", "option", "revision", "another_opening", "omitted_record"])
+def test_unconfirmed_or_mismatched_opening_yields_no_fit_ids(change):
+    from hypotrail.ml.tabular.final_opening import opening_fit_requests
+    kwargs = opening_context()
+    opening = kwargs["records"][-1]
+    if change == "proxy":
+        opening["author"] = "proxy"
+    elif change == "wrong_citations":
+        opening["cited_ids"] = ["r1"]
+    elif change == "stale_cursor":
+        opening["read_sequence"] = 2
+    elif change == "option":
+        opening["option_id"] = "fit.linear"
+    elif change == "revision":
+        opening["revision"] = "r2"
+    elif change == "another_opening":
+        kwargs["records"][0]["question_id"] = "journey:final_test"
+    elif change == "omitted_record":
+        del kwargs["records"][0]
+    if change == "foreign_confirmation":
+        kwargs["confirmed_opening"]["request_id"] = "another-request"
+    elif change == "missing_confirmation":
+        kwargs["confirmed_opening"] = None
+    else:
+        kwargs["confirmed_opening"] = deepcopy(opening)
+    assert opening_fit_requests(**kwargs) is None
+
+
+def test_reused_opening_request_identity_fails_with_matching_receipts():
+    from hypotrail.ml.tabular.final_opening import opening_fit_requests
+    kwargs = opening_context()
+    opening = kwargs["records"][-1]
+    opening["request_id"] = kwargs["records"][0]["request_id"]
+    for entry in kwargs["journal"][-2:]:
+        entry["request_id"] = opening["request_id"]
+    kwargs["confirmed_opening"] = deepcopy(opening)
+    assert opening_fit_requests(**kwargs) is None
+
+
+def insert_before_opening(context, entries):
+    opening = context["records"][-1]
+    opening["write_sequence"] += len(entries)
+    opening["read_sequence"] += len(entries)
+    context["journal"][-2:-2] = entries
+    context["read_sequence"] += len(entries)
+    context["confirmed_opening"] = deepcopy(opening)
+
+
+def test_completed_development_write_between_model_and_opening():
+    from hypotrail.ml.tabular.final_opening import opening_fit_requests
+    kwargs = opening_context()
+    expected = opening_fit_requests(**kwargs)
+    assert expected is not None
+    shared = dict(command="assess", request_id=None)
+    insert_before_opening(kwargs, [dict(shared, phase="begin"), dict(shared, phase="end", outcome="completed",
+                                   written=[{"kind": "assessment", "id": uid(30)}])])
+    assert opening_fit_requests(**kwargs) == expected
+
+
+@pytest.mark.parametrize("superseded", [0, 1], ids=["criterion", "model_choice"])
+def test_newer_dependency_before_opening_invalidates_previous_choice(superseded):
+    from hypotrail.ml.tabular.final_opening import opening_fit_requests
+    kwargs = opening_context()
+    replacement = dict(kwargs["records"][superseded], decision_id=uid(30), write_sequence=5,
+                       read_sequence=4, request_id="synthetic-replacement")
+    shared = dict(command="decide", request_id=replacement["request_id"])
+    insert_before_opening(kwargs, [dict(shared, phase="begin"), dict(shared, phase="end", outcome="completed",
+                                   written=[{"kind": "decision", "id": replacement["decision_id"]}])])
+    kwargs["records"].insert(-1, replacement)
+    assert opening_fit_requests(**kwargs) is None
+
+
+@pytest.mark.parametrize("completed_slots", [0, 1, 4, 5])
+def test_final_citations_require_the_complete_opening(completed_slots):
+    from hypotrail.ml.tabular.final_opening import completed_opening_citations
+
+    context = completed_context(completed_slots)
+    expected = (uid(7), uid(9), uid(11)) if completed_slots == 5 else None
+    assert completed_opening_citations(**context) == expected
+
+
+def completed_context(slots=5):
+    from hypotrail.ml.tabular.final_opening import opening_fit_requests
+
+    context = opening_context()
+    identities = opening_fit_requests(**context)
+    writes, exposures = metadata()
+    for i in range(4):
+        writes[i]["request_id"] = identities[i // 2]
+    context["journal"].extend(writes[:2 * slots])
+    context["exposures"] = exposures[:max(0, slots - 2)]
+    context["read_sequence"] = len(context["journal"])
+    return context
+
+
+def append_decision(context, name, option, identifier):
+    sequence = context["read_sequence"]
+    record = dict(context["records"][0], decision_id=uid(identifier), write_sequence=sequence + 1,
+                  read_sequence=sequence, request_id=f"invented-{identifier}", question_id=f"journey:{name}",
+                  option_id=option)
+    shared = dict(command="decide", request_id=record["request_id"])
+    context["records"].append(record)
+    context["journal"].extend([dict(shared, phase="begin"), dict(shared, phase="end", outcome="completed",
+                              written=[{"kind": "decision", "id": record["decision_id"]}])])
+    context["read_sequence"] += 2
+
+
+def test_later_criterion_and_model_do_not_replace_the_measured_opening():
+    from hypotrail.ml.tabular.final_opening import completed_opening_citations, opening_fit_requests
+
+    context = completed_context()
+    append_decision(context, "success_criterion", "mae:0.2", 30)
+    append_decision(context, "model_choice", "fit.baseline", 31)
+
+    assert opening_fit_requests(**context) is None
+    assert completed_opening_citations(**context) == (uid(7), uid(9), uid(11))
+
+
+@pytest.mark.parametrize("invalid", ["second_opening", "invalid_receipt", "extra_exposure", "missing_witness", "foreign_assessment"])
+def test_final_citations_refuse_an_invalid_completed_snapshot(invalid):
+    from hypotrail.ml.tabular.final_opening import completed_opening_citations
+
+    context = completed_context()
+    if invalid == "second_opening":
+        append_decision(context, "final_test", context["choice"].option_id, 30)
+    elif invalid == "invalid_receipt":
+        append_decision(context, "success_criterion", "mae:0.2", 30)
+        context["journal"][-1]["written"][0]["id"] = uid(33)
+    elif invalid == "extra_exposure":
+        context["exposures"].append(deepcopy(context["exposures"][-1]))
+    elif invalid == "missing_witness":
+        context["confirmed_opening"] = None
+    else:
+        context["exposures"][0]["assessment_ids"] = [uid(9)]
+    assert completed_opening_citations(**context) is None
+
+
+@pytest.mark.parametrize(("kind", "identifier"), [
+    ("attempt", uid(1)), ("assessment", uid(7)), ("comparison", uid(11)), ("assessment", uid(11)),
+])
+def test_later_receipts_cannot_remint_the_opening_records(kind, identifier):
+    from hypotrail.ml.tabular.final_opening import completed_opening_citations
+
+    context = completed_context()
+    command = {"attempt": "run ml", "assessment": "assess", "comparison": "compare"}[kind]
+    shared = dict(command=command, request_id=None)
+    context["journal"].extend([dict(shared, phase="begin"), dict(shared, phase="end", outcome="completed",
+                              written=[{"kind": kind, "id": identifier}])])
+    context["read_sequence"] += 2
+
+    assert completed_opening_citations(**context) is None
