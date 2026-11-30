@@ -5,6 +5,7 @@ from uuid import UUID
 
 from hypotrail.core import canonical, contracts, decisions, study_write as write, write_journal
 from hypotrail.core.errors import IntegrityError
+from hypotrail.ml.partitions import PUBLIC_CHECK
 from hypotrail.ml.tabular.variants import variant_choice_id
 
 
@@ -122,6 +123,16 @@ def bind_opening_choice(*, revision, declaration, selection, criterion, value) -
     if not isinstance(value, dict) or set(value) != {"model", "rule"} or value["rule"] is not None:
         return None
     if not isinstance(revision, str) or not revision or not isinstance(selection, dict):
+        return None
+    if not isinstance(declaration, dict):
+        return None
+    final_test = declaration.get("final_test")
+    memberships = declaration.get("memberships")
+    sealed_size = memberships.get(PUBLIC_CHECK) if isinstance(memberships, dict) else None
+    if (
+        not isinstance(final_test, dict) or final_test.get("opened_in_walk") is not True
+        or type(sealed_size) is not int or sealed_size <= 0
+    ):
         return None
     choice = selection.get("model_choice")
     variants = selection.get("decision")

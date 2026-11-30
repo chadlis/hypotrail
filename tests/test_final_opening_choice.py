@@ -14,7 +14,12 @@ def context():
         "decision": row("model_variant", 'variants:["hgb","ridge_weaker","ebm"]', 3),
         "model_choice": dict(row("model_choice", "fit.linear", 21), cited_ids=[*comparisons, "r1"]),
     }
-    return dict(revision="r1", declaration={"variant_kinds": list(variants)}, selection=selected,
+    declaration = {
+        "variant_kinds": list(variants),
+        "final_test": {"opened_in_walk": True},
+        "memberships": {"public_check": 4},
+    }
+    return dict(revision="r1", declaration=declaration, selection=selected,
                 criterion=row("success_criterion", "mae:0.1", 1))
 
 
@@ -67,3 +72,18 @@ def test_refuses_slot_outside_adopted_models(slot):
     selected["comparisons"] = ("c1", "c2")
     selected["model_choice"].update(option_id=slot, cited_ids=["c1", "c2", "r1"])
     assert bind_opening_choice(**inputs, value={"model": slot, "rule": None}) is None
+
+
+
+@pytest.mark.parametrize(("final_test", "memberships"), [
+    (None, {"public_check": 4}),
+    ({"opened_in_walk": False}, {"public_check": 4}),
+    ({"opened_in_walk": 1}, {"public_check": 4}),
+    ({"opened_in_walk": True}, {}),
+    ({"opened_in_walk": True}, {"public_check": 0}),
+    ({"opened_in_walk": True}, {"public_check": True}),
+])
+def test_opening_choice_requires_an_explicit_sealed_walk_partition(final_test, memberships):
+    inputs = context()
+    inputs["declaration"].update(final_test=final_test, memberships=memberships)
+    assert bind_opening_choice(**inputs, value={"model": "fit.linear", "rule": None}) is None
