@@ -98,6 +98,3 @@ test("a synthetic state renders through the real host and document and is compar
   const review = await renderState(t, address, syntheticState(screen.review!), { review: screen.step });
   assert.deepEqual(compare(region(review, BLOCKS.header), region(twin(screen.id).review, BLOCKS.header)), []);
 });
-  const review = await renderState(t, address, syntheticState(screen.review!), { review: screen.step });
-  assert.deepEqual(review, [twin(screen.id).review[0]]);
-});
