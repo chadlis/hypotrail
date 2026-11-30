@@ -66,18 +66,27 @@ def _checked_models():
     }
 
 
-@pytest.mark.parametrize("selected, pick, status, business_met", [
-    ("fit.linear", "ebm", "met", True), ("fit.linear", "linear", "uncertain", True),
-    ("fit.linear", "linear", "met", False),
-    ("fit.variant:3", "linear", "met", True),
+@pytest.mark.parametrize("pick, status, business_met", [
+    ("ebm", "met", True), (None, "met", True), ("linear", "uncertain", True),
+    ("linear", "not_met", True), ("linear", "not_assessed", None), ("linear", "met", False),
 ])
-def test_unsubstantiated_model_proposals_are_unavailable(selected, pick, status, business_met):
+def test_eligible_linear_choice_repeats_its_label_when_the_positive_claim_is_unsupported(pick, status, business_met):
+    checked = _checked_models()
+    checked.update(one_se={"pick": pick} if pick else None, criterion={"assessment": {"status": status, "business_met": business_met}})
+    picker, _ = journey._model_choice_picker(checked)
+    option = picker["choice_options"][0]
+    context, templates = journey._model_choice_picker(checked, option["id"])
+    assert context == {"restatement": option["label"], "cited_ids": picker["cited_ids"]}
+    assert templates["value"] == {"id": "fit.linear", "words": "The linear model"}
+    assert "simplest configuration" not in templates["proposal"]
+    assert "meets the success criterion" not in templates["proposal"]
+
+
+def test_unoffered_model_slot_has_no_proposal():
     from hypotrail.core.errors import InvalidInputError
 
-    checked = _checked_models()
-    checked.update(one_se={"pick": pick}, criterion={"assessment": {"status": status, "business_met": business_met}})
     with pytest.raises(InvalidInputError):
-        journey._model_choice_picker(checked, selected)
+        journey._model_choice_picker(_checked_models(), "fit.variant:3")
 
 
 @pytest.mark.parametrize("configurations", [
