@@ -174,8 +174,10 @@ def _steps_after_data_card(
         completion[_MODELS] = {"complete": len(model_results) == 2, "results": list(model_results)}
     if variant_selection and variant_selection["adopted"]:
         fits = variant_selection["fits"]
+        assessments = variant_selection.get("assessments", ())
         completion[_MODEL_VARIANT] = {
-            "complete": len(fits) == len(variant_selection["adopted"]), "results": [fit.attempt_id for fit in fits],
+            "complete": len(assessments) == len(fits) == len(variant_selection["adopted"]),
+            "results": [*(fit.attempt_id for fit in fits), *assessments],
         }
     return guide.steps(status, order, content["moments"], completion)
 
@@ -934,7 +936,7 @@ def _current_variant_pause(
     from .variants import variant_choice_id
 
     if read["adopted"]:
-        # The selection is recorded. The step still needs its variant fit receipts.
+        # The selection is recorded. The step still needs fit or Assessment receipts.
         return {"availability": "blocked", "cited_ids": [*read["cited_ids"], read["decision"]["decision_id"]]}, {}
 
     copy = _catalog("texts")["python"]

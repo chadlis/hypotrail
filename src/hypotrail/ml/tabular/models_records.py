@@ -753,6 +753,42 @@ def variant_fit_receipts(
     return tuple(fits)
 
 
+def variant_assessment_receipts(
+    evidence: ModelsEvidence, entries: Sequence[Mapping], decision: Mapping, fits: Sequence[VariantFit],
+) -> tuple[str, ...]:
+    """Read ordered Assessments immediately after all authenticated selected fits."""
+    evaluator.refuse_protected(evidence.spec, stage=_STAGE)
+    results = []
+    start = decision["write_sequence"] + 1 + 2 * len(fits)
+    for slot, fit in enumerate(fits):
+        offset = start + 2 * slot
+        pair = entries[offset:offset + 2]
+        if not pair or pair[0]["command"] != study_write.ASSESS:
+            break
+        if pair[0]["phase"] != write_journal.BEGIN or pair[0].get("request_id") is not None:
+            raise _invalid_prefix()
+        if len(pair) == 1:
+            break
+        if (
+            pair[1]["phase"] == write_journal.END and pair[1]["command"] == study_write.ASSESS
+            and pair[1].get("request_id") is None and pair[1].get("outcome") in (write_journal.FAILED, write_journal.REFUSED)
+            and not pair[1].get("written")
+        ):
+            break
+        assessment_id, = _written_ids(pair, study_write.ASSESS, None, study_write.ASSESSMENT)
+        _require_fresh_ids(entries[:offset], assessment_id)
+        _require_fresh_ids(entries[offset + 2:], assessment_id)
+        # Step 11 authenticated these shared Reference metadata and each fit's owned path.
+        references = {**evidence.records[1].references, "path": f"{layout.ATTEMPTS_DIR}/{fit.attempt_id}/references.csv"}
+        _verify_assessment(
+            evidence.study, evidence.spec, assessment_id, fit.observation_set_id, references,
+            scorers.get(evidence.scorer_id), evidence.declaration["memberships"][DEV], owned_handles=True,
+        )
+        _require_owned_path(evidence.study, f"{layout.ASSESSMENTS_DIR}/{assessment_id}/per_item.csv")
+        results.append(assessment_id)
+    return tuple(results)
+
+
 def _variant_manifests(study: Path, *, owned_handles=False) -> list[dict]:
     manifests = []
     # The writer counts an Attempt once its manifest exists, even without an end receipt.
@@ -868,6 +904,8 @@ def variant_selection(
             if row is latest and row["applies"]:
                 fits = variant_fit_receipts(evidence, entries, row, chosen)
                 selection.update(adopted=chosen, decision=row, fits=fits)
+                if len(fits) == len(chosen):
+                    selection["assessments"] = variant_assessment_receipts(evidence, entries, row, fits)
 
     # The path keeps an earlier applicable value even when the newer record
     # reopens this step. Only the current applicable record can authorize work.

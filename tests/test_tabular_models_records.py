@@ -589,12 +589,12 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         code, advanced_variants, err = _advance(native, len(journal), "synthetic-advance-variants")
         assert code == 0 and err == "", advanced_variants
         assert [item["command"] for item in advanced_variants["ran"]] == ["run", "run"]
-        assert advanced_variants["pause"]["position"]["n"] == 12 and advanced_variants["pause"]["kind"] == "blocked"
+        assert advanced_variants["pause"]["position"]["n"] == 11 and advanced_variants["pause"]["kind"] == "blocked"
         assert advanced_variants["pause"]["then"] is None
         approved = canonical.loads(REFERENCE.with_name("11-model_variant.chat.json").read_bytes())
         lines = [item["text"] for item in approved[-1]["parts"] if item.get("k") == "eng"]
         assert [item["line"] for item in advanced_variants["ran"]] == lines[:2]
-        assert advanced_variants["panel_line"] == [{"text": lines[-1]}]
+        assert advanced_variants["panel_line"] is None
         written = write_journal.entries(native)[len(journal):]
         assert [entry["request_id"] for entry in written[1::2]] == list(requests)
         native_manifests = [layout.read_manifest(native, end["written"][0]["id"]) for end in written[1::2]]
@@ -624,8 +624,8 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
                 assert code == 0 and not err, progress
                 row = next(item for item in progress["steps"]["list"] if item["step"] == "model_variant")
                 assert row["results"] == attempts
-                assert row["state"] == ("done" if len(attempts) == len(chosen) else "current")
-                assert progress["steps"]["current"]["n"] == (12 if len(attempts) == len(chosen) else 11)
+                assert row["state"] == "current"
+                assert progress["steps"]["current"]["n"] == 11
                 if len(attempts) == len(chosen):
                     assert progress["pause"]["kind"] == "blocked" and progress["pause"]["then"] is None
                 else:
@@ -642,6 +642,36 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
                     (ref["role"], ref["sha256"]) for ref in ordinary["output_refs"][:-1]
                 ]
                 assert write_journal.entries(receipt_study) == receipt_journal
+
+        # Generate first Assessments for the invented fits with the ordinary writer.
+        # Its generic rescoring inventory cannot read the unrelated synthetic sentinel.
+        from hypotrail.core import rescoring
+        assessments = []
+        for index, attempt in enumerate(attempts):
+            observation = canonical.loads((receipt_study / f"attempts/{attempt}/observation_set.json").read_bytes())
+            with monkeypatch.context() as fixture:
+                fixture.setattr(rescoring, "describe", lambda *_args, **_kwargs: None)
+                code, assessed, err = run_json(
+                    "assess", "--study", receipt_study, "--observations", observation["observation_set_id"],
+                    "--scorer", bound[0].scorer_id, "--references", "tabular_dev",
+                )
+            assert code == 0 and not err, assessed
+            assessments.append(assessed["assessment"]["assessment_id"])
+            before_read = write_journal.entries(receipt_study)
+            with monkeypatch.context() as guard:
+                guard.setattr(layout, "assessment_records", no_inventory)
+                guard.setattr(layout, "comparison_records", no_inventory)
+                guard.setattr(models_records, "models_diagnostics", no_inventory)
+                code, progress, err = run_json("journey", "--study", receipt_study, "--part", "pause")
+            assert code == 0 and not err, progress
+            row = progress["steps"]["list"][10]
+            assert row["results"] == [*attempts, *assessments]
+            assert progress["pause"]["kind"] == "blocked" and progress["pause"]["then"] is None
+            assert progress["steps"]["current"]["n"] == (11 if index == 0 else 12)
+            assert row["state"] == ("current" if index == 0 else "done")
+            if index == 1:
+                assert row["panel_line"] == [{"text": lines[-1]}]
+            assert write_journal.entries(receipt_study) == before_read
 
         with monkeypatch.context() as fixture:
             fixture.setattr(decisions, "held_ids", lambda _: set(cited))
