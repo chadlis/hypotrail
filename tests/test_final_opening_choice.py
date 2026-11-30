@@ -82,8 +82,16 @@ def test_refuses_slot_outside_adopted_models(slot):
     ({"opened_in_walk": True}, {}),
     ({"opened_in_walk": True}, {"public_check": 0}),
     ({"opened_in_walk": True}, {"public_check": True}),
+    ({"opened_in_walk": True}, {"public_check": 4.5}),
 ])
 def test_opening_choice_requires_an_explicit_sealed_walk_partition(final_test, memberships):
     inputs = context()
     inputs["declaration"].update(final_test=final_test, memberships=memberships)
     assert bind_opening_choice(**inputs, value={"model": "fit.linear", "rule": None}) is None
+
+
+def test_accepts_integral_float_membership_allowed_by_the_workload_schema():
+    inputs = context()
+    inputs["declaration"]["memberships"]["public_check"] = 4.0
+    bound = bind_opening_choice(**inputs, value={"model": "fit.linear", "rule": None})
+    assert bound is not None and bound.configuration == "linear"

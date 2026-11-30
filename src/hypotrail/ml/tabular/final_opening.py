@@ -129,9 +129,10 @@ def bind_opening_choice(*, revision, declaration, selection, criterion, value) -
     final_test = declaration.get("final_test")
     memberships = declaration.get("memberships")
     sealed_size = memberships.get(PUBLIC_CHECK) if isinstance(memberships, dict) else None
+    integral_size = type(sealed_size) is int or (type(sealed_size) is float and sealed_size.is_integer())
     if (
         not isinstance(final_test, dict) or final_test.get("opened_in_walk") is not True
-        or type(sealed_size) is not int or sealed_size <= 0
+        or not integral_size or sealed_size <= 0
     ):
         return None
     choice = selection.get("model_choice")
