@@ -1932,7 +1932,7 @@
   {
    "code": {
     "dirty": "DIRTY",
-    "revision": "7397c585ee5111524c847a64be9c9480eae21d69"
+    "revision": "COMMIT"
    },
    "configuration_digests": {
     "ebm": "SHA256",

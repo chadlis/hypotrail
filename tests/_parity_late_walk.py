@@ -163,6 +163,7 @@ def walk(study, observe=lambda state, read: None):
 KEPT = Path(__file__).resolve().parent.parent / "clients" / "vscode" / "test" / "cli" / "parity-mpg"
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 _DIGEST = re.compile(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])")
+_GIT_COMMIT = re.compile(r"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])")  # the checkout that wrote a record
 _PLACEHOLDER = re.compile(r"(?:[a-z_]+-)?(?:SHA256|UUID|SHORT)")
 _SHORT = re.compile(r"\b([a-z_]+)-[0-9a-f]{16}\b")
 _TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:\+00:00|Z)")
@@ -191,7 +192,7 @@ def _rounded(value):
 def kept_text(raw: str, study) -> str:
     """A read as kept: record IDs, digests, times and the scratch folder replaced, floats at six significant digits."""
     text = _UUID.sub("UUID", raw.replace(str(study), "SCRATCH"))
-    text = _SHORT.sub(r"\1-SHORT", _TIME.sub("TIME", _DIGEST.sub("SHA256", text)))
+    text = _SHORT.sub(r"\1-SHORT", _TIME.sub("TIME", _GIT_COMMIT.sub("COMMIT", _DIGEST.sub("SHA256", text))))
     return json.dumps(_rounded(json.loads(text)), ensure_ascii=False, indent=1, sort_keys=True) + "\n"
 
 
