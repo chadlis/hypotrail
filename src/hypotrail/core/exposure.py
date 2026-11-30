@@ -41,7 +41,7 @@ from pathlib import Path
 from hypotrail.core import artifacts, canonical, contracts, environment, protocol_check, study_write
 from hypotrail.core import study as layout
 from hypotrail.core.attempts import now
-from hypotrail.core.errors import InvalidInputError
+from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.core.revisions import REVISIONS_DIR
 
 STAGE = "exposure"
@@ -76,11 +76,15 @@ def read_freeze(study, number: int):
     return layout.read_record(study, freeze_path(number))
 
 
-def freeze_records(study) -> list:
-    """Every freeze record of the Study, in order of revision number."""
+def _freeze_paths(study):
     folder = Path(study) / REVISIONS_DIR
     numbers = sorted(int(p.name) for p in folder.iterdir() if p.name.isdigit() and (p / FREEZE_NAME).is_file()) if folder.is_dir() else []
-    return [layout.read_record(study, freeze_path(number)) for number in numbers]
+    return (freeze_path(number) for number in numbers)
+
+
+def freeze_records(study) -> list:
+    """Every freeze record of the Study, in order of revision number."""
+    return [layout.read_record(study, relative) for relative in _freeze_paths(study)]
 
 
 def entries(study) -> list:
@@ -88,12 +92,23 @@ def entries(study) -> list:
     return layout.read_records(study, JOURNAL_DIR)
 
 
-def first_freeze(study):
+def first_freeze(study, *, read_record=None):
     """The freeze record the Study's first journal entry follows, or None while the journal is empty."""
-    journal = entries(study)
-    if not journal:
+    if read_record is None:
+        journal = entries(study)
+        if not journal:
+            return None
+        return next(freeze for freeze in freeze_records(study) if freeze["freeze_id"] == journal[0]["freeze_id"])
+
+    names = layout.record_names(study, JOURNAL_DIR)
+    if not names:
         return None
-    return next(freeze for freeze in freeze_records(study) if freeze["freeze_id"] == journal[0]["freeze_id"])
+    first = read_record(study, f"{JOURNAL_DIR}/{names[0]}")
+    for relative in _freeze_paths(study):
+        freeze = read_record(study, relative)
+        if freeze["freeze_id"] == first["freeze_id"]:
+            return freeze
+    raise IntegrityError("ARTIFACT_INTEGRITY", "The first Exposure has no matching freeze record.", stage=STAGE)
 
 
 def summary(study) -> dict:
@@ -133,11 +148,11 @@ def configuration_digest_of(manifest: dict):
     return configuration_digest(declared, configuration.get("system_text"))
 
 
-def is_informed(study, configuration_digest) -> bool:
+def is_informed(study, configuration_digest, *, read_record=None) -> bool:
     """True when the Study has had its first Exposure and its first freeze record does not hold this Configuration."""
     if configuration_digest is None:
         return False
-    first = first_freeze(study)
+    first = first_freeze(study, read_record=read_record)
     return first is not None and configuration_digest not in first["configuration_digests"].values()
 
 
@@ -149,14 +164,14 @@ def import_mark(study) -> dict:
     return {"check_informed": True} if entries(study) else {}
 
 
-def marks(study, manifests=(), assessments=()) -> dict:
+def marks(study, manifests=(), assessments=(), *, read_record=None) -> dict:
     """`{"check_informed": True}` when a Configuration used by these records is marked, `{}` otherwise.
 
     A record already marked stays so; a Configuration is judged by its digest against the Study's first freeze
     record at the time of writing.
     """
     marked = any(a.get("check_informed") for a in assessments) or any(
-        m.get("check_informed") or is_informed(study, configuration_digest_of(m)) for m in manifests
+        m.get("check_informed") or is_informed(study, configuration_digest_of(m), read_record=read_record) for m in manifests
     )
     return {"check_informed": True} if marked else {}
 

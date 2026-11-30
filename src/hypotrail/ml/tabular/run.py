@@ -165,7 +165,7 @@ def _record_fit(
         study, write, request_id=request_id, operation="execute", mode=MODE,
         effective_config=effective_config, code_environment=code_environment,
         input_refs=[workload_ref, data.population], produce=produce, retry_of=retry_of,
-        marks=exposure.marks(study, [{"effective_config": effective_config}]),
+        marks=exposure.marks(study, [{"effective_config": effective_config}], read_record=models_records.read_exposure_record if bound else None),
     )
     return terminal, False
 
