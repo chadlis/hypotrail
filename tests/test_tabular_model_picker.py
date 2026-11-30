@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from hypotrail.ml.tabular import journey
+from hypotrail.core import journey as guide
 
 
 @pytest.mark.parametrize("status", ["met", "not_met", "uncertain", "not_assessed"])
@@ -41,3 +42,31 @@ def test_single_variant_and_rmse_keep_the_original_regression_summary():
     ]
     assert "the mean absolute error (MAE) and its paired interval" in templates["digest"][0]
     assert templates["digest"][0].endswith("The success criterion is not met on the development set.")
+
+
+def test_model_choice_explanation_cites_the_checked_comparison():
+    checked = {"verified_comparison": {
+        "comparison_id": "synthetic-comparison",
+        "tabular": {
+            "models": {"control": {"mae": 7.25}, "candidate": {"mae": 3.75, "mean_residual": 0.25}},
+            "differences": {"mae": {"point": -3.50, "low": -4.0, "high": -3.0}},
+        },
+    }}
+    declaration = {
+        "target_unit": "mpg", "brief": {"objective": "Test a synthetic prediction."},
+    }
+    templates, facts, resolver = journey._model_choice_explanation(checked, declaration, workload_id="synthetic")
+    explanation = guide.enrich({}, {"explain": templates}, resolver, facts=facts)["explain"]
+    cited = [part for part in explanation if "record_id" in part]
+    assert [(part["path"], part["text"]) for part in cited] == [
+        ("tabular.models.candidate.mae", "3.75"),
+        ("tabular.models.control.mae", "7.25"),
+        ("tabular.differences.mae.point", "-3.50"),
+        ("tabular.differences.mae.low", "-4.00"),
+        ("tabular.differences.mae.high", "-3.00"),
+        ("tabular.models.candidate.mean_residual", "0.25"),
+    ]
+    assert {part["record_id"] for part in cited} == {"synthetic-comparison"}
+    text = "".join(part["text"] for part in explanation)
+    assert "The intended use is: Test a synthetic prediction" in text
+    assert text.endswith("Changing the model choice reuses the stored predictions and the evaluation; nothing is refitted.")

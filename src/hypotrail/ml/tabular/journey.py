@@ -770,6 +770,8 @@ def read(
             )
             checked = models_records.choice_selection_evidence(token, criterion_for="linear")
             context, templates = _model_choice_picker(checked) if checked is not None else ({"availability": "blocked"}, {})
+            if checked is not None:
+                templates["explain"], facts, resolver = _model_choice_explanation(checked, declaration, workload_id=spec["workload"])
         elif current["step"] == _MODEL_VARIANT and model_selection is not None:
             recorded_questions = {
                 row["question_id"] for row in scoped_records if row["revision"] == spec["revision"]
@@ -974,6 +976,41 @@ def _model_choice_picker(checked: Mapping) -> tuple[guide.PauseContext, guide.Pa
         "question": copy["pickers"]["questions"]["model_choice"], "choice_options": options,
         "cited_ids": list(checked["comparison_ids"]),
     }, {"digest": [summary]}
+
+
+def _model_choice_explanation(checked: Mapping, declaration: Mapping, *, workload_id: str):
+    """Fill the frozen Step 12 explanation from the authenticated linear Comparison."""
+    reference = checked["verified_comparison"]
+    copy = _catalog("steps")["steps"]["model_choice"]
+    concept = _catalog("glossary")["terms"][copy["concept"]]
+    example = concept["cited_example"].replace("<unit>", declaration["target_unit"])
+    templates = [
+        f'**{concept["term"]}**: {concept["definition"]} {example}',
+        *(copy[key] for key in ("context", "method", "interpretation", "consequence")),
+    ]
+    intent = declaration["brief"]["objective"]
+    if (
+        workload_id == "auto_mpg" and declaration.get("data_source") == _AUTO_MPG_DATA_SOURCE
+        and declaration["prediction_moment"] == _AUTO_MPG_PREDICTION_MOMENT
+    ):
+        intent = "Exercise: estimate a future model fuel efficiency from technical characteristics"
+    paths = {
+        "models.[fit.linear].mae": "tabular.models.candidate.mae",
+        "models.[fit.baseline].mae": "tabular.models.control.mae",
+        "models.[fit.linear].mean_residual": "tabular.models.candidate.mean_residual",
+        **{f"deltas.[fit.linear].mae.{key}": f"tabular.differences.mae.{key}" for key in ("point", "low", "high")},
+    }
+
+    def resolve(kind, name, source):
+        path = paths.get(source) if (kind, name) == ("slot", "evaluate.regression") else None
+        if path is None:
+            return Unavailable.MISSING
+        value = reference
+        for key in parse_path(path):
+            value = value[key]
+        return CitedValue(value, path, reference["comparison_id"], "f2")
+
+    return templates, {"intended_use": intent.removesuffix(".")}, resolve
 
 
 def _variant_review(study, spec, workload) -> tuple[guide.PauseContext, guide.PauseTemplates]:
