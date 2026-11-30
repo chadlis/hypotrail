@@ -4,6 +4,7 @@ from copy import deepcopy
 from io import BytesIO
 from pathlib import Path
 import os
+import shutil
 
 import pytest
 
@@ -65,7 +66,7 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
         assert write_journal.entries(study) == before
         return result
 
-    def bind(entries=None, *, preparation=prepared):
+    def bind(entries=None, *, preparation=prepared, full=False):
         before = write_journal.entries(study)
 
         def forbidden_scan(*_args, **_kwargs):
@@ -88,7 +89,7 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
                 development_sha256=pin,
             )
         assert write_journal.entries(study) == before
-        return result.progress
+        return result if full else result.progress
 
     assert progress() == bind() == (None, None)
     with pytest.raises(IntegrityError, match="Models"):
@@ -123,6 +124,7 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
     duplicate[0:2] = anchor[distribution_end - 1:distribution_end + 1]
     with pytest.raises(IntegrityError, match="Models"):
         bind(duplicate)
+    initial = bind(full=True)
     results = []
     for index, configuration in enumerate(("mean_baseline", "linear")):
         code, ran, err = execute(study, configuration, sequence=len(anchor) + 4 * index, request_id=requests[index])
@@ -180,12 +182,95 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
                     )
                 assert caught.value.code == "PUBLIC_CHECK_REFUSED"
 
+        # The normal writer on an identical Study supplies every expected output field and byte.
+        twin = tmp_path / f"ordinary-{index}"
+        shutil.copytree(study, twin)
         code, scored, err = run_json(
-            "assess", "--study", study, "--observations", observations, "--scorer", scorer_id,
+            "assess", "--study", twin, "--observations", observations, "--scorer", scorer_id,
             "--references", "tabular_dev", "--read-sequence", len(entries),
         )
         assert code == 0 and err == "", scored
-        results.append((attempt_id, observations, scored["assessment"]["assessment_id"]))
+
+        def score(folder=study, identifier=observations, scorer=scorer_id, handoff=initial):
+            return models_records.assess_model(
+                folder, handoff, identifier, scorer, "tabular_dev", read_sequence=len(entries),
+            )
+
+        with monkeypatch.context() as guard:
+            def forbidden(*args, **kwargs):
+                pytest.fail("Models Assessment opened unrelated evidence")
+
+            guard.setattr(layout, "find_observation_set", forbidden)
+            guard.setattr(layout, "assessment_records", forbidden)
+            with pytest.raises(IntegrityError, match="Models"):
+                score(folder=twin)
+            with pytest.raises(IntegrityError, match="Models"):
+                score(identifier=attempt_id)
+            with pytest.raises(IntegrityError, match="Models"):
+                score(scorer="regression_rmse_v1")
+
+            # An old receipt with the same Observation cannot certify a first Assessment.
+            duplicate = deepcopy(entries)
+            duplicate[1]["written"] = list(duplicate[1]["written"]) + [duplicate[-1]["written"][1]]
+            duplicate_handoff = bind(duplicate[:len(anchor)], full=True)
+            with monkeypatch.context() as synthetic:
+                synthetic.setattr(write_journal, "entries", lambda _: duplicate)
+                with pytest.raises(IntegrityError, match="Models"):
+                    score(handoff=duplicate_handoff)
+
+            if index == 1:
+                # The generic writer created this real Assessment of the linear
+                # Observation on the twin. Its receipt cannot satisfy the baseline slot.
+                other = scored["assessment"]["assessment_id"]
+                shutil.copytree(twin / "assessments" / other, study / "assessments" / other)
+                misplaced = deepcopy(entries)
+                misplaced[-3]["written"] = [{"kind": study_write.ASSESSMENT, "id": other}]
+                with monkeypatch.context() as synthetic:
+                    synthetic.setattr(write_journal, "entries", lambda _: misplaced)
+                    with pytest.raises(IntegrityError, match="Models"):
+                        score()
+
+            for name in ("predictions.csv", "references.csv", "observations.csv"):
+                point = study / "attempts" / attempt_id / name
+                backup = point.with_suffix(".backup")
+                point.rename(backup)
+                point.symlink_to(backup)
+                original_open = Path.open
+
+                def refuse_alias(path, *args, **kwargs):
+                    assert path not in (point, backup), "opened an aliased point before checking ownership"
+                    return original_open(path, *args, **kwargs)
+
+                try:
+                    with monkeypatch.context() as synthetic:
+                        synthetic.setattr(Path, "open", refuse_alias)
+                        with pytest.raises(IntegrityError, match="Models"):
+                            score()
+                finally:
+                    point.unlink()
+                    backup.rename(point)
+            manifest_path = study / layout.attempt_manifest_path(attempt_id)
+            original_manifest = manifest_path.read_bytes()
+            mismatched = canonical.loads(original_manifest)
+            mismatched["output_refs"][0]["sha256"] = "0" * 64
+            manifest_path.write_bytes(canonical.dumps(mismatched))
+            try:
+                with pytest.raises(IntegrityError, match="Models"):
+                    score()
+            finally:
+                manifest_path.write_bytes(original_manifest)
+            assert write_journal.entries(study) == entries
+            record = score()
+        ordinary = dict(scored["assessment"])
+        def content(folder, result):
+            result = dict(result)
+            result.pop("recorded_at")
+            result.pop("assessment_id")
+            ref = result.pop("per_item_ref")
+            return result, artifacts.read_verified(folder, ref), {key: val for key, val in ref.items() if key != "path"}
+
+        assert content(study, record) == content(twin, ordinary)
+        results.append((attempt_id, observations, record["assessment_id"]))
         assert progress() == tuple([*results, *([None] if index == 0 else [])])
         if index == 0:
             with pytest.raises(IntegrityError, match="Models"):
@@ -289,6 +374,27 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
             frozen.unlink()
             backup.rename(frozen)
     assert write_journal.entries(study) == journal
+
+
+def test_models_owned_read_rejects_an_alias_substituted_at_open(tmp_path, monkeypatch):
+    attempt = tmp_path / "attempts" / "synthetic"
+    attempt.mkdir(parents=True)
+    point = attempt / "references.csv"
+    point.write_bytes(b"synthetic references")
+    elsewhere = tmp_path / "unrelated"
+    elsewhere.write_bytes(b"synthetic unrelated bytes")
+    original_open = os.open
+
+    def substitute(name, flags, *args, **kwargs):
+        if name == point.name:
+            point.unlink()
+            point.symlink_to(elsewhere)
+        return original_open(name, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", substitute)
+    with pytest.raises(IntegrityError, match="Models"):
+        models_records._owned_bytes(tmp_path, "attempts/synthetic/references.csv")
+    assert point.is_symlink()
 
 
 def test_models_refuses_the_unrelated_assessment_before_the_body(tmp_path, monkeypatch):

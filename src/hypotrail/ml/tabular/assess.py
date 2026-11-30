@@ -65,12 +65,15 @@ def development_observation_record(study: Path, spec: dict, observation_set_id: 
     return observation, manifest, references
 
 
-def development_values(study: Path, observation: dict, references: dict, expected: Sequence[str], *, stage=STAGE) -> tuple[dict, dict]:
+def development_values(
+    study: Path, observation: dict, references: dict, expected: Sequence[str], *, stage=STAGE, read_verified=None,
+) -> tuple[dict, dict]:
     """Read the verified predictions and targets in the Reference artifact's row order."""
+    read_verified = read_verified or artifacts.read_verified
     for ref in observation["raw_refs"]:
-        artifacts.read_verified(study, ref)
-    observations = csv_rows(artifacts.read_verified(study, observation["normalized_ref"]))
-    targets = csv_rows(artifacts.read_verified(study, references))
+        read_verified(study, ref)
+    observations = csv_rows(read_verified(study, observation["normalized_ref"]))
+    targets = csv_rows(read_verified(study, references))
     predicted = {row["row_id"]: row["y_pred"] for row in observations if row["status"] == "produced"}
     observed = {row["row_id"]: row["y_true"] for row in targets}
     if (
@@ -89,10 +92,12 @@ def development_values(study: Path, observation: dict, references: dict, expecte
     return observed, predicted
 
 
-def read_development_observations(study: Path, observation: dict, references: dict, *, stage: str) -> tuple[list, list, list]:
+def read_development_observations(
+    study: Path, observation: dict, references: dict, *, stage: str, read_verified=None,
+) -> tuple[list, list, list]:
     """Read aligned IDs, targets and predictions in canonical Assessment order."""
-    expected = layout.expected_row_ids(study, observation["population_ref"], DEV)
-    observed, predicted = development_values(study, observation, references, expected, stage=stage)
+    expected = layout.expected_row_ids(study, observation["population_ref"], DEV, read_verified=read_verified)
+    observed, predicted = development_values(study, observation, references, expected, stage=stage, read_verified=read_verified)
     return expected, [observed[row_id] for row_id in expected], [predicted[row_id] for row_id in expected]
 
 
@@ -112,7 +117,20 @@ def assess_locked(
             details={"scorer": scorer.id, "scorer_domain": scorer.domain, "observation_set_domain": scorers.REGRESSION},
         )
     observation, manifest, references = development_observation_record(study, spec, observation_set_id, stage=STAGE)
-    expected, values, predictions = read_development_observations(study, observation, references, stage=STAGE)
+    return publish_development_assessment(study, write, spec, observation, manifest, references, scorer)
+
+
+def publish_development_assessment(
+    study: Path, write: study_write.Write, spec: dict, observation: dict, manifest: dict,
+    references: dict, scorer: scorers.Scorer, *, first_count: int | None = None, read_verified=None,
+) -> dict:
+    """Score and publish under the Assessment lock, using the verified Models count for a first Assessment."""
+    observation_set_id = observation["observation_set_id"]
+    expected, values, predictions = read_development_observations(
+        study, observation, references, stage=STAGE, read_verified=read_verified,
+    )
+    if first_count is not None and len(expected) != first_count:
+        raise _invalid_observations()
     try:
         results = regression_metrics(values, predictions)
     except (OverflowError, ValueError):
@@ -136,7 +154,7 @@ def assess_locked(
         "observation_set_id": observation_set_id, "references_ref": references, "scorer": scorer_record,
         "counts": summary["counts"], "per_item_ref": per_item_ref, "metrics": summary["metrics"],
         "limitations": summary["limitations"], "study_revision": revisions.identity(spec), "recorded_at": now(),
-        "rescoring": rescoring.describe(
+        "rescoring": None if first_count is not None else rescoring.describe(
             study, observation_set_id=observation_set_id, scorer=scorer_record, references_ref=references, per_item=per_item,
         ),
         **exposure.marks(study, [manifest]),
