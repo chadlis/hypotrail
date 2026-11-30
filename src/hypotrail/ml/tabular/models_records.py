@@ -5,6 +5,7 @@ import re
 import stat
 from collections.abc import Mapping, Sequence
 from contextlib import ExitStack, contextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -173,7 +174,7 @@ def _require_frozen_inputs(study: Path, spec: Mapping) -> None:
 
 def _attempt_observation(
     study: Path, spec: dict, workload: dict, configuration: str, request: str,
-    development_sha256: str, attempt_id: str, observation_set_id: str, preparation: Mapping | None, *, owned_handles=False,
+    development_sha256: str, attempt_id: str, observation_set_id: str, preparation: Mapping | None, *, owned_handles=False, variant: Mapping | None = None,
 ) -> tuple[dict, dict, dict, int]:
     _require_owned_path(study, layout.attempt_manifest_path(attempt_id))
     if owned_handles:
@@ -183,7 +184,9 @@ def _attempt_observation(
         manifest = layout.read_manifest(study, attempt_id)
     effective = manifest["effective_config"]
     exposure.refuse_public_check(PUBLIC_CHECK, effective.get("partition"), (effective.get("bounds") or {}).get("fit_partition"))
-    declared = {"kind": configuration}
+    if variant is not None and canonical.dumps(effective.get("study_revision")) != canonical.dumps(revisions.identity(spec)):
+        raise _invalid_prefix()
+    declared = dict(variant) if variant is not None else {"kind": configuration}
     if preparation is not None:
         declared["preparation"] = dict(preparation)
     expected_configuration = {"id": configuration, "declared": declared}
@@ -624,16 +627,94 @@ def models_diagnostics(evidence: ModelsEvidence) -> dict:
     )
 
 
+class VariantFit(NamedTuple):
+    attempt_id: str
+    observation_set_id: str
+
+
+def variant_requests(spec: Mapping, decision: Mapping, chosen: Sequence[str]) -> tuple[str, ...]:
+    """Derive a request for each ordered slot of the recorded Variants selection."""
+    return tuple(
+        "journey-variant-" + canonical.digest([spec["revision"], decision["decision_id"], decision["option_id"], slot, configuration])
+        for slot, configuration in enumerate(chosen, 1)
+    )
+
+
+def _variant_preparation(evidence: ModelsEvidence, variant: Mapping) -> "Preparation":
+    preparation = evidence.preparation
+    if variant["kind"] != "drop_group":
+        return preparation
+    inputs = {*preparation.numeric, *preparation.categorical}
+    removed = {name for name in inputs if evidence.declaration["columns"][name].get("group") == variant["group"]}
+    if not removed or removed == inputs:
+        raise _invalid_prefix()
+    # T15a removes these predictors from the design; the adopted fold plan stays
+    # tied to the same Development evidence used to construct the linear model.
+    return replace(preparation, **{
+        field: tuple(name for name in getattr(preparation, field) if name not in removed)
+        for field in ("numeric", "categorical", "log_transform", "missing_indicators")
+    })
+
+
+def variant_fit_receipts(
+    evidence: ModelsEvidence, entries: Sequence[Mapping], decision: Mapping, chosen: Sequence[str],
+) -> tuple[VariantFit, ...]:
+    """Read the exact fit prefix after the caller's authenticated applying Variants Decision."""
+    from hypotrail.ml.tabular import variants
+
+    evaluator.refuse_protected(evidence.spec, stage=_STAGE)
+    if (
+        decision["revision"] != evidence.spec["revision"] or decision["question_id"] != "journey:model_variant"
+        or decision["option_id"] != variants.variant_choice_id(evidence.declaration, chosen)
+        or not decisions.receipt_matches(entries, decision)
+    ):
+        raise _invalid_prefix()
+    fits = []
+    start = decision["write_sequence"] + 1
+    for slot, (configuration, request) in enumerate(zip(chosen, variant_requests(evidence.spec, decision, chosen), strict=True)):
+        offset = start + 2 * slot
+        positions = [i for i, entry in enumerate(entries) if entry.get("request_id") == request]
+        if not positions:
+            continue
+        if slot != len(fits) or positions not in ([offset], [offset, offset + 1]):
+            raise _invalid_prefix()
+        begin = entries[offset]
+        if begin["phase"] != write_journal.BEGIN or begin["command"] != study_write.RUN_ML:
+            raise _invalid_prefix()
+        if len(positions) == 1:
+            continue
+        end = entries[offset + 1]
+        if end["phase"] == write_journal.END and end["command"] == study_write.RUN_ML and end.get("outcome") in (
+            write_journal.FAILED, write_journal.REFUSED,
+        ):
+            continue
+        attempt_id, observation_id = _written_ids(entries[offset:offset + 2], study_write.RUN_ML, request, study_write.ATTEMPT, "observation_set")
+        _require_fresh_ids(entries[:offset], attempt_id, observation_id)
+        _require_fresh_ids(entries[offset + 2:], attempt_id, observation_id)
+        variant = variants.declared_variant(evidence.declaration, configuration)
+        observation, _, references, _ = _attempt_observation(
+            evidence.study, evidence.spec, layout.tabular_workload_ref(evidence.spec), configuration, request,
+            evidence.development_sha256, attempt_id, observation_id, _variant_preparation(evidence, variant).manifest(),
+            owned_handles=True, variant=variant,
+        )
+        for ref in (*observation["raw_refs"], observation["normalized_ref"], references):
+            _require_owned_path(evidence.study, ref["path"])
+        fits.append(VariantFit(attempt_id, observation_id))
+    return tuple(fits)
+
+
 def variant_selection(
     evidence: ModelsEvidence, entries: Sequence[Mapping], *, recorded_decisions: Sequence[dict] = (),
 ) -> dict | None:
     """Draft Variants from the Models evidence and recorded run metadata."""
     from hypotrail.ml.tabular import variants
 
-    if entries and entries[-1]["phase"] == write_journal.BEGIN and entries[-1]["command"] == study_write.RUN_ML:
+    running = bool(entries and entries[-1]["phase"] == write_journal.BEGIN and entries[-1]["command"] == study_write.RUN_ML)
+    if running and not any(row.get("question_id") == "journey:model_variant" for row in recorded_decisions):
         # A started Attempt can consume a place before its ID reaches an end receipt.
         return None
-    values = models_diagnostics(evidence)
+    evaluator.refuse_protected(evidence.spec, stage=_STAGE)
+    values = None if running else models_diagnostics(evidence)
     manifests = []
     # The writer counts an Attempt once its manifest exists, even without an end receipt.
     for identifier in layout.attempt_ids(evidence.study):
@@ -646,7 +727,10 @@ def variant_selection(
         manifests.append(manifest)
     baseline, linear = evidence.records
     pair = (baseline.ids.assessment_id, linear.ids.assessment_id)
-    selection = variants.selection_from_diagnostics(evidence.declaration, evidence.spec, manifests, values, pair, include_flags=True)
+    selection = (
+        {"adopted": (), "cited_ids": pair} if running
+        else variants.selection_from_diagnostics(evidence.declaration, evidence.spec, manifests, values, pair, include_flags=True)
+    )
     if not recorded_decisions:
         return selection
 
@@ -676,9 +760,16 @@ def variant_selection(
                 raise _invalid_prefix() from None
             row["applies"] = len(used.union(chosen)) <= variants.MAX_VARIANTS
             if row is latest and row["applies"]:
-                selection.update(adopted=chosen, decision=row)
+                fits = variant_fit_receipts(evidence, entries, row, chosen)
+                if running:
+                    requests = variant_requests(evidence.spec, row, chosen)
+                    if len(fits) == len(chosen) or entries[-1]["request_id"] != requests[len(fits)]:
+                        return None
+                selection.update(adopted=chosen, decision=row, fits=fits)
 
     # The path keeps an earlier applicable value even when the newer record
     # reopens this step. Only the current applicable record can authorize work.
+    if running and not selection["adopted"]:
+        return None
     selection["decision_history"] = history
     return selection

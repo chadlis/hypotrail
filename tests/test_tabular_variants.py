@@ -90,7 +90,7 @@ def test_native_variant_selection_counts_an_interrupted_attempt_after_the_next_w
     monkeypatch.setattr(layout, "read_manifest", read_manifest)
     monkeypatch.setattr(models_records, "models_diagnostics", lambda _: {"linear_checks": {"flags": []}})
     evidence = SimpleNamespace(
-        study=tmp_path, spec=CURRENT, declaration=DECLARATION,
+        study=tmp_path, spec={**CURRENT, "domain": "regression"}, declaration=DECLARATION,
         records=tuple(SimpleNamespace(ids=SimpleNamespace(assessment_id=name)) for name in ("baseline", "linear")),
     )
     entries = [

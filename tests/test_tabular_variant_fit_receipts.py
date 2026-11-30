@@ -39,6 +39,12 @@ def test_selected_variant_fits_use_the_exact_ordered_requests_and_development_re
     )
     evidence = SimpleNamespace(study=study, spec=spec, declaration=declaration,
                                preparation=Preparation.from_workload(declaration), development_sha256=canonical.sha256_hex(export.read_bytes()))
+    plan = {"value": {"rules": [{"rule": "signed_log", "column": "horsepower"}]}}
+    prepared = Preparation.from_workload(declaration).with_adopted(plan, "draft", {"synthetic-quality"})
+    dropped = Preparation.from_workload(declaration, dropped_group="Engine").with_adopted(plan, "draft", {"synthetic-quality"})
+    assert models_records._variant_preparation(
+        SimpleNamespace(preparation=prepared, declaration=declaration), {"kind": "drop_group", "group": "Engine"},
+    ) == dropped
     requests = models_records.variant_requests(spec, decision, chosen)
     assert len(set(requests)) == 2 and requests != models_records.variant_requests(spec, {**decision, "decision_id": "another"}, chosen)
     anchor = write_journal.entries(study)

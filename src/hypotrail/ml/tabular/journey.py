@@ -144,7 +144,7 @@ def declared_choice(pause: Mapping, option_id: str) -> dict | None:
 def _steps_after_data_card(
     status: Mapping, content: Mapping, copy: Mapping, *, split_result: str | None = None, criterion_ready: bool = False,
     structural_results: Sequence[str] = (), preparation_ready: bool = False, training_results: Sequence[str] = (),
-    model_results: Sequence[str] = (),
+    model_results: Sequence[str] = (), variant_selection: Mapping | None = None,
 ) -> dict:
     order = [
         {
@@ -172,6 +172,11 @@ def _steps_after_data_card(
         completion[_TRAIN_EDA] = {"complete": len(training_results) == len(TRAIN_EXPLORATIONS), "results": list(training_results)}
     if model_results:
         completion[_MODELS] = {"complete": len(model_results) == 2, "results": list(model_results)}
+    if variant_selection and variant_selection["adopted"]:
+        fits = variant_selection["fits"]
+        completion[_MODEL_VARIANT] = {
+            "complete": len(fits) == len(variant_selection["adopted"]), "results": [fit.attempt_id for fit in fits],
+        }
     return guide.steps(status, order, content["moments"], completion)
 
 
@@ -479,7 +484,7 @@ def read(
                             steps = _steps_after_data_card(
                                 {"decisions": framing_decisions}, content, copy["companion"], split_result=result,
                                 criterion_ready=True, structural_results=structural_results, preparation_ready=True,
-                                training_results=training_results, model_results=model_results,
+                                training_results=training_results, model_results=model_results, variant_selection=model_selection,
                             )
                         if confirmed is not None and len(training_results) < len(TRAIN_EXPLORATIONS):
                             start = 0 if training_execution else len(training_results)
