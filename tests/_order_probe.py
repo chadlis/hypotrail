@@ -380,19 +380,22 @@ def choice_comparison(tmp_path):
 
     from hypotrail.core import study as layout
     from hypotrail.core.errors import HypotrailError
-    from hypotrail.ml.tabular import comparison
-    from hypotrail.ml.tabular.models_records import VariantEvidence
+    from hypotrail.ml.tabular import comparison, models_records
 
     study, initialize = new_tabular_study(tmp_path)
     ok(initialize(None))
     evidence = SimpleNamespace(study=study, spec=layout.read_spec(study), sequence=seq(study), journal_digest="0" * 64)
-    token = VariantEvidence(evidence, {}, (), ())
+    fits = (models_records.VariantFit("synthetic-attempt", "synthetic-observations"),)
+    token = models_records.VariantEvidence(evidence, {}, ("ridge_stronger",), fits)
 
     def call(read):
-        try:
-            return 0, comparison.compare_choice(study, token, "synthetic-control", "synthetic-candidate", read_sequence=read), ""
-        except HypotrailError as error:
-            return error.exit_code, {"ok": False, "error": error.to_dict()}, error.message
+        with unittest.mock.patch.object(
+            models_records, "_verify_variant_choice", side_effect=AssertionError("An invalid journal reached Variant verification"),
+        ):
+            try:
+                return 0, comparison.compare_choice(study, token, "synthetic-control", "synthetic-candidate", read_sequence=read), ""
+            except HypotrailError as error:
+                return error.exit_code, {"ok": False, "error": error.to_dict()}, error.message
 
     return study, call
 
