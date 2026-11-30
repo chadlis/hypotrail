@@ -1029,7 +1029,35 @@ def _check_linear_conclusion_on_selected_model(tmp_path, native, spec, proposal,
         *(argument for item in proposal["cited_ids"] for argument in ("--artifact", item)),
     )
     assert code == 0 and not err, accepted
-    _check_completed_path(study, spec, layout.tabular_workload_ref(spec), accepted["decision"], monkeypatch)
+    workload = layout.tabular_workload_ref(spec)
+    journal = write_journal.entries(study)
+    criterion, = (row for row in decisions.records(study) if row["question_id"] == "journey:success_criterion")
+    with lock.reader_lock(study):
+        preview = journey.opening_preview_under_lock(study, len(journal))
+        historic = canonical.loads(REFERENCE.with_name("13-final_test.chat.json").read_bytes())[3]
+        assert preview.restatement == historic["record"]["value"]
+        assert preview.question == historic["question"]
+        assert preview.choice.option_id == '{"model":"fit.linear","rule":null}'
+        assert preview.choice.configuration == "linear"
+        assert preview.cited_ids == tuple(sorted([spec["revision"], accepted["decision"]["decision_id"], criterion["decision_id"]]))
+        assert preview.read_sequence == len(journal)
+        assert preview.snapshot_digest == canonical.digest([spec["study_id"], journal])
+        source = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
+        assert (preview.sealed_rows.value, preview.sealed_rows.record_id, preview.sealed_rows.path) == (
+            1, source, "memberships.public_check",
+        )
+        with pytest.raises(HypotrailError) as stale:
+            journey.opening_preview_under_lock(study, len(journal) - 2)
+        assert stale.value.code == "STUDY_CHANGED"
+        with monkeypatch.context() as guard:
+            verified = models_records.verified_decision_index(study, journal)
+            guard.setattr(models_records, "verified_decision_index", lambda *_: {
+                **verified, "synthetic-prior-opening": {"question_id": "journey:final_test"},
+            })
+            with pytest.raises(InvalidInputError, match="final-test opening proposal is unavailable"):
+                journey.opening_preview_under_lock(study, len(journal))
+    assert write_journal.entries(study) == journal
+    _check_completed_path(study, spec, workload, accepted["decision"], monkeypatch)
 
 
 def _check_completed_path(study, spec, workload, model_choice, monkeypatch):

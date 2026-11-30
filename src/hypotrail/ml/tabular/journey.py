@@ -13,6 +13,7 @@ from ...core.errors import IntegrityError, InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
 from . import models_records
 from .development import PIN_ENV
+from .final_opening import OpeningChoice, bind_opening_choice
 from .exploration_records import (
     TARGET_LOOK_COUNT, TRAIN_EXPLORATIONS, current_split, development_look_evidence, journal_before_training,
     preparation_evidence, preparation_receipts_match, target_look_ids, target_looks, training_progress,
@@ -81,6 +82,18 @@ class _CriterionAssessment(TypedDict):
     low: float | None
     high: float | None
     business_met: bool | None
+
+
+class OpeningPreview(NamedTuple):
+    """The proposed opening bound to a read sequence, without confirmation authority."""
+
+    choice: OpeningChoice
+    read_sequence: int
+    snapshot_digest: str
+    cited_ids: tuple[str, ...]
+    question: str
+    restatement: str
+    sealed_rows: CitedValue
 
 
 class FinalConclusionEvidence(NamedTuple):
@@ -410,25 +423,37 @@ def read(
     model_preflight: bool = False, completed_final: models_records.CompletedFinal | None = None,
     final_conclusion: FinalConclusionEvidence | None = None,
     capture_conclusion_option: Callable[[list[Segment]], None] | None = None,
+    capture_opening_preview: Callable[[OpeningPreview], None] | None = None,
 ) -> dict:
     """Read the framing pause from the frozen declaration and the Study's Write journal.
 
     A caller supplying a verified completed opening must hold the same Study lock.
     A pause on that snapshot is available only for the current Conclusion.
     Reporting the criterion outcome requires a caller-verified aggregate and criterion assessment.
+    An opening preview also requires the Study lock and the exact sequence previously read.
     """
     if final_conclusion is not None and (completed_final is None or part != "pause" or value not in (None, "adopt_model")):
         raise _completed_path_unavailable()
     if capture_conclusion_option is not None and (final_conclusion is None or value != "adopt_model"):
         raise _completed_path_unavailable()
-    if completed_final is not None:
+    if completed_final is not None or capture_opening_preview is not None:
         from ...core import study as layout
 
         actual = layout.read_owned_spec(study)
         evaluator.refuse_protected(actual, stage="journey")
+        if actual != spec or actual["domain"] != "regression" or workload != layout.tabular_workload_ref(actual):
+            if completed_final is not None:
+                raise _completed_path_unavailable()
+            raise study_write.invalid_arguments("The proposal requires the current Study and Workload.", study_write.JOURNEY)
+    if capture_opening_preview is not None and (
+        part != "pause" or step != "current" or value is not None or completed_final is not None
+        or capture_models is not None or capture_model_proposal is not None or training_execution
+        or type(at_sequence) is not int or at_sequence < 0
+    ):
+        raise study_write.invalid_arguments("Read the opening proposal at the current pause sequence.", study_write.JOURNEY)
+    if completed_final is not None:
         if (
-            actual != spec or actual["domain"] != "regression" or workload != layout.tabular_workload_ref(actual)
-            or part not in ("path", "pause") or step != "current"
+            part not in ("path", "pause") or step != "current"
             or (value is not None and (
                 part != "pause" or (value not in ("keep_baseline", "inconclusive") and final_conclusion is None)
             ))
@@ -439,7 +464,7 @@ def read(
         step = "current"
     quality_read = part == PREPARATION_QUALITY_PART
     owned_models = capture_model_proposal is not None
-    owned_reads = owned_models or completed_final is not None
+    owned_reads = owned_models or completed_final is not None or capture_opening_preview is not None
     model_selection_value = value if owned_models else None
     if owned_models:
         value = None  # Interpret the selection only at the matching current model pause.
@@ -456,6 +481,19 @@ def read(
             raise write_journal.study_changed(at_sequence, sequence, journal[at_sequence:])
         if journal and journal[-1]["phase"] == write_journal.BEGIN:
             raise _quality_unavailable()
+    if capture_opening_preview is not None:
+        if at_sequence > sequence:
+            raise write_journal.sequence_ahead(at_sequence, sequence)
+        if at_sequence != sequence:
+            raise write_journal.study_changed(at_sequence, sequence, journal[at_sequence:])
+        owned_decisions = models_records.verified_decision_index(study, journal)
+        if (
+            (journal and journal[-1]["phase"] == write_journal.BEGIN)
+            or any(row["question_id"] == "journey:final_test" for row in owned_decisions.values())
+            or any(item["kind"] in (study_write.FREEZE, study_write.EXPOSURE)
+                   for row in journal for item in row.get("written", ()))
+        ):
+            raise study_write.invalid_arguments("The final-test opening proposal is unavailable.", study_write.JOURNEY)
     opening = None
     final_state = "sealed"
     if completed_final is not None:
@@ -490,7 +528,7 @@ def read(
         context, templates = _preparation_review(study, spec, declaration, framing, value, marked_only=marked_preparation)
     # Current framing only authorizes the revision and its selected Exploration evidence.
     read_decisions = models_records.owned_decisions if owned_models else decisions.records
-    if completed_final is not None:
+    if completed_final is not None or capture_opening_preview is not None:
         scoped_records = list(owned_decisions.values())
     else:
         scoped_records = read_decisions(study) if step == "current" else None
@@ -987,11 +1025,30 @@ def read(
             reason = guide_copy["recommendation"].format(reason=guide_copy["recommendation_reasons"]["final_test"])
             templates = {"digest": [summary["final_test"], reason, summary["final_count"]]}
             workload_id = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
-            values = {
-                "sealed_rows": CitedValue(
-                    declaration["memberships"][PUBLIC_CHECK], f"memberships.{PUBLIC_CHECK}", workload_id, "int",
-                ),
-            }
+            sealed_rows = CitedValue(
+                declaration["memberships"][PUBLIC_CHECK], f"memberships.{PUBLIC_CHECK}", workload_id, "int",
+            )
+            values = {"sealed_rows": sealed_rows}
+            if capture_opening_preview is not None and choice["option_id"] == "fit.linear":
+                latest, applicable = guide.step_decisions(framing_history(_SUCCESS_CRITERION))
+                criterion = applicable.get(_SUCCESS_CRITERION)
+                if criterion is not None and criterion is latest[_SUCCESS_CRITERION]:
+                    bound = bind_opening_choice(
+                        revision=spec["revision"], declaration=declaration, selection=model_selection,
+                        criterion=criterion, value={"model": choice["option_id"], "rule": None},
+                    )
+                    if bound is not None:
+                        restatement = (
+                            'You open the final test once, for the linear model and the criterion fixed in advance; '
+                            'its figures are the result, even a disappointing one, and any later change is labelled '
+                            '"after the final test".'
+                        )
+                        question = f'{restatement}\n\n{copy["pickers"]["questions"]["adopt"]}'
+                        capture_opening_preview(OpeningPreview(
+                            bound, sequence, canonical.digest([spec["study_id"], journal]),
+                            tuple(sorted([bound.revision, bound.choice_id, bound.criterion_id])),
+                            question, restatement, sealed_rows,
+                        ))
         elif current["step"] == _MODEL_VARIANT and model_selection is not None:
             if capture_model_proposal is not None:
                 capture_model_proposal((models, (spec["revision"], *(item.assessment_id for item in models.progress))))
@@ -1040,6 +1097,23 @@ def read(
         "whatif": None,
         "after": None,
     }
+
+
+def opening_preview_under_lock(study: Path, read_sequence: int) -> OpeningPreview | None:
+    """Read the preconfirmation proposal from owned metadata while holding the Study lock."""
+    from ...core import study as layout
+
+    spec = layout.read_owned_spec(study)
+    evaluator.refuse_protected(spec, stage="journey")
+    workload = layout.tabular_workload_ref(spec)
+    if spec["domain"] != "regression" or workload is None:
+        return None
+    previews: list[OpeningPreview] = []
+    read(
+        study, spec, workload, part="pause", since=None, language="en", at_sequence=read_sequence,
+        capture_opening_preview=previews.append,
+    )
+    return previews[0] if previews else None
 
 
 def prepare_linear_conclusion_answer(
