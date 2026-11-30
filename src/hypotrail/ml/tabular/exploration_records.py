@@ -1,20 +1,15 @@
 """Project development looks from the Study's completed exploration Writes."""
 
-import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from hypotrail.core import artifacts, study_write, write_journal
+from hypotrail.core import artifacts, evaluator, explorations, revisions, study_write, write_journal
 from hypotrail.core.errors import IntegrityError
+from hypotrail.core.explorations import record_path
+from hypotrail.ml.partitions import DEV
 
 
 _LEGACY_ANALYSES = {b"data_card", b"split", b"quality", b"distribution", b"correlation"}
-
-
-def record_path(identifier: str) -> str:
-    if re.fullmatch(r"exploration-[0-9a-f]{64}", identifier) is None:
-        raise IntegrityError("ARTIFACT_INTEGRITY", "The journal names an invalid exploration ID.", stage="artifact")
-    return f"{study_write.EXPLORATIONS_DIR}/{identifier}.json"
 
 
 def _legacy_look(study: Path, identifier: str) -> bool:
@@ -62,3 +57,44 @@ def target_looks(study: Path, entries: Sequence[Mapping]) -> int:
                 record_path(identifier)
                 observed[identifier] = identifier in target
     return sum(observed.values())
+
+
+def preparation_evidence(
+    study: Path, spec: dict, entries: Sequence[Mapping], *, development_sha256: str,
+    distribution_columns: Sequence[str],
+) -> tuple[tuple[str, dict], dict[str, tuple[str, dict]]] | None:
+    """Resolve the current verified target-free analyses in a captured journal prefix."""
+    evaluator.refuse_protected(spec, stage="artifact")
+    problem = IntegrityError("ARTIFACT_INTEGRITY", "The current preparation evidence could not be verified.", stage="artifact")
+    retained_specs = {kept["revision"]: kept for kept in revisions.revision_specs(study)}
+    quality = ("quality", None)
+    required = {quality, *(("distribution", column) for column in distribution_columns)}
+    selected = {}
+    for write in reversed(tuple(explorations.completed_writes(entries))):
+        if write.reads_target is True:
+            continue
+        header = explorations.read_header(study, write, retained_specs)
+        if header is None:
+            raise problem
+        metadata = header.metadata
+        current = metadata["study_revision"] == spec["revision"]
+        analysis, column = metadata["analysis"], metadata["column"]
+        purpose = analysis, column
+        if current and ((analysis == "quality" and column is not None) or (analysis == "distribution" and not column)):
+            raise problem
+        wanted = current and purpose in required
+        if wanted and metadata["development_sha256"] != development_sha256:
+            raise problem
+        evidence = explorations.verify_body(header)
+        if evidence is None:
+            raise problem
+        if not wanted:
+            continue
+        record = explorations.structural_record(evidence)
+        if record is None or record["values"].get("partition") != DEV or record["values"].get("target_read", False) is not False:
+            raise problem
+        selected[purpose] = (write.identifier, record)
+        required.remove(purpose)
+        if not required:
+            return selected[quality], {name: selected["distribution", name] for name in distribution_columns}
+    return None

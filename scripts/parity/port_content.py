@@ -2596,7 +2596,81 @@ def read_criterion_copy(source: Source) -> dict[str, str]:
             "_num(1 - f, lang, 2)": 'fmt_number(1 - f, "f2")',
         })),
         "lead": named_template(passages[665], read_binding_fields(bindings, "criterion_unit_fields")),
+        **read_criterion_proposal_copy(),
     }
+
+
+
+def _approved_capture(filename: str, digest: str) -> dict:
+    references = Path(__file__).resolve().parents[2] / "tests/fixtures/parity/reference-en"
+    raw = (references / filename).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError(f"The approved English capture changed: {filename}")
+    return json.loads(raw)
+
+
+def _approved_proposal(filename: str, digest: str) -> str:
+    return _approved_capture(filename, digest)["summary"]["next_action"]["pause"]["proposal_text"]
+
+
+def _proposal_slot(filename: str, digest: str, captured: str, field: str) -> str:
+    proposal = _approved_proposal(filename, digest)
+    if proposal.count(captured) != 1:
+        raise ValueError(f"Cannot bind the proposal field in {filename}")
+    return proposal.replace(captured, "{" + field + "}")
+
+
+def read_criterion_proposal_copy() -> dict[str, str]:
+    """Bind the captured Step 6 restatements from the approved English twin."""
+    captures = (
+        (
+            "default", "06-success_criterion-pause.json",
+            "223145c63890d6574a9de1dea40ec718cbe384b93ad2d6017d5a28420f8218f9",
+            ", with the business bar of the brief, an error of at most ",
+        ),
+        (
+            "alternate", "06-success_criterion-pause.20-percent.json",
+            "5a5e8f229ece93816279a649a642c534d7e37540cb7fcbb7b7c5e37a5fb07ae9",
+            " and at most ",
+        ),
+    )
+    templates = {}
+    for name, filename, digest, separator in captures:
+        proposal = _approved_proposal(filename, digest)
+        sentence, found, bar = proposal.removesuffix(".").partition(separator)
+        if not (
+            proposal.endswith(".") and found
+            and re.fullmatch(r"[0-9]+(?:\.[0-9]+)? [^ .]+", bar)
+            and sentence.count("mean absolute error") == 1
+        ):
+            raise ValueError(f"Cannot bind the criterion proposal in {filename}")
+        body, count = re.subn(r"\b[0-9]+%", "{minimum_percent}%", sentence)
+        if count != 1:
+            raise ValueError(f"Cannot bind the criterion minimum in {filename}")
+        templates[f"{name}_proposal"] = body.replace("mean absolute error", "{metric}") + "{business}."
+        templates[f"{name}_proposal_business"] = separator + "{business_bar} {unit}"
+    return templates
+
+
+def read_evidence_reply_values() -> dict:
+    """Keep the old typed values' stable terms for recognizing restatements after replay."""
+    availability = _approved_capture(
+        "03-feature_availability-pause.change.json", "98486b7d3732f31a0af09f22ed3cf58cea88b477cf851d215863804c7990c255",
+    )["before_proposal"]["default_value"]
+    preparation = _approved_capture(
+        "08-preprocessing-pause.change.json", "7f6978c41ad65ffc9918e827b7ca1eb6c83652cf777b8e0a66c99087adff7029",
+    )["before_proposal"]["alternatives"][0]["value"]
+    variants = _approved_capture(
+        "12-model_variant-pause.change.json", "773fbcc4040eaa1d1af7f85318acbba49dbb5d5c8e07fdfeb5d5ee592928786a",
+    )["before_proposal"]["default_value"]["variants"]
+    # The names of the actual features are already in the recorded restatement.
+    # The old receipt's provenance IDs are unnecessary to classify those words.
+    preparation["motivated_by"] = []
+    if preparation.pop("rare_category_min_rows") != 0:
+        raise ValueError("The approved fixed preparation activates rare-category grouping.")
+    for variant in variants:
+        variant["question"] = variant["question"].replace("horsepower and weight", "")
+    return {"feature_availability": availability, "preprocessing": preparation, "model_variant": {"variants": variants}}
 
 
 def read_trial_bibliography(source: Source) -> dict[str, str]:
@@ -3067,7 +3141,13 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 ),
                 "pickers": read_junior_pickers(sources[f"{_ENGINE}/junior.py"]),
                 "guide": read_guide_copy(sources[f"{_ENGINE}/junior.py"]),
-                "trials": read_trial_copy(sources[f"{_ENGINE}/trials.py"]),
+                "trials": {
+                    **read_trial_copy(sources[f"{_ENGINE}/trials.py"]),
+                    "tuned_ebm_proposal": _proposal_slot(
+                        "12-model_variant-pause.json", "7ddb7eb9f95bdd85f2c6fa4b219c39736b45023c6042a4fee8cddebcfb50b6e7",
+                        "horsepower and weight", "features",
+                    ),
+                },
                 "adoption": read_adoption_copy(sources[f"{_ENGINE}/preconditions.py"]),
                 "opening": read_opening_copy(sources[f"{_ENGINE}/opening.py"]),
                 "remedy": read_remedy_copy(sources[f"{_ENGINE}/feasibility.py"]),
@@ -3076,7 +3156,13 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                     sources[f"{_ENGINE}/cmd_data.py"], sources[f"{_ENGINE}/assurance.py"], sources[f"{_ENGINE}/junior.py"],
                 ),
                 "data_card_text": read_data_card_text(sources[f"{_ENGINE}/cmd_data.py"], sources[f"{_ENGINE}/junior.py"]),
-                "preparation": read_preparation_copy(sources[f"{_ENGINE}/drafts.py"]),
+                "preparation": {
+                    **read_preparation_copy(sources[f"{_ENGINE}/drafts.py"]),
+                    "signed_log_proposal": _proposal_slot(
+                        "08-preprocessing-pause.json", "56f628ef9b22c3b38bb435ce01dc926fb22b22b6101be66c8578bd57da0c88de",
+                        "horsepower", "feature",
+                    ),
+                },
                 "companion": {
                     **read_companion_copy(sources[f"{_ENGINE}/companion_env.py"]),
                     **read_companion_figures(sources[f"{_ENGINE}/companion_env.py"]),
@@ -3088,6 +3174,16 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 },
                 "headlines": read_path_headlines(sources[f"{_ENGINE}/junior.py"], sources[f"{_ENGINE}/panel_digest.py"]),
                 "guidance": read_english_pairs(sources[f"{_ENGINE}/guidance.py"], "OPTION_LABELS"),
+                # Parity v1 §4.2 specifies the receipt around the old engine's value and basis.
+                "recorded_decision": {
+                    "card": 'Recorded · {step_name} · {restatement} · your words: "{words}" · {basis} · guided · '
+                            '{mode} in the chat, relayed, not authenticated',
+                    "picked": "picked",
+                    "typed": "typed",
+                    "endorsed": "endorsed",
+                    "restated": "restated",
+                    "evidence_values": read_evidence_reply_values(),
+                },
                 "availability": read_english_pairs(sources[f"{_ENGINE}/case_display.py"], "REASONS"),
                 "audience": {
                     **read_audience_copy(sources[f"{_ENGINE}/audience.py"]),
@@ -3095,6 +3191,17 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                     "guide_status": read_guide_status_copy(sources[f"{_ENGINE}/audience.py"]),
                 },
                 "criterion": read_criterion_copy(sources[f"{_ENGINE}/criterion.py"]),
+                "feature_and_measure_proposals": {
+                    "feature_availability": _approved_proposal(
+                        "03-feature_availability-pause.json",
+                        "86efcfa0551f21424c80c5bcd6ae6a6c04c38d8cb127b2848e27991c16a8f2b4",
+                    ),
+                    "error_metric": _proposal_slot(
+                        "05-error_metric-pause.json",
+                        "a1808a8f7f1acb0c0b2f133a2a247649f686ed533e398fe3ed8369cfb7434b20",
+                        "mean absolute error (MAE)", "measure",
+                    ).replace("in mpg,", "in {unit},"),
+                },
             },
             "panel": {name: read_panel_copy(sources[f"{_COPY}/{name}.js"], include_reference_copy=True)
                       for name in _PANEL_COPY},
