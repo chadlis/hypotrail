@@ -339,7 +339,8 @@ def test_native_model_choice_advance_authenticates_each_comparison_receipt(study
         assert result["not_run"] == []
 
 
-def test_native_variants_advance_continues_until_the_model_choice_pause(study, monkeypatch):
+@pytest.mark.parametrize("refuse_comparison", [False, True])
+def test_native_variants_advance_continues_until_the_model_choice_pause(study, monkeypatch, refuse_comparison):
     sequence = write_journal.write_sequence(study)
     plans = [
         {"command": "assess", "arguments": [
@@ -368,6 +369,8 @@ def test_native_variants_advance_continues_until_the_model_choice_pause(study, m
         plan = plans[(cursor - sequence) // 2]
         command = plan["command"]
         assert argv == [command, f"--study={study}", *plan["arguments"], f"--read-sequence={cursor}", "--json"]
+        if refuse_comparison and command == "compare":
+            return 2, {"ok": False, "error": REFUSAL}
         kind = {"assess": study_write.ASSESSMENT, "compare": study_write.COMPARISON}[command]
         identifier = f"synthetic-{kind}-{cursor}"
         with lock.writer_lock(study), write_journal.writing(study, command) as receipt:
@@ -378,10 +381,17 @@ def test_native_variants_advance_continues_until_the_model_choice_pause(study, m
     monkeypatch.setattr(cli, "_advance_view", current)
     monkeypatch.setattr(cli, "_advance_child", child)
     code, result, _ = advance(study)
-    assert code == 0 and result["pause"]["id"] == "model_choice"
-    assert [item["command"] for item in result["ran"]] == ["assess", "compare", "compare"]
     assert result["panel_line"] == completed_variant["panel_line"]
-    assert result["not_run"] == [] and result["write_sequence"] == sequence + 6
+    assert result["panel_line_after"] == 1
+    if refuse_comparison:
+        assert code == 2 and result["error"] == REFUSAL and result["pause"] is None
+        assert result["refused"] == {"command": "compare", "started": True}
+        assert [item["command"] for item in result["ran"]] == ["assess"]
+        assert result["not_run"] == plans[2:] and result["write_sequence"] == sequence + 2
+    else:
+        assert code == 0 and result["pause"]["id"] == "model_choice"
+        assert [item["command"] for item in result["ran"]] == ["assess", "compare", "compare"]
+        assert result["not_run"] == [] and result["write_sequence"] == sequence + 6
 
 
 @pytest.mark.parametrize(("resumed", "refused_at"), [(0, None), (1, None), (2, None), (3, None), (0, 2)])

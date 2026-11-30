@@ -60,6 +60,20 @@ test("advance confirmation also serves the current step's work when there is no 
   assert.equal(calls.length, 1);
 });
 
+test("advance confirmation previews both parts of the core's pending Variant work", async (t) => {
+  const { studies } = workspace(t, ["auto-mpg"]);
+  const work = {
+    commands: [{ command: "run", arguments: ["ml", "--config=synthetic"] }],
+    text: "Fit the variant.",
+    confirmation_text: "Fit the variant.\nAssess the variant.\nCompare it with the baseline.",
+  };
+  const calls = recorder(t, response({ ok: true, write_sequence: 8, pause: null, steps: { current: { work } } }));
+  const prepared = await toolOf(ADVANCE).prepareInvocation!({ input: { study: studies[0], read_sequence: 8 } }, {});
+  const message = (prepared as { confirmationMessages: { message: string } }).confirmationMessages.message;
+  assert.equal(message, work.confirmation_text);
+  assert.equal(calls.length, 1);
+});
+
 test("advance starts one guarded CLI writer and relays progress, pause, panel and details unchanged", async (t) => {
   const { studies } = workspace(t, ["auto-mpg"]);
   withEvaluatorEnvironment(t);
@@ -84,6 +98,29 @@ test("advance starts one guarded CLI writer and relays progress, pause, panel an
   assert.equal((advance.options.env as NodeJS.ProcessEnv).HYPOTRAIL_RUN_TOOL, "1");
   assert.equal((advance.options.env as NodeJS.ProcessEnv).GITHUB_ACTIONS, undefined);
   assert.equal((advance.options.env as NodeJS.ProcessEnv).GITHUB_WORKFLOW_REF, undefined);
+});
+
+test("advance shows the completed Variants panel line before Model choice progress", async (t) => {
+  const { studies } = workspace(t, ["auto-mpg"]);
+  const panel = [{ text: "The path, Variants → the variants" }];
+  const output = {
+    ok: true,
+    ran: [
+      { command: "run", line: "Fit the variant." },
+      { command: "assess", line: "Assess the variant." },
+      { command: "compare", line: "Compare the variant." },
+    ],
+    panel_line: panel,
+    panel_line_after: 2,
+    write_sequence: 14,
+  };
+  const calls = recorder(t, response(output));
+  const text = await invokeAlone(ADVANCE, { study: studies[0], read_sequence: 8 });
+  assert.deepEqual(text.split("\n").slice(0, -1), [
+    "Fit the variant.", "Assess the variant.", panel[0].text, "Compare the variant.",
+  ]);
+  assert.deepEqual(lastObject(text), output);
+  assert.equal(calls.length, 1);
 });
 
 test("advance returns the completed prefix and unstarted suffix after a CLI refusal without retry", async (t) => {

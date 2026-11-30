@@ -544,6 +544,9 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         assert [command["arguments"][1] for command in held["steps"]["current"]["work"]["commands"]] == [
             f"--config={configuration}" for configuration in chosen
         ]
+        assert [line.split()[0] for line in held["steps"]["current"]["work"]["confirmation_text"].splitlines()] == [
+            "Fit", "Fit", "Assess", "Assess", "Compare", "Compare", "Compare",
+        ]
         assert write_journal.entries(study) == journal
 
         # A fresh Advance owns the authorized fits, Assessments and subsequent Model choice Comparisons.

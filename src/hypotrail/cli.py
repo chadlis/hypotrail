@@ -1629,6 +1629,7 @@ def _journey_advance(args) -> int:
     not_run = execution[:]
     error, exit_code = None, EXIT_OK
     refused = None
+    panel_line_after = None
     for index, plan in enumerate(execution, start):
         started = False
         try:
@@ -1701,6 +1702,8 @@ def _journey_advance(args) -> int:
                     lines.extend(_advance_work_lines(suffix, len(commands)))
                     execution.extend(commands)
                     not_run = commands[:]
+                    if next_command == "compare":
+                        panel_line_after = len(ran)
         except (HypotrailError, OSError) as failure:
             refresh_error = coded_error(failure)
             error, exit_code = refresh_error.to_dict(), refresh_error.exit_code
@@ -1727,7 +1730,7 @@ def _journey_advance(args) -> int:
         )
         error, exit_code = failure.to_dict(), failure.exit_code
     panel_line = (pause or {}).get("panel_line")
-    if panel_line is None and ran and not not_run and error is None:
+    if panel_line_after is not None or (panel_line is None and ran and not not_run and error is None):
         finished = (view.get("steps") or {}).get("list", [])
         panel_line = next((
             row.get("panel_line") for row in finished if row["step"] == current.get("step") and row["state"] == "done"
@@ -1741,6 +1744,9 @@ def _journey_advance(args) -> int:
         payload["error"] = error
         payload["refused"] = refused
     lines = [item["line"] for item in ran]
+    if panel_line_after is not None and panel_line:
+        payload["panel_line_after"] = panel_line_after
+        lines.insert(panel_line_after, "".join(segment["text"] for segment in panel_line))
     if error:
         lines.append(error["message"])
     _emit(payload, args.json, "\n".join(lines))

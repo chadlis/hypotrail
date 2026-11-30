@@ -237,6 +237,18 @@ def _models_work(
     return {"text": [{"text": "\n".join(lines)}], "commands": commands}
 
 
+def _variant_work_confirmation(audience: Mapping, selection: Mapping) -> str:
+    activities = ("fit.variant", "fit.variant:2", "fit.variant:3")[:len(selection["adopted"])]
+    names = tuple(_guide_activity_words(activity, audience) for activity in activities)
+    baseline = audience["model_words"]["fit.baseline"]
+    candidates = (audience["model_words"]["fit.linear"], *names)
+    return "\n".join([
+        *(f"Fit {name}." for name in names[len(selection.get("fits", ())):]),
+        *(f"Assess {name} on Development." for name in names[len(selection.get("assessments", ())):]),
+        *(f"Compare {baseline} with {name} on Development." for name in candidates[len(selection.get("comparisons", ())):]),
+    ])
+
+
 def _training_resolver(summary: tuple[str, dict]):
     identifier, record = summary
     bindings = json.loads((_CONTENT / "slots.json").read_bytes())
@@ -504,6 +516,7 @@ def read(
                                 step=models_row["name"], figure=companion["figure_labels"]["diagnostics"],
                             )}]
                             if part in ("pause", "all"):
+                                work = None
                                 variant = models_records.pending_variant(models, model_selection)
                                 pending = (
                                     (variant, models_records.variant_commands(variant)) if variant is not None
@@ -514,18 +527,21 @@ def read(
                                     if capture_models is not None:
                                         capture_models(variant)
                                     activities = ("fit.variant", "fit.variant:2", "fit.variant:3")[:len(variant.chosen)]
-                                    steps["current"]["work"] = _models_work(
+                                    work = _models_work(
                                         copy, content["engine"][_MODEL_VARIANT]["question"], commands, activities,
                                         question_template="decision_after_run",
                                     )
                                 elif (choice := models_records.pending_choice(models, model_selection)) is not None:
                                     if capture_models is not None:
                                         capture_models(choice)
-                                    steps["current"]["work"] = _models_work(
+                                    work = _models_work(
                                         copy, content["engine"]["model_choice"]["question"], choice.commands,
                                         ("evaluate.regression",) * len(choice.commands),
                                         question_template="decision_after_run",
                                     )
+                                if work is not None:
+                                    work["confirmation_text"] = _variant_work_confirmation(copy["audience"], model_selection)
+                                    steps["current"]["work"] = work
                             variant_row = next(row for row in steps["list"] if row["step"] == _MODEL_VARIANT)
                             if variant_row["state"] == "done":
                                 variant_row["panel_line"] = [{"text": companion["lines"]["path_figure"].format(
