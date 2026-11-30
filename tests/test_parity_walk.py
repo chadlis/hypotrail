@@ -782,6 +782,7 @@ def test_a_read_while_an_exploration_is_being_written_shows_the_work_still_pendi
 
 # --- T19b: Models, Variants and Model choice (states 11 to 14), and the kept reads --------------------------------
 
+import math
 import re
 
 from _parity_late_walk import KEPT, KEPT_STATES, MODEL_CHOICE_WORDS, kept_reads, late_walk_study, read_pause
@@ -990,7 +991,21 @@ def test_the_kept_reads_are_the_walks_own(comparison_walk):
     _, _, _, kept = comparison_walk
     assert sorted(path.name for path in KEPT.glob("*.out")) == sorted(kept)
     for name, text in kept.items():
-        assert (KEPT / name).read_text(encoding="utf-8") == text, name
+        assert _same(json.loads((KEPT / name).read_text(encoding="utf-8")), json.loads(text)), name
+
+
+def _same(kept, made):
+    """Equal, except that model figures may differ in their last digits from one platform's linear algebra to another's."""
+    if isinstance(kept, float) or isinstance(made, float):
+        return (
+            isinstance(kept, (int, float)) and isinstance(made, (int, float))
+            and math.isclose(kept, made, rel_tol=1e-4, abs_tol=1e-6)
+        )
+    if isinstance(kept, dict):
+        return isinstance(made, dict) and kept.keys() == made.keys() and all(_same(kept[key], made[key]) for key in kept)
+    if isinstance(kept, list):
+        return isinstance(made, list) and len(kept) == len(made) and all(map(_same, kept, made))
+    return kept == made
 
 
 def layout_comparisons(study):
