@@ -102,6 +102,31 @@ class ClosureTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.verify(pull=number)
 
+    def test_tabular_framing_admits_only_the_t19_candidate(self):
+        ((number, self.files),) = (
+            (number, files) for number, (name, files) in checkout.PROFILES.items() if name == "tabular-framing"
+        )
+        # The T19 framing replay (states 01 to 10 on the protected Development export) admits #468 only.
+        self.assertEqual(number, "468")
+        self.assertTrue({
+            "src/hypotrail/ml/tabular/journey.py", "src/hypotrail/ml/tabular/journey/step_order.json",
+            "tests/test_parity_walk.py",
+        } <= self.files.keys())
+        self.assertFalse({"pyproject.toml", "uv.lock", ".github/workflows/protected-parity.yml"} & self.files.keys())
+        # The candidate never changes the trusted replay code (only the content porter is in its scope).
+        self.assertEqual({name for name in self.files if name.startswith("scripts/")}, {"scripts/parity/port_content.py"})
+        for name in self.files:
+            file = self.candidate / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.touch()
+        self.assertEqual(self.verify(pull=number), "tabular-framing")
+        for refused in ("426", "427"):
+            with self.assertRaises(ValueError):
+                self.verify(pull=refused)
+        self.override["hash-object"] = b"changed"
+        with self.assertRaises(ValueError):
+            self.verify(pull=number)
+
     def test_unreviewed_pull_or_invalid_sha_is_refused_before_git(self):
         with patch.object(checkout, "git") as git:
             for head, pull in ((HEAD, "77"), ("wrong", "383")):
@@ -153,3 +178,4 @@ class ClosureTest(unittest.TestCase):
             self.assertEqual(set(routed), set(checkout.PROFILES), name)
         self.assertIn("            461) context='parity / hosted previews' ;;", workflow)
         self.assertIn("            463) context='parity / hosted final test' ;;", workflow)
+        self.assertIn("            468) context='parity / hosted framing' ;;", workflow)

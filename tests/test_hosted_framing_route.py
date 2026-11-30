@@ -1,4 +1,4 @@
-"""Exercise the dormant framing route with synthetic worker responses."""
+"""Exercise the framing route with synthetic worker responses."""
 
 import json
 from pathlib import Path
@@ -20,7 +20,7 @@ def step(name):
     return re.split(r"\n      - ", tail, maxsplit=1)[0]
 
 
-def test_dormant_framing_stage_preserves_the_protected_input_boundary():
+def test_admitted_framing_stage_preserves_the_protected_input_boundary():
     stage = step("Stage the pinned public development framing oracle")
     assert "steps.component.outputs.profile == 'tabular-framing'" in stage
     assert "trusted/scripts/parity/run_hosted_tabular_framing.py stage" in stage
@@ -29,7 +29,8 @@ def test_dormant_framing_stage_preserves_the_protected_input_boundary():
     assert "workflow_run.head_repository.id == github.event.repository.id" in WORKFLOW
     assert "pull_request_target" not in WORKFLOW
     checkout = (ROOT / "scripts/parity/verify_hosted_checkout.py").read_text(encoding="utf-8")
-    assert '"tabular-framing"' not in checkout
+    # The route admits exactly one candidate, T19's #468 (D-618 recut; dormant before it).
+    assert checkout.count('"tabular-framing"') == 1 and '    "468": (\n        "tabular-framing",' in checkout
     fetch = step("Retrieve and verify only the approved private inputs")
     assert "startsWith(steps.component.outputs.profile, 'tabular-') && 'development'" in fetch
     assert "secrets.PARITY_LEARNING_READ_TOKEN" in fetch
