@@ -141,9 +141,15 @@ class ClosureTest(unittest.TestCase):
 
     def test_workflow_routes_every_admitted_profile_and_no_other(self):
         workflow = (SCRIPT.parents[2] / ".github" / "workflows" / "protected-parity.yml").read_text(encoding="utf-8")
-        routed = {
-            *re.findall(r"needs\.admit\.outputs\.pull_request == '([0-9]+)'", workflow),
-            *re.findall(r"^ {12}([0-9]+)\) context=", workflow, re.M),
-        }
-        self.assertEqual(routed, set(checkout.PROFILES))
+        replay = workflow[workflow.index("\n  replay:\n"):workflow.index("\n  verdict:\n")]
+        verdict = workflow[workflow.index("\n  verdict:\n"):]
+        condition = r"needs\.admit\.outputs\.pull_request == '([0-9]+)'"
+        for name, routed in (
+            ("replay condition", re.findall(condition, replay[:replay.index("runs-on:")])),
+            ("verdict condition", re.findall(condition, verdict[:verdict.index("runs-on:")])),
+            ("verdict context", re.findall(r"^ {12}([0-9]+)\) context=", verdict, re.M)),
+        ):
+            self.assertEqual(sorted(routed), sorted(set(routed)), name)
+            self.assertEqual(set(routed), set(checkout.PROFILES), name)
         self.assertIn("            461) context='parity / hosted previews' ;;", workflow)
+        self.assertIn("            463) context='parity / hosted final test' ;;", workflow)

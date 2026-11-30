@@ -33,6 +33,16 @@ export function readStudy(root: string, study: string, since?: number): Promise<
   return start(root, args, contract.read_timeout_ms);
 }
 
+export type JourneyPart = "pause" | "cards" | "path" | "glossary";
+
+export function readJourney(root: string, study: string, part: JourneyPart, step?: string, value?: string): Promise<Outcome> {
+  const args = ["journey", `--study=${study}`, `--part=${part}`];
+  if (step !== undefined) args.push(`--step=${step}`);
+  if (value !== undefined) args.push(`--value=${value}`);
+  args.push("--json");
+  return start(root, args, contract.read_timeout_ms);
+}
+
 // The second read: the figures of the Study's Comparisons, with the read's limits. It takes no lock and writes nothing either.
 export function readFigures(root: string, study: string): Promise<Outcome> {
   const args = contract.figures_arguments.map((argument) => argument.replace("{path}", study));
@@ -158,6 +168,26 @@ export async function recordDecision(root: string, study: string, decision: Deci
     "--json",
   ];
   const outcome = await start(root, args, contract.write_timeout_ms);
+  return outcome.outcome === "no_answer" ? { ...outcome, note: contract.write_no_answer_words } : outcome;
+}
+
+type JourneyAnswer = {
+  pauseId: string;
+  optionId: string;
+  valueId?: string;
+  words?: string[];
+  requestId: string;
+  readSequence: number;
+};
+
+export async function answerJourney(root: string, study: string, answer: JourneyAnswer): Promise<Outcome> {
+  const outcome = await start(root, [
+    "journey", "answer", `--study=${study}`, `--pause=${answer.pauseId}`, `--option=${answer.optionId}`,
+    ...(answer.valueId === undefined ? [] : [`--value=${answer.valueId}`]),
+    ...(answer.words ?? []).map((message) => `--words=${message}`),
+    `--channel=${answer.words === undefined ? "chat_choice" : "chat_relayed"}`,
+    `--request-id=${answer.requestId}`, `--read-sequence=${answer.readSequence}`, "--json",
+  ], contract.write_timeout_ms);
   return outcome.outcome === "no_answer" ? { ...outcome, note: contract.write_no_answer_words } : outcome;
 }
 

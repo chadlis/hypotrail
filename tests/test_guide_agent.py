@@ -82,12 +82,21 @@ def test_the_guide_agent_tools_drive_bike_to_its_pending_decision(tmp_path):
     references = ok("init", "--workload", "bike_day", "--study", study, "--json")["references_id"]
     words = "Synthetic panel fixture from the guide test."
 
+    no_journey = the_tool(tmp_path, {"study": str(study)}, tool="hypotrail_read_study")
+    assert no_journey["calls"] == [
+        ["journey", f"--study={study}", "--part=pause", "--step=current", "--json"],
+        ["status", f"--study={study}", "--json"],
+    ]
+    assert "This Study's Track serves no journey." in no_journey["text"]
+    assert "Write sequence 2. 0 to handle." in no_journey["text"]
+
     def read(expected_cards):
-        answer = the_tool(tmp_path, {"study": str(study)}, tool="hypotrail_read_study")
-        text, cards_text = answer["text"].split("\nThe lesson cards of the Study, ", 1)
-        status = after(text, "as the CLI's read printed it:\n")
-        lesson = after(cards_text, "each explains a kind of step the Study shows:\n")
-        assert answer["calls"] == [["status", f"--study={study}", "--json"], ["lesson", f"--study={study}", "--json"]]
+        fields = ["ok", "write_sequence", "pending_decisions", "decisions"]
+        answer = the_tool(tmp_path, {"study": str(study), "part": "status", "fields": fields}, tool="hypotrail_read_study")
+        status = after(answer["text"], "Study status fields.\n")
+        lesson = ok("lesson", "--study", study, "--json")
+        assert answer["calls"] == [["status", f"--study={study}", "--json"]]
+        assert set(status) == set(fields)
         assert lesson["write_sequence"] == status["write_sequence"]
         assert [card["kind"] for card in lesson["cards"]] == expected_cards
         assert all(card["text"] and card["key_paths"] for card in lesson["cards"])
@@ -142,3 +151,4 @@ def test_the_guide_agent_tools_drive_bike_to_its_pending_decision(tmp_path):
     [decision] = decided["decisions"]
     assert decision["question_id"] == question["question"]["id"]
     assert decision["option_id"] == question["options"][0]["id"]
+
