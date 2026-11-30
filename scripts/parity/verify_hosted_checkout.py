@@ -8,6 +8,29 @@ import sys
 
 
 PROFILES = {
+    "463": (
+        "tabular-final",
+        {
+            "README.md": "964d7f584919b2b81c7263267a1c33bda2c56848",
+            "clients/vscode/run-tool.contract.md": "30363db1d9d0e2132bee4c597fe810ca1eaf94fa",
+            "clients/vscode/src/tools.ts": "fd896f14bebc991d6e73bd7c50ff963a5707c8e2",
+            "clients/vscode/test/tools-final-test.test.ts": "36e5f1bc40fdd12656ebe93a57fc055debcecd3b",
+            "clients/vscode/test/tools-registration.test.ts": "4adbc24b3af09d6e3ab62a63ab16df1547af30c7",
+            "clients/vscode/test/vscode-stub.ts": "ce4e563f3a45a8d19ead5b34077cb5df25050c43",
+            "docs/adr/0004-panel-cli-contract.md": "e4c794530d38840e529e8566a6138fef177cc2e1",
+            "docs/adr/0006-where-a-human-act-happens.md": "9d0671d93d679296c443dd92913e14d8240f8b63",
+            "src/hypotrail/cli.py": "a731fe1399737e5e91509aa0b05e1efa94bf2392",
+            "src/hypotrail/core/comparison.py": "2c8aaf6c6f21c0e3458f14d477268e90df70c263",
+            "src/hypotrail/core/decisions.py": "f80afc0d018dc199c947029aee6933eff48ef557",
+            "src/hypotrail/ml/run.py": "42e3e280cf2ca8a8999235657c952e9bd84e711e",
+            "src/hypotrail/ml/tabular/assess.py": "a4b6e9406ae596596fc97f8cccd33cadc1ce9864",
+            "src/hypotrail/ml/tabular/comparison.py": "a37e5ad2d7e56ef528f7c0dfcf7495c000e17866",
+            "src/hypotrail/ml/tabular/development.py": "97a4c45d378e98fcb124c8ec14a2959b00bc71c6",
+            "src/hypotrail/ml/tabular/final_test.py": "8f71fe1bee12722df8a4f9bf738565eee956ea5f",
+            "src/hypotrail/ml/tabular/run.py": "b7858011cd9d012341c1996971370e9882eda928",
+            "tests/test_final_test_gate.py": "2cbf3557ce500587e8d43c12d45381d6438139c9",
+        },
+    ),
     "461": (
         "tabular-previews",
         {
