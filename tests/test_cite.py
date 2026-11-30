@@ -65,6 +65,17 @@ def test_legacy_formatting_at_larger_and_negative_values(number, format_name, ex
     assert fmt_number(number, format_name) == expected
 
 
+@pytest.mark.parametrize(("number", "format_name", "expected"), [
+    (5140.0, "compact_decimal2", "5140"),
+    (14830.05, "compact_decimal2", "14830.05"),
+    (-0.2, "compact_decimal2", "-0.2"),
+    (0, "compact_percent1", "0"),
+    (0.019, "compact_percent1", "1.9"),
+])
+def test_quality_verdict_formats_use_the_legacy_unpadded_numbers(number, format_name, expected):
+    assert fmt_number(number, format_name) == expected
+
+
 def test_legacy_path_components_keep_bracketed_dots_and_colons():
     assert parse_path("rules.capacity:20.models.[fit.logistic].precision") == [
         "rules", "capacity:20", "models", "fit.logistic", "precision",

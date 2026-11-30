@@ -1200,6 +1200,8 @@
           "hgb": "tree boosting (the same family as XGBoost and LightGBM)"
         },
         "family_summary": "Boosting here is tree boosting, the same family as XGBoost and LightGBM. A random forest is not offered: a random forest usually does less well than a tuned boosting on tabular data, and a variant of the same kind would spend a trial for little new information.",
+        "comparison_option": "Comparison option · {label}: {why}",
+        "quality_fold_title": "What the quality check found, column by column",
         "signed_log_proposal": "You apply a signed log to {feature} because its distribution is very skewed; you change nothing else: no missing-value indicator, no rare-category grouping, no cap."
       },
       "companion": {
@@ -1337,6 +1339,45 @@
         "target_mean": "mean target {value} on the explored rows",
         "quoted_decision": "“{value}”",
         "model_changed_after_validation": "This model is proposed after you saw how the earlier one did on the validation rows: a change guided by those figures makes them slightly optimistic. It is recorded, not refused."
+      },
+      "prediction_time_pause": {
+        "restatement": "You predict when the technical characteristics are fixed, before fuel efficiency is measured.",
+        "digest": "Proposal on the prediction moment: \"You predict when the technical characteristics are fixed, before fuel efficiency is measured.\" If it suits you, say that you adopt it; otherwise say what you change."
+      },
+      "split_pause": {
+        "restatement": "You evaluate with a five-fold cross-validation on the development rows, in contiguous blocks ordered by model year; the final test stays sealed.",
+        "digest": "Proposal on the split: \"You evaluate with a five-fold cross-validation on the development rows, in contiguous blocks ordered by model year; the final test stays sealed.\" If it suits you, say that you adopt it; otherwise say what you change."
+      },
+      "split_work": {
+        "progress": "Next: the split, run without asking you. How is the development set divided into folds for k-fold cross-validation, before any exploration of the target? Each fold is in turn the validation fold, predicted by a model fitted on the other folds, the training folds.",
+        "panel": "> 🧭 **Panel** · the path, Split → the split"
+      },
+      "structural_work": {
+        "quality": "Next: the data quality check, run without asking you. Which columns have missing cells, rare categories, or values outside their possible range? This check reads the development rows without the target, so the preparation decided from it comes before any look at the target.",
+        "distribution": "Next: the distribution of a column (horsepower), run without asking you. Before the preparation is proposed, the distribution of horsepower is read: a column whose values span a wide range may need a log transform. Only that column is read, never the target.",
+        "panel": "> 🧭 **Panel** · the path, Quality → Distribution · horsepower"
+      },
+      "training_work": {
+        "progress": [
+          "Next: the target summary, run without asking you. What do the development rows show about the distribution of the target and the special values? Each of these analyses is a look at the target: it reads the variable to predict, and every look is counted. The preparation is already decided, before these looks.",
+          "Next: the special-value check, run without asking you. What do the development rows show about the distribution of the target and the special values? Each of these analyses is a look at the target: it reads the variable to predict, and every look is counted. The preparation is already decided, before these looks.",
+          "Next: a target mean by group (cylinders), run without asking you. The exploration continues with a target mean by group (cylinders). It reads the target of the development rows: one more look, counted.",
+          "Next: a target mean by group (displacement), run without asking you. The exploration continues with a target mean by group (displacement). It reads the target of the development rows: one more look, counted.",
+          "Next: a target mean by group (horsepower), run without asking you. The exploration continues with a target mean by group (horsepower). It reads the target of the development rows: one more look, counted.",
+          "Next: a target mean by group (weight), run without asking you. The exploration continues with a target mean by group (weight). It reads the target of the development rows: one more look, counted.",
+          "Next: a target mean by group (origin), run without asking you. The exploration continues with a target mean by group (origin). It reads the target of the development rows: one more look, counted.",
+          "Next: an analysis, run without asking you. The exploration continues with an analysis. It reads no target.",
+          "Next: the distribution of a column (cylinders), run without asking you. The exploration continues with the distribution of a column (cylinders). It reads no target.",
+          "Next: the distribution of a column (displacement), run without asking you. The exploration continues with the distribution of a column (displacement). It reads no target.",
+          "Next: the distribution of a column (weight), run without asking you. The exploration continues with the distribution of a column (weight). It reads no target.",
+          "Next: the distribution of a column (origin), run without asking you. The exploration continues with the distribution of a column (origin). It reads no target."
+        ],
+        "panel": "> 🧭 **Panel** · the path, Quality → Distribution · origin",
+        "run_question": "What do the development rows show about the distribution of the target and the special values? Each of these analyses is a look at the target: it reads the variable to predict, and every look is counted. The preparation is already decided, before these looks.",
+        "read_question": "The exploration's charts are shown. Shall we move on to the models?",
+        "read_digest": "The exploration's charts are shown and no model is fitted yet. Read them, then say whether we move on to the models.",
+        "target_fact": "mpg: city-cycle fuel efficiency in miles per gallon according to the source",
+        "interpretation": "On the development rows the target has a mean of  {{slot:eda.target_summary:mean|f2}}  and a standard deviation of  {{slot:eda.target_summary:sd|f2}} , in the unit of the target. The mean baseline predicts the mean of the rows it is fitted on; a model has to do better to be useful."
       },
       "guidance": {
         "adopt": "I adopt this decision",
@@ -1489,6 +1530,7 @@
       },
       "feature_and_measure_proposals": {
         "feature_availability": "You keep cylinders, displacement, horsepower, weight and origin, known when the technical characteristics are fixed; you exclude acceleration because its availability at the prediction moment is not documented.",
+        "feature_observation_unit": "A vehicle model for a model year",
         "error_metric": "You measure the error with the {measure}, in {unit}, the unit of the target."
       }
     },

@@ -10,7 +10,10 @@ import re
 from typing import Literal, TypedDict
 
 
-FORMATS = ("int", "pct0", "pct1", "pct2", "f1", "f2", "f3", "f4", "auto", "pts0", "pts1", "pts2")
+FORMATS = (
+    "int", "pct0", "pct1", "pct2", "f1", "f2", "f3", "f4", "auto", "pts0", "pts1", "pts2",
+    "compact_decimal2", "compact_percent1",
+)
 _PATH_SEGMENT = re.compile(r"\[([^\]]+)\]|([^.\[\]]+)")
 _TOKEN = re.compile(r"\{\{(r|slot|fact):([^{}|]+?)(?:\|([^{}]*))?\}\}|(?<!\{)\{([A-Za-z_]\w*)\}(?!\})")
 
@@ -75,6 +78,11 @@ def fmt_number(value: int | float, fmt: str = "auto") -> str:
         raise ValueError("A cited value must be a finite number.")
     if fmt == "int":
         return f"{round(value):,}"
+    # The legacy Quality verdict trims zeroes and never groups digits.
+    if fmt == "compact_decimal2":
+        return str(value) if isinstance(value, int) else f"{value:.2f}".rstrip("0").rstrip(".")
+    if fmt == "compact_percent1":
+        return f"{100 * value:.1f}".rstrip("0").rstrip(".")
     if fmt.startswith("pct"):
         return f"{100 * value:.{int(fmt[3:])}f}%"
     if fmt.startswith("pts"):

@@ -2,14 +2,149 @@
 
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
-from hypotrail.core import artifacts, evaluator, explorations, revisions, study_write, write_journal
-from hypotrail.core.errors import IntegrityError
+from hypotrail.core import artifacts, canonical, decisions, evaluator, explorations, revisions, study_write, write_journal
+from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.core.explorations import record_path
-from hypotrail.ml.partitions import DEV
+from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 
 
 _LEGACY_ANALYSES = {b"data_card", b"split", b"quality", b"distribution", b"correlation"}
+TRAIN_EXPLORATIONS = (
+    ("target_summary", None), ("special_values", None),
+    ("mean_by", "cylinders"), ("mean_by", "displacement"), ("mean_by", "horsepower"),
+    ("mean_by", "weight"), ("mean_by", "origin"), ("correlation", None),
+    ("distribution", "cylinders"), ("distribution", "displacement"),
+    ("distribution", "weight"), ("distribution", "origin"),
+)
+_TRAIN_REQUEST_PREFIX = "journey-train-eda-"
+
+
+class TrainingProgress(NamedTuple):
+    requests: tuple[str, ...]
+    results: tuple[str, ...]
+    target_summary: tuple[str, dict] | None
+
+
+def training_requests(revision: str, decision: str) -> tuple[str, ...]:
+    """Derive the child request IDs for an adopted training exploration."""
+    identity = canonical.digest([revision, decision])
+    return tuple(f"{_TRAIN_REQUEST_PREFIX}{identity}-{index}" for index in range(1, len(TRAIN_EXPLORATIONS) + 1))
+
+
+def _training_headers(
+    study: Path, spec: Mapping, entries: Sequence[Mapping], preparation: Mapping, *, development_sha256: str | None,
+) -> tuple[tuple[str, ...], list[tuple[str, explorations.ExplorationHeader]]]:
+    from .explore import TARGET_ANALYSES
+
+    evaluator.refuse_protected(spec, stage="artifact")
+    problem = IntegrityError("ARTIFACT_INTEGRITY", "The development exploration could not be verified.", stage="artifact")
+    position = preparation["write_sequence"]
+    decision = preparation["decision_id"]
+    revision = spec["revision"]
+    if (
+        not development_sha256 or preparation["revision"] != revision
+        or preparation["question_id"] != "journey:preprocessing" or preparation["option_id"] not in ("draft", "default")
+        or not 1 <= position < len(entries)
+    ):
+        raise problem
+    begin, end = entries[position - 1:position + 1]
+    if (
+        begin["phase"] != write_journal.BEGIN or end["phase"] != write_journal.END
+        or begin["command"] != study_write.DECIDE or end["command"] != study_write.DECIDE
+        or begin["request_id"] != end["request_id"] or end["request_id"] != preparation["request_id"]
+        or end.get("outcome") != write_journal.COMPLETED or end["written"] != [{"kind": study_write.DECISION, "id": decision}]
+    ):
+        raise problem
+
+    requests = training_requests(revision, decision)
+    expected = set(requests)
+    related = [(index, entry) for index, entry in enumerate(entries) if entry["request_id"] in expected]
+    if len(related) % 2:
+        raise problem
+    accepted = []
+    for (start, begin), (stop, end) in zip(related[::2], related[1::2]):
+        index = len(accepted)
+        if (
+            index == len(requests) or start <= position or stop != start + 1
+            or begin["phase"] != write_journal.BEGIN or end["phase"] != write_journal.END
+            or begin["command"] != study_write.EXPLORE or end["command"] != study_write.EXPLORE
+            or begin["request_id"] != requests[index] or end["request_id"] != requests[index]
+        ):
+            raise problem
+        written = end["written"]
+        if end["outcome"] in (write_journal.REFUSED, write_journal.FAILED) and not written:
+            continue
+        analysis, column = TRAIN_EXPLORATIONS[index]
+        reads_target = analysis in TARGET_ANALYSES
+        mark = study_write.TARGET_LOOK if reads_target else study_write.EXPLORATION_WITHOUT_TARGET
+        if (
+            end["outcome"] != write_journal.COMPLETED or len(written) != 2
+            or written[0]["kind"] != study_write.EXPLORATION
+            or written[1] != {"kind": mark, "id": written[0]["id"]}
+        ):
+            raise problem
+        accepted.append((explorations.ExplorationWrite(written[0]["id"], requests[index], reads_target), analysis, column))
+
+    headers = []
+    for write, analysis, column in accepted:
+        header = explorations.read_header(study, write, {revision: spec}, expected_target=write.reads_target)
+        if header is None or (header.metadata["analysis"], header.metadata["column"], header.metadata["development_sha256"]) != (
+            analysis, column, development_sha256,
+        ):
+            raise problem
+        headers.append((write.identifier, header))
+    return requests, headers
+
+
+def _verify_training_bodies(headers: Sequence[tuple[str, explorations.ExplorationHeader]]) -> tuple[str, dict] | None:
+    problem = IntegrityError("ARTIFACT_INTEGRITY", "The development exploration could not be verified.", stage="artifact")
+    summary = None
+    for identifier, header in headers:
+        evidence = explorations.verify_body(header)
+        if evidence is None:
+            raise problem
+        try:
+            record = canonical.loads(evidence.data)
+        except InvalidInputError:
+            raise problem from None
+        if not isinstance(record.get("values"), dict) or canonical.dumps(record) != evidence.data:
+            raise problem
+        if header.metadata["analysis"] == "target_summary":
+            summary = identifier, record
+    return summary
+
+
+def training_progress(
+    study: Path, spec: Mapping, entries: Sequence[Mapping], preparation: Mapping, *, development_sha256: str | None,
+) -> TrainingProgress:
+    """Authenticate the completed prefix owned by the current Preparation Decision."""
+    requests, headers = _training_headers(study, spec, entries, preparation, development_sha256=development_sha256)
+    summary = _verify_training_bodies(headers)
+    return TrainingProgress(requests, tuple(identifier for identifier, _ in headers), summary)
+
+
+def journal_before_training(
+    study: Path, spec: Mapping, entries: Sequence[Mapping], *, development_sha256: str,
+) -> Sequence[Mapping]:
+    """Exclude only verified target-free plan evidence from prior framing scans."""
+    known = {entry["request_id"] for entry in entries if (entry["request_id"] or "").startswith(_TRAIN_REQUEST_PREFIX)}
+    if not known:
+        return entries
+    revision = spec["revision"]
+    candidates = (
+        record for record in decisions.records(study)
+        if record.get("question_id") == "journey:preprocessing" and record.get("option_id") in ("draft", "default")
+        and record["revision"] == revision and record["write_sequence"] < len(entries)
+    )
+    preparation = max(candidates, key=lambda record: record["write_sequence"], default=None)
+    if preparation is None or known.isdisjoint(training_requests(revision, preparation["decision_id"])):
+        return entries
+    requests, headers = _training_headers(study, spec, entries, preparation, development_sha256=development_sha256)
+    _verify_training_bodies([(identifier, header) for identifier, header in headers if not header.metadata["reads_target"]])
+    ownership = set(requests)
+    return [entry for entry in entries if entry["request_id"] not in ownership]
 
 
 def _legacy_look(study: Path, identifier: str) -> bool:
@@ -61,17 +196,21 @@ def target_looks(study: Path, entries: Sequence[Mapping]) -> int:
 
 def preparation_evidence(
     study: Path, spec: dict, entries: Sequence[Mapping], *, development_sha256: str,
-    distribution_columns: Sequence[str],
+    distribution_columns: Sequence[str], marked_only: bool = False, allow_partial: bool = False,
+    selected_only: bool = False,
 ) -> tuple[tuple[str, dict], dict[str, tuple[str, dict]]] | None:
-    """Resolve the current verified target-free analyses in a captured journal prefix."""
+    """Resolve current target-free analyses or retain a verified Quality prefix for resumption."""
     evaluator.refuse_protected(spec, stage="artifact")
     problem = IntegrityError("ARTIFACT_INTEGRITY", "The current preparation evidence could not be verified.", stage="artifact")
     retained_specs = {kept["revision"]: kept for kept in revisions.revision_specs(study)}
     quality = ("quality", None)
     required = {quality, *(("distribution", column) for column in distribution_columns)}
     selected = {}
-    for write in reversed(tuple(explorations.completed_writes(entries))):
+    writes = explorations.completed_writes(entries, require_exact_marks=marked_only)
+    for write in reversed(tuple(writes)):
         if write.reads_target is True:
+            continue
+        if marked_only and write.identifier is not None and write.reads_target is None:
             continue
         header = explorations.read_header(study, write, retained_specs)
         if header is None:
@@ -85,6 +224,8 @@ def preparation_evidence(
         wanted = current and purpose in required
         if wanted and metadata["development_sha256"] != development_sha256:
             raise problem
+        if selected_only and not wanted:
+            continue
         evidence = explorations.verify_body(header)
         if evidence is None:
             raise problem
@@ -96,5 +237,58 @@ def preparation_evidence(
         selected[purpose] = (write.identifier, record)
         required.remove(purpose)
         if not required:
-            return selected[quality], {name: selected["distribution", name] for name in distribution_columns}
+            break
+    if quality not in selected or (required and not allow_partial):
+        return None
+    return selected[quality], {name: selected["distribution", name] for name in distribution_columns if ("distribution", name) in selected}
+
+
+def current_split(
+    study: Path, spec: Mapping, declaration: Mapping, entries: Sequence[Mapping], *, development_sha256: str,
+    preparation_columns: Sequence[str] = (), selected_only: bool = False,
+) -> str | None:
+    """Resolve an authenticated target-free split of the active Development partition."""
+    evaluator.refuse_protected(spec, stage="artifact")
+    problem = IntegrityError("ARTIFACT_INTEGRITY", "The current split evidence could not be verified.", stage="artifact")
+    retained_specs = {kept["revision"]: kept for kept in revisions.revision_specs(study)}
+    membership = declaration["memberships"]
+    # The split search crosses newer structural writes before the preparation read can check them.
+    pending = {("quality", None), *(("distribution", column) for column in preparation_columns)} if preparation_columns else set()
+    writes = explorations.completed_writes(entries, require_exact_marks=bool(preparation_columns))
+    for write in reversed(tuple(writes)):
+        if write.identifier is None:
+            raise problem
+        if write.reads_target is not False:
+            continue
+        header = explorations.read_header(study, write, retained_specs)
+        if header is None:
+            raise problem
+        metadata = header.metadata
+        current = metadata["study_revision"] == spec["revision"]
+        analysis, column = metadata["analysis"], metadata["column"]
+        wanted = current and analysis == "split"
+        purpose = analysis, column
+        preparing = current and purpose in pending
+        if (wanted or preparing) and metadata["development_sha256"] != development_sha256:
+            raise problem
+        if current and ((wanted or preparation_columns and analysis == "quality") and column is not None):
+            raise problem
+        if selected_only and not (wanted or preparing):
+            continue
+        evidence = explorations.verify_body(header)
+        if evidence is None:
+            raise problem
+        if preparing:
+            pending.remove(purpose)
+        if not wanted:
+            continue
+        record = explorations.structural_record(evidence)
+        values = record["values"] if record is not None else {}
+        facts = {
+            "order_column": declaration["split_order_column"],
+            "n_rows": membership[DEV], "folds": membership["folds"], "public_check_rows": membership[PUBLIC_CHECK],
+        }
+        if metadata["rows_read"] != membership[DEV] or any(values.get(key) != expected for key, expected in facts.items()):
+            raise problem
+        return write.identifier
     return None

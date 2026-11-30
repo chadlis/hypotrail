@@ -1,4 +1,4 @@
-"""Verify the target-free exploration records requested as Study citations."""
+"""Verify development exploration records for citations and replay."""
 
 import re
 from collections.abc import Collection, Iterator, Mapping, Sequence
@@ -41,14 +41,14 @@ class VerifiedExploration(NamedTuple):
 
 
 @cache
-def _header_pattern() -> re.Pattern[bytes]:
+def _header_pattern(expected_target: bool) -> re.Pattern[bytes]:
     from hypotrail.core.comparison import DEV
 
     return re.compile(
         rb'\{"analysis":"(?P<analysis>[a-z_]+)","column":(?:null|' + _TEXT
         + rb'),"development_sha256":(?:null|"[0-9a-f]{64}"),"membership_sha256":(?P<membership>"[0-9a-f]{64}")'
         + rb',"partition":' + canonical.dumps(DEV)
-        + rb',"reads_target":false,"request_id":(?P<request>' + _TEXT
+        + rb',"reads_target":' + canonical.dumps(expected_target) + rb',"request_id":(?P<request>' + _TEXT
         + rb'),"rows_read":(?:0|[1-9][0-9]*),"study_revision":(?P<revision>' + _TEXT + rb')' + _VALUES,
     )
 
@@ -60,7 +60,7 @@ def record_path(identifier: str) -> str:
     return f"{study_write.EXPLORATIONS_DIR}/{identifier}.json"
 
 
-def completed_writes(entries: Sequence[Mapping]) -> Iterator[ExplorationWrite]:
+def completed_writes(entries: Sequence[Mapping], *, require_exact_marks: bool = False) -> Iterator[ExplorationWrite]:
     """Project completed exploration writes and their explicit access marks."""
     for begin, end in zip(entries, entries[1:]):
         if (
@@ -76,13 +76,16 @@ def completed_writes(entries: Sequence[Mapping]) -> Iterator[ExplorationWrite]:
         marks = [item for item in written if item["kind"] in (study_write.TARGET_LOOK, study_write.EXPLORATION_WITHOUT_TARGET)]
         if not marks:
             yield ExplorationWrite(identifier, end["request_id"], None)
-        elif identifier is not None and len(marks) == 1 and marks[0]["id"] == identifier:
+        elif (
+            identifier is not None and len(marks) == 1 and marks[0]["id"] == identifier
+            and (not require_exact_marks or written == [{"kind": study_write.EXPLORATION, "id": identifier}, marks[0]])
+        ):
             yield ExplorationWrite(identifier, end["request_id"], marks[0]["kind"] == study_write.TARGET_LOOK)
         else:
             yield ExplorationWrite(None, end["request_id"], None)
 
 
-def _read_header(location: Path, request: str) -> bytes | None:
+def _read_header(location: Path, request: str, expected_target: bool) -> bytes | None:
     from hypotrail.core.comparison import DEV
 
     limit = _HEADER_LIMIT + len(canonical.dumps(request))
@@ -132,7 +135,7 @@ def _read_header(location: Path, request: str) -> bytes | None:
             expect(b',"membership_sha256":')
             text()
             expect(b',"partition":' + canonical.dumps(DEV))
-            expect(b',"reads_target":false,"request_id":' + canonical.dumps(request))
+            expect(b',"reads_target":' + canonical.dumps(expected_target) + b',"request_id":' + canonical.dumps(request))
             expect(b',"rows_read":')
             digits = 0
             while (byte := take()) in b"0123456789":
@@ -147,21 +150,26 @@ def _read_header(location: Path, request: str) -> bytes | None:
             return None
 
 
-def read_header(study: Path, write: ExplorationWrite, specs: Mapping) -> ExplorationHeader | None:
-    """Check the bounded, journal-bound metadata before opening the body."""
+def read_header(study: Path, write: ExplorationWrite, specs: Mapping, *, expected_target: bool = False) -> ExplorationHeader | None:
+    """Check bounded metadata for the expected development access mark."""
     identifier, request, reads_target = write
-    if identifier is None or reads_target is True or _EXPLORATION_ID.fullmatch(identifier) is None:
+    if identifier is None or _EXPLORATION_ID.fullmatch(identifier) is None:
+        return None
+    if reads_target is not None and reads_target != expected_target:
         return None
     try:
         location = artifacts.resolve(study, record_path(identifier))
         if location.resolve() != location or not location.is_file():
             return None
-        prefix = _read_header(location, request)
-        header = _header_pattern().fullmatch(prefix) if prefix is not None else None
+        prefix = _read_header(location, request, expected_target)
+        header = _header_pattern(expected_target).fullmatch(prefix) if prefix is not None else None
         if header is None or header["request"] != canonical.dumps(request):
             return None
-        if reads_target is None and header["analysis"].decode("ascii") not in _LEGACY_STRUCTURAL:
-            return None
+        if reads_target is None:
+            analysis = header["analysis"].decode("ascii")
+            legacy = analysis == "data_card" if expected_target else analysis in _LEGACY_STRUCTURAL
+            if not legacy:
+                return None
         spec = next((spec for revision, spec in specs.items() if canonical.dumps(revision) == header["revision"]), None)
         memberships = [
             canonical.dumps(entry["ref"]["sha256"]) for entry in spec["artifacts"] if entry["ref"]["role"] == "memberships"

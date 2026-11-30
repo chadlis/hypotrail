@@ -7,23 +7,45 @@ import os
 from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
-from ...core import artifacts, canonical, decisions, journey as guide, write_journal
-from ...core.cite import CitedSegment, Segment, fmt_number
+from ...core import artifacts, canonical, decisions, explorations, journey as guide, write_journal
+from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fmt_number, parse_path
+from ...core.errors import InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
-from .exploration_records import target_looks
+from .development import PIN_ENV
+from .exploration_records import (
+    TRAIN_EXPLORATIONS, current_split, journal_before_training, preparation_evidence, target_looks, training_progress,
+)
+from .preparation_rules import EXTREME_TAIL_QUANTILE, EXTREME_TAIL_RATIO, MISSING_MIN_SHARE, SKEW_LOG_MIN
+from .quality_fold import quality_fold_lines, quality_fold_parts
+from .study import SAMPLING_ROLE, feature_availability_snapshot, feature_availability_source
 
 
 _CONTENT = Path(__file__).with_suffix("")
 _DISCOVER_DATA = "discover_data"
+_PREDICTION_TIME = "prediction_time"
+_AUTO_MPG_PREDICTION_MOMENT = "When technical characteristics are fixed, before measuring fuel efficiency"
+_AUTO_MPG_DATA_SOURCE = {
+    "dataset_id": "uci-auto-mpg-v1", "row_id": "source_line",
+    "sha256": "48b830e11feee5572525f8f1691ddb9d38d3d7b7063edcd8fca672c2a5e17d8d",
+}
 _FEATURE_AVAILABILITY = "feature_availability"
+_SPLIT = "split"
 _ERROR_METRIC = "error_metric"
 _SUCCESS_CRITERION = "success_criterion"
+_STRUCTURAL_EDA = "structural_eda"
+_STRUCTURAL_COLUMNS = ("horsepower",)
 _PREPARATION = "preprocessing"
+PREPARATION_QUALITY_PART = "preparation-quality"
+QUALITY_PARTS = ("first", "second")
+_TRAIN_EDA = "train_eda"
 _MODEL_VARIANT = "model_variant"
 _REVIEW_POSITIONS = {
     _FEATURE_AVAILABILITY: 3, _ERROR_METRIC: 5, _SUCCESS_CRITERION: 6, _PREPARATION: 8, _MODEL_VARIANT: 11,
 }
 _CRITERION_SHARES = (0.05, 0.1, 0.2)
+_CRITERION_PICKER_IDS = tuple(str(share) for share in _CRITERION_SHARES)
+# Typed value from the approved 04-split-pause.change capture, used only for receipt classification.
+_LEGACY_SPLIT_RECEIPT = {"method": "temporal_folds", "folds": 5, "seed": 20261017}
 
 
 class _CriterionValue(TypedDict):
@@ -51,6 +73,11 @@ def _catalog(kind: str) -> dict:
     return json.loads((_CONTENT / f"{kind}.json").read_bytes())["data"]
 
 
+def step_name(step: str) -> str:
+    """Return the English name of a Track journey step."""
+    return _catalog("texts")["python"]["companion"]["step_names"][step]
+
+
 def _data_card(step: Mapping, card: Mapping, declaration: Mapping, data_copy: Mapping) -> dict:
     return {
         **{key: step[key] for key in ("step", "n", "name", "short", "moment", "state", "decision")},
@@ -72,10 +99,16 @@ def _data_card(step: Mapping, card: Mapping, declaration: Mapping, data_copy: Ma
 def argument_error(step: str, value: str | None, *, part: str) -> str | None:
     """Explain which explicit review or current-step selector is unavailable."""
     if step == _SUCCESS_CRITERION and part == "pause":
-        if value is not None and value not in {str(share) for share in _CRITERION_SHARES}:
+        if value is not None and value not in _CRITERION_PICKER_IDS:
             return "That value is unavailable for the success criterion"
         return None
+    if step == "current" and part == "pause" and value in _CRITERION_PICKER_IDS:
+        return None
     if step == _FEATURE_AVAILABILITY and part == "pause" and value is None:
+        return None
+    if step == _STRUCTURAL_EDA and part == "pause" and value is None:
+        return None
+    if step == _TRAIN_EDA and part == "pause" and value is None:
         return None
     if step == _ERROR_METRIC and part == "pause" and value in (None, "mae", "rmse"):
         return None
@@ -90,12 +123,185 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
     return None
 
 
+def declared_choice(pause: Mapping, option_id: str) -> dict | None:
+    """Resolve the declared prediction moment or split from the current Decision pause."""
+    if (
+        pause["id"] not in (_PREDICTION_TIME, _SPLIT) or pause["kind"] != "decision"
+        or option_id != "declared" or (pause.get("value") or {}).get("id") != option_id
+    ):
+        return None
+    adopt = next((option for option in pause["options"] if option["id"] == "adopt"), None)
+    if adopt is None:
+        return None
+    return {
+        "question": pause["question"], "option": adopt["label"], "cited_ids": pause["cited_ids"], "option_id": option_id,
+    }
+
+
+def _steps_after_data_card(
+    status: Mapping, content: Mapping, copy: Mapping, *, split_result: str | None = None, criterion_ready: bool = False,
+    structural_results: Sequence[str] = (), preparation_ready: bool = False, training_results: Sequence[str] = (),
+) -> dict:
+    order = [
+        {
+            **entry,
+            "name": copy["step_names"][entry["step"]],
+            "short": copy["step_labels"][entry["step"]],
+            "title": content["engine"][entry["step"]]["title"],
+        }
+        for entry in json.loads((_CONTENT / "step_order.json").read_bytes())
+    ]
+    completion = {
+        entry["step"]: {"complete": entry["step"] in (_DISCOVER_DATA, _PREDICTION_TIME, _FEATURE_AVAILABILITY), "results": []}
+        for entry in order
+    }
+    if split_result is not None:
+        completion[_SPLIT] = {"complete": True, "results": [split_result]}
+        completion[_ERROR_METRIC] = {"complete": True, "results": []}
+    if criterion_ready:
+        completion[_SUCCESS_CRITERION] = {"complete": True, "results": []}
+    if structural_results:
+        completion[_STRUCTURAL_EDA] = {"complete": True, "results": list(structural_results)}
+    if preparation_ready:
+        completion[_PREPARATION] = {"complete": True, "results": []}
+    if training_results:
+        completion[_TRAIN_EDA] = {"complete": len(training_results) == len(TRAIN_EXPLORATIONS), "results": list(training_results)}
+    return guide.steps(status, order, content["moments"], completion)
+
+
+def _approved_split(spec: Mapping, declaration: Mapping) -> bool:
+    return (
+        spec["workload"] == "auto_mpg" and declaration["memberships"]["folds"] == 5
+        and declaration.get("split_order_column") == "model_year"
+    )
+
+
+def _approved_error_metric(declaration: Mapping) -> bool:
+    return declaration["target_unit"] == "mpg" and declaration["error_metrics"] == ["mae", "rmse"]
+
+
+def _split_work(copy: Mapping) -> dict:
+    return {
+        "text": [{"text": copy["progress"]}],
+        "commands": [{"command": "explore", "arguments": ["--analysis=split"]}],
+    }
+
+
+def _structural_work(copy: Mapping, start: int) -> dict:
+    lines = (copy["quality"], copy["distribution"])
+    commands = [
+        {"command": "explore", "arguments": ["--analysis=quality"]},
+        {"command": "explore", "arguments": ["--analysis=distribution", "--column=horsepower"]},
+    ]
+    return {
+        "text": [{"text": "\n".join(lines[start:])}],
+        "commands": commands[start:],
+    }
+
+
+def _training_work(copy: Mapping, start: int) -> dict:
+    return {
+        "text": [{"text": "\n".join(copy["progress"][start:])}],
+        "commands": [
+            {"command": "explore", "arguments": [f"--analysis={analysis}", *([f"--column={column}"] if column else [])]}
+            for analysis, column in TRAIN_EXPLORATIONS[start:]
+        ],
+    }
+
+
+def _training_resolver(summary: tuple[str, dict]):
+    identifier, record = summary
+    bindings = json.loads((_CONTENT / "slots.json").read_bytes())
+
+    def resolve(kind, name, source):
+        slot = bindings.get(name) if kind == "slot" and name == "eda.target_summary" else None
+        if slot is None or slot["read"] != "explore" or (slot["partition"], slot["analysis"]) != (record["partition"], record["analysis"]):
+            return Unavailable.MISSING
+        path = slot["paths"].get(source)
+        if path is None:
+            return Unavailable.MISSING
+        section, field = parse_path(path)
+        value = record[section].get(field)
+        if type(value) not in (int, float) or not isfinite(value):
+            return Unavailable.MISSING
+        return CitedValue(value, path, identifier)
+
+    return resolve
+
+
+def _completed_training_decision(study, spec, journal, request, question):
+    finished = next(
+        index for index, entry in enumerate(journal, 1)
+        if entry["request_id"] == request and entry.get("outcome") == write_journal.COMPLETED
+    )
+    latest, adopted = decisions.latest_applicable(study, f"journey:{_TRAIN_EDA}", verify_explorations=lambda _: set())
+    if (
+        adopted is not None and adopted is latest and finished < adopted["write_sequence"] < len(journal)
+        and adopted["option_id"] == "continue" and adopted["question"] == question
+        and adopted["option"] == "Let's continue" and adopted["cited_ids"] == [spec["revision"]]
+    ):
+        return {**adopted, "applies": True, "level": decisions.level(adopted)}
+    return None
+
+
+def _native_criterion_history(study: Path, declaration: Mapping, sequence: int) -> tuple[list[dict], str | None, tuple[str, ...]]:
+    if not _approved_error_metric(declaration):
+        return [], None, ()
+    measured = [row for row in decisions.history(study, question_id=f"journey:{_ERROR_METRIC}") if row["write_sequence"] <= sequence]
+    latest, applicable = guide.step_decisions(measured)
+    measure = applicable.get(_ERROR_METRIC)
+    if measure is None or measure is not latest[_ERROR_METRIC] or measure["option_id"] not in declaration["error_metrics"]:
+        return measured, None, ()
+    criteria = [row for row in decisions.history(study, question_id=f"journey:{_SUCCESS_CRITERION}") if row["write_sequence"] <= sequence]
+    latest, applicable = guide.step_decisions(criteria)
+    criterion = applicable.get(_SUCCESS_CRITERION)
+    offered = {criterion_id(choice["value"]) for choice in criterion_choices(declaration, measure["option_id"])}
+    if (
+        criterion is not None and criterion is latest[_SUCCESS_CRITERION] and criterion["option_id"] in offered
+        and criterion["write_sequence"] > measure["write_sequence"]
+        and tuple(declaration.get("preparation", {}).get("log_transform", ())) == _STRUCTURAL_COLUMNS
+    ):
+        return [*measured, *criteria], measure["option_id"], _STRUCTURAL_COLUMNS
+    return [*measured, *criteria], measure["option_id"], ()
+
+
+def _applied_preparation(study, spec, declaration, evidence, steps, sequence):
+    quality, distributions = evidence
+    current_ids = {quality[0], *(identifier for identifier, _ in distributions.values())}
+    latest, adopted = decisions.latest_applicable(
+        study, f"journey:{_PREPARATION}", verify_explorations=current_ids.intersection,
+    )
+    if (
+        adopted is None or adopted is not latest or adopted["option_id"] != "draft"
+        or adopted["write_sequence"] > sequence
+    ):
+        return None
+    context, _ = _preparation_pause(study, spec, declaration, evidence, adopted["option_id"])
+    offered = guide.pause(steps, spec["revision"], context)
+    if (
+        offered["kind"] == "decision" and adopted["question"] == offered["question"]
+        and adopted["option"] == offered["options"][0]["label"] and set(adopted["cited_ids"]) == set(offered["cited_ids"])
+    ):
+        return {**adopted, "applies": True, "level": decisions.level(adopted)}
+    return None
+
+
 def read(
     study: Path, spec: Mapping, workload: Mapping, *, part: str, since: int | None, language: str,
-    step: str = "current", value: str | None = None,
+    step: str = "current", value: str | None = None, marked_preparation: bool = False, training_execution: bool = False,
+    quality_part: str | None = None, at_sequence: int | None = None,
 ) -> dict:
-    """Read the first step from the frozen declaration and the Study's Write journal."""
-    sequence, journal = write_journal.since(study, 0 if since is None else since, include_previous=True)
+    """Read the framing pause from the frozen declaration and the Study's Write journal."""
+    quality_read = part == PREPARATION_QUALITY_PART
+    if quality_read and (at_sequence is None or quality_part not in QUALITY_PARTS):
+        raise InvalidInputError("INVALID_ARGUMENTS", "Select a Quality part and the pause sequence.", stage="journey")
+    requested_sequence = at_sequence if quality_read else since
+    sequence, journal = write_journal.since(study, requested_sequence or 0, include_previous=True)
+    if quality_read:
+        if at_sequence != sequence:
+            raise write_journal.study_changed(at_sequence, sequence, journal[at_sequence:])
+        if journal and journal[-1]["phase"] == write_journal.BEGIN:
+            raise _quality_unavailable()
     changes = [] if since is None else journal[since:]
     declaration = canonical.loads(artifacts.read_verified(study, workload))
     content = _catalog("steps")
@@ -112,24 +318,146 @@ def read(
     }]
     # Check preparation's active evidence before projecting unrelated historical citations.
     if step == _PREPARATION:
-        context, templates = _preparation_review(study, spec, declaration, journal, value)
+        pin = os.environ.get(PIN_ENV)
+        framing = journal_before_training(study, spec, journal, development_sha256=pin) if pin and marked_preparation else journal
+        context, templates = _preparation_review(study, spec, declaration, framing, value, marked_only=marked_preparation)
     first_decisions = decisions.history(study, question_id=f"journey:{_DISCOVER_DATA}")
     steps = guide.steps({"decisions": first_decisions}, order, [moment], {_DISCOVER_DATA: {"complete": True, "results": []}})
-    card_copy = _catalog("step_cards")["steps"][_DISCOVER_DATA]
+    criterion_measure = None
+    structural_evidence = None
+    structural_completed = None
+    training_preparation = None
+    training_results = ()
+    training_summary = None
+    native = step in ("current", _STRUCTURAL_EDA, _TRAIN_EDA)
+    if native and steps["current"] is not None:
+        steps = _steps_after_data_card({"decisions": first_decisions}, content, copy["companion"])
+    elif native:
+        prediction_decisions = decisions.history(study, question_id=f"journey:{_PREDICTION_TIME}")
+        framing_decisions = [*first_decisions, *prediction_decisions]
+        _, applicable = guide.step_decisions(prediction_decisions)
+        if _PREDICTION_TIME in applicable:
+            framing_decisions.extend(decisions.history(study, question_id=f"journey:{_FEATURE_AVAILABILITY}"))
+        steps = _steps_after_data_card({"decisions": framing_decisions}, content, copy["companion"])
+        if steps["current"]["step"] == _SPLIT and _approved_split(spec, declaration):
+            split_decisions = decisions.history(study, question_id=f"journey:{_SPLIT}")
+            framing_decisions.extend(split_decisions)
+            latest, applicable = guide.step_decisions(split_decisions)
+            adopted = applicable.get(_SPLIT)
+            if adopted is not None and adopted is latest[_SPLIT] and adopted["option_id"] == "declared":
+                pin = os.environ.get(PIN_ENV)
+                criterion_history, observed_measure, preparation_columns = _native_criterion_history(study, declaration, sequence)
+                framing = journal
+                if not quality_read and pin and preparation_columns:
+                    framing = journal_before_training(study, spec, journal, development_sha256=pin)
+                result = current_split(
+                    study, spec, declaration, framing, development_sha256=pin, preparation_columns=preparation_columns,
+                    selected_only=quality_read,
+                ) if pin else None
+                if result is not None:
+                    framing_decisions.extend(criterion_history)
+                    criterion_measure = observed_measure
+                structural_results = []
+                if result is not None and preparation_columns:
+                    available = preparation_evidence(
+                        study, spec, framing, development_sha256=pin,
+                        distribution_columns=preparation_columns, marked_only=True, allow_partial=True,
+                        selected_only=quality_read,
+                    )
+                    if available is not None:
+                        quality, distributions = available
+                        if len(distributions) == len(preparation_columns):
+                            structural_evidence = available
+                            structural_results = [quality[0], *(identifier for identifier, _ in distributions.values())]
+                        else:
+                            _, applicable = guide.step_decisions(criterion_history)
+                            after_criterion = journal[applicable[_SUCCESS_CRITERION]["write_sequence"] + 1:]
+                            if any(
+                                write.identifier == quality[0] and write.reads_target is False
+                                for write in explorations.completed_writes(after_criterion, require_exact_marks=True)
+                            ):
+                                structural_completed = 1
+                steps = _steps_after_data_card(
+                    {"decisions": framing_decisions}, content, copy["companion"],
+                    split_result=result, criterion_ready=criterion_measure is not None,
+                    structural_results=structural_results,
+                )
+                if result is None:
+                    steps["current"]["work"] = _split_work(copy["split_work"])
+                else:
+                    if structural_results:
+                        confirmed = _applied_preparation(study, spec, declaration, structural_evidence, steps, sequence)
+                        if confirmed is not None:
+                            if quality_read:
+                                raise _quality_unavailable()
+                            framing_decisions.append(confirmed)
+                            progress = training_progress(study, spec, journal, confirmed, development_sha256=pin)
+                            training_results = progress.results
+                            training_summary = progress.target_summary
+                            if len(training_results) == len(TRAIN_EXPLORATIONS):
+                                continued = _completed_training_decision(
+                                    study, spec, journal, progress.requests[-1], copy["training_work"]["read_question"],
+                                )
+                                if continued is not None:
+                                    framing_decisions.append(continued)
+                            steps = _steps_after_data_card(
+                                {"decisions": framing_decisions}, content, copy["companion"], split_result=result,
+                                criterion_ready=True, structural_results=structural_results, preparation_ready=True,
+                                training_results=training_results,
+                            )
+                            if len(training_results) < len(TRAIN_EXPLORATIONS):
+                                start = 0 if training_execution else len(training_results)
+                                steps["current"]["work"] = _training_work(copy["training_work"], start)
+                                training_preparation = confirmed
+                    split = next(row for row in steps["list"] if row["step"] == _SPLIT)
+                    split["panel_line"] = [{"text": copy["split_work"]["panel"]}]
+                    if structural_results:
+                        structural = next(row for row in steps["list"] if row["step"] == _STRUCTURAL_EDA)
+                        structural["panel_line"] = [{"text": copy["structural_work"]["panel"]}]
+                    elif preparation_columns and steps["current"]["step"] == _STRUCTURAL_EDA:
+                        start = 0 if training_execution else structural_completed or 0
+                        steps["current"]["work"] = _structural_work(copy["structural_work"], start)
+    current = steps["current"]
+    if quality_read:
+        if current is None or current["step"] != _PREPARATION or structural_evidence is None:
+            raise _quality_unavailable()
+        quality = _read_preparation_quality(study, spec, declaration, structural_evidence, sequence, quality_part, copy)
+        current_sequence, updates = write_journal.since(study, sequence)
+        if current_sequence != sequence:
+            raise write_journal.study_changed(sequence, current_sequence, updates)
+        return quality
+    look_count = None
+    quality_locator = None
+    cards_copy = _catalog("step_cards")["steps"]
+    card_copy = cards_copy[_DISCOVER_DATA]
     glossary = _catalog("glossary")["terms"] if part in ("pause", "glossary", "all") else {}
     pause = None
-    if step in _REVIEW_POSITIONS:
+    if step == _STRUCTURAL_EDA:
+        if current and current["step"] == _STRUCTURAL_EDA and "work" in current:
+            # The historical run has an action descriptor but waits for no answer.
+            context = {"question": content["engine"][_STRUCTURAL_EDA]["question"]}
+            pause = guide.enrich(guide.pause(steps, spec["revision"], context), {}, lambda *_: None)
+    elif step == _TRAIN_EDA:
+        if current and current["step"] == _TRAIN_EDA:
+            approved = copy["training_work"]
+            review = steps
+            question = approved["run_question"]
+            if len(training_results) == len(TRAIN_EXPLORATIONS):
+                # The historical read records the pending Models position while the picker still answers Exploration.
+                review = {
+                    **steps, "current": {"step": "models", "n": current["n"] + 1},
+                    "list": [{**row, "state": "done"} if row["step"] == _TRAIN_EDA else row for row in steps["list"]],
+                }
+                question = approved["read_question"]
+            pause = guide.enrich(guide.pause(review, spec["revision"], {"question": question}), {}, lambda *_: None)
+    elif step in _REVIEW_POSITIONS:
         review = {**steps, "current": {"step": step, "n": _REVIEW_POSITIONS[step]}, "total": len(content["engine"])}
         if step == _SUCCESS_CRITERION:
             measure_history = decisions.history(study, question_id=f"journey:{_ERROR_METRIC}")
             _, applied = guide.step_decisions(measure_history)
             spoken = applied.get(_ERROR_METRIC)
             measure = error_measure(declaration, spoken["option_id"] if spoken is not None else None)
-            context = _criterion_context(declaration, measure, value)
-            templates: guide.PauseTemplates = {}
-            if value is not None:
-                chosen = next(choice for choice in criterion_choices(declaration, measure) if choice["id"] == value)
-                templates["value"] = {"id": criterion_id(chosen["value"]), "words": context["restatement"]}
+            context, templates = _criterion_pause(declaration, measure, value)
         elif step == _FEATURE_AVAILABILITY:
             context, templates = _feature_review(spec, declaration)
         elif step == _ERROR_METRIC:
@@ -139,29 +467,157 @@ def read(
         frame = guide.pause(review, spec["revision"], context)
         pause = guide.enrich(frame, templates, lambda *_: None)
         pause["evidence"] = []
-    elif part in ("pause", "all"):
-        term = glossary["development_rows"]
-        explanation = content["steps"][_DISCOVER_DATA]
-        frame = guide.pause(steps, spec["revision"], {"question": copy["pickers"]["questions"]["data_card"]})
-        pause = guide.enrich(frame, {
-            "explain": [term["term"], term["definition"], *(explanation[key] for key in ("context", "method", "interpretation"))],
-            "then": {"text": card_copy["next"]["en"], "commands": []},
-        }, lambda *_: None)
+    elif part in ("pause", "all") and (current is None or "work" not in current):
+        resolver = lambda *_: None
+        facts = None
+        values = None
+        if current is None or current["step"] == _DISCOVER_DATA:
+            term = glossary["development_rows"]
+            explanation = content["steps"][_DISCOVER_DATA]
+            context = {"question": copy["pickers"]["questions"]["data_card"]}
+            templates = {
+                "explain": [term["term"], term["definition"], *(explanation[key] for key in ("context", "method", "interpretation"))],
+                "then": {"text": card_copy["next"]["en"], "commands": []},
+            }
+        elif (
+            current["step"] == _PREDICTION_TIME and spec["workload"] == "auto_mpg"
+            and declaration["prediction_moment"] == _AUTO_MPG_PREDICTION_MOMENT
+        ):
+            approved = copy["prediction_time_pause"]
+            term = glossary[_PREDICTION_TIME]
+            explanation = content["steps"][_PREDICTION_TIME]
+            if tutorial := declaration.get("tutorial_decision"):
+                facts = {"decision": tutorial["value"]}
+            context = {"restatement": approved["restatement"]}
+            templates = {
+                "proposal": approved["digest"],
+                "value": {"id": "declared", "words": approved["restatement"]},
+                "explain": [
+                    f'**{term["term"]}**: {term["definition"]}',
+                    *(explanation[key] for key in ("context", "method", "interpretation", "consequence")),
+                ],
+                "then": {"text": cards_copy[_PREDICTION_TIME]["next"]["en"], "commands": []},
+            }
+        elif current["step"] == _FEATURE_AVAILABILITY:
+            context, templates = _feature_review(spec, declaration)
+            if "restatement" in context:
+                approved = copy["feature_and_measure_proposals"]
+                templates["digest"], values = _feature_digest(study, spec, declaration, copy["guide"])
+                templates["proposal"] = _guided_proposal(_FEATURE_AVAILABILITY, context["restatement"], copy)
+                templates["then"] = {"text": cards_copy[_FEATURE_AVAILABILITY]["next"]["en"], "commands": []}
+                term = glossary[_FEATURE_AVAILABILITY]
+                explanation = content["steps"][_FEATURE_AVAILABILITY]
+                templates["explain"] = [
+                    f'**{term["term"]}**: {term["definition"]}',
+                    *(explanation[key] for key in ("context", "method", "interpretation", "consequence")),
+                ]
+                if declaration["data_source"] == _AUTO_MPG_DATA_SOURCE:
+                    facts = {"observation_unit": approved["feature_observation_unit"]}
+        elif current["step"] == _SPLIT and _approved_split(spec, declaration):
+            restatement = copy["split_pause"]["restatement"]
+            guide_copy = copy["guide"]
+            reasons = guide_copy["recommendation_reasons"]
+            reason = guide_copy["recommendation"].format(reason=reasons["split"] + reasons["split_folds"])
+            term = glossary["cross_validation"]
+            explanation = content["steps"][_SPLIT]
+            context = {"restatement": restatement}
+            templates = {
+                "digest": [
+                    guide_copy["decision_summary"]["cv_with_count"], reason, guide_copy["data_card"]["sealed"],
+                ],
+                "value": {"id": "declared", "words": restatement},
+                "proposal": _guided_proposal(_SPLIT, restatement, copy),
+                "explain": [
+                    f'**{term["term"]}**: {term["definition"]}',
+                    *(explanation[key] for key in ("context", "method", "consequence")),
+                ],
+            }
+            workload_id = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
+            counts = declaration["memberships"]
+            # These are frozen declaration counts, available before the split or final test runs.
+            values = {
+                "development_rows": CitedValue(counts["dev"], "memberships.dev", workload_id, "int"),
+                "folds": CitedValue(counts["folds"], "memberships.folds", workload_id, "int"),
+                "sealed_rows": CitedValue(counts[PUBLIC_CHECK], f"memberships.{PUBLIC_CHECK}", workload_id, "int"),
+            }
+        elif current["step"] == _ERROR_METRIC and _approved_error_metric(declaration):
+            context, templates = _measure_review(declaration, None)
+            guide_copy = copy["guide"]
+            reason = guide_copy["recommendation_reasons"][_ERROR_METRIC].format(unit=declaration["target_unit"])
+            templates["digest"] = [guide_copy["recommendation"].format(reason=reason)]
+            templates["proposal"] = _guided_proposal(_ERROR_METRIC, context["restatement"], copy)
+        elif current["step"] == _SUCCESS_CRITERION and criterion_measure is not None:
+            context, templates = _criterion_pause(declaration, criterion_measure, value)
+            if value is None:
+                templates = _criterion_picker_copy(declaration, criterion_measure, context["choice_options"], copy)
+            else:
+                templates["proposal"] = _guided_proposal(_SUCCESS_CRITERION, templates["value"]["words"], copy)
+            templates["explain"] = _criterion_explanation(
+                criterion_measure, content["steps"][_SUCCESS_CRITERION], glossary[_SUCCESS_CRITERION],
+            )
+        elif current["step"] == _PREPARATION and structural_evidence is not None:
+            context, templates = _preparation_pause(study, spec, declaration, structural_evidence, None, include_digest=True)
+            if "restatement" in context:
+                term = glossary["data_contingent_decision"]
+                preparation = content["steps"][_PREPARATION]
+                templates["proposal"] = _guided_proposal(_PREPARATION, context["restatement"], copy)
+                templates["explain"] = [
+                    f'**{term["term"]}**: {term["definition"]}',
+                    *(preparation[key] for key in ("context", "method", "interpretation", "consequence")),
+                ]
+                if digest := templates.get("digest"):
+                    if "preparation_rules" in structural_evidence[0][1]["values"]:
+                        quality_locator = {
+                            "title": copy["preparation"]["quality_fold_title"],
+                            "parts": list(QUALITY_PARTS),
+                            "write_sequence": sequence,
+                        }
+                    look_count = target_looks(study, journal)
+                    if look_count == 0:
+                        digest.append(copy["guide"]["decision_summary"]["preparation_without_target_look"])
+        elif current["step"] == _TRAIN_EDA and len(training_results) == len(TRAIN_EXPLORATIONS):
+            approved = copy["training_work"]
+            explanation = content["steps"][_TRAIN_EDA]
+            term = glossary["target_distribution"]
+            example = term["cited_example"].replace("<unit>", declaration["target_unit"])
+            target = declaration["target_column"]
+            approved_target = (
+                spec["workload"] == "auto_mpg" and target == "mpg" and declaration["target_unit"] == "mpg"
+                and declaration["prediction_moment"] == _AUTO_MPG_PREDICTION_MOMENT
+            )
+            facts = {"target": approved["target_fact"] if approved_target else target}
+            interpretation = approved["interpretation"] if approved_target else explanation["interpretation"]
+            context = {"question": approved["read_question"]}
+            templates = {
+                "digest": [approved["read_digest"]], "panel_line": approved["panel"],
+                "explain": [
+                    f'**{term["term"]}**: {term["definition"]} {example}',
+                    explanation["context"], explanation["method"], interpretation, explanation["consequence"],
+                ],
+            }
+            resolver = _training_resolver(training_summary)
+        else:
+            context = {"availability": "blocked"}
+            templates = {}
+        pause = guide.enrich(guide.pause(steps, spec["revision"], context), templates, resolver, facts=facts, values=values)
+        if quality_locator is not None:
+            pause["quality_fold"] = quality_locator
         pause["evidence"] = []
     cards = []
     if part in ("cards", "all"):
         cards.append(_data_card(steps["list"][0], card_copy, declaration, copy["data_card_text"]))
-    current = steps["current"]
     return {
         "schema_version": "journey/1",
         "language": language,
         "write_sequence": sequence,
         "steps": steps,
         "pause": pause,
+        **({"structural_completed": structural_completed} if training_execution and structural_completed else {}),
+        **({"training_preparation": training_preparation} if training_execution and training_preparation else {}),
         "cards": {"schema_version": "step-cards/1", "current": current["n"] if current else None, "total": steps["total"], "steps": cards},
         "todo": [],
         "since": changes if part in ("path", "all") else [],
-        "ledger": {"target_looks": target_looks(study, journal), "lines": []},
+        "ledger": {"target_looks": target_looks(study, journal) if look_count is None else look_count, "lines": []},
         "deliverables": [],
         "pills": {
             "defensible": {"state": "pending", "points": []},
@@ -187,6 +643,23 @@ def _feature_review(spec, workload) -> tuple[guide.PauseContext, guide.PauseTemp
     return {"restatement": proposal}, {"value": {"id": feature_choice_id(workload, ()), "words": proposal}}
 
 
+def _feature_digest(study, spec, declaration, guide_copy) -> tuple[list[str], dict[str, NamedValue]]:
+    expected = feature_availability_snapshot(declaration)
+    record_id = feature_availability_source(study, spec, expected)
+    values: dict[str, NamedValue] = {"doubtful_columns": ", ".join(expected["doubtful_columns"][:8])}
+    if record_id is not None:
+        values.update({
+            key: CitedValue(expected[key], key, record_id, "int")
+            for key in ("available", "unavailable", "uncertain")
+        })
+    summary = guide_copy["decision_summary"]
+    recommendation = guide_copy["recommendation"].format(reason=guide_copy["recommendation_reasons"][_FEATURE_AVAILABILITY])
+    return [
+        summary[_FEATURE_AVAILABILITY], recommendation, summary["availability_counts"],
+        summary["doubtful_columns"],
+    ], values
+
+
 def _measure_review(workload, selected) -> tuple[guide.PauseContext, guide.PauseTemplates]:
     if selected is not None and selected not in workload["error_metrics"]:
         return {"availability": "blocked"}, {}
@@ -199,37 +672,85 @@ def _measure_review(workload, selected) -> tuple[guide.PauseContext, guide.Pause
     return {"restatement": proposal}, {"value": {"id": measure, "words": proposal}}
 
 
-def _preparation_review(study, spec, workload, journal, selected) -> tuple[guide.PauseContext, guide.PauseTemplates]:
-    from .development import PIN_ENV
-    from .exploration_records import preparation_evidence
-    from .study import SAMPLING_ROLE
-
+def _preparation_review(
+    study, spec, workload, journal, selected, *, marked_only=False,
+) -> tuple[guide.PauseContext, guide.PauseTemplates]:
     pin = os.environ.get(PIN_ENV)
     distribution_columns = workload.get("preparation", {}).get("log_transform", ())
     evidence = preparation_evidence(
-        study, spec, journal, development_sha256=pin, distribution_columns=distribution_columns,
+        study, spec, journal, development_sha256=pin, distribution_columns=distribution_columns, marked_only=marked_only,
     ) if pin else None
     if evidence is None:
         return {"availability": "blocked"}, {}
+    return _preparation_pause(study, spec, workload, evidence, selected)
+
+
+def _preparation_draft(study, spec, workload, evidence):
     quality, distributions = evidence
     sample = next((entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == SAMPLING_ROLE), None)
     order = canonical.loads(artifacts.read_verified(study, sample))["columns"] if sample is not None else None
     feature_history = decisions.history(study, question_id=f"journey:{_FEATURE_AVAILABILITY}")
-    draft = preprocessing_draft(
-        workload, quality, distributions, kept_uncertain=applied_uncertain_features(workload, feature_history), column_order=order,
+    kept_uncertain = applied_uncertain_features(workload, feature_history)
+    draft = preprocessing_draft(workload, quality, distributions, kept_uncertain=kept_uncertain, column_order=order)
+    return draft, kept_uncertain
+
+
+def _quality_unavailable() -> InvalidInputError:
+    return InvalidInputError(
+        "NO_PREPARATION_QUALITY", "The current Preparation pause has no Quality fold.", stage="journey",
     )
-    copy = _catalog("texts")["python"]["preparation"]
+
+
+def _read_preparation_quality(study, spec, workload, evidence, sequence, part, copy) -> dict:
+    (identifier, record), _ = evidence
+    profile = record["values"]
+    if "preparation_rules" not in profile:
+        raise _quality_unavailable()
+    draft, kept_uncertain = _preparation_draft(study, spec, workload, evidence)
+    reasons = draft["reasons"]
+    if len(reasons) != 1 or reasons[0]["rule"] != "signed_log":
+        raise _quality_unavailable()
+    kept, _ = feature_availability(workload, kept_uncertain=kept_uncertain)
+    lines = quality_fold_lines(identifier, profile, draft, kept, copy["preparation"])
+    first, second = quality_fold_parts(lines)
+    return {
+        "schema_version": "journey-preparation-quality/1",
+        "write_sequence": sequence,
+        "part": part,
+        "title": copy["preparation"]["quality_fold_title"],
+        "segments": first if part == "first" else second,
+    }
+
+
+def _preparation_pause(
+    study, spec, workload, evidence, selected, *, include_digest: bool = False,
+) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+    quality, distributions = evidence
+    draft, _ = _preparation_draft(study, spec, workload, evidence)
+    copy = _catalog("texts")["python"]
     # The fixed preparation is the comparison option. The reference has no restatement that adopts it.
     decision_id = "draft"
     reasons = draft["reasons"]
     if not draft["drafted"]:
         return {"availability": "blocked"}, {}
     if len(reasons) == 1 and reasons[0]["rule"] == "signed_log":
-        proposal = copy["signed_log_proposal"].format(feature=reasons[0]["column"])
+        proposal = copy["preparation"]["signed_log_proposal"].format(feature=reasons[0]["column"])
     else:
         return {"availability": "blocked"}, {}
     cited_ids = [quality[0], *(identifier for identifier, _ in distributions.values())]
-    return {"restatement": proposal, "cited_ids": cited_ids}, {"value": {"id": decision_id, "words": proposal}}
+    templates: guide.PauseTemplates = {"value": {"id": decision_id, "words": proposal}}
+    if include_digest and decision_id == "draft":
+        alternative, = draft["alternatives"]
+        templates["comparison_option"] = copy["preparation"]["comparison_option"].format(
+            label=alternative["label"], why=alternative["why"],
+        )
+        summary = copy["guide"]["decision_summary"]
+        templates["digest"] = [
+            summary["preprocessing"].format(training_population=summary["training_folds"]),
+            copy["guide"]["recommendation"].format(**guide_recommendation_fields(draft)),
+            copy["preparation"]["pipeline"].format(inactive=0, active=1),
+        ]
+    return {"restatement": proposal, "cited_ids": cited_ids}, templates
 
 
 def _variant_review(study, spec, workload) -> tuple[guide.PauseContext, guide.PauseTemplates]:
@@ -807,6 +1328,12 @@ def guide_proposal_fields(decision: str, label: str, audience: Mapping[str, Mapp
     return {"decision": _guide_decision_words(decision, audience), "restatement": label}
 
 
+def _guided_proposal(decision: str, restatement: str, copy: Mapping) -> str:
+    guide_copy = copy["guide"]
+    proposal = guide_copy["proposal"].format(**guide_proposal_fields(decision, restatement, copy["audience"]))
+    return f'{proposal} {guide_copy["guided_proposal_tail"]}'
+
+
 def guide_recommendation_fields(rec: Mapping[str, str]) -> dict[str, str]:
     """Bind the reason for the Track's recommendation."""
     return {"reason": rec["why"]}
@@ -1159,13 +1686,15 @@ def criterion_choices(workload: Mapping, adopted_measure: str | None = None) -> 
     ]
 
 
-def _criterion_context(workload: Mapping, measure: str, selected: str | None) -> guide.PauseContext:
+def _criterion_pause(
+    workload: Mapping, measure: str, selected: str | None,
+) -> tuple[guide.PauseContext, guide.PauseTemplates]:
     copy = _catalog("texts")["python"]
     if selected is None:
         return {
             "question": copy["pickers"]["questions"][_SUCCESS_CRITERION],
             "choice_options": criterion_choices(workload, measure),
-        }
+        }, {}
     value = next(choice["value"] for choice in criterion_options(workload, measure) if str(choice["value"]["min_share"]) == selected)
     words = copy["criterion"]
     metric = words[f"{measure}_term"].split(" (", 1)[0].lower()
@@ -1174,9 +1703,36 @@ def _criterion_context(workload: Mapping, measure: str, selected: str | None) ->
     business = "" if bar is None else words[f"{proposal}_business"].format(
         business_bar=fmt_number(bar, "f1"), unit=workload["target_unit"],
     )
-    return {"restatement": words[proposal].format(
+    restatement = words[proposal].format(
         metric=metric, minimum_percent=round(100 * value["min_share"]), business=business,
-    )}
+    )
+    return {"restatement": restatement}, {"value": {"id": criterion_id(value), "words": restatement}}
+
+
+def _criterion_picker_copy(
+    workload: Mapping, measure: str, choices: Sequence[guide.Choice], copy: Mapping,
+) -> guide.PauseTemplates:
+    guide_copy = copy["guide"]
+    reasons = guide_copy["recommendation_reasons"]
+    recommended = next(choice for choice in choices if choice["recommended"])
+    value = recommended["value"]
+    why = reasons["criterion_minimum"].format(**recommendation_minimum_fields(value))
+    bar = value.get("business_max_error")
+    if bar is not None:
+        why += reasons["criterion_business_bar"].format(**criterion_bar_fields(bar))
+    digest = [guide_copy["decision_summary"][_SUCCESS_CRITERION], guide_copy["recommendation"].format(reason=why)]
+    if measure == "mae":
+        digest.append(copy["criterion"]["lead"].format(**criterion_unit_fields(workload["target_unit"])))
+    digest.extend(choice["label"] for choice in choices)
+    return {"digest": digest, "recommended": {"value_id": recommended["id"], "why": why}}
+
+
+def _criterion_explanation(measure: str, step: Mapping, term: Mapping) -> list[str]:
+    explain = [f'**{term["term"]}**: {term["definition"]}', step["context"]]
+    # The captured method explains MAE. Other measures share the remaining text.
+    if measure == "mae":
+        explain.append(step["method"])
+    return [*explain, step["interpretation"], step["consequence"]]
 
 
 def recorded_criterion(study: Path, step_name: str, record: Mapping) -> str:
@@ -1199,7 +1755,14 @@ def recorded_proposal(study: Path, step_name: str, record: Mapping) -> str:
     """Render the receipt from the adopted text and the ledger at the time of the Decision."""
     copy = _catalog("texts")["python"]["recorded_decision"]
     step = record["question_id"].removeprefix("journey:")
-    value = {"metric": record["option_id"]} if step == _ERROR_METRIC else copy["evidence_values"][step]
+    if step == _PREDICTION_TIME:
+        value = record["question"].rsplit("\n\n", 1)[0]
+    elif step == _SPLIT:
+        value = _LEGACY_SPLIT_RECEIPT
+    elif step == _ERROR_METRIC:
+        value = {"metric": record["option_id"]}
+    else:
+        value = copy["evidence_values"][step]
     if step == _PREPARATION and record["words"]["channel"] != "chat_choice":
         prior_writes = write_journal.entries(study)[:record["write_sequence"] - 1]
         looks_before = target_looks(study, prior_writes)
@@ -1296,11 +1859,8 @@ def criterion_unit_fields(unit: str | None) -> dict[str, str]:
 
 _STRUCTURAL_BASIS = ("study_revision", "membership_sha256", "development_sha256")
 _CAP_QUANTILES = (0.005, 0.995)
-_MISSING_MIN_SHARE = 0.05
 _RARE_MIN_SHARE = 0.01
 _RARE_MIN_DISTINCT = 20
-_EXTREME_TAIL_RATIO = 3
-_SKEW_LOG_MIN = 1.0
 
 
 def _structural_values(record: Mapping, analysis: str, column: str | None, basis: tuple) -> Mapping:
@@ -1356,7 +1916,7 @@ def preprocessing_draft(
     missing = {}
     for index, item in enumerate(profile.get("missing", ())):
         name, cells = item["column"], item["n_missing"]
-        if name in keep and count and cells / count >= _MISSING_MIN_SHARE:
+        if name in keep and count and cells / count >= MISSING_MIN_SHARE:
             missing[name] = "indicator"
             reason("missing", name, "missing_indicator", f"missing.{index}.n_missing",
                    "missing_indicator", draft_imputation_fields(name, cells, count))
@@ -1368,21 +1928,21 @@ def preprocessing_draft(
         if name not in numeric:
             continue
         above, below = item.get("n_above"), item.get("n_below")
-        top, q99 = item.get("max"), (item.get("quantiles") or {}).get("0.99")
+        top, q99 = item.get("max"), (item.get("quantiles") or {}).get(str(EXTREME_TAIL_QUANTILE))
         if above or below:
             caps[name] = list(_CAP_QUANTILES)
             path = "n_above" if above else "n_below"
             reason("caps", name, "cap_declared_range", f"ranges.{index}.{path}",
                    "outside_range", draft_range_cap_fields(name, *_CAP_QUANTILES))
-        elif top is not None and q99 is not None and q99 > 0 and top > _EXTREME_TAIL_RATIO * q99:
+        elif top is not None and q99 is not None and q99 > 0 and top > EXTREME_TAIL_RATIO * q99:
             caps[name] = list(_CAP_QUANTILES)
             reason("caps", name, "cap_extreme_tail", f"ranges.{index}.max",
-                   "extreme_tail", draft_tail_cap_fields(name, top, q99, 0.99, *_CAP_QUANTILES))
+                   "extreme_tail", draft_tail_cap_fields(name, top, q99, EXTREME_TAIL_QUANTILE, *_CAP_QUANTILES))
 
     logs = []
     for index, item in enumerate(ranges):
         name, skew = item["column"], item.get("skewness")
-        if name in numeric and name not in caps and skew is not None and skew >= _SKEW_LOG_MIN:
+        if name in numeric and name not in caps and skew is not None and skew >= SKEW_LOG_MIN:
             logs.append(name)
             reason("log_transform", name, "signed_log", f"ranges.{index}.skewness",
                    "strong_skew", draft_column_fields(name))
