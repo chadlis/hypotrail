@@ -14,7 +14,8 @@
     "onLanguageModelTool:hypotrail_read_study",
     "onLanguageModelTool:hypotrail_decide",
     "onLanguageModelTool:hypotrail_run",
-    "onLanguageModelTool:hypotrail_check_text"
+    "onLanguageModelTool:hypotrail_check_text",
+    "onLanguageModelTool:hypotrail_answer"
   ],
   "contributes": {
     "commands": [
@@ -32,8 +33,8 @@
         "name": "hypotrail_read_study",
         "toolReferenceName": "hypotrailStudy",
         "displayName": "Read a Hypotrail Study",
-        "userDescription": "Reads a Hypotrail Study or the lessons for a selected Track. The read writes nothing.",
-        "modelDescription": "Reads one Hypotrail Study of this workspace and gives the object that `status --study=DIR --json` prints, whole: the Study, its write_sequence, its pending decisions with their questions and options, and its Decisions. Beside it, it gives the object that `lesson --study=DIR --json` prints: the Track cards and stations and method lessons from the installed pack; a Track that serves no cards refuses that read. It starts those two reads alone, which write nothing. With one Study in the workspace, leave study out; with several, give study, the absolute path of the folder of one of them. Before a Study exists, give track alone to read the Track pack through lesson --track. When no single Study is found and track is omitted, the answer names the Studies found and nothing is read.",
+        "userDescription": "Reads one part of a Hypotrail Study or the lessons for one station. The read writes nothing.",
+        "modelDescription": "Reads one part of a Hypotrail Study in the workspace. The default gives the journey pause and a summary. Ask for cards, path, glossary, status or lesson separately. For status, name the top-level fields to read. Without fields it lists the keys and their byte sizes. For lesson, name a station or read the available station titles first. To read a pack before a Study exists, give track and omit study. With several Studies, give the absolute path of one Study in this workspace. Each reply is limited to 8,000 bytes. The read writes nothing.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
@@ -45,7 +46,29 @@
             "track": {
               "type": "string",
               "enum": ["temporal_regression", "tool_using_agent"],
-              "description": "Read the selected Track's pack before a Study exists. Omit study when using track."
+              "description": "Select a Track's lesson pack before a Study exists. Omit study when using track."
+            },
+            "part": {
+              "type": "string",
+              "enum": ["pause", "cards", "path", "glossary", "status", "lesson"],
+              "description": "The part to read. Defaults to pause for a Study and lesson for a Track."
+            },
+            "step": {
+              "type": "string",
+              "description": "A journey step ID, or current, for a pause or cards read."
+            },
+            "value": {
+              "type": "string",
+              "description": "A choice value ID to read at a pause."
+            },
+            "station": {
+              "type": "string",
+              "description": "For a lesson read, the station ID. Omit it to list the stations."
+            },
+            "fields": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "The top-level status keys to return. Omit it to list their names and sizes."
             }
           }
         }
@@ -201,6 +224,53 @@
             "text"
           ],
           "additionalProperties": false
+        }
+      },
+      {
+        "name": "hypotrail_answer",
+        "toolReferenceName": "hypotrailAnswer",
+        "displayName": "Answer a Hypotrail journey pause",
+        "userDescription": "Records your answer to the current journey pause through the CLI. The final test always requires its own confirmation.",
+        "modelDescription": "Relays the person's answer to the current journey pause through the CLI. Give the pause and option IDs, the value ID if one was selected, and the Write sequence of the read. Use adopt or continue only for a choice the person made. For a picked label omit words; for a typed answer give the person's messages whole and unchanged. The final test always requires separate confirmation.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "study": {
+              "type": "string",
+              "description": "The absolute path of the Study in this workspace."
+            },
+            "pause_id": {
+              "type": "string",
+              "description": "The ID of the current waiting pause."
+            },
+            "option_id": {
+              "type": "string",
+              "description": "The offered option the person picked, adopt or continue."
+            },
+            "value_id": {
+              "type": "string",
+              "description": "The ID of the alternative value the person selected, when applicable."
+            },
+            "words": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The person's reply, each message whole and unchanged. Omit for a picked label."
+            },
+            "read_sequence": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The Write sequence from the read of this pause."
+            }
+          },
+          "required": [
+            "study",
+            "pause_id",
+            "option_id",
+            "read_sequence"
+          ]
         }
       }
     ]
