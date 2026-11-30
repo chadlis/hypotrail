@@ -93,12 +93,17 @@ def todo(study: Path, steps: Mapping, deliverables: Sequence[Mapping], copy: Map
     that came back. Empty when nothing blocks."""
     items: list[dict] = []
     guide = copy["audience"]["guide_status"]
-    writer_alive = lock.is_held(study)  # probed before the Attempts are read, as `status` does
-    runs = []
+    running = []
     for attempt_id in layout.attempt_ids(study):
         manifest = layout.read_manifest(study, attempt_id)
-        if manifest["technical_status"] != "running" or writer_alive:
-            continue
+        if manifest["technical_status"] == "running":
+            running.append((attempt_id, manifest))
+    # Only an Attempt recorded as running needs the liveness probe `status` uses (a shared lock taken and dropped at once): a read
+    # of a Study with none probes nothing. A live writer's run is in progress, not to handle.
+    if running and lock.is_held(study):
+        running = []
+    runs = []
+    for attempt_id, manifest in running:
         activity, step = _run_activity(_configuration(manifest), _partition(study, manifest))
         words = copy["audience"]["activity_words"].get(activity, copy["audience"]["activity_variants"]["fallback"])
         runs.append({

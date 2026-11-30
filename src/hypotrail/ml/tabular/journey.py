@@ -713,9 +713,10 @@ def read(
             study, journal, since if part in ("path", "all") else None, steps,
             json.loads((_CONTENT / "step_order.json").read_bytes()), copy, _catalog("texts")["yaml"]["digest"],
         ),
+        # The ledger line is drawn at the foot of the path: it comes with the path's parts.
         "ledger": {"target_looks": look_count, "lines": handle.ledger_lines(
             study, journal, steps, final_pill, look_count, bool(declaration["memberships"].get(PUBLIC_CHECK)),
-        )},
+        ) if part in ("path", "all") else []},
         "deliverables": deliverables,
         "pills": {
             # The chat's read (`--part pause`) keeps its bound: the limits and points come with the path's parts.

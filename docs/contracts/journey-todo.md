@@ -9,7 +9,7 @@ chat, never reworded.
 ## `todo`: "To handle"
 
 A list, empty when nothing blocks; the panel draws no block then. It is in every part of the read, the chat's `--part pause`
-included: the guide stops on it (its rule 10). The items come in this order, at most one per kind:
+included: the guide stops on it (its rule 10). Whether a writer is alive is read only when an Attempt is recorded running, with the probe `status` uses (a shared lock taken and dropped at once); a read of a Study with no running Attempt probes nothing. The items come in this order, at most one per kind:
 
 | `kind` | `anchor` | When | Fields |
 |---|---|---|---|
@@ -47,7 +47,7 @@ changes than the reference's digest at the same state. The panel's count is its 
 ## `ledger.lines`: the ledger line of the path
 
 `ledger.target_looks` (T14) is unchanged: the explorations that read the target. `ledger.lines` holds the counts of the old ledger
-line (`panel_digest.ledger`), in its order:
+line (`panel_digest.ledger`), in its order, for `--part path` and `--part all` (`[]` in the chat's `--part pause`, which keeps its bound):
 
 | `id` | Fields |
 |---|---|
