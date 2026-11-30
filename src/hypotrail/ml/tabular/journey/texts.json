@@ -1530,6 +1530,11 @@
         "alternate_proposal": "Require at least a {minimum_percent}% reduction in {metric}{business}.",
         "alternate_proposal_business": " and at most {business_bar} {unit}"
       },
+      "model_choice_proposals": {
+        "linear": "You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows.",
+        "ebm": "Choose the Explainable Boosting Machine.",
+        "mean_baseline": "Choose the mean baseline."
+      },
       "feature_and_measure_proposals": {
         "feature_availability": "You keep cylinders, displacement, horsepower, weight and origin, known when the technical characteristics are fixed; you exclude acceleration because its availability at the prediction moment is not documented.",
         "feature_observation_unit": "A vehicle model for a model year",

@@ -42,6 +42,8 @@ QUALITY_PARTS = ("first", "second")
 _TRAIN_EDA = "train_eda"
 _MODELS = "models"
 _MODEL_VARIANT = "model_variant"
+_MODEL_CHOICE = "model_choice"
+_MODEL_PICKER_IDS = ("fit.linear", "fit.variant", "fit.variant:2", "fit.variant:3", "fit.baseline")
 _REVIEW_POSITIONS = {
     _FEATURE_AVAILABILITY: 3, _ERROR_METRIC: 5, _SUCCESS_CRITERION: 6, _PREPARATION: 8, _MODEL_VARIANT: 11,
 }
@@ -104,6 +106,8 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
     if step == _SUCCESS_CRITERION and part == "pause":
         if value is not None and value not in _CRITERION_PICKER_IDS:
             return "That value is unavailable for the success criterion"
+        return None
+    if step in ("current", _MODEL_CHOICE) and part == "pause" and value in _MODEL_PICKER_IDS:
         return None
     if step == "current" and part == "pause" and value in _CRITERION_PICKER_IDS:
         return None
@@ -367,6 +371,8 @@ def read(
     capture_variant_proposal: Callable[[models_records.ModelsEvidence], None] | None = None,
 ) -> dict:
     """Read the framing pause from the frozen declaration and the Study's Write journal."""
+    if step == _MODEL_CHOICE and part == "pause" and value in _MODEL_PICKER_IDS:
+        step = "current"
     quality_read = part == PREPARATION_QUALITY_PART
     owned_variant = capture_variant_proposal is not None
     if quality_read and (at_sequence is None or quality_part not in QUALITY_PARTS):
@@ -579,6 +585,10 @@ def read(
             elif scoped_records is not None and split_decisions:
                 steps = _steps_after_data_card({"decisions": framing_decisions}, content, copy["companion"])
     current = steps["current"]
+    if step == "current" and value in _MODEL_PICKER_IDS and (
+        not current or current["step"] != _MODEL_CHOICE or "work" in current
+    ):
+        raise study_write.invalid_arguments("That model choice is unavailable at the current pause.", study_write.JOURNEY)
     if quality_read:
         if current is None or current["step"] != _PREPARATION or structural_evidence is None:
             raise _quality_unavailable()
@@ -781,7 +791,7 @@ def read(
                 models, model_selection["decision"], model_selection["adopted"], model_selection["fits"],
             )
             checked = models_records.choice_selection_evidence(token, criterion_for="linear")
-            context, templates = _model_choice_picker(checked) if checked is not None else ({"availability": "blocked"}, {})
+            context, templates = _model_choice_picker(checked, value) if checked is not None else ({"availability": "blocked"}, {})
         elif current["step"] == _MODEL_VARIANT and model_selection is not None:
             if capture_variant_proposal is not None:
                 capture_variant_proposal(models)
@@ -1097,7 +1107,7 @@ def _preparation_pause(
     return {"restatement": proposal, "cited_ids": cited_ids}, templates
 
 
-def _model_choice_picker(checked: Mapping) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+def _model_choice_picker(checked: Mapping, selected: str | None = None) -> tuple[guide.PauseContext, guide.PauseTemplates]:
     """Present the checked candidates in their recorded order before asking for adoption."""
     copy = _catalog("texts")["python"]
     trials = copy["trials"]
@@ -1118,6 +1128,21 @@ def _model_choice_picker(checked: Mapping) -> tuple[guide.PauseContext, guide.Pa
             "label": picker["detail"].format(label=label, change=change), "recommended": False,
         })
     options.append({"id": "fit.baseline", "label": models["fit.baseline"].capitalize(), "recommended": False})
+    citations = list(checked["comparison_ids"])
+    if selected is not None:
+        offered = {option["id"]: name for option, name in zip(options, ("linear", *variants, "mean_baseline"), strict=True)}
+        configuration = offered.get(selected)
+        statements = copy["model_choice_proposals"]
+        restatement = statements.get(configuration)
+        if configuration == "linear":
+            assessment = checked["criterion"]["assessment"]
+            if (checked["one_se"] or {}).get("pick") != "linear" or assessment["status"] != "met" or assessment["business_met"] is False:
+                restatement = None
+        if restatement is None:
+            raise study_write.invalid_arguments("That model choice has no available proposal.", study_write.JOURNEY)
+        return {"restatement": restatement, "cited_ids": citations}, {
+            "value": {"id": selected, "words": restatement}, "proposal": _guided_proposal(_MODEL_CHOICE, restatement, copy),
+        }
     guide_copy = copy["guide"]
     summary = guide_copy["decision_summary"]["model_choice"]
     status = checked["criterion"]["assessment"]["status"]
@@ -1128,7 +1153,7 @@ def _model_choice_picker(checked: Mapping) -> tuple[guide.PauseContext, guide.Pa
         summary = f"{summary} {outcome}"
     return {
         "question": copy["pickers"]["questions"]["model_choice"], "choice_options": options,
-        "cited_ids": list(checked["comparison_ids"]),
+        "cited_ids": citations,
     }, {"digest": [summary]}
 
 

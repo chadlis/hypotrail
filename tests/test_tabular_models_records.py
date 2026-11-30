@@ -604,6 +604,20 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         ]
         assert all(not option["recommended"] for option in picker["options"])
         assert advanced_variants["pause"]["then"] is None
+        snapshot = write_journal.entries(native)
+        for step in ("current", "model_choice"):
+            code, selected, err = run_json(
+                "journey", "--study", native, "--part", "pause", "--step", step, "--value", "fit.baseline",
+            )
+            assert code == 0 and not err, selected
+            assert [row["step"] for row in selected["steps"]["list"]] == ["model_choice"]
+            chat = {key: selected[key] for key in ("write_sequence", "steps", "pause")}
+            assert len(canonical.dumps(chat)) + len(f'Write sequence {selected["write_sequence"]}. 0 to handle.\n') <= 8000
+            proposal = selected["pause"]
+            assert proposal["kind"] == "decision" and proposal["cited_ids"] == picker["cited_ids"]
+            assert proposal["question"] == "Choose the mean baseline.\n\nDo you adopt this decision?"
+            assert proposal["value"] == {"id": "fit.baseline", "words": [{"text": "Choose the mean baseline."}]}
+        assert write_journal.entries(native) == snapshot
         assert [item["line"] for item in advanced_variants["ran"][:2]] == lines[:2]
         assert advanced_variants["panel_line"] == [{"text": lines[-1]}]
         written = write_journal.entries(native)[len(journal):]
