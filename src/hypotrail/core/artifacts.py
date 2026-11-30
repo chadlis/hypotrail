@@ -180,14 +180,21 @@ def read_verified(study, ref: dict) -> bytes:
         raise IntegrityError(
             "ARTIFACT_MISSING", f"referenced artifact missing: {ref['path']}", stage="artifact", details=details
         )
-    data = path.read_bytes()
+    return verified_bytes(ref, path.read_bytes())
+
+
+def verified_bytes(ref: dict, data: bytes) -> bytes:
+    """Verify bytes already read from an artifact against its recorded size and digest."""
     actual = canonical.sha256_hex(data)
     if actual != ref["sha256"] or len(data) != ref["size_bytes"]:
         raise IntegrityError(
             "ARTIFACT_INTEGRITY",
             f"{ref['path']} does not match its reference",
             stage="artifact",
-            details={**details, "actual_sha256": actual, "expected_size_bytes": ref["size_bytes"], "actual_size_bytes": len(data)},
+            details={
+                "path": ref["path"], "expected_sha256": ref["sha256"], "actual_sha256": actual,
+                "expected_size_bytes": ref["size_bytes"], "actual_size_bytes": len(data),
+            },
         )
     return data
 
