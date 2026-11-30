@@ -5,7 +5,7 @@ import json
 from math import isfinite
 import os
 from pathlib import Path
-from typing import Literal, NotRequired, TypedDict
+from typing import Literal, NamedTuple, NotRequired, TypedDict
 
 from ...core import artifacts, canonical, decisions, evaluator, explorations, journey as guide, requests, study_write, write_journal
 from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fmt_number, parse_path
@@ -53,6 +53,12 @@ _CRITERION_SHARES = (0.05, 0.1, 0.2)
 _CRITERION_PICKER_IDS = tuple(str(share) for share in _CRITERION_SHARES)
 # Typed value from the approved 04-split-pause.change capture, used only for receipt classification.
 _LEGACY_SPLIT_RECEIPT = {"method": "temporal_folds", "folds": 5, "seed": 20261017}
+
+
+class _DecisionEvidence(NamedTuple):
+    sequence: int
+    journal_digest: str
+    citations: tuple[str, ...]
 
 
 class _CriterionValue(TypedDict):
@@ -877,9 +883,13 @@ def _model_answer(pause: Mapping | None, option_id: str | None, step: _ModelDeci
 
 
 def record_model_decision(
-    study, *, step: _ModelDecisionStep, request_id, read_sequence, question, option, option_id, author, source, cited_ids, words, channel, by,
+    study, *, step: _ModelDecisionStep | Literal["success_criterion"], request_id, read_sequence, question, option, option_id,
+    author, source, cited_ids, words, channel, by, review_step=None,
 ):
-    """Check the direct Decision input against the current model pause under the lock."""
+    """Bind the direct input to a current model proposal or an explicitly requested criterion review."""
+    if (step == _SUCCESS_CRITERION or review_step is not None) and not (review_step == step == _SUCCESS_CRITERION):
+        raise study_write.invalid_arguments("--review-step must name the reviewed success criterion", study_write.DECIDE)
+
     def prepare(_recorded, _pause=None):
         _, wanted = decisions.decision_input(
             study, question, option, author, source, cited_ids, f"journey:{step}", option_id,
@@ -931,7 +941,7 @@ def _write_model_decision(study, *, request_id: str, read_sequence: int, prepare
     from ...core import study as layout
 
     study = Path(study)
-    if step not in (_MODEL_VARIANT, _MODEL_CHOICE):
+    if step not in (_MODEL_VARIANT, _MODEL_CHOICE) and (step != _SUCCESS_CRITERION or chat):
         raise study_write.invalid_arguments("--question-id must name the current journey step", study_write.DECIDE)
     study_write.check_arguments(study_write.DECIDE, read_sequence, request_id)
     if read_sequence is None:
@@ -968,7 +978,7 @@ def _record_model_locked(study, write, prepare, request_id, read_sequence, step,
     if read_sequence < len(entries):
         raise write_journal.study_changed(read_sequence, len(entries), entries[read_sequence:])
     write.require_current()
-    spec, pause, bound = _current_model_offer(study, step, selected)
+    spec, pause, evidence = _current_model_offer(study, step, selected, entries=entries)
     answer = _model_answer(pause, selected if step == _MODEL_CHOICE else None, step)
     wanted = prepare(None, pause)
     if not pause or pause["id"] != step:
@@ -976,12 +986,12 @@ def _record_model_locked(study, write, prepare, request_id, read_sequence, step,
     if pause["kind"] != "decision":
         raise study_write.invalid_arguments("--option-id must name a recordable option of the current journey pause", study_write.DECIDE)
     if (
-        len(bound) != 1 or answer is None or wanted["question_id"] != f"journey:{step}"
+        evidence is None or answer is None or wanted["question_id"] != f"journey:{step}"
         or any(wanted[field] != answer[field] for field in ("question", "option", "option_id"))
         or wanted["author"] not in decisions.AUTHORS
     ):
         raise study_write.invalid_arguments("The answer must match the current model proposal.", study_write.DECIDE)
-    (evidence, citations), = bound
+    citations = evidence.citations
     if (
         None in citations or len(set(citations)) != len(citations) or wanted["cited_ids"] != sorted(citations)
         or answer["cited_ids"] != list(citations) or evidence.sequence != read_sequence
@@ -997,7 +1007,7 @@ def _record_model_locked(study, write, prepare, request_id, read_sequence, step,
     return record, False
 
 
-def _current_model_offer(study, step, selected):
+def _current_model_offer(study, step, selected, *, entries=None):
     from ...core import study as layout
 
     spec = layout.read_owned_spec(study)
@@ -1007,11 +1017,56 @@ def _current_model_offer(study, step, selected):
         raise study_write.invalid_arguments("--question-id must name the current journey step", study_write.DECIDE)
     if workload["path"] != "artifacts/workload.json" or workload["media_type"] != "application/json":
         raise study_write.invalid_arguments("The current model proposal requires the frozen Workload.", study_write.DECIDE)
+    if step == _SUCCESS_CRITERION:
+        declaration = canonical.loads(models_records.read_owned_verified(study, workload))
+        records = list(models_records.verified_decision_index(study, entries).values())
+        pause = _reviewed_criterion_offer(spec["revision"], declaration, records, selected)
+        return spec, pause, _DecisionEvidence(len(entries), canonical.digest(entries), (spec["revision"],))
     view = read(
         study, spec, workload, part="pause", since=None, language="en", capture_model_proposal=bound.append,
         model_decision_step=step, value=selected if step == _MODEL_CHOICE else None,
     )
-    return spec, view["pause"], bound
+    evidence = None
+    if len(bound) == 1:
+        (models, citations), = bound
+        evidence = _DecisionEvidence(models.sequence, models.journal_digest, citations)
+    return spec, view["pause"], evidence
+
+
+def _reviewed_criterion_offer(revision, declaration, records, selected):
+    """Bind an explicit review to the latest adopted criterion and its original measure."""
+    invalid = study_write.invalid_arguments("The review requires an adopted success criterion on the current error measure.", study_write.DECIDE)
+
+    def latest(step):
+        rows = decisions.history_in_scope(records, f"journey:{step}", revision)
+        if not rows:
+            raise invalid
+        row = max(rows, key=lambda item: item["write_sequence"])
+        if (
+            not row["applies"] or row["cited_ids"] != [revision]
+            or row["read_sequence"] not in (None, row["write_sequence"] - 1)
+        ):
+            raise invalid
+        return row
+
+    measure, criterion = latest(_ERROR_METRIC), latest(_SUCCESS_CRITERION)
+    if measure["write_sequence"] >= criterion["write_sequence"] or measure["option_id"] not in declaration["error_metrics"]:
+        raise invalid
+    choices = {criterion_id(choice["value"]): choice["id"] for choice in criterion_choices(declaration, measure["option_id"])}
+    if criterion["option_id"] not in choices or selected not in choices:
+        raise invalid
+
+    def proposal(step, context_and_templates):
+        context, templates = context_and_templates
+        review = {"current": {"step": step, "n": _REVIEW_POSITIONS[step]}, "list": [], "total": 14}
+        return guide.enrich(guide.pause(review, revision, context), templates, lambda *_: None)
+
+    original_measure = proposal(_ERROR_METRIC, _measure_review(declaration, measure["option_id"]))
+    prior = proposal(_SUCCESS_CRITERION, _criterion_pause(declaration, measure["option_id"], choices[criterion["option_id"]]))
+    for row, pause in ((measure, original_measure), (criterion, prior)):
+        if row["question"] != pause["question"] or row["option"] != pause["options"][0]["label"]:
+            raise invalid
+    return proposal(_SUCCESS_CRITERION, _criterion_pause(declaration, measure["option_id"], choices[selected]))
 
 
 def _feature_review(spec, workload) -> tuple[guide.PauseContext, guide.PauseTemplates]:

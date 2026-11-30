@@ -145,3 +145,18 @@ def test_a_reply_cannot_record_after_the_step_changes_before_the_lock(first_paus
     code, result, _ = run_json(*second, "--channel", "chat_relayed", "--words", "Proceed.")
     assert code != 0 and result["error"]["code"] == "INVALID_ARGUMENTS"
     assert write_journal.write_sequence(folder) == 4
+
+
+def test_explicit_criterion_review_requires_a_previous_adoption(first_pause):
+    folder, current = first_pause
+    code, reviewed, err = run_json("journey", "--study", folder, "--part", "pause", "--step", "success_criterion", "--value", "0.2")
+    assert code == 0 and not err, reviewed
+    proposal = reviewed["pause"]
+    code, refused, _ = run_json(
+        "decide", "--study", folder, "--author", "proxy", "--source", "Synthetic fixture",
+        "--review-step", "success_criterion", "--question-id", "journey:success_criterion", "--option-id", proposal["value"]["id"],
+        "--question", proposal["question"], "--option", proposal["options"][0]["label"], "--artifact", proposal["cited_ids"][0],
+        "--read-sequence", current["write_sequence"], "--request-id", "synthetic-premature-criterion-review",
+    )
+    assert code != 0 and refused["error"]["code"] == "INVALID_ARGUMENTS"
+    assert write_journal.write_sequence(folder) == current["write_sequence"]

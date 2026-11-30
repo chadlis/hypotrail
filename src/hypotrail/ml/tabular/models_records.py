@@ -1084,6 +1084,24 @@ def choice_sides_locked(
     return checked(control_id, baseline), checked(candidate_id, selected[slot - 1] if slot else linear)
 
 
+def verified_decision_index(study: Path, entries: Sequence[Mapping]) -> dict:
+    """Read the owned Decisions in mint order and authenticate every completed journal receipt."""
+    minted = [item["id"] for entry in entries for item in entry.get("written", ()) if item["kind"] == study_write.DECISION]
+    names = [f"{position:06d}-{identifier}.json" for position, identifier in enumerate(minted, 1)]
+    if (
+        len(set(minted)) != len(minted) or any(not _ID.fullmatch(identifier) for identifier in minted)
+        or layout.record_names(study, decisions.DECISIONS_DIR) != names
+    ):
+        raise _invalid_prefix()
+    recorded = {}
+    for name, identifier in zip(names, minted, strict=True):
+        row = _owned_record(study, f"{decisions.DECISIONS_DIR}/{name}")
+        if row.get("decision_id") != identifier or not decisions.receipt_matches(entries, row):
+            raise _invalid_prefix()
+        recorded[identifier] = row
+    return recorded
+
+
 def _choice_state(
     evidence: ModelsEvidence, entries: Sequence[Mapping], metric: str, comparison_end: int, comparisons: Sequence[str],
 ) -> tuple[dict, dict | None, bool]:
@@ -1091,19 +1109,7 @@ def _choice_state(
     from hypotrail.ml.tabular.journey import criterion_id, criterion_options
 
     revision = evidence.spec["revision"]
-    minted = [item["id"] for entry in entries for item in entry.get("written", ()) if item["kind"] == study_write.DECISION]
-    names = [f"{position:06d}-{identifier}.json" for position, identifier in enumerate(minted, 1)]
-    if (
-        len(set(minted)) != len(minted) or any(not _ID.fullmatch(identifier) for identifier in minted)
-        or layout.record_names(evidence.study, decisions.DECISIONS_DIR) != names
-    ):
-        raise _invalid_prefix()
-    recorded = {}
-    for name, identifier in zip(names, minted, strict=True):
-        row = _owned_record(evidence.study, f"{decisions.DECISIONS_DIR}/{name}")
-        if row.get("decision_id") != identifier or not decisions.receipt_matches(entries, row):
-            raise _invalid_prefix()
-        recorded[identifier] = row
+    recorded = verified_decision_index(evidence.study, entries)
     original = [row for row in recorded.values() if row["write_sequence"] < comparison_end]
 
     def latest(step):
