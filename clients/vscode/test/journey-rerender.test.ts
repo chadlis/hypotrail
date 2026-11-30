@@ -7,6 +7,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { activate } from "../src/extension";
+import { journeyReceiver } from "../src/journey/controller";
 import { watchStudy, DEBOUNCE_MS } from "../src/journey/watch";
 import { startChrome, hasChrome } from "./chrome";
 import { KEPT_VIEW, PROBE_VIEW, arrange, livePage, until } from "./journey-live";
@@ -122,11 +123,13 @@ test("a reload puts the folds, the scroll and the focus back from the kept state
   await first.evaluate(PROBE_VIEW);
   await until(first.evaluate, `document.querySelector('[data-probe-step]')`);
   await arrange(first.evaluate, 900);
+  await first.evaluate(`(() => { const area = document.querySelector("[data-probe-draft]"); area.value = "Why five folds?"; area.dispatchEvent(new Event("input")); })()`);
+  await until(first.evaluate, `window.__kept.askDraft === "Why five folds?"`);
   const kept = await first.evaluate("window.__kept");
   const shown = await first.evaluate(KEPT_VIEW);
   first.stop();
   assert.equal(kept.scroll, 900);
-  assert.deepEqual(Object.keys(kept).sort(), ["focus", "folds", "scroll", "study"]);
+  assert.deepEqual(Object.keys(kept).sort(), ["askDraft", "focus", "folds", "scroll", "study"]);
 
   const again = await livePage(t, address, panel, panel.documents[0], 420, 700, kept, `
     document.addEventListener("DOMContentLoaded", () => { ${PROBE_VIEW} });
@@ -135,6 +138,7 @@ test("a reload puts the folds, the scroll and the focus back from the kept state
   await until(again.evaluate, `document.querySelector('[data-probe-step]')`);
   await until(again.evaluate, "Math.round(window.scrollY) === 900");
   assert.deepEqual(await again.evaluate(KEPT_VIEW), shown);
+  assert.equal(await again.evaluate(`document.querySelector("[data-probe-draft]").value`), "Why five folds?");
 });
 
 test("the kept state holds only its keys and drops another Study's folds", async (t) => {
@@ -146,10 +150,36 @@ test("the kept state holds only its keys and drops another Study's folds", async
   const panel = panelOf();
   const address = await startChrome(t);
   assert.ok(address);
-  const planted = { folds: { "probe-a": true }, scroll: 10, focus: "x", study: "0000000000000000", tab: "overview", askDraft: 3 };
+  const planted = { folds: { "probe-a": true }, scroll: 10, focus: "x", study: "0000000000000000", tab: "overview", askDraft: 3, whatif: { a: 1 } };
   const page = await livePage(t, address, panel, panel.documents[0], 420, 700, planted);
   await until(page.evaluate, `window.__kept && window.__kept.study && window.__kept.study !== "0000000000000000"`);
   const kept = await page.evaluate("window.__kept");
   assert.deepEqual(Object.keys(kept), ["study"]);
   assert.match(kept.study, /^[0-9a-f]{16}$/);
+});
+
+test("the kept sliders of \"What if?\" are numbers by name, and other values are dropped", async (t) => {
+  if (!hasChrome(t, "The kept sliders check")) return;
+  workspace(t, ["auto_mpg"]);
+  activate({ subscriptions: [] } as never);
+  recorder(t, success(read(2, "discover_data")));
+  await runCommand();
+  const panel = panelOf();
+  const address = await startChrome(t);
+  assert.ok(address);
+  panel.send({ v: 2, type: "ready" });
+  const { study } = panel.updates[0] as { study: string };
+  for (const [whatif, kept] of [[{ threshold: 0.5, rows: 3 }, true], [{ threshold: "0.5" }, false], [[1, 2], false]] as const) {
+    const page = await livePage(t, address, panel, panel.documents[0], 420, 700, { study, whatif });
+    await until(page.evaluate, "window.__kept !== null");
+    assert.deepEqual(await page.evaluate("window.__kept.whatif"), kept ? whatif : undefined, JSON.stringify(whatif));
+    page.stop();
+  }
+});
+
+test("a read that throws is shown as a load error, not left unhandled", async () => {
+  const sent: { type: string }[] = [];
+  const receive = journeyReceiver({ outcome: "success", object: read(2, "discover_data") }, async () => { throw new Error("gone"); }, (message: { type: string }) => sent.push(message));
+  await receive.refresh();
+  assert.deepEqual(sent.map((message) => message.type), ["load_error"]);
 });
