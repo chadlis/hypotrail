@@ -480,7 +480,7 @@ def read(
                             start = 0 if training_execution else len(training_results)
                             steps["current"]["work"] = _training_work(copy["training_work"], start)
                             training_preparation = confirmed
-                        elif model_commands:
+                        elif model_commands and part in ("pause", "all"):
                             steps["current"]["work"] = _models_work(copy, content["engine"][_MODELS]["question"], model_commands)
                         elif model_selection is not None:
                             companion = copy["companion"]
