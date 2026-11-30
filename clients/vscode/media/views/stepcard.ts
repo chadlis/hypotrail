@@ -361,5 +361,5 @@
   }
 
   HT.parts = HT.parts || {};
-  HT.parts.stepcard = { now, questions, path, cardFor, cards, review, statusLine, otherCharts, pause };
+  HT.parts.stepcard = { now, questions, path, cardFor, cards, review, statusLine, otherCharts, pause, budget };
 })(Hypotrail);

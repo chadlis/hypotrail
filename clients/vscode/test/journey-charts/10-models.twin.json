@@ -1,0 +1,2543 @@
+{
+ "card": {
+  "n": 10,
+  "name": "Models",
+  "questions": [
+   {
+    "chart": "model_dots",
+    "chartData": null,
+    "cites": [
+     {
+      "name": "linear",
+      "path": "validation.mae",
+      "resultId": "cd7707fafc112b03c56a6203c2bee7a4484f57375dd7ecf5a8cd91e729fcd7f5",
+      "text": "3.69",
+      "value": 3.6936009038448265
+     },
+     {
+      "name": "reference",
+      "path": "validation.mae",
+      "resultId": "cc8f47312d0357246662b23014923b40240123a7e0030c598f62c87152471dea",
+      "text": "7.16",
+      "value": 7.164709319770103
+     },
+     {
+      "name": "n_better",
+      "path": "cross_validation.per_fold",
+      "resultId": "cd7707fafc112b03c56a6203c2bee7a4484f57375dd7ecf5a8cd91e729fcd7f5",
+      "text": "5",
+      "value": 5
+     },
+     {
+      "name": "k",
+      "path": "cross_validation.folds",
+      "resultId": "cd7707fafc112b03c56a6203c2bee7a4484f57375dd7ecf5a8cd91e729fcd7f5",
+      "text": "5",
+      "value": 5
+     }
+    ],
+    "folds": {
+     "how": "Small circles, one per fold; disc, the mean.",
+     "trap": "The folds are not independent; their spread understates the real uncertainty."
+    },
+    "frame": {
+     "evidence": "development",
+     "rows": "Development evidence · development rows (318) · looks at the target, counted (looks: 9)"
+    },
+    "id": "models.beat",
+    "n": 1,
+    "otherCharts": [
+     {
+      "chart": "model_dots",
+      "resultId": "cc8f47312d0357246662b23014923b40240123a7e0030c598f62c87152471dea",
+      "resultRevision": 45,
+      "slot": "fit.baseline",
+      "status": "answered"
+     }
+    ],
+    "reading": {
+     "cannot": "These figures served to compare; they are a little optimistic. They do not say whether a more flexible shape would do better.",
+     "conclude": "The linear model errs less than predicting the mean, fold after fold; it learns something from the columns. The criterion is judged only on the final test.",
+     "see": "Out of fold, the linear model errs by 3.69 mpg (MAE), the reference by 7.16; the linear model errs less in 5 of 5 folds."
+    },
+    "resultId": "cd7707fafc112b03c56a6203c2bee7a4484f57375dd7ecf5a8cd91e729fcd7f5",
+    "resultRevision": 47,
+    "source": {
+     "key": null,
+     "kind": "result",
+     "slot": "fit.linear"
+    },
+    "status": "answered",
+    "text": "Does the linear model err less than the reference, out of fold?",
+    "verdict": null
+   },
+   {
+    "chart": "observed_predicted",
+    "chartData": null,
+    "cites": [
+     {
+      "name": "n",
+      "path": "models.[fit.linear].scatter.n_rows",
+      "resultId": "7cc3a014567b36f0582d2e04b29682039de7ac8a9e9a2deafb9c79dfc2552534",
+      "text": "318",
+      "value": 318
+     },
+     {
+      "name": "rho",
+      "path": "models.[fit.linear].heteroscedasticity.abs_residual_prediction_correlation",
+      "resultId": "7cc3a014567b36f0582d2e04b29682039de7ac8a9e9a2deafb9c79dfc2552534",
+      "text": "0.40",
+      "value": 0.4038820658762677
+     }
+    ],
+    "folds": {
+     "how": "One point per row, predicted across, observed up, on the same scale; on the diagonal the prediction is perfect.",
+     "trap": "Without the same scale on both axes, the diagonal would not be the perfect prediction and the cloud would look shifted."
+    },
+    "frame": {
+     "evidence": "development",
+     "rows": "Development evidence · development rows (318) · looks at the target, counted (looks: 9)"
+    },
+    "id": "models.where",
+    "n": 2,
+    "otherCharts": [],
+    "reading": {
+     "cannot": "This cloud does not say which column causes the gap, nor whether another model would correct it.",
+     "conclude": "The errors are not spread evenly along the prediction; one interval width would be wrong for every row. The Variants step examines this pattern.",
+     "see": "Over the 318 rows predicted out of fold, the size of the error grows with the prediction: rank correlation 0.40 between them."
+    },
+    "resultId": "7cc3a014567b36f0582d2e04b29682039de7ac8a9e9a2deafb9c79dfc2552534",
+    "resultRevision": 49,
+    "source": {
+     "key": null,
+     "kind": "result",
+     "slot": "diag.regression"
+    },
+    "status": "answered",
+    "text": "Where does the linear model err?",
+    "verdict": null
+   }
+  ],
+  "step": "models"
+ },
+ "nextAction": {
+  "kind": "await_user_words"
+ },
+ "running": false,
+ "snapshot": {
+  "caseDisplay": {
+   "columns": {
+    "acceleration": {
+     "en": "acceleration",
+     "fr": "accélération"
+    },
+    "car_name": {
+     "en": "car name",
+     "fr": "nom de la voiture"
+    },
+    "cylinders": {
+     "en": "cylinders",
+     "fr": "cylindres"
+    },
+    "displacement": {
+     "en": "displacement",
+     "fr": "cylindrée"
+    },
+    "horsepower": {
+     "en": "horsepower",
+     "fr": "puissance"
+    },
+    "model_year": {
+     "en": "model year",
+     "fr": "année du modèle"
+    },
+    "mpg": {
+     "en": "mpg",
+     "fr": "mpg"
+    },
+    "origin": {
+     "en": "origin",
+     "fr": "origine"
+    },
+    "weight": {
+     "en": "weight",
+     "fr": "poids"
+    }
+   }
+  },
+  "criterionConfigurations": null,
+  "decisions": {
+   "conclusion": {
+    "basis": null,
+    "delegationScope": null,
+    "featureBasis": null,
+    "reason": null,
+    "status": "open",
+    "userWords": null,
+    "value": ""
+   },
+   "error_metric": {
+    "basis": "endorsed",
+    "delegationScope": null,
+    "featureBasis": null,
+    "reason": null,
+    "status": "confirmed",
+    "userWords": "I adopt this decision",
+    "value": "{\"metric\":\"mae\"}"
+   },
+   "feature_availability": {
+    "basis": "endorsed",
+    "delegationScope": null,
+    "featureBasis": {
+     "discussed": [
+      "acceleration",
+      "cylinders",
+      "displacement",
+      "horsepower",
+      "origin",
+      "weight"
+     ]
+    },
+    "reason": null,
+    "status": "confirmed",
+    "userWords": "I adopt this decision",
+    "value": "{\"uncertain_excluded\":[\"acceleration\"],\"available_at_prediction\":[\"cylinders\",\"displacement\",\"horsepower\",\"origin\",\"weight\"]}"
+   },
+   "final_test": {
+    "basis": null,
+    "delegationScope": null,
+    "featureBasis": null,
+    "reason": null,
+    "status": "open",
+    "userWords": null,
+    "value": ""
+   },
+   "model_choice": {
+    "basis": null,
+    "delegationScope": null,
+    "featureBasis": null,
+    "reason": null,
+    "status": "open",
+    "userWords": null,
+    "value": ""
+   },
+   "model_variant": {
+    "basis": null,
+    "delegationScope": null,
+    "featureBasis": null,
+    "reason": null,
+    "status": "proposed",
+    "userWords": null,
+    "value": "{\"variants\":[{\"kind\":\"tuned\",\"question\":\"Does a ridge penalty chosen by nested cross-validation predict with a smaller error than the unpenalised linear model?\"},{\"family\":\"ebm\",\"kind\":\"family\",\"question\":\"Does a readable non-linear model predict with a smaller error by following what the linear model misses: the shape of horsepower and weight?\"}]}"
+   },
+   "prediction_time": {
+    "basis": "endorsed",
+    "delegationScope": null,
+    "featureBasis": null,
+    "reason": null,
+    "status": "confirmed",
+    "userWords": "I adopt this decision",
+    "value": "When technical characteristics are fixed, before measuring fuel efficiency"
+   },
+   "preprocessing": {
+    "basis": "endorsed",
+    "delegationScope": null,
+    "featureBasis": null,
+    "reason": null,
+    "status": "confirmed",
+    "userWords": "I adopt this decision",
+    "value": "{\"caps\":{},\"data_contingent\":false,\"log_transform\":[\"horsepower\"],\"missing\":\"none\",\"motivated_by\":[\"c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e\"],\"rare_category_min_rows\":0,\"target_looks_before\":0}"
+   },
+   "split": {
+    "basis": "endorsed",
+    "delegationScope": null,
+    "featureBasis": null,
+    "reason": null,
+    "status": "confirmed",
+    "userWords": "I adopt this decision",
+    "value": "{\"folds\":5,\"method\":\"temporal_folds\",\"seed\":20261017}"
+   },
+   "success_criterion": {
+    "basis": "endorsed",
+    "delegationScope": null,
+    "featureBasis": null,
+    "reason": null,
+    "status": "confirmed",
+    "userWords": "I adopt this decision",
+    "value": "{\"business_max_error\":4.5,\"metric\":\"mae_reduction\",\"min_share\":0.1}"
+   }
+  },
+  "ledger": {
+   "configurations": {
+    "reference": true,
+    "tried": 1
+   },
+   "finalTest": {
+    "max": 1,
+    "openings": 0
+   },
+   "targetLooks": {
+    "eda": 8,
+    "sample": 1,
+    "total": 9
+   },
+   "variants": {
+    "max": 3,
+    "remaining": 3,
+    "used": 0
+   }
+  },
+  "proposals": [
+   {
+    "dataContingent": true,
+    "decisionId": "model_variant",
+    "decisionTitle": "Choose the variants to compare",
+    "evidence": [
+     "diag.regression"
+    ],
+    "holds": [],
+    "motivatedBy": [],
+    "origin": {
+     "channel": "chat"
+    },
+    "proposalId": "p_7",
+    "resolvedNotes": [],
+    "restatement": "You compare two variants with the linear model under the same evaluation: the ridge penalty chosen by nested cross-validation, and the Explainable Boosting Machine (EBM), because the diagnostics flag the shape of horsepower and weight.",
+    "revision": 50,
+    "value": "{\"variants\":[{\"kind\":\"tuned\",\"question\":\"Does a ridge penalty chosen by nested cross-validation predict with a smaller error than the unpenalised linear model?\"},{\"family\":\"ebm\",\"kind\":\"family\",\"question\":\"Does a readable non-linear model predict with a smaller error by following what the linear model misses: the shape of horsepower and weight?\"}]}"
+   }
+  ],
+  "qualityVerdicts": {
+   "columns": [
+    {
+     "changed": true,
+     "checks": [
+      {
+       "exceeds": false,
+       "path": "missing.2.n_missing",
+       "rule": "missing_indicator",
+       "threshold": 0.05,
+       "value": 0.018867924528301886,
+       "words": "6 missing of 318 (1.9%) < 5%"
+      },
+      {
+       "exceeds": true,
+       "path": "ranges.2.skewness",
+       "rule": "signed_log",
+       "threshold": 1,
+       "value": 1.0522043350803072,
+       "words": "skewness 1.05 ≥ 1"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.2.max",
+       "rule": "cap_extreme_tail",
+       "threshold": 658.3499999999998,
+       "value": 230,
+       "words": "max 230 ≤ 3 × q99 (658.35)"
+      }
+     ],
+     "column": "horsepower",
+     "kept": true,
+     "parameters": [
+      "log_transform"
+     ],
+     "text": "horsepower: 6 missing of 318 (1.9%) < 5%, skewness 1.05 ≥ 1, max 230 ≤ 3 × q99 (658.35): drafted: a signed log."
+    },
+    {
+     "changed": false,
+     "checks": [
+      {
+       "exceeds": false,
+       "path": "missing.0.n_missing",
+       "rule": "missing_indicator",
+       "threshold": 0.05,
+       "value": 0,
+       "words": "0 missing of 318 (0%) < 5%"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.0.skewness",
+       "rule": "signed_log",
+       "threshold": 1,
+       "value": 0.5592211132140309,
+       "words": "skewness 0.56 < 1"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.0.max",
+       "rule": "cap_extreme_tail",
+       "threshold": 24,
+       "value": 8,
+       "words": "max 8 ≤ 3 × q99 (24)"
+      }
+     ],
+     "column": "cylinders",
+     "kept": true,
+     "parameters": [],
+     "text": "cylinders: 0 missing of 318 (0%) < 5%, skewness 0.56 < 1, max 8 ≤ 3 × q99 (24): no change."
+    },
+    {
+     "changed": false,
+     "checks": [
+      {
+       "exceeds": false,
+       "path": "missing.1.n_missing",
+       "rule": "missing_indicator",
+       "threshold": 0.05,
+       "value": 0,
+       "words": "0 missing of 318 (0%) < 5%"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.1.skewness",
+       "rule": "signed_log",
+       "threshold": 1,
+       "value": 0.7525518764501847,
+       "words": "skewness 0.75 < 1"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.1.max",
+       "rule": "cap_extreme_tail",
+       "threshold": 1314.3899999999994,
+       "value": 455,
+       "words": "max 455 ≤ 3 × q99 (1314.39)"
+      }
+     ],
+     "column": "displacement",
+     "kept": true,
+     "parameters": [],
+     "text": "displacement: 0 missing of 318 (0%) < 5%, skewness 0.75 < 1, max 455 ≤ 3 × q99 (1314.39): no change."
+    },
+    {
+     "changed": false,
+     "checks": [
+      {
+       "exceeds": false,
+       "path": "missing.3.n_missing",
+       "rule": "missing_indicator",
+       "threshold": 0.05,
+       "value": 0,
+       "words": "0 missing of 318 (0%) < 5%"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.3.skewness",
+       "rule": "signed_log",
+       "threshold": 1,
+       "value": 0.5545371594372033,
+       "words": "skewness 0.55 < 1"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.3.max",
+       "rule": "cap_extreme_tail",
+       "threshold": 14830.05,
+       "value": 5140,
+       "words": "max 5140 ≤ 3 × q99 (14830.05)"
+      }
+     ],
+     "column": "weight",
+     "kept": true,
+     "parameters": [],
+     "text": "weight: 0 missing of 318 (0%) < 5%, skewness 0.55 < 1, max 5140 ≤ 3 × q99 (14830.05): no change."
+    },
+    {
+     "changed": false,
+     "checks": [
+      {
+       "exceeds": false,
+       "path": "missing.6.n_missing",
+       "rule": "missing_indicator",
+       "threshold": 0.05,
+       "value": 0,
+       "words": "0 missing of 318 (0%) < 5%"
+      },
+      {
+       "exceeds": false,
+       "path": "cardinality.0.rare",
+       "rule": "rare_categories",
+       "threshold": 30,
+       "value": 0,
+       "words": "no category under 30 rows"
+      }
+     ],
+     "column": "origin",
+     "kept": true,
+     "parameters": [],
+     "text": "origin: 0 missing of 318 (0%) < 5%, no category under 30 rows: no change."
+    },
+    {
+     "changed": false,
+     "checks": [
+      {
+       "exceeds": false,
+       "path": "missing.4.n_missing",
+       "rule": "missing_indicator",
+       "threshold": 0.05,
+       "value": 0,
+       "words": "0 missing of 318 (0%) < 5%"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.4.skewness",
+       "rule": "signed_log",
+       "threshold": 1,
+       "value": 0.24350896763584787,
+       "words": "skewness 0.24 < 1"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.4.max",
+       "rule": "cap_extreme_tail",
+       "threshold": 66.44699999999997,
+       "value": 24.8,
+       "words": "max 24.8 ≤ 3 × q99 (66.45)"
+      }
+     ],
+     "column": "acceleration",
+     "kept": false,
+     "parameters": [],
+     "text": "acceleration: 0 missing of 318 (0%) < 5%, skewness 0.24 < 1, max 24.8 ≤ 3 × q99 (66.45): no change."
+    },
+    {
+     "changed": false,
+     "checks": [
+      {
+       "exceeds": false,
+       "path": "missing.5.n_missing",
+       "rule": "missing_indicator",
+       "threshold": 0.05,
+       "value": 0,
+       "words": "0 missing of 318 (0%) < 5%"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.5.skewness",
+       "rule": "signed_log",
+       "threshold": 1,
+       "value": -0.019726195913936255,
+       "words": "skewness -0.02 < 1"
+      },
+      {
+       "exceeds": false,
+       "path": "ranges.5.max",
+       "rule": "cap_extreme_tail",
+       "threshold": 246,
+       "value": 82,
+       "words": "max 82 ≤ 3 × q99 (246)"
+      }
+     ],
+     "column": "model_year",
+     "kept": false,
+     "parameters": [],
+     "text": "model_year: 0 missing of 318 (0%) < 5%, skewness -0.02 < 1, max 82 ≤ 3 × q99 (246): no change."
+    },
+    {
+     "changed": false,
+     "checks": [
+      {
+       "exceeds": false,
+       "path": "missing.7.n_missing",
+       "rule": "missing_indicator",
+       "threshold": 0.05,
+       "value": 0,
+       "words": "0 missing of 318 (0%) < 5%"
+      },
+      {
+       "exceeds": true,
+       "path": "cardinality.1.rare",
+       "rule": "rare_categories",
+       "threshold": 30,
+       "value": 254,
+       "words": "254 categories under 30 rows"
+      }
+     ],
+     "column": "car_name",
+     "kept": false,
+     "parameters": [],
+     "text": "car_name: 0 missing of 318 (0%) < 5%, 254 categories under 30 rows: no change."
+    }
+   ],
+   "resultId": "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e"
+  },
+  "task": "regression"
+ },
+ "source": {
+  "note": "Synthetic chart state: the old panel inputs of the English twin at this tape, not a kept read of the new CLI.",
+  "screen": "10-models",
+  "tape": "12-model_variant-pause",
+  "twin_index_sha256": "d44421bf0aad8e9e50e1bf71a160a1a7e598014304223906bb642c64ae9b2932"
+ },
+ "values": {
+  "byId": {
+   "7cc3a014567b36f0582d2e04b29682039de7ac8a9e9a2deafb9c79dfc2552534": {
+    "coefficient_rows": 318,
+    "evaluation": "out_of_fold",
+    "evidence": "development",
+    "linear_checks": {
+     "alpha": 0.01,
+     "calibration_slope": {
+      "band": [
+       0.8,
+       1.2
+      ],
+      "definition": "least-squares slope of the target on the prediction: 1 when the predictions are as spread as the target",
+      "flagged": false,
+      "high": 1.0204157016513153,
+      "low": 0.8580487893700173,
+      "se": 0.04142089180261158,
+      "slope": 0.9392322455106663
+     },
+     "flags": [
+      {
+       "check": "nonlinearity",
+       "feature": "horsepower",
+       "p_value": 5.022198394442378e-05
+      },
+      {
+       "check": "nonlinearity",
+       "feature": "weight",
+       "p_value": 0.0022024536957562174
+      }
+     ],
+     "interaction": [
+      {
+       "df": 0,
+       "feature": "origin",
+       "flagged": false,
+       "groups": [
+        {
+         "n": 197,
+         "se": 0.04893011360434231,
+         "slope": 0.8991066655117728,
+         "value": "1"
+        }
+       ],
+       "level": 0.01,
+       "p_value": null,
+       "q": null
+      }
+     ],
+     "method": "binned out-of-fold gaps per numeric feature (chi-square, Bonferroni); calibration slope by segment (Cochran's Q); overall calibration slope (Cox 1958)",
+     "model": "fit.linear",
+     "nonlinearity": [
+      {
+       "bins": [
+        {
+         "bin": 1,
+         "gap": 0.8770709824278242,
+         "high": 98,
+         "low": 68,
+         "n": 74,
+         "se": 0.5622165751316484
+        },
+        {
+         "bin": 2,
+         "gap": 0.7198925928167412,
+         "high": 121,
+         "low": 100,
+         "n": 53,
+         "se": 0.6643264900336716
+        },
+        {
+         "bin": 3,
+         "gap": 0.36492369518243706,
+         "high": 200,
+         "low": 122,
+         "n": 67,
+         "se": 0.5908566172522823
+        },
+        {
+         "bin": 4,
+         "gap": -1.6535145346054705,
+         "high": 304,
+         "low": 225,
+         "n": 64,
+         "se": 0.6045462312256435
+        },
+        {
+         "bin": 5,
+         "gap": 0.9045190486522614,
+         "high": 455,
+         "low": 305,
+         "n": 60,
+         "se": 0.6243726628131668
+        }
+       ],
+       "df": 5,
+       "feature": "displacement",
+       "flagged": false,
+       "level": 0.0033333333333333335,
+       "p_value": 0.018591513928548083,
+       "statistic": 13.569047732515909
+      },
+      {
+       "bins": [
+        {
+         "bin": 1,
+         "gap": 1.960192389580957,
+         "high": 74,
+         "low": 46,
+         "n": 63,
+         "se": 0.6093253271864394
+        },
+        {
+         "bin": 2,
+         "gap": 0.6409468609540312,
+         "high": 88,
+         "low": 75,
+         "n": 66,
+         "se": 0.5953159757400072
+        },
+        {
+         "bin": 3,
+         "gap": -2.3522770170893956,
+         "high": 100,
+         "low": 89,
+         "n": 62,
+         "se": 0.6142195851451461
+        },
+        {
+         "bin": 4,
+         "gap": -0.019926707720617998,
+         "high": 140,
+         "low": 103,
+         "n": 60,
+         "se": 0.6243726628131668
+        },
+        {
+         "bin": 5,
+         "gap": 0.6518231752757107,
+         "high": 230,
+         "low": 142,
+         "n": 61,
+         "se": 0.6192337057705799
+        }
+       ],
+       "df": 5,
+       "feature": "horsepower",
+       "flagged": true,
+       "level": 0.0033333333333333335,
+       "p_value": 5.022198394442378e-05,
+       "statistic": 27.283839246239538
+      },
+      {
+       "bins": [
+        {
+         "bin": 1,
+         "gap": 2.0669601018842876,
+         "high": 2164,
+         "low": 1613,
+         "n": 64,
+         "se": 0.6045462312256435
+        },
+        {
+         "bin": 2,
+         "gap": -0.8394427354578227,
+         "high": 2582,
+         "low": 2171,
+         "n": 63,
+         "se": 0.6093253271864394
+        },
+        {
+         "bin": 3,
+         "gap": 0.3628769938875962,
+         "high": 3086,
+         "low": 2585,
+         "n": 64,
+         "se": 0.6045462312256435
+        },
+        {
+         "bin": 4,
+         "gap": -1.1270500412287987,
+         "high": 3755,
+         "low": 3121,
+         "n": 63,
+         "se": 0.6093253271864394
+        },
+        {
+         "bin": 5,
+         "gap": 0.6927051750376716,
+         "high": 5140,
+         "low": 3781,
+         "n": 64,
+         "se": 0.6045462312256435
+        }
+       ],
+       "df": 5,
+       "feature": "weight",
+       "flagged": true,
+       "level": 0.0033333333333333335,
+       "p_value": 0.0022024536957562174,
+       "statistic": 18.682182988876107
+      }
+     ],
+     "note": "Checks of the candidate linear model on its out-of-fold predictions: a flag is evidence that another model family might follow the data more closely, not proof; choosing a family after seeing it makes that comparison data-contingent."
+    },
+    "models": {
+     "fit.linear": {
+      "by_feature": [
+       {
+        "binned": false,
+        "binning": null,
+        "column": "origin",
+        "groups": [
+         {
+          "mae": 2.895968041551624,
+          "mean_residual": 0.08730640259125352,
+          "n": 197,
+          "small_cell": false,
+          "value": "1"
+         },
+         {
+          "mae": 4.943547413461223,
+          "mean_residual": 0.1352384769360386,
+          "n": 58,
+          "small_cell": false,
+          "value": "2"
+         },
+         {
+          "mae": 5.037041797718002,
+          "mean_residual": 0.8081026575839307,
+          "n": 63,
+          "small_cell": false,
+          "value": "3"
+         }
+        ]
+       },
+       {
+        "binned": false,
+        "binning": null,
+        "column": "cylinders",
+        "groups": [
+         {
+          "mae": 9.04157772431147,
+          "mean_residual": -9.04157772431147,
+          "n": 3,
+          "small_cell": true,
+          "value": "3"
+         },
+         {
+          "mae": 4.458260225587965,
+          "mean_residual": 0.9541515658339935,
+          "n": 165,
+          "small_cell": false,
+          "value": "4"
+         },
+         {
+          "mae": 5.37077383651756,
+          "mean_residual": 3.4365074101974167,
+          "n": 3,
+          "small_cell": true,
+          "value": "5"
+         },
+         {
+          "mae": 3.700984351890319,
+          "mean_residual": -1.7409287362763302,
+          "n": 67,
+          "small_cell": false,
+          "value": "6"
+         },
+         {
+          "mae": 1.8468642992687765,
+          "mean_residual": 0.6497011038850268,
+          "n": 80,
+          "small_cell": false,
+          "value": "8"
+         }
+        ]
+       },
+       {
+        "binned": true,
+        "binning": "5 quantile bins of the rows shown",
+        "column": "displacement",
+        "groups": [
+         {
+          "mae": 5.361210244103856,
+          "mean_residual": 0.8770709824278148,
+          "n": 74,
+          "small_cell": false,
+          "value": "(67.999, 98.0]"
+         },
+         {
+          "mae": 4.408890272464484,
+          "mean_residual": 0.719892592816743,
+          "n": 53,
+          "small_cell": false,
+          "value": "(98.0, 121.8]"
+         },
+         {
+          "mae": 3.6549407356175867,
+          "mean_residual": 0.36492369518244316,
+          "n": 67,
+          "small_cell": false,
+          "value": "(121.8, 200.0]"
+         },
+         {
+          "mae": 2.765832845292094,
+          "mean_residual": -1.6535145346054723,
+          "n": 64,
+          "small_cell": false,
+          "value": "(200.0, 304.0]"
+         },
+         {
+          "mae": 2.037833558887992,
+          "mean_residual": 0.9045190486522612,
+          "n": 60,
+          "small_cell": false,
+          "value": "(304.0, 455.0]"
+         }
+        ]
+       },
+       {
+        "binned": true,
+        "binning": "5 quantile bins of the rows shown",
+        "column": "horsepower",
+        "groups": [
+         {
+          "mae": 5.457861174604799,
+          "mean_residual": 1.960192389580961,
+          "n": 63,
+          "small_cell": false,
+          "value": "(45.999, 74.2]"
+         },
+         {
+          "mae": 4.337131495044734,
+          "mean_residual": 0.6409468609540324,
+          "n": 66,
+          "small_cell": false,
+          "value": "(74.2, 88.0]"
+         },
+         {
+          "mae": 3.9164728048353963,
+          "mean_residual": -2.3522770170893983,
+          "n": 62,
+          "small_cell": false,
+          "value": "(88.0, 100.0]"
+         },
+         {
+          "mae": 2.5142110245198865,
+          "mean_residual": -0.019926707720622026,
+          "n": 60,
+          "small_cell": false,
+          "value": "(100.0, 140.0]"
+         },
+         {
+          "mae": 1.7975660082139102,
+          "mean_residual": 0.6518231752757094,
+          "n": 61,
+          "small_cell": false,
+          "value": "(140.0, 230.0]"
+         },
+         {
+          "mae": 6.857275479593947,
+          "mean_residual": 2.9057684774916486,
+          "n": 6,
+          "small_cell": true,
+          "value": "(missing)"
+         }
+        ]
+       },
+       {
+        "binned": true,
+        "binning": "5 quantile bins of the rows shown",
+        "column": "weight",
+        "groups": [
+         {
+          "mae": 5.583478723523964,
+          "mean_residual": 2.0669601018842916,
+          "n": 64,
+          "small_cell": false,
+          "value": "(1612.999, 2166.8]"
+         },
+         {
+          "mae": 4.461212229287859,
+          "mean_residual": -0.8394427354578265,
+          "n": 63,
+          "small_cell": false,
+          "value": "(2166.8, 2584.4]"
+         },
+         {
+          "mae": 3.8741065001343515,
+          "mean_residual": 0.36287699388759753,
+          "n": 64,
+          "small_cell": false,
+          "value": "(2584.4, 3093.0]"
+         },
+         {
+          "mae": 2.7624924244444626,
+          "mean_residual": -1.127050041228793,
+          "n": 63,
+          "small_cell": false,
+          "value": "(3093.0, 3770.6]"
+         },
+         {
+          "mae": 1.7841599988029142,
+          "mean_residual": 0.6927051750376708,
+          "n": 64,
+          "small_cell": false,
+          "value": "(3770.6, 5140.0]"
+         }
+        ]
+       }
+      ],
+      "by_prediction": {
+       "binning": "10 equal-count bins of the prediction, in prediction order",
+       "bins": [
+        {
+         "bin": 1,
+         "mae": 1.990771309102203,
+         "mean_observed": 13.515625,
+         "mean_prediction": 11.5982433292222,
+         "mean_residual": 1.9173816707777995,
+         "n": 32,
+         "prediction_max": 13.46609329087922,
+         "prediction_min": 8.396256429909084,
+         "sd_residual": 1.5231591461225127
+        },
+        {
+         "bin": 2,
+         "mae": 1.6068273563251079,
+         "mean_observed": 14.771875000000001,
+         "mean_prediction": 15.119792330638916,
+         "mean_residual": -0.34791733063891633,
+         "n": 32,
+         "prediction_max": 16.807166738828677,
+         "prediction_min": 13.483630819909688,
+         "sd_residual": 1.9977174284823422
+        },
+        {
+         "bin": 3,
+         "mae": 2.0611567868930365,
+         "mean_observed": 18.00625,
+         "mean_prediction": 18.49923947059877,
+         "mean_residual": -0.4929894705987691,
+         "n": 32,
+         "prediction_max": 20.08263919385702,
+         "prediction_min": 16.94898579803872,
+         "sd_residual": 2.696720829547712
+        },
+        {
+         "bin": 4,
+         "mae": 3.215820120224257,
+         "mean_observed": 20.73125,
+         "mean_prediction": 21.398843903550038,
+         "mean_residual": -0.6675939035500394,
+         "n": 32,
+         "prediction_max": 22.47477789452489,
+         "prediction_min": 20.09197655871484,
+         "sd_residual": 3.995653521242144
+        },
+        {
+         "bin": 5,
+         "mae": 3.857631355912784,
+         "mean_observed": 23.635483870967743,
+         "mean_prediction": 23.252878845969818,
+         "mean_residual": 0.3826050249979318,
+         "n": 31,
+         "prediction_max": 24.00290135625602,
+         "prediction_min": 22.502324208200715,
+         "sd_residual": 4.825228766594236
+        },
+        {
+         "bin": 6,
+         "mae": 4.3836243890932405,
+         "mean_observed": 26.696875000000002,
+         "mean_prediction": 24.630869369706893,
+         "mean_residual": 2.0660056302931054,
+         "n": 32,
+         "prediction_max": 25.6237628859123,
+         "prediction_min": 24.00789333485389,
+         "sd_residual": 5.113274310783079
+        },
+        {
+         "bin": 7,
+         "mae": 4.684106569524847,
+         "mean_observed": 26.334375,
+         "mean_prediction": 26.8112862970048,
+         "mean_residual": -0.47691129700479684,
+         "n": 32,
+         "prediction_max": 27.68268473092898,
+         "prediction_min": 25.66554467529806,
+         "sd_residual": 5.731606279587078
+        },
+        {
+         "bin": 8,
+         "mae": 4.906028608185942,
+         "mean_observed": 28.625,
+         "mean_prediction": 28.42279359676658,
+         "mean_residual": 0.2022064032334172,
+         "n": 32,
+         "prediction_max": 29.26966634772355,
+         "prediction_min": 27.78804816205737,
+         "sd_residual": 5.846196506287099
+        },
+        {
+         "bin": 9,
+         "mae": 5.688207468009416,
+         "mean_observed": 31.275,
+         "mean_prediction": 30.046937164713363,
+         "mean_residual": 1.2280628352866372,
+         "n": 32,
+         "prediction_max": 30.732680943091044,
+         "prediction_min": 29.312020358996282,
+         "sd_residual": 7.126234252533741
+        },
+        {
+         "bin": 10,
+         "mae": 4.57448877270648,
+         "mean_observed": 31.93225806451613,
+         "mean_prediction": 33.40357808335262,
+         "mean_residual": -1.4713200188364863,
+         "n": 31,
+         "prediction_max": 38.316417597000076,
+         "prediction_min": 30.732680943091044,
+         "sd_residual": 5.618707126543974
+        }
+       ]
+      },
+      "coefficients": {
+       "level": 0.95,
+       "method": "Wald intervals, estimate +- z * standard error, from the sandwich covariance H^-1 B H^-1 of the fit on every prepared row (H the penalised information, B the spread of the row scores): the delta-method approximation of a nonparametric bootstrap",
+       "n_rows": 318,
+       "note": "Coefficients of the model fitted on these rows, with Wald intervals from a robust (sandwich) standard error: the approximation of how much each coefficient would move if the rows were drawn again, the preparation of the variables kept as fitted. Associations given the other variables, never effects.",
+       "penalty": 0,
+       "point_check": {
+        "consistent": true,
+        "max_difference": 6.217248937900877e-15,
+        "misaligned_terms": [],
+        "note": "The coefficients and their intervals come from the same prepared rows and the same penalised fit.",
+        "tolerance": 0.0001
+       },
+       "scale": "target units per standard deviation of the development rows (numeric) or per category (one-hot, not identifiable one by one); associations, not effects",
+       "terms": [
+        {
+         "excludes_zero": true,
+         "high": -2.4986767380249635,
+         "inside_interval": true,
+         "low": -4.579775948663728,
+         "std_error": 0.5309024112315863,
+         "term": "num__weight",
+         "value": -3.5392263433443487
+        },
+        {
+         "excludes_zero": true,
+         "high": -1.6862964644188743,
+         "inside_interval": true,
+         "low": -4.402379447760702,
+         "std_error": 0.6928910441125309,
+         "term": "num__horsepower",
+         "value": -3.044337956089782
+        },
+        {
+         "excludes_zero": true,
+         "high": 3.0231486972798303,
+         "inside_interval": true,
+         "low": 0.9722731106102114,
+         "std_error": 0.5231921613985422,
+         "term": "cat__origin_3",
+         "value": 1.9977109039450187
+        },
+        {
+         "excludes_zero": true,
+         "high": -0.8735015713595717,
+         "inside_interval": true,
+         "low": -2.4084005032331675,
+         "std_error": 0.3915630450305932,
+         "term": "cat__origin_1",
+         "value": -1.6409510372963703
+        },
+        {
+         "excludes_zero": false,
+         "high": 3.066966962638869,
+         "inside_interval": true,
+         "low": -0.7415496161414159,
+         "std_error": 0.9715782047071728,
+         "term": "num__displacement",
+         "value": 1.1627086732487317
+        },
+        {
+         "excludes_zero": false,
+         "high": 0.6120283778367243,
+         "inside_interval": true,
+         "low": -1.7492405257712083,
+         "std_error": 0.6023755850192455,
+         "term": "num__cylinders",
+         "value": -0.5686060739672452
+        },
+        {
+         "excludes_zero": false,
+         "high": 1.0184237043155129,
+         "inside_interval": true,
+         "low": -0.17798322123255067,
+         "std_error": 0.3052114566862374,
+         "term": "num__horsepower=?",
+         "value": 0.4202202415414818
+        },
+        {
+         "excludes_zero": false,
+         "high": 0.742732030869208,
+         "inside_interval": true,
+         "low": -1.4562517641665076,
+         "std_error": 0.5609755618932337,
+         "term": "cat__origin_2",
+         "value": -0.3567598666486461
+        }
+       ]
+      },
+      "errors": {
+       "mae": 3.6936009038448265,
+       "max_abs_residual": 16.711098250909796,
+       "mean_residual": 0.2388479886809899,
+       "median_abs_residual": 2.9328468198066195,
+       "n": 318,
+       "rmse": 4.834663042885321
+      },
+      "examples": {
+       "features": [
+        "cylinders",
+        "displacement",
+        "horsepower",
+        "weight",
+        "origin"
+       ],
+       "largest_errors": [
+        {
+         "observed": 46.6,
+         "prediction": 29.888901749090206,
+         "residual": 16.711098250909796,
+         "row_key": "L323",
+         "values": {
+          "cylinders": "4",
+          "displacement": "86",
+          "horsepower": "65",
+          "origin": "3",
+          "weight": "2110"
+         }
+        },
+        {
+         "observed": 38,
+         "prediction": 22.712023154604545,
+         "residual": 15.287976845395455,
+         "row_key": "L388",
+         "values": {
+          "cylinders": "6",
+          "displacement": "262",
+          "horsepower": "85",
+          "origin": "1",
+          "weight": "3015"
+         }
+        },
+        {
+         "observed": 40.9,
+         "prediction": 26.09514800855384,
+         "residual": 14.80485199144616,
+         "row_key": "L331",
+         "values": {
+          "cylinders": "4",
+          "displacement": "85",
+          "horsepower": null,
+          "origin": "2",
+          "weight": "1835"
+         }
+        },
+        {
+         "observed": 44,
+         "prediction": 29.53558860920336,
+         "residual": 14.464411390796641,
+         "row_key": "L395",
+         "values": {
+          "cylinders": "4",
+          "displacement": "97",
+          "horsepower": "52",
+          "origin": "2",
+          "weight": "2130"
+         }
+        },
+        {
+         "observed": 44.3,
+         "prediction": 30.151696154744705,
+         "residual": 14.148303845255292,
+         "row_key": "L326",
+         "values": {
+          "cylinders": "4",
+          "displacement": "90",
+          "horsepower": "48",
+          "origin": "2",
+          "weight": "2085"
+         }
+        }
+       ],
+       "note": "The rows with the largest absolute residuals, with the feature values as written in the file."
+      },
+      "heteroscedasticity": {
+       "abs_residual_prediction_correlation": 0.4038820658762677,
+       "flag": true,
+       "meaning": "An error that grows with the prediction makes one interval width wrong for every row; the mean error stays a fair summary.",
+       "rule": "Flagged when the rank correlation of the absolute residual with the prediction is at least 0.2 in size, or the residual standard deviation of the top third of the predictions is more than 1.5 times (or less than 1/1.5 of) that of the bottom third",
+       "spread_ratio_top_bottom": 2.580400886400682
+      },
+      "predictions": "cd7707fafc112b03c56a6203c2bee7a4484f57375dd7ecf5a8cd91e729fcd7f5",
+      "qq": {
+       "definition": "Quantiles of the residuals standardised by their mean and standard deviation, against the same quantiles of a normal distribution: on a straight diagonal line when the residuals are normal.",
+       "points": [
+        {
+         "probability": 0.01,
+         "sample": -2.161981266160689,
+         "theoretical": -2.3263478740408408
+        },
+        {
+         "probability": 0.025,
+         "sample": -1.5735320318490622,
+         "theoretical": -1.9599639845400545
+        },
+        {
+         "probability": 0.05,
+         "sample": -1.3918676986229563,
+         "theoretical": -1.6448536269514729
+        },
+        {
+         "probability": 0.1,
+         "sample": -1.108390040450098,
+         "theoretical": -1.2815515655446004
+        },
+        {
+         "probability": 0.15,
+         "sample": -0.9795857833789151,
+         "theoretical": -1.0364333894937898
+        },
+        {
+         "probability": 0.2,
+         "sample": -0.8112973347448571,
+         "theoretical": -0.8416212335729142
+        },
+        {
+         "probability": 0.25,
+         "sample": -0.6711820437368791,
+         "theoretical": -0.6744897501960817
+        },
+        {
+         "probability": 0.3,
+         "sample": -0.5544789664246755,
+         "theoretical": -0.5244005127080409
+        },
+        {
+         "probability": 0.35,
+         "sample": -0.4417507946510548,
+         "theoretical": -0.38532046640756773
+        },
+        {
+         "probability": 0.4,
+         "sample": -0.29408835971345765,
+         "theoretical": -0.2533471031357997
+        },
+        {
+         "probability": 0.45,
+         "sample": -0.17398641447179636,
+         "theoretical": -0.12566134685507402
+        },
+        {
+         "probability": 0.5,
+         "sample": -0.08109471094087375,
+         "theoretical": 0
+        },
+        {
+         "probability": 0.55,
+         "sample": 0.03284060047582282,
+         "theoretical": 0.12566134685507416
+        },
+        {
+         "probability": 0.6,
+         "sample": 0.14245209504765838,
+         "theoretical": 0.2533471031357997
+        },
+        {
+         "probability": 0.65,
+         "sample": 0.24498467872609375,
+         "theoretical": 0.38532046640756773
+        },
+        {
+         "probability": 0.7,
+         "sample": 0.3505506814731533,
+         "theoretical": 0.5244005127080407
+        },
+        {
+         "probability": 0.75,
+         "sample": 0.50695248709216,
+         "theoretical": 0.6744897501960817
+        },
+        {
+         "probability": 0.8,
+         "sample": 0.7472040112845747,
+         "theoretical": 0.8416212335729143
+        },
+        {
+         "probability": 0.85,
+         "sample": 0.9419337066721015,
+         "theoretical": 1.0364333894937898
+        },
+        {
+         "probability": 0.9,
+         "sample": 1.354590318593499,
+         "theoretical": 1.2815515655446004
+        },
+        {
+         "probability": 0.95,
+         "sample": 1.7654782034919336,
+         "theoretical": 1.6448536269514722
+        },
+        {
+         "probability": 0.975,
+         "sample": 2.2242342267908,
+         "theoretical": 1.959963984540054
+        },
+        {
+         "probability": 0.99,
+         "sample": 2.9302608277455424,
+         "theoretical": 2.3263478740408408
+        }
+       ]
+      },
+      "residuals": {
+       "excess_kurtosis": 0.729827303598928,
+       "max": 16.711098250909796,
+       "mean": 0.2388479886809899,
+       "median": -0.15335602629211564,
+       "min": -12.674721003705994,
+       "n": 318,
+       "q05": -6.492738983856754,
+       "q25": -3.0072366113786524,
+       "q75": 2.690657712537246,
+       "q95": 8.777353542537536,
+       "sd": 4.836369849805148,
+       "skewness": 0.564572695242494
+      },
+      "scatter": {
+       "n_rows": 318,
+       "n_shown": 150,
+       "points": [
+        {
+         "observed": 9,
+         "prediction": 8.396256429909084,
+         "residual": 0.6037435700909164,
+         "row_key": "L29"
+        },
+        {
+         "observed": 13,
+         "prediction": 8.621415580109698,
+         "residual": 4.378584419890302,
+         "row_key": "L45"
+        },
+        {
+         "observed": 10,
+         "prediction": 10.01954163952058,
+         "residual": -0.019541639520580745,
+         "row_key": "L27"
+        },
+        {
+         "observed": 12,
+         "prediction": 10.715626357451331,
+         "residual": 1.284373642548669,
+         "row_key": "L105"
+        },
+        {
+         "observed": 12,
+         "prediction": 11.092645494579077,
+         "residual": 0.9073545054209227,
+         "row_key": "L107"
+        },
+        {
+         "observed": 14,
+         "prediction": 11.518278405563406,
+         "residual": 2.4817215944365945,
+         "row_key": "L7"
+        },
+        {
+         "observed": 16,
+         "prediction": 11.723269644361444,
+         "residual": 4.276730355638556,
+         "row_key": "L157"
+        },
+        {
+         "observed": 13,
+         "prediction": 11.948167438914208,
+         "residual": 1.0518325610857922,
+         "row_key": "L138"
+        },
+        {
+         "observed": 16.5,
+         "prediction": 12.139633966059645,
+         "residual": 4.360366033940355,
+         "row_key": "L213"
+        },
+        {
+         "observed": 15,
+         "prediction": 12.19854681197076,
+         "residual": 2.8014531880292406,
+         "row_key": "L6"
+        },
+        {
+         "observed": 14,
+         "prediction": 12.312262693374624,
+         "residual": 1.687737306625376,
+         "row_key": "L160"
+        },
+        {
+         "observed": 16,
+         "prediction": 12.380517339732076,
+         "residual": 3.6194826602679235,
+         "row_key": "L159"
+        },
+        {
+         "observed": 14,
+         "prediction": 12.681262423118675,
+         "residual": 1.3187375768813254,
+         "row_key": "L64"
+        },
+        {
+         "observed": 16,
+         "prediction": 13.064711619665186,
+         "residual": 2.935288380334814,
+         "row_key": "L230"
+        },
+        {
+         "observed": 13,
+         "prediction": 13.372259352039872,
+         "residual": -0.3722593520398725,
+         "row_key": "L86"
+        },
+        {
+         "observed": 16.9,
+         "prediction": 13.483630819909688,
+         "residual": 3.41636918009031,
+         "row_key": "L290"
+        },
+        {
+         "observed": 14,
+         "prediction": 13.68417100842682,
+         "residual": 0.3158289915731807,
+         "row_key": "L94"
+        },
+        {
+         "observed": 13,
+         "prediction": 14.015100958226153,
+         "residual": -1.015100958226153,
+         "row_key": "L92"
+        },
+        {
+         "observed": 15,
+         "prediction": 14.210831329587467,
+         "residual": 0.7891686704125327,
+         "row_key": "L65"
+        },
+        {
+         "observed": 14,
+         "prediction": 14.434005339707369,
+         "residual": -0.4340053397073689,
+         "row_key": "L41"
+        },
+        {
+         "observed": 16,
+         "prediction": 14.579069598629609,
+         "residual": 1.4209304013703914,
+         "row_key": "L137"
+        },
+        {
+         "observed": 15.5,
+         "prediction": 14.839551996143435,
+         "residual": 0.6604480038565654,
+         "row_key": "L224"
+        },
+        {
+         "observed": 13,
+         "prediction": 15.252786677620694,
+         "residual": -2.252786677620694,
+         "row_key": "L209"
+        },
+        {
+         "observed": 14,
+         "prediction": 15.293643160533005,
+         "residual": -1.293643160533005,
+         "row_key": "L89"
+        },
+        {
+         "observed": 13,
+         "prediction": 15.36786891974371,
+         "residual": -2.36786891974371,
+         "row_key": "L214"
+        },
+        {
+         "observed": 17.7,
+         "prediction": 15.501187757185662,
+         "residual": 2.1988122428143377,
+         "row_key": "L264"
+        },
+        {
+         "observed": 13,
+         "prediction": 15.844095457874639,
+         "residual": -2.844095457874639,
+         "row_key": "L88"
+        },
+        {
+         "observed": 15,
+         "prediction": 16.182666887058804,
+         "residual": -1.1826668870588044,
+         "row_key": "L2"
+        },
+        {
+         "observed": 17,
+         "prediction": 16.482990426687856,
+         "residual": 0.5170095733121443,
+         "row_key": "L67"
+        },
+        {
+         "observed": 13,
+         "prediction": 16.748074065181164,
+         "residual": -3.7480740651811644,
+         "row_key": "L215"
+        },
+        {
+         "observed": 19.2,
+         "prediction": 16.94898579803872,
+         "residual": 2.2510142019612793,
+         "row_key": "L263"
+        },
+        {
+         "observed": 15,
+         "prediction": 17.11177478779119,
+         "residual": -2.111774787791191,
+         "row_key": "L11"
+        },
+        {
+         "observed": 23,
+         "prediction": 17.24260437761155,
+         "residual": 5.757395622388451,
+         "row_key": "L299"
+        },
+        {
+         "observed": 17,
+         "prediction": 17.338392312333102,
+         "residual": -0.3383923123331023,
+         "row_key": "L223"
+        },
+        {
+         "observed": 16,
+         "prediction": 17.768160486925133,
+         "residual": -1.768160486925133,
+         "row_key": "L4"
+        },
+        {
+         "observed": 18,
+         "prediction": 17.969550459737498,
+         "residual": 0.03044954026250224,
+         "row_key": "L3"
+        },
+        {
+         "observed": 17,
+         "prediction": 18.303717817493165,
+         "residual": -1.3037178174931654,
+         "row_key": "L5"
+        },
+        {
+         "observed": 16,
+         "prediction": 18.52865905732863,
+         "residual": -2.5286590573286283,
+         "row_key": "L162"
+        },
+        {
+         "observed": 16.5,
+         "prediction": 18.711451389099818,
+         "residual": -2.2114513890998175,
+         "row_key": "L212"
+        },
+        {
+         "observed": 18,
+         "prediction": 18.78635424331724,
+         "residual": -0.7863542433172412,
+         "row_key": "L1"
+        },
+        {
+         "observed": 18.1,
+         "prediction": 19.07470762138054,
+         "residual": -0.9747076213805386,
+         "row_key": "L262"
+        },
+        {
+         "observed": 22.4,
+         "prediction": 19.331823346539863,
+         "residual": 3.068176653460135,
+         "row_key": "L364"
+        },
+        {
+         "observed": 16,
+         "prediction": 19.523521018175515,
+         "residual": -3.523521018175515,
+         "row_key": "L135"
+        },
+        {
+         "observed": 19.2,
+         "prediction": 19.607935967666652,
+         "residual": -0.40793596766665274,
+         "row_key": "L253"
+        },
+        {
+         "observed": 17.5,
+         "prediction": 19.846023321719002,
+         "residual": -2.3460233217190023,
+         "row_key": "L226"
+        },
+        {
+         "observed": 20,
+         "prediction": 20.09197655871484,
+         "residual": -0.09197655871484045,
+         "row_key": "L200"
+        },
+        {
+         "observed": 19,
+         "prediction": 20.168895424740853,
+         "residual": -1.1688954247408532,
+         "row_key": "L228"
+        },
+        {
+         "observed": 16,
+         "prediction": 20.362728893033555,
+         "residual": -4.362728893033555,
+         "row_key": "L35"
+        },
+        {
+         "observed": 20.5,
+         "prediction": 20.502244411720188,
+         "residual": -0.0022444117201878555,
+         "row_key": "L227"
+        },
+        {
+         "observed": 18,
+         "prediction": 20.716399696747388,
+         "residual": -2.716399696747388,
+         "row_key": "L154"
+        },
+        {
+         "observed": 25,
+         "prediction": 20.97718801239968,
+         "residual": 4.0228119876003205,
+         "row_key": "L387"
+        },
+        {
+         "observed": 28.8,
+         "prediction": 21.39002746107067,
+         "residual": 7.409972538929331,
+         "row_key": "L307"
+        },
+        {
+         "observed": 20.5,
+         "prediction": 21.575759866323608,
+         "residual": -1.075759866323608,
+         "row_key": "L254"
+        },
+        {
+         "observed": 22,
+         "prediction": 21.623028272946904,
+         "residual": 0.3769717270530961,
+         "row_key": "L192"
+        },
+        {
+         "observed": 15,
+         "prediction": 21.825234476053325,
+         "residual": -6.825234476053325,
+         "row_key": "L129"
+        },
+        {
+         "observed": 18,
+         "prediction": 21.95808330525408,
+         "residual": -3.9580833052540783,
+         "row_key": "L98"
+        },
+        {
+         "observed": 20.2,
+         "prediction": 22.095157652472235,
+         "residual": -1.8951576524722356,
+         "row_key": "L284"
+        },
+        {
+         "observed": 32.7,
+         "prediction": 22.1496306006091,
+         "residual": 10.550369399390902,
+         "row_key": "L334"
+        },
+        {
+         "observed": 19.4,
+         "prediction": 22.292424408926035,
+         "residual": -2.8924244089260363,
+         "row_key": "L258"
+        },
+        {
+         "observed": 18,
+         "prediction": 22.454858584912344,
+         "residual": -4.454858584912344,
+         "row_key": "L175"
+        },
+        {
+         "observed": 24.2,
+         "prediction": 22.502324208200715,
+         "residual": 1.6976757917992842,
+         "row_key": "L363"
+        },
+        {
+         "observed": 30.7,
+         "prediction": 22.605131344308486,
+         "residual": 8.094868655691513,
+         "row_key": "L361"
+        },
+        {
+         "observed": 38,
+         "prediction": 22.712023154604545,
+         "residual": 15.287976845395455,
+         "row_key": "L388"
+        },
+        {
+         "observed": 19,
+         "prediction": 22.73979000375252,
+         "residual": -3.739790003752521,
+         "row_key": "L177"
+        },
+        {
+         "observed": 24.3,
+         "prediction": 22.842226137626895,
+         "residual": 1.4577738623731058,
+         "row_key": "L316"
+        },
+        {
+         "observed": 25.4,
+         "prediction": 22.961978660167713,
+         "residual": 2.438021339832286,
+         "row_key": "L362"
+        },
+        {
+         "observed": 19,
+         "prediction": 22.97115829115483,
+         "residual": -3.971158291154829,
+         "row_key": "L121"
+        },
+        {
+         "observed": 19.8,
+         "prediction": 23.253850857209613,
+         "residual": -3.4538508572096127,
+         "row_key": "L282"
+        },
+        {
+         "observed": 20.2,
+         "prediction": 23.34351756468861,
+         "residual": -3.1435175646886115,
+         "row_key": "L255"
+        },
+        {
+         "observed": 18,
+         "prediction": 23.456685094278104,
+         "residual": -5.456685094278104,
+         "row_key": "L100"
+        },
+        {
+         "observed": 25,
+         "prediction": 23.599037473279473,
+         "residual": 1.4009625267205266,
+         "row_key": "L181"
+        },
+        {
+         "observed": 30,
+         "prediction": 23.691319838333154,
+         "residual": 6.308680161666846,
+         "row_key": "L329"
+        },
+        {
+         "observed": 27,
+         "prediction": 23.857842071544567,
+         "residual": 3.1421579284554326,
+         "row_key": "L369"
+        },
+        {
+         "observed": 23.8,
+         "prediction": 23.931127501045008,
+         "residual": -0.13112750104500748,
+         "row_key": "L273"
+        },
+        {
+         "observed": 31,
+         "prediction": 23.988421110326286,
+         "residual": 7.011578889673714,
+         "row_key": "L398"
+        },
+        {
+         "observed": 18,
+         "prediction": 24.029381329794045,
+         "residual": -6.029381329794045,
+         "row_key": "L49"
+        },
+        {
+         "observed": 26,
+         "prediction": 24.087644007318584,
+         "residual": 1.912355992681416,
+         "row_key": "L389"
+        },
+        {
+         "observed": 22,
+         "prediction": 24.14571837756031,
+         "residual": -2.1457183775603106,
+         "row_key": "L16"
+        },
+        {
+         "observed": 34.5,
+         "prediction": 24.1758130676319,
+         "residual": 10.3241869323681,
+         "row_key": "L355"
+        },
+        {
+         "observed": 18,
+         "prediction": 24.235880390509443,
+         "residual": -6.235880390509443,
+         "row_key": "L108"
+        },
+        {
+         "observed": 18,
+         "prediction": 24.282111716850967,
+         "residual": -6.282111716850967,
+         "row_key": "L17"
+        },
+        {
+         "observed": 26.6,
+         "prediction": 24.39114767868135,
+         "residual": 2.208852321318652,
+         "row_key": "L340"
+        },
+        {
+         "observed": 33.5,
+         "prediction": 24.44546686735141,
+         "residual": 9.05453313264859,
+         "row_key": "L309"
+        },
+        {
+         "observed": 24.5,
+         "prediction": 24.724010088444516,
+         "residual": -0.22401008844451553,
+         "row_key": "L235"
+        },
+        {
+         "observed": 27.4,
+         "prediction": 24.82456480149862,
+         "residual": 2.5754351985013777,
+         "row_key": "L297"
+        },
+        {
+         "observed": 34,
+         "prediction": 24.873257064524736,
+         "residual": 9.126742935475264,
+         "row_key": "L370"
+        },
+        {
+         "observed": 35,
+         "prediction": 25.03583808039688,
+         "residual": 9.964161919603121,
+         "row_key": "L336"
+        },
+        {
+         "observed": 23,
+         "prediction": 25.2687073938392,
+         "residual": -2.2687073938392004,
+         "row_key": "L178"
+        },
+        {
+         "observed": 30,
+         "prediction": 25.33046165053537,
+         "residual": 4.669538349464631,
+         "row_key": "L343"
+        },
+        {
+         "observed": 23,
+         "prediction": 25.567674674691645,
+         "residual": -2.567674674691645,
+         "row_key": "L169"
+        },
+        {
+         "observed": 21,
+         "prediction": 25.66554467529806,
+         "residual": -4.665544675298062,
+         "row_key": "L25"
+        },
+        {
+         "observed": 27.2,
+         "prediction": 26.05397506359544,
+         "residual": 1.146024936404558,
+         "row_key": "L300"
+        },
+        {
+         "observed": 23,
+         "prediction": 26.321793332275213,
+         "residual": -3.321793332275213,
+         "row_key": "L171"
+        },
+        {
+         "observed": 20,
+         "prediction": 26.37864710467672,
+         "residual": -6.37864710467672,
+         "row_key": "L120"
+        },
+        {
+         "observed": 20,
+         "prediction": 26.523254501089866,
+         "residual": -6.523254501089866,
+         "row_key": "L61"
+        },
+        {
+         "observed": 21,
+         "prediction": 26.547387959384203,
+         "residual": -5.547387959384203,
+         "row_key": "L18"
+        },
+        {
+         "observed": 22,
+         "prediction": 26.74166062824478,
+         "residual": -4.74166062824478,
+         "row_key": "L81"
+        },
+        {
+         "observed": 22,
+         "prediction": 26.9246921277343,
+         "residual": -4.9246921277343,
+         "row_key": "L242"
+        },
+        {
+         "observed": 25,
+         "prediction": 27.01360174916097,
+         "residual": -2.0136017491609692,
+         "row_key": "L23"
+        },
+        {
+         "observed": 26,
+         "prediction": 27.152087849640775,
+         "residual": -1.1520878496407754,
+         "row_key": "L186"
+        },
+        {
+         "observed": 33,
+         "prediction": 27.24713526386088,
+         "residual": 5.75286473613912,
+         "row_key": "L354"
+        },
+        {
+         "observed": 36,
+         "prediction": 27.26656774684799,
+         "residual": 8.73343225315201,
+         "row_key": "L380"
+        },
+        {
+         "observed": 28,
+         "prediction": 27.297582905584292,
+         "residual": 0.7024170944157078,
+         "row_key": "L31"
+        },
+        {
+         "observed": 33.5,
+         "prediction": 27.34871116149953,
+         "residual": 6.15128883850047,
+         "row_key": "L239"
+        },
+        {
+         "observed": 30,
+         "prediction": 27.488711935200715,
+         "residual": 2.5112880647992846,
+         "row_key": "L218"
+        },
+        {
+         "observed": 26,
+         "prediction": 27.78804816205737,
+         "residual": -1.7880481620573683,
+         "row_key": "L115"
+        },
+        {
+         "observed": 28,
+         "prediction": 27.96215406105254,
+         "residual": 0.037845938947459246,
+         "row_key": "L84"
+        },
+        {
+         "observed": 27.5,
+         "prediction": 27.992355930733165,
+         "residual": -0.4923559307331651,
+         "row_key": "L268"
+        },
+        {
+         "observed": 36,
+         "prediction": 28.117490972129595,
+         "residual": 7.882509027870405,
+         "row_key": "L376"
+        },
+        {
+         "observed": 23.9,
+         "prediction": 28.16386415837377,
+         "residual": -4.263864158373771,
+         "row_key": "L274"
+        },
+        {
+         "observed": 34.3,
+         "prediction": 28.20121202090192,
+         "residual": 6.098787979098077,
+         "row_key": "L318"
+        },
+        {
+         "observed": 24,
+         "prediction": 28.328096377027254,
+         "residual": -4.328096377027254,
+         "row_key": "L174"
+        },
+        {
+         "observed": 25,
+         "prediction": 28.48814911852603,
+         "residual": -3.4881491185260316,
+         "row_key": "L59"
+        },
+        {
+         "observed": 23,
+         "prediction": 28.53151020662032,
+         "residual": -5.531510206620322,
+         "row_key": "L83"
+        },
+        {
+         "observed": 24,
+         "prediction": 28.61642251454297,
+         "residual": -4.616422514542968,
+         "row_key": "L150"
+        },
+        {
+         "observed": 41.5,
+         "prediction": 28.624305455023972,
+         "residual": 12.875694544976028,
+         "row_key": "L310"
+        },
+        {
+         "observed": 32.4,
+         "prediction": 28.66367953795732,
+         "residual": 3.736320462042677,
+         "row_key": "L338"
+        },
+        {
+         "observed": 33.7,
+         "prediction": 28.75301849791199,
+         "residual": 4.946981502088011,
+         "row_key": "L356"
+        },
+        {
+         "observed": 30.5,
+         "prediction": 28.84096608602845,
+         "residual": 1.6590339139715518,
+         "row_key": "L241"
+        },
+        {
+         "observed": 26,
+         "prediction": 29.042505161505233,
+         "residual": -3.0425051615052325,
+         "row_key": "L144"
+        },
+        {
+         "observed": 24,
+         "prediction": 29.312020358996282,
+         "residual": -5.312020358996282,
+         "row_key": "L58"
+        },
+        {
+         "observed": 26,
+         "prediction": 29.3180205040493,
+         "residual": -3.3180205040493007,
+         "row_key": "L151"
+        },
+        {
+         "observed": 25,
+         "prediction": 29.580884388334624,
+         "residual": -4.580884388334624,
+         "row_key": "L32"
+        },
+        {
+         "observed": 31.5,
+         "prediction": 29.73119009449209,
+         "residual": 1.7688099055079114,
+         "row_key": "L279"
+        },
+        {
+         "observed": 40.8,
+         "prediction": 29.882850263084897,
+         "residual": 10.9171497369151,
+         "row_key": "L325"
+        },
+        {
+         "observed": 32.3,
+         "prediction": 29.962423908483682,
+         "residual": 2.337576091516315,
+         "row_key": "L347"
+        },
+        {
+         "observed": 37,
+         "prediction": 30.004093367506275,
+         "residual": 6.995906632493725,
+         "row_key": "L377"
+        },
+        {
+         "observed": 26,
+         "prediction": 30.047807828039566,
+         "residual": -4.047807828039566,
+         "row_key": "L149"
+        },
+        {
+         "observed": 34.1,
+         "prediction": 30.169875407176505,
+         "residual": 3.9301245928234962,
+         "row_key": "L350"
+        },
+        {
+         "observed": 38,
+         "prediction": 30.21623356187474,
+         "residual": 7.783766438125259,
+         "row_key": "L386"
+        },
+        {
+         "observed": 24,
+         "prediction": 30.272660193378087,
+         "residual": -6.272660193378087,
+         "row_key": "L148"
+        },
+        {
+         "observed": 32,
+         "prediction": 30.340570091627416,
+         "residual": 1.6594299083725836,
+         "row_key": "L385"
+        },
+        {
+         "observed": 37,
+         "prediction": 30.44236464697193,
+         "residual": 6.557635353028068,
+         "row_key": "L348"
+        },
+        {
+         "observed": 25,
+         "prediction": 30.51284317208696,
+         "residual": -5.51284317208696,
+         "row_key": "L33"
+        },
+        {
+         "observed": 18,
+         "prediction": 30.674721003705994,
+         "residual": -12.674721003705994,
+         "row_key": "L112"
+        },
+        {
+         "observed": 29,
+         "prediction": 30.732680943091044,
+         "residual": -1.7326809430910437,
+         "row_key": "L198"
+        },
+        {
+         "observed": 26,
+         "prediction": 30.89805028033604,
+         "residual": -4.89805028033604,
+         "row_key": "L80"
+        },
+        {
+         "observed": 29.5,
+         "prediction": 31.057746260535534,
+         "residual": -1.5577462605355343,
+         "row_key": "L204"
+        },
+        {
+         "observed": 26,
+         "prediction": 31.615432271615493,
+         "residual": -5.615432271615493,
+         "row_key": "L236"
+        },
+        {
+         "observed": 29,
+         "prediction": 31.9597357671605,
+         "residual": -2.959735767160499,
+         "row_key": "L168"
+        },
+        {
+         "observed": 39.4,
+         "prediction": 32.13825929027101,
+         "residual": 7.26174070972899,
+         "row_key": "L248"
+        },
+        {
+         "observed": 31.8,
+         "prediction": 33.03873707819247,
+         "residual": -1.238737078192468,
+         "row_key": "L304"
+        },
+        {
+         "observed": 32,
+         "prediction": 33.18669288884392,
+         "residual": -1.1866928888439219,
+         "row_key": "L205"
+        },
+        {
+         "observed": 33.5,
+         "prediction": 33.351519030328234,
+         "residual": 0.14848096967176616,
+         "row_key": "L221"
+        },
+        {
+         "observed": 43.1,
+         "prediction": 34.07375915094444,
+         "residual": 9.026240849055561,
+         "row_key": "L245"
+        },
+        {
+         "observed": 36.1,
+         "prediction": 34.67810967429746,
+         "residual": 1.4218903257025417,
+         "row_key": "L249"
+        },
+        {
+         "observed": 32.8,
+         "prediction": 35.24616681382685,
+         "residual": -2.4461668138268493,
+         "row_key": "L247"
+        },
+        {
+         "observed": 29,
+         "prediction": 35.368314622578865,
+         "residual": -6.368314622578865,
+         "row_key": "L118"
+        },
+        {
+         "observed": 33,
+         "prediction": 36.53710371291248,
+         "residual": -3.537103712912483,
+         "row_key": "L199"
+        },
+        {
+         "observed": 31,
+         "prediction": 38.316417597000076,
+         "residual": -7.3164175970000755,
+         "row_key": "L145"
+        }
+       ],
+       "sampling": "150 rows evenly spaced in prediction order"
+      }
+     }
+    },
+    "n": 318,
+    "normality_note": "The quantile-quantile points compare the standardised residuals with a normal distribution. Normality is not needed for the mean error or the coefficients with this many rows (Lumley et al. 2002); it matters for prediction intervals, which this study does not give.",
+    "note": "Development evidence: computed on the out-of-fold predictions of the development rows, on which the model and the rule were chosen. These figures describe the choice; only the final test is independent evidence.",
+    "partition": "development",
+    "purpose": "development_diagnostics",
+    "question": "Where are the predictions off, by how much, and does the error grow with the prediction or differ across groups?",
+    "residual_columns": [
+     "origin",
+     "cylinders",
+     "displacement",
+     "horsepower",
+     "weight"
+    ],
+    "residual_definition": "residual = observed minus predicted",
+    "smearing": {
+     "applies": false,
+     "implemented": false,
+     "note": "The model predicts the target on its own scale (no transform of the target), so no retransformation correction such as Duan's smearing applies. Smearing is not implemented: a log-transformed target would need it."
+    },
+    "target": "mpg",
+    "target_transform": null,
+    "unit": "mpg"
+   },
+   "cc8f47312d0357246662b23014923b40240123a7e0030c598f62c87152471dea": {
+    "cross_validation": {
+     "folds": 5,
+     "method": "temporal_folds",
+     "note": "Every development row is predicted once, by a model fitted on the other folds (the preparation of the variables learnt on those rows too): out-of-fold figures are development evidence, not independent evidence.",
+     "per_fold": [
+      {
+       "fold": 1,
+       "mae": 6.694438976377953,
+       "n_rows": 64,
+       "rmse": 7.894578406649493
+      },
+      {
+       "fold": 2,
+       "mae": 7.28949311023622,
+       "n_rows": 64,
+       "rmse": 8.323599864068994
+      },
+      {
+       "fold": 3,
+       "mae": 5.301673228346457,
+       "n_rows": 64,
+       "rmse": 6.353839469273835
+      },
+      {
+       "fold": 4,
+       "mae": 5.779246809835046,
+       "n_rows": 63,
+       "rmse": 7.127527773061588
+      },
+      {
+       "fold": 5,
+       "mae": 10.793750389044511,
+       "n_rows": 63,
+       "rmse": 12.234590841431888
+      }
+     ],
+     "spread": {
+      "mae": {
+       "max": 10.793750389044511,
+       "mean": 7.1717205027680375,
+       "min": 5.301673228346457,
+       "sd": 2.167765458580857
+      },
+      "rmse": {
+       "max": 12.234590841431888,
+       "mean": 8.38682727089716,
+       "min": 6.353839469273835,
+       "sd": 2.2787313230644184
+      }
+     }
+    },
+    "evaluation": "out_of_fold",
+    "features": [],
+    "model": "train_mean",
+    "n_train": 318,
+    "note": "Each fold receives the mean of the other folds: the reference a model must beat.",
+    "target": "mpg",
+    "train": {
+     "mae": 6.508053478897194,
+     "mean_residual": -1.7875288949939627e-15,
+     "n_rows": 318,
+     "rmse": 7.800126703022507
+    },
+    "train_mean": 23.525786163522014,
+    "train_median": 23,
+    "unit": "mpg",
+    "validation": {
+     "mae": 7.164709319770103,
+     "mean_residual": -0.009971451959180606,
+     "n_rows": 318,
+     "rmse": 8.621543492814155
+    }
+   },
+   "cd7707fafc112b03c56a6203c2bee7a4484f57375dd7ecf5a8cd91e729fcd7f5": {
+    "coefficient_scale": "target units per standard deviation of the development rows (numeric) or per category (one-hot, not identifiable one by one); associations, not effects",
+    "coefficients": {
+     "cat__origin_1": -1.6409510372963703,
+     "cat__origin_2": -0.3567598666486461,
+     "cat__origin_3": 1.9977109039450187,
+     "num__cylinders": -0.5686060739672452,
+     "num__displacement": 1.1627086732487317,
+     "num__horsepower": -3.044337956089782,
+     "num__horsepower=?": 0.4202202415414818,
+     "num__weight": -3.5392263433443487
+    },
+    "cross_validation": {
+     "folds": 5,
+     "method": "temporal_folds",
+     "note": "Every development row is predicted once, by a model fitted on the other folds (the preparation of the variables learnt on those rows too): out-of-fold figures are development evidence, not independent evidence.",
+     "per_fold": [
+      {
+       "fold": 1,
+       "mae": 3.1068420761562083,
+       "n_rows": 64,
+       "rmse": 4.042114173809472
+      },
+      {
+       "fold": 2,
+       "mae": 3.7903021447646195,
+       "n_rows": 64,
+       "rmse": 4.703403926345546
+      },
+      {
+       "fold": 3,
+       "mae": 2.401755806326241,
+       "n_rows": 64,
+       "rmse": 2.997309156178482
+      },
+      {
+       "fold": 4,
+       "mae": 2.9403730737663025,
+       "n_rows": 63,
+       "rmse": 3.9242655824629904
+      },
+      {
+       "fold": 5,
+       "mae": 6.257015587802624,
+       "n_rows": 63,
+       "rmse": 7.37464395625629
+      }
+     ],
+     "spread": {
+      "mae": {
+       "max": 6.257015587802624,
+       "mean": 3.6992577377631988,
+       "min": 2.401755806326241,
+       "sd": 1.5133396689882703
+      },
+      "rmse": {
+       "max": 7.37464395625629,
+       "mean": 4.608347359010556,
+       "min": 2.997309156178482,
+       "sd": 1.6617358847707022
+      }
+     }
+    },
+    "evaluation": "out_of_fold",
+    "features": [
+     "cylinders",
+     "displacement",
+     "horsepower",
+     "weight",
+     "origin"
+    ],
+    "intercept": 24.21164666561155,
+    "model": "linear",
+    "n_terms": 8,
+    "n_train": 318,
+    "preprocessing": {
+     "fitted": {
+      "caps": {},
+      "ignored": [],
+      "log_transform": [
+       "horsepower"
+      ],
+      "missing_indicators": [],
+      "rare_categories": {}
+     },
+     "note": "Parameters learnt, in each fold, on the rows of the other folds and applied to the fold they predict; shown here as learnt on every development row.",
+     "value": {
+      "caps": {},
+      "log_transform": [
+       "horsepower"
+      ],
+      "missing": "none",
+      "rare_category_min_rows": 0
+     }
+    },
+    "special_value_indicators": [
+     "horsepower=?"
+    ],
+    "target": "mpg",
+    "train": {
+     "mae": 3.1068862136259643,
+     "mean_residual": -7.150115579975851e-16,
+     "n_rows": 318,
+     "rmse": 4.067195439872705
+    },
+    "unit": "mpg",
+    "validation": {
+     "mae": 3.6936009038448265,
+     "mean_residual": 0.2388479886809899,
+     "n_rows": 318,
+     "rmse": 4.834663042885321
+    }
+   }
+  },
+  "bySlot": {
+   "diag.regression": "7cc3a014567b36f0582d2e04b29682039de7ac8a9e9a2deafb9c79dfc2552534",
+   "fit.baseline": "cc8f47312d0357246662b23014923b40240123a7e0030c598f62c87152471dea",
+   "fit.linear": "cd7707fafc112b03c56a6203c2bee7a4484f57375dd7ecf5a8cd91e729fcd7f5"
+  }
+ }
+}

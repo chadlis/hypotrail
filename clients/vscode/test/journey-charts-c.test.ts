@@ -1,0 +1,108 @@
+// T33a: the charts of steps 10 and 11, drawn from synthetic chart states of the English twin and compared, element by
+// element, with the DOM fixtures of the reference (spec 6.0, the DOM check), and the variant budget line.
+//
+// The reference never shows step 10 as Now (the engine runs past it): its two charts are checked on the twin's
+// registered values, against the figures the independent count of 2026-11-30 also finds.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { chartPage, chartSlice, fixture, matching, section, state, type Projected } from "./journey-charts";
+
+const texts = (elements: Projected[], tag = "text") => elements.filter((e) => e.tag === tag).map((e) => e.text);
+
+for (const screen of ["10-models", "11-model_variant"]) {
+  test(`step 11's charts on screen ${screen} equal the reference's elements`, async (t) => {
+    const evaluate = await chartPage(t);
+    const current = fixture(screen).current;
+    const chartState = state("11-model_variant");
+    const others = matching(current, (e) => e.tag === "details" && e.classes.includes("sc-f"), 1).filter(([, summary]) => summary.text.startsWith("Other charts"));
+    assert.deepEqual(await section(evaluate, chartState, "variants.shape"), [...chartSlice(current, "residual_by_feature"), ...others[0]]);
+    const pending = matching(current, (e) => e.tag === "p" && e.classes.includes("sc-pending"));
+    assert.deepEqual(await section(evaluate, chartState, "variants.period"), pending[0]);
+  });
+}
+
+test("the variant budget line equals the reference at step 11 and shows only at steps 11 and 12", async (t) => {
+  const evaluate = await chartPage(t);
+  const reference = matching(fixture("11-model_variant").current, (e) => e.tag === "div" && e.classes.includes("sc-budget"), 6)[0];
+  const budget = (step: string) => evaluate(`(() => {
+    const chartState = ${JSON.stringify(state("11-model_variant"))};
+    const node = Hypotrail.parts.stepcard.budget(ChartHarness.context(chartState), { step: ${JSON.stringify(step)} });
+    return node ? ChartHarness.render([node]) : null;
+  })()`);
+  assert.deepEqual(await budget("model_variant"), reference);
+  assert.deepEqual((await budget("model_choice"))[0].classes, ["sc-budget"]);
+  assert.equal(await budget("models"), null);
+});
+
+test("step 10's model dots draw the engine's per-fold errors and their means", async (t) => {
+  // Follow the engine, as the old renderer did: the reference's hand-drawn dots are illustrative (audit R2).
+  const evaluate = await chartPage(t);
+  const drawn = await section(evaluate, state("10-models"), "models.beat");
+  const svg = drawn.find((e) => e.data.includes("data-model-dots"));
+  assert.ok(svg);
+  // The marked mean is the mean of the five folds (7.17 and 3.70), as the engine registers it, not the out-of-fold error of all
+  // rows (7.16 and 3.69): the audit finds both.
+  assert.deepEqual(texts(drawn).filter((x) => /^\d+\.\d\d$/.test(x)), ["7.17", "3.70"]);
+  assert.deepEqual(texts(drawn).filter((x) => /^[A-Z]/.test(x)), ["The reference (predict the mean)", "The linear model"]);
+  assert.equal(drawn.filter((e) => e.tag === "circle").length, 5 + 1 + 5 + 1 + 2);
+  const others = drawn.filter((e) => e.tag === "summary").map((e) => e.text);
+  assert.deepEqual(others, ["Other charts (1)"]);
+});
+
+test("step 10's observed-against-predicted plot is square, on the development rows, with the diagonal", async (t) => {
+  const evaluate = await chartPage(t);
+  const drawn = await section(evaluate, state("10-models"), "models.where");
+  const svg = drawn.find((e) => e.data.includes("data-observed-predicted"));
+  assert.ok(svg);
+  assert.ok(texts(drawn).includes("perfect prediction"));
+  assert.ok(texts(drawn).includes("observed (mpg) ↑"));
+  assert.ok(texts(drawn).includes("predicted (mpg) →"));
+  assert.equal(drawn.filter((e) => e.tag === "circle").length, 150);
+  assert.deepEqual(texts(drawn, "p"), ["150 of 318 rows shown."]);
+});
+
+test("step 11's bias by period, once computed, says what the old panel said on the twin's values", async (t) => {
+  // The old renderer reads `models["fit.linear"].by_period` of the result it names; the engine registered the periods under
+  // `residuals_by` of evaluate.regression instead, so the old panel drew its one-line "not available" here. The port keeps it.
+  const evaluate = await chartPage(t);
+  const drawn = await section(evaluate, state("11-model_variant-done"), "variants.period");
+  assert.deepEqual(drawn.map((e) => [e.tag, e.classes, e.text]), [
+    ["div", ["sc-chart"], ""], ["p", ["sc-unavailable"], "Chart not available in this version."]]);
+  // Given periods in its own chart data, it draws each mean residual with its sign.
+  const periods = { ...state("11-model_variant-done") };
+  const question = periods.card.questions.find((q: { id: string }) => q.id === "variants.period");
+  question.chartData = { unit: "mpg", groups: [{ label: "70–72", mean_residual: -2.4589994672661475 }, { label: "81–82", mean_residual: 5.27 }] };
+  const bars = await section(evaluate, periods, "variants.period");
+  assert.ok(bars.some((e) => e.data.includes("data-bias-period")));
+  assert.deepEqual(texts(bars).filter((x) => /^[+-]\d/.test(x)), ["-2.46", "+5.27"]);
+  assert.ok(texts(bars).includes("← over-predicted · mean bias (mpg) · under-predicted →"));
+});
+
+test("nested_cv, which the old panel never drew, says the chart is not available", async (t) => {
+  const evaluate = await chartPage(t);
+  const drawn = await evaluate(`(() => {
+    const ctx = ChartHarness.context({ snapshot: {}, values: { byId: {}, bySlot: {} }, nextAction: { kind: "decision" } });
+    return ChartHarness.render(Hypotrail.components.stepChart(ctx, { chart: "nested_cv", source: {} }, {}));
+  })()`);
+  assert.deepEqual(drawn.map((e: Projected) => [e.tag, e.classes, e.text]), [["p", ["sc-unavailable"], "Chart not available in this version."]]);
+});
+
+test("the ported dots and curve components draw their old elements under the webview's guarded helpers", async (t) => {
+  // Their figure frame and fluid width (values-table.js) are T31's: stand-ins return the chart and draw at one width.
+  const evaluate = await chartPage(t);
+  const drawn = await evaluate(`(() => {
+    const HT = Hypotrail;
+    const kept = { figure: HT.components.figure, fluid: HT.components.fluid };
+    HT.components.figure = (container, figure) => HT.el("figure", {}, [figure.chart]);
+    HT.components.fluid = (draw, width) => { const host = HT.el("div", {}, [draw(width)]); return host; };
+    try {
+      const dots = HT.components.dotScale(null, { title: "t", rows: [{ label: "m", point: 3.69, low: 3.37, high: 4.03, dots: [3.11, 6.26], pointText: "3.69", intervalText: "[3.37; 4.03]" }] });
+      const curve = HT.components.curve(null, { title: "t", points: [{ x: 0, y: 0, label: "a" }, { x: 1, y: 1, label: "b" }], columns: [], rows: [] });
+      const of = (node) => ChartHarness.render([node]).map((e) => [e.tag, e.classes.join("."), e.text].filter(Boolean).join(" "));
+      return { dots: of(dots), curve: of(curve) };
+    } finally { Object.assign(HT.components, kept); }
+  })()`);
+  assert.ok(drawn.dots.some((x: string) => x.startsWith("div ht-row")));
+  assert.ok(drawn.dots.includes("div ht-lab m"));
+  assert.ok(drawn.curve.some((x: string) => x.startsWith("svg")));
+});
