@@ -271,6 +271,10 @@ jobs:
                 hypotrail-parity-worker python -I "$@"
           }
           if ! verdict=$(run_worker "${command[@]}" 2>/dev/null) || [[ "$verdict" != "$expected" ]]; then
+            # The framing worker may name only an enumerated stage and failure class, never a value.
+            if [[ "$PROFILE" = tabular-framing && "$verdict" =~ ^T19_FRAMING_FAILED\ stage=(inputs|state-(0[1-9]|10)|decide-0[1-68]|advance-(split|structural_eda|train_eda))\ cause=(mismatch|timeout|exit|output|shape|other)$ ]]; then
+              printf '%s\n' "$verdict"
+            fi
             printf '%s\n' 'TABULAR_DEVELOPMENT_REFUSED'
             exit 1
           fi
