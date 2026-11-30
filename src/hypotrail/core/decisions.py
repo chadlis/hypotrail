@@ -306,7 +306,20 @@ def history(study, *, question_id: str | None = None) -> list:
     if not recorded:
         return []
     requested = {identifier for record in recorded for identifier in record["cited_ids"]}
-    shared = _applicability_inputs(study, requested)
+    return _history_rows(recorded, _applicability_inputs(study, requested))
+
+
+def history_in_scope(
+    recorded: Sequence[dict], question_id: str, revision: str, *, verified_ids: Collection[str] = (),
+) -> list[dict]:
+    """Project a question whose caller authorizes only the revision and supplied verified evidence."""
+    return _history_rows(
+        (record for record in recorded if record.get("question_id") == question_id),
+        {"held": {revision, *verified_ids}, "revision": revision, "assessments": {}, "comparisons": {}, "order": None},
+    )
+
+
+def _history_rows(recorded, shared) -> list[dict]:
     rows = []
     for record in recorded:
         reasons = _reasons(record, **shared)
