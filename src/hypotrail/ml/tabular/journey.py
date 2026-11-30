@@ -372,6 +372,7 @@ def read(
     quality_part: str | None = None, at_sequence: int | None = None,
     capture_models: Callable[[models_records.ModelsEvidence | models_records.VariantEvidence | models_records.ChoiceEvidence], None] | None = None,
     capture_model_proposal: Callable[[_ModelProposal], None] | None = None, model_decision_step: _ModelDecisionStep | None = None,
+    model_preflight: bool = False,
 ) -> dict:
     """Read the framing pause from the frozen declaration and the Study's Write journal."""
     if step == _MODEL_CHOICE and part == "pause" and value in _MODEL_PICKER_IDS:
@@ -794,6 +795,14 @@ def read(
                 ],
             }
             resolver = _training_resolver(training_summary)
+        elif current["step"] == _MODEL_CHOICE and model_decision_step == _MODEL_CHOICE and model_preflight:
+            context = {"availability": "blocked"}
+            if model_selection and len(model_selection.get("comparisons", ())) == 1 + len(model_selection["adopted"]):
+                context = {
+                    "question": copy["pickers"]["questions"][_MODEL_CHOICE],
+                    "choice_options": _model_choice_options(model_selection["adopted"], copy),
+                }
+            templates = {}
         elif current["step"] == "model_choice" and model_selection and model_selection["adopted"]:
             token = models_records.VariantEvidence(
                 models, model_selection["decision"], model_selection["adopted"], model_selection["fits"],
@@ -945,8 +954,13 @@ def _write_model_decision(study, *, request_id: str, read_sequence: int, prepare
 
         if request_owner() is None:
             try:
-                _, pause, _ = _current_model_offer(study, step, selected)
-                prepare(None, pause)
+                _, pause, _ = _current_model_offer(study, step, selected, preflight=True)
+                selected_model = (
+                    step == _MODEL_CHOICE and pause and pause["id"] == step and pause["kind"] == "choice"
+                    and any(option["id"] == selected for option in pause["options"])
+                )
+                if not selected_model:
+                    prepare(None, pause)
             except (InvalidInputError, IntegrityError):
                 # A concurrent Decision may be newer than the journal snapshot read for this proposal.
                 if request_owner() is None:
@@ -997,7 +1011,7 @@ def _record_model_locked(study, write, prepare, request_id, read_sequence, step,
     return record, False
 
 
-def _current_model_offer(study, step, selected):
+def _current_model_offer(study, step, selected, *, preflight=False):
     from ...core import study as layout
 
     spec = layout.read_owned_spec(study)
@@ -1009,7 +1023,7 @@ def _current_model_offer(study, step, selected):
         raise study_write.invalid_arguments("The current model proposal requires the frozen Workload.", study_write.DECIDE)
     view = read(
         study, spec, workload, part="pause", since=None, language="en", capture_model_proposal=bound.append,
-        model_decision_step=step, value=selected if step == _MODEL_CHOICE else None,
+        model_decision_step=step, value=selected if step == _MODEL_CHOICE else None, model_preflight=preflight,
     )
     return spec, view["pause"], bound
 
@@ -1136,14 +1150,11 @@ def _preparation_pause(
     return {"restatement": proposal, "cited_ids": cited_ids}, templates
 
 
-def _model_choice_picker(checked: Mapping, selected: str | None = None) -> tuple[guide.PauseContext, guide.PauseTemplates]:
-    """Present the checked candidates in their recorded order before asking for adoption."""
-    copy = _catalog("texts")["python"]
+def _model_choice_options(variants: Sequence[str], copy: Mapping) -> list[guide.Choice]:
     trials = copy["trials"]
     picker = copy["pickers"]["model_variant"]
     models = copy["audience"]["model_words"]
     options = [{"id": "fit.linear", "label": models["fit.linear"].capitalize(), "recommended": False}]
-    variants = [name for name in checked["configurations"] if name != "linear"]
     changes = {
         "ridge_nested_cv": trials["tuned"], "ridge_weaker": trials["regularisation"]["weak"],
         "ridge_stronger": trials["regularisation"]["strong"], **trials["family"],
@@ -1157,6 +1168,14 @@ def _model_choice_picker(checked: Mapping, selected: str | None = None) -> tuple
             "label": picker["detail"].format(label=label, change=change), "recommended": False,
         })
     options.append({"id": "fit.baseline", "label": models["fit.baseline"].capitalize(), "recommended": False})
+    return options
+
+
+def _model_choice_picker(checked: Mapping, selected: str | None = None) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+    """Present the checked candidates in their recorded order before asking for adoption."""
+    copy = _catalog("texts")["python"]
+    variants = [name for name in checked["configurations"] if name != "linear"]
+    options = _model_choice_options(variants, copy)
     citations = list(checked["comparison_ids"])
     if selected is not None:
         restatement = None

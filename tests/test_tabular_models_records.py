@@ -624,6 +624,21 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
             assert proposal["value"] == {"id": slot, "words": [{"text": words}]}
             proposals[slot] = proposal
         assert write_journal.entries(native) == snapshot
+        with monkeypatch.context() as guard:
+            def no_statistics(*_args, **_kwargs):
+                pytest.fail("Model choice chat preflight checked statistics before acquiring the writer lock")
+
+            guard.setattr(models_records, "choice_selection_under_lock", no_statistics)
+            answer = [
+                "journey", "answer", "--study", native, "--pause", "model_choice", "--option", "adopt",
+                "--request-id", "synthetic-model-choice-preflight", "--channel", "chat_choice",
+            ]
+            with lock.writer_lock(native):
+                code, denied, _ = run_json(*answer, "--value", "fit.variant:3", "--read-sequence", len(snapshot))
+            assert code != 0 and denied["error"]["code"] == "OPTION_NOT_OFFERED"
+            code, stale, _ = run_json(*answer, "--value", "fit.baseline", "--read-sequence", len(snapshot) - 2)
+            assert code != 0 and stale["error"]["code"] == "STUDY_CHANGED"
+        assert write_journal.entries(native) == snapshot
         _check_selected_model_decision(tmp_path, native, proposals["fit.baseline"], monkeypatch)
         assert [item["line"] for item in advanced_variants["ran"][:2]] == lines[:2]
         assert advanced_variants["panel_line"] == [{"text": lines[-1]}]

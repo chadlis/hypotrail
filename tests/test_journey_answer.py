@@ -252,7 +252,7 @@ def test_model_choice_chat_requires_explicit_selection_and_rechecks_words(first_
                "options": [{"id": "adopt", "label": "Adopt"}], "value": {"id": "fit.linear"}}
 
     def current(*args, **kwargs):
-        calls.append((lock.is_held(folder), kwargs.get("value")))
+        calls.append((lock.is_held(folder), kwargs.get("value"), kwargs.get("model_preflight")))
         return {"pause": offered}
 
     monkeypatch.setattr(journey, "read", current)
@@ -260,11 +260,11 @@ def test_model_choice_chat_requires_explicit_selection_and_rechecks_words(first_
     with lock.writer_lock(folder):
         code, result, _ = run_json(*args)
     assert code != 0 and result["error"]["code"] == "OPTION_NOT_OFFERED"
-    assert calls == [(True, None)]
+    assert calls == [(True, None, True)]
     calls.clear()
     code, result, _ = run_json(*args, "--value", "fit.linear")
     assert code != 0 and result["error"]["code"] == "STUDY_CHANGED"
-    assert calls == [(False, "fit.linear")]
+    assert calls == [(False, "fit.linear", True)]
 
 
 def test_model_choice_chat_relays_whole_words_and_matches_only_the_selected_fit(first_pause, monkeypatch):
