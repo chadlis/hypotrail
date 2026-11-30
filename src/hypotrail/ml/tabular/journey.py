@@ -1392,14 +1392,15 @@ def _current_variant_pause(
         why = copy["guide"]["recommendation_reasons"][_MODEL_VARIANT]
     recorded, applying = guide.step_decisions(read.get("decision_history", ()))
     previous = applying.get(_MODEL_VARIANT) or recorded.get(_MODEL_VARIANT)
-    unchanged = previous and previous["option_id"] == identifier
-    if selected is not None or (unchanged and "restatement" not in context):
-        context, templates = _selected_variant_offer(context, templates, selected or identifier, copy)
-    if unchanged:
+    if previous and previous["option_id"] == identifier:
+        if "restatement" not in context:
+            context, templates = _selected_variant_offer(context, templates, identifier, copy)
         context["value_unchanged"] = True
         context["reconfirm_question"] = copy["pickers"]["questions"]["reconfirm"].format(
             **remedy_decision_fields(_MODEL_VARIANT, copy["audience"]),
         )
+    if selected is not None:
+        context, templates = _selected_variant_offer(context, templates, selected, copy)
     templates["digest"] = [copy["guide"]["decision_summary"][_MODEL_VARIANT]]
     templates["recommended"] = {"value_id": identifier, "why": why}
 

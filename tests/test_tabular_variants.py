@@ -458,7 +458,13 @@ def test_native_variants_decision_binds_the_completed_models_pair_and_its_write(
     with monkeypatch.context() as linear:
         linear.setattr(models_records, "models_diagnostics", lambda _: {"linear_checks": {"flags": []}})
         tuned = {**kept, "option_id": variants.variant_choice_id(DECLARATION, ("ridge_nested_cv",))}
-        reopened(project(tuned, outside), tuned, unchanged=True)
+        reconfirmation = project(tuned, outside)
+        reopened(reconfirmation, tuned, unchanged=True)
+        from hypotrail.core.errors import InvalidInputError
+        with pytest.raises(InvalidInputError) as refused:
+            journey._current_variant_pause(DECLARATION, reconfirmation, {kept["question_id"]}, selected=tuned["option_id"])
+        assert refused.value.code == "INVALID_ARGUMENTS"
+        reopened(reconfirmation, tuned, unchanged=True)
     assert project(outside)["adopted"] == ()
     assert project({**kept, "revision": EARLIER["revision"]})["adopted"] == ()
     assert project({**kept, "cited_ids": [*kept["cited_ids"], "outside"]})["adopted"] == ()
