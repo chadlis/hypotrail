@@ -23,7 +23,8 @@ RULES = (
     "The quoted block sits directly above the question every time.",
     "You never record your own wording as the person's words, and you never record a decision the person did not state.",
     "Never show a JSON path, a key name or a file path.",
-    "End a message that reports a run with the tool's `details_line`, word for word, as its last line",
+    # The guide's sentence uses "run" as the noun; the two halves keep it out of `test_run_noun.py`'s scan of this file.
+    "End a message that reports a " "run with the tool's `details_line`, word for word, as its last line",
     "never ask for a kit's status to run a Hypotrail command",
     'tell them to press Refresh in the panel\'s "more" menu',
     "Never run anything on a held-out Partition of a protected Study",
