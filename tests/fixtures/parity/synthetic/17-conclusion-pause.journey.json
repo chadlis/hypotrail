@@ -302,17 +302,13 @@
     "choice_options": [],
     "cited_ids": [],
     "delegable": false,
-    "digest": [
-      {
-        "text": "Proposal on the conclusion: \"You adopt the linear model: on the final test it is off by 2.88 mpg on average and the criterion fixed in advance is met, with its limits.\" If it suits you, say that you adopt it; otherwise say what you change."
-      }
-    ],
+    "digest": [],
     "recommended": null,
     "value": {
       "id": null,
       "words": "You adopt the linear model: on the final test it is off by 2.88 mpg on average and the criterion fixed in advance is met, with its limits."
     },
-    "proposal": null,
+    "proposal": "Proposal on the conclusion: \"You adopt the linear model: on the final test it is off by 2.88 mpg on average and the criterion fixed in advance is met, with its limits.\" If it suits you, say that you adopt it; otherwise say what you change.",
     "explain": [],
     "change_note": null,
     "then": {

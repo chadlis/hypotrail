@@ -9,7 +9,7 @@ import type { Outcome } from "../src/bridge";
 import { journeyReceiver } from "../src/journey/controller";
 import { renderHtml } from "../src/journey/html";
 import { protocol, type PanelMessage } from "../src/journey/protocol";
-import { opened } from "./chrome";
+import { openDocument } from "./chrome";
 
 const ROOT = path.join(__dirname, "..", "..", "..", "..");
 const TWIN = path.join(ROOT, "tests", "fixtures", "parity", "reference-en");
@@ -24,8 +24,9 @@ export type DomRecord = { tag: string; classes: string[]; data: string[]; values
 export type JourneyState = Record<string, any>;
 
 // One screen of the twin: its current state, and the state its review form was captured on (navigated to
-// path:<step>). Models and the completion screen have no separate review capture (docs/parity/README.md).
-export type Screen = { id: string; step: string; state: string; review: string | null };
+// path:<step>). Models and the completion screen have no separate review capture (docs/parity/README.md):
+// both slots hold one view, the Path review of Models (`navigate: true`) and the final Now of the completion.
+export type Screen = { id: string; step: string; state: string; review: string | null; navigate: boolean };
 export const SCREENS: Screen[] = [
   ["01-discover_data", "discover_data", "01-discover_data", "02-prediction_time-pause"],
   ["02-prediction_time", "prediction_time", "02-prediction_time-pause", "03-feature_availability-pause"],
@@ -42,7 +43,7 @@ export const SCREENS: Screen[] = [
   ["13-final_test", "final_test", "16-final_test-pause", "17-conclusion-pause"],
   ["14-conclusion", "conclusion", "17-conclusion-pause", "18-done"],
   ["15-done", "done", "18-done", null],
-].map(([id, step, state, review]) => ({ id: id!, step: step!, state: state!, review }));
+].map(([id, step, state, review]) => ({ id: id!, step: step!, state: state!, review, navigate: id === "10-models" }));
 
 function readJson(file: string): any {
   return JSON.parse(fs.readFileSync(file, "utf8"));
@@ -104,17 +105,36 @@ const SETTLE = (quiet: number, limit: number) => `new Promise((resolve) => {
   reset();
 })`;
 
+// Resolves once no element holds the navigation highlight, as the twin's review captures waited for it to clear.
+const UNHIGHLIGHTED = (limit: number) => `new Promise((resolve) => {
+  const started = performance.now();
+  (function poll() {
+    if (!document.querySelector(".ht-highlight")) resolve(true);
+    else if (performance.now() - started > ${limit}) resolve(false);
+    else setTimeout(poll, 20);
+  })();
+})`;
+
 export type RenderOptions = { width?: number; height?: number; review?: string; quietMs?: number; limitMs?: number };
 
 // Render one journey state in the real document: the host receiver answers the webview's "ready" with the
 // messages it sends for that read, those messages are delivered to the page, and the settled page is projected.
-// With `review`, a navigate to path:<step> follows, as the twin's review captures did.
+// The page is drawn as T01 captured the twin: VS Code's dark body class and a dark colour scheme, 600 px wide.
+// With `review`, a navigate to path:<step> follows, as the twin's review captures did. A page that does not
+// settle within the limit fails the render instead of being projected half drawn.
 export async function renderState(t: TestContext, address: string, state: JourneyState, options: RenderOptions = {}): Promise<DomRecord[]> {
   const { width = 600, height = 1000, quietMs = 200, limitMs = 5000 } = options;
-  const evaluate = await opened(t, address, renderHtml(), width, height, `
+  const page = await openDocument(t, address, renderHtml(), width, height, `
     window.posted = [];
     window.acquireVsCodeApi = () => ({ postMessage: (message) => window.posted.push(message), getState() {}, setState() {} });
   `);
+  await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+  const evaluate = async (expression: string): Promise<any> => {
+    const answer = await page.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+    if (answer.exceptionDetails) throw new Error(`${expression}: ${answer.exceptionDetails.exception?.description ?? answer.exceptionDetails.text}`);
+    return answer.result.value;
+  };
+  await evaluate(`document.body.classList.add("vscode-dark"); document.body.dataset.vscodeThemeKind = "vscode-dark"`);
   const outcome: Outcome = { outcome: "success", object: state };
   const sent: PanelMessage[] = [];
   const receive = journeyReceiver(outcome, async () => outcome, (message) => sent.push(message));
@@ -125,8 +145,20 @@ export async function renderState(t: TestContext, address: string, state: Journe
     sent.push(navigate);
   }
   await evaluate(`(${JSON.stringify(sent)}).forEach((data) => window.dispatchEvent(new MessageEvent("message", { data })))`);
-  await evaluate(SETTLE(quietMs, limitMs));
+  if (!await evaluate(SETTLE(quietMs, limitMs))) throw new Error(`The page did not settle within ${limitMs} ms`);
+  if (options.review !== undefined && !await evaluate(UNHIGHLIGHTED(limitMs))) throw new Error("The review target kept its highlight");
   return evaluate(PROJECT);
+}
+
+// Render one screen's current or review view from a loader of states (keptState for acceptance,
+// syntheticState while building), with the screen's own navigation.
+export async function renderScreen(
+  t: TestContext, address: string, screen: Screen, view: "current" | "review",
+  load: (state: string) => JourneyState = keptState, options: Omit<RenderOptions, "review"> = {},
+): Promise<DomRecord[]> {
+  const state = view === "review" && screen.review !== null ? screen.review : screen.state;
+  const navigate = screen.navigate || (view === "review" && screen.review !== null);
+  return renderState(t, address, load(state), { ...options, review: navigate ? screen.step : undefined });
 }
 
 // --- regions of the flat element list ----------------------------------------------------------------------------------
@@ -189,15 +221,21 @@ export function splitNumbers(text: string): { skeleton: string; numbers: string[
 
 export type Check = "structure" | "text" | "number";
 export type Difference = { check: Check; index: number; anchor: string | null; reference: string; build: string };
-// An accepted difference: a row of docs/parity/table.md, the anchor it applies under, the check, and for a
-// number a tolerance in the displayed unit (spec 1.2 item 4: only the EBM's figures, within 0.15 mpg).
-export type Exception = { row: string; anchor: string; check: Check; tolerance?: number };
+// An accepted difference: a row of docs/parity/table.md, the anchor it applies under, the check, the reference's
+// own text or figure it accepts, and for a figure a tolerance (spec 1.2 item 4: only the EBM's figures, within
+// 0.15 mpg). A structure difference is never an exception: the ticket cuts the element out with `excluding`,
+// so that every element after it is still compared. A percent figure takes no tolerance.
+export type Exception = { row: string; anchor: string; check: "text" | "number"; reference: string; tolerance?: number };
+export const MAX_TOLERANCE = 0.15;
 
 export function label(record: DomRecord): string {
   const data = record.data.map((name) => (record.values[name] !== undefined ? `[${name}=${record.values[name]}]` : `[${name}]`));
   return [record.tag, ...record.classes.map((name) => `.${name}`), ...data].join("");
 }
 
+// The anchor of an element is the last data-anchor at or before it in document order. In a flat list a trailing
+// element (the ledger line after path:conclusion, the footer after tools:how) inherits the anchor before it, and the
+// header has none; an exception also names the reference text, so it cannot drift to a neighbour.
 function anchors(records: DomRecord[]): (string | null)[] {
   let current: string | null = null;
   return records.map((record) => (current = record.values["data-anchor"] ?? current));
@@ -207,10 +245,11 @@ const amount = (displayed: string) => Number(displayed.replace(/,/g, "").replace
 const decimals = (displayed: string) => /\.(\d+)/.exec(displayed)?.[1].length ?? 0;
 
 function accepted(difference: Difference, exceptions: Exception[]): boolean {
-  return exceptions.some((exception) => exception.anchor === difference.anchor && exception.check === difference.check && (
+  return exceptions.some((exception) => exception.anchor === difference.anchor && exception.check === difference.check
+    && exception.reference === difference.reference && (
     difference.check !== "number" || (exception.tolerance !== undefined
       && decimals(difference.build) === decimals(difference.reference)
-      && difference.build.endsWith("%") === difference.reference.endsWith("%")
+      && !difference.build.endsWith("%") && !difference.reference.endsWith("%")
       && Math.abs(amount(difference.build) - amount(difference.reference)) <= exception.tolerance + 1e-9)
   ));
 }
@@ -223,6 +262,10 @@ export function compare(build: DomRecord[], reference: DomRecord[], options: { e
   const rows = tableRows();
   for (const exception of exceptions) {
     if (!rows.includes(exception.row)) throw new Error(`${exception.row} is not a row of the parity table`);
+    if (exception.check !== "text" && exception.check !== "number") throw new Error(`A ${String(exception.check)} difference is not an exception`);
+    if (exception.tolerance !== undefined && (exception.check !== "number" || !(exception.tolerance >= 0 && exception.tolerance <= MAX_TOLERANCE))) {
+      throw new Error(`A tolerance applies to a figure and is at most ${MAX_TOLERANCE}`);
+    }
   }
   const context = anchors(reference);
   const found: Difference[] = [];

@@ -278,17 +278,13 @@
     "choice_options": [],
     "cited_ids": [],
     "delegable": false,
-    "digest": [
-      {
-        "text": "Proposal on the error measure: \"You measure the error with the mean absolute error (MAE), in mpg, the unit of the target.\" If it suits you, say that you adopt it; otherwise say what you change."
-      }
-    ],
+    "digest": [],
     "recommended": null,
     "value": {
       "id": null,
       "words": "You measure the error with the mean absolute error (MAE), in mpg, the unit of the target."
     },
-    "proposal": null,
+    "proposal": "Proposal on the error measure: \"You measure the error with the mean absolute error (MAE), in mpg, the unit of the target.\" If it suits you, say that you adopt it; otherwise say what you change.",
     "explain": [],
     "change_note": null,
     "then": {

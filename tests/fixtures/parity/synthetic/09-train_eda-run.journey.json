@@ -285,18 +285,18 @@
     "choice_options": [],
     "cited_ids": [],
     "delegable": false,
-    "digest": [
-      {
-        "text": "Next: the target summary, run without asking you. What do the development rows show about the distribution of the target and the special values? Each of these analyses is a look at the target: it reads the variable to predict, and every look is counted. The preparation is already decided, before these looks."
-      }
-    ],
+    "digest": [],
     "recommended": null,
     "value": null,
     "proposal": null,
     "explain": [],
     "change_note": null,
     "then": {
-      "text": [],
+      "text": [
+        {
+          "text": "Next: the target summary, run without asking you. What do the development rows show about the distribution of the target and the special values? Each of these analyses is a look at the target: it reads the variable to predict, and every look is counted. The preparation is already decided, before these looks."
+        }
+      ],
       "commands": []
     },
     "panel_line": null,

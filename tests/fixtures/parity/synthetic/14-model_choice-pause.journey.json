@@ -294,17 +294,13 @@
     "choice_options": [],
     "cited_ids": [],
     "delegable": false,
-    "digest": [
-      {
-        "text": "Proposal on the model choice: \"You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows.\" If it suits you, say that you adopt it; otherwise say what you change."
-      }
-    ],
+    "digest": [],
     "recommended": null,
     "value": {
       "id": null,
       "words": "You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows."
     },
-    "proposal": null,
+    "proposal": "Proposal on the model choice: \"You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows.\" If it suits you, say that you adopt it; otherwise say what you change.",
     "explain": [],
     "change_note": null,
     "then": {

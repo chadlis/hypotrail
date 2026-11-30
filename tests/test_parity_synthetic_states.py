@@ -81,6 +81,11 @@ def test_a_drifted_or_missing_state_is_refused(tmp_path):
     assert program["main"](["--check", "--out", str(out)]) == 1
     (out / "04-split-pause.journey.json").unlink()
     assert program["main"](["--check", "--out", str(out)]) == 1
+    shutil.rmtree(out)
+    shutil.copytree(SYNTHETIC, out)
+    assert program["main"](["--check", "--out", str(out)]) == 0
+    (out / "stray.txt").write_text("", encoding="utf-8")
+    assert program["main"](["--check", "--out", str(out)]) == 1
     reference = tmp_path / "reference"
     reference.mkdir()
     assert program["main"](["--reference", str(reference), "--out", str(tmp_path / "other")]) == 2
@@ -110,6 +115,14 @@ def test_each_synthetic_pause_keeps_the_english_capture_of_its_state():
         assert [(item["id"], item["label"], item["recommended"]) for item in pause["options"]] == [
             (option, old["option_labels"][option], option == old["recommended_option"]) for option in old["options"]
         ], name
+
+
+def test_the_old_junior_digest_goes_to_the_digest_the_proposal_or_then():
+    first, split, quality = (synthetic(name)["pause"] for name in ("01-discover_data", "04-split-pause", "07-structural_eda-run"))
+    assert first["digest"][0]["text"].startswith("Step 0, discover the data.") and first["proposal"] is None
+    assert split["proposal"].startswith('Proposal on the split: "') and split["digest"] == []
+    assert split["value"]["words"] in split["proposal"]
+    assert quality["then"]["text"][0]["text"].startswith("Next: the data quality check") and quality["digest"] == []
 
 
 def test_the_moments_and_step_states_follow_the_capture():
@@ -145,6 +158,13 @@ def test_a_synthetic_state_has_the_key_shape_of_the_real_journey_read(tmp_path, 
         }
 
     assert shape(state) == shape(real)
+    for name in STATES:
+        other = synthetic(name)
+        assert set(other) == set(real), name
+        assert set(other["pause"]) == set(real["pause"]) and set(other["pause"]["position"]) == set(real["pause"]["position"]), name
+        assert set(other["steps"]) == set(real["steps"]) and set(other["cards"]) == set(real["cards"]), name
+        assert all(set(step) == set(real["steps"]["list"][0]) for step in other["steps"]["list"]), name
+        assert all(set(card) == set(real["cards"]["steps"][0]) for card in other["cards"]["steps"]), name
     assert {key: state[key] for key in ("schema_version", "language")} == {key: real[key] for key in ("schema_version", "language")}
     assert state["cards"]["schema_version"] == real["cards"]["schema_version"]
     assert state["pause"]["schema_version"] == real["pause"]["schema_version"]

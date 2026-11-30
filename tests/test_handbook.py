@@ -5886,6 +5886,8 @@ INSTRUCTIONS_TABLE = "copilot-instructions"
 INSTRUCTIONS_SECTION = '<p class="sub2" id="copilot-instructions-section">'
 DESTINATION = ".github/copilot-instructions.md"
 GUIDE_PATH = "clients/vscode/hypotrail-guide.agent.md"
+# The manual checklist of the journey panel (Parity v1, ticket T41): a test procedure, not a file copied into a workspace.
+MANUAL_TEST_PATH = "clients/vscode/MANUAL-TEST.md"
 
 
 def tracked_files(*pathspecs: str) -> list:
@@ -5913,7 +5915,7 @@ def test_the_template_is_one_tracked_markdown_file_under_the_client_and_this_rep
 def test_the_table_of_the_template_gives_the_one_tracked_markdown_file_of_the_client_and_the_destination(page):
     rows = client_items(page, INSTRUCTIONS_TABLE)
     assert set(rows) == {"path", "destination"}, rows
-    assert [rows["path"]] == [name for name in tracked_files("clients/vscode") if name.endswith(".md") and name not in {RUN_CONTRACT_PATH, GUIDE_PATH}]
+    assert [rows["path"]] == [name for name in tracked_files("clients/vscode") if name.endswith(".md") and name not in {RUN_CONTRACT_PATH, GUIDE_PATH, MANUAL_TEST_PATH}]
     assert rows["destination"] == DESTINATION
 
 

@@ -1,5 +1,5 @@
 {
-  "note": "Synthetic journey/1 states derived from the English captures of the old engine. They are inputs for building panel views, never kept reads; T19b replaces them.",
+  "note": "Synthetic journey/1 states derived from the English captures of the old engine. They are inputs for building panel views, never kept reads; T19b replaces them. As in the capture, steps.current lags pause.position at 10-train_eda-read and 11-models-run (Exploration current, the Models pause waiting); a new read derives both from one source.",
   "kept_read": false,
   "states": [
     {
