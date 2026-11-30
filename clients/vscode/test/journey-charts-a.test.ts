@@ -71,6 +71,44 @@ test("the charts of steps 1 to 6 have the DOM of the twin's step screens", async
   assert.deepEqual(await evaluate("Hypotrail.components.STEP_CHART_KINDS"), KINDS);
 });
 
+// The old component's markup for each chart (4ef4925), drawn, after the slider moved, and the sample's folds: the oracle of
+// geometry and attributes, which the fixtures do not record.
+const GOLDEN: Record<string, { drawn: string; moved?: string; folds?: string[] }> =
+  JSON.parse(fs.readFileSync(path.join(__dirname, "../../test/parity-charts-a.golden.json"), "utf8")).charts;
+
+test("each chart of steps 1 to 6 has the old component's markup, before and after the slider moves", async (t) => {
+  const evaluate = await page(t);
+  const actual: typeof GOLDEN = {};
+  for (const screen of SCREENS) {
+    Object.assign(actual, await evaluate(`(() => {
+      const ctx = ${CONTEXT(screen)};
+      return Object.fromEntries(${JSON.stringify(INPUTS.screens[screen].questions)}.map((q) => {
+        const node = document.createElement("div");
+        node.append(...Hypotrail.components.stepChart(ctx, q, null));
+        const out = { drawn: node.innerHTML };
+        const slider = node.querySelector("[data-timeline-slider]");
+        if (slider) {
+          slider.value = "0";
+          slider.dispatchEvent(new Event("input"));
+          out.moved = node.innerHTML;
+        }
+        if (q.chart === "sample_table") {
+          out.folds = Hypotrail.components.stepSampleFolds(ctx, (id, summary, body) => {
+            const fold = document.createElement("details");
+            fold.setAttribute("data-fold-id", id);
+            fold.setAttribute("data-summary", summary);
+            fold.appendChild(body());
+            return fold;
+          }, "sc-now-discover_data-data.row").map((fold) => fold.outerHTML);
+        }
+        return [q.chart, out];
+      }));
+    })()`));
+  }
+  assert.deepEqual(Object.keys(actual).sort(), [...KINDS].sort());
+  for (const kind of KINDS) assert.deepEqual(actual[kind], GOLDEN[kind], kind);
+});
+
 test("each chart of steps 1 to 6 has its accessible name, and a region the person can scroll is named", async (t) => {
   const evaluate = await page(t);
   const names: Record<string, string[]> = {};
