@@ -85,44 +85,73 @@ function charterColours(): string[] {
   });
 }
 
+// What the header draws in a High Contrast theme that the charter would colour, shadow, glow or rule.
+const CHARTER_LEAKS = (charter: string[]) => `(() => {
+  const charter = new Set(${JSON.stringify(charter)});
+  const out = [];
+  const header = document.querySelector('[data-block="header"]');
+  // A ring drawn as a spread without blur (the current step's mark) is an outline; a blurred shadow, a glow or a ruling is not.
+  const blurred = (shadow) => shadow.split(/,(?![^(]*\\))/).some((one) => {
+    const lengths = one.replace(/rgba?\\([^)]*\\)/, "").trim().split(/\\s+/).map(parseFloat);
+    return (lengths[2] || 0) > 0;
+  });
+  for (const element of [header, ...header.querySelectorAll("*")]) {
+    const style = getComputedStyle(element);
+    const name = element.localName + "." + [...element.classList].join(".");
+    for (const property of ["color", "background-color", "border-top-color", "border-bottom-color", "border-left-color", "border-right-color", "fill", "stroke"]) {
+      const value = style.getPropertyValue(property).trim();
+      if (charter.has(value)) out.push(name + " " + property + " " + value);
+    }
+    for (const property of ["box-shadow", "text-shadow", "background-image"]) {
+      const value = style.getPropertyValue(property).trim();
+      if (value && value !== "none" && (property === "background-image" || blurred(value))) out.push(name + " " + property + " " + value);
+    }
+  }
+  return out;
+})()`;
+
 for (const name of ["hc", "hcl"] as const) {
-  test(`in ${name === "hc" ? "High Contrast" : "High Contrast Light"} the header draws no charter colour, shadow, glow or ruling`, async (t) => {
+  test(`in ${name === "hc" ? "High Contrast" : "High Contrast Light"} the header draws no charter colour, shadow, glow or ruling, whatever the panel theme`, async (t) => {
     if (!hasChrome(t, "The High Contrast check")) return;
     assert.ok(THEMES[name], name);
-    workspace(t, ["study-mpg"]);
-    activate({ subscriptions: [] } as never);
-    recorder(t, success(keptObject("status-success")), success(withDefensibility("04-split-pause")));
-    await runCommand();
-    const panel = panelOf();
     const address = await startChrome(t);
     assert.ok(address);
-    const page = await livePage(t, address, panel, panel.documents[0], 420, 700);
-    await page.evaluate(themed(name));
-    await until(page.evaluate, `document.querySelector('[data-block="progress"]')`);
-    const found = await page.evaluate(`(() => {
-      const charter = new Set(${JSON.stringify(charterColours())});
-      const out = [];
-      const header = document.querySelector('[data-block="header"]');
-      for (const element of [header, ...header.querySelectorAll("*")]) {
-        const style = getComputedStyle(element);
-        for (const property of ["color", "background-color", "border-top-color", "border-bottom-color", "border-left-color", "border-right-color", "fill", "stroke"]) {
-          const value = style.getPropertyValue(property).trim();
-          if (charter.has(value)) out.push(element.localName + "." + [...element.classList].join(".") + " " + property + " " + value);
-        }
-        // A ring drawn as a spread without blur (the current step's mark) is an outline; a blurred shadow, a glow or a ruling is not.
-        const blurred = (shadow) => shadow.split(/,(?![^(]*\\))/).some((one) => {
-          const lengths = one.replace(/rgba?\\([^)]*\\)/, "").trim().split(/\\s+/).map(parseFloat);
-          return (lengths[2] || 0) > 0;
-        });
-        for (const property of ["box-shadow", "text-shadow", "background-image"]) {
-          const value = style.getPropertyValue(property).trim();
-          if (value && value !== "none" && (property === "background-image" || blurred(value))) {
-            out.push(element.localName + "." + [...element.classList].join(".") + " " + property + " " + value);
-          }
-        }
+    for (const theme of ["auto", "dark", "light"]) {
+      workspace(t, ["study-mpg"]);
+      const store = memento();
+      if (theme !== "auto") await store.update(THEME_KEY, theme);
+      activate({ subscriptions: [], globalState: store } as never);
+      recorder(t, success(keptObject("status-success")), success(withDefensibility("04-split-pause")));
+      await runCommand();
+      const panel = panelOf();
+      const page = await livePage(t, address, panel, panel.documents[0], 420, 700);
+      await page.evaluate(themed(name));
+      await until(page.evaluate, `document.querySelector('[data-block="progress"]') && document.body.getAttribute("data-theme") === "${theme}"`);
+      assert.deepEqual(await page.evaluate(CHARTER_LEAKS(charterColours())), [], `${theme}, popovers closed`);
+      for (const opener of ["more", "def"]) {
+        await page.evaluate(`document.querySelector('[data-popover-opener="${opener}"]').click()`);
+        await until(page.evaluate, `document.querySelector('[data-popover="${opener}"]')`);
+        assert.deepEqual(await page.evaluate(CHARTER_LEAKS(charterColours())), [], `${theme}, ${opener} open`);
+        await page.evaluate(`document.querySelector('[data-popover-opener="${opener}"]').click()`);
+        await until(page.evaluate, `!document.querySelector('[data-popover]')`);
       }
-      return out;
-    })()`);
-    assert.deepEqual(found, []);
+      page.stop();
+    }
   });
 }
+
+test("the opened final-test pill's hover adds the Exposures of the write journal (G-7)", async (t) => {
+  if (!hasChrome(t, "The final-test pill")) return;
+  workspace(t, ["study-mpg"]);
+  activate({ subscriptions: [] } as never);
+  recorder(t, success(keptObject("status-success")), success({ ...syntheticState("18-done"), pills: { ...syntheticState("18-done").pills, final_test: { state: "opened", rows: 80, exposures: 3 } } }));
+  await runCommand();
+  const panel = panelOf();
+  const address = await startChrome(t);
+  assert.ok(address);
+  const page = await livePage(t, address, panel, panel.documents[0], 420, 700);
+  await until(page.evaluate, `document.querySelector('[data-seal="opened"]')`);
+  const [text, hover] = await page.evaluate(`[document.querySelector('[data-seal]').textContent, document.querySelector('[data-seal]').title]`);
+  assert.equal(text, "Final test opened · once");
+  assert.ok(hover.endsWith(" 3 Exposures recorded (write journal)"), hover);
+});

@@ -13,7 +13,7 @@ export function studyKey(study: string): string {
 }
 
 // The receiver of the document's messages; `refresh()` reads again, as the watch of the write journal asks.
-// Where the panel theme is kept: the extension's globalState (spec 5.4), this panel only.
+// Where the panel theme is kept: the extension's global state (spec 5.4), this panel only.
 export const THEME_KEY = "hypotrail.panelTheme";
 export type ThemeStore = { get(key: string): unknown; update(key: string, value: unknown): Thenable<void> | Promise<void> | void };
 export type JourneyOptions = { study?: string; themes?: ThemeStore };

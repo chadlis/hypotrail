@@ -39,7 +39,7 @@ let journey: JourneyReceiver | undefined;
 let watching: StudyWatch | undefined;
 let themes: ThemeStore | undefined;
 
-// The store of the journey panel's theme (spec 5.4): the extension's globalState, given at activation.
+// The store of the journey panel's theme (spec 5.4): the extension's global state, given at activation.
 export function useThemeStore(store: ThemeStore | undefined): void {
   themes = store;
 }
