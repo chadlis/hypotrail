@@ -22,7 +22,7 @@ import statistics
 
 from ...core import artifacts, canonical, explorations
 from ...core import study as layout
-from ...core.cite import CitedValue, NamedValue, Segment, Unavailable, fill, fmt_number
+from ...core.cite import CitedValue, NamedValue, Segment, Unavailable, fill, fmt_number, parse_path
 from ..partitions import DEV, PUBLIC_CHECK
 
 SCHEMA = "step-cards/1"
@@ -272,7 +272,9 @@ def _pending(**extra) -> Fill:
     return _fill(status="pending", variant=None, **extra)
 
 
-def _engine(path: str, value, fmt: str = "auto") -> CitedValue:
+def _engine(x: "Evidence", path: str, value, fmt: str = "auto") -> CitedValue:
+    """An engine constant of the old cards (or a value computed from one), served under the record ID `engine`."""
+    _serve(x, ENGINE, path, value)
     return CitedValue(value, path, ENGINE, fmt)
 
 
@@ -280,10 +282,19 @@ def _record(record_id: str, path: str, value, fmt: str) -> CitedValue:
     return CitedValue(value, path, record_id, fmt)
 
 
+def _serve(x: "Evidence", record_id: str, path: str, value) -> None:
+    """Keep a value the read cites but no record holds at that path, for the `evidence` part to serve there."""
+    node = x.derived.setdefault(record_id, {})
+    *parents, leaf = parse_path(path)
+    for name in parents:
+        node = node.setdefault(name, {})
+    node[leaf] = value
+
+
 def _derived(x: "Evidence", record_id: str, name: str, value, fmt: str) -> CitedValue:
     """A value derived at read from one record: cited as `derived.<name>` of that record, and served at that path by the
     `evidence` part, so that the panel resolves every citation it shows."""
-    x.derived.setdefault(record_id, {})[name] = value
+    _serve(x, record_id, f"derived.{name}", value)
     return CitedValue(value, f"derived.{name}", record_id, fmt)
 
 
@@ -294,8 +305,8 @@ def f_data_row(x: Evidence) -> Fill:
 
     columns = x.declaration["columns"]
     return _fill(values={
-        "n_columns": x.declared("columns", len(columns)),
-        "n_sample": _engine("SAMPLE_ROWS", SAMPLE_ROWS, "int"),
+        "n_columns": _derived(x, x.workload_id, "columns", len(columns), "int"),
+        "n_sample": _engine(x, "SAMPLE_ROWS", SAMPLE_ROWS, "int"),
     })
 
 
@@ -333,7 +344,8 @@ def f_moment(x: Evidence) -> Fill:
     known = [name for name in kept if name not in uncertain]
     # The Workload declares no timeline of milestones (the old case display): the reading is the case's availability.
     return _fill(variant="no_timeline", values={
-        "n_kept": x.declared("columns", len(known)), "n_uncertain": x.declared("columns", len(uncertain)),
+        "n_kept": _derived(x, x.workload_id, "known_columns", len(known), "int"),
+        "n_uncertain": _derived(x, x.workload_id, "uncertain_columns", len(uncertain), "int"),
     }, chart_data={"columns": [
         {"name": name, "state": "uncertain" if name in uncertain else "kept" if name in kept else "excluded"}
         for name in [*kept, *excluded]
@@ -344,10 +356,10 @@ def f_variables(x: Evidence) -> Fill:
     kept, excluded, not_features = _availability(x)
     decision = (x.rows.get("feature_availability") or {}).get("decision")
     source = decision["decision_id"] if decision else x.workload_id
-    path = "option_id" if decision else "columns"
     return _fill(values={
-        "n_kept": CitedValue(len(kept), path, source, "int"), "n_excluded": CitedValue(len(excluded), path, source, "int"),
-        "n_not_feature": x.declared("columns", len(not_features)),
+        "n_kept": _derived(x, source, "kept_columns", len(kept), "int"),
+        "n_excluded": _derived(x, source, "excluded_columns", len(excluded), "int"),
+        "n_not_feature": _derived(x, x.workload_id, "not_feature_columns", len(not_features), "int"),
     }, chart_data={"columns": [
         *({"name": name, "state": "kept"} for name in kept), *({"name": name, "state": "excluded"} for name in excluded),
         *({"name": name, "state": "not_feature"} for name in not_features),
@@ -406,13 +418,13 @@ def f_metric(x: Evidence) -> Fill:
     mean_square = sum(squares) / len(squares)
     rmse = math.sqrt(mean_square)
     name = "METRIC_EXAMPLE_ERRORS"
-    values = {f"e{i + 1}": _engine(f"{name}.{i}", value, "int") for i, value in enumerate(errors)}
+    values = {f"e{i + 1}": _engine(x, f"{name}.{i}", value, "int") for i, value in enumerate(errors)}
     big = errors.index(max(errors))
     values.update(
-        mae=_engine(f"{name}:mean", mae), mean_square=_engine(f"{name}:mean_square", mean_square),
-        rmse=_engine(f"{name}:root_mean_square", rmse, "f2"), big=_engine(f"{name}.{big}", max(errors), "int"),
-        sum=_engine(f"{name}:sum", sum(errors), "int"), big_square=_engine(f"{name}:max_square", max(squares), "int"),
-        sum_square=_engine(f"{name}:sum_square", sum(squares), "int"),
+        mae=_engine(x, f"{name}:mean", mae), mean_square=_engine(x, f"{name}:mean_square", mean_square),
+        rmse=_engine(x, f"{name}:root_mean_square", rmse, "f2"), big=_engine(x, f"{name}.{big}", max(errors), "int"),
+        sum=_engine(x, f"{name}:sum", sum(errors), "int"), big_square=_engine(x, f"{name}:max_square", max(squares), "int"),
+        sum_square=_engine(x, f"{name}:sum_square", sum(squares), "int"),
     )
     data = {"illustrative": True, "errors": errors, "squares": squares, "mae": mae, "mean_square": mean_square,
             "rmse": rmse, "unit": x.unit, "unit_note": None}
@@ -422,13 +434,13 @@ def f_metric(x: Evidence) -> Fill:
 def f_criterion(x: Evidence) -> Fill:
     share = x.criterion["min_share"] if x.criterion else DEFAULT_MIN_SHARE
     decision = (x.rows.get("success_criterion") or {}).get("decision")
-    share_value = CitedValue(share, "option_id", decision["decision_id"], "pct0") if decision and x.criterion else \
-        _engine("DEFAULT_MIN_SHARE", share, "pct0")
+    share_value = _derived(x, decision["decision_id"], "min_share", share, "pct0") if decision and x.criterion else \
+        _engine(x, "DEFAULT_MIN_SHARE", share, "pct0")
     reference = CRITERION_EXAMPLE_REFERENCE
     bound = (1 - share) * reference
     values = {
-        "reference": _engine("CRITERION_EXAMPLE_REFERENCE", reference), "min_share": share_value,
-        "bound": _engine("CRITERION_EXAMPLE_REFERENCE:bound", bound, "f1"),
+        "reference": _engine(x, "CRITERION_EXAMPLE_REFERENCE", reference), "min_share": share_value,
+        "bound": _engine(x, "CRITERION_EXAMPLE_REFERENCE:bound", bound, "f1"),
     }
     bars = [{"id": "reference", "value": reference, "source": "example"}, {"id": "minimum", "value": bound, "source": "example"}]
     brief = x.declaration.get("brief") or {}
@@ -733,7 +745,7 @@ def f_variants_shape(x: Evidence) -> Fill:
     return _fill(status=_diagnostics_status(x), variant="shape" if spread >= RESIDUAL_SHAPE_MIN else "flat", slot=source, values={
         "low": _record(source, f"{base}.{low[0]}.mean_residual", low[1]["mean_residual"], "f1"),
         "high": _record(source, f"{base}.{high[0]}.mean_residual", high[1]["mean_residual"], "f1"),
-        "bound": _engine("RESIDUAL_SHAPE_MIN", RESIDUAL_SHAPE_MIN),
+        "bound": _engine(x, "RESIDUAL_SHAPE_MIN", RESIDUAL_SHAPE_MIN),
     }, words={"column": _column(feature.get("column") or ""), "unit": x.unit}, other_charts=others)
 
 
@@ -748,19 +760,21 @@ def f_variants_period(x: Evidence) -> Fill:
     if entry is None:
         return _pending()
     i, item = entry
-    groups = item.get("groups") or []
-    if len(groups) < 2:
+    # A band under the small-cell bound keeps only its count (`evidence`): the reading uses the first and last of the others.
+    bands = [(j, group) for j, group in enumerate(item.get("groups") or ()) if not group.get("small_count")]
+    if len(bands) < 2:
         return _pending()
-    first = ((groups[0].get("models") or {}).get("linear") or {}).get("mean_residual")
-    last = ((groups[-1].get("models") or {}).get("linear") or {}).get("mean_residual")
+    (j_first, first_group), (j_last, last_group) = bands[0], bands[-1]
+    first = ((first_group.get("models") or {}).get("linear") or {}).get("mean_residual")
+    last = ((last_group.get("models") or {}).get("linear") or {}).get("mean_residual")
     if not _number(first) or not _number(last):
         return _pending()
     base = f"diagnostics.residuals_by.{i}.groups"
     return _fill(variant="drift" if abs(last - first) >= DRIFT_BOUND else "stable", slot=source, values={
-        "first_bias": _record(source, f"{base}.0.models.linear.mean_residual", first, "f1"),
-        "last_bias": _record(source, f"{base}.{len(groups) - 1}.models.linear.mean_residual", last, "f1"),
-        "bound": _engine("DRIFT_BOUND", DRIFT_BOUND),
-        "n_bands": _record(source, base, len(groups), "int"),
+        "first_bias": _record(source, f"{base}.{j_first}.models.linear.mean_residual", first, "f1"),
+        "last_bias": _record(source, f"{base}.{j_last}.models.linear.mean_residual", last, "f1"),
+        "bound": _engine(x, "DRIFT_BOUND", DRIFT_BOUND),
+        "n_bands": _derived(x, source, "period_bands", len(bands), "int"),
     }, words={"column": _column(item["column"]), "unit": x.unit})
 
 
@@ -906,8 +920,8 @@ def f_conclusion_criterion(x: Evidence) -> Fill:
         "gain": _record(source, f"{path}.point", assessed["gain"], "pct1"),
         "low": _record(source, f"{path}.low", assessed["low"], "pct1"),
         "high": _record(source, f"{path}.high", assessed["high"], "pct1"),
-        "min_share": CitedValue(x.criterion["min_share"], "option_id", decision["decision_id"], "pct0") if decision else
-        _engine("DEFAULT_MIN_SHARE", x.criterion["min_share"], "pct0"),
+        "min_share": _derived(x, decision["decision_id"], "min_share", x.criterion["min_share"], "pct0") if decision else
+        _engine(x, "DEFAULT_MIN_SHARE", x.criterion["min_share"], "pct0"),
     }
     candidate = record["tabular"]["models"]["candidate"]
     reference = record["tabular"]["models"]["control"]
@@ -1005,7 +1019,8 @@ def _reading(x: Evidence, qid: str, filled: Fill) -> tuple[dict | None, list[dic
 
 def _frame(x: Evidence, evidence: str) -> dict:
     template = x.copy["step_cards"]["frames"][evidence]["en"]
-    looks = CitedValue(x.looks, "target_looks", "write_journal", "int")
+    # Counted from the Write journal at read (`exploration_records.target_looks`), served under the Study's revision.
+    looks = _derived(x, x.spec["revision"], "target_looks", x.looks, "int")
     return {"evidence": evidence, "rows": _filled(template, dict(dev=x.dev_value(), sealed=x.sealed_value(), looks=looks))}
 
 
@@ -1067,8 +1082,8 @@ def _step_mapping(x: Evidence, step: str) -> dict[str, NamedValue]:
     return {
         "row_unit": row_unit, "sealed": x.sealed_value(), **dict(dev=x.dev_value()),
         "k": x.declared("memberships.folds", x.declaration["memberships"]["folds"]),
-        "min_share": CitedValue(share, "option_id", decision["decision_id"], "pct0") if decision and x.criterion else
-        _engine("DEFAULT_MIN_SHARE", share, "pct0"),
+        "min_share": _derived(x, decision["decision_id"], "min_share", share, "pct0") if decision and x.criterion else
+        _engine(x, "DEFAULT_MIN_SHARE", share, "pct0"),
     }
 
 
@@ -1155,7 +1170,7 @@ def path_words(x: Evidence) -> None:
         words = None
         decision = row.get("decision")
         if step == "discover_data":
-            rows = CitedValue(x.dev + x.sealed, "memberships", x.workload_id, "int")
+            rows = _derived(x, x.workload_id, "total_rows", x.dev + x.sealed, "int")
             words = _filled(fallback["discover_data"]["variants"]["with_rows"],
                             dict(rows=rows, dev=x.dev_value(), sealed=x.sealed_value()))
         elif step == "prediction_time" and decision:
@@ -1182,7 +1197,7 @@ def path_words(x: Evidence) -> None:
             names = {"mae": python["automation"]["mae_name"]}
             words = line([names.get(decision["option_id"], decision["option_id"])])
         elif step == "success_criterion" and decision and x.criterion:
-            share = CitedValue(x.criterion["min_share"], "option_id", decision["decision_id"], "pct0")
+            share = _derived(x, decision["decision_id"], "min_share", x.criterion["min_share"], "pct0")
             words = line([segments(report["criterion_mae_reduction"], {"share": share})]) \
                 if x.criterion["metric"] == "mae_reduction" else None
         elif step == "structural_eda":
@@ -1431,7 +1446,7 @@ def evidence(x: Evidence) -> dict:
             record = x.exploration(identifier)
             if record is None or record["partition"] != DEV:
                 continue
-            by_id[identifier] = record["values"]
+            by_id[identifier] = record  # the registered record: its citations' paths start at `values`
             analysis, column = record["analysis"], record["column"]
             slot = {"quality": "eda.quality", "split": "split"}.get(analysis, f"eda.{analysis}")
             by_slot[f"{slot}:{column}" if column else slot] = identifier
@@ -1452,6 +1467,7 @@ def evidence(x: Evidence) -> dict:
                                for feature in diagnostics.get("by_feature") or ()],
                 "residuals_by": [{**period, "groups": [_large(group) for group in period.get("groups") or ()]}
                                  for period in diagnostics.get("residuals_by") or ()],
+                "linear_checks": _checks_without_small_bins(diagnostics.get("linear_checks") or {}),
             }
             by_slot["diag.regression"] = models["linear"]["id"]
     comparisons = x.comparisons()
@@ -1468,9 +1484,34 @@ def evidence(x: Evidence) -> dict:
         record, configuration = final
         by_id[record["comparison_id"]] = {"tabular": record["tabular"], "configuration": configuration}
         by_slot["final_test.evaluation"] = record["comparison_id"]
+    # The frozen Workload declaration: the counts, folds and brief that cards and lines cite.
+    by_id[x.workload_id] = {key: x.declaration[key] for key in ("memberships", "brief", "columns") if key in x.declaration}
     for record_id, values in x.derived.items():
-        by_id.setdefault(record_id, {})["derived"] = dict(values)
+        _merge_into(by_id.setdefault(record_id, {}), values)
     return {"values": {"byId": by_id, "bySlot": by_slot}}
+
+
+def _merge_into(target: dict, served: Mapping) -> None:
+    for key, value in served.items():
+        if isinstance(value, Mapping) and isinstance(target.get(key), dict):
+            _merge_into(target[key], value)
+        else:
+            target[key] = value
+
+
+def _checks_without_small_bins(checks: Mapping) -> dict:
+    """The linear checks with each non-linearity bin under the small-cell bound reduced to its number and count: its
+    range and gap come from a handful of rows."""
+    from .diagnostics import SMALL_CELL_ROWS as SMALL
+
+    out = dict(checks)
+    if isinstance(checks.get("nonlinearity"), list):
+        out["nonlinearity"] = [
+            {**item, "bins": [bin_ if bin_.get("n", 0) >= SMALL else {"bin": bin_.get("bin"), "n": bin_.get("n")}
+                              for bin_ in item.get("bins") or ()]}
+            for item in checks["nonlinearity"]
+        ]
+    return out
 
 
 def _large(group: Mapping) -> dict:
@@ -1486,10 +1527,15 @@ def data(x: Evidence) -> dict:
     dictionary = [{"name": name, "role": column["role"], "type": column["type"], "group": column.get("group"),
                    "unit": column.get("unit")} for name, column in columns.items()]
     sample = None
-    for entry in x.journal:
-        for item in entry.get("written", ()) if entry["phase"] == "end" else ():
-            record = x.exploration(item["id"]) if item.get("kind") == "exploration" else None
-            if record and record["analysis"] == "data_card" and record["partition"] == DEV:
-                sample = {"result_id": item["id"], **record["values"]["rows"]}
+    # Only a completed `explore` write records the look, as `exploration_records.target_looks` counts it; the record must
+    # be of the Study's current revision and its frozen memberships, on the development rows.
+    for write in explorations.completed_writes(x.journal):
+        record = x.exploration(write.identifier) if write.identifier else None
+        if (
+            record and record["analysis"] == "data_card" and record["partition"] == DEV
+            and record["study_revision"] == x.spec["revision"]
+            and record["membership_sha256"] == x.declaration["memberships"]["sha256"]
+        ):
+            sample = {"result_id": write.identifier, **record["values"]["rows"]}
     return {"target": {"column": x.target, "unit": x.unit}, "development": {"rows": x.dev}, "columns": dictionary,
             "sample": sample}

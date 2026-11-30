@@ -147,8 +147,9 @@ def _check_question(state, question, past):
         return
     mine, theirs = _variant(question["id"], question["reading"]), _variant(question["id"], past["reading"])
     assert mine is not None and theirs is not None, where
-    if question["id"] in DATA_DEPENDENT and mine != theirs:
-        # Only the listed questions may take another variant (`test_the_synthetic_rows_take_only_the_listed_other_variants`).
+    if mine != theirs:
+        # Only the listed questions take another variant on the synthetic rows; their twin readings are rendered below.
+        assert SYNTHETIC_VARIANTS.get(question["id"]) == (mine, theirs), where
         return
     for key in ("see", "conclude", "cannot"):
         if question["id"] in DATA_DEPENDENT:
@@ -316,6 +317,7 @@ class _Planted:
         self.unit, self.target, self.dev, self.sealed, self.looks = "mpg", "mpg", 318, 80, 8
         self.derived, self._cache, self.rows = {}, {}, {}
         self.workload_id = "workload-0123456789abcdef"
+        self.spec = {"revision": "0" * 64}
         self._quality, self._diagnostics = quality, diagnostics
 
     def explored(self, step, analysis, column=None):
@@ -399,3 +401,62 @@ def test_the_data_part_serves_the_sample_only_once_its_look_is_recorded(explorat
     assert after["write_sequence"] == before["write_sequence"] + 2
     code, raw, _ = run_cli("journey", "--study", study, "--part", "data")
     assert code != 0 and "--json" in raw + _
+
+
+def test_the_bias_by_period_reads_its_first_and_last_large_bands():
+    from hypotrail.ml.tabular import step_cards
+
+    def band(value, residual, small=False):
+        return {"value": value, "n_rows": 5 if small else 60, "small_count": small,
+                "models": {"linear": {"mean_residual": residual}}}
+    diagnostics = {"residuals_by": [{"column": "model_year", "groups": [
+        band("70", 9.0, small=True), band("71", -2.5), band("72", 0.3), band("73", 5.3), band("74", -8.0, small=True),
+    ]}]}
+    planted = _Planted(diagnostics=diagnostics)
+    planted.comparison = {"choice": {"comparisons": []}}
+    served = _question_of(planted, "variants.period")
+    cites = {cite["name"]: cite for cite in served["cites"]}
+    assert cites["first_bias"]["path"] == "diagnostics.residuals_by.0.groups.1.models.linear.mean_residual"
+    assert cites["last_bias"]["path"] == "diagnostics.residuals_by.0.groups.3.models.linear.mean_residual"
+    assert (cites["first_bias"]["value"], cites["last_bias"]["value"], cites["n_bands"]["value"]) == (-2.5, 5.3, 3)
+    assert planted.derived["linear-assessment"]["derived"]["period_bands"] == 3
+    assert step_cards._large(diagnostics["residuals_by"][0]["groups"][0]) == {"value": "70", "n_rows": 5, "small_count": True}
+
+
+def test_the_evidence_keeps_only_the_count_of_a_small_non_linearity_bin():
+    from hypotrail.ml.tabular import step_cards
+
+    checks = {"model": "linear", "nonlinearity": [{"feature": "weight", "bins": [
+        {"bin": 1, "n": 2, "low": 1500.0, "high": 1501.0, "gap": 4.0, "se": 1.0},
+        {"bin": 2, "n": 40, "low": 1502.0, "high": 1550.0, "gap": 0.5, "se": 0.2},
+    ]}]}
+    kept = step_cards._checks_without_small_bins(checks)
+    assert kept["nonlinearity"][0]["bins"] == [{"bin": 1, "n": 2}, checks["nonlinearity"][0]["bins"][1]]
+    assert checks["nonlinearity"][0]["bins"][0]["gap"] == 4.0  # the diagnostics themselves are untouched
+
+
+@pytest.mark.parametrize("damage", ("failed", "other_command"))
+def test_the_data_part_ignores_a_write_that_did_not_complete_an_exploration(exploration_study, damage):
+    from _study_helpers import run_cli
+
+    study, _ = exploration_study
+    code, receipt, err = explore_cli(study, "data_card", sequence=2)
+    assert code == 0, (receipt, err)
+    # Rewrite the end entry of that write as a failed explore, or as another command's: neither records the look.
+    end = sorted((study / "write_journal").iterdir())[-1]
+    entry = json.loads(end.read_bytes())
+    entry.update({"outcome": "failed"} if damage == "failed" else {"command": "report"})
+    end.write_text(json.dumps(entry, separators=(",", ":")), encoding="utf-8")
+    code, raw, err = run_cli("journey", "--study", study, "--part", "data", "--json")
+    assert code == 0 and err == "", raw
+    assert json.loads(raw)["sample"] is None
+
+
+def test_a_refused_exploration_serves_no_sample(exploration_study):
+    from _study_helpers import run_cli
+
+    study, _ = exploration_study
+    code, receipt, _ = explore_cli(study, "data_card", sequence=0)
+    assert code != 0, receipt
+    code, raw, err = run_cli("journey", "--study", study, "--part", "data", "--json")
+    assert code == 0 and json.loads(raw)["sample"] is None

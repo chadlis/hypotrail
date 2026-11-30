@@ -193,7 +193,7 @@
       "cites": [
        {
         "name": "n_columns",
-        "path": "columns",
+        "path": "derived.columns",
         "result_id": "workload-SHORT",
         "text": "9",
         "value": 9
@@ -237,7 +237,7 @@
        "see": [
         {
          "format": "int",
-         "path": "columns",
+         "path": "derived.columns",
          "record_id": "workload-SHORT",
          "text": "9",
          "value": 9

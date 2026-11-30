@@ -129,7 +129,7 @@
       "cites": [
        {
         "name": "n_columns",
-        "path": "columns",
+        "path": "derived.columns",
         "result_id": "workload-SHORT",
         "text": "9",
         "value": 9
@@ -173,7 +173,7 @@
        "see": [
         {
          "format": "int",
-         "path": "columns",
+         "path": "derived.columns",
          "record_id": "workload-SHORT",
          "text": "9",
          "value": 9
@@ -327,14 +327,14 @@
       "cites": [
        {
         "name": "n_kept",
-        "path": "columns",
+        "path": "derived.known_columns",
         "result_id": "workload-SHORT",
         "text": "5",
         "value": 5
        },
        {
         "name": "n_uncertain",
-        "path": "columns",
+        "path": "derived.uncertain_columns",
         "result_id": "workload-SHORT",
         "text": "1",
         "value": 1
@@ -360,7 +360,7 @@
         },
         {
          "format": "int",
-         "path": "columns",
+         "path": "derived.known_columns",
          "record_id": "workload-SHORT",
          "text": "5",
          "value": 5
@@ -370,7 +370,7 @@
         },
         {
          "format": "int",
-         "path": "columns",
+         "path": "derived.uncertain_columns",
          "record_id": "workload-SHORT",
          "text": "1",
          "value": 1
@@ -961,7 +961,7 @@
     "value_words": [
      {
       "format": "int",
-      "path": "memberships",
+      "path": "derived.total_rows",
       "record_id": "workload-SHORT",
       "text": "440",
       "value": 440

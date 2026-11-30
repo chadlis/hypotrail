@@ -129,7 +129,7 @@
       "cites": [
        {
         "name": "n_columns",
-        "path": "columns",
+        "path": "derived.columns",
         "result_id": "workload-SHORT",
         "text": "9",
         "value": 9
@@ -173,7 +173,7 @@
        "see": [
         {
          "format": "int",
-         "path": "columns",
+         "path": "derived.columns",
          "record_id": "workload-SHORT",
          "text": "9",
          "value": 9
@@ -332,14 +332,14 @@
       "cites": [
        {
         "name": "n_kept",
-        "path": "columns",
+        "path": "derived.known_columns",
         "result_id": "workload-SHORT",
         "text": "5",
         "value": 5
        },
        {
         "name": "n_uncertain",
-        "path": "columns",
+        "path": "derived.uncertain_columns",
         "result_id": "workload-SHORT",
         "text": "1",
         "value": 1
@@ -365,7 +365,7 @@
         },
         {
          "format": "int",
-         "path": "columns",
+         "path": "derived.known_columns",
          "record_id": "workload-SHORT",
          "text": "5",
          "value": 5
@@ -375,7 +375,7 @@
         },
         {
          "format": "int",
-         "path": "columns",
+         "path": "derived.uncertain_columns",
          "record_id": "workload-SHORT",
          "text": "1",
          "value": 1
@@ -507,21 +507,21 @@
       "cites": [
        {
         "name": "n_kept",
-        "path": "option_id",
+        "path": "derived.kept_columns",
         "result_id": "UUID",
         "text": "5",
         "value": 5
        },
        {
         "name": "n_excluded",
-        "path": "option_id",
+        "path": "derived.excluded_columns",
         "result_id": "UUID",
         "text": "1",
         "value": 1
        },
        {
         "name": "n_not_feature",
-        "path": "columns",
+        "path": "derived.not_feature_columns",
         "result_id": "workload-SHORT",
         "text": "3",
         "value": 3
@@ -547,7 +547,7 @@
         },
         {
          "format": "int",
-         "path": "option_id",
+         "path": "derived.kept_columns",
          "record_id": "UUID",
          "text": "5",
          "value": 5
@@ -557,7 +557,7 @@
         },
         {
          "format": "int",
-         "path": "option_id",
+         "path": "derived.excluded_columns",
          "record_id": "UUID",
          "text": "1",
          "value": 1
@@ -567,7 +567,7 @@
         },
         {
          "format": "int",
-         "path": "columns",
+         "path": "derived.not_feature_columns",
          "record_id": "workload-SHORT",
          "text": "3",
          "value": 3
@@ -1259,7 +1259,7 @@
       },
       {
        "format": "pct0",
-       "path": "option_id",
+       "path": "derived.min_share",
        "record_id": "UUID",
        "text": "10%",
        "value": 0.1
@@ -1314,7 +1314,7 @@
        },
        {
         "name": "min_share",
-        "path": "option_id",
+        "path": "derived.min_share",
         "result_id": "UUID",
         "text": "10%",
         "value": 0.1
@@ -1371,7 +1371,7 @@
         },
         {
          "format": "pct0",
-         "path": "option_id",
+         "path": "derived.min_share",
          "record_id": "UUID",
          "text": "10%",
          "value": 0.1
@@ -2511,8 +2511,8 @@
         },
         {
          "format": "int",
-         "path": "target_looks",
-         "record_id": "write_journal",
+         "path": "derived.target_looks",
+         "record_id": "SHA256",
          "text": "7",
          "value": 7
         },
@@ -2704,8 +2704,8 @@
         },
         {
          "format": "int",
-         "path": "target_looks",
-         "record_id": "write_journal",
+         "path": "derived.target_looks",
+         "record_id": "SHA256",
          "text": "7",
          "value": 7
         },
@@ -3337,7 +3337,7 @@
     "value_words": [
      {
       "format": "int",
-      "path": "memberships",
+      "path": "derived.total_rows",
       "record_id": "workload-SHORT",
       "text": "440",
       "value": 440
@@ -3477,7 +3477,7 @@
      },
      {
       "format": "pct0",
-      "path": "option_id",
+      "path": "derived.min_share",
       "record_id": "UUID",
       "text": "10%",
       "value": 0.1
