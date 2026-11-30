@@ -1425,7 +1425,8 @@ def _linear_conclusion_copy(
     """Render the approved adoption proposal from already verified final evidence."""
     comparison_id = opening.citations[2]
     if (
-        declaration.get("data_source") != _AUTO_MPG_DATA_SOURCE or declaration.get("target_unit") != "mpg"
+        declaration.get("data_source") != _AUTO_MPG_DATA_SOURCE
+        or declaration.get("target_column") != "mpg" or declaration.get("target_unit") != "mpg"
         or criterion["metric"] != "mae_reduction" or assessment["status"] != "met"
         or assessment["result_id"] != comparison_id or comparison.get("comparison_id") != comparison_id
     ):

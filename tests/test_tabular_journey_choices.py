@@ -1090,6 +1090,7 @@ def test_linear_conclusion_copy_cites_verified_final_aggregates(count, mae, show
         (workload["memberships"], "public_check", 2.5),
         (workload["data_source"], "sha256", "different-dataset"),
         (workload, "target_unit", "km/l"),
+        (workload, "target_column", "weight"),
         (criterion, "metric", "rmse_reduction"),
         (result, "status", "uncertain"),
         (result, "result_id", "development-comparison"),
