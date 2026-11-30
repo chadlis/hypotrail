@@ -1,13 +1,22 @@
 // T31: the charts of steps 1 to 6 (block 3, "To answer, look"), drawn by media/components/stepcharts.ts in the built document
-// from the old panel's inputs on the English twin (test/parity-charts-a.json) and compared, element by element, with the twin's
-// fixture of each step's screen.
+// and compared, element by element, with the twin's fixture of each step's screen through the shared parity harness. The six
+// charts drawn from the step card read their `chart_data` from the synthetic journey/1 states; the sample and the structure
+// bars, whose values the synthetic states do not carry, read the old panel's inputs on the twin (test/parity-charts-a.json).
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { renderHtml } from "../src/journey/html";
 import { CHROME, openDocument, opened, startChrome } from "./chrome";
-import { PROJECT, fixture, type Projected } from "./parity-projection";
+import { CHARTS, IDENTITY, SCREENS as TWIN_SCREENS, compare, region, syntheticState, twin, type DomRecord } from "./parity-harness";
+
+// The harness's projection, applied to one drawing instead of the whole #app.
+const PROJECT = `((node) => [node, ...node.querySelectorAll("*")].map((element) => {
+  const data = element.getAttributeNames().filter((name) => name.startsWith("data-")).sort();
+  return { tag: element.localName, classes: [...element.classList], data,
+    values: Object.fromEntries(${JSON.stringify(IDENTITY)}.filter((name) => data.includes(name)).map((name) => [name, element.getAttribute(name)])),
+    text: [...element.childNodes].filter((child) => child.nodeType === Node.TEXT_NODE).map((child) => child.nodeValue).join("") };
+}))`;
 
 type Screen = { questions: { id: string; n: number; chart: string; chartData: unknown }[]; snapshot?: unknown; data?: unknown };
 const INPUTS: { screens: Record<string, Screen> } = JSON.parse(fs.readFileSync(path.join(__dirname, "../../test/parity-charts-a.json"), "utf8"));
@@ -15,19 +24,21 @@ const SCREENS = ["01-discover_data", "02-prediction_time", "03-feature_availabil
 const KINDS = ["sample_table", "structure_bars", "moment_timeline", "variables_board", "partition_strata", "folds", "metric_bars", "criterion_example"];
 
 // The render loop's focus keeping (T26b) gives focusable elements `data-focus-id`; a chart does not.
-const withoutFocusIds = (list: Projected[]) => list.map((element) => ({ ...element, data: element.data.filter((name) => name !== "data-focus-id") }));
+const withoutFocusIds = (list: DomRecord[]) => list.map((element) => ({ ...element, data: element.data.filter((name) => name !== "data-focus-id") }));
 
-// Each chart of a screen's Now, from its `div.sc-chart` to the reading that follows it.
-function charts(screen: string): Projected[][] {
-  const { current } = fixture(screen);
-  const out: Projected[][] = [];
-  current.forEach((element, start) => {
-    if (!element.classes.includes("sc-chart")) return;
-    let end = start + 1;
-    while (!current[end].classes.includes("sc-readx")) end += 1;
-    out.push(withoutFocusIds(current.slice(start, end)));
-  });
-  return out;
+// Each chart of a screen's Now, the harness's CHARTS span from each data-chart record.
+function charts(screen: string): DomRecord[][] {
+  const { current } = twin(screen);
+  return current.flatMap((record, start) => (CHARTS.from(record) ? [withoutFocusIds(region(current.slice(start), CHARTS))] : []));
+}
+
+// The questions of a screen's current card in its synthetic state, with `chart_data` under the old panel's key.
+type Question = { id: string; n: number; chart: string; chartData: unknown };
+function questions(screen: string): Question[] {
+  const entry = TWIN_SCREENS.find((candidate) => candidate.id === screen);
+  assert.ok(entry, screen);
+  const card = syntheticState(entry.state).cards.steps.find((step: { state: string }) => step.state === "current");
+  return card.questions.map((q: { id: string; n: number; chart: string; chart_data: unknown }) => ({ id: q.id, n: q.n, chart: q.chart, chartData: q.chart_data }));
 }
 
 const CONTEXT = (screen: string) => `({
@@ -52,18 +63,21 @@ test("the charts of steps 1 to 6 have the DOM of the twin's step screens", async
   const drawn: string[] = [];
   for (const screen of SCREENS) {
     const expected = charts(screen);
-    const { questions } = INPUTS.screens[screen];
-    assert.equal(questions.length, expected.length, `${screen}: one chart per question`);
+    const synthetic = questions(screen);
+    // The synthetic state's chart data is the old panel's, value for value; the sample and the structure bars come from the data view.
+    assert.deepEqual(synthetic, INPUTS.screens[screen].questions.map((q) => ({ ...q, chartData: q.chartData ?? null })), `${screen}: chart data`);
+    const asked = synthetic;
+    assert.equal(asked.length, expected.length, `${screen}: one chart per question`);
     const actual = await evaluate(`(() => {
       const ctx = ${CONTEXT(screen)};
-      return ${JSON.stringify(questions)}.map((q) => {
+      return ${JSON.stringify(asked)}.map((q) => {
         const node = Hypotrail.el("div", { className: "sc-chart", "data-chart": q.chart }, Hypotrail.components.stepChart(ctx, q, null));
         document.getElementById("app").appendChild(node);
         return ${PROJECT}(node);
       });
     })()`);
-    questions.forEach((q, index) => {
-      assert.deepEqual(actual[index], expected[index], `${screen}: ${q.chart}`);
+    asked.forEach((q, index) => {
+      assert.deepEqual(compare(actual[index], expected[index]), [], `${screen}: ${q.chart}`);
       drawn.push(q.chart);
     });
   }
@@ -210,7 +224,7 @@ test("the sample's folds name the dictionary and the rows with a question mark a
     return folds.map((node) => ({ id: node.dataset.foldId, summary: node.querySelector("summary").textContent,
       rows: node.querySelectorAll("tr").length, marks: node.querySelectorAll(".sc-q").length }));
   })()`);
-  const summaries = fixture("01-discover_data").current.filter((e, i, list) => e.tag === "summary" && list[i - 1].classes.includes("sc-f")).map((e) => e.text);
+  const summaries = twin("01-discover_data").current.filter((e: DomRecord, i: number, list: DomRecord[]) => e.tag === "summary" && list[i - 1].classes.includes("sc-f")).map((e: DomRecord) => e.text);
   assert.deepEqual(result.map((fold: { summary: string }) => fold.summary), summaries.slice(0, 2));
   assert.deepEqual(result, [
     { id: "sc-now-discover_data-data.row-dict", summary: "The 9 columns and their meaning", rows: 10, marks: 0 },
