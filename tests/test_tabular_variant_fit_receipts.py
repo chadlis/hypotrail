@@ -118,3 +118,77 @@ def test_selected_variant_fits_use_the_exact_ordered_requests_and_development_re
             read(journal)
     path.write_bytes(original)
     assert write_journal.entries(study) == journal
+
+    evidence.scorer_id = "regression_mae_v1"
+    fits = tuple(models_records.VariantFit(*fit) for fit in expected)
+    def choice(entries):
+        original_open = models_records._open_owned
+        def receipt_only(folder, relative):
+            assert relative.endswith("/assessment.json")
+            return original_open(folder, relative)
+        with monkeypatch.context() as guard:
+            guard.setattr(models_records, "_open_owned", receipt_only)
+            return models_records.variant_assessment_receipts(evidence, entries, decision, fits)
+
+    assert choice(journal) == ()
+    assessed = []
+    for fit in fits:
+        code, scored, err = run_json(
+            "assess", "--study", study, "--observations", fit.observation_set_id,
+            "--scorer", evidence.scorer_id, "--references", "tabular_dev",
+        )
+        assert code == 0 and not err
+        entries = write_journal.entries(study)
+        assert choice(entries[:-1]) == tuple(assessed)
+        assessed.append(scored["assessment"]["assessment_id"])
+        assert choice(entries) == tuple(assessed)
+    selection = models_records.variant_selection(evidence, entries, recorded_decisions=[decision])
+    assert selection["assessments"] == tuple(assessed)
+    assert selection["cited_ids"] == tuple(pair)
+    manifest_path = study / "assessments" / assessed[-1] / "assessment.json"
+    saved = manifest_path.read_bytes()
+    assessment = canonical.loads(saved)
+    for field, replacement in (
+        ("references_ref", model_records[1].references),
+        ("study_revision", {**assessment["study_revision"], "revision": "f" * 64}),
+        ("scorer", {**assessment["scorer"], "config_digest": "f" * 64}),
+        ("per_item_ref", {**assessment["per_item_ref"], "path": f"assessments/{assessed[0]}/per_item.csv"}),
+    ):
+        manifest_path.write_bytes(canonical.dumps({**assessment, field: replacement}))
+        with pytest.raises(IntegrityError):
+            choice(entries)
+    manifest_path.write_bytes(saved)
+    points = manifest_path.with_name("per_item.csv")
+    moved = points.rename(points.with_suffix(".saved"))
+    points.symlink_to(moved)
+    with pytest.raises(IntegrityError):
+        choice(entries)
+    points.unlink()
+    moved.rename(points)
+    assert write_journal.entries(study) == entries
+    with pytest.raises(IntegrityError):
+        choice([*journal, *entries[-2:]])
+    with pytest.raises(IntegrityError):
+        choice([*entries, *entries[-2:]])
+
+
+def test_step_11_needs_an_assessment_for_each_selected_fit():
+    from hypotrail.ml.tabular import journey
+
+    content = journey._catalog("steps")
+    copy = journey._catalog("texts")["python"]["companion"]
+    decisions = [
+        {"question_id": f"journey:{step}", "decision_id": str(i), "option_id": "synthetic", "option": "Synthetic",
+         "write_sequence": i, "level": "relayed", "applies": True}
+        for i, step in enumerate((row["step"] for row in canonical.loads((journey._CONTENT / "step_order.json").read_bytes())), 1)
+    ]
+    selection = {"adopted": ("a", "b"), "fits": (models_records.VariantFit("aa", "oa"), models_records.VariantFit("ab", "ob"))}
+    for assessments in ((), ("sa",), ("sa", "sb")):
+        steps = journey._steps_after_data_card(
+            {"decisions": decisions}, content, copy, split_result="split", criterion_ready=True,
+            structural_results=["structural"], preparation_ready=True, training_results=journey.TRAIN_EXPLORATIONS,
+            model_results=["base", "linear"], variant_selection={**selection, "assessments": assessments},
+        )
+        assert steps["current"]["n"] == (12 if len(assessments) == 2 else 11)
+        assert steps["list"][10]["results"] == ["aa", "ab", *assessments]
+        assert steps["list"][11]["results"] == []
