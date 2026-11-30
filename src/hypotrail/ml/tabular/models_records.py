@@ -1218,10 +1218,64 @@ class CompletedFinal(NamedTuple):
     snapshot_digest: str
 
 
+class FinalSummary(NamedTuple):
+    """The completed opening and the digest-verified MAE summary for Conclusion."""
+
+    opening: CompletedFinal
+    comparison: dict
+
+
 def completed_final_citations_under_lock(
     study: Path, *, choice: "OpeningChoice", confirmed_opening: dict, read_sequence: int, preview_digest: str,
 ) -> CompletedFinal | None:
     """Bind consumed citations to the confirmed preview while holding the Study lock."""
+    result = _completed_final_record_under_lock(
+        study, choice=choice, confirmed_opening=confirmed_opening, read_sequence=read_sequence,
+        preview_digest=preview_digest,
+    )
+    return result[0] if result is not None else None
+
+
+def completed_final_summary_under_lock(
+    study: Path, *, choice: "OpeningChoice", confirmed_opening: dict, read_sequence: int, preview_digest: str,
+    comparison_sha256: str,
+) -> FinalSummary | None:
+    """Read only Conclusion's MAE fields, using the trusted publisher's manifest digest."""
+    if not isinstance(comparison_sha256, str):
+        return None
+    result = _completed_final_record_under_lock(
+        study, choice=choice, confirmed_opening=confirmed_opening, read_sequence=read_sequence,
+        preview_digest=preview_digest, comparison_sha256=comparison_sha256,
+    )
+    if result is None:
+        return None
+    opening, record = result
+    tabular = record.get("tabular")
+    if tabular is None:
+        return None
+    control = tabular["models"]["control"]
+    candidate = tabular["models"]["candidate"]
+    if (
+        control["configuration"] != "mean_baseline" or candidate["configuration"] != choice.configuration
+        or candidate["mae"] < 0
+    ):
+        return None
+    return FinalSummary(opening, {
+        "comparison_id": record["comparison_id"],
+        "tabular": {
+            "models": {
+                "control": {"configuration": "mean_baseline"},
+                "candidate": {"configuration": choice.configuration, "mae": candidate["mae"]},
+            },
+            "relative_reductions": {"mae": tabular["relative_reductions"]["mae"]},
+        },
+    })
+
+
+def _completed_final_record_under_lock(
+    study: Path, *, choice: "OpeningChoice", confirmed_opening: dict, read_sequence: int, preview_digest: str,
+    comparison_sha256: str | None = None,
+) -> tuple[CompletedFinal, dict] | None:
     from hypotrail.ml.tabular.final_opening import OpeningChoice, completed_opening_citations
 
     spec = layout.read_owned_spec(study)
@@ -1244,7 +1298,13 @@ def completed_final_citations_under_lock(
     if not _opening_freeze_matches(study, spec, exposures[0]["freeze_id"]):
         return None
     candidate, control, identifier = citations
-    comparison = _owned_claim(study, f"{layout.COMPARISONS_DIR}/{identifier}/comparison.json", study_write.COMPARISON, identifier)
+    data = _owned_bytes(study, f"{layout.COMPARISONS_DIR}/{identifier}/comparison.json")
+    if comparison_sha256 is not None and canonical.sha256_hex(data) != comparison_sha256:
+        return None
+    comparison = canonical.loads(data)
+    contracts.validate(comparison)
+    if comparison.get("kind") != study_write.COMPARISON or comparison["comparison_id"] != identifier:
+        raise _invalid_prefix()
     if (
         comparison["left_assessment_id"] != control or comparison["right_assessment_id"] != candidate
         or comparison.get("roles") != {"control_assessment_id": control, "candidate_assessment_id": candidate}
@@ -1254,7 +1314,7 @@ def completed_final_citations_under_lock(
     return CompletedFinal(
         confirmed_opening["decision_id"], citations, confirmed_opening["write_sequence"],
         canonical.digest([spec["study_id"], journal]),
-    )
+    ), comparison
 
 
 def _choice_state(

@@ -346,7 +346,7 @@ def test_locked_read_projects_only_owned_opening_metadata(tmp_path, monkeypatch)
         "paired_deltas_ref": None, "coverage": {}, "limitations": [],
     }
     comparison.write_bytes(canonical.dumps(record))
-    read = models_records._owned_record
+    read = models_records._owned_bytes
 
     def metadata_only(study, relative):
         assert relative in (relative_freeze, comparison_path) or relative.startswith(
@@ -354,7 +354,7 @@ def test_locked_read_projects_only_owned_opening_metadata(tmp_path, monkeypatch)
         )
         return read(study, relative)
 
-    monkeypatch.setattr(models_records, "_owned_record", metadata_only)
+    monkeypatch.setattr(models_records, "_owned_bytes", metadata_only)
     inputs = {name: context[name] for name in ("choice", "confirmed_opening", "read_sequence")}
     original = context["journal"][:context["confirmed_opening"]["read_sequence"]]
     inputs["preview_digest"] = canonical.digest([spec["study_id"], original])
@@ -364,6 +364,47 @@ def test_locked_read_projects_only_owned_opening_metadata(tmp_path, monkeypatch)
             context["confirmed_opening"]["decision_id"], (uid(7), uid(9), uid(11)),
             context["confirmed_opening"]["write_sequence"], canonical.digest([spec["study_id"], context["journal"]]),
         )
+        assert models_records.completed_final_summary_under_lock(
+            tmp_path, **inputs, comparison_sha256=canonical.digest(record),
+        ) is None
+        interval = {"low": 0.1, "high": 0.8}
+        paired = {metric: {"point": 0.5, **interval} for metric in ("mae", "rmse")}
+        metrics = {
+            "mae": 3.25, "rmse": 4.0, "mean_residual": 0.0,
+            "intervals": {"mae": interval, "rmse": interval},
+        }
+        aggregate = {
+            **record, "tabular": {
+                "method": "paired percentile bootstrap over validation rows", "level": 0.95, "replicates": 10,
+                "seed": 20, "differences": paired, "relative_reductions": paired,
+                "models": {"control": {**metrics, "configuration": "mean_baseline"},
+                           "candidate": {**metrics, "configuration": "linear"}},
+            },
+        }
+        manifest = canonical.dumps(aggregate)
+        comparison.write_bytes(manifest)
+        digest = canonical.sha256_hex(manifest)
+        summary = models_records.completed_final_summary_under_lock(tmp_path, **inputs, comparison_sha256=digest)
+        assert summary.opening.citations == (uid(7), uid(9), uid(11))
+        assert summary.comparison == {
+            "comparison_id": uid(11), "tabular": {
+                "models": {"control": {"configuration": "mean_baseline"},
+                           "candidate": {"configuration": "linear", "mae": 3.25}},
+                "relative_reductions": {"mae": paired["mae"]},
+            },
+        }
+        comparison.write_bytes(manifest + b"\n")
+        assert models_records.completed_final_summary_under_lock(tmp_path, **inputs, comparison_sha256=digest) is None
+        changed = deepcopy(aggregate)
+        changed["tabular"]["models"]["candidate"]["mae"] = 2.0
+        comparison.write_bytes(canonical.dumps(changed))
+        assert models_records.completed_final_summary_under_lock(tmp_path, **inputs, comparison_sha256=digest) is None
+        changed["tabular"]["models"]["candidate"]["configuration"] = "ridge"
+        comparison.write_bytes(canonical.dumps(changed))
+        assert models_records.completed_final_summary_under_lock(
+            tmp_path, **inputs, comparison_sha256=canonical.digest(changed),
+        ) is None
+        comparison.write_bytes(canonical.dumps(record))
         foreign = canonical.digest(["different-study", original])
         assert models_records.completed_final_citations_under_lock(tmp_path, **{**inputs, "preview_digest": foreign}) is None
         first_write = journal_folder / "000001.json"
