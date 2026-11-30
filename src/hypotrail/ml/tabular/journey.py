@@ -414,7 +414,8 @@ def read(
 
     A caller supplying a verified completed opening must hold the same Study lock.
     A pause on that snapshot is available only for the current Conclusion.
-    Reporting the criterion outcome requires a caller-verified aggregate and criterion assessment.    """
+    Reporting the criterion outcome requires a caller-verified aggregate and criterion assessment.
+    """
     if final_conclusion is not None and (completed_final is None or part != "pause" or value not in (None, "adopt_model")):
         raise _completed_path_unavailable()
     if completed_final is not None:
