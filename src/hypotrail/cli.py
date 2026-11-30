@@ -1978,10 +1978,10 @@ def _journey_choice(study, spec, pause, option_id):
 
 
 def _decide(args) -> int:
-    from hypotrail.core import decisions
+    from hypotrail.core import decisions, study_write
 
     if args.review_step is not None and args.question_id != f"journey:{args.review_step}":
-        raise InvalidInputError("INVALID_ARGUMENTS", "--question-id must match --review-step", stage="decide")
+        raise study_write.invalid_arguments("--question-id must match --review-step", study_write.DECIDE)
     if args.review_step is not None or args.question_id in ("journey:model_variant", "journey:model_choice"):
         from hypotrail.ml.tabular import journey
 
