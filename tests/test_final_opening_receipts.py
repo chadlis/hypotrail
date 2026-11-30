@@ -482,11 +482,15 @@ def test_choice_replay_preserves_journal_positions_around_verified_opening(monke
 
     append_decision(context, "conclusion", "keep_baseline", 32)
     conclusion_record = context["records"][-1]
+    conclusion_record.update(author="human", source=None)
     conclusion_record["cited_ids"] = sorted(["r1", *refreshed.citations])
     verified = verified_opening()
     _, _, active, conclusion = replay(verified)
     assert active and conclusion["decision_id"] == uid(32) and conclusion["applies"]
-    for change in ({"cited_ids": ["r1", uid(7), uid(9)]}, {"option_id": "adopt_model"}):
+    for change in (
+        {"cited_ids": ["r1", uid(7), uid(9)]}, {"option_id": "adopt_model"},
+        {"author": "proxy", "source": "Synthetic fixture"}, {"source": "delegated: journey default"},
+    ):
         with monkeypatch.context() as rejected:
             for key, value in change.items():
                 rejected.setitem(conclusion_record, key, value)

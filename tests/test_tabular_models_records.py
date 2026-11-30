@@ -1037,6 +1037,7 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
     split = journey.current_split
     preparation_evidence = journey.preparation_evidence
     superseded = False
+    verified_conclusion = None
 
     def selected_split(*args, **kwargs):
         assert kwargs["selected_only"]
@@ -1050,7 +1051,7 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
         assert completed_final is final
         assert entries == journal
         criterion, choice, active, conclusion = replay(evidence, entries, metric, comparison_end, comparisons)
-        return criterion, choice, active and not superseded, conclusion
+        return criterion, choice, active and not superseded, verified_conclusion or conclusion
 
     with monkeypatch.context() as guard:
         guard.setattr(models_records, "verified_decision_index", lambda study, entries: {**records, opening_id: opening})
@@ -1068,6 +1069,16 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
             changed = journey.read(study, spec, workload, part="path", since=None, language="en", completed_final=final)
             assert changed["steps"]["list"][-2]["state"] == "done"
             assert changed["pills"]["final_test"]["state"] == "changed"
+            superseded = False
+            verified_conclusion = {
+                **opening, "decision_id": "synthetic-conclusion", "question_id": "journey:conclusion",
+                "write_sequence": opening["write_sequence"] + 12, "option_id": "keep_baseline",
+                "option": "Synthetic conclusion", "level": "relayed", "applies": True,
+            }
+            finished = journey.read(study, spec, workload, part="path", since=None, language="en", completed_final=final)
+            assert finished["steps"]["current"] is None
+            assert finished["steps"]["list"][-1]["decision"]["decision_id"] == "synthetic-conclusion"
+            assert finished["steps"]["list"][-1]["results"] == list(citations)
     final_step, conclusion = view["steps"]["list"][-2:]
     assert final_step["state"] == "done" and final_step["decision"]["decision_id"] == opening_id
     assert view["steps"]["current"] == {"step": "conclusion", "n": 14}

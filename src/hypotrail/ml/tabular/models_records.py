@@ -1263,6 +1263,7 @@ def _choice_state(
             verdict = changed["option_id"]
             if (
                 not selection_active or last_selection is None or changed["read_sequence"] != offset
+                or changed["author"] != "human" or changed["source"] == "delegated: journey default"
                 or changed["cited_ids"] != sorted([revision, *completed_final.citations])
                 or verdict not in ("adopt_model", "keep_baseline", "inconclusive")
                 or (verdict == "adopt_model" and last_selection["option_id"] != opened_model)
