@@ -6,7 +6,8 @@
 // counts of `partition_strip` and `sealed_once`, read from the step card's `picture.data`. A kind the panel does not know
 // gives no drawing; the caption stays.
 //
-// SVG colours are classes (`sc-f-<role>` fill, `sc-s-<role>` stroke) mapped to the theme's tokens in media/css/stepcard.css;
+// SVG colours are classes (`sc-f-<role>` fill, `sc-s-<role>` stroke) mapped to the theme's tokens in media/css/stepcard.css, which
+// lands with the step card view (T29): until then a drawing has its marks but not their colours;
 // sizes are attributes; study text is a text node.
 type StepchartsAttributes = Record<string, string | number | boolean | null | undefined>;
 type StepchartsChild = Node | string | number | null | undefined | false | StepchartsChild[];

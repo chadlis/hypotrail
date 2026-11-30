@@ -2,46 +2,34 @@
 // document and compared, element by element, with the English twin's fixture of each step's screen.
 import { test } from "node:test";
 import * as fs from "node:fs";
+import * as path from "node:path";
 import assert from "node:assert/strict";
 import { renderHtml } from "../src/journey/html";
 import { CHROME, opened, startChrome } from "./chrome";
 import { PROJECT, fixture, svgSlice, type Projected } from "./parity-projection";
 
-// Each step's screen, its picture's kind and data as the engine's step card gives them (old step_cards.py PICTURES), with the
-// twin's counts: 318 development rows and 80 sealed rows. The models step runs without a pause, so no twin screen shows its
-// picture in Now (the screen "10-models" shows the next step's): its expected list is MEAN_VS_LINE below.
-const COUNTS = { development: 318, sealed: 80 };
-const SCREENS: [string, string, Record<string, number> | null][] = [
-  ["01-discover_data", "row_card", null],
-  ["02-prediction_time", "moment_timeline", null],
-  ["03-feature_availability", "variables_board", null],
-  ["04-split", "partition_strip", COUNTS],
-  ["05-error_metric", "error_gap", null],
-  ["06-success_criterion", "criterion_bar", null],
-  ["07-structural_eda", "quality_checks", null],
-  ["08-preprocessing", "log_before_after", null],
-  ["09-train_eda", "trend_reading", null],
-  ["", "mean_vs_line", null],
-  ["11-model_variant", "line_misses_curve", null],
-  ["12-model_choice", "one_se_rule", null],
-  ["13-final_test", "sealed_once", COUNTS],
-  ["14-conclusion", "dev_vs_final", null],
-];
+// The old engine's step cards on the English twin, one per step, with each picture's kind, data and `illustrative` flag.
+type Picture = { kind: string; data: unknown; illustrative: boolean };
+const DONE = path.join(__dirname, "../../../..", "tests/fixtures/parity/reference-en/18-done.json");
+const CARDS: { step: string; picture: Picture }[] = JSON.parse(fs.readFileSync(DONE, "utf8")).digest.texts.en.step_cards.steps;
+// The old component's outerHTML for each kind (4ef4925), the oracle of geometry and attributes the fixtures do not record.
+const GOLDEN: Record<string, string> = JSON.parse(fs.readFileSync(path.join(__dirname, "../../test/parity-pictures.golden.json"), "utf8")).pictures;
 
-// The pictures drawn from made-up values carry "made-up example" in the twin; the schematic ones (no values) do not.
+// Each picture's step screen. The models step runs without a pause, so no twin screen shows its picture in Now (the screen
+// "10-models" shows the next step's): the golden outerHTML is its only reference.
+const SCREENS: Record<string, string | null> = {
+  row_card: "01-discover_data", moment_timeline: "02-prediction_time", variables_board: "03-feature_availability",
+  partition_strip: "04-split", error_gap: "05-error_metric", criterion_bar: "06-success_criterion", quality_checks: "07-structural_eda",
+  log_before_after: "08-preprocessing", trend_reading: "09-train_eda", mean_vs_line: null, line_misses_curve: "11-model_variant",
+  one_se_rule: "12-model_choice", sealed_once: "13-final_test", dev_vs_final: "14-conclusion",
+};
+
+// The pictures drawn from made-up values carry "made-up example" in the twin. The engine flags four more as illustrative,
+// schematic ones without values ("scenario assumption", "✎" or no mark), which the twin draws without it.
 const MADE_UP = ["error_gap", "log_before_after", "trend_reading", "mean_vs_line", "line_misses_curve", "one_se_rule"];
-
-// The models step's picture, in the fixtures' projection: the old component's output, which the new one reproduces byte for
-// byte (outerHTML compared out of CI against 4ef4925's stepcharts.js for all fourteen kinds).
-const MEAN_VS_LINE: [string, string, string][] = [
-  ["svg", "sc-svg sc-pic", ""], ["line", "sc-s-faint", ""], ["line", "sc-s-faint", ""],
-  ...Array.from({ length: 10 }, (): [string, string, string] => ["circle", "sc-f-ink", ""]),
-  ["line", "sc-s-faint", ""], ["text", "sc-f-faint", "mean"], ["line", "sc-s-now", ""], ["text", "sc-f-now", "line"],
-  ["text", "sc-f-faint", "made-up example"],
-];
+const SCHEMATIC = ["moment_timeline", "criterion_bar", "quality_checks", "dev_vs_final"];
 
 function expected(screen: string): Projected[] {
-  if (!screen) return MEAN_VS_LINE.map(([tag, classes, text]) => ({ tag, classes: classes.split(" "), data: [], values: {}, text }));
   const { current } = fixture(screen);
   const start = current.findIndex((element) => element.classes.includes("sc-pic"));
   assert.ok(start > 0, `${screen} has a picture`);
@@ -56,29 +44,30 @@ test("each of the fourteen pictures of block 1 has the DOM and the accessible na
 
   const drawn = await evaluate(`(() => {
     const ctx = { format: Hypotrail.format };
-    const screens = ${JSON.stringify(SCREENS)};
-    return screens.map(([, kind, data]) => {
-      const node = Hypotrail.components.stepPicture(ctx, { kind, data, caption: "", more: "", illustrative: true });
+    return ${JSON.stringify(CARDS.map((card) => card.picture))}.map((picture) => {
+      const node = Hypotrail.components.stepPicture(ctx, picture);
       document.body.appendChild(node);
       return {
-        kind,
+        kind: picture.kind,
         dom: ${PROJECT}(node),
+        html: node.outerHTML,
         hidden: node.getAttribute("aria-hidden"),
         role: node.getAttribute("role"),
         label: node.getAttribute("aria-label"),
-        viewBox: node.getAttribute("viewBox"),
         madeUp: node.textContent.includes("made-up example"),
       };
     });
   })()`);
 
-  assert.equal(drawn.length, 14);
-  for (const [index, [screen, kind]] of SCREENS.entries()) {
-    const picture = drawn[index];
-    assert.deepEqual(picture.dom, expected(screen), `${screen || "no screen"}: ${kind}`);
+  assert.deepEqual(drawn.map((picture: Picture) => picture.kind), Object.keys(SCREENS));
+  for (const [index, picture] of drawn.entries()) {
+    const screen = SCREENS[picture.kind];
+    if (screen) assert.deepEqual(picture.dom, expected(screen), `${screen}: ${picture.kind}`);
+    assert.equal(picture.html, GOLDEN[picture.kind], `${picture.kind}: the old component's markup`);
     // Block 1 is decorative beside its caption: hidden from assistive technology, with no role and no name of its own.
-    assert.deepEqual([picture.hidden, picture.role, picture.label, picture.viewBox], ["true", null, null, "0 0 130 90"], kind);
-    assert.equal(picture.madeUp, MADE_UP.includes(kind), `${kind} and "made-up example"`);
+    assert.deepEqual([picture.hidden, picture.role, picture.label], ["true", null, null], picture.kind);
+    assert.equal(picture.madeUp, MADE_UP.includes(picture.kind), `${picture.kind} and "made-up example"`);
+    assert.equal(CARDS[index].picture.illustrative, [...MADE_UP, ...SCHEMATIC].includes(picture.kind), `${picture.kind} is illustrative`);
   }
 });
 
