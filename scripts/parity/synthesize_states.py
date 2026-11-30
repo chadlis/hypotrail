@@ -1,0 +1,188 @@
+"""Derive synthetic `journey/1` states from the committed English captures of the old engine.
+
+Each output is built from one capture in `tests/fixtures/parity/reference-en/<state>.json`
+(the old `status --summary --digest` of the English twin's walk). It holds aggregates only and
+copies every value from that capture. It lets wave-4 panel tickets render a view before
+T19b keeps the real reads. It is never an acceptance read: a panel state without a kept read
+is not accepted (D-136).
+
+    python -I scripts/parity/synthesize_states.py            # write the states
+    python -I scripts/parity/synthesize_states.py --check    # exit 1 when a committed state drifted
+"""
+
+import argparse
+import json
+from pathlib import Path
+import sys
+
+
+ROOT = Path(__file__).resolve().parents[2]
+REFERENCE = ROOT / "tests" / "fixtures" / "parity" / "reference-en"
+OUT = ROOT / "tests" / "fixtures" / "parity" / "synthetic"
+STATES = (
+    "01-discover_data", "02-prediction_time-pause", "03-feature_availability-pause", "04-split-pause",
+    "05-error_metric-pause", "06-success_criterion-pause", "07-structural_eda-run", "08-preprocessing-pause",
+    "09-train_eda-run", "10-train_eda-read", "11-models-run", "12-model_variant-pause", "13-model_choice-run",
+    "14-model_choice-pause", "15-final_test-run", "16-final_test-pause", "17-conclusion-pause", "18-done",
+)
+NOTE = (
+    "Synthetic journey/1 states derived from the English captures of the old engine. "
+    "They are inputs for building panel views, never kept reads; T19b replaces them."
+)
+
+
+class Refusal(Exception):
+    pass
+
+
+def _number(order: list, step: str | None) -> int | None:
+    return order.index(step) + 1 if step is not None else None
+
+
+def _steps(digest: dict, cards: dict, order: list) -> dict:
+    texts = digest["texts"]["en"]
+    moments = [{"id": moment["id"], "title": moment["title"], "steps": list(moment["steps"])} for moment in digest["moments"]]
+    moment_of = {step: moment["id"] for moment in moments for step in moment["steps"]}
+    rows, current = [], None
+    for card in cards["steps"]:
+        step, state = card["step"], card["state"]
+        if state == "current" and current is None:
+            current = {"step": step, "n": card["n"]}
+        decided = card.get("decision")
+        rows.append({
+            "step": step, "n": card["n"], "name": card["name"], "short": card["short"],
+            "title": texts["plan"][step], "moment": moment_of[step], "state": state,
+            "value_words": texts["headlines"].get(step) if state == "done" else None,
+            # The new read's Decision shape. Value ids are T19's, so option_id stays null here.
+            "decision": {"decision_id": decided["decision_id"], "option_id": None, "level": "relayed"} if decided else None,
+            "results": [],
+            "reopened": False,
+        })
+    return {"total": len(order), "current": current, "recap": digest["next_action"]["plan_recap"], "moments": moments, "list": rows}
+
+
+def _pause(digest: dict, order: list) -> dict:
+    action = digest["next_action"]
+    old = action["pause"]
+    position = old["position"]
+    return {
+        "schema_version": "journey-pause/1",
+        "id": position["step_id"],
+        "kind": old["kind"],
+        "position": {
+            "step_id": position["step_id"], "n": _number(order, position["step_id"]),
+            "total": position["total"], "completed": position["completed"],
+        },
+        "question": old["question"],
+        "options": [
+            {"id": option, "label": old["option_labels"][option], "recommended": option == old["recommended_option"]}
+            for option in old["options"]
+        ],
+        "choice_options": [],
+        "cited_ids": [],
+        "delegable": False,
+        "digest": [{"text": action["junior_digest"]}] if action.get("junior_digest") else [],
+        "recommended": None,
+        "value": {"id": None, "words": old["proposal_text"]} if old.get("proposal_text") else None,
+        "proposal": None,
+        "explain": [],
+        "change_note": None,
+        "then": {"text": [], "commands": []},
+        "panel_line": None,
+        "limitations": [{"code": item["code"], "text": item["text"]} for item in old["limitations"]],
+        "evidence": [],
+    }
+
+
+def _cards(cards: dict, order: list, moment_of: dict) -> dict:
+    steps = []
+    for card in cards["steps"]:
+        steps.append({**card, "moment": moment_of[card["step"]]})
+    return {"schema_version": "step-cards/1", "current": _number(order, cards["current"]), "total": cards["total"], "steps": steps}
+
+
+def journey(capture: dict) -> dict:
+    """One synthetic `journey/1` object from one English capture."""
+    digest = capture["digest"]
+    cards = digest["texts"]["en"]["step_cards"]
+    order = [step["id"] for step in digest["plan"]]
+    steps = _steps(digest, cards, order)
+    moment_of = {step: moment["id"] for moment in steps["moments"] for step in moment["steps"]}
+    final = digest["final_test"]
+    return {
+        "ok": True,
+        "schema_version": "journey/1",
+        "language": "en",
+        # G-2: the old revision counter is the Write sequence the person sees.
+        "write_sequence": digest["revision"],
+        "steps": steps,
+        "pause": _pause(digest, order),
+        "cards": _cards(cards, order, moment_of),
+        "todo": [],
+        "since": [],
+        "ledger": {"target_looks": digest["ledger"]["target_looks"]["total"], "lines": []},
+        "deliverables": [],
+        "pills": {
+            "defensible": {
+                "state": digest["defensibility"]["kind"],
+                "points": [{"id": item["id"], "done": item["done"]} for item in digest["defensibility"]["checklist"]],
+            },
+            "mode": "guided",
+            # The old count of openings stands in for the Exposure count until T18 and T19c (G-7).
+            "final_test": {"state": final["status"], "rows": final["rows"], "exposures": digest["ledger"]["final_test"]["openings"]},
+        },
+        "glossary": {},
+        "predictions": [],
+        "whatif": None,
+        "after": None,
+    }
+
+
+def _dump(value: object) -> str:
+    return json.dumps(value, indent=2, ensure_ascii=False) + "\n"
+
+
+def outputs(reference: Path) -> dict:
+    files = {}
+    for name in STATES:
+        path = reference / f"{name}.json"
+        if not path.is_file():
+            raise Refusal(f"missing capture {path.name}")
+        files[f"{name}.journey.json"] = _dump(journey(json.loads(path.read_text(encoding="utf-8"))))
+    files["manifest.json"] = _dump({
+        "note": NOTE, "kept_read": False,
+        "states": [{"state": name, "source": f"tests/fixtures/parity/reference-en/{name}.json"} for name in STATES],
+    })
+    return files
+
+
+def main(argv: list | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--reference", type=Path, default=REFERENCE)
+    parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--check", action="store_true")
+    options = parser.parse_args(argv)
+    try:
+        files = outputs(options.reference)
+    except (Refusal, KeyError, ValueError) as error:
+        print(f"SYNTHETIC_INPUT_INVALID: {error}", file=sys.stderr)
+        return 2
+    if options.check:
+        present = {path.name for path in options.out.glob("*.json")} if options.out.is_dir() else set()
+        drifted = sorted(name for name, text in files.items()
+                         if name not in present or (options.out / name).read_text(encoding="utf-8") != text)
+        extra = sorted(present - set(files))
+        if drifted or extra:
+            print(f"SYNTHETIC_DRIFT: {', '.join(drifted + extra)}", file=sys.stderr)
+            return 1
+        print(f"SYNTHETIC_MATCH {len(STATES)}")
+        return 0
+    options.out.mkdir(parents=True, exist_ok=True)
+    for name, text in files.items():
+        (options.out / name).write_text(text, encoding="utf-8")
+    print(f"SYNTHETIC_WRITTEN {len(STATES)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
