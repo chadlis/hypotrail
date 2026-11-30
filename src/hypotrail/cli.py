@@ -1445,7 +1445,7 @@ def _advance_options(plan, *, exploration: tuple[str, str | None] | None = None)
 def _models_child_command(args, handler):
     from hypotrail.core import study as layout
     from hypotrail.ml.partitions import DEV
-    from hypotrail.ml.tabular import journey
+    from hypotrail.ml.tabular import journey, models_records
 
     if (
         args.evaluator or handler not in (_run_ml, _assess) or args.read_sequence is None or args.examples_dir is not None
@@ -1459,6 +1459,8 @@ def _models_child_command(args, handler):
     models = journey.models_handoff(args.study, spec, workload) if workload is not None else None
     if models is None:
         raise _advance_refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered.")
+    if isinstance(models, models_records.VariantEvidence) and handler is not _run_ml:
+        raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")
     return handler(args, models=models)
 
 
@@ -1564,7 +1566,7 @@ def _journey_advance(args) -> int:
         raise _advance_refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered.")
     autonomous = view.get("pause") is None
     training = autonomous and current.get("step") == "train_eda"
-    models = autonomous and current.get("step") == "models"
+    models = autonomous and current.get("step") in ("models", "model_variant")
     exploration = TRAIN_EXPLORATIONS if training else _ADVANCE_EXPLORATIONS.get(current.get("step")) if autonomous else None
     if exploration is not None and (not isinstance(planned, list) or len(planned) != len(exploration)):
         raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")

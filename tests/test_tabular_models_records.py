@@ -15,8 +15,8 @@ from test_parity_walk import _adopt_drafted_preparation
 from test_tabular_run import execute
 from test_tabular_split_pause import _advance
 
-from hypotrail.core import artifacts, canonical, decisions, lock, scorers, study as layout, study_write, write_journal
-from hypotrail.core.errors import IntegrityError, InvalidInputError
+from hypotrail.core import artifacts, canonical, decisions, lock, revisions, scorers, study as layout, study_write, write_journal
+from hypotrail.core.errors import HypotrailError, IntegrityError, InvalidInputError
 from hypotrail.ml.tabular import development, diagnostics, exploration_records, models_records, variants as variant_configs
 from hypotrail.ml.tabular.configuration import Preparation
 
@@ -541,12 +541,70 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         assert variants["state"] == "current" and variants["results"] == []
         assert variants["decision"] == {"option_id": kept["option_id"], "decision_id": kept["decision_id"], "level": None}
         assert variants["value_words"] == kept["option"] and held["steps"]["current"]["n"] == 11
-        assert held["pause"]["kind"] == "blocked" and held["pause"]["options"] == []
-        assert held["pause"]["cited_ids"] == [*cited, kept["decision_id"]]
+        assert held["pause"] is None
+        assert [command["arguments"][1] for command in held["steps"]["current"]["work"]["commands"]] == [
+            f"--config={configuration}" for configuration in chosen
+        ]
         assert write_journal.entries(study) == journal
 
-        # Seed the existing Development writer with the preparation already verified
-        # for this synthetic Study. Production dispatch remains outside this read.
+        # A fresh Advance owns only the authorized fits. Compare its receipts with
+        # the ordinary writer below, and refuse wrong slot/sequence before reading points.
+        native = tmp_path / "synthetic-native-variant-fits"
+        shutil.copytree(study, native)
+        from hypotrail.ml.tabular import journey as tabular_journey, run as tabular_run
+        token = tabular_journey.models_handoff(native, spec, layout.tabular_workload_ref(spec))
+        requests = models_records.variant_requests(spec, kept, chosen)
+        with monkeypatch.context() as guard:
+            guard.setattr(development, "read", no_inventory)
+            guard.setattr(Preparation, "from_study", no_inventory)
+            with pytest.raises(IntegrityError):
+                tabular_run.fit_model(native, token, chosen[1], requests[1], read_sequence=len(journal))
+            with pytest.raises(IntegrityError):
+                tabular_run.fit_model(native, token, chosen[0], "synthetic-wrong-request", read_sequence=len(journal))
+            decision_path, = (native / decisions.DECISIONS_DIR).glob(f"*-{kept['decision_id']}.json")
+            original = decision_path.read_bytes()
+            decision_path.write_bytes(canonical.dumps({**kept, "cited_ids": cited[:-1]}))
+            with pytest.raises(IntegrityError):
+                tabular_run.fit_model(native, token, chosen[0], requests[0], read_sequence=len(journal))
+            decision_path.write_bytes(original)
+            # Unjournaled Attempt manifests already consume revision budget. The
+            # writer must count them again after the selection was captured.
+            manifest = layout.read_manifest(native, token.models.progress[1].attempt_id)
+            for digit, configuration in enumerate(("ridge_nested_cv", "drop_group:Engine"), 1):
+                identifier = f"bbbbbbbb-0000-4000-8000-{digit:012d}"
+                effective = {**manifest["effective_config"], "study_revision": revisions.identity(spec),
+                             "configuration": {"id": configuration, "declared": {"kind": configuration}}}
+                path = native / layout.attempt_manifest_path(identifier)
+                path.parent.mkdir()
+                path.write_bytes(canonical.dumps({
+                    **manifest, "attempt_id": identifier, "request_id": f"synthetic-used-{digit}",
+                    "effective_config": effective, "effective_config_digest": canonical.digest(effective),
+                }))
+            with pytest.raises(IntegrityError):
+                tabular_run.fit_model(native, token, chosen[0], requests[0], read_sequence=len(journal))
+            for digit in (1, 2):
+                path = native / layout.attempt_manifest_path(f"bbbbbbbb-0000-4000-8000-{digit:012d}")
+                path.unlink()
+                path.parent.rmdir()
+        assert write_journal.entries(native) == journal
+        code, advanced_variants, err = _advance(native, len(journal), "synthetic-advance-variants")
+        assert code == 0 and err == "", advanced_variants
+        assert [item["command"] for item in advanced_variants["ran"]] == ["run", "run"]
+        assert advanced_variants["pause"]["position"]["n"] == 12 and advanced_variants["pause"]["kind"] == "blocked"
+        assert advanced_variants["pause"]["then"] is None
+        approved = canonical.loads(REFERENCE.with_name("11-model_variant.chat.json").read_bytes())
+        lines = [item["text"] for item in approved[-1]["parts"] if item.get("k") == "eng"]
+        assert [item["line"] for item in advanced_variants["ran"]] == lines[:2]
+        assert advanced_variants["panel_line"] == [{"text": lines[-1]}]
+        written = write_journal.entries(native)[len(journal):]
+        assert [entry["request_id"] for entry in written[1::2]] == list(requests)
+        native_manifests = [layout.read_manifest(native, end["written"][0]["id"]) for end in written[1::2]]
+        with monkeypatch.context() as guard:
+            guard.setattr(development, "read", no_inventory)
+            with pytest.raises(HypotrailError) as stale_token:
+                tabular_run.fit_model(native, token, chosen[0], requests[0], read_sequence=len(journal))
+        assert stale_token.value.code == "STUDY_CHANGED"
+        assert write_journal.entries(native) == [*journal, *written]
         receipt_study = tmp_path / "synthetic-variant-receipts"
         shutil.copytree(study, receipt_study)
         receipt_journal = journal
@@ -569,7 +627,21 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
                 assert row["results"] == attempts
                 assert row["state"] == ("done" if len(attempts) == len(chosen) else "current")
                 assert progress["steps"]["current"]["n"] == (12 if len(attempts) == len(chosen) else 11)
-                assert progress["pause"]["kind"] == "blocked" and progress["pause"]["then"] is None
+                if len(attempts) == len(chosen):
+                    assert progress["pause"]["kind"] == "blocked" and progress["pause"]["then"] is None
+                else:
+                    assert progress["pause"] is None and len(progress["steps"]["current"]["work"]["commands"]) == 1
+                    resume = tmp_path / "synthetic-resume-variants"
+                    shutil.copytree(receipt_study, resume)
+                    code, resumed, err = _advance(resume, len(receipt_journal), "synthetic-resume-variants")
+                    assert code == 0 and not err and [item["command"] for item in resumed["ran"]] == ["run"]
+                    assert write_journal.entries(resume)[:len(receipt_journal)] == receipt_journal
+                ordinary = ran["attempt"]
+                recorded = native_manifests[len(attempts) - 1]
+                assert recorded["effective_config"] == ordinary["effective_config"]
+                assert [(ref["role"], ref["sha256"]) for ref in recorded["output_refs"][:-1]] == [
+                    (ref["role"], ref["sha256"]) for ref in ordinary["output_refs"][:-1]
+                ]
                 assert write_journal.entries(receipt_study) == receipt_journal
 
         with monkeypatch.context() as fixture:

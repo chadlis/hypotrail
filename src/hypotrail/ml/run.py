@@ -41,7 +41,7 @@ from hypotrail.ml.predictions import PARAMETERS_NAME, PREDICTIONS_NAME
 from hypotrail.ml.study import DOMAIN, MODE, PROTOCOL_CHANGED_MESSAGE, protocol_content
 
 if TYPE_CHECKING:
-    from hypotrail.ml.tabular.models_records import ModelsEvidence
+    from hypotrail.ml.tabular.models_records import ModelsEvidence, VariantEvidence
 
 COMMAND = study_write.RUN_ML
 OBSERVATIONS_COLUMNS = ["row_id", "status", "reason", "y_pred_raw", "y_pred"]
@@ -75,7 +75,7 @@ def run_ml(
     retry_of: str | None = None,
     examples_dir: Path | None = None,
     read_sequence: int | None = None,
-    _models_evidence: "ModelsEvidence | None" = None,
+    _models_evidence: "ModelsEvidence | VariantEvidence | None" = None,
 ) -> tuple[dict, bool]:
     """Run (or replay) one request under the Study's writer lock; a second writer is refused at once."""
     study = Path(study)
