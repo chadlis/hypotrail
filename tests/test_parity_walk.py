@@ -1012,3 +1012,110 @@ def layout_comparisons(study):
     from hypotrail.core import study as layout
 
     return layout.comparison_records(study)
+
+
+# T19c: the defensibility pill and the end's "What the study can claim", derived from the Study's records at every
+# kept state and compared with the old engine's capture of the same state.
+_PANEL_COPY = json.loads((ROOT / "src" / "hypotrail" / "ml" / "tabular" / "journey" / "texts.json").read_bytes())["data"]["panel"]
+
+
+def _twin_defensibility(state):
+    digest = json.loads(REFERENCE.with_name(f"{state}.json").read_bytes())["digest"]
+    captured, limits = digest["defensibility"], digest["texts"]["en"]["limits"]
+    return {
+        "state": captured["kind"], "count": captured["count"],
+        "items": [{**item, "text": limits[item["id"]]} for item in captured["items"]],
+        "points": captured["checklist"],
+    }
+
+
+@pytest.mark.parametrize("state", KEPT_STATES)
+def test_the_defensibility_pill_holds_the_twins_points_at_every_kept_state(comparison_walk, state):
+    _, _, _, kept = comparison_walk
+    read = json.loads(kept[f"{state}.journey.out"])
+    assert read["pills"]["defensible"] == _twin_defensibility(state)
+
+
+def test_the_defensibility_pill_reads_points_then_limits(comparison_walk):
+    _, _, _, kept = comparison_walk
+    pill = _PANEL_COPY["page"]["defensible"]
+    words = [
+        pill[defensible["state"]]["template"].format(n=defensible["count"])
+        for defensible in (json.loads(kept[f"{state}.journey.out"])["pills"]["defensible"] for state in KEPT_STATES)
+    ]
+    assert words == ["Defensible at the end · 4 points"] * 12 + ["Defensible at the end · 5 points"] * 4 + [
+        "Defensible at the end · 4 points", "Defensible · 2 limits",
+    ]
+
+
+def _twin_claim_rows():
+    """The rows of the twin's end table: each cell's text, with its figures masked."""
+    elements = json.loads(REFERENCE.with_name("15-done.dom.json").read_bytes())["current"]
+    start = next(index for index, element in enumerate(elements) if element.get("text") == "What the study can claim")
+    table = next(index for index in range(start, len(elements)) if "data-dev-final" in elements[index]["data"])
+    rows, row = [], None
+    for element in elements[table + 1:]:
+        if element["tag"] in ("div", "figure"):
+            break
+        if element["tag"] == "tr" and "data-config" in element["data"]:
+            row = []
+            rows.append(row)
+        elif row is not None and "ht-rowhead" not in element["classes"] and element["tag"] in ("data", "td") and element["text"]:
+            row.append(_masked(element["text"]) if element["tag"] == "data" else element["text"])
+    return rows
+
+
+def test_the_end_claims_what_the_twin_claims(comparison_walk):
+    study, _, _, kept = comparison_walk
+    for state in KEPT_STATES[:-1]:
+        assert json.loads(kept[f"{state}.journey.out"])["claims"] is None, state
+    claims = json.loads(kept["18-done.journey.out"])["claims"]
+    conclusion = _decision(study, "conclusion")
+    assert claims["conclusion"] == {
+        "decision_id": "UUID", "verdict": "adopt_model", "text": conclusion["option"], "channel": "chat_relayed",
+    }
+    assert (claims["metric"], claims["unit"]) == ("mae", "mpg")
+    assert [(row["configuration"], row["chosen"]) for row in claims["configurations"]] == [
+        ("linear", True), ("ridge_nested_cv", False), ("ebm", False), ("mean_baseline", False),
+    ]
+    copy = _PANEL_COPY["figures"]["devFinal"]
+
+    def text(cell):
+        return _masked(cell["text"]) if cell else copy["notMeasured"]
+
+    made = [[text(row["development"]), text(row["final"])] for row in claims["configurations"]]
+    made.append([text(claims["difference"]["development"]), text(claims["difference"]["final"])])
+    verdicts = {"met": copy["met"], "not_met": copy["notMet"], "uncertain": copy["uncertain"]}
+    made.append([
+        copy["criterionCell"]["template"].format(
+            bound=f'{_masked(side["bound"]["text"])} {claims["unit"]}', verdict=verdicts[side["status"]],
+        )
+        for side in (claims["criterion"]["development"], claims["criterion"]["final"])
+    ])
+    twin = _twin_claim_rows()
+    twin[-1] = [_masked(cell) for cell in twin[-1]]
+    assert made == twin
+    assert claims["difference"]["configuration"] == "linear"
+    # Each figure is the value at its path in the cited Comparison, its interval beside it.
+    code, read, err = run_json("journey", "--study", study, "--part", "all")
+    assert code == 0 and err == ""
+    claims = read["claims"]
+    records = {record["comparison_id"]: record for record in layout_comparisons(study)}
+
+    def at(record_id, path):
+        value = records[record_id]
+        for key in path.split("."):
+            value = value[key]
+        return value
+
+    cells = [cell for row in claims["configurations"] for cell in (row["development"], row["final"]) if cell]
+    for cell in [*cells, claims["difference"]["development"], claims["difference"]["final"]]:
+        assert at(cell["record_id"], cell["path"]) == cell["value"]
+        model = cell["path"].rsplit(".", 1)[0] if cell["path"].startswith("tabular.models.") else None
+        interval = at(cell["record_id"], f"{model}.intervals.mae") if model else at(cell["record_id"], "tabular.differences.mae")
+        assert (interval["low"], interval["high"]) == (cell["low"], cell["high"])
+    minimum = journey.applied_criterion(json.loads((ROOT / "examples" / "auto_mpg" / "workload.json").read_bytes()), read["steps"])["min_share"]
+    for side in claims["criterion"].values():
+        bound = side["bound"]
+        assert bound["reference"] == at(bound["record_id"], bound["path"]) and bound["minimum"] == minimum
+        assert math.isclose(bound["value"], bound["reference"] * (1 - minimum))

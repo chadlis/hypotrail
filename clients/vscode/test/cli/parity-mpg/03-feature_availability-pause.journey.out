@@ -133,6 +133,7 @@
   ],
   "total": 14
  },
+ "claims": null,
  "deliverables": [],
  "glossary": {
   "baseline": {
@@ -506,7 +507,66 @@
  },
  "pills": {
   "defensible": {
-   "points": [],
+   "count": 4,
+   "items": [
+    {
+     "id": "unconfirmed_decisions",
+     "severity": "not_final",
+     "text": "Not confirmed by you yet: the feature availability, the split, the error measure, the success criterion, the preparation of the variables, the variant to compare, the model choice, the opening of the final test and the conclusion."
+    },
+    {
+     "id": "validation_is_not_independent",
+     "severity": "not_final",
+     "text": "Validation rows are used to compare the models and to choose one, so validation errors are not independent evidence of future error."
+    },
+    {
+     "id": "final_test_sealed",
+     "severity": "not_final",
+     "text": "The final test is still sealed: every figure so far is development evidence, measured on rows used to explore, fit, and choose."
+    },
+    {
+     "id": "public_data_already_explored",
+     "severity": "context",
+     "text": "The data were explored or published before this study; its rows are not unseen."
+    },
+    {
+     "id": "grouped_split_unsupported",
+     "severity": "caveat",
+     "text": "Rows that share a value of car_name can fall in both partitions: this version has no grouped split, so a split reports how many group values its partitions share instead of preventing it. Validation rows of a shared group are not independent of the training rows."
+    },
+    {
+     "id": "no_causality",
+     "severity": "context",
+     "text": "Associations in observational data do not show that acting on a variable would change the outcome."
+    },
+    {
+     "id": "workbench_not_tracked",
+     "severity": "context",
+     "text": "Experiments in the notebook workbench are not recorded and are not decisions."
+    }
+   ],
+   "points": [
+    {
+     "done": false,
+     "id": "framing_in_your_words"
+    },
+    {
+     "done": false,
+     "id": "model_chosen_by_you"
+    },
+    {
+     "done": false,
+     "id": "final_test_opened_once"
+    },
+    {
+     "done": false,
+     "id": "conclusion_written"
+    },
+    {
+     "done": true,
+     "id": "no_stale_figure"
+    }
+   ],
    "state": "pending"
   },
   "final_test": {

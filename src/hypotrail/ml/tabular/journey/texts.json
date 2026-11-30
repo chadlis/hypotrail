@@ -1327,7 +1327,13 @@
             "time_and_entity": "The data have no time column or entity identifier, so the study cannot check drift over time or repeated entities across partitions.",
             "time": "The data have no time column and no declared order, so the study cannot check drift over time.",
             "entity": "The data have no entity identifier, so the study cannot check whether the same entity appears in several partitions."
-          }
+          },
+          "workbench_not_tracked": "Experiments in the notebook workbench are not recorded and are not decisions.",
+          "partition": {
+            "validation_is_not_independent": "Validation rows are used to compare the models and to choose one, so validation errors are not independent evidence of future error.",
+            "grouped_split_unsupported": "Rows that share a value of {column} can fall in both partitions: this version has no grouped split, so a split reports how many group values its partitions share instead of preventing it. Validation rows of a shared group are not independent of the training rows."
+          },
+          "final_test_sealed": "The final test is still sealed: every figure so far is development evidence, measured on rows used to explore, fit, and choose."
         }
       },
       "headlines": {
