@@ -11,12 +11,12 @@ PROFILES = {
     "468": (
         "tabular-framing",
         {
-            "README.md": "c49c79527b1f44af956566b52bcdb7f681827186",
+            "README.md": "880d4decbbf776eac4e94a8e4515d838f6274c93",
             "docs/handbook/chapters/22-tabular-regression-track.html": "95cefe6d334346d37ed3c614f4098f0bb248b666",
-            "docs/handbook/handbook.html": "15b2257459ed4a49be36fff4643c7c0ddf9347b8",
+            "docs/handbook/handbook.html": "e3ff017a30450b0017086ea08041b49d8c98e984",
             "examples/auto_mpg/workload.json": "819668fd1fc79271feb3c9394e4f739d5e648026",
             "scripts/parity/port_content.py": "efc4ec799ae3d3e034404a186bca9ef5c0fb4a9e",
-            "src/hypotrail/cli.py": "60f7141f7e292289c95373f5e2982afbbe4d89f9",
+            "src/hypotrail/cli.py": "a4d32b280e9592eb6281925d46fc158e5907b8aa",
             "src/hypotrail/core/cite.py": "3ebe8571594712aa490e1d1ffdfd9d64bb206e17",
             "src/hypotrail/core/explorations.py": "28340dc5ec79d8e17157b6d2743675692c3ea9da",
             "src/hypotrail/core/journey.py": "07b1a5b480a64f3d93d3e188188123060f051919",
