@@ -83,10 +83,10 @@ def _value(cell: str, kind: str, *, target: bool) -> float | str | None:
     return cell
 
 
-def assignments(study: Path, spec: dict) -> tuple[dict[str, str], dict]:
+def assignments(study: Path, spec: dict, *, read_verified=None) -> tuple[dict[str, str], dict]:
     """Read the verified assignment and return only development IDs and fold labels."""
     population = next(entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == "memberships")
-    memberships = artifacts.read_verified(study, population)
+    memberships = (read_verified or artifacts.read_verified)(study, population)
     assignments = csv.DictReader(io.StringIO(memberships.decode("utf-8"), newline=""))
     return {row["row_id"]: row["fold"] for row in assignments if row["partition"] == DEV}, population
 
@@ -99,9 +99,9 @@ def _invalid_export() -> IntegrityError:
     return IntegrityError("DATA_INTEGRITY", "The export does not match the declared development rows and folds.", stage="integrity")
 
 
-def project(study: Path, spec: dict, declaration: dict, *, expected_digest: str | None = None) -> ProjectedDevelopment:
+def project(study: Path, spec: dict, declaration: dict, *, expected_digest: str | None = None, read_verified=None) -> ProjectedDevelopment:
     """Verify the complete file and membership before making any value available."""
-    expected, population = assignments(study, spec)
+    expected, population = assignments(study, spec, read_verified=read_verified)
     raw, digest = _read_file(expected_digest=expected_digest)
     columns = declaration["columns"]
     try:
@@ -122,7 +122,7 @@ def project(study: Path, spec: dict, declaration: dict, *, expected_digest: str 
     return ProjectedDevelopment(tuple(packed), tuple(int(expected[key]) for key in packed), digest, population, packed, columns, declaration["target_column"])
 
 
-def read(study: Path, spec: dict, declaration: dict, *, expected_digest: str | None = None) -> Development:
+def read(study: Path, spec: dict, declaration: dict, *, expected_digest: str | None = None, read_verified=None) -> Development:
     """Read every field for fitting and Assessment of development results."""
-    export = project(study, spec, declaration, expected_digest=expected_digest)
+    export = project(study, spec, declaration, expected_digest=expected_digest, read_verified=read_verified)
     return Development(export.ids, export.folds, export.cells(export.ids, tuple(declaration["columns"])), export.digest, export.population)

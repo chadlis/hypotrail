@@ -28,6 +28,7 @@ import io
 import json
 import shutil
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from hypotrail.core import artifacts, attempts, canonical, data, environment, exposure, protocol_check, study_write
 from hypotrail.core import study as layout
@@ -38,6 +39,9 @@ from hypotrail.ml.metrics import declared_partition
 from hypotrail.ml.partitions import TRAIN
 from hypotrail.ml.predictions import PARAMETERS_NAME, PREDICTIONS_NAME
 from hypotrail.ml.study import DOMAIN, MODE, PROTOCOL_CHANGED_MESSAGE, protocol_content
+
+if TYPE_CHECKING:
+    from hypotrail.ml.tabular.models_records import ModelsEvidence
 
 COMMAND = study_write.RUN_ML
 OBSERVATIONS_COLUMNS = ["row_id", "status", "reason", "y_pred_raw", "y_pred"]
@@ -71,12 +75,17 @@ def run_ml(
     retry_of: str | None = None,
     examples_dir: Path | None = None,
     read_sequence: int | None = None,
+    _models_evidence: "ModelsEvidence | None" = None,
 ) -> tuple[dict, bool]:
     """Run (or replay) one request under the Study's writer lock; a second writer is refused at once."""
     study = Path(study)
     study_write.check_arguments(COMMAND, read_sequence, request_id)
     layout.read_spec(study)  # a folder that is no Study is refused before a lock file is created in it
     with study_write.locked(study, COMMAND, request_id, read_sequence=read_sequence, has_attempt=True) as write:
+        if _models_evidence is not None:
+            from hypotrail.ml.tabular.run import fit_model_locked
+
+            return fit_model_locked(study, write, _models_evidence, config_id, partition, request_id, retry_of)
         return _run_locked(study, write, config_id, partition, request_id, retry_of=retry_of, examples_dir=examples_dir)
 
 
