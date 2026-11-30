@@ -79,6 +79,20 @@ def writer_lock(study):
         os.close(descriptor)  # closing releases the lock
 
 
+@contextlib.contextmanager
+def reader_lock(study: Path):
+    """Keep an existing Study stable for a multi-file read without creating a lock file."""
+    fcntl = _fcntl()
+    with artifacts.open_owned(study, LOCK_FILE) as source:
+        try:
+            fcntl.flock(source, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except OSError as error:
+            if error.errno in _BUSY:
+                raise _locked(study) from None
+            raise
+        yield
+
+
 def is_held(study) -> bool:
     """True while a live writer holds the Study's lock. Read-only: it creates and writes nothing."""
     fcntl = _fcntl()

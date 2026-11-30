@@ -371,13 +371,15 @@ def _recorded_features(study: Path, spec: dict, declaration: dict, linear_config
 
 
 def _feature_types(
-    study: Path, spec: dict, declaration: Mapping, numeric: Sequence[str], categorical: Sequence[str],
+    study: Path, spec: dict, declaration: Mapping, numeric: Sequence[str], categorical: Sequence[str], *, read_verified=None,
 ) -> dict[str, str]:
     columns = declaration["columns"]
     ref = next((entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == SAMPLING_ROLE), None)
     if ref is None:
         return {name: columns[name]["type"] for name in (*categorical, *numeric)}
-    sampling = canonical.loads(artifacts.read_verified(study, ref))
+    if read_verified is not None and (ref["path"] != "artifacts/sampling.json" or ref["media_type"] != "application/json"):
+        raise IntegrityError("ARTIFACT_INTEGRITY", "The frozen column order requires the Study sampling artifact.", stage=_STAGE)
+    sampling = canonical.loads((read_verified or artifacts.read_verified)(study, ref))
     order = sampling.get("columns") if isinstance(sampling, dict) else None
     if (not isinstance(order, list) or len(order) != len(columns)
             or not all(isinstance(name, str) for name in order) or set(order) != columns.keys()):
@@ -443,18 +445,41 @@ def _read_development_points(
     if ids != baseline_ids:
         raise IntegrityError("DATA_INTEGRITY", "The Assessments used different development rows.", stage=_STAGE)
     points_by_id = dict(zip(ids, zip(observed, predicted, baseline_predictions, strict=True), strict=True))
-    values, fitted, reference = zip(*(points_by_id[row_id] for row_id in data.ids), strict=True)
+    return _summarize_development(declaration, feature_types, data.ids, data.rows, points_by_id)
+
+
+def choice_diagnostics(
+    study: Path, spec: dict, declaration: Mapping, preparation: Preparation, digest: str,
+    targets: Mapping, linear: Mapping, baseline: Mapping, *, read_verified,
+) -> dict:
+    """Use the Model choice points and the fitted features of the pinned Development export."""
+    evaluator.refuse_protected(spec, stage=_STAGE)
+    features = _feature_types(study, spec, declaration, preparation.numeric, preparation.categorical, read_verified=read_verified)
+    projected = development.project(study, spec, declaration, expected_digest=digest, read_verified=read_verified)
+    if set(projected.ids) != targets.keys() or targets.keys() != linear.keys() or targets.keys() != baseline.keys():
+        raise IntegrityError("DATA_INTEGRITY", "The Assessments used different development rows.", stage=_STAGE)
+    periods = [name for name, column in declaration["columns"].items() if column["role"] == "time"]
+    selected = tuple(dict.fromkeys((*features, declaration["target_column"], *(periods if len(periods) == 1 else ()))))
+    rows = projected.cells(projected.ids, selected)
+    points_by_id = {identifier: (targets[identifier], linear[identifier], baseline[identifier]) for identifier in projected.ids}
+    return _summarize_development(declaration, features, projected.ids, rows, points_by_id)
+
+
+def _summarize_development(
+    declaration: Mapping, feature_types: Mapping, ids: Sequence[str], source_rows: Sequence[Mapping], points_by_id: Mapping,
+) -> dict:
+    values, fitted, reference = zip(*(points_by_id[row_id] for row_id in ids), strict=True)
     target = declaration["target_column"]
-    if any(row[target] != value for row, value in zip(data.rows, values, strict=True)):
+    if any(row[target] != value for row, value in zip(source_rows, values, strict=True)):
         raise IntegrityError("DATA_INTEGRITY", "The References differ from the development targets.", stage=_STAGE)
 
     columns = declaration["columns"]
     periods = [name for name, column in columns.items() if column["role"] == "time"]
     period = periods[0] if len(periods) == 1 else None
-    rows = {row_id: {name: row[name] for name in feature_types} for row_id, row in zip(data.ids, data.rows, strict=True)}
+    rows = {row_id: {name: row[name] for name in feature_types} for row_id, row in zip(ids, source_rows, strict=True)}
     if period is not None:
         integer = columns[period]["type"] == "integer"
-        for row_id, row in zip(data.ids, data.rows, strict=True):
+        for row_id, row in zip(ids, source_rows, strict=True):
             value = row[period]
             rows[row_id][period] = int(value) if integer and value is not None else value
     try:

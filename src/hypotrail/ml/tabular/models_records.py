@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from hypotrail.core import artifacts, canonical, contracts, decisions, evaluator, exposure, requests, revisions, scorers, study_write, write_journal
+from hypotrail.core import artifacts, canonical, contracts, decisions, evaluator, exposure, lock, requests, revisions, scorers, study_write, write_journal
 from hypotrail.core import study as layout
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
@@ -835,6 +835,12 @@ def choice_comparison_receipts(
     evidence: ModelsEvidence, entries: Sequence[Mapping], decision: Mapping, chosen: Sequence[str], assessments: Sequence[str],
 ) -> tuple[str, ...]:
     """Read only the Comparison manifests linked to the verified current-revision Assessments."""
+    return tuple(record["comparison_id"] for record in _choice_comparison_records(evidence, entries, decision, chosen, assessments))
+
+
+def _choice_comparison_records(
+    evidence: ModelsEvidence, entries: Sequence[Mapping], decision: Mapping, chosen: Sequence[str], assessments: Sequence[str],
+) -> tuple[dict, ...]:
     evaluator.refuse_protected(evidence.spec, stage=_STAGE)
     if not chosen or len(chosen) != len(assessments) or decision["revision"] != evidence.spec["revision"]:
         raise _invalid_prefix()
@@ -874,7 +880,7 @@ def choice_comparison_receipts(
             if ref.get("path") != relative or ref.get("role") != role or ref.get("media_type") != media_type:
                 raise _invalid_prefix()
             _require_owned_path(evidence.study, relative)
-        results.append(identifier)
+        results.append(record)
     return tuple(results)
 
 
@@ -1030,6 +1036,126 @@ def choice_sides_locked(
         return check_side(study, spec, identifier, assessment, side.observation, side.manifest)
 
     return checked(control_id, baseline), checked(candidate_id, selected[slot - 1] if slot else linear)
+
+
+def _choice_criterion(evidence: ModelsEvidence, entries: Sequence[Mapping], metric: str, comparison_end: int) -> dict:
+    """Verify the original framing rule and any subsequent criterion-only changes."""
+    from hypotrail.ml.tabular.journey import criterion_id, criterion_options
+
+    revision = evidence.spec["revision"]
+    minted = [item["id"] for entry in entries for item in entry.get("written", ()) if item["kind"] == study_write.DECISION]
+    names = [f"{position:06d}-{identifier}.json" for position, identifier in enumerate(minted, 1)]
+    if (
+        len(set(minted)) != len(minted) or any(not _ID.fullmatch(identifier) for identifier in minted)
+        or layout.record_names(evidence.study, decisions.DECISIONS_DIR) != names
+    ):
+        raise _invalid_prefix()
+    recorded = {}
+    for name, identifier in zip(names, minted, strict=True):
+        row = _owned_record(evidence.study, f"{decisions.DECISIONS_DIR}/{name}")
+        if row.get("decision_id") != identifier or not decisions.receipt_matches(entries, row):
+            raise _invalid_prefix()
+        recorded[identifier] = row
+    original = [row for row in recorded.values() if row["write_sequence"] < comparison_end]
+
+    def latest(step):
+        rows = decisions.history_in_scope(original, f"journey:{step}", revision)
+        if not rows:
+            raise _invalid_prefix()
+        row = max(rows, key=lambda item: item["write_sequence"])
+        if not row["applies"] or row["cited_ids"] != [revision] or row["read_sequence"] not in (None, row["write_sequence"] - 1):
+            raise _invalid_prefix()
+        return row
+
+    measure = latest("error_metric")
+    criterion = latest("success_criterion")
+    options = {criterion_id(choice["value"]): choice["value"] for choice in criterion_options(evidence.declaration, metric)}
+    if (
+        measure["option_id"] != metric or criterion["option_id"] not in options
+        or not measure["write_sequence"] < criterion["write_sequence"] < evidence.continuation["write_sequence"]
+    ):
+        raise _invalid_prefix()
+    for offset in range(comparison_end, len(entries), 2):
+        pair = entries[offset:offset + 2]
+        identifier, = _written_ids(pair, study_write.DECIDE, pair[0]["request_id"], study_write.DECISION)
+        changed = recorded[identifier]
+        if (
+            changed["question_id"] != "journey:success_criterion" or changed["revision"] != revision
+            or changed["write_sequence"] != offset + 1 or changed["read_sequence"] not in (None, offset)
+            or changed["cited_ids"] != [revision] or changed["option_id"] not in options
+        ):
+            raise _invalid_prefix()
+        criterion = changed
+    return {
+        "decision_id": criterion["decision_id"], "measure_decision_id": measure["decision_id"], "value": options[criterion["option_id"]],
+    }
+
+
+def choice_selection_evidence(
+    token: VariantEvidence, *, criterion_for: str | None = None, include_diagnostics: bool = False,
+) -> dict | None:
+    """Derive the fold selection and, when requested, authenticate one candidate's paired criterion outcome."""
+    from hypotrail.ml.tabular import comparison, diagnostics, journey
+
+    evidence, decision, chosen, fits = token
+    study = evidence.study
+    with lock.reader_lock(study):
+        spec = layout.read_owned_spec(study)
+        evaluator.refuse_protected(spec, stage=_STAGE)
+        entries = [
+            _owned_record(study, f"{write_journal.JOURNAL_DIR}/{name}")
+            for name in layout.record_names(study, write_journal.JOURNAL_DIR)
+        ]
+        if spec != evidence.spec or len(entries) != evidence.sequence or canonical.digest(entries) != evidence.journal_digest:
+            raise _invalid_prefix()
+        if not chosen or len(fits) != len(chosen):
+            return None
+        _, variants = _verify_variant_choice(study, spec, entries, token)
+        assessments = variant_assessment_receipts(evidence, entries, decision, fits)
+        if len(assessments) != len(fits):
+            return None
+        comparisons = _choice_comparison_records(evidence, entries, decision, chosen, assessments)
+        if len(comparisons) != 1 + len(fits):
+            return None
+        comparison_end = decision["write_sequence"] + 1 + 4 * len(fits) + 2 * len(comparisons)
+
+        baseline, linear = evidence.records
+        scorer = scorers.get(evidence.scorer_id)
+
+        def side(model, identifier):
+            scored = _verify_assessment(
+                study, spec, identifier, model.observation["observation_set_id"], model.references,
+                scorer, evidence.declaration["memberships"][DEV], owned_handles=True,
+            )
+            return comparison.check_side(study, spec, identifier, scored, model.observation, model.manifest)
+
+        control = side(baseline, baseline.ids.assessment_id)
+        candidates = {"linear": side(linear, linear.ids.assessment_id)}
+        for name, variant, identifier in zip(chosen, variants, assessments, strict=True):
+            candidates[name] = side(variant, identifier)
+        criterion = None
+        if criterion_for is not None or len(entries) != comparison_end:
+            criterion = _choice_criterion(evidence, entries, scorer.metric_id, comparison_end)
+        numeric_check = None
+        if criterion_for is not None:
+            if criterion_for not in candidates:
+                raise _invalid_prefix()
+            record = comparisons[("linear", *chosen).index(criterion_for)]
+            numeric_check = (record, evidence.declaration["resampling"])
+        points = comparison.read_selection_points(study, control, candidates, read_verified=read_owned_verified)
+        derived = comparison.fold_selection(control, candidates, points, metric=scorer.metric_id, verify_summary=numeric_check)
+        result = {"comparison_ids": tuple(row["comparison_id"] for row in comparisons), "metric": scorer.metric_id, **derived}
+        if criterion_for is not None:
+            result["verified_comparison"] = {"comparison_id": record["comparison_id"], "tabular": record["tabular"]}
+            result["criterion"] = {
+                **criterion, "assessment": journey.criterion_assessment(criterion["value"], record, configuration=criterion_for),
+            }
+        if include_diagnostics:
+            result["diagnostics"] = diagnostics.choice_diagnostics(
+                study, spec, evidence.declaration, evidence.preparation, evidence.development_sha256,
+                points.targets, points.predictions["linear"], points.reference, read_verified=read_owned_verified,
+            )
+        return result
 
 
 def variant_selection(
