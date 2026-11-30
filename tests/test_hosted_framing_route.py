@@ -49,6 +49,8 @@ def test_admitted_framing_stage_preserves_the_protected_input_boundary():
     ("symlink-workload", (1, "TABULAR_DEVELOPMENT_REFUSED\n")),
     ("accepted", (1, "TABULAR_DEVELOPMENT_REFUSED\n")),
     ("leak", (1, "TABULAR_DEVELOPMENT_REFUSED\n")),
+    ("diagnosed", (1, "T19_FRAMING_FAILED stage=advance-train_eda cause=timeout\nTABULAR_DEVELOPMENT_REFUSED\n")),
+    ("diagnosed-leak", (1, "TABULAR_DEVELOPMENT_REFUSED\n")),
 ])
 def test_real_shell_routes_framing_with_readonly_mounts_and_fixed_verdicts(tmp_path, control, expected):
     replay = step("Replay the development Configurations in the offline worker")
@@ -83,6 +85,12 @@ with open(os.environ["TRACE"], "a") as trace:
     trace.write(json.dumps(args) + "\\n")
 assert "PARITY_LEARNING_READ_TOKEN" not in os.environ
 mode = args[args.index("/trusted/scripts/parity/run_hosted_tabular_framing.py") + 1]
+if mode == "replay" and os.environ["CONTROL"] == "diagnosed":
+    print("T19_FRAMING_FAILED stage=advance-train_eda cause=timeout")
+    raise SystemExit(1)
+if mode == "replay" and os.environ["CONTROL"] == "diagnosed-leak":
+    print("T19_FRAMING_FAILED stage=advance-train_eda cause=timeout 23.53")
+    raise SystemExit(1)
 if os.environ["CONTROL"] == "worker-refusal":
     print("Synthetic suppressed diagnostic", file=sys.stderr)
     raise SystemExit(1)
@@ -107,7 +115,7 @@ raise SystemExit(1)
         assert not trace.exists()
         return
     invocations = [json.loads(line) for line in trace.read_text().splitlines()]
-    assert len(invocations) == (1 if control == "worker-refusal" else 2)
+    assert len(invocations) == (1 if control in ("worker-refusal", "diagnosed", "diagnosed-leak") else 2)
     for mode, args in zip(("replay", "probe"), invocations):
         assert "--read-only" in args and "--log-driver" in args
         assert args[args.index("--network") + 1] == "none"

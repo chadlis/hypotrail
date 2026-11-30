@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 # Python's isolated script mode leaves the script directory off sys.path.
@@ -35,6 +36,25 @@ VALUES = ("continue", "declared", "keep:[]", "declared", "mae", "mae_reduction:0
 
 class FramingMismatch(ValueError):
     """A served framing state differs from the approved public projection."""
+
+
+# One replay command runs Step 9's twelve explorations as child processes; give it room.
+COMMAND_TIMEOUT = 90
+# The only diagnostic a failed replay prints: where it stopped and the class of failure, never a value.
+STAGE = ["inputs"]
+CAUSES = (
+    (FramingMismatch, "mismatch"), (subprocess.TimeoutExpired, "timeout"), (subprocess.CalledProcessError, "exit"),
+    (json.JSONDecodeError, "output"), (ValueError, "output"), ((KeyError, TypeError, IndexError), "shape"),
+)
+
+
+def at(stage):
+    STAGE[0] = stage
+
+
+def diagnosis(error):
+    cause = next((name for kinds, name in CAUSES if isinstance(error, kinds)), "other")
+    return f"T19_FRAMING_FAILED stage={STAGE[0]} cause={cause}"
 
 
 def require(condition):
@@ -110,6 +130,7 @@ def replay_framing(command, study, expected):
 
     def adopt(index, value, *selectors):
         nonlocal sequence
+        at(f"state-{index + 1:02d}")
         pause = check_pause(read(*selectors), expected[index], sequence)
         value_field = pause.get("value")
         require(value == (value_field["id"] if value_field is not None else "continue"))
@@ -120,6 +141,7 @@ def replay_framing(command, study, expected):
             and sum(bool(re.fullmatch("[0-9a-f]{64}", item)) for item in citations) == 1
             and all(re.fullmatch("(?:exploration-)?[0-9a-f]{64}", item) for item in citations)
         )
+        at(f"decide-{index + 1:02d}")
         recorded = command(
             "decide", "--study", study, "--author", "proxy", "--source", "Hosted parity verification",
             "--question-id", f'journey:{pause["id"]}', "--option-id", value,
@@ -134,6 +156,7 @@ def replay_framing(command, study, expected):
 
     def advance(step, count, looks):
         nonlocal sequence
+        at(f"advance-{step}")
         waiting = read()
         require(waiting["ok"] is True and waiting["pause"] is None and waiting["write_sequence"] == sequence
                 and waiting["steps"]["current"]["step"] == step and waiting["ledger"]["target_looks"] == 0)
@@ -152,14 +175,17 @@ def replay_framing(command, study, expected):
         if index == 3:
             advance("split", 1, 0)
 
+    at("state-07")
     check_pause(read("--step", "structural_eda"), expected[6], sequence)
     advance("structural_eda", 2, 0)
     adopt(7, "draft")
+    at("state-09")
     check_pause(read("--step", "train_eda"), expected[8], sequence)
     advance("train_eda", 12, 7)
 
     # The kept read has Models current (position 10, nine completed) while the picker
     # answers the Exploration step: the current and explicit reads serve that same pause.
+    at("state-10")
     read_ready = {"recap": expected[9]["recap"], "pause": {**expected[9]["pause"], "id": "train_eda"}}
     check_pause(read("--step", "train_eda"), read_ready, sequence)
     current = read()
@@ -168,6 +194,7 @@ def replay_framing(command, study, expected):
 
 
 def main(argv):
+    at("inputs")
     try:
         operation, *args = argv
         if operation == "stage":
@@ -193,15 +220,14 @@ def main(argv):
         if package.is_symlink() or any(path.is_symlink() or not path.is_file() for path in entry_points):
             raise ValueError("The candidate entry points were not supplied")
         with verified_study(source, Path(workload), Path(assignment), Path(export), pin,
-                            nested_cli=True) as (command, _, study, _, _):
+                            nested_cli=True, timeout=COMMAND_TIMEOUT) as (command, _, study, _, _):
             replay_framing(command, study, expected)
         if operation == "probe":
             raise ValueError("The deliberate mismatch was not detected")
-    except FramingMismatch:
-        print("T19_FRAMING_MISMATCH", file=sys.stderr)
-        return 1
-    except Exception:
-        print("T19_FRAMING_REFUSED", file=sys.stderr)
+    except Exception as error:
+        if argv[:1] == ["replay"]:
+            print(diagnosis(error))
+        print("T19_FRAMING_MISMATCH" if isinstance(error, FramingMismatch) else "T19_FRAMING_REFUSED", file=sys.stderr)
         return 1
     print("T19_FRAMING_PASS")
     return 0

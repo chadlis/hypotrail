@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import runpy
+import subprocess
 
 import pytest
 
@@ -102,7 +103,7 @@ def test_absent_input_does_not_launch_the_candidate(worker, source, tmp_path, mo
     monkeypatch.setattr("subprocess.run", forbid)
     args = (source, tmp_path / "missing", tmp_path / "assignment", tmp_path / "export", "0" * 64)
     assert worker(["replay", *args, oracle]) == 1
-    assert capsys.readouterr() == ("", "T19_FRAMING_REFUSED\n")
+    assert capsys.readouterr() == ("T19_FRAMING_FAILED stage=inputs cause=other\n", "T19_FRAMING_REFUSED\n")
 
 
 def test_missing_candidate_package_refuses_before_staging(worker, tmp_path, monkeypatch, capsys):
@@ -115,7 +116,7 @@ def test_missing_candidate_package_refuses_before_staging(worker, tmp_path, monk
     monkeypatch.setitem(worker.__globals__, "verified_study", forbid)
     inputs = [tmp_path / name for name in ("workload", "assignment", "export")]
     assert worker(["replay", tmp_path, *inputs, "0" * 64, oracle]) == 1
-    assert capsys.readouterr() == ("", "T19_FRAMING_REFUSED\n")
+    assert capsys.readouterr() == ("T19_FRAMING_FAILED stage=inputs cause=output\n", "T19_FRAMING_REFUSED\n")
 
 
 def test_probe_mismatch_prints_only_a_fixed_verdict(worker, source, tmp_path, monkeypatch, capsys):
@@ -131,7 +132,7 @@ def test_probe_mismatch_prints_only_a_fixed_verdict(worker, source, tmp_path, mo
 
     @contextmanager
     def staged(*args, **kwargs):
-        assert kwargs == {"nested_cli": True}
+        assert kwargs == {"nested_cli": True, "timeout": 90}
         yield command, object(), tmp_path / "study", {}, None
 
     monkeypatch.setitem(worker.__globals__, "verified_study", staged)
@@ -169,7 +170,40 @@ def test_adoption_copy_drift_stops_before_the_next_decision_with_fixed_verdict(w
     args = (source, tmp_path / "workload", tmp_path / "assignment", tmp_path / "export", "0" * 64)
     assert worker(["replay", *args, oracle]) == 1
     assert commands == ["journey", "decide", "journey"]
-    assert capsys.readouterr() == ("", "T19_FRAMING_MISMATCH\n")
+    assert capsys.readouterr() == ("T19_FRAMING_FAILED stage=state-02 cause=mismatch\n", "T19_FRAMING_MISMATCH\n")
+
+
+@pytest.mark.parametrize(("failure", "calls", "stage", "cause"), [
+    (lambda: subprocess.TimeoutExpired(["synthetic"], 90), 1, "state-01", "timeout"),
+    (lambda: subprocess.CalledProcessError(3, ["synthetic"]), 2, "decide-01", "exit"),
+    (lambda: ValueError("Unexpected hosted candidate output size"), 1, "state-01", "output"),
+    (lambda: KeyError("synthetic-secret-value"), 1, "state-01", "shape"),
+])
+def test_a_replay_failure_names_only_an_enumerated_stage_and_cause(
+    worker, source, tmp_path, monkeypatch, capsys, failure, calls, stage, cause,
+):
+    oracle = tmp_path / "oracle"
+    assert worker(["stage", REFERENCE, oracle]) == 0
+    first = json.loads(oracle.read_bytes())[0]
+    commands = []
+
+    def command(*args):
+        commands.append(args[0])
+        if len(commands) == calls:
+            raise failure()
+        return {"ok": True, "write_sequence": 2, "steps": {"recap": first["recap"]},
+                "pause": {**first["pause"], "cited_ids": ["0" * 64]}}
+
+    @contextmanager
+    def staged(*args, **kwargs):
+        yield command, object(), tmp_path / "study", {}, None
+
+    monkeypatch.setitem(worker.__globals__, "verified_study", staged)
+    args = (source, tmp_path / "workload", tmp_path / "assignment", tmp_path / "export", "0" * 64)
+    assert worker(["replay", *args, oracle]) == 1
+    out, err = capsys.readouterr()
+    assert (out, err) == (f"T19_FRAMING_FAILED stage={stage} cause={cause}\n", "T19_FRAMING_REFUSED\n")
+    assert "synthetic-secret-value" not in out + err
 
 
 def test_nested_python_ignores_writable_module_and_user_site(worker, source, tmp_path):
