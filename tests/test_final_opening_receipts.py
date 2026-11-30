@@ -214,3 +214,68 @@ def test_newer_dependency_before_opening_invalidates_previous_choice(superseded)
                                    written=[{"kind": "decision", "id": replacement["decision_id"]}])])
     kwargs["records"].insert(-1, replacement)
     assert opening_fit_requests(**kwargs) is None
+
+
+@pytest.mark.parametrize("completed_slots", [0, 1, 4, 5])
+def test_final_citations_require_the_complete_opening(completed_slots):
+    from hypotrail.ml.tabular.final_opening import completed_opening_citations
+
+    context = completed_context(completed_slots)
+    expected = (uid(7), uid(9), uid(11)) if completed_slots == 5 else None
+    assert completed_opening_citations(**context) == expected
+
+
+def completed_context(slots=5):
+    from hypotrail.ml.tabular.final_opening import opening_fit_requests
+
+    context = opening_context()
+    identities = opening_fit_requests(**context)
+    writes, exposures = metadata()
+    for i in range(4):
+        writes[i]["request_id"] = identities[i // 2]
+    context["journal"].extend(writes[:2 * slots])
+    context["exposures"] = exposures[:max(0, slots - 2)]
+    context["read_sequence"] = len(context["journal"])
+    return context
+
+
+def append_decision(context, name, option, identifier):
+    sequence = context["read_sequence"]
+    record = dict(context["records"][0], decision_id=uid(identifier), write_sequence=sequence + 1,
+                  read_sequence=sequence, request_id=f"invented-{identifier}", question_id=f"journey:{name}",
+                  option_id=option)
+    shared = dict(command="decide", request_id=record["request_id"])
+    context["records"].append(record)
+    context["journal"].extend([dict(shared, phase="begin"), dict(shared, phase="end", outcome="completed",
+                              written=[{"kind": "decision", "id": record["decision_id"]}])])
+    context["read_sequence"] += 2
+
+
+def test_later_criterion_and_model_do_not_replace_the_measured_opening():
+    from hypotrail.ml.tabular.final_opening import completed_opening_citations, opening_fit_requests
+
+    context = completed_context()
+    append_decision(context, "success_criterion", "mae:0.2", 30)
+    append_decision(context, "model_choice", "fit.baseline", 31)
+
+    assert opening_fit_requests(**context) is None
+    assert completed_opening_citations(**context) == (uid(7), uid(9), uid(11))
+
+
+@pytest.mark.parametrize("invalid", ["second_opening", "invalid_receipt", "extra_exposure", "missing_witness", "foreign_assessment"])
+def test_final_citations_refuse_an_invalid_completed_snapshot(invalid):
+    from hypotrail.ml.tabular.final_opening import completed_opening_citations
+
+    context = completed_context()
+    if invalid == "second_opening":
+        append_decision(context, "final_test", context["choice"].option_id, 30)
+    elif invalid == "invalid_receipt":
+        append_decision(context, "success_criterion", "mae:0.2", 30)
+        context["journal"][-1]["written"][0]["id"] = uid(33)
+    elif invalid == "extra_exposure":
+        context["exposures"].append(deepcopy(context["exposures"][-1]))
+    elif invalid == "missing_witness":
+        context["confirmed_opening"] = None
+    else:
+        context["exposures"][0]["assessment_ids"] = [uid(9)]
+    assert completed_opening_citations(**context) is None

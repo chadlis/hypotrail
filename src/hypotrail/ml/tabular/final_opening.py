@@ -161,6 +161,21 @@ def bind_opening_choice(*, revision, declaration, selection, criterion, value) -
     )
 
 
+def _decision_snapshot_matches(journal, records) -> bool:
+    minted = [item["id"] for row in journal for item in row.get("written", ()) if item["kind"] == write.DECISION]
+    identifiers = [record["decision_id"] for record in records]
+    requests_started = [
+        row["request_id"] for row in journal if row["phase"] == write_journal.BEGIN and row["request_id"] is not None
+    ]
+    if minted != identifiers or len(set(minted)) != len(minted) or len(set(requests_started)) != len(requests_started):
+        return False
+    for record in records:
+        contracts.validate(record)
+        if record["kind"] != write.DECISION or not decisions.receipt_matches(journal, record):
+            return False
+    return True
+
+
 def opening_fit_requests(*, choice, confirmed_opening, records, journal, exposures, read_sequence) -> tuple[str, str] | None:
     """Return the selected and reference request identities for a verified opening prefix.
 
@@ -174,17 +189,8 @@ def opening_fit_requests(*, choice, confirmed_opening, records, journal, exposur
     ):
         return None
     try:
-        minted = [item["id"] for row in journal for item in row.get("written", ()) if item["kind"] == write.DECISION]
-        identifiers = [record["decision_id"] for record in records]
-        requests_started = [
-            row["request_id"] for row in journal if row["phase"] == write_journal.BEGIN and row["request_id"] is not None
-        ]
-        if minted != identifiers or len(set(minted)) != len(minted) or len(set(requests_started)) != len(requests_started):
+        if not _decision_snapshot_matches(journal, records):
             return None
-        for record in records:
-            contracts.validate(record)
-            if record["kind"] != write.DECISION or not decisions.receipt_matches(journal, record):
-                return None
         openings = [record for record in records if record.get("question_id") == "journey:final_test"]
         if len(openings) != 1 or openings[0] != confirmed_opening:
             return None
@@ -214,6 +220,56 @@ def opening_fit_requests(*, choice, confirmed_opening, records, journal, exposur
         )
         if opening_receipts_match(journal, exposures, decision=opening, read_sequence=read_sequence, fit_requests=requests):
             return requests
+    except (AttributeError, IntegrityError, KeyError, TypeError, ValueError):
+        return None
+    return None
+
+
+
+def completed_opening_citations(*, choice, confirmed_opening, records, journal, exposures, read_sequence) -> tuple[str, str, str] | None:
+    """Project the original final Assessment and Comparison IDs from an owned completed snapshot.
+
+    The independently confirmed Decision and its choice come from the opening's own history.
+    The locked caller must supply the full owned journal, Decisions and Exposure metadata.
+    These IDs describe past evidence and do not authorize or resume any opening.
+    """
+    if (
+        not isinstance(confirmed_opening, dict) or not isinstance(journal, (list, tuple))
+        or not isinstance(records, (list, tuple)) or type(read_sequence) is not int
+        or read_sequence != len(journal) or read_sequence % 2
+    ):
+        return None
+    position = confirmed_opening.get("write_sequence")
+    if type(position) is not int or position <= 0 or position % 2 != 1:
+        return None
+    end = position + 1 + 2 * len(_SLOTS)
+    if end > read_sequence:
+        return None
+    try:
+        if not _decision_snapshot_matches(journal, records):
+            return None
+        later_records = [record for record in records if record["write_sequence"] > end]
+        if any(record["question_id"] == "journey:final_test" for record in later_records):
+            return None
+        for i in range(end, read_sequence, 2):
+            begin, receipt = journal[i:i + 2]
+            contracts.validate(begin)
+            contracts.validate(receipt)
+            if (
+                begin["phase"] != write_journal.BEGIN or receipt["phase"] != write_journal.END
+                or (begin["command"], begin["request_id"]) != (receipt["command"], receipt["request_id"])
+                or any(item["kind"] in (write.EXPOSURE, write.FREEZE) for item in receipt["written"])
+            ):
+                return None
+        initial_records = [record for record in records if record["write_sequence"] <= end]
+        if opening_fit_requests(
+            choice=choice, confirmed_opening=confirmed_opening, records=initial_records,
+            journal=journal[:end], exposures=exposures, read_sequence=end,
+        ) is not None:
+            return (
+                exposures[0]["assessment_ids"][0], exposures[1]["assessment_ids"][0],
+                exposures[2]["comparison_ids"][0],
+            )
     except (AttributeError, IntegrityError, KeyError, TypeError, ValueError):
         return None
     return None
