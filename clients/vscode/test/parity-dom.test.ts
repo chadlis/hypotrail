@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { renderHtml } from "../src/journey/html";
 import { CHROME, opened, startChrome } from "./chrome";
 import { withDefensibility } from "./journey-states";
-import { BLOCKS, SCREENS, compare, region, renderScreen, twin } from "./parity-harness";
+import { BLOCKS, SCREENS, compare, region, renderScreen, syntheticState, twin } from "./parity-harness";
 
 const fixture = path.join(__dirname, "../../../..", "tests/fixtures/parity/reference-en/01-discover_data.dom.json");
 const { current, review } = JSON.parse(fs.readFileSync(fixture, "utf8"));
@@ -68,7 +68,9 @@ test("the journey document mounts like the reference and runs the guarded DOM he
 });
 
 // T27: the sticky header of every screen, current and review, equals the twin's: element by element, word for word, and each
-// number as displayed. The states are synthetic until T19b keeps the walk's reads (D-136).
+// number as displayed. The states are synthetic until T19b keeps the walk's reads (D-136). The defensibility count is the
+// core's (T19c): the synthetic states lack it, so the pill's number is set apart here and checked below on states that carry
+// the old engine's count.
 test("on every screen of the twin, the header equals the reference's, current and review", async (t) => {
   assert.ok(fs.existsSync(CHROME), "The journey DOM check requires Chromium.");
   const address = await startChrome(t);
@@ -76,10 +78,24 @@ test("on every screen of the twin, the header equals the reference's, current an
   for (const screen of SCREENS) {
     const reference = twin(screen.id);
     for (const view of ["current", "review"] as const) {
-      const build = region(await renderScreen(t, address, screen, view, withDefensibility), BLOCKS.header);
+      const build = region(await renderScreen(t, address, screen, view, syntheticState), BLOCKS.header);
       const expected = region(reference[view], BLOCKS.header);
       assert.ok(expected.length > 20, `${screen.id} ${view}`);
-      assert.deepEqual(compare(build, expected), [], `${screen.id} ${view}`);
+      const pill = expected.findIndex((record) => record.data.includes("data-defensibility"));
+      const differences = compare(build, expected).filter((difference) => !(difference.check === "number" && difference.index === pill));
+      assert.deepEqual(differences, [], `${screen.id} ${view}`);
+    }
+  }
+});
+
+test("pending T19c: with the core's defensibility count, the header's numbers equal the reference's too", async (t) => {
+  assert.ok(fs.existsSync(CHROME), "The journey DOM check requires Chromium.");
+  const address = await startChrome(t);
+  assert.ok(address);
+  for (const screen of SCREENS) {
+    for (const view of ["current", "review"] as const) {
+      const build = region(await renderScreen(t, address, screen, view, withDefensibility), BLOCKS.header);
+      assert.deepEqual(compare(build, region(twin(screen.id)[view], BLOCKS.header)), [], `${screen.id} ${view}`);
     }
   }
 });
