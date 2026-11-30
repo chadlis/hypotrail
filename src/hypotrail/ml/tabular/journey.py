@@ -2305,7 +2305,7 @@ def recorded_proposal(study: Path, step_name: str, record: Mapping) -> str:
     """Render the receipt from the adopted text and the ledger at the time of the Decision."""
     copy = _catalog("texts")["python"]["recorded_decision"]
     step = record["question_id"].removeprefix("journey:")
-    guided = record["source"] == decisions.GUIDE_RESTATEMENT_SOURCE and step in (_FEATURE_AVAILABILITY, _MODEL_VARIANT)
+    guided = record.get("source") == decisions.GUIDE_RESTATEMENT_SOURCE and step in (_FEATURE_AVAILABILITY, _MODEL_VARIANT)
     if step == _PREDICTION_TIME or guided:
         # A guide-restated alternative has no evidence value: its restatement is what the words are read against.
         value = record["question"].rsplit("\n\n", 1)[0]
