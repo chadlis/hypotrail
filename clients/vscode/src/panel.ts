@@ -13,8 +13,9 @@ import contract from "../contract.json";
 import { checkoutRoot, isLessonTrack, newRequestId, readFigures, readJourney, readLesson, readProfile, readStudy, readTrackLesson, recordDecision, type DecisionInput, type LessonTrack, type Outcome } from "./bridge";
 import { bodyOf, cardsOf, packStationsOf, pendingLessonPart, usableFigures, usableLesson, type View } from "./content";
 
-import { journeyReceiver, servesLegacyPanel, type JourneyRead } from "./journey/controller";
+import { journeyReceiver, servesLegacyPanel, studyKey, type JourneyRead, type JourneyReceiver } from "./journey/controller";
 import { renderHtml } from "./journey/html";
+import { watchStudy, type StudyWatch } from "./journey/watch";
 
 export type Target = { study: string; decision?: string };
 
@@ -34,8 +35,14 @@ let inFlight = false;
 let figures: Record<string, unknown> | undefined;
 let profile: Outcome | undefined;
 let lesson: Record<string, unknown> | undefined;
-let journey: ((message: unknown) => void) | undefined;
+let journey: JourneyReceiver | undefined;
+let watching: StudyWatch | undefined;
 let opening = 0;
+
+function stopWatching(): void {
+  watching?.dispose();
+  watching = undefined;
+}
 
 function panelFor(next: Target | undefined): boolean {
   if (panel && (inFlight || unanswered)) {
@@ -44,6 +51,7 @@ function panelFor(next: Target | undefined): boolean {
   }
   target = next;
   journey = undefined;
+  stopWatching();
   held = undefined;
   figures = undefined;
   profile = undefined;
@@ -58,6 +66,7 @@ function panelFor(next: Target | undefined): boolean {
       panel = undefined;
       target = undefined;
       journey = undefined;
+      stopWatching();
       opening += 1;
       held = undefined;
       figures = undefined;
@@ -96,8 +105,12 @@ export async function openStudyRoute(next: Target, probe: JourneyRead = readJour
   opened.title = `Hypotrail · ${path.basename(next.study)}`;
   const receiver = journeyReceiver(result, readPause, (message) => {
     if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
-  });
+  }, studyKey(next.study));
   journey = receiver;
+  // Spec 5.3: the panel reads again by itself when the Study's write journal changes.
+  watching = watchStudy(next.study, () => {
+    if (panel === opened && journey === receiver) void receiver.refresh();
+  });
   setDocument(renderHtml());
 }
 

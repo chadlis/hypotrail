@@ -1,0 +1,155 @@
+// Spec 5.3: the document is built once, a new read re-renders it in place, and the folds, the scroll and the focus are kept,
+// across a write to the Study and across a reload. The real CLI walk of this acceptance is tests/test_journey_rerender.py,
+// which runs test/journey-rerender-e2e.ts on a real Study; here the CLI is the recorder and the write is a journal entry.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { activate } from "../src/extension";
+import { watchStudy, DEBOUNCE_MS } from "../src/journey/watch";
+import { startChrome, hasChrome } from "./chrome";
+import { KEPT_VIEW, PROBE_VIEW, arrange, livePage, until } from "./journey-live";
+import { panelOf, runCommand, success, workspace } from "./panel-harness";
+import { recorder } from "./recorder";
+
+const read = (sequence: number, step: string | null) => ({
+  ok: true, schema_version: "journey/1", language: "en", write_sequence: sequence,
+  steps: { total: 14, current: step === null ? null : { step, n: 1 }, moments: [], list: [] },
+});
+
+const fixture = path.join(__dirname, "../../../..", "tests/fixtures/parity/reference-en/01-discover_data.dom.json");
+
+function journal(t: { after(fn: () => void): void }): string {
+  const study = fs.mkdtempSync(path.join(os.tmpdir(), "hypotrail-watch-"));
+  t.after(() => fs.rmSync(study, { recursive: true, force: true }));
+  return study;
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test("one burst of journal entries is one change, and a temporary or foreign name is none", async (t) => {
+  const study = journal(t);
+  fs.mkdirSync(path.join(study, "write_journal"));
+  let changes = 0;
+  const watch = watchStudy(study, () => { changes += 1; }, { debounceMs: 50 });
+  t.after(() => watch.dispose());
+
+  fs.writeFileSync(path.join(study, "write_journal", ".000001.json.tmp"), "{}");
+  fs.writeFileSync(path.join(study, "write_journal", "notes.txt"), "x");
+  await wait(300);
+  assert.equal(changes, 0);
+
+  for (const name of ["000001.json", "000002.json", "000003.json"]) fs.writeFileSync(path.join(study, "write_journal", name), "{}");
+  await wait(300);
+  assert.equal(changes, 1);
+
+  watch.dispose();
+  fs.writeFileSync(path.join(study, "write_journal", "000004.json"), "{}");
+  await wait(300);
+  assert.equal(changes, 1);
+});
+
+test("a Study without a journal yet is watched until its first entry", async (t) => {
+  const study = journal(t);
+  let changes = 0;
+  const watch = watchStudy(study, () => { changes += 1; }, { debounceMs: 50 });
+  t.after(() => watch.dispose());
+  fs.mkdirSync(path.join(study, "write_journal"));
+  fs.writeFileSync(path.join(study, "write_journal", "000001.json"), "{}");
+  await wait(400);
+  assert.ok(changes >= 1);
+  const before = changes;
+  fs.writeFileSync(path.join(study, "write_journal", "000002.json"), "{}");
+  await wait(400);
+  assert.equal(changes, before + 1);
+  assert.ok(DEBOUNCE_MS <= 250);
+});
+
+test("a write keeps three folds, the scroll and the focus, and shows the new step within two seconds", async (t) => {
+  if (!hasChrome(t, "The re-render acceptance")) return;
+  const [study] = workspace(t, ["auto_mpg"]);
+  fs.mkdirSync(path.join(study, "write_journal"));
+  activate({ subscriptions: [] } as never);
+  const calls = recorder(t, success(read(2, "discover_data")), success(read(4, "prediction_time")));
+  await runCommand();
+  const panel = panelOf();
+  assert.equal(panel.documents.length, 1);
+
+  const address = await startChrome(t);
+  assert.ok(address, "Chromium must start for the re-render acceptance.");
+  const page = await livePage(t, address, panel, panel.documents[0], 420, 700);
+  const { evaluate } = page;
+  await evaluate(PROBE_VIEW);
+  await until(evaluate, `document.querySelector('[data-probe-step="discover_data"]')`);
+  await arrange(evaluate, 1200);
+  const before = await evaluate(KEPT_VIEW);
+  assert.deepEqual(before, { open: ["probe-a", "probe-b", "probe-c"], scroll: 1200, focus: "probe-c~button1" });
+
+  // The write: the CLI appends its journal entries; the panel's watch reads again.
+  const started = Date.now();
+  fs.writeFileSync(path.join(study, "write_journal", "000003.json"), "{}");
+  fs.writeFileSync(path.join(study, "write_journal", "000004.json"), "{}");
+  await until(evaluate, `document.querySelector('[data-probe-step="prediction_time"]')`, 2000);
+  assert.ok(Date.now() - started <= 2000);
+  assert.deepEqual(await evaluate(KEPT_VIEW), before);
+  assert.equal(panel.documents.length, 1, "a read never replaces the document");
+  assert.deepEqual(calls.map((call) => call.args.slice(-3)), [["--study=" + study, "--part=pause", "--json"].slice(-3), ["--study=" + study, "--part=pause", "--json"].slice(-3)]);
+
+  // The frame's own elements: the mount and the live region at its foot, as the reference draws them.
+  const { current } = JSON.parse(fs.readFileSync(fixture, "utf8"));
+  const frame = await evaluate(`(() => {
+    const project = (element) => ({ tag: element.localName, classes: [...element.classList],
+      data: element.getAttributeNames().filter((key) => key.startsWith("data-")).sort(), values: {}, text: "" });
+    const app = document.getElementById("app");
+    return [project(app), project(app.lastElementChild)];
+  })()`);
+  assert.deepEqual(frame, [current[0], current[current.length - 1]]);
+});
+
+test("a reload puts the folds, the scroll and the focus back from the kept state", async (t) => {
+  if (!hasChrome(t, "The reload acceptance")) return;
+  const [study] = workspace(t, ["auto_mpg"]);
+  fs.mkdirSync(path.join(study, "write_journal"));
+  activate({ subscriptions: [] } as never);
+  recorder(t, success(read(4, "prediction_time")));
+  await runCommand();
+  const panel = panelOf();
+  const address = await startChrome(t);
+  assert.ok(address);
+
+  const first = await livePage(t, address, panel, panel.documents[0], 420, 700);
+  await first.evaluate(PROBE_VIEW);
+  await until(first.evaluate, `document.querySelector('[data-probe-step]')`);
+  await arrange(first.evaluate, 900);
+  const kept = await first.evaluate("window.__kept");
+  const shown = await first.evaluate(KEPT_VIEW);
+  first.stop();
+  assert.equal(kept.scroll, 900);
+  assert.deepEqual(Object.keys(kept).sort(), ["focus", "folds", "scroll", "study"]);
+
+  const again = await livePage(t, address, panel, panel.documents[0], 420, 700, kept, `
+    document.addEventListener("DOMContentLoaded", () => { ${PROBE_VIEW} });
+  `);
+  // The document's ready reaches the host again, which answers with the read it holds.
+  await until(again.evaluate, `document.querySelector('[data-probe-step]')`);
+  await until(again.evaluate, "Math.round(window.scrollY) === 900");
+  assert.deepEqual(await again.evaluate(KEPT_VIEW), shown);
+});
+
+test("the kept state holds only its keys and drops another Study's folds", async (t) => {
+  if (!hasChrome(t, "The kept state check")) return;
+  workspace(t, ["auto_mpg"]);
+  activate({ subscriptions: [] } as never);
+  recorder(t, success(read(2, "discover_data")));
+  await runCommand();
+  const panel = panelOf();
+  const address = await startChrome(t);
+  assert.ok(address);
+  const planted = { folds: { "probe-a": true }, scroll: 10, focus: "x", study: "0000000000000000", tab: "overview", askDraft: 3 };
+  const page = await livePage(t, address, panel, panel.documents[0], 420, 700, planted);
+  await until(page.evaluate, `window.__kept && window.__kept.study && window.__kept.study !== "0000000000000000"`);
+  const kept = await page.evaluate("window.__kept");
+  assert.deepEqual(Object.keys(kept), ["study"]);
+  assert.match(kept.study, /^[0-9a-f]{16}$/);
+});
