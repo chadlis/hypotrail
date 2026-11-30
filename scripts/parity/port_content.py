@@ -3221,6 +3221,10 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                         "12-model_variant-pause.json", "7ddb7eb9f95bdd85f2c6fa4b219c39736b45023c6042a4fee8cddebcfb50b6e7",
                         "horsepower and weight", "features",
                     ),
+                    "tuned_ebm_signal_proposal": _proposal_slot(
+                        "12-model_variant-pause.json", "7ddb7eb9f95bdd85f2c6fa4b219c39736b45023c6042a4fee8cddebcfb50b6e7",
+                        "the shape of horsepower and weight", "signal",
+                    ),
                 },
                 "adoption": read_adoption_copy(sources[f"{_ENGINE}/preconditions.py"]),
                 "opening": read_opening_copy(sources[f"{_ENGINE}/opening.py"]),

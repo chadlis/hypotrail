@@ -1065,7 +1065,8 @@
           "shortlist.old_diagnostics": "The diagnostics of the linear model were computed before the engine checked for shapes, interactions and calibration: run them again to draft the shortlist.",
           "excluded.interpretability": "excluded: the case requires an interpretable model, and gradient boosting is a black box"
         },
-        "tuned_ebm_proposal": "You compare two variants with the linear model under the same evaluation: the ridge penalty chosen by nested cross-validation, and the Explainable Boosting Machine (EBM), because the diagnostics flag the shape of {features}."
+        "tuned_ebm_proposal": "You compare two variants with the linear model under the same evaluation: the ridge penalty chosen by nested cross-validation, and the Explainable Boosting Machine (EBM), because the diagnostics flag the shape of {features}.",
+        "tuned_ebm_signal_proposal": "You compare two variants with the linear model under the same evaluation: the ridge penalty chosen by nested cross-validation, and the Explainable Boosting Machine (EBM), because the diagnostics flag {signal}."
       },
       "adoption": {
         "confirm": "Adopting rests on the final test: it measures the chosen configuration once, on rows nobody has looked at. Open the final test first, then conclude; you can also keep the baseline or conclude inconclusive now.",

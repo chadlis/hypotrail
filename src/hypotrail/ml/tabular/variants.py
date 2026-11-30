@@ -124,7 +124,7 @@ def read_selection(study: Path, spec: dict, declaration: Mapping) -> dict:
 
 def selection_from_diagnostics(
     declaration: Mapping, spec: dict, manifests: Iterable[Mapping], verified: Mapping,
-    assessment_ids: tuple[str, str], *, adopted: tuple[str, ...] = (),
+    assessment_ids: tuple[str, str], *, adopted: tuple[str, ...] = (), include_flags: bool = False,
 ) -> dict:
     """Draft the next proposal from the selected Development diagnostics."""
     flags = verified["linear_checks"]["flags"]
@@ -132,6 +132,7 @@ def selection_from_diagnostics(
     return {
         "draft": draft_variants(declaration, spec, manifests, verified), "adopted": adopted,
         "cited_ids": assessment_ids, "nonlinear_features": nonlinear,
+        **({"diagnostic_flags": tuple(flags)} if include_flags else {}),
     }
 
 

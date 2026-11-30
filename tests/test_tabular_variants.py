@@ -317,6 +317,7 @@ def test_current_variant_pause_uses_the_verified_shape_signals_and_the_revision_
         flags = [{"check": "nonlinearity", "feature": feature} for feature in features]
         selection = variants.selection_from_diagnostics(
             declaration, CURRENT, attempts, {"linear_checks": {"flags": flags}}, ("baseline-evidence", "linear-evidence"),
+            include_flags=True,
         )
         context, templates = journey._current_variant_pause(declaration, selection, set(recorded_questions))
         return guide.enrich(guide.pause(frame, CURRENT["revision"], context), templates, lambda *_: None)
@@ -349,3 +350,26 @@ def test_current_variant_pause_uses_the_verified_shape_signals_and_the_revision_
     assert [option["value"] for option in limited["choice_options"]] == [("ridge_nested_cv",)]
     assert "EBM" not in visible(limited["recommended"]["why"])
     assert render((), [manifest("ridge_weaker"), manifest("ridge_stronger"), manifest("ebm")])["kind"] == "blocked"
+
+
+@pytest.mark.parametrize(("flags", "signal"), [
+    ([{"check": "interaction", "feature": "model year"}], "an effect that varies with model year"),
+    ([{"check": "calibration_slope", "feature": None}], "the spread of its scores (their calibration)"),
+    ([
+        {"check": "interaction", "feature": "model year"},
+        {"check": "calibration_slope", "feature": None},
+        {"check": "nonlinearity", "feature": "weight"},
+    ], "the shape of weight, an effect that varies with model year and the spread of its scores (their calibration)"),
+])
+def test_current_variants_uses_the_legacy_signal_order_in_proposal_and_recommendation(flags, signal):
+    from hypotrail.ml.tabular import journey, variants
+
+    selection = variants.selection_from_diagnostics(
+        DECLARATION, CURRENT, (), {"linear_checks": {"flags": flags}}, ("baseline-evidence", "linear-evidence"),
+        include_flags=True,
+    )
+    assert selection["draft"] == ("ridge_nested_cv", "ebm")
+    context, templates = journey._current_variant_pause(DECLARATION, selection, set())
+    assert context["restatement"].endswith(f"because the diagnostics flag {signal}.")
+    assert templates["value"]["words"] == context["restatement"]
+    assert templates["recommended"]["why"].startswith(f"The diagnostics of the linear model flag {signal}:")

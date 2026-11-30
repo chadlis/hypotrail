@@ -645,5 +645,5 @@ def variant_selection(evidence: ModelsEvidence, entries: Sequence[Mapping]) -> d
     baseline, linear = evidence.records
     return selection_from_diagnostics(
         evidence.declaration, evidence.spec, manifests, values,
-        (baseline.ids.assessment_id, linear.ids.assessment_id),
+        (baseline.ids.assessment_id, linear.ids.assessment_id), include_flags=True,
     )

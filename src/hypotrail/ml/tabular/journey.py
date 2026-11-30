@@ -894,27 +894,44 @@ def _variant_proposal(workload: Mapping, read: Mapping) -> tuple[guide.PauseCont
     return {"question": copy["pickers"]["questions"][_MODEL_VARIANT], "choice_options": [option], "cited_ids": cited_ids}, {}
 
 
+def _variant_signal(flags: Sequence[Mapping], copy: Mapping[str, str]) -> str:
+    """Render the diagnostic signals in the pinned draft's order."""
+    parts = []
+    for check, kind in (("nonlinearity", "shape_signal"), ("interaction", "interaction_signal")):
+        features = [flag["feature"] for flag in flags if flag["check"] == check and flag.get("feature")][:3]
+        if features:
+            parts.append(copy[kind].format(features=_join_guide_words(features)))
+    if any(flag["check"] == "calibration_slope" for flag in flags):
+        parts.append(copy["calibration_signal"])
+    return _join_guide_words(parts)
+
+
 def _current_variant_pause(
     workload: Mapping, read: Mapping, recorded_questions: set[str],
 ) -> tuple[guide.PauseContext, guide.PauseTemplates]:
-    # The pinned draft describes the first three nonlinearity flags, in diagnostic order.
-    features = read["nonlinear_features"][:3]
-    context, templates = _variant_proposal(workload, {**read, "nonlinear_features": features})
-    if context.get("availability") == "blocked":
-        return context, templates
+    from .variants import variant_choice_id
 
     copy = _catalog("texts")["python"]
-    if "restatement" in context:
-        value = templates["value"]
-        identifier = value["id"]
-        templates["proposal"] = _guided_proposal(_MODEL_VARIANT, value["words"], copy)
+    if read["draft"] == ("ridge_nested_cv", "ebm"):
         preparation = copy["preparation"]
-        signal = preparation["shape_signal"].format(features=_join_guide_words(features))
+        signal = _variant_signal(read["diagnostic_flags"], preparation)
+        if not signal:
+            return {"availability": "blocked"}, {}
+        identifier = variant_choice_id(workload, read["draft"])
+        proposal = copy["trials"]["tuned_ebm_signal_proposal"].format(signal=signal)
+        context = {"restatement": proposal, "cited_ids": list(read["cited_ids"])}
+        templates = {
+            "value": {"id": identifier, "words": proposal},
+            "proposal": _guided_proposal(_MODEL_VARIANT, proposal, copy),
+        }
         why = " ".join((
             preparation["ebm_recommendation"].format(signal=signal), preparation["family_summary"],
             copy["trials"]["advice"]["shortlist.try_nonlinear"],
         ))
     else:
+        context, templates = _variant_proposal(workload, read)
+        if context.get("availability") == "blocked":
+            return context, templates
         identifier = context["choice_options"][0]["id"]
         why = copy["guide"]["recommendation_reasons"][_MODEL_VARIANT]
     templates["digest"] = [copy["guide"]["decision_summary"][_MODEL_VARIANT]]
