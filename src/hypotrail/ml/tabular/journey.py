@@ -9,7 +9,7 @@ from typing import Literal, NotRequired, TypedDict
 
 from ...core import artifacts, canonical, decisions, evaluator, explorations, journey as guide, requests, study_write, write_journal
 from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fmt_number, parse_path
-from ...core.errors import InvalidInputError
+from ...core.errors import IntegrityError, InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
 from . import models_records
 from .development import PIN_ENV
@@ -866,7 +866,8 @@ def _write_variant_decision(study, *, request_id: str, read_sequence: int, prepa
             try:
                 _, pause, _ = _current_variant_offer(study)
                 prepare(None, pause)
-            except InvalidInputError:
+            except (InvalidInputError, IntegrityError):
+                # A concurrent Decision may be newer than the journal snapshot read for this proposal.
                 if request_owner() is None:
                     raise
     with study_write.locked(

@@ -214,3 +214,29 @@ def test_variant_chat_checks_the_pause_again_under_lock(first_pause, monkeypatch
     assert code != 0 and result["error"]["code"] == "PAUSE_NOT_WAITING"
     assert locks == [False, True]
     assert snapshot(folder) == before
+
+
+@pytest.mark.parametrize("same_request", [True, False])
+def test_variant_chat_rechecks_request_ownership_after_concurrent_receipt(first_pause, monkeypatch, same_request):
+    from _study_helpers import seed_variant_proxy
+    from hypotrail.ml.tabular import journey, models_records
+
+    folder, read = first_pause
+    request_id = "synthetic-variant-chat-race"
+
+    def concurrent_receipt(*args, **kwargs):
+        entries = models_records.owned_journal(folder)
+        concurrent_id = request_id if same_request else "synthetic-other-request"
+        seed_variant_proxy(folder, concurrent_id, read["write_sequence"], {
+            "question_id": "journey:model_variant", "option_id": "synthetic-selection",
+            "question": "Which synthetic variant?", "option": "Adopt the synthetic proposal",
+            "author": "proxy", "source": "Synthetic fixture", "words": None, "cited_ids": read["pause"]["cited_ids"],
+        })
+        models_records.variant_decision_claim(folder, concurrent_id, entries, models_records.owned_decisions(folder))
+        pytest.fail("The concurrent Decision must exceed the captured journal")
+
+    monkeypatch.setattr(journey, "read", concurrent_receipt)
+    code, result, _ = run_json(*answer_arguments(folder, read, pause="model_variant", option="adopt", request_id=request_id))
+    assert code != 0
+    assert result["error"]["code"] == ("REQUEST_CONFLICT" if same_request else "ARTIFACT_INTEGRITY")
+    assert len(write_journal.entries(folder)) == read["write_sequence"] + 2
