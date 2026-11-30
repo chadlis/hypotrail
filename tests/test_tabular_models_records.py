@@ -503,6 +503,37 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         assert all(word in advanced["details_line"] for word in (configuration, receipt["request_id"], observation_id))
 
     if first_fit_already_written:
+        # Seed an already recorded synthetic proxy answer using the verified pair as
+        # the fixture writer's citation inventory. The unrelated sentinel stays on disk.
+        pair = [receipt["written"][0]["id"] for receipt in writes[3::4]]
+        cited = [spec["revision"], *pair]
+        with monkeypatch.context() as fixture:
+            fixture.setattr(decisions, "held_ids", lambda _: set(cited))
+            kept, _ = decisions.decide(
+                study, author="proxy", request_id="synthetic-chosen-variants", read_sequence=len(after),
+                prepare_answer=lambda _: {
+                    "question_id": "journey:model_variant", "option_id": 'variants:["ridge_stronger"]',
+                    "question": "Which synthetic variant?", "option": "Synthetic stronger penalty",
+                    "author": "proxy", "source": "Synthetic fixture", "words": None, "cited_ids": cited,
+                },
+            )
+
+        journal = write_journal.entries(study)
+        with monkeypatch.context() as guard:
+            def no_inventory(*_args, **_kwargs):
+                pytest.fail("The native Variants Decision opened a generic evidence inventory")
+
+            guard.setattr(layout, "assessment_records", no_inventory)
+            guard.setattr(layout, "comparison_records", no_inventory)
+            code, held, err = run_json("journey", "--study", study, "--part", "pause")
+        assert code == 0 and not err
+        variants = next(step for step in held["steps"]["list"] if step["step"] == "model_variant")
+        assert variants["state"] == "current" and variants["results"] == []
+        assert variants["decision"] == {"option_id": kept["option_id"], "decision_id": kept["decision_id"], "level": None}
+        assert variants["value_words"] == kept["option"] and held["steps"]["current"]["n"] == 11
+        assert held["pause"]["kind"] == "blocked" and held["pause"]["options"] == []
+        assert held["pause"]["cited_ids"] == [*cited, kept["decision_id"]]
+        assert write_journal.entries(study) == journal
         return
     with pytest.raises(SystemExit), lock.writer_lock(study), write_journal.writing(
         study, study_write.RUN_ML, "synthetic-interrupted-variant", has_attempt=True,

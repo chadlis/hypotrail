@@ -8,7 +8,7 @@ from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from hypotrail.core import artifacts, canonical, contracts, evaluator, exposure, requests, revisions, scorers, study_write, write_journal
+from hypotrail.core import artifacts, canonical, contracts, decisions, evaluator, exposure, requests, revisions, scorers, study_write, write_journal
 from hypotrail.core import study as layout
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
@@ -624,9 +624,11 @@ def models_diagnostics(evidence: ModelsEvidence) -> dict:
     )
 
 
-def variant_selection(evidence: ModelsEvidence, entries: Sequence[Mapping]) -> dict | None:
+def variant_selection(
+    evidence: ModelsEvidence, entries: Sequence[Mapping], *, recorded_decisions: Sequence[dict] = (),
+) -> dict | None:
     """Draft Variants from the Models evidence and recorded run metadata."""
-    from hypotrail.ml.tabular.variants import selection_from_diagnostics
+    from hypotrail.ml.tabular import variants
 
     if entries and entries[-1]["phase"] == write_journal.BEGIN and entries[-1]["command"] == study_write.RUN_ML:
         # A started Attempt can consume a place before its ID reaches an end receipt.
@@ -643,7 +645,35 @@ def variant_selection(evidence: ModelsEvidence, entries: Sequence[Mapping]) -> d
             raise _invalid_prefix()
         manifests.append(manifest)
     baseline, linear = evidence.records
-    return selection_from_diagnostics(
-        evidence.declaration, evidence.spec, manifests, values,
-        (baseline.ids.assessment_id, linear.ids.assessment_id), include_flags=True,
-    )
+    pair = (baseline.ids.assessment_id, linear.ids.assessment_id)
+    selection = variants.selection_from_diagnostics(evidence.declaration, evidence.spec, manifests, values, pair, include_flags=True)
+    if not recorded_decisions:
+        return selection
+
+    # The eight Models entries follow the Continue Decision's end entry.
+    completed = evidence.continuation["write_sequence"] + 9
+    revision = evidence.spec["revision"]
+    citations = {revision, *pair}
+    matching = [
+        record for record in recorded_decisions
+        if record.get("question_id") == "journey:model_variant" and record["revision"] == revision
+        and len(record["cited_ids"]) == len(citations) and set(record["cited_ids"]) == citations
+        and record["write_sequence"] > completed
+    ]
+    if not matching:
+        return selection
+    record = max(matching, key=lambda row: row["write_sequence"])
+    if (
+        record["read_sequence"] not in (None, record["write_sequence"] - 1)
+        or not decisions.receipt_matches(entries, record)
+    ):
+        raise _invalid_prefix()
+    row, = decisions.history_in_scope([record], record["question_id"], revision, verified_ids=pair)
+    try:
+        chosen = variants.applied_variants(evidence.declaration, [row])
+    except ValueError:
+        raise _invalid_prefix() from None
+    used = variants.used_variants(evidence.spec, manifests)
+    if len(used.union(chosen)) <= variants.MAX_VARIANTS:
+        selection.update(adopted=chosen, decision=row)
+    return selection
