@@ -386,6 +386,7 @@ def test_locked_read_projects_only_owned_opening_metadata(tmp_path, monkeypatch)
         digest = canonical.sha256_hex(manifest)
         summary = models_records.completed_final_summary_under_lock(tmp_path, **inputs, comparison_sha256=digest)
         assert summary.opening.citations == (uid(7), uid(9), uid(11))
+        assert models_records.completed_final_summary_under_lock(tmp_path, **inputs, comparison_sha256=None) is None
         assert summary.comparison == {
             "comparison_id": uid(11), "tabular": {
                 "models": {"control": {"configuration": "mean_baseline"},
