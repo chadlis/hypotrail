@@ -1,8 +1,6 @@
 import type { Outcome } from "../bridge";
 import { protocol, type PanelMessage } from "./protocol";
 
-export type JourneyRead = (root: string, study: string, part: "pause") => Promise<Outcome>;
-
 export function servesLegacyPanel(result: Outcome): boolean {
   if (result.outcome !== "refusal" || typeof result.error !== "object" || result.error === null) return false;
   return "code" in result.error && result.error.code === "UNSUPPORTED_CAPABILITY";

@@ -1,14 +1,15 @@
 import * as vscode from "vscode";
 import { handleLink } from "./links";
-import { openStudyRoute, openStationsPanel } from "./panel";
-import type { JourneyRead } from "./journey/controller";
+import { openStudyRoute, openStationsPanel, type Target } from "./panel";
 import { checkTextTool } from "./number-tool";
 import { chooseStudy } from "./studies";
 import { decideTool, packReadTool as readTool, runTool } from "./tools";
 
-export function activate(context: vscode.ExtensionContext, probe?: JourneyRead): void {
+type OpenStudy = (target: Target) => void | Promise<void>;
+
+export function activate(context: vscode.ExtensionContext, openStudy: OpenStudy = openStudyRoute): void {
   context.subscriptions.push(
-    vscode.commands.registerCommand("hypotrail.openPanel", () => openStudyPanel(probe)),
+    vscode.commands.registerCommand("hypotrail.openPanel", () => openStudyPanel(openStudy)),
     vscode.commands.registerCommand("hypotrail.showStations", openStationsPanel),
     vscode.window.registerUriHandler({ handleUri: (uri) => handleLink(uri) }),
     vscode.lm.registerTool("hypotrail_read_study", readTool),
@@ -18,9 +19,9 @@ export function activate(context: vscode.ExtensionContext, probe?: JourneyRead):
   );
 }
 
-async function openStudyPanel(probe?: JourneyRead): Promise<void> {
+async function openStudyPanel(openStudy: OpenStudy): Promise<void> {
   const study = await chooseStudy(openStationsPanel);
-  if (study !== undefined) await openStudyRoute({ study }, probe);
+  if (study !== undefined) await openStudy({ study });
 }
 
 export function deactivate(): void {}

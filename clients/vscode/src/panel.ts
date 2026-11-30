@@ -13,7 +13,7 @@ import contract from "../contract.json";
 import { checkoutRoot, isLessonTrack, newRequestId, readFigures, readJourney, readLesson, readProfile, readStudy, readTrackLesson, recordDecision, type DecisionInput, type LessonTrack, type Outcome } from "./bridge";
 import { bodyOf, cardsOf, packStationsOf, pendingLessonPart, usableFigures, usableLesson, type View } from "./content";
 
-import { journeyReceiver, servesLegacyPanel, type JourneyRead } from "./journey/controller";
+import { journeyReceiver, servesLegacyPanel } from "./journey/controller";
 import { renderHtml } from "./journey/html";
 
 export type Target = { study: string; decision?: string };
@@ -70,25 +70,27 @@ function panelFor(next: Target | undefined): boolean {
   return true;
 }
 
-export function openPanel(next: Target): void {
+export function openPanel(next: Target, status?: Outcome): void {
   opening += 1;
   if (panelFor(next)) {
     panel!.title = "Hypotrail";
-    void read();
+    void read(undefined, status);
   }
 }
 
-export async function openStudyRoute(next: Target, probe: JourneyRead = readJourney): Promise<void> {
+export async function openStudyRoute(next: Target): Promise<void> {
   if (panel && (inFlight || unanswered)) {
     panel.reveal();
     return;
   }
   const request = ++opening;
-  const readPause = () => probe(ROOT, next.study, "pause");
-  const result = await readPause();
+  const status = await readStudy(ROOT, next.study, 0);
   if (request !== opening) return;
-  if (servesLegacyPanel(result)) {
-    openPanel(next);
+  const readPause = () => readJourney(ROOT, next.study, "pause");
+  const result = status.outcome === "success" ? await readPause() : status;
+  if (request !== opening) return;
+  if (status.outcome === "success" && servesLegacyPanel(result)) {
+    openPanel(next, status);
     return;
   }
   if (!panelFor(next)) return;
@@ -322,13 +324,13 @@ async function write(input: DecisionInput): Promise<void> {
 // `written` is the answer of the write this read follows, if any. The panel stays in flight, with no new document, until the
 // figures call that follows a successful status read has answered; only a figures read usable beside that status read is kept. The
 // profile call follows, out of flight.
-async function read(written?: Outcome): Promise<void> {
+async function read(written?: Outcome, status?: Outcome): Promise<void> {
   const opened = panel!;
   const study = target!.study;
   inFlight = true;
   show({ reading: true, object: held, figures, profile, lesson, unanswered: unanswered !== undefined, sent: unanswered, decision: target!.decision, study });
   const sequence = held?.write_sequence;
-  const outcome = await readStudy(ROOT, study, Number.isSafeInteger(sequence) && (sequence as number) >= 0 ? (sequence as number) : 0);
+  const outcome = status ?? await readStudy(ROOT, study, Number.isSafeInteger(sequence) && (sequence as number) >= 0 ? (sequence as number) : 0);
   if (panel !== opened) return;
   const object = outcome.outcome === "success" ? outcome.object : undefined;
   const answer = object === undefined ? undefined : await readFigures(ROOT, study);
