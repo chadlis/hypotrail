@@ -1,6 +1,7 @@
 """Bound Models fits use only the authenticated Development preparation and prefix."""
 
 import os
+import shutil
 
 import pytest
 
@@ -77,6 +78,14 @@ def test_only_exact_next_fit_can_use_the_bound_development_inputs(tmp_path, monk
 
     baseline, replayed = fit("mean_baseline", requests[0])
     assert not replayed and baseline["effective_config"]["configuration"]["declared"] == {"kind": "mean_baseline"}
+    # A matching Attempt outside the captured prefix is not eligible for replay.
+    orphan = tmp_path / "orphan-study"
+    shutil.copytree(study, orphan)
+    for position in (len(before) + 1, len(before) + 2):
+        (orphan / write_journal.JOURNAL_DIR / f"{position:06d}.json").unlink()
+    with pytest.raises(IntegrityError):
+        run._fit_model(orphan, evidence._replace(study=orphan), "mean_baseline", requests[0], read_sequence=len(before))
+    assert write_journal.entries(orphan) == before
     for config, request in zip(("mean_baseline", "linear"), requests, strict=True):
         with pytest.raises(IntegrityError):
             fit(config, request, sequence=len(before) + 2)
@@ -86,7 +95,7 @@ def test_only_exact_next_fit_can_use_the_bound_development_inputs(tmp_path, monk
     linear, replayed = fit("linear", requests[1], sequence=len(before) + 4)
     assert not replayed
     assert linear["effective_config"]["configuration"]["declared"]["preparation"] == evidence.preparation.manifest()
-    assert observed == [pin] * 3
+    assert observed == [pin] * 4
     assert write_journal.write_sequence(study) == len(before) + 6
 
 

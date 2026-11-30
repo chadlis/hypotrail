@@ -420,6 +420,24 @@ def _require_fresh_ids(previous: Sequence[Mapping], *identifiers: str) -> None:
         raise _invalid_prefix()
 
 
+def _verify_baseline(study: Path, spec: dict, evidence: ModelsEvidence, entries: Sequence[Mapping], start: int) -> None:
+    """Verify the completed baseline run and its linked Assessment before the next Models writer."""
+    prefix = entries[start:start + 4]
+    requests = model_requests(spec, evidence.continuation)
+    workload = layout.tabular_workload_ref(spec)
+    scorer = scorers.get(evidence.scorer_id)
+    baseline, baseline_observations = _written_ids(
+        prefix[:2], study_write.RUN_ML, requests[0], study_write.ATTEMPT, "observation_set",
+    )
+    earlier, = _written_ids(prefix[2:4], study_write.ASSESS, None, study_write.ASSESSMENT)
+    _require_fresh_ids(entries[:start], baseline, baseline_observations, earlier)
+    _, _, refs, size = _attempt_observation(
+        study, spec, workload, _CONFIGURATIONS[0], requests[0], evidence.development_sha256,
+        baseline, baseline_observations, None, owned_handles=True,
+    )
+    _verify_assessment(study, spec, earlier, baseline_observations, refs, scorer, size, owned_handles=True)
+
+
 def _assess_model(
     study: Path, evidence: ModelsEvidence, observation_set_id: str, scorer_id: str, references_id: str,
     *, read_sequence: int,
@@ -457,16 +475,7 @@ def _assess_model(
             raise _invalid_prefix()
         _require_fresh_ids(entries[:-2], attempt_id, minted)
         if index:
-            baseline, baseline_observations = _written_ids(
-                prefix[:2], study_write.RUN_ML, requests[0], study_write.ATTEMPT, "observation_set",
-            )
-            earlier, = _written_ids(prefix[2:4], study_write.ASSESS, None, study_write.ASSESSMENT)
-            _require_fresh_ids(entries[:start], baseline, baseline_observations, earlier)
-            _, _, refs, size = _attempt_observation(
-                study, spec, workload, _CONFIGURATIONS[0], requests[0], evidence.development_sha256,
-                baseline, baseline_observations, None, owned_handles=True,
-            )
-            _verify_assessment(study, spec, earlier, baseline_observations, refs, scorer, size, owned_handles=True)
+            _verify_baseline(study, spec, evidence, entries, start)
         observation, manifest, references, size = _attempt_observation(
             study, spec, workload, _CONFIGURATIONS[index], requests[index], evidence.development_sha256,
             attempt_id, minted, evidence.preparation.manifest() if index else None, owned_handles=True,
