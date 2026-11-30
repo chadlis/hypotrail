@@ -1086,7 +1086,7 @@ def choice_sides_locked(
 
 def _choice_state(
     evidence: ModelsEvidence, entries: Sequence[Mapping], metric: str, comparison_end: int, comparisons: Sequence[str],
-) -> tuple[dict, dict | None]:
+) -> tuple[dict, dict | None, bool]:
     """Authenticate the criterion and the latest model adoption against the same Development comparisons."""
     from hypotrail.ml.tabular.journey import criterion_id, criterion_options
 
@@ -1127,7 +1127,8 @@ def _choice_state(
         raise _invalid_prefix()
     variant_ids = ("fit.variant", "fit.variant:2", "fit.variant:3")[:len(comparisons) - 1]
     offered = {"fit.linear", "fit.baseline", *variant_ids}
-    selection = None
+    last_selection = None
+    selection_active = False
     for offset in range(comparison_end, len(entries), 2):
         pair = entries[offset:offset + 2]
         identifier, = _written_ids(pair, study_write.DECIDE, pair[0]["request_id"], study_write.DECISION)
@@ -1141,21 +1142,22 @@ def _choice_state(
             ):
                 raise _invalid_prefix()
             criterion = changed
-            selection = None
+            selection_active = False
         elif changed["question_id"] == "journey:model_choice":
             if (
-                selection is not None or changed["read_sequence"] != offset or changed["option_id"] not in offered
+                selection_active or changed["read_sequence"] != offset or changed["option_id"] not in offered
                 or changed["cited_ids"] != sorted([revision, *comparisons])
             ):
                 raise _invalid_prefix()
-            selection, = decisions.history_in_scope([changed], "journey:model_choice", revision, verified_ids=comparisons)
-            if not selection["applies"]:
+            last_selection, = decisions.history_in_scope([changed], "journey:model_choice", revision, verified_ids=comparisons)
+            if not last_selection["applies"]:
                 raise _invalid_prefix()
+            selection_active = True
         else:
             raise _invalid_prefix()
     return {
         "decision_id": criterion["decision_id"], "measure_decision_id": measure["decision_id"], "value": options[criterion["option_id"]],
-    }, selection
+    }, last_selection, selection_active
 
 
 def choice_selection_evidence(
@@ -1207,10 +1209,10 @@ def choice_selection_from_snapshot(token, spec, entries, *, criterion_for, inclu
         candidates[name] = side(variant, identifier)
     criterion = None
     if criterion_for is not None or len(entries) != comparison_end:
-        criterion, selection = _choice_state(
+        criterion, _, selection_active = _choice_state(
             evidence, entries, scorer.metric_id, comparison_end, [row["comparison_id"] for row in comparisons],
         )
-        if selection is not None:
+        if selection_active:
             return None
     numeric_check = None
     if criterion_for is not None:
@@ -1235,17 +1237,17 @@ def choice_selection_from_snapshot(token, spec, entries, *, criterion_for, inclu
 
 
 def _recorded_model_choice(evidence, entries, recorded, selection):
-    """Only an adoption after the latest criterion can complete Model choice."""
+    """Keep the last verified selection on the path when a later criterion reopens the step."""
     revision = evidence.spec["revision"]
     if not any(row.get("question_id") == "journey:model_choice" and row["revision"] == revision for row in recorded):
-        return None
+        return None, False
     comparisons = selection["comparisons"]
     chosen = selection["adopted"]
     if len(comparisons) != len(chosen) + 1:
         raise _invalid_prefix()
     comparison_end = selection["decision"]["write_sequence"] + 1 + 4 * len(chosen) + 2 * len(comparisons)
-    _, adoption = _choice_state(evidence, entries, scorers.get(evidence.scorer_id).metric_id, comparison_end, comparisons)
-    return adoption
+    _, latest, active = _choice_state(evidence, entries, scorers.get(evidence.scorer_id).metric_id, comparison_end, comparisons)
+    return latest, active
 
 
 def variant_selection(
@@ -1302,7 +1304,9 @@ def variant_selection(
                         selection["comparisons"] = choice_comparison_receipts(evidence, entries, row, chosen, selection["assessments"])
 
     if "comparisons" in selection:
-        selection["model_choice"] = _recorded_model_choice(evidence, entries, recorded_decisions, selection)
+        selection["model_choice"], selection["model_choice_active"] = _recorded_model_choice(
+            evidence, entries, recorded_decisions, selection,
+        )
 
     # The path keeps an earlier applicable value even when the newer record
     # reopens this step. Only the current applicable record can authorize work.

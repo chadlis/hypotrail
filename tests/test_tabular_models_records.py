@@ -605,6 +605,7 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         assert all(not option["recommended"] for option in picker["options"])
         assert advanced_variants["pause"]["then"] is None
         snapshot = write_journal.entries(native)
+        proposals = {}
         for step, slot, words in (
             ("current", "fit.baseline", "Choose the mean baseline."),
             ("model_choice", "fit.baseline", "Choose the mean baseline."),
@@ -621,8 +622,9 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
             assert proposal["kind"] == "decision" and proposal["cited_ids"] == picker["cited_ids"]
             assert proposal["question"] == f"{words}\n\nDo you adopt this decision?"
             assert proposal["value"] == {"id": slot, "words": [{"text": words}]}
+            proposals[slot] = proposal
         assert write_journal.entries(native) == snapshot
-        _check_selected_model_decision(tmp_path, native, proposal, monkeypatch)
+        _check_selected_model_decision(tmp_path, native, proposals["fit.baseline"], monkeypatch)
         assert [item["line"] for item in advanced_variants["ran"][:2]] == lines[:2]
         assert advanced_variants["panel_line"] == [{"text": lines[-1]}]
         written = write_journal.entries(native)[len(journal):]
@@ -921,10 +923,20 @@ def _check_selected_model_decision(tmp_path, native, proposal, monkeypatch):
     assert code == 0 and not err, reopened
     assert reopened["pause"]["id"] == "model_choice" and reopened["pause"]["kind"] == "choice"
     assert reopened["pause"]["cited_ids"] == proposal["cited_ids"]
+    code, path, err = run_json("journey", "--study", choice_study, "--part", "path")
+    assert code == 0 and not err, path
+    reopened_rows = [row for row in path["steps"]["list"] if row["reopened"]]
+    assert [row["step"] for row in reopened_rows] == ["model_choice"]
+    prior, = reopened_rows
+    assert prior["state"] == "current" and prior["results"] == proposal["cited_ids"][1:]
+    assert prior["decision"] == {"decision_id": receipt["decision"]["decision_id"], "option_id": "fit.baseline", "level": None}
+    assert prior["value_words"] == receipt["decision"]["option"]
     code, later, err = run_json(*decide, *citations, "--read-sequence", len(snapshot) + 4, "--request-id", "synthetic-readoption")
     assert code == 0 and not err and not later["replayed"], later
     code, held, err = run_json("journey", "--study", choice_study, "--part", "pause")
     assert code == 0 and not err and held["pause"]["id"] == "final_test" and held["pause"]["kind"] == "blocked"
     model_choice = next(row for row in held["steps"]["list"] if row["step"] == "model_choice")
     assert model_choice["decision"]["decision_id"] == later["decision"]["decision_id"]
+    assert model_choice["state"] == "done" and not any(row["reopened"] for row in held["steps"]["list"])
+    assert model_choice["results"] == prior["results"]
     assert [entry["command"] for entry in write_journal.entries(choice_study)[len(snapshot):]] == [study_write.DECIDE] * 6
