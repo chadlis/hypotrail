@@ -1292,7 +1292,9 @@ def _journey_answer(args) -> int:
                 raise InvalidInputError("PAUSE_NOT_WAITING", "This pause is no longer waiting. Read the Study again.", stage="journey")
             selection = None
             if pause["id"] == args.pause and args.option == "adopt":
-                if pause["id"] in _TYPED_PROPOSALS:
+                if pause["id"] == "model_variant":
+                    selection = journey.variant_answer(pause, args.value)
+                elif pause["id"] in _TYPED_PROPOSALS:
                     offered = (pause.get("value") or {}).get("id")
                     selected = args.value if args.value is not None else offered
                     if selected is not None:
@@ -1316,9 +1318,14 @@ def _journey_answer(args) -> int:
             "words": {"texts": args.words or [option], "channel": args.channel, "by": None, "authenticated": False},
         }
 
-    record, replayed = decisions.decide(
-        args.study, author="human", request_id=args.request_id, read_sequence=read_sequence, prepare_answer=prepare,
-    )
+    if args.pause == "model_variant":
+        record, replayed = journey.record_variant_decision(
+            args.study, request_id=args.request_id, read_sequence=read_sequence, prepare=prepare,
+        )
+    else:
+        record, replayed = decisions.decide(
+            args.study, author="human", request_id=args.request_id, read_sequence=read_sequence, prepare_answer=prepare,
+        )
     view = read_pause()
     step_id = record["question_id"].removeprefix("journey:")
     step_name = next((row["name"] for row in view["steps"]["list"] if row["step"] == step_id), None)
@@ -1940,7 +1947,38 @@ def _journey_choice(study, spec, pause, option_id):
 def _decide(args) -> int:
     from hypotrail.core import decisions
 
-    record, replayed = decisions.decide(
+    if args.question_id == "journey:model_variant":
+        from hypotrail.ml.tabular import journey
+
+        def prepare(_recorded):
+            _, wanted = decisions._decision_input(
+                args.study, args.question, args.option, args.author, args.source, args.artifact,
+                args.question_id, args.option_id, args.words, args.channel, args.by,
+            )
+            return wanted
+
+        record, replayed = journey.record_variant_decision(
+            args.study, request_id=args.request_id, read_sequence=args.read_sequence, prepare=prepare,
+        )
+    else:
+        record, replayed = _ordinary_decide(args, decisions)
+    if evaluator.inside():
+        receipt = {key: record[key] for key in ("kind", "schema_version", "decision_id", "author", "source", "option", "question", "cited_ids", "write_sequence")}
+        _emit({"ok": True, "replayed": replayed, "decision": receipt}, args.json, "Protected ranking proxy Decision recorded.")
+        return EXIT_OK
+    words = record.get("words")  # a replayed `decision/1` record holds no `words`
+    human = (
+        f"Decision {record['decision_id']} by {record['author']}: {record['option']} "
+        f"(cites {len(record['cited_ids'])} ids, write sequence {record['write_sequence']})"
+        + ("" if words is None else f" (words: {len(words['texts'])} text{'' if len(words['texts']) == 1 else 's'}, channel {words['channel']})")
+        + (" (recorded earlier: nothing was written)" if replayed else "")
+    )
+    _emit({"ok": True, "replayed": replayed, "decision": record}, args.json, human)
+    return EXIT_OK
+
+
+def _ordinary_decide(args, decisions):
+    return decisions.decide(
         args.study,
         question=args.question,
         option=args.option,
@@ -1958,19 +1996,6 @@ def _decide(args) -> int:
         journey_choice=_journey_choice,
         journey_before_citations=args.question_id == "journey:preprocessing",
     )
-    if evaluator.inside():
-        receipt = {key: record[key] for key in ("kind", "schema_version", "decision_id", "author", "source", "option", "question", "cited_ids", "write_sequence")}
-        _emit({"ok": True, "replayed": replayed, "decision": receipt}, args.json, "Protected ranking proxy Decision recorded.")
-        return EXIT_OK
-    words = record.get("words")  # a replayed `decision/1` record holds no `words`
-    human = (
-        f"Decision {record['decision_id']} by {record['author']}: {record['option']} "
-        f"(cites {len(record['cited_ids'])} ids, write sequence {record['write_sequence']})"
-        + ("" if words is None else f" (words: {len(words['texts'])} text{'' if len(words['texts']) == 1 else 's'}, channel {words['channel']})")
-        + (" (recorded earlier: nothing was written)" if replayed else "")
-    )
-    _emit({"ok": True, "replayed": replayed, "decision": record}, args.json, human)
-    return EXIT_OK
 
 
 def _deviation(args) -> int:

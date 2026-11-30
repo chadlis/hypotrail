@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
-from ...core import artifacts, canonical, decisions, explorations, journey as guide, study_write, write_journal
+from ...core import artifacts, canonical, decisions, evaluator, explorations, journey as guide, study_write, write_journal
 from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fmt_number, parse_path
 from ...core.errors import InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
@@ -341,6 +341,7 @@ def read(
     step: str = "current", value: str | None = None, marked_preparation: bool = False, training_execution: bool = False,
     quality_part: str | None = None, at_sequence: int | None = None,
     capture_models: Callable[[models_records.ModelsEvidence | models_records.VariantEvidence], None] | None = None,
+    capture_variant_proposal: Callable[[models_records.ModelsEvidence], None] | None = None,
 ) -> dict:
     """Read the framing pause from the frozen declaration and the Study's Write journal."""
     quality_read = part == PREPARATION_QUALITY_PART
@@ -730,6 +731,8 @@ def read(
             }
             resolver = _training_resolver(training_summary)
         elif current["step"] == _MODEL_VARIANT and model_selection is not None:
+            if capture_variant_proposal is not None:
+                capture_variant_proposal(models)
             recorded_questions = {
                 row["question_id"] for row in scoped_records if row["revision"] == spec["revision"]
             }
@@ -774,6 +777,59 @@ def models_handoff(study: Path, spec: Mapping, workload: Mapping) -> models_reco
     captured = []
     read(study, spec, workload, part="pause", since=None, language="en", capture_models=captured.append)
     return captured[0] if captured else None
+
+
+def variant_answer(pause: Mapping | None, option_id: str | None) -> dict | None:
+    """The typed Variants answer offered by the current native pause."""
+    if not pause or pause["id"] != _MODEL_VARIANT or pause["kind"] != "decision":
+        return None
+    value = (pause.get("value") or {}).get("id")
+    adopt = next((entry for entry in pause["options"] if entry["id"] == "adopt"), None)
+    if not value or not adopt or option_id not in (None, value):
+        return None
+    return {"option_id": value, "question": pause["question"], "option": adopt["label"], "cited_ids": pause["cited_ids"]}
+
+
+def record_variant_decision(study, *, request_id: str, read_sequence: int, prepare) -> tuple[dict, bool]:
+    """Write the current native Variants Decision using only its authenticated Models evidence."""
+    from ...core import study as layout
+
+    study = Path(study)
+    study_write.check_arguments(study_write.DECIDE, read_sequence, request_id)
+    if read_sequence is None:
+        raise decisions._invalid("a decision is made on the write sequence its author read: --read-sequence is required")
+    evaluator.refuse_protected(layout.read_owned_spec(study), stage=decisions.STAGE)
+    with study_write.locked(
+        study, study_write.DECIDE, request_id, read_sequence=read_sequence, evaluator_stage=decisions.STAGE, owned_spec=True,
+    ) as write:
+        entries = write_journal.entries(study)
+        recorded = decisions._replay_decision(write, prepare, request_id, read_claim=models_records._owned_claim, entries=entries)
+        if recorded is not None:
+            return recorded, True
+        spec = layout.read_owned_spec(study)
+        workload = layout.tabular_workload_ref(spec)
+        bound = []
+        if workload is None:
+            raise decisions._invalid("--question-id must name the current journey step")
+        view = read(study, spec, workload, part="pause", since=None, language="en", capture_variant_proposal=bound.append)
+        wanted = prepare(None)
+        answer = variant_answer(view["pause"], wanted["option_id"])
+        if (
+            len(bound) != 1 or answer is None or wanted["question_id"] != f"journey:{_MODEL_VARIANT}"
+            or any(wanted[field] != answer[field] for field in ("question", "option", "option_id"))
+            or wanted["author"] not in decisions.AUTHORS
+        ):
+            raise decisions._invalid("The answer must match the current Variants proposal.")
+        evidence, = bound
+        baseline, linear = (item.assessment_id for item in evidence.progress)
+        citations = {spec["revision"], baseline, linear}
+        if (
+            None in citations or len(citations) != 3 or set(wanted["cited_ids"]) != citations
+            or set(answer["cited_ids"]) != citations or evidence.sequence != read_sequence
+            or canonical.digest(entries) != evidence.journal_digest
+        ):
+            raise decisions._invalid("--artifact must cite the current journey proposal")
+        return decisions._publish_decision(study, write, spec, wanted, request_id, read_sequence), False
 
 
 def _feature_review(spec, workload) -> tuple[guide.PauseContext, guide.PauseTemplates]:

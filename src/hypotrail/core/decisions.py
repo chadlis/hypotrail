@@ -559,20 +559,14 @@ def _decide_locked(
     study: Path, write, wanted, request_id: str, read_sequence: int, journey_pause, journey_choice, journey_before_citations: bool,
 ) -> tuple[dict, bool]:
     prepared = callable(wanted)
-
-    def read_recorded(recorded: dict) -> dict:
-        requested = wanted(recorded) if prepared else wanted
-        differs = [field for field in IDENTITY_FIELDS if recorded.get(field) != requested[field]]
-        if differs:
-            raise requests.conflict_between_decisions(request_id, recorded["decision_id"], differs)
-        return recorded
-
-    recorded = write.replay_record(read_recorded)
+    recorded = _replay_decision(write, wanted, request_id)
     if recorded is not None:
         return recorded, True
     spec = layout.read_spec(study)  # read under the lock, after the stale check
-    held = held_ids(study)
     wanted = wanted(None) if prepared else wanted
+    if wanted["question_id"] == "journey:model_variant" and set(wanted["cited_ids"]) - {spec["revision"]}:
+        raise _invalid("The current Variants proposal must be recorded by the Track.")
+    held = held_ids(study)
     journey_reply = not prepared and _is_journey_question(wanted["question_id"])
     if journey_reply and journey_before_citations:
         _check_journey_reply(study, spec, wanted, journey_pause, journey_choice)
@@ -592,6 +586,21 @@ def _decide_locked(
         _check_journey_reply(study, spec, wanted, journey_pause, journey_choice)
     if wanted["question_id"] == ranking_reviews.QUESTION_ID:
         ranking_reviews.require_confirmation(study, spec, wanted)
+    return _publish_decision(study, write, spec, wanted, request_id, read_sequence), False
+
+
+def _replay_decision(write, wanted, request_id: str, *, read_claim=None, entries=()):
+    def read_recorded(recorded: dict) -> dict:
+        requested = wanted(recorded) if callable(wanted) else wanted
+        differs = [field for field in IDENTITY_FIELDS if recorded.get(field) != requested[field]]
+        if differs:
+            raise requests.conflict_between_decisions(request_id, recorded["decision_id"], differs)
+        return recorded
+
+    return write.replay_record(read_recorded, read_claim=read_claim, entries=entries)
+
+
+def _publish_decision(study: Path, write, spec, wanted, request_id: str, read_sequence: int) -> dict:
     decision_id = str(uuid.uuid4())
     five = {field: wanted[field] for field in ("question", "option", "author", "source", "cited_ids")}
     record = {
@@ -612,4 +621,4 @@ def _decide_locked(
     position = layout.next_position(study, DECISIONS_DIR)
     artifacts.publish_record(study, f"{DECISIONS_DIR}/{position:06d}-{decision_id}.json", record, role="decision")
     write.wrote(study_write.DECISION, decision_id)
-    return record, False
+    return record
