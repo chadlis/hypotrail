@@ -19,14 +19,14 @@ const pause = {
   value: { id: "declared", words: [{ text: restatement }] },
 };
 
-function read(overrides: Record<string, unknown> = {}) {
+function read(overrides: Record<string, unknown> = {}, sequence = 8, modelDecision = "model-choice") {
   return exit(0, JSON.stringify({
     ok: true,
-    write_sequence: 8,
+    write_sequence: sequence,
     steps: { list: [
       { step: "split", name: "Split" },
       { step: "final_test", name: "Final test" },
-      { step: "model_choice", decision: { option_id: "linear" } },
+      { step: "model_choice", decision: { option_id: "linear", decision_id: modelDecision } },
     ] },
     pause: { ...pause, ...overrides },
   }));
@@ -112,6 +112,39 @@ test("the final test requires its own modal on invocation and dismissal writes n
     ["Open the final test once, for linear?", { modal: true }, "Open the final test"],
   ]);
 });
+
+const finalPause = { id: "final_test", position: { step_id: "final_test", n: 13, total: 14 } };
+
+test("a stale final test answer refuses before showing the modal", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const calls = recorder(t, read(finalPause, 9));
+  assert.match(await invokeAlone(TOOL, { study, ...input, pause_id: "final_test" }), /STUDY_CHANGED/);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(stub.callsOf("showWarningMessage"), []);
+});
+
+for (const [name, refreshed, writes] of [
+  ["matching", read(finalPause), true],
+  ["changed sequence", read(finalPause, 9), false],
+  ["changed model Decision", read(finalPause, 8, "different-choice"), false],
+  ["changed opening text", read({ ...finalPause, question: "Different opening proposal" }), false],
+] as const) {
+  test(`the final-test modal accepts only the ${name} preview before writing`, async (t) => {
+    const { studies: [study] } = workspace(t, ["study"]);
+    stub.state.warningChoice = "Open the final test";
+    const calls = recorder(t, read(finalPause), refreshed, success);
+    const result = await invokeAlone(TOOL, { study, ...input, pause_id: "final_test" });
+    assert.equal(stub.callsOf("showWarningMessage").length, 1);
+    assert.equal(calls.length, writes ? 3 : 2);
+    assert.ok(calls.slice(0, 2).every(({ args }) => !args.includes("answer")));
+    if (writes) {
+      assert.deepEqual(JSON.parse(result), answered);
+      assert.ok(calls[2].args.includes("--read-sequence=8"));
+    } else {
+      assert.match(result, /STUDY_CHANGED/);
+    }
+  });
+}
 
 test("a stale write is relayed and never retried", async (t) => {
   const { studies: [study] } = workspace(t, ["study"]);

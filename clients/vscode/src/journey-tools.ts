@@ -58,6 +58,7 @@ const badArgument = { code: "ARGUMENTS_NOT_VALID", message: "Give a valid pause,
 const stalePause = { code: "PAUSE_NOT_WAITING", message: "This pause is no longer waiting. Read the Study again." };
 const unoffered = { code: "OPTION_NOT_OFFERED", message: "This pause does not offer that answer." };
 const finalTestUnconfirmed = { code: "FINAL_TEST_NOT_CONFIRMED", message: "The final test was not confirmed." };
+const finalTestChanged = { code: "STUDY_CHANGED", message: `The Study changed. ${READ_AGAIN}` };
 
 function validWords(words: unknown): words is string[] | undefined {
   return words === undefined
@@ -77,6 +78,24 @@ type Ready = {
   readSequence: number;
 };
 
+function isFinalPause(pause: RecordValue): boolean {
+  const position = object(pause.position);
+  return pause.id === "final_test" || position?.step_id === "final_test" || position?.n === 13;
+}
+
+function finalProposal(ready: Ready): { configuration: string; snapshot: string } | undefined {
+  const modelChoice = ready.steps.find((step) => step.step === "model_choice");
+  const decision = object(modelChoice?.decision);
+  if (!nonempty(decision?.option_id) || !nonempty(decision?.decision_id)) return undefined;
+  const value = object(ready.pause.value);
+  const snapshot = JSON.stringify([
+    ready.study, ready.readSequence, decision.decision_id, decision.option_id,
+    ready.pauseId, ready.optionId, ready.valueId, ready.words,
+    value?.id, text(value?.words), text(ready.pause.question), ready.pause.cited_ids,
+  ]);
+  return { configuration: decision.option_id, snapshot };
+}
+
 // The CLI checks the live pause again under its writer lock. These checks supply the confirmation and keep a refused choice
 // from reaching the final-test modal.
 async function check(input: AnswerInput): Promise<Ready | Refusal> {
@@ -93,6 +112,8 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   }
   let pause = object(current.object.pause);
   if (!pause || pause.id !== pause_id || !["action", "decision", "choice"].includes(String(pause.kind))) return stalePause;
+  const final = isFinalPause(pause);
+  if (final && current.object.write_sequence !== read_sequence) return finalTestChanged;
   if (option_id === "change") return { code: "OPTION_RECORDS_NOTHING", message: "What do you want to change?" };
   if (option_id === "explain") return { code: "OPTION_RECORDS_NOTHING", message: "Show the explanation, then offer the pause again." };
 
@@ -102,6 +123,11 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
     if (selected.outcome !== "success") return fromCli(selected, false);
     pause = object(selected.object.pause);
     if (!pause || pause.id !== pause_id || pause.kind !== "decision") return stalePause;
+    if (final || isFinalPause(pause)) {
+      if (current.object.write_sequence !== read_sequence || selected.object.write_sequence !== read_sequence) {
+        return finalTestChanged;
+      }
+    }
   }
 
   const option = records(pause.options).find((candidate) => candidate.id === option_id);
@@ -134,14 +160,18 @@ export const answerTool: vscode.LanguageModelTool<AnswerInput> = {
   async invoke(options, token) {
     const ready = await check(options.input);
     if ("code" in ready) return reply(refusalText(ready));
-    const position = object(ready.pause.position);
-    if (ready.pauseId === "final_test" || position?.step_id === "final_test" || position?.n === 13) {
-      const choice = ready.steps.find((step) => step.step === "model_choice");
-      const configuration = object(choice?.decision)?.option_id;
-      if (!nonempty(configuration) || token.isCancellationRequested
-          || await vscode.window.showWarningMessage(`Open the final test once, for ${configuration}?`, { modal: true }, OPEN_FINAL_TEST) !== OPEN_FINAL_TEST
+    if (isFinalPause(ready.pause)) {
+      const proposal = finalProposal(ready);
+      if (!proposal || token.isCancellationRequested
+          || await vscode.window.showWarningMessage(`Open the final test once, for ${proposal.configuration}?`, { modal: true }, OPEN_FINAL_TEST) !== OPEN_FINAL_TEST
           || token.isCancellationRequested) {
         return reply(refusalText(finalTestUnconfirmed));
+      }
+      const refreshed = await check(options.input);
+      if (token.isCancellationRequested) return reply(refusalText(finalTestUnconfirmed));
+      if ("code" in refreshed) return reply(refusalText(refreshed));
+      if (!isFinalPause(refreshed.pause) || finalProposal(refreshed)?.snapshot !== proposal.snapshot) {
+        return reply(refusalText(finalTestChanged));
       }
     }
     const outcome = await answerJourney(ROOT, ready.study, {
