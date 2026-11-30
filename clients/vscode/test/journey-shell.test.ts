@@ -106,6 +106,27 @@ test("a refused status stops routing before any journey or legacy follow-up read
   await runCommand();
   const panel = panelOf();
   panel.send({ v: 2, type: "ready" });
-  assert.deepEqual(calls.map(commandOf), ["status"]);
-  assert.deepEqual(panel.updates.map((message) => (message as { type: string }).type), ["init", "load_error"]);
+  panel.send({ v: 2, type: "refresh" });
+  await settle();
+  assert.deepEqual(calls.map(commandOf), ["status", "status"]);
+  assert.deepEqual(panel.updates.map((message) => (message as { type: string }).type), ["init", "load_error", "load_error"]);
+});
+
+test("refresh checks status before reading a journey after the Study changes", async (t) => {
+  workspace(t, ["changes"]);
+  activate({ subscriptions: [] } as never);
+  const allowed = success(keptObject("status-success"));
+  const denied = exit(2, JSON.stringify({
+    ok: false, error: { code: "RANKING_HELD_OUT_REFUSED", stage: "status", message: "Protected", details: {} },
+  }));
+  const calls = recorder(t, allowed, success(snapshot), allowed, success(snapshot), denied, denied);
+  await runCommand();
+  const panel = panelOf();
+  for (let i = 0; i < 3; i++) {
+    panel.send({ v: 2, type: "refresh" });
+    await settle();
+  }
+  assert.deepEqual(calls.map(commandOf), ["status", "journey", "status", "journey", "status", "status"]);
+  assert.deepEqual(panel.updates.map((message) => (message as { type: string }).type), ["snapshot", "load_error", "load_error"]);
+  assert.equal(panel.documents.length, 1);
 });

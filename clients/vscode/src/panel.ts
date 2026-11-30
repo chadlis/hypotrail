@@ -84,10 +84,11 @@ export async function openStudyRoute(next: Target): Promise<void> {
     return;
   }
   const request = ++opening;
-  const status = await readStudy(ROOT, next.study, 0);
+  const readStatus = () => readStudy(ROOT, next.study, 0);
+  const status = await readStatus();
   if (request !== opening) return;
-  const readPause = () => readJourney(ROOT, next.study, "pause");
-  const result = status.outcome === "success" ? await readPause() : status;
+  const readPause = (current: Outcome) => current.outcome === "success" ? readJourney(ROOT, next.study, "pause") : current;
+  const result = await readPause(status);
   if (request !== opening) return;
   if (status.outcome === "success" && servesLegacyPanel(result)) {
     openPanel(next, status);
@@ -96,7 +97,7 @@ export async function openStudyRoute(next: Target): Promise<void> {
   if (!panelFor(next)) return;
   const opened = panel!;
   opened.title = `Hypotrail · ${path.basename(next.study)}`;
-  const receiver = journeyReceiver(result, readPause, (message) => {
+  const receiver = journeyReceiver(result, async () => readPause(await readStatus()), (message) => {
     if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
   });
   journey = receiver;
