@@ -546,27 +546,30 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
 
         # Seed the existing Development writer with the preparation already verified
         # for this synthetic Study. Production dispatch remains outside this read.
+        receipt_study = tmp_path / "synthetic-variant-receipts"
+        shutil.copytree(study, receipt_study)
+        receipt_journal = journal
         attempts = []
         requests = models_records.variant_requests(spec, kept, chosen)
         with monkeypatch.context() as fixture:
             fixture.setattr(Preparation, "from_study", lambda *_args, **_kwargs: bound[0].preparation)
             for config, request in zip(chosen, requests, strict=True):
-                code, ran, err = execute(study, config, sequence=len(journal), request_id=request)
+                code, ran, err = execute(receipt_study, config, sequence=len(receipt_journal), request_id=request)
                 assert code == 0 and not err, ran
                 attempts.append(ran["attempt"]["attempt_id"])
-                journal = write_journal.entries(study)
+                receipt_journal = write_journal.entries(receipt_study)
                 with monkeypatch.context() as guard:
                     guard.setattr(layout, "assessment_records", no_inventory)
                     guard.setattr(layout, "comparison_records", no_inventory)
                     guard.setattr(models_records, "models_diagnostics", no_inventory)
-                    code, progress, err = run_json("journey", "--study", study, "--part", "pause")
+                    code, progress, err = run_json("journey", "--study", receipt_study, "--part", "pause")
                 assert code == 0 and not err, progress
                 row = next(item for item in progress["steps"]["list"] if item["step"] == "model_variant")
                 assert row["results"] == attempts
                 assert row["state"] == ("done" if len(attempts) == len(chosen) else "current")
                 assert progress["steps"]["current"]["n"] == (12 if len(attempts) == len(chosen) else 11)
                 assert progress["pause"]["kind"] == "blocked" and progress["pause"]["then"] is None
-                assert write_journal.entries(study) == journal
+                assert write_journal.entries(receipt_study) == receipt_journal
 
         with monkeypatch.context() as fixture:
             fixture.setattr(decisions, "held_ids", lambda _: set(cited))

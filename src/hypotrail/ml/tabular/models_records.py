@@ -184,7 +184,9 @@ def _attempt_observation(
         manifest = layout.read_manifest(study, attempt_id)
     effective = manifest["effective_config"]
     exposure.refuse_public_check(PUBLIC_CHECK, effective.get("partition"), (effective.get("bounds") or {}).get("fit_partition"))
-    if variant is not None and canonical.dumps(effective.get("study_revision")) != canonical.dumps(revisions.identity(spec)):
+    if variant is not None and (
+        canonical.dumps(effective.get("study_revision")) != canonical.dumps(revisions.identity(spec)) or manifest.get("retry_of") is not None
+    ):
         raise _invalid_prefix()
     declared = dict(variant) if variant is not None else {"kind": configuration}
     if preparation is not None:
@@ -692,11 +694,16 @@ def variant_fit_receipts(
         _require_fresh_ids(entries[:offset], attempt_id, observation_id)
         _require_fresh_ids(entries[offset + 2:], attempt_id, observation_id)
         variant = variants.declared_variant(evidence.declaration, configuration)
-        observation, _, references, _ = _attempt_observation(
+        observation, _, references, size = _attempt_observation(
             evidence.study, evidence.spec, layout.tabular_workload_ref(evidence.spec), configuration, request,
             evidence.development_sha256, attempt_id, observation_id, _variant_preparation(evidence, variant).manifest(),
             owned_handles=True, variant=variant,
         )
+        expected = evidence.records[1].references
+        if size != evidence.declaration["memberships"]["dev"] or any(
+            references[field] != expected[field] for field in ("sha256", "size_bytes", "media_type", "role")
+        ):
+            raise _invalid_prefix()
         for ref in (*observation["raw_refs"], observation["normalized_ref"], references):
             _require_owned_path(evidence.study, ref["path"])
         fits.append(VariantFit(attempt_id, observation_id))
@@ -714,7 +721,10 @@ def variant_selection(
         # A started Attempt can consume a place before its ID reaches an end receipt.
         return None
     evaluator.refuse_protected(evidence.spec, stage=_STAGE)
-    values = None if running else models_diagnostics(evidence)
+    baseline, linear = evidence.records
+    if baseline is None or linear is None or baseline.ids.assessment_id is None or linear.ids.assessment_id is None:
+        raise _invalid_prefix()
+    pair = (baseline.ids.assessment_id, linear.ids.assessment_id)
     manifests = []
     # The writer counts an Attempt once its manifest exists, even without an end receipt.
     for identifier in layout.attempt_ids(evidence.study):
@@ -725,22 +735,17 @@ def variant_selection(
         if manifest["attempt_id"] != identifier:
             raise _invalid_prefix()
         manifests.append(manifest)
-    baseline, linear = evidence.records
-    pair = (baseline.ids.assessment_id, linear.ids.assessment_id)
-    selection = (
-        {"adopted": (), "cited_ids": pair} if running
-        else variants.selection_from_diagnostics(evidence.declaration, evidence.spec, manifests, values, pair, include_flags=True)
-    )
-    if not recorded_decisions:
-        return selection
+    revision = evidence.spec["revision"]
+    history = decisions.history_in_scope(recorded_decisions, "journey:model_variant", revision, verified_ids=pair)
+    if not history:
+        return variants.selection_from_diagnostics(
+            evidence.declaration, evidence.spec, manifests, models_diagnostics(evidence), pair, include_flags=True,
+        )
 
     # The eight Models entries follow the Continue Decision's end entry.
     completed = evidence.continuation["write_sequence"] + 9
-    revision = evidence.spec["revision"]
     citations = {revision, *pair}
-    history = decisions.history_in_scope(recorded_decisions, "journey:model_variant", revision, verified_ids=pair)
-    if not history:
-        return selection
+    selection = {"adopted": (), "cited_ids": pair, "draft": (), "nonlinear_features": (), "diagnostic_flags": ()}
     used = variants.used_variants(evidence.spec, manifests)
     latest = max(history, key=lambda row: row["write_sequence"])
     for row in history:
@@ -761,15 +766,13 @@ def variant_selection(
             row["applies"] = len(used.union(chosen)) <= variants.MAX_VARIANTS
             if row is latest and row["applies"]:
                 fits = variant_fit_receipts(evidence, entries, row, chosen)
-                if running:
-                    requests = variant_requests(evidence.spec, row, chosen)
-                    if len(fits) == len(chosen) or entries[-1]["request_id"] != requests[len(fits)]:
-                        return None
                 selection.update(adopted=chosen, decision=row, fits=fits)
 
     # The path keeps an earlier applicable value even when the newer record
     # reopens this step. Only the current applicable record can authorize work.
-    if running and not selection["adopted"]:
-        return None
+    if not running and not selection["adopted"]:
+        selection = variants.selection_from_diagnostics(
+            evidence.declaration, evidence.spec, manifests, models_diagnostics(evidence), pair, include_flags=True,
+        )
     selection["decision_history"] = history
     return selection
