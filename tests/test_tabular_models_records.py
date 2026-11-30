@@ -594,7 +594,7 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         approved = canonical.loads(REFERENCE.with_name("11-model_variant.chat.json").read_bytes())
         lines = [item["text"] for item in approved[-1]["parts"] if item.get("k") == "eng"]
         assert [item["line"] for item in advanced_variants["ran"][:2]] == lines[:2]
-        assert advanced_variants["panel_line"] is None
+        assert advanced_variants["panel_line"] == [{"text": lines[-1]}]
         written = write_journal.entries(native)[len(journal):]
         fit_ends, assessment_ends = written[1:4:2], written[5:8:2]
         assert [entry["request_id"] for entry in fit_ends] == list(requests)
