@@ -753,6 +753,43 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         assert refreshed["pause"]["kind"] == "decision" and refreshed["pause"]["question"].endswith("Do you adopt this decision?")
         assert refreshed["pause"]["then"] is None and "work" not in refreshed["steps"]["current"]
         assert write_journal.entries(study) == snapshot
+        proposal = refreshed["pause"]
+        adopt, = (entry for entry in proposal["options"] if entry["id"] == "adopt")
+        option_id = proposal["value"]["id"]
+        answer = {
+            "question_id": "journey:model_variant", "option_id": option_id,
+            "question": proposal["question"], "option": adopt["label"], "author": "proxy",
+            "source": "Synthetic fixture", "words": None, "cited_ids": sorted(cited),
+        }
+        arguments = [
+            "decide", "--study", study, "--author", "proxy", "--source", answer["source"],
+            "--question-id", answer["question_id"], "--option-id", option_id,
+            "--question", answer["question"], "--option", answer["option"],
+            "--request-id", "synthetic-verified-variant-proposal",
+        ]
+        with monkeypatch.context() as guard:
+            guard.setattr(models_records, "models_diagnostics", lambda _: {
+                "linear_checks": {"flags": [{"check": "nonlinearity", "feature": "synthetic-shape"}]},
+            })
+            guard.setattr(decisions, "held_ids", no_inventory)
+            guard.setattr(layout, "assessment_records", no_inventory)
+            guard.setattr(layout, "comparison_records", no_inventory)
+            with pytest.raises(InvalidInputError):
+                decisions.decide(
+                    study, author="proxy", request_id="synthetic-bypassed-variant",
+                    read_sequence=len(snapshot), prepare_answer=lambda _: answer,
+                )
+            cite = [argument for identifier in cited for argument in ("--artifact", identifier)]
+            code, wrong, _ = run_json(*arguments, "--read-sequence", len(snapshot), *cite[:-2])
+            assert code != 0 and wrong["error"]["code"] == "INVALID_ARGUMENTS"
+            code, stale, _ = run_json(*arguments, "--read-sequence", len(snapshot) - 2, *cite)
+            assert code != 0 and stale["error"]["code"] == "STUDY_CHANGED"
+            assert write_journal.entries(study) == snapshot
+            code, accepted, err = run_json(*arguments, "--read-sequence", len(snapshot), *cite)
+            assert code == 0 and not err, accepted
+            assert accepted["decision"]["cited_ids"] == sorted(cited)
+            code, replay, err = run_json(*arguments, "--read-sequence", len(snapshot), *cite)
+            assert code == 0 and not err and replay["replayed"] and replay["decision"] == accepted["decision"]
         return
     with pytest.raises(SystemExit), lock.writer_lock(study), write_journal.writing(
         study, study_write.RUN_ML, "synthetic-interrupted-variant", has_attempt=True,
