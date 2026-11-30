@@ -126,6 +126,50 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
     return None
 
 
+def answer_pause(study, spec):
+    """Read the current answer and carry the Models receipts only inside the writer adapter."""
+    from hypotrail.core import study as layout
+
+    workload = layout.tabular_workload_ref(spec)
+    if workload is None:
+        return None
+    models = []
+    view = read(
+        study, spec, workload, part="pause", since=None, language="en", _capture_variant_models=models.append,
+    )
+    if models:
+        evidence, = models
+        pause = view["pause"]
+        pause["_variant_proposal"] = None
+        adopt = next((entry for entry in pause["options"] if entry["id"] == "adopt"), None)
+        if (
+            evidence is not None and adopt and pause["kind"] == "decision"
+            and (pause.get("value") or {}).get("id") == 'variants:["ridge_nested_cv","ebm"]'
+        ):
+            pair = tuple(item.assessment_id for item in evidence.progress)
+            pause["_variant_proposal"] = decisions.VariantProposalEvidence(
+                evidence.study, evidence.spec["revision"], evidence.sequence, evidence.journal_digest,
+                evidence.continuation["decision_id"], pair,
+                pause["question"], adopt["label"], pause["value"]["id"],
+            )
+    return view["pause"]
+
+
+class _NativeVariantRecorder(decisions.DecisionRecorder):
+    """Reconstruct the native evidence under the writer lock, independently of answer callbacks."""
+
+    __slots__ = ()
+
+    def current_variant_pause(self, study, spec):
+        pause = answer_pause(study, spec)
+        if pause is None or pause["id"] != _MODEL_VARIANT:
+            raise study_write.invalid_arguments("The Variants proposal must be the current journey step.", study_write.DECIDE)
+        return pause
+
+
+record_variant_decision = _NativeVariantRecorder().decide
+
+
 def declared_choice(pause: Mapping, option_id: str) -> dict | None:
     """Resolve the declared prediction moment or split from the current Decision pause."""
     if (

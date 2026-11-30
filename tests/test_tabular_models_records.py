@@ -611,7 +611,7 @@ def _answer_current_pair(study, cited, proposal, snapshot, monkeypatch, no_inven
                 return answer, False
 
             with monkeypatch.context() as intercept:
-                intercept.setattr(decisions, "decide", capture)
+                intercept.setattr(journey, "record_variant_decision", capture)
                 code, receipt, err = run_json(
                     "journey", "answer", "--study", study, "--pause", "model_variant", "--option", "adopt",
                     "--channel", channel, "--request-id", "synthetic-capture-only", "--read-sequence", len(snapshot),
@@ -645,8 +645,8 @@ def _answer_current_pair(study, cited, proposal, snapshot, monkeypatch, no_inven
             "question_id": "journey:model_variant", "option_id": option_id, "words": None,
             "cited_ids": sorted(cited[:-1]),
         }
-        with pytest.raises(InvalidInputError, match="must cite the current journey proposal"):
-            decisions.decide(
+        with pytest.raises(InvalidInputError, match="must match the current Models evidence"):
+            journey.record_variant_decision(
                 study, author="proxy", request_id="synthetic-misprepared", read_sequence=len(snapshot),
                 prepare_answer=lambda _: prepared, journey_pause=cli._journey_pause, journey_choice=cli._journey_choice,
             )
@@ -675,6 +675,48 @@ def _answer_current_pair(study, cited, proposal, snapshot, monkeypatch, no_inven
                     journey_pause=lambda *_: native, journey_choice=forged_choice,
                 )
             assert missing.value.code == "CITED_ID_NOT_FOUND" and write_journal.entries(study) == snapshot
+            with monkeypatch.context() as tampered, pytest.raises(InvalidInputError):
+                tampered.setattr(journey, "answer_pause", lambda *_: {**native, "_variant_proposal": forged})
+                journey.record_variant_decision(
+                    study, author="proxy", request_id="synthetic-reject-invalid-proof", read_sequence=len(snapshot),
+                    prepare_answer=lambda _: {**prepared, "cited_ids": citations},
+                )
+            assert write_journal.entries(study) == snapshot
+
+        stored = decisions.records(study)
+        for field in ("question", "option"):
+            # Keep the real Continue ID, citations and receipts but change its qualifying words.
+            with monkeypatch.context() as changed, pytest.raises(InvalidInputError):
+                changed.setattr(decisions, "records", lambda _: [
+                    {**row, field: "Different synthetic words"} if row.get("question_id") == "journey:train_eda" else row
+                    for row in stored
+                ])
+                journey.record_variant_decision(
+                    study, author="proxy", request_id="synthetic-reject-wrong-training", read_sequence=len(snapshot),
+                    prepare_answer=lambda _: {**prepared, "cited_ids": sorted(cited)},
+                    journey_pause=lambda *_: native, journey_choice=lambda *_: {"_variant_proposal": proof},
+                )
+            assert write_journal.entries(study) == snapshot
+        last_training_request = next(
+            entry["request_id"] for entry in reversed(snapshot)
+            if (entry["request_id"] or "").startswith("journey-train-eda-")
+        )
+        actual_since = write_journal.since
+        def missing_training_receipt(*args, **kwargs):
+            sequence, entries = actual_since(*args, **kwargs)
+            return sequence, [
+                {**entry, "request_id": "unrelated-exploration"} if entry["request_id"] == last_training_request else entry
+                for entry in entries
+            ]
+
+        with monkeypatch.context() as changed, pytest.raises((InvalidInputError, IntegrityError)):
+            changed.setattr(write_journal, "since", missing_training_receipt)
+            journey.record_variant_decision(
+                study, author="proxy", request_id="synthetic-reject-incomplete-training", read_sequence=len(snapshot),
+                prepare_answer=lambda _: {**prepared, "cited_ids": sorted(cited)},
+                journey_pause=lambda *_: native, journey_choice=lambda *_: {"_variant_proposal": proof},
+            )
+        assert write_journal.entries(study) == snapshot
         # Without the native resolver, even a private-looking input key grants no citation authority.
         with monkeypatch.context() as ordinary:
             ordinary.setattr(decisions, "held_ids", lambda _: set(cited))
