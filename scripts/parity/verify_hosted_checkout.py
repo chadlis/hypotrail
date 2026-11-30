@@ -8,14 +8,14 @@ import sys
 
 
 PROFILES = {
-    "435": (
+    "461": (
         "tabular-previews",
         {
             "README.md": "e8e6e810899a401d67540cb74f945c9c377c96f7",
-            "docs/handbook/chapters/22-tabular-regression-track.html": "88069583ebad6756337fa450d45f64f057d00ea3",
-            "docs/handbook/handbook.html": "2bb8463b56804fb3974ef22851ad2adf166a8bc8",
+            "docs/handbook/chapters/22-tabular-regression-track.html": "6e5d80ca25710bbd7d8515ebcc5bdb88debab20d",
+            "docs/handbook/handbook.html": "5e8af5e9e733b7e0920890add0bf92dc19463493",
             "scripts/parity/port_content.py": "c2f7789d15b4fc6d415f6ad0eedfa971101c3727",
-            "src/hypotrail/cli.py": "217063efce2b45eb5aae949610bfc1b53d72f632",
+            "src/hypotrail/cli.py": "44e7c4d381f87e1a90570edfb27212d7e65622c6",
             "src/hypotrail/core/decisions.py": "cdbeeb87fe066fa356eb68026d26c82bbc117b6f",
             "src/hypotrail/core/explorations.py": "f70adbc499739448e7d7f8fb4f4ef2cbb1237aa8",
             "src/hypotrail/core/journey.py": "7a83658dece494de8b8c1d93db22a4c2c6c87b3a",
@@ -25,14 +25,14 @@ PROFILES = {
             "src/hypotrail/ml/tabular/exploration_records.py": "3a4f624eee68e618fc7dc950836aae7a16398251",
             "src/hypotrail/ml/tabular/families.py": "f7eff02a7db122f1fadefc7a05127375f50ca97e",
             "src/hypotrail/ml/tabular/fold_preparation.py": "35d90786e2bd41481bc10dff57a984983e8d2db2",
-            "src/hypotrail/ml/tabular/journey.py": "8ec7517a2299becead26f7c694cb8e4b62bf9637",
+            "src/hypotrail/ml/tabular/journey.py": "aee61b65290c3d4acc6389763727bdec03892689",
             "src/hypotrail/ml/tabular/journey/texts.json": "0fc3de59e5cc7a714efe9266b01b8c64714ece1e",
             "src/hypotrail/ml/tabular/run.py": "dabb66e00ceae9d3b346bd00dd77689679616972",
             "src/hypotrail/ml/tabular/variants.py": "853f7244ba19a91bd3326b0c14c3ce2aafbf0aac",
             "tests/test_exploration_citations.py": "81a1b5ec1a1783b754d8a516bfaa38faf1cf4db4",
             "tests/test_parity_texts.py": "616e75222f3ab04d9f0a6a549142140a19271dc4",
             "tests/test_tabular_fold_preparation.py": "98b982a6f8056a7c24ca83811484c2cfddfd58b6",
-            "tests/test_tabular_journey_choices.py": "19ce6137c8c23e2a4d6268d8cb8aa3dc7e2ebb8f",
+            "tests/test_tabular_journey_choices.py": "d76c25064db9770330f7f4bd5733651eaba6316a",
             "tests/test_tabular_preparation_provenance.py": "efeaee67a534481b9e70dd4aedf99e38f82cb914",
             "tests/test_tabular_variants.py": "0840007d12a249e7adff417e724141eaa689fb08",
         },
