@@ -148,20 +148,20 @@ def assess(
         write.require_current()
         return _assess_locked(
             study, write, observation_set_id, scorer_id, references_id, examples_dir,
-            notes if notes is not None else [], run_tool, _models_evidence,
+            notes if notes is not None else [], run_tool, _models_evidence, read_sequence,
         )
 
 
 def _assess_locked(
     study: Path, write, observation_set_id: str, scorer_id: str, references_id: str, examples_dir, notes: list,
-    run_tool: bool, models_evidence: "ModelsEvidence | None" = None,
+    run_tool: bool, models_evidence: "ModelsEvidence | None" = None, read_sequence: int | None = None,
 ) -> dict:
     spec = layout.read_spec(study)
     scorer = scorers.get(scorer_id)
     if models_evidence is not None:
         from hypotrail.ml.tabular.models_records import assess_model_locked
 
-        return assess_model_locked(study, write, spec, models_evidence, observation_set_id, scorer, references_id)
+        return assess_model_locked(study, write, spec, models_evidence, observation_set_id, scorer, references_id, read_sequence)
     if layout.tabular_workload_ref(spec) is not None:
         from hypotrail.ml.tabular.assess import assess_locked as assess_tabular
 

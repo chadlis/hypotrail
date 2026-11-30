@@ -541,10 +541,9 @@ def assess_model(
 
 def assess_model_locked(
     study: Path, write: study_write.Write, spec: dict, evidence: ModelsEvidence, observation_set_id: str,
-    scorer: scorers.Scorer, references_id: str,
+    scorer: scorers.Scorer, references_id: str, read_sequence: int | None,
 ) -> dict:
     """Internal Models path of the Assessment writer after it checks the current sequence under lock."""
-    read_sequence = write.read_sequence
     if study.resolve() != evidence.study or scorer.id != evidence.scorer_id or references_id != assess.REFERENCES_ID:
         raise _invalid_prefix()
     evaluator.refuse_protected(spec, stage="study")
