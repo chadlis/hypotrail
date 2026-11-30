@@ -83,6 +83,14 @@ class _CriterionAssessment(TypedDict):
     business_met: bool | None
 
 
+class FinalConclusionEvidence(NamedTuple):
+    """Final aggregate and criterion assessment verified by the locked caller."""
+
+    criterion_decision_id: str
+    assessment: _CriterionAssessment
+    comparison: Mapping
+
+
 def _catalog(kind: str) -> dict:
     return json.loads((_CONTENT / f"{kind}.json").read_bytes())["data"]
 
@@ -400,12 +408,16 @@ def read(
     capture_models: Callable[[models_records.ModelsEvidence | models_records.VariantEvidence | models_records.ChoiceEvidence], None] | None = None,
     capture_model_proposal: Callable[[_ModelProposal], None] | None = None, model_decision_step: _ModelDecisionStep | None = None,
     model_preflight: bool = False, completed_final: models_records.CompletedFinal | None = None,
+    final_conclusion: FinalConclusionEvidence | None = None,
 ) -> dict:
     """Read the framing pause from the frozen declaration and the Study's Write journal.
 
     A caller supplying a verified completed opening must hold the same Study lock.
     A pause on that snapshot is available only for the current Conclusion.
+    For a selected verdict the caller also verifies the aggregate and its criterion assessment.
     """
+    if final_conclusion is not None and (completed_final is None or part != "pause" or value != "adopt_model"):
+        raise _completed_path_unavailable()
     if completed_final is not None:
         from ...core import study as layout
 
@@ -413,7 +425,8 @@ def read(
         evaluator.refuse_protected(actual, stage="journey")
         if (
             actual != spec or actual["domain"] != "regression" or workload != layout.tabular_workload_ref(actual)
-            or part not in ("path", "pause") or step != "current" or value is not None
+            or part not in ("path", "pause") or step != "current"
+            or (value is not None and final_conclusion is None)
             or capture_models is not None or capture_model_proposal is not None or training_execution
         ):
             raise _completed_path_unavailable()
@@ -696,13 +709,38 @@ def read(
     if completed_final is not None and part == "pause":
         if final_state != "opened" or current is None or current["step"] != "conclusion":
             raise _completed_path_unavailable()
-        pickers = copy["pickers"]
-        context = {
-            "question": pickers["questions"]["conclusion"],
-            "choice_options": [{"id": identifier, "label": label} for identifier, label in pickers["verdicts"].items()],
-            "cited_ids": list(completed_final.citations),
-        }
-        pause = guide.enrich(guide.pause(steps, spec["revision"], context), {}, lambda *_: None)
+        if final_conclusion is None:
+            pickers = copy["pickers"]
+            context = {
+                "question": pickers["questions"]["conclusion"],
+                "choice_options": [{"id": identifier, "label": label} for identifier, label in pickers["verdicts"].items()],
+                "cited_ids": list(completed_final.citations),
+            }
+            pause = guide.enrich(guide.pause(steps, spec["revision"], context), {}, lambda *_: None)
+        else:
+            criterion_row = next(row for row in steps["list"] if row["step"] == _SUCCESS_CRITERION)
+            criterion_decision = criterion_row["decision"]
+            criterion_id = final_conclusion.criterion_decision_id
+            if (
+                model_selection["model_choice"]["option_id"] != "fit.linear"
+                or criterion_row["state"] != "done" or criterion_decision is None
+                or criterion_decision["decision_id"] != criterion_id or criterion_id not in opening["cited_ids"]
+            ):
+                raise _completed_path_unavailable()
+            criterion = applied_criterion(declaration, steps)
+            workload_id = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
+            rendered = _linear_conclusion_copy(
+                declaration, workload_id, completed_final, criterion, final_conclusion.assessment,
+                final_conclusion.comparison,
+            ) if criterion is not None else None
+            if rendered is None:
+                raise _completed_path_unavailable()
+            restatement, _ = rendered
+            context = {"restatement": restatement, "cited_ids": list(completed_final.citations)}
+            pause = guide.enrich(guide.pause(steps, spec["revision"], context), {}, lambda *_: None)
+            lead, _, tail = _guided_proposal("conclusion", "{restatement}", copy).partition("{restatement}")
+            pause["value"] = {"id": "adopt_model", "words": restatement}
+            pause["proposal"] = [{"text": lead}, *restatement, {"text": tail}]
         pause["evidence"] = []
     elif step == _STRUCTURAL_EDA:
         if current and current["step"] == _STRUCTURAL_EDA and "work" in current:

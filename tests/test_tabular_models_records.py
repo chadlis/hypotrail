@@ -641,6 +641,9 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
             assert code != 0 and stale["error"]["code"] == "STUDY_CHANGED"
         assert write_journal.entries(native) == snapshot
         _check_selected_model_decision(tmp_path, native, proposals["fit.baseline"], monkeypatch)
+        code, linear, err = run_json("journey", "--study", native, "--part", "pause", "--value", "fit.linear")
+        assert code == 0 and not err, linear
+        _check_linear_conclusion_on_selected_model(tmp_path, native, spec, linear["pause"], monkeypatch)
         assert [item["line"] for item in advanced_variants["ran"][:2]] == lines[:2]
         assert advanced_variants["panel_line"] == [{"text": lines[-1]}]
         written = write_journal.entries(native)[len(journal):]
@@ -1015,6 +1018,20 @@ def _check_selected_model_decision(tmp_path, native, proposal, monkeypatch):
 
 
 
+def _check_linear_conclusion_on_selected_model(tmp_path, native, spec, proposal, monkeypatch):
+    study = tmp_path / "synthetic-linear-conclusion"
+    shutil.copytree(native, study)
+    code, accepted, err = run_json(
+        "decide", "--study", study, "--author", "proxy", "--source", "Synthetic fixture",
+        "--question-id", "journey:model_choice", "--option-id", "fit.linear",
+        "--question", proposal["question"], "--option", proposal["options"][0]["label"],
+        "--read-sequence", write_journal.write_sequence(study), "--request-id", "synthetic-linear-choice",
+        *(argument for item in proposal["cited_ids"] for argument in ("--artifact", item)),
+    )
+    assert code == 0 and not err, accepted
+    _check_completed_path(study, spec, layout.tabular_workload_ref(spec), accepted["decision"], monkeypatch)
+
+
 def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
     journal = write_journal.entries(study)
     records = models_records.verified_decision_index(study, journal)
@@ -1025,7 +1042,8 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
     opening_id = "eeeeeeee-0000-4000-8000-000000000001"
     opening = {
         **model_choice, "decision_id": opening_id, "author": "human", "source": None,
-        "question_id": "journey:final_test", "option_id": '{"model":"fit.baseline","rule":null}',
+        "question_id": "journey:final_test",
+        "option_id": canonical.dumps({"model": model_choice["option_id"], "rule": None}).decode(),
         "option": "Synthetic opening", "read_sequence": len(journal), "write_sequence": len(journal) + 1,
         "cited_ids": sorted([spec["revision"], criterion["decision_id"], model_choice["decision_id"]]),
     }
@@ -1075,6 +1093,8 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
             assert picker["recommended"] is None and not picker["delegable"]
             assert picker["cited_ids"] == [spec["revision"], *citations]
             assert picker["evidence"] == []
+            if model_choice["option_id"] == "fit.linear":
+                _check_linear_conclusion_proposal(study, spec, workload, final, criterion["decision_id"])
             with pytest.raises(IntegrityError):
                 journey.read(study, spec, workload, part="pause", since=None, language="en", step="success_criterion",
                              completed_final=final)
@@ -1103,6 +1123,47 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
     assert view["pills"]["final_test"]["state"] == "opened"
     assert view["pills"]["final_test"]["exposures"] == 3
     assert write_journal.entries(study) == journal
+
+
+def _check_linear_conclusion_proposal(study, spec, workload, final, criterion_id):
+    comparison_id = final.citations[2]
+    comparison = {
+        "comparison_id": comparison_id,
+        "tabular": {"models": {
+            "candidate": {"configuration": "linear", "mae": 2.881},
+            "control": {"configuration": "mean_baseline"},
+        }},
+    }
+    assessment = {"status": "met", "result_id": comparison_id, "gain": 0.56, "low": 0.4, "high": 0.7, "business_met": True}
+    summary = journey.FinalConclusionEvidence(criterion_id, assessment, comparison)
+
+    def read(evidence):
+        return journey.read(study, spec, workload, part="pause", since=None, language="en",
+                            value="adopt_model", completed_final=final, final_conclusion=evidence)["pause"]
+
+    chat = canonical.loads(REFERENCE.with_name("14-conclusion.chat.json").read_bytes())
+    proposal = read(summary)
+    assert proposal["kind"] == chat[3]["kind"] == "decision"
+    assert "".join(segment["text"] for segment in proposal["question"]) == chat[3]["question"]
+    assert "".join(segment["text"] for segment in proposal["proposal"]) == chat[2]["parts"][1]["text"]
+    assert [{key: option[key] for key in ("id", "label", "recommended")} for option in proposal["options"]] == [
+        {"id": option["id"], "label": option["label"], "recommended": option["rec"]} for option in chat[3]["options"]
+    ]
+    assert proposal["cited_ids"] == [spec["revision"], *final.citations]
+    assert proposal["value"]["id"] == "adopt_model" and not proposal["delegable"]
+    for field in (proposal["question"], proposal["proposal"], proposal["value"]["words"]):
+        cited, = (part for part in field if "record_id" in part)
+        assert cited == {
+            "text": "2.88", "value": 2.881, "path": "tabular.models.candidate.mae", "record_id": comparison_id, "format": "f2",
+        }
+    for invalid in (
+        None,
+        summary._replace(criterion_decision_id="different-criterion"),
+        summary._replace(assessment={**assessment, "result_id": "development-comparison"}),
+        summary._replace(comparison={**comparison, "comparison_id": "development-comparison"}),
+    ):
+        with pytest.raises(IntegrityError):
+            read(invalid)
 
 
 def _check_native_tuned_adoption(tmp_path, source, spec, linear_id, monkeypatch):
