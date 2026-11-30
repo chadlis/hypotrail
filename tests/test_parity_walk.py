@@ -786,6 +786,7 @@ import math
 import re
 
 from _parity_late_walk import KEPT, KEPT_STATES, MODEL_CHOICE_WORDS, kept_reads, late_walk_study, read_pause
+from _parity_late_walk import answer as late_answer
 from _parity_late_walk import walk as late_walk
 
 
@@ -914,6 +915,89 @@ def test_a_pick_after_a_recomparison_reads_at_the_model_choice_the_journey_pause
     code, current, explicit, waiting = seen["result"]
     assert waiting == "model_choice"
     assert code == 0 and current == explicit and current["pause"]["kind"] == "decision"
+
+
+def test_another_workload_keeps_the_old_fallback_at_step_twelve():
+    """D-628: only the approved Auto MPG Workload gets the twin's intended use and spacing; another keeps the old text."""
+    declaration = json.loads((ROOT / "examples" / "auto_mpg" / "workload.json").read_bytes())
+    old = journey._catalog("steps")["steps"]["model_choice"]
+    other = journey.model_choice_explanation({**declaration, "data_source": {"name": "another source"}})
+    assert other == old and "The intended use is: {{fact:intended_use|not stated by the case}}." in other["context"]
+    auto = journey.model_choice_explanation(declaration)
+    assert auto["context"].startswith("The intended use is: Exercise: estimate a future model fuel efficiency from technical characteristics. ")
+    assert "  {{slot:evaluate.regression:deltas.[fit.linear].mae.point|f2}}  out of fold" in auto["interpretation"]
+
+
+def _late_pick(tmp_path, monkeypatch, change):
+    """Walk a fresh Study to the conclusion, apply `change(study, commands)`, then pick at `--step=current` and at the waiting step."""
+    study = late_walk_study(tmp_path, monkeypatch)
+    seen = {}
+
+    def observe(state, read):
+        if state == "13-model_choice-run":
+            seen["commands"] = [command["arguments"] for command in read["steps"]["current"]["work"]["commands"]]
+        if state != "17-conclusion-pause":
+            return
+        change(study, seen["commands"])
+        waiting = read_pause(study)["pause"]
+        value = {"model_choice": "linear", "conclusion": "adopt_model"}.get(waiting["id"])
+        current = _pick_at_current(study, value) if value else None
+        explicit = read_pause(study, "--step", waiting["id"], "--value", value) if value else None
+        refused = {other: _pick_at_current(study, other)[0] for other in ("linear", "adopt_model") if other != value}
+        seen["result"] = (waiting["id"], waiting["kind"], current, explicit, refused)
+        raise _Stop
+
+    with pytest.raises(_Stop):
+        for _ in late_walk(study, observe):
+            pass
+    return seen["result"]
+
+
+def _argument(command, name):
+    return next(argument.split("=", 1)[1] for argument in command if argument.startswith(f"--{name}="))
+
+
+def test_a_pick_follows_the_journey_after_a_comparison_made_again_with_its_sides_swapped(tmp_path, monkeypatch):
+    """The journey counts a re-comparison only with the baseline as control: swapped, it still waits at the conclusion."""
+    def swapped(study, commands):
+        _compare(study, [f"--control={_argument(commands[0], 'candidate')}", f"--candidate={_argument(commands[0], 'control')}"])
+
+    waiting, kind, (code, current), explicit, refused = _late_pick(tmp_path, monkeypatch, swapped)
+    assert (waiting, kind) == ("conclusion", "choice")
+    assert code == 0 and current == explicit and refused == {"linear": 2}
+
+
+def test_a_pick_follows_the_journey_after_an_unrelated_comparison(tmp_path, monkeypatch):
+    def unrelated(study, commands):
+        _compare(study, [f"--control={_argument(commands[0], 'candidate')}", f"--candidate={_argument(commands[1], 'candidate')}"])
+
+    waiting, kind, (code, current), explicit, _ = _late_pick(tmp_path, monkeypatch, unrelated)
+    assert kind == "choice" and code == 0 and current == explicit
+
+
+def test_a_pick_at_the_conclusion_after_the_reference_is_chosen(tmp_path, monkeypatch):
+    """Choosing the reference concludes without a final test: the conclusion's pick reads at `--step=current`."""
+    study = late_walk_study(tmp_path, monkeypatch)
+    seen = {}
+
+    def observe(state, read):
+        if state != "14-model_choice-pause":
+            return
+        chosen = read_pause(study, "--step", "model_choice", "--value", "mean_baseline")
+        code, reply = late_answer(study, chosen, option="adopt", value="mean_baseline", words=("Yes, I keep the reference.",),
+                                  request_id="synthetic-keep-reference")
+        assert code == 0, reply
+        waiting = read_pause(study)["pause"]
+        value = next(option["id"] for option in waiting["options"])
+        seen["result"] = (waiting["id"], waiting["kind"], _pick_at_current(study, value),
+                          read_pause(study, "--step", "conclusion", "--value", value))
+        raise _Stop
+
+    with pytest.raises(_Stop):
+        for _ in late_walk(study, observe):
+            pass
+    waiting, kind, (code, current), explicit = seen["result"]
+    assert (waiting, kind) == ("conclusion", "choice") and code == 0 and current == explicit
 
 
 def test_a_pick_at_the_model_choice_or_the_conclusion_reads_at_the_current_step(comparison_walk):

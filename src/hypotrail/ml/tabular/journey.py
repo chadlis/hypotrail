@@ -150,42 +150,24 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
     return None
 
 
-def open_choice(study: Path) -> str | None:
-    """The late choice the journey may pause at for a pick, from the Decisions and the Write journal alone.
+def late_choice_may_wait(study: Path) -> bool:
+    """Whether the model choice or the conclusion may be the pause the journey waits at, from the Decisions and the Write journal.
 
-    The success criterion reads a picked value at `current`; the model choice and the conclusion read it at their own step. The guide
-    reads every pick at `current` (spec v2 §4.1), so the CLI names the step. A late choice may be waiting only when its preceding
-    Decision applies, its own does not, and the last completed write is a Comparison made after that Decision: the comparisons the
-    model choice rests on, or the final test's. The earliest such choice is the one the journey pauses at: a re-comparison that makes
-    the model choice stop applying pauses there, not at the conclusion. When none may be waiting, the value is refused before the
-    journey is read; when one may be, the CLI reads it and refuses a value its pause does not take (an interrupted comparison). It
-    takes no lock.
+    The guide reads every pick at `current` (spec v2 §4.1); the model choice and the conclusion read a picked value at their own
+    step, so the CLI then asks the journey itself which pause waits. This is only its cheap precondition, never a second copy of the
+    journey's rule: a late choice can wait only once the last completed write is a Comparison (the comparisons the model choice rests
+    on, the final test's, or one made again), or once the model choice keeps the reference, which concludes without a final test.
+    When neither holds, a picked value is refused before the journey is read. It takes no lock.
     """
-    from ...core import study as layout
-
-    journal = write_journal.entries(study)
     completed = [
-        (position, entry) for position, entry in enumerate(journal, 1)
+        entry for entry in write_journal.entries(study)
         if entry["phase"] == write_journal.END and entry.get("outcome") == write_journal.COMPLETED
     ]
-    written = [item["id"] for item in completed[-1][1].get("written", ()) if item["kind"] == study_write.COMPARISON] if completed else []
-    if not written:
-        return None
-    records = {record["comparison_id"]: record for record in layout.comparison_records(study)}
-    pair = lambda identifier: frozenset((records[identifier]["left_assessment_id"], records[identifier]["right_assessment_id"]))
-    last = pair(written[-1]) if written[-1] in records else None
-    for step, before in ((_MODEL_CHOICE, _MODEL_VARIANT), (_CONCLUSION, _FINAL_TEST)):
-        _, previous = guide.step_decisions(decisions.history(study, question_id=f"journey:{before}"))
-        _, own = guide.step_decisions(decisions.history(study, question_id=f"journey:{step}"))
-        if before not in previous:
-            return None
-        # A Comparison made again of a pair the applying Decision rests on reopens that choice (the journey pauses there).
-        compared_again = step in own and last is not None and any(
-            identifier in records and pair(identifier) == last and identifier != written[-1] for identifier in own[step]["cited_ids"]
-        )
-        if step not in own or compared_again:
-            return step if previous[before]["write_sequence"] < completed[-1][0] else None
-    return None
+    if completed and any(item["kind"] == study_write.COMPARISON for item in completed[-1].get("written", ())):
+        return True
+    _, chosen = guide.step_decisions(decisions.history(study, question_id=f"journey:{_MODEL_CHOICE}"))
+    _, concluded = guide.step_decisions(decisions.history(study, question_id=f"journey:{_CONCLUSION}"))
+    return _MODEL_CHOICE in chosen and chosen[_MODEL_CHOICE]["option_id"] == "mean_baseline" and _CONCLUSION not in concluded
 
 
 def declared_choice(pause: Mapping, option_id: str) -> dict | None:
@@ -1303,16 +1285,22 @@ def _model_choice_explain(study, choice, declaration) -> tuple[list[str], object
 
     record = next(item for item in late_records(study) if item["comparison_id"] == choice["by_candidate"][late.LINEAR])
     term = _catalog("glossary")["terms"]["mae"]
-    explanation = dict(_catalog("steps")["steps"][_MODEL_CHOICE])
-    if declaration["data_source"] == _AUTO_MPG_DATA_SOURCE:
-        approved = _catalog("texts")["python"]["comparison_work"]["model_choice"]
-        explanation["context"] = re.sub(r"\{\{fact:intended_use\|[^}]*\}\}", lambda _: approved["intended_use"], explanation["context"])
-        explanation["interpretation"] = approved["interpretation"]
+    explanation = model_choice_explanation(declaration)
     example = term["cited_example"].replace("<unit>", declaration["target_unit"])
     return [
         f'**{term["term"]}**: {term["definition"]} {example}',
         *(explanation[key] for key in ("context", "method", "interpretation", "consequence")),
     ], _model_choice_resolver(record)
+
+
+def model_choice_explanation(declaration: Mapping) -> dict:
+    """Step 12's explanation templates: the twin's intended use and spacing for Auto MPG, the old text elsewhere."""
+    explanation = dict(_catalog("steps")["steps"][_MODEL_CHOICE])
+    if declaration["data_source"] == _AUTO_MPG_DATA_SOURCE:
+        approved = _catalog("texts")["python"]["comparison_work"]["model_choice"]
+        explanation["context"] = re.sub(r"\{\{fact:intended_use\|[^}]*\}\}", lambda _: approved["intended_use"], explanation["context"])
+        explanation["interpretation"] = approved["interpretation"]
+    return explanation
 
 
 def _model_choice_resolver(record):

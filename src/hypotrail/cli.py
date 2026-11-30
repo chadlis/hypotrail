@@ -1185,9 +1185,17 @@ def _journey(args) -> int:
     elif args.quality_part is not None or args.at_sequence is not None:
         args.journey_parser.error("Select --part preparation-quality to read a Quality part.")
     picked_late = None
-    if args.part == "pause" and args.step == "current" and args.value is not None and journey.argument_error(args.step, args.value, part=args.part):
-        picked_late = journey.open_choice(args.study)
-        args.step = picked_late or args.step
+    if (
+        args.part == "pause" and args.step == "current" and args.value is not None
+        and journey.argument_error(args.step, args.value, part=args.part) and journey.late_choice_may_wait(args.study)
+    ):
+        # The journey itself names the pause that waits: a pick there is read at that step (the model choice or the conclusion).
+        waiting = journey.read(
+            args.study, spec, workload, part="pause", since=None, language=args.lang, step="current", value=None,
+            quality_part=None, at_sequence=None,
+        )["pause"] or {}
+        if waiting.get("kind") == "choice" and waiting.get("id") in ("model_choice", "conclusion"):
+            picked_late = args.step = waiting["id"]
     if error := journey.argument_error(args.step, args.value, part=args.part):
         args.journey_parser.error(error)
     read = journey.read(
