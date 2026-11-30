@@ -11,6 +11,7 @@ from ...core import artifacts, canonical, decisions, explorations, journey as gu
 from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fmt_number, parse_path
 from ...core.errors import InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
+from . import models_records
 from .development import PIN_ENV
 from .exploration_records import (
     TARGET_LOOK_COUNT, TRAIN_EXPLORATIONS, current_split, development_look_evidence, journal_before_training,
@@ -39,6 +40,7 @@ _PREPARATION = "preprocessing"
 PREPARATION_QUALITY_PART = "preparation-quality"
 QUALITY_PARTS = ("first", "second")
 _TRAIN_EDA = "train_eda"
+_MODELS = "models"
 _MODEL_VARIANT = "model_variant"
 _REVIEW_POSITIONS = {
     _FEATURE_AVAILABILITY: 3, _ERROR_METRIC: 5, _SUCCESS_CRITERION: 6, _PREPARATION: 8, _MODEL_VARIANT: 11,
@@ -142,6 +144,7 @@ def declared_choice(pause: Mapping, option_id: str) -> dict | None:
 def _steps_after_data_card(
     status: Mapping, content: Mapping, copy: Mapping, *, split_result: str | None = None, criterion_ready: bool = False,
     structural_results: Sequence[str] = (), preparation_ready: bool = False, training_results: Sequence[str] = (),
+    model_results: Sequence[str] = (),
 ) -> dict:
     order = [
         {
@@ -167,6 +170,8 @@ def _steps_after_data_card(
         completion[_PREPARATION] = {"complete": True, "results": []}
     if training_results:
         completion[_TRAIN_EDA] = {"complete": len(training_results) == len(TRAIN_EXPLORATIONS), "results": list(training_results)}
+    if model_results:
+        completion[_MODELS] = {"complete": len(model_results) == 2, "results": list(model_results)}
     return guide.steps(status, order, content["moments"], completion)
 
 
@@ -208,6 +213,18 @@ def _training_work(copy: Mapping, start: int) -> dict:
             for analysis, column in TRAIN_EXPLORATIONS[start:]
         ],
     }
+
+
+def _models_work(copy: Mapping, question: str, commands: list[dict]) -> dict:
+    guide_copy = copy["guide"]
+    activity_words = copy["audience"]["activity_words"]
+    activities = ("fit.baseline", "fit.baseline", "fit.linear", "fit.linear")
+    detail = guide_copy["question_answered_by_run"].format(question=question)
+    lines = []
+    for activity in activities[-len(commands):]:
+        lead = guide_copy["scheduled_activity"].format(activity=activity_words[activity], on="")
+        lines.append(f"{lead} {detail}")
+    return {"text": [{"text": "\n".join(lines)}], "commands": commands}
 
 
 def _training_resolver(summary: tuple[str, dict]):
@@ -330,6 +347,7 @@ def read(
     training_preparation = None
     training_results = ()
     training_summary = None
+    model_selection = None
     native = step in ("current", _STRUCTURAL_EDA, _TRAIN_EDA)
     if native and steps["current"] is not None:
         steps = _steps_after_data_card({"decisions": first_decisions}, content, copy["companion"])
@@ -395,21 +413,42 @@ def read(
                             progress = training_progress(study, spec, journal, confirmed, development_sha256=pin)
                             training_results = progress.results
                             training_summary = progress.target_summary
+                            model_results = []
+                            model_commands = []
                             if len(training_results) == len(TRAIN_EXPLORATIONS):
                                 continued = _completed_training_decision(
                                     study, spec, journal, progress.requests[-1], copy["training_work"]["read_question"],
                                 )
                                 if continued is not None:
                                     framing_decisions.append(continued)
+                                if continued is not None and step == "current":
+                                    kept = applied_uncertain_features(declaration, framing_decisions)
+                                    models = models_records.models_evidence(
+                                        study, spec, declaration, journal, continued, preparation=confirmed,
+                                        evidence=structural_evidence, kept_uncertain=kept, measure=criterion_measure,
+                                        development_sha256=pin,
+                                    )
+                                    model_commands = models_records.pending_commands(models, continued, criterion_measure)
+                                    model_results = [item.assessment_id for item in models.progress if item and item.assessment_id]
+                                    if not model_commands:
+                                        model_selection = models_records.variant_selection(models, journal)
                             steps = _steps_after_data_card(
                                 {"decisions": framing_decisions}, content, copy["companion"], split_result=result,
                                 criterion_ready=True, structural_results=structural_results, preparation_ready=True,
-                                training_results=training_results,
+                                training_results=training_results, model_results=model_results,
                             )
                             if len(training_results) < len(TRAIN_EXPLORATIONS):
                                 start = 0 if training_execution else len(training_results)
                                 steps["current"]["work"] = _training_work(copy["training_work"], start)
                                 training_preparation = confirmed
+                            elif model_commands:
+                                steps["current"]["work"] = _models_work(copy, content["engine"][_MODELS]["question"], model_commands)
+                            elif model_selection is not None:
+                                companion = copy["companion"]
+                                models_row = next(row for row in steps["list"] if row["step"] == _MODELS)
+                                models_row["panel_line"] = [{"text": companion["lines"]["path_figure"].format(
+                                    step=models_row["name"], figure=companion["figure_labels"]["diagnostics"],
+                                )}]
                     split = next(row for row in steps["list"] if row["step"] == _SPLIT)
                     split["panel_line"] = [{"text": copy["split_work"]["panel"]}]
                     if structural_results:
@@ -446,7 +485,7 @@ def read(
             if len(training_results) == len(TRAIN_EXPLORATIONS):
                 # The historical read records the pending Models position while the picker still answers Exploration.
                 review = {
-                    **steps, "current": {"step": "models", "n": current["n"] + 1},
+                    **steps, "current": {"step": _MODELS, "n": current["n"] + 1},
                     "list": [{**row, "state": "done"} if row["step"] == _TRAIN_EDA else row for row in steps["list"]],
                 }
                 question = approved["read_question"]
@@ -612,6 +651,8 @@ def read(
                 ],
             }
             resolver = _training_resolver(training_summary)
+        elif current["step"] == _MODEL_VARIANT and model_selection is not None:
+            context, templates = _variant_proposal(declaration, model_selection)
         else:
             context = {"availability": "blocked"}
             templates = {}
@@ -769,9 +810,13 @@ def _preparation_pause(
 
 
 def _variant_review(study, spec, workload) -> tuple[guide.PauseContext, guide.PauseTemplates]:
-    from .variants import read_selection, variant_choice_id
+    from .variants import read_selection
 
-    read = read_selection(study, spec, workload)
+    return _variant_proposal(workload, read_selection(study, spec, workload))
+
+
+def _variant_proposal(workload: Mapping, read: Mapping) -> tuple[guide.PauseContext, guide.PauseTemplates]:
+    from .variants import variant_choice_id
     draft = read["draft"]
     if not draft:
         return {"availability": "blocked"}, {}

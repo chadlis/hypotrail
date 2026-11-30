@@ -119,11 +119,19 @@ def read_selection(study: Path, spec: dict, declaration: Mapping) -> dict:
         return {"draft": (), "adopted": adopted, "cited_ids": (), "nonlinear_features": ()}
     baseline, linear = pair["mean_baseline"], pair["linear"]
     verified = diagnostics.read_development(study, baseline_assessment_id=baseline, linear_assessment_id=linear)
+    return selection_from_diagnostics(declaration, spec, manifests, verified, (baseline, linear), adopted=adopted)
+
+
+def selection_from_diagnostics(
+    declaration: Mapping, spec: dict, manifests: Iterable[Mapping], verified: Mapping,
+    assessment_ids: tuple[str, str], *, adopted: tuple[str, ...] = (),
+) -> dict:
+    """Draft the next proposal from the selected Development diagnostics."""
     flags = verified["linear_checks"]["flags"]
     nonlinear = tuple(dict.fromkeys(flag["feature"] for flag in flags if flag["check"] == "nonlinearity" and flag.get("feature")))
     return {
         "draft": draft_variants(declaration, spec, manifests, verified), "adopted": adopted,
-        "cited_ids": (baseline, linear), "nonlinear_features": nonlinear,
+        "cited_ids": assessment_ids, "nonlinear_features": nonlinear,
     }
 
 

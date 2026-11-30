@@ -63,6 +63,23 @@ def model_requests(spec: Mapping, continuation: Mapping) -> tuple[str, ...]:
     return tuple(f"journey-models-{identity}-{configuration}" for configuration in _CONFIGURATIONS)
 
 
+def pending_commands(evidence: ModelsEvidence, continuation: Mapping, measure: str) -> list[dict]:
+    """Resume the four Models Writes from their verified prefix."""
+    commands = []
+    requests = model_requests(evidence.spec, continuation)
+    for configuration, request, recorded in zip(_CONFIGURATIONS, requests, evidence.progress, strict=True):
+        if recorded is None:
+            commands.append({"command": "run", "arguments": [
+                "ml", f"--config={configuration}", f"--partition={DEV}", f"--request-id={request}",
+            ]})
+        if recorded is None or recorded.assessment_id is None:
+            arguments = [f"--scorer=regression_{measure}_v1", f"--references={assess.REFERENCES_ID}"]
+            if recorded is not None:
+                arguments.append(f"--observations={recorded.observation_set_id}")
+            commands.append({"command": "assess", "arguments": arguments})
+    return commands
+
+
 def _invalid_prefix() -> IntegrityError:
     return IntegrityError(
         "ARTIFACT_INTEGRITY", "The recorded development Models prefix could not be verified.", stage=_STAGE,
@@ -356,4 +373,29 @@ def models_diagnostics(evidence: ModelsEvidence) -> dict:
         evidence.study, evidence.spec, evidence.declaration, evidence.preparation,
         digest=evidence.development_sha256, linear=(linear.observation, linear.references),
         baseline=(baseline.observation, baseline.references),
+    )
+
+
+def variant_selection(evidence: ModelsEvidence, entries: Sequence[Mapping]) -> dict:
+    """Draft Variants from the Models evidence and recorded run metadata."""
+    from hypotrail.ml.tabular.variants import selection_from_diagnostics
+
+    values = models_diagnostics(evidence)
+    identifiers = {
+        record["id"]
+        for entry in entries
+        if entry["phase"] == write_journal.END and entry["command"] == study_write.RUN_ML
+        for record in entry.get("written", ())
+        if record["kind"] == study_write.ATTEMPT
+    }
+    manifests = []
+    for identifier in sorted(identifiers):
+        if not _ID.fullmatch(identifier):
+            raise _invalid_prefix()
+        _require_owned_path(evidence.study, layout.attempt_manifest_path(identifier))
+        manifests.append(layout.read_manifest(evidence.study, identifier))
+    baseline, linear = evidence.records
+    return selection_from_diagnostics(
+        evidence.declaration, evidence.spec, manifests, values,
+        (baseline.ids.assessment_id, linear.ids.assessment_id),
     )
