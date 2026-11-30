@@ -1180,6 +1180,8 @@ def _journey(args) -> int:
             args.journey_parser.error("Read one Preparation Quality part at the pause sequence.")
     elif args.quality_part is not None or args.at_sequence is not None:
         args.journey_parser.error("Select --part preparation-quality to read a Quality part.")
+    if args.part == "pause" and args.step == "current" and args.value is not None and journey.argument_error(args.step, args.value, part=args.part):
+        args.step = journey.open_choice(args.study) or args.step
     if error := journey.argument_error(args.step, args.value, part=args.part):
         args.journey_parser.error(error)
     read = journey.read(
@@ -1209,6 +1211,9 @@ def _journey(args) -> int:
         }:
             # Leave room for the full explanation within the chat read's byte limit.
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == current]}
+        elif current is None and pause_kind == "complete":
+            # A finished journey has no current step: the chat's read keeps no row, the path read has every row.
+            payload["steps"] = {**steps, "list": []}
         elif current in {"models", "model_variant", "model_choice", "final_test", "conclusion"}:
             # The chat's read keeps the current step's row; the path read has every row.
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == current]}

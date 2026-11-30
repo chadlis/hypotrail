@@ -149,6 +149,21 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
     return None
 
 
+def open_choice(study: Path) -> str | None:
+    """The late choice step that waits, from the Decisions alone: a value picked there is read as that step's own pause.
+
+    The success criterion reads a picked value at `current`; the model choice and the conclusion read it at their own step. The guide
+    reads every pick at `current` (spec v2 §4.1), so the CLI names the step. Taking no lock and reading no evidence, it lets an argument
+    that names no waiting choice be refused before any read.
+    """
+    for step, before in ((_CONCLUSION, _FINAL_TEST), (_MODEL_CHOICE, _MODEL_VARIANT)):
+        _, previous = guide.step_decisions(decisions.history(study, question_id=f"journey:{before}"))
+        _, own = guide.step_decisions(decisions.history(study, question_id=f"journey:{step}"))
+        if before in previous and step not in own:
+            return step
+    return None
+
+
 def declared_choice(pause: Mapping, option_id: str) -> dict | None:
     """Resolve the declared prediction moment or split from the current Decision pause."""
     if (
@@ -542,9 +557,14 @@ def read(
             explanation = content["steps"][_DISCOVER_DATA]
             context = {"question": copy["pickers"]["questions"]["data_card"]}
             templates = {
-                "explain": [term["term"], term["definition"], *(explanation[key] for key in ("context", "method", "interpretation"))],
+                "explain": [
+                    f'**{term["term"]}**: {term["definition"]}',
+                    *(explanation[key] for key in ("context", "method", "interpretation", "consequence")),
+                ],
                 "then": {"text": card_copy["next"]["en"], "commands": []},
             }
+            if declaration["data_source"] == _AUTO_MPG_DATA_SOURCE:
+                facts = {"observation_unit": copy["feature_and_measure_proposals"]["feature_observation_unit"]}
         elif (
             current["step"] == _PREDICTION_TIME and spec["workload"] == "auto_mpg"
             and declaration["prediction_moment"] == _AUTO_MPG_PREDICTION_MOMENT

@@ -96,18 +96,21 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   if (option_id === "change") return { code: "OPTION_RECORDS_NOTHING", message: "What do you want to change?" };
   if (option_id === "explain") return { code: "OPTION_RECORDS_NOTHING", message: "Show the explanation, then offer the pause again." };
 
+  // A picked choice is read again with its value: the core may name the selected decision value by its own id.
+  let selected = false;
   if (value_id !== undefined && value_id !== object(pause.value)?.id) {
     if (!records(pause.choice_options).some((choice) => choice.id === value_id)) return unoffered;
-    const selected = await readJourney(ROOT, study, "pause", pause_id, value_id);
-    if (selected.outcome !== "success") return fromCli(selected, false);
-    pause = object(selected.object.pause);
+    const reread = await readJourney(ROOT, study, "pause", pause_id, value_id);
+    if (reread.outcome !== "success") return fromCli(reread, false);
+    pause = object(reread.object.pause);
     if (!pause || pause.id !== pause_id || pause.kind !== "decision") return stalePause;
+    selected = true;
   }
 
   const option = records(pause.options).find((candidate) => candidate.id === option_id);
   if (!nonempty(option?.label)
       || (pause.kind === "action" ? option_id !== "continue" || value_id !== undefined : pause.kind !== "decision" || option_id !== "adopt")
-      || (value_id !== undefined && value_id !== object(pause.value)?.id)) {
+      || (value_id !== undefined && !selected && value_id !== object(pause.value)?.id)) {
     return unoffered;
   }
   const steps = records(object(current.object.steps)?.list);
@@ -136,7 +139,12 @@ export const answerTool: vscode.LanguageModelTool<AnswerInput> = {
     if ("code" in ready) return reply(refusalText(ready));
     const position = object(ready.pause.position);
     if (ready.pauseId === "final_test" || position?.step_id === "final_test" || position?.n === 13) {
-      const choice = ready.steps.find((step) => step.step === "model_choice");
+      // The pause read lists only its own step: the chosen Configuration is read from the path when it is not there.
+      let choice = ready.steps.find((step) => step.step === "model_choice");
+      if (choice === undefined) {
+        const path = await readJourney(ROOT, ready.study, "path");
+        choice = path.outcome === "success" ? records(object(path.object.steps)?.list).find((step) => step.step === "model_choice") : undefined;
+      }
       const configuration = object(choice?.decision)?.option_id;
       if (!nonempty(configuration) || token.isCancellationRequested
           || await vscode.window.showWarningMessage(`Open the final test once, for ${configuration}?`, { modal: true }, OPEN_FINAL_TEST) !== OPEN_FINAL_TEST

@@ -1,0 +1,364 @@
+// The scripted chat walk of Parity v1 (T25, spec v2 §4.1, §4.2 and §6.4).
+//
+// A script plays the guide's part with the registered chat tools only: `hypotrail_read_study`, `hypotrail_answer` and
+// `hypotrail_advance`. The person's part is data: each picker answer and each typed reply is the one the English twin records
+// (`tests/fixtures/parity/reference-en/*.chat.json`). At each pause the script assembles the message by the loop of §4.1 from what the
+// tools returned, and the whole chat is compared with the twin's chat turns, item by item.
+//
+// Limit, recorded by the owner (D-235): « la réponse en langage naturel à l'étape tenue à part n'est pas vérifiée sans appel de modèle
+// payant. » This walk calls no model. It proves what the tools give the guide and what a guide that follows its file assembles from
+// it; it does not prove what a model writes in its own words (the data card in at most 150 words, a reply that decides nothing).
+import * as fs from "node:fs";
+import * as path from "node:path";
+
+export type Call = (tool: string, input: Record<string, unknown>) => Promise<string>;
+
+export type Option = { label: string; recommended: boolean; description?: string };
+export type Item =
+  | { kind: "text"; text: string }
+  | { kind: "picker"; question: string; options: Option[] }
+  | { kind: "explain"; text: string }
+  | { kind: "recorded"; text: string };
+
+export type Walk = {
+  stream: Item[];
+  details: string[]; // each `details_line` the guide ends a run report with (spec v2 §4.4 c, B4 of §4.5)
+  answers: string[]; // every tool answer, whole, in order
+  tools: string[]; // the tools called, in order
+};
+
+export const READ = "hypotrail_read_study";
+export const ANSWER = "hypotrail_answer";
+export const ADVANCE = "hypotrail_advance";
+export const GUIDE_TOOLS = [READ, ANSWER, ADVANCE];
+
+const CLIENT = path.resolve(__dirname, "..", "..");
+export const TWIN = path.resolve(CLIENT, "..", "..", "tests", "fixtures", "parity", "reference-en");
+const GUIDE = fs.readFileSync(path.join(CLIENT, "hypotrail-guide.agent.md"), "utf8");
+
+function quoted(pattern: RegExp): string[] {
+  const found = pattern.exec(GUIDE);
+  if (found === null) throw new Error(`The guide no longer says ${pattern}`);
+  return found.slice(1);
+}
+
+// The guide's own sentences, read from its file so that the script says what the guide says.
+export const [AGAIN] = quoted(/"Explain first": relay `explain` word for word, say "([^"]+)"/);
+export const [END_QUESTION, END_PRESENT, END_HANDOFF] =
+  quoted(/then ask "([^"]+)" in the picker, with "([^"]+)" and "([^"]+)", none recommended/);
+
+// The choice the person picks at each choice pause (spec v2 §1.4, steps 6, 12 and 14): the value whose restatement the twin proposes.
+export const CHOICES: Record<string, string> = { success_criterion: "0.1", model_choice: "linear", conclusion: "adopt_model" };
+
+type Json = Record<string, any>;
+
+export function joined(segments: unknown): string {
+  if (typeof segments === "string") return segments;
+  return Array.isArray(segments) ? segments.map((segment) => (segment as Json)?.text ?? "").join("") : "";
+}
+
+function firstLine(text: string): string {
+  return text.split("\n").find((line) => line !== "") ?? "";
+}
+
+export type TwinChat = { name: string; turns: Json[] }[];
+
+export function twinChats(): TwinChat {
+  return fs.readdirSync(TWIN).filter((name) => name.endsWith(".chat.json")).sort()
+    .map((name) => ({ name, turns: JSON.parse(fs.readFileSync(path.join(TWIN, name), "utf8")) }));
+}
+
+// The person's reply at a picker, from the twin's record of it: the label they picked, or the words they typed. An action picker records
+// "Let's continue" (G-4), its recommended option.
+export type Reply = { typed?: string; picked?: string };
+
+export function personReplies(chats: TwinChat = twinChats()): Reply[] {
+  const replies: Reply[] = [];
+  for (const { name, turns } of chats) {
+    for (const turn of turns) {
+      if (turn.t !== "picker" || turn.kind === "choice" || name.startsWith("15-")) continue;
+      const record = turn.record;
+      if (record) replies.push(record.capturedChannel === "choice" ? { picked: record.capturedWords } : { typed: record.capturedWords });
+      else replies.push({ picked: turn.options.find((option: Json) => option.rec).label });
+    }
+  }
+  return replies;
+}
+
+// The guide's part. `call` starts a registered tool as VS Code does and returns its answer's text.
+export async function walkChat(call: Call, study: string, replies: Reply[] = personReplies()): Promise<Walk> {
+  const walk: Walk = { stream: [], details: [], answers: [], tools: [] };
+  const say = (text: string): void => {
+    if (text !== "") walk.stream.push({ kind: "text", text });
+  };
+  const use = async (tool: string, input: Record<string, unknown>): Promise<string> => {
+    if (!GUIDE_TOOLS.includes(tool)) throw new Error(`${tool} is not a tool the walk may use`);
+    walk.tools.push(tool);
+    const text = await call(tool, { study, ...input });
+    walk.answers.push(text);
+    return text;
+  };
+  const read = async (input: Record<string, unknown> = {}): Promise<Json> => {
+    const text = await use(READ, input);
+    const [, encoded] = text.split(/\n(.*)/s);
+    try {
+      return JSON.parse(encoded);
+    } catch {
+      throw new Error(`The read gave no pause: ${text}`);
+    }
+  };
+  const picker = (pause: Json): void => {
+    walk.stream.push({
+      kind: "picker", question: pause.question,
+      options: pause.options.map((option: Json) => ({
+        label: option.label, recommended: option.recommended === true,
+        ...(option.description === undefined ? {} : { description: option.description }),
+      })),
+    });
+  };
+  // Every picker that offers "Explain first" is answered with it once: the guide relays the texts, says the guide's sentence, then
+  // offers the same picker again. Nothing is recorded.
+  // The adoption pause read with a picked value carries no explanation of its own: the guide relays the step's, read with its choice.
+  const offer = (pause: Json, step?: Json): void => {
+    picker(pause);
+    const explain = joined(pause.explain) || joined(step?.explain);
+    if (explain === "" || !pause.options.some((option: Json) => option.id === "explain")) return;
+    walk.stream.push({ kind: "explain", text: explain });
+    say(AGAIN);
+    picker(pause);
+  };
+  // Spec v2 §4.1: the panel line, the position, the digest and the places to look, the reasoned default, the proposal and the quoted
+  // block in the picker's question, the options. The core already writes "Recommended: …" into some digests: the guide does not say
+  // it twice.
+  const message = (current: Json, first: boolean): void => {
+    const pause = current.pause;
+    say(joined(pause.panel_line));
+    if (first) say(current.steps.recap);
+    else {
+      const step = current.steps.list.find((row: Json) => row.step === pause.id);
+      say(`Current step: ${step.name} (${step.n} of ${current.steps.total}).`);
+    }
+    const digest = joined(pause.digest);
+    say(digest);
+    for (const place of pause.evidence ?? []) say(place.label);
+    const why = joined(pause.recommended?.why);
+    if (why !== "" && !digest.includes(`Recommended: ${why}`)) say(`Recommended: ${why}`);
+    say(joined(pause.comparison_option));
+    say(joined(pause.proposal));
+    offer(pause);
+  };
+  const advance = async (sequence: number): Promise<Json> => {
+    const lines = (await use(ADVANCE, { read_sequence: sequence })).split("\n");
+    const reply = JSON.parse(lines.at(-1)!);
+    if (reply.ok !== true) throw new Error(`The advance was refused: ${lines.at(-1)}`);
+    lines.slice(0, -1).forEach(say);
+    say(joined(reply.panel_line));
+    if (typeof reply.details_line === "string" && reply.details_line !== "") walk.details.push(reply.details_line);
+    return reply;
+  };
+  // Work that waits for no answer runs until the next pause, one advance at a time.
+  const runToPause = async (sequence: number): Promise<void> => {
+    let reply = await advance(sequence);
+    while (reply.pause === null) reply = await advance(reply.write_sequence);
+  };
+
+  let current = await read();
+  let first = true;
+  for (let guard = 0; guard < 40; guard += 1) {
+    const pause = current.pause;
+    if (pause === null) {
+      await runToPause(current.write_sequence);
+      current = await read();
+      continue;
+    }
+    if (pause.kind === "complete") {
+      say(joined(pause.digest));
+      walk.stream.push({
+        kind: "picker", question: END_QUESTION,
+        options: [END_PRESENT, END_HANDOFF].map((label) => ({ label, recommended: false })),
+      });
+      return walk;
+    }
+    if (!["action", "decision", "choice"].includes(pause.kind)) throw new Error(`The walk stopped at a ${pause.kind} pause`);
+    message(current, first);
+    first = false;
+    let target = current;
+    let value: string | undefined;
+    if (pause.kind === "choice") {
+      // A pick records nothing: the guide reads the pause again with the picked value, then asks the adoption question about it.
+      value = CHOICES[pause.id];
+      if (!pause.options.some((option: Json) => option.id === value)) throw new Error(`${pause.id} does not offer ${value}`);
+      target = await read({ part: "pause", value });
+      say(joined(target.pause.proposal));
+      offer(target.pause, pause);
+    }
+    const reply = replies.shift();
+    if (reply === undefined) throw new Error(`The person has no reply left for ${pause.id}`);
+    const action = target.pause.kind === "action";
+    const expected = action ? "Let's continue" : "I adopt this decision";
+    if (reply.picked !== undefined && reply.picked !== expected) throw new Error(`${pause.id}: the person picked ${reply.picked}`);
+    const text = await use(ANSWER, {
+      pause_id: target.pause.id, option_id: action ? "continue" : "adopt", read_sequence: target.write_sequence,
+      ...(value === undefined ? {} : { value_id: value }), ...(reply.typed === undefined ? {} : { words: [reply.typed] }),
+    });
+    let answered: Json;
+    try {
+      answered = JSON.parse(text);
+    } catch {
+      throw new Error(`The answer at ${pause.id} was not recorded: ${text}`);
+    }
+    walk.stream.push({ kind: "recorded", text: answered.recorded });
+    if (answered.pause === null) {
+      say(firstLine(joined(answered.then?.text)));
+      await runToPause(answered.write_sequence);
+    }
+    current = await read();
+  }
+  throw new Error("The walk did not finish within 40 pauses");
+}
+
+// --- The twin's side --------------------------------------------------------------------------------------------------------------
+
+// Texts of the twin that no chat tool serves on this head. Each is named, never compared, and checked absent from every tool answer
+// of the walk: once a tool serves it, `gapsServed` names it and the gap must leave this list.
+export const GAPS: { name: string; twin: (text: string) => boolean; served: RegExp }[] = [
+  { name: "the step-0 digest of step 1", twin: (text) => text.startsWith("Step 0, discover the data."), served: /Step 0, discover the data/ },
+  { name: "the data card's fold at step 1", twin: (text) => text.startsWith("fold: The data card"), served: /One row: [^"]*\\nDevelopment rows: / },
+  { name: "the quality check's fold at step 8", twin: (text) => text.startsWith("fold: What the quality check found"), served: /\d+ missing of \d+ \(/ },
+  {
+    name: "the panel lines between the analyses of step 9 (the advance gives only the last)",
+    twin: (text) => /^> 🧭 \*\*Panel\*\* · the path, Quality → (Correlation|Distribution · (cylinders|displacement|weight))$/.test(text),
+    served: /the path, Quality → (Correlation|Distribution · (cylinders|displacement|weight))\b/,
+  },
+  { name: "\"No pause at this step\" at steps 7 and 10", twin: (text) => text.startsWith("No pause at this step:"), served: /No pause at this step/ },
+  {
+    name: "the model choice's explanation at step 12",
+    twin: (text) => text.startsWith("explain: **Mean absolute error (MAE)**"),
+    served: /\*\*Mean absolute error \(MAE\)\*\*: The average size/,
+  },
+  { name: "the end's \"What comes next\" text", twin: (text) => text.startsWith("What comes next:"), served: /What comes next:/ },
+  { name: "the handoff pack's fold at the end", twin: (text) => text.startsWith("fold: The handoff pack"), served: /# Handoff pack:/ },
+];
+
+// The differences the parity table declares (docs/parity/table.md): the tool lines name the new tools (G-8), and the capture of the
+// chosen model and the Azure ML option are absent (G-6).
+const G6_TEXT = (text: string): boolean => text.startsWith("Next: the captured model");
+const G6_OPTION = "azure";
+
+// The "Recorded" card of spec v2 §4.2, from the twin's record of a decision.
+export function recordedCard(record: Json): string {
+  const name = String(record.decision).replace(/ \([a-z_]+\)$/, "");
+  const how = record.capturedChannel === "choice" ? "picked" : "typed";
+  return `Recorded · ${name} · ${record.value} · your words: "${record.capturedWords}" · ${record.basis} · ${record.mode} · ${how} in the chat, relayed, not authenticated`;
+}
+
+// G-4: "Let's continue" is recorded at steps 1 and 9, a Decision the old engine did not record; its card has no restatement.
+function continueCard(step: string): string {
+  return `Recorded · ${step} · your words: "Let's continue" · endorsed · guided · picked in the chat, relayed, not authenticated`;
+}
+
+// The old engine printed a cited sentence of some explanations as its Python list of segments (the twin keeps it verbatim). The core
+// serves the same segments as cited text (D-517): the twin's list reads as its segments' texts, joined.
+export function unserialized(text: string): string {
+  return text.replace(/\[\{'text': .*?\}\](?=$|\n)/gs, (list) =>
+    [...list.matchAll(/'text': (?:"([^"]*)"|'([^']*)')/g)].map((match) => match[1] ?? match[2]).join(""));
+}
+
+export type TwinStream = { stream: Item[]; gaps: { screen: string; name: string }[] };
+
+export function twinStream(chats: TwinChat = twinChats()): TwinStream {
+  const stream: Item[] = [];
+  const gaps: { screen: string; name: string }[] = [];
+  let step = "";
+  const text = (screen: string, value: string): void => {
+    const gap = GAPS.find((each) => each.twin(value));
+    if (gap) gaps.push({ screen, name: gap.name });
+    else if (value !== "" && !G6_TEXT(value)) stream.push({ kind: "text", text: value });
+    step = /Current step: (.+) \(\d+ of \d+\)\.$/.exec(value)?.[1] ?? step;
+  };
+  for (const { name, turns } of chats) {
+    for (const turn of turns) {
+      if (turn.t === "agent") {
+        for (const part of turn.parts) {
+          if (part.tool !== undefined || part.k === "mock") continue; // G-8; the twin's notes on the old tool
+          text(name, part.fold === undefined ? part.text : `fold: ${part.fold}`);
+        }
+      } else if (turn.t === "picker") {
+        const options = turn.options.filter((option: Json) => option.id !== G6_OPTION).map((option: Json) => ({
+          label: option.label, recommended: option.rec === true, ...(option.desc === undefined ? {} : { description: option.desc }),
+        }));
+        const picker: Item = { kind: "picker", question: turn.question, options };
+        stream.push(picker);
+        const explain = (turn.explain ?? []).filter((part: Json) => part.k === "eng").map((part: Json) => part.text);
+        // A choice picker offers no "Explain first": its texts are compared at the adoption picker that follows.
+        const gap = GAPS.find((each) => explain.length > 0 && each.twin(`explain: ${explain[0]}`));
+        if (gap) gaps.push({ screen: name, name: gap.name });
+        else if (explain.length > 0 && turn.options.some((option: Json) => option.id === "explain")) {
+          stream.push({ kind: "explain", text: unserialized(explain.join("\n\n")) });
+          for (const part of turn.explain.filter((each: Json) => each.k === "rec")) stream.push({ kind: "text", text: part.text });
+          stream.push(picker);
+        }
+        if (turn.record) stream.push({ kind: "recorded", text: recordedCard(turn.record) });
+        else if (turn.kind === "action" && !name.startsWith("15-")) stream.push({ kind: "recorded", text: continueCard(step) });
+      }
+    }
+  }
+  return { stream, gaps };
+}
+
+// --- The comparison -----------------------------------------------------------------------------------------------------------------
+
+// The synthetic Study's figures differ from the reference's (spec v2 §1.2, item 4): a text that differs only in its figures matches.
+export function masked(text: string): string {
+  return text.replace(/\d+(?:[.,]\d+)*/g, "N");
+}
+
+function same(ours: string, twin: string): "exact" | "masked" | false {
+  return ours === twin ? "exact" : masked(ours) === masked(twin) ? "masked" : false;
+}
+
+// A line said twice back to back reads once: the twin repeats an announced line at the top of the next screen.
+function collapsed(stream: Item[]): Item[] {
+  return stream.filter((item, index) => {
+    const before = stream[index - 1];
+    return !(index > 0 && item.kind === "text" && before.kind === "text" && before.text === item.text);
+  });
+}
+
+export type Comparison = { differences: string[]; exact: number; masked: number; items: number };
+
+export function compare(ours: Item[], twin: Item[]): Comparison {
+  const left = collapsed(ours);
+  const right = collapsed(twin);
+  const result: Comparison = { differences: [], exact: 0, masked: 0, items: right.length };
+  const count = (match: "exact" | "masked" | false): boolean => {
+    if (match) result[match] += 1;
+    return match !== false;
+  };
+  for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
+    const a = left[index];
+    const b = right[index];
+    const describe = (item: Item | undefined): string => (item === undefined ? "nothing" : JSON.stringify(item).slice(0, 400));
+    let equal = a !== undefined && b !== undefined && a.kind === b.kind;
+    if (equal && a.kind === "picker" && b.kind === "picker") {
+      equal = count(same(a.question, b.question)) && a.options.length === b.options.length
+        && a.options.every((option, at) => {
+          const expected = b.options[at];
+          return count(same(option.label, expected.label)) && option.recommended === expected.recommended
+            && (expected.description === undefined || count(same(option.description ?? "", expected.description)));
+        });
+    } else if (equal && a.kind !== "picker" && b.kind !== "picker") {
+      equal = count(same(a.text, b.text));
+    }
+    if (!equal) {
+      result.differences.push(`item ${index}: the walk gives ${describe(a)}; the twin gives ${describe(b)}`);
+      break; // the rest is shifted: the first difference is the one to read
+    }
+  }
+  return result;
+}
+
+// The gaps a tool now serves: each must leave GAPS and be compared.
+export function gapsServed(answers: string[]): string[] {
+  return GAPS.filter((gap) => answers.some((answer) => gap.served.test(answer))).map((gap) => gap.name);
+}

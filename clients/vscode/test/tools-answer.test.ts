@@ -144,3 +144,40 @@ test("a write with no usable answer is not reported as refused: the Decision may
   assert.match(answer, /no usable answer \(no_json\): outcome unknown\. The Decision may have been recorded\. Read the Study again\./);
   assert.equal(calls.length, 2);
 });
+
+// T25: the real CLI names a picked choice's decision value by its own id (`mae_reduction:0.1` for the pick `0.1`).
+test("a picked choice is adopted though the core names the selected value by its own id", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const choice = read({
+    id: "success_criterion", kind: "choice", value: null, position: { step_id: "success_criterion", n: 6, total: 14 },
+    choice_options: [{ id: "0.05" }, { id: "0.1" }], options: [{ id: "0.05", label: "5%" }, { id: "0.1", label: "10%" }],
+  });
+  const selected = read({ id: "success_criterion", value: { id: "mae_reduction:0.1", words: [{ text: restatement }] } });
+  const calls = recorder(t, choice, selected, success, choice);
+  const answer = { study, ...input, pause_id: "success_criterion", value_id: "0.1" };
+  assert.deepEqual(JSON.parse(await invokeAlone(TOOL, answer)), answered);
+  assert.deepEqual(calls[1].args.slice(FIRST.length), [
+    "journey", `--study=${study}`, "--part=pause", "--step=success_criterion", "--value=0.1", "--json",
+  ]);
+  assert.ok(calls[2].args.includes("--value=0.1"));
+  assert.match(await invokeAlone(TOOL, { ...answer, value_id: "0.5" }), /OPTION_NOT_OFFERED/);
+});
+
+// T25: the real pause read lists only the current step; the modal names the chosen Configuration from the path read.
+test("the final test's modal names the chosen Configuration read from the path when the pause read lists only its step", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const only = exit(0, JSON.stringify({
+    ok: true, write_sequence: 8, steps: { list: [{ step: "final_test", name: "Final test" }] },
+    pause: { ...pause, id: "final_test", position: { step_id: "final_test", n: 13, total: 14 } },
+  }));
+  const path = exit(0, JSON.stringify({ ok: true, write_sequence: 8, steps: { list: [
+    { step: "model_choice", decision: { option_id: "linear" } }, { step: "final_test" },
+  ] } }));
+  const calls = recorder(t, only, path, success);
+  stub.state.warningChoice = "Open the final test";
+  assert.deepEqual(JSON.parse(await invokeAlone(TOOL, { study, ...input, pause_id: "final_test" })), answered);
+  assert.deepEqual(stub.callsOf("showWarningMessage").map(({ args: argv }) => argv[0]), ["Open the final test once, for linear?"]);
+  assert.deepEqual(calls.map(({ args: argv }) => argv.slice(FIRST.length, FIRST.length + 3)), [
+    ["journey", `--study=${study}`, "--part=pause"], ["journey", `--study=${study}`, "--part=path"], ["journey", "answer", `--study=${study}`],
+  ]);
+});

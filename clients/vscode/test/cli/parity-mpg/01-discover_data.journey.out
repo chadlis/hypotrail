@@ -369,19 +369,13 @@
   "evidence": [],
   "explain": [
    {
-    "text": "Development set (development rows)"
+    "text": "**Development set (development rows)**: Every row outside the sealed final test, the rows the study may explore, divide into folds, and use to choose. What they show is development evidence, not final evidence. For example, the cars in the development rows feed the exploration, the model fits, and the comparison of models, while the sealed cars stay unread."
    },
    {
     "text": "\n\n"
    },
    {
-    "text": "Every row outside the sealed final test, the rows the study may explore, divide into folds, and use to choose. What they show is development evidence, not final evidence. For example, the cars in the development rows feed the exploration, the model fits, and the comparison of models, while the sealed cars stay unread."
-   },
-   {
-    "text": "\n\n"
-   },
-   {
-    "text": "The case describes one row as: not stated by the case. The data card shows the columns grouped with their meaning and availability, and a few development rows."
+    "text": "The case describes one row as: A vehicle model for a model year. The data card shows the columns grouped with their meaning and availability, and a few development rows."
    },
    {
     "text": "\n\n"
@@ -394,6 +388,12 @@
    },
    {
     "text": "Reading the columns before any decision is how you know what each variable describes and when its value becomes known."
+   },
+   {
+    "text": "\n\n"
+   },
+   {
+    "text": "The availability decision that follows relies on this reading."
    }
   ],
   "id": "discover_data",
