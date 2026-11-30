@@ -815,9 +815,11 @@ def _variant_manifests(study: Path, *, owned_handles=False) -> list[dict]:
 
 
 def _verify_variant_choice(
-    study: Path, spec: dict, entries: Sequence[Mapping], token: VariantEvidence,
+    study: Path, spec: dict, entries: Sequence[Mapping], token: VariantEvidence, *, pending_config: str | None = None,
 ) -> tuple[dict, tuple[_RecordedVariant, ...]]:
-    """Recheck the stored Decision, its Models pair and the selected fit prefix under lock."""
+    """Recheck the stored Decision, its Models pair, selected fits and current revision budget under lock."""
+    from hypotrail.ml.tabular import variants
+
     evidence, decision, chosen, fits = token
     identifier = decision["decision_id"]
     names = [name for name in layout.record_names(study, decisions.DECISIONS_DIR) if name.endswith(f"-{identifier}.json")]
@@ -846,6 +848,11 @@ def _verify_variant_choice(
     verified = _variant_fit_records(evidence, entries, stored, chosen)
     if tuple(record.ids for record in verified) != fits:
         raise _invalid_prefix()
+    manifests = _variant_manifests(study, owned_handles=True)
+    if pending_config is not None:
+        variants.require_variant_slot(spec, manifests, pending_config)
+    if len(variants.used_variants(spec, manifests).union(chosen)) > variants.MAX_VARIANTS:
+        raise _invalid_prefix()
     return workload, verified
 
 
@@ -865,11 +872,7 @@ def pending_variant_fit(
         or chosen[index] != config_id or variant_requests(spec, decision, chosen)[index] != request_id
     ):
         raise _invalid_prefix()
-    workload, _ = _verify_variant_choice(study, spec, entries, token)
-    manifests = _variant_manifests(study, owned_handles=True)
-    variants.require_variant_slot(spec, manifests, config_id)
-    if len(variants.used_variants(spec, manifests).union(chosen)) > variants.MAX_VARIANTS:
-        raise _invalid_prefix()
+    workload, _ = _verify_variant_choice(study, spec, entries, token, pending_config=config_id)
     variant = variants.declared_variant(evidence.declaration, config_id)
     claimed = write.replay_attempt(lambda record: None, read_claim=_owned_claim, entries=entries)
     return workload, claimed, variant, _variant_preparation(evidence, variant)
