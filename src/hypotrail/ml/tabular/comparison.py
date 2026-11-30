@@ -37,6 +37,11 @@ def _side(study: Path, spec: dict, assessment_id: str) -> dict:
             "OBSERVATION_SET_NOT_FOUND", "The Study keeps no Observation set with that ID.", stage=comparison.STAGE,
         )
     observation, manifest = found
+    return check_side(study, spec, assessment_id, assessment, observation, manifest)
+
+
+def check_side(study: Path, spec: dict, assessment_id: str, assessment: dict, observation: dict, manifest: dict) -> dict:
+    """Check the metadata of a named Development Assessment and its originating Attempt."""
     references, population = development_sources(spec, observation, manifest, stage=comparison.STAGE)
     configuration = manifest["effective_config"]
     declared = configuration.get("configuration")

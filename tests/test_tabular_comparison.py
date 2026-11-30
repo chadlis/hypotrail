@@ -135,9 +135,22 @@ def test_cli_compares_three_matched_tabular_assessments_and_reads_selection(deve
     def unexpected_inventory(*_args, **_kwargs):
         pytest.fail("Selection reopened a generic evidence inventory after the sides were bound")
 
+    metadata = {}
+    for name, (manifest, assessment) in assessments.items():
+        observation_ref, = layout.observation_set_refs(manifest)
+        observation = canonical.loads(artifacts.read_verified(study, observation_ref))
+        metadata[name] = (assessment, observation, manifest)
+
     with monkeypatch.context() as guard:
         for lookup in ("comparison_records", "assessment_records", "find_assessment", "find_observation_set"):
             guard.setattr(layout, lookup, unexpected_inventory)
+        checked = {
+            name: tabular_comparison.check_side(study, spec, values[0]["assessment_id"], *values)
+            for name, values in metadata.items()
+        }
+        assert checked.pop("mean_baseline") == control_side and checked == candidate_sides
+        with pytest.raises(IntegrityError):
+            tabular_comparison.check_side(study, spec, control["assessment_id"], *metadata["linear"])
         assert tabular_comparison.selection_from_sides(
             study, control_side, candidate_sides, metric="mae", read_verified=read_scoped,
         ) == derived
