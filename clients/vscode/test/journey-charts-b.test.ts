@@ -44,7 +44,7 @@ test("the pause note of step 9 equals the reference and shows only at the explor
   const reference = matching(fixture("09-train_eda").current, (e) => e.tag === "p" && has(e.classes, "sc-pause"), 1);
   const pause = (kind: string) => evaluate(`(() => {
     const ctx = ChartHarness.context({ snapshot: {}, values: { byId: {}, bySlot: {} }, nextAction: { kind: ${JSON.stringify(kind)} } });
-    const note = Hypotrail.components.stepPause(ctx);
+    const note = Hypotrail.parts.stepcard.pause(ctx);
     return note ? ChartHarness.render([note]) : null;
   })()`);
   assert.deepEqual(differences(await pause("read_exploration"), reference[0]), []);

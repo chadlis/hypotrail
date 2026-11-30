@@ -5,11 +5,10 @@
 // opened in Chrome with a step-card context built from that state, one question's section projected as the harness projects
 // a page.
 //
-// The context keeps the old panel's shape (`snapshot`, `data("evidence").model.values`, `components.cited`, `fold`,
-// `format`), because the chart kinds are ported unchanged. Two of its members are not ported in this ticket's files: the
-// cited-number element (`values-table.js`, T31), the lazy fold and the page's pass that names focusable elements (`core.js`,
-// T26b). The harness carries them, copied from the
-// old panel, until those tickets land them in the document.
+// The context keeps the old panel's shape (`snapshot`, `data("evidence").model.values`, `components`, `fold`, `format`),
+// because the chart kinds are ported unchanged; the status line, the "Other charts" fold, the pause note and the cited
+// number are the step card view's (T29). The harness still carries the lazy fold and the page's pass that names focusable
+// elements, copied from the old panel's core.js, because the document's own are bound to its kept state.
 import type { TestContext } from "node:test";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -66,13 +65,6 @@ window.ChartHarness = (() => {
       };
     });
   }
-  // values-table.js:20-26 at 4ef4925.
-  function cited(text, c) {
-    const rid = String(c.resultId || "");
-    return HT.el("data", { value: c.value === null || c.value === undefined ? "" : String(c.value), "data-result-id": rid,
-      "data-path": String(c.path || ""), "data-value": c.value === null || c.value === undefined ? null : String(c.value),
-      title: "Source · " + rid.slice(0, 6) + " · " + (c.path || ""), text });
-  }
   // core.js:296-305 at 4ef4925, with every fold at its default.
   function fold(open) {
     return (id, { summary, open: dflt = false, className = "", attrs = {}, summaryAttrs = {} }, content) => {
@@ -93,19 +85,22 @@ window.ChartHarness = (() => {
       language: () => "en",
       want() {},
       data: (view) => (view === "evidence" ? { model: { values: chartState.values } } : null),
-      components: { ...HT.components, cited },
+      components: HT.components,
+      // The page model's pause (src/journey/models/page.ts), from the chart state's next action.
+      page: { now: { readExploration: Boolean(chartState.nextAction && chartState.nextAction.kind === "read_exploration") } },
       fold: fold(open),
     };
   }
-  // views/stepcard.js:141-163 at 4ef4925, without the head, the reading and the "How to read it" and "Watch out" folds.
+  // The step card view's section (media/views/stepcard.ts, T29) without the head, the reading and the "How to read it" and
+  // "Watch out" folds: its status line, the chart and its "Other charts" fold.
   function section(chartState, question, open = []) {
     const ctx = context(chartState, open);
     const card = chartState.card;
-    const pending = HT.components.stepStatusLine(ctx, question, { now: { kind: chartState.running ? "run" : "pause" } });
+    const pending = HT.parts.stepcard.statusLine(ctx, question, { now: { kind: chartState.running ? "run" : "pause" } });
     if (pending) return [pending];
     return [
       HT.el("div", { className: "sc-chart", "data-chart": question.chart || "none" }, HT.components.stepChart(ctx, question, card)),
-      HT.components.stepOtherCharts(ctx, question, card, "sc-now-" + card.step + "-" + question.id),
+      HT.parts.stepcard.otherCharts(ctx, question, card, "sc-now-" + card.step + "-" + question.id),
     ].filter(Boolean);
   }
   // core.js:329-338 and 357-365 at 4ef4925: the page's pass over a rendered tree, tables as cards and focus ids.

@@ -82,7 +82,8 @@ test("the charts of steps 1 to 6 have the DOM of the twin's step screens", async
     });
   }
   assert.deepEqual([...new Set(drawn)].sort(), [...KINDS].sort());
-  assert.deepEqual(await evaluate("Hypotrail.components.STEP_CHART_KINDS"), KINDS);
+  // The kinds of steps 1 to 6 come first; the later steps add theirs after them (T32 to T33b).
+  assert.deepEqual((await evaluate("Hypotrail.components.STEP_CHART_KINDS")).slice(0, KINDS.length), KINDS);
 });
 
 // The old component's markup for each chart (4ef4925), drawn, after the slider moved, and the sample's folds: the oracle of
