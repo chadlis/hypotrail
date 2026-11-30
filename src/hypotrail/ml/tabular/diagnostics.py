@@ -367,6 +367,12 @@ def _recorded_features(study: Path, spec: dict, declaration: dict, linear_config
     except (KeyError, TypeError, ValueError):
         raise IntegrityError("DATA_INTEGRITY", "The recorded features differ from the Workload declaration.", stage=_STAGE) from None
 
+    return _feature_types(study, spec, declaration, numeric, categorical)
+
+
+def _feature_types(
+    study: Path, spec: dict, declaration: Mapping, numeric: Sequence[str], categorical: Sequence[str],
+) -> dict[str, str]:
     columns = declaration["columns"]
     ref = next((entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == SAMPLING_ROLE), None)
     if ref is None:
@@ -405,9 +411,35 @@ def read_development(
 
     declaration = canonical.loads(artifacts.read_verified(study, workload))
     feature_types = _recorded_features(study, spec, declaration, linear_config)
+    return _read_development_points(
+        study, spec, declaration, digest, feature_types, (linear, linear_references), (baseline, baseline_references),
+    )
+
+
+def read_verified_development(
+    study: Path, spec: dict, declaration: Mapping, preparation: Preparation, *, digest: str,
+    linear: tuple[dict, dict], baseline: tuple[dict, dict],
+) -> dict:
+    """Calculate the diagnostics from the Models verifier's exact Development inputs."""
+    if linear[1]["sha256"] != baseline[1]["sha256"]:
+        raise IntegrityError("DATA_INTEGRITY", "The Assessments used different development References.", stage=_STAGE)
+    features = _feature_types(study, spec, declaration, preparation.numeric, preparation.categorical)
+    return _read_development_points(study, spec, declaration, digest, features, linear, baseline)
+
+
+def _read_development_points(
+    study: Path, spec: dict, declaration: Mapping, digest: str, feature_types: Mapping[str, str],
+    linear: tuple[dict, dict], baseline: tuple[dict, dict],
+) -> dict:
+    linear_observations, linear_references = linear
+    baseline_observations, baseline_references = baseline
     data = development.read(study, spec, declaration, expected_digest=digest)
-    ids, observed, predicted = assess.read_development_observations(study, linear, linear_references, stage=_STAGE)
-    baseline_ids, _, baseline_predictions = assess.read_development_observations(study, baseline, baseline_references, stage=_STAGE)
+    ids, observed, predicted = assess.read_development_observations(
+        study, linear_observations, linear_references, stage=_STAGE,
+    )
+    baseline_ids, _, baseline_predictions = assess.read_development_observations(
+        study, baseline_observations, baseline_references, stage=_STAGE,
+    )
     if ids != baseline_ids:
         raise IntegrityError("DATA_INTEGRITY", "The Assessments used different development rows.", stage=_STAGE)
     points_by_id = dict(zip(ids, zip(observed, predicted, baseline_predictions, strict=True), strict=True))
@@ -427,7 +459,7 @@ def read_development(
             rows[row_id][period] = int(value) if integer and value is not None else value
     try:
         diagnostics = development_diagnostics(
-            partition, rows, values, {"linear": fitted, "mean_baseline": reference}, feature_types,
+            DEV, rows, values, {"linear": fitted, "mean_baseline": reference}, feature_types,
             candidate="linear", period_column=period, period_unit=columns[period].get("unit") if period else None,
         )
     except ValueError:

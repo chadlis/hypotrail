@@ -3,7 +3,7 @@
 import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from hypotrail.core import artifacts, canonical, contracts, evaluator, explorations, exposure, revisions, scorers, study_write, write_journal
 from hypotrail.core import study as layout
@@ -11,6 +11,10 @@ from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 from hypotrail.ml.study import MODE
 from hypotrail.ml.tabular import assess
+from hypotrail.ml.tabular.study import SAMPLING_ROLE
+
+if TYPE_CHECKING:
+    from hypotrail.ml.tabular.configuration import Preparation
 
 
 _CONFIGURATIONS = ("mean_baseline", "linear")
@@ -25,6 +29,32 @@ class ModelEvidence(NamedTuple):
     attempt_id: str
     observation_set_id: str
     assessment_id: str | None
+
+
+class _RecordedModel(NamedTuple):
+    ids: ModelEvidence
+    observation: dict
+    references: dict
+
+
+class ModelsEvidence(NamedTuple):
+    """Verified Models records and the framing inputs that authenticated them."""
+
+    study: Path
+    spec: dict
+    declaration: Mapping
+    preparation: "Preparation"
+    development_sha256: str
+    records: tuple[_RecordedModel | None, ...]
+
+    @property
+    def progress(self) -> tuple[ModelEvidence | None, ...]:
+        """Expose the IDs needed to resume an incomplete Models step."""
+        return _progress(self.records)
+
+
+def _progress(records: Sequence[_RecordedModel | None]) -> tuple[ModelEvidence | None, ...]:
+    return tuple(record.ids if record is not None else None for record in records)
 
 
 def model_requests(spec: Mapping, continuation: Mapping) -> tuple[str, ...]:
@@ -56,18 +86,25 @@ def _written_ids(entries: Sequence[Mapping], command: str, request: str | None, 
     return tuple(item["id"] for item in written)
 
 
-def _require_metadata_path(study: Path, relative: str) -> Path:
+def _require_owned_path(study: Path, relative: str) -> Path:
     path = artifacts.resolve(study, relative)
     if path.resolve() != path or not path.is_file():
         raise _invalid_prefix()
     return path
 
 
-def _attempt_references(
+def _require_frozen_inputs(study: Path, spec: Mapping) -> None:
+    for entry in spec["artifacts"]:
+        ref = entry["ref"]
+        if ref["role"] in ("memberships", SAMPLING_ROLE):
+            _require_owned_path(study, ref["path"])
+
+
+def _attempt_observation(
     study: Path, spec: dict, workload: dict, configuration: str, request: str,
     development_sha256: str, attempt_id: str, observation_set_id: str, preparation: Mapping | None,
-) -> tuple[dict, int]:
-    _require_metadata_path(study, layout.attempt_manifest_path(attempt_id))
+) -> tuple[dict, dict, int]:
+    _require_owned_path(study, layout.attempt_manifest_path(attempt_id))
     manifest = layout.read_manifest(study, attempt_id)
     effective = manifest["effective_config"]
     exposure.refuse_public_check(PUBLIC_CHECK, effective.get("partition"), (effective.get("bounds") or {}).get("fit_partition"))
@@ -96,7 +133,7 @@ def _attempt_references(
     refs = layout.observation_set_refs(manifest)
     if len(refs) != 1 or refs[0]["path"] != observation_path:
         raise _invalid_prefix()
-    _require_metadata_path(study, observation_path)
+    _require_owned_path(study, observation_path)
     observation = canonical.loads(artifacts.read_verified(study, refs[0]))
     contracts.validate(observation)
     if (
@@ -106,7 +143,7 @@ def _attempt_references(
     ):
         raise _invalid_prefix()
     references, _ = assess.development_sources(spec, observation, manifest, stage=_STAGE)
-    return references, size
+    return observation, references, size
 
 
 def _read_assessment(path: Path, assessment_id: str, observation_set_id: str, summary: dict) -> dict:
@@ -163,7 +200,7 @@ def _verify_assessment(
     size: int,
 ) -> None:
     folder = f"{layout.ASSESSMENTS_DIR}/{assessment_id}"
-    path = _require_metadata_path(study, f"{folder}/assessment.json")
+    path = _require_owned_path(study, f"{folder}/assessment.json")
     shape = assess.development_summary(
         scorer, size, spec["primary_metric"]["unit"], {"mae": None, "rmse": None, "mean_residual": None},
     )
@@ -187,6 +224,16 @@ def models_progress(
     A partial result keeps the Observation set ID for an Assessment that has yet to run.
     Writes after the completed Models prefix are outside its evidence.
     """
+    return _progress(_recorded_models(
+        study, spec, entries, continuation, development_sha256=development_sha256,
+        scorer_id=scorer_id, linear_preparation=linear_preparation,
+    ))
+
+
+def _recorded_models(
+    study: Path, spec: dict, entries: Sequence[Mapping], continuation: Mapping,
+    *, development_sha256: str, scorer_id: str, linear_preparation: Mapping,
+) -> tuple[_RecordedModel | None, ...]:
     evaluator.refuse_protected(spec, stage=_STAGE)
     workload = layout.tabular_workload_ref(spec)
     offset = continuation.get("write_sequence")
@@ -207,7 +254,7 @@ def models_progress(
 
     scorer = scorers.get(scorer_id)
     prefix = entries[offset + 1:offset + 9]
-    progress = [None, None]
+    models = [None, None]
     seen = {decision_id}
     for index, (configuration, request) in enumerate(zip(_CONFIGURATIONS, model_requests(spec, continuation), strict=True)):
         recorded = prefix[index * 4:index * 4 + 4]
@@ -218,7 +265,7 @@ def models_progress(
             raise _invalid_prefix()
         seen.update((attempt_id, observation_set_id))
         preparation = linear_preparation if configuration == "linear" else None
-        references, size = _attempt_references(
+        observation, references, size = _attempt_observation(
             study, spec, workload, configuration, request, development_sha256, attempt_id, observation_set_id, preparation,
         )
         assessment_id = None
@@ -228,15 +275,15 @@ def models_progress(
                 raise _invalid_prefix()
             seen.add(assessment_id)
             _verify_assessment(study, spec, assessment_id, observation_set_id, references, scorer, size)
-        progress[index] = ModelEvidence(attempt_id, observation_set_id, assessment_id)
-    return tuple(progress)
+        models[index] = _RecordedModel(ModelEvidence(attempt_id, observation_set_id, assessment_id), observation, references)
+    return tuple(models)
 
 
 def models_evidence(
     study: Path, spec: dict, declaration: Mapping, entries: Sequence[Mapping], continuation: Mapping,
     *, preparation: Mapping, evidence: tuple[tuple[str, Mapping], Mapping[str, tuple[str, Mapping]]],
     kept_uncertain: Sequence[str], measure: str, development_sha256: str,
-) -> tuple[ModelEvidence | None, ...]:
+) -> ModelsEvidence:
     """Verify the Models prefix from the journey's already selected framing evidence.
 
     The caller supplies the applying Preparation and Continue Decisions, the frozen declaration,
@@ -282,10 +329,31 @@ def models_evidence(
     ]
     if len(recorded) != len(expected) or set(recorded) != expected:
         raise _invalid_prefix()
+    _require_frozen_inputs(study, spec)
     draft = draft_from_verified_evidence(study, spec, declaration, evidence, kept_uncertain)
     declared = Preparation.from_workload(declaration, kept_uncertain=kept_uncertain)
     linear = declared.with_adopted(draft, preparation["option_id"], cited)
-    return models_progress(
+    records = _recorded_models(
         study, spec, entries, continuation, development_sha256=development_sha256,
         scorer_id=f"regression_{measure}_v1", linear_preparation=linear.manifest(),
+    )
+    return ModelsEvidence(study, spec, declaration, linear, development_sha256, records)
+
+
+def models_diagnostics(evidence: ModelsEvidence) -> dict:
+    """Calculate Development diagnostics of a verified and complete Models prefix."""
+    from hypotrail.ml.tabular import diagnostics
+
+    evaluator.refuse_protected(evidence.spec, stage=_STAGE)
+    baseline, linear = evidence.records
+    if baseline is None or linear is None or baseline.ids.assessment_id is None or linear.ids.assessment_id is None:
+        raise _invalid_prefix()
+    _require_frozen_inputs(evidence.study, evidence.spec)
+    for model in (baseline, linear):
+        for ref in (*model.observation["raw_refs"], model.observation["normalized_ref"], model.references):
+            _require_owned_path(evidence.study, ref["path"])
+    return diagnostics.read_verified_development(
+        evidence.study, evidence.spec, evidence.declaration, evidence.preparation,
+        digest=evidence.development_sha256, linear=(linear.observation, linear.references),
+        baseline=(baseline.observation, baseline.references),
     )
