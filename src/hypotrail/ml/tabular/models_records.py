@@ -1139,6 +1139,24 @@ def _opening_freeze_matches(study: Path, spec: Mapping, freeze_id: str) -> bool:
     )
 
 
+def _opening_freeze_absent(study: Path, spec: Mapping) -> bool:
+    relative = Path(exposure.freeze_path(spec.get("revision_number", 1)))
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    try:
+        with ExitStack() as opened:
+            directory = os.open(study.resolve(), flags)
+            opened.callback(os.close, directory)
+            for component in relative.parts[:-1]:
+                directory = os.open(component, flags, dir_fd=directory)
+                opened.callback(os.close, directory)
+            os.stat(relative.name, dir_fd=directory, follow_symlinks=False)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        raise _invalid_prefix() from None
+    return False
+
+
 def opening_step_under_lock(
     study: Path, *, choice: "OpeningChoice", confirmed_opening: dict, read_sequence: int, preview_digest: str,
 ) -> "OpeningStep | None":
@@ -1175,9 +1193,13 @@ def opening_step_under_lock(
         choice=choice, confirmed_opening=confirmed_opening, records=list(records.values()),
         journal=journal, exposures=exposures, read_sequence=read_sequence,
     )
-    if step is not None and exposures and not _opening_freeze_matches(study, spec, exposures[0]["freeze_id"]):
+    if step is None:
         return None
-    return step
+    if exposures:
+        freeze_matches = _opening_freeze_matches(study, spec, exposures[0]["freeze_id"])
+    else:
+        freeze_matches = _opening_freeze_absent(study, spec)
+    return step if freeze_matches else None
 
 
 class CompletedFinal(NamedTuple):

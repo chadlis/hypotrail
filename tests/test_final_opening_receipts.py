@@ -543,7 +543,7 @@ def test_opening_plan_refuses_to_replay_or_advance_unverified_prefixes(change):
     assert next_opening_step(**context) is None
 
 
-@pytest.mark.parametrize("slots", [0, 3, 4, 5])
+@pytest.mark.parametrize("slots", [0, 2, 3, 4, 5])
 def test_locked_opening_step_uses_owned_metadata_and_preview_identity(tmp_path, monkeypatch, slots):
     from hypotrail.core import canonical, decisions, exposure, lock, write_journal
     from hypotrail.ml.tabular import models_records
@@ -565,13 +565,14 @@ def test_locked_opening_step_uses_owned_metadata_and_preview_identity(tmp_path, 
             identifier = f"-{row[suffix]}" if suffix else ""
             records[f"{folder}/{index:06d}{identifier}.json"] = row
     freeze_path = exposure.freeze_path(1)
+    freeze_record = dict(
+        kind="freeze", schema_version="freeze/1", freeze_id=uid(5), study_id=spec["study_id"], revision_number=1,
+        protocol_digest=spec["protocol_digest"], dataset_source="study_copy", configuration_digests={},
+        environment={"python": "3.13", "dependency_lock_sha256": None},
+        code={"revision": "a" * 40, "dirty": False}, recorded_at="2026-01-01T00:00:00Z",
+    )
     if context["exposures"]:
-        records[freeze_path] = dict(
-            kind="freeze", schema_version="freeze/1", freeze_id=uid(5), study_id=spec["study_id"], revision_number=1,
-            protocol_digest=spec["protocol_digest"], dataset_source="study_copy", configuration_digests={},
-            environment={"python": "3.13", "dependency_lock_sha256": None},
-            code={"revision": "a" * 40, "dirty": False}, recorded_at="2026-01-01T00:00:00Z",
-        )
+        records[freeze_path] = freeze_record
     for relative, record in records.items():
         path = tmp_path / relative
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -588,18 +589,29 @@ def test_locked_opening_step_uses_owned_metadata_and_preview_identity(tmp_path, 
     preview = context["journal"][:context["confirmed_opening"]["read_sequence"]]
     inputs["preview_digest"] = canonical.digest([spec["study_id"], preview])
     expected = {
-        0: ("run ml", ("linear",)), 3: ("assess", (uid(4),)), 4: ("compare", (uid(9), uid(7))), 5: None,
+        0: ("run ml", ("linear",)), 2: ("assess", (uid(2),)), 3: ("assess", (uid(4),)),
+        4: ("compare", (uid(9), uid(7))), 5: None,
     }
     (tmp_path / lock.LOCK_FILE).touch()
     with lock.writer_lock(tmp_path):
         step = models_records.opening_step_under_lock(tmp_path, **inputs)
         assert ((step.command, step.inputs) if step else None) == expected[slots]
-        assert models_records.opening_step_under_lock(tmp_path, **{**inputs, "preview_digest": "foreign"}) is None
+        foreign = canonical.digest(["foreign-study", preview])
+        assert models_records.opening_step_under_lock(tmp_path, **{**inputs, "preview_digest": foreign}) is None
         assert models_records.opening_step_under_lock(tmp_path, **{**inputs, "read_sequence": len(context["journal"]) - 2}) is None
-        if 0 < slots < 5:
-            bad_freeze = {**records[freeze_path], "protocol_digest": "b" * 64}
-            (tmp_path / freeze_path).write_bytes(canonical.dumps(bad_freeze))
+        frozen = tmp_path / freeze_path
+        if slots == 2:
+            frozen.parent.mkdir(parents=True)
+            frozen.write_bytes(canonical.dumps(freeze_record))
             assert models_records.opening_step_under_lock(tmp_path, **inputs) is None
+            frozen.unlink()
+            frozen.symlink_to("absent-freeze.json")
+            assert models_records.opening_step_under_lock(tmp_path, **inputs) is None
+            frozen.unlink()
+        if 2 < slots < 5:
+            frozen.write_bytes(canonical.dumps({**freeze_record, "protocol_digest": "b" * 64}))
+            assert models_records.opening_step_under_lock(tmp_path, **inputs) is None
+            frozen.write_bytes(canonical.dumps(freeze_record))
         first = tmp_path / write_journal.JOURNAL_DIR / "000001.json"
         first.rename(first.with_name("000000.json"))
         assert models_records.opening_step_under_lock(tmp_path, **inputs) is None
