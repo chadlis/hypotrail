@@ -546,8 +546,8 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         ]
         assert write_journal.entries(study) == journal
 
-        # A fresh Advance owns the authorized fits and their ordered Assessments. Compare its fit receipts with
-        # the ordinary writer below, and refuse wrong slot/sequence before reading points.
+        # A fresh Advance owns the authorized fits, Assessments and subsequent Model choice Comparisons.
+        # Check its fit receipts against the ordinary writer and reject wrong slots before reading points.
         native = tmp_path / "synthetic-native-variant-fits"
         shutil.copytree(study, native)
         from hypotrail.ml.tabular import journey as tabular_journey, run as tabular_run
@@ -590,7 +590,7 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         assert write_journal.entries(native) == journal
         code, advanced_variants, err = _advance(native, len(journal), "synthetic-advance-variants")
         assert code == 0 and err == "", advanced_variants
-        assert [item["command"] for item in advanced_variants["ran"]] == ["run", "run", "assess", "assess"]
+        assert [item["command"] for item in advanced_variants["ran"]] == ["run", "run", "assess", "assess", *["compare"] * 3]
         assert advanced_variants["pause"]["position"]["n"] == 12 and advanced_variants["pause"]["kind"] == "blocked"
         assert advanced_variants["pause"]["then"] is None
         approved = canonical.loads(REFERENCE.with_name("11-model_variant.chat.json").read_bytes())
@@ -598,13 +598,20 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         assert [item["line"] for item in advanced_variants["ran"][:2]] == lines[:2]
         assert advanced_variants["panel_line"] == [{"text": lines[-1]}]
         written = write_journal.entries(native)[len(journal):]
-        fit_ends, assessment_ends = written[1:4:2], written[5:8:2]
+        fit_ends, assessment_ends, comparison_ends = written[1:4:2], written[5:8:2], written[9:14:2]
         assert [entry["request_id"] for entry in fit_ends] == list(requests)
         assert [entry["command"] for entry in assessment_ends] == [study_write.ASSESS] * len(chosen)
         native_manifests = [layout.read_manifest(native, end["written"][0]["id"]) for end in fit_ends]
         for fit_end, assessment_end in zip(fit_ends, assessment_ends, strict=True):
             assessment = layout.find_assessment(native, assessment_end["written"][0]["id"])
             assert assessment["observation_set_id"] == fit_end["written"][1]["id"]
+        candidates = [pair[1], *(entry["written"][0]["id"] for entry in assessment_ends)]
+        for entry, expected_candidate in zip(comparison_ends, candidates, strict=True):
+            assert entry["command"] == study_write.COMPARE
+            identifier = entry["written"][0]["id"]
+            record = layout.read_record(native, f"{layout.COMPARISONS_DIR}/{identifier}/comparison.json")
+            assert record["left_assessment_id"] == pair[0]
+            assert record["right_assessment_id"] == expected_candidate
         with monkeypatch.context() as guard:
             guard.setattr(development, "read", no_inventory)
             with pytest.raises(HypotrailError) as stale_token:
@@ -641,7 +648,8 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
                     resume = tmp_path / "synthetic-resume-variants"
                     shutil.copytree(receipt_study, resume)
                     code, resumed, err = _advance(resume, len(receipt_journal), "synthetic-resume-variants")
-                    assert code == 0 and not err and [item["command"] for item in resumed["ran"]] == ["run", "assess", "assess"]
+                    assert code == 0 and not err
+                    assert [item["command"] for item in resumed["ran"]] == ["run", "assess", "assess", *["compare"] * 3]
                     assert write_journal.entries(resume)[:len(receipt_journal)] == receipt_journal
                 ordinary = ran["attempt"]
                 recorded = native_manifests[len(attempts) - 1]
@@ -733,7 +741,8 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
             assert progress["steps"]["current"]["n"] == (11 if index == 0 else 12)
             assert row["state"] == ("current" if index == 0 else "done")
             if index == 1:
-                assert progress["pause"]["kind"] == "blocked" and progress["pause"]["then"] is None
+                assert progress["pause"] is None
+                assert [item["command"] for item in progress["steps"]["current"]["work"]["commands"]] == ["compare"] * 3
                 assert row["panel_line"] == [{"text": lines[-1]}]
             else:
                 assert progress["pause"] is None
