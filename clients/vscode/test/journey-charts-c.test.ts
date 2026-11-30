@@ -5,7 +5,7 @@
 // registered values, against the figures the independent count of 2026-11-30 also finds.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chartPage, chartSlice, fixture, matching, section, state, type Projected } from "./journey-charts";
+import { chartPage, chartSlice, differences, fixture, matching, section, state, type Projected } from "./journey-charts";
 
 const texts = (elements: Projected[], tag = "text") => elements.filter((e) => e.tag === tag).map((e) => e.text);
 
@@ -15,9 +15,9 @@ for (const screen of ["10-models", "11-model_variant"]) {
     const current = fixture(screen).current;
     const chartState = state("11-model_variant");
     const others = matching(current, (e) => e.tag === "details" && e.classes.includes("sc-f"), 1).filter(([, summary]) => summary.text.startsWith("Other charts"));
-    assert.deepEqual(await section(evaluate, chartState, "variants.shape"), [...chartSlice(current, "residual_by_feature"), ...others[0]]);
+    assert.deepEqual(differences(await section(evaluate, chartState, "variants.shape"), [...chartSlice(current, "residual_by_feature"), ...others[0]]), []);
     const pending = matching(current, (e) => e.tag === "p" && e.classes.includes("sc-pending"));
-    assert.deepEqual(await section(evaluate, chartState, "variants.period"), pending[0]);
+    assert.deepEqual(differences(await section(evaluate, chartState, "variants.period"), pending[0]), []);
   });
 }
 
@@ -30,11 +30,11 @@ test("the variant budget line equals the reference at steps 11 and 12 and shows 
     const node = Hypotrail.parts.stepcard.budget(ChartHarness.context(chartState), { step: ${JSON.stringify(step)} });
     return node ? ChartHarness.render([node]) : null;
   })()`);
-  assert.deepEqual(await budget("11-model_variant", "model_variant"), budgetOf("11-model_variant", "current"));
+  assert.deepEqual(differences(await budget("11-model_variant", "model_variant"), budgetOf("11-model_variant", "current")), []);
   // The review of screen 11 is the state of step 12: two of the three variants used.
   const used = budgetOf("11-model_variant", "review");
   assert.deepEqual(used.filter((e) => e.tag === "i").map((e) => e.classes), [["sc-u"], ["sc-u"], []]);
-  assert.deepEqual(await budget("11-model_variant-done", "model_choice"), used);
+  assert.deepEqual(differences(await budget("11-model_variant-done", "model_choice"), used), []);
   assert.equal(await budget("11-model_variant", "models"), null);
 });
 
