@@ -1166,20 +1166,18 @@ def choice_selection_evidence(
     """Derive the fold selection and, when requested, authenticate one candidate's paired criterion outcome."""
     study = token.models.study
     with lock.reader_lock(study):
-        spec = layout.read_owned_spec(study)
-        evaluator.refuse_protected(spec, stage=_STAGE)
-        return choice_selection_from_snapshot(
-            token, spec, owned_journal(study), criterion_for=criterion_for, include_diagnostics=include_diagnostics,
-        )
+        return choice_selection_under_lock(token, criterion_for=criterion_for, include_diagnostics=include_diagnostics)
 
 
-def choice_selection_from_snapshot(token, spec, entries, *, criterion_for, include_diagnostics=False):
-    """Authenticate the selected evidence from the Track's owned journal snapshot."""
+def choice_selection_under_lock(token: VariantEvidence, *, criterion_for: str | None, include_diagnostics: bool = False) -> dict | None:
+    """Authenticate the selected evidence by reading the Study while its lock is held."""
     from hypotrail.ml.tabular import comparison, diagnostics, journey
 
     evidence, decision, chosen, fits = token
     study = evidence.study
+    spec = layout.read_owned_spec(study)
     evaluator.refuse_protected(spec, stage=_STAGE)
+    entries = owned_journal(study)
     if spec != evidence.spec or len(entries) != evidence.sequence or canonical.digest(entries) != evidence.journal_digest:
         raise _invalid_prefix()
     if not chosen or len(fits) != len(chosen):

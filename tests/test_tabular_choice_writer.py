@@ -2,6 +2,7 @@
 
 import csv
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -13,6 +14,21 @@ from hypotrail.core import artifacts, canonical, decisions, lock, study as layou
 from hypotrail.core.errors import HypotrailError, IntegrityError
 from hypotrail.ml.tabular import comparison, development, journey, models_records, variants
 from hypotrail.ml.tabular.configuration import Preparation
+
+
+def test_locked_choice_projection_checks_the_owned_study_before_the_journal(tmp_path, monkeypatch):
+    token = models_records.VariantEvidence(
+        SimpleNamespace(study=tmp_path, spec={"domain": "regression"}), {}, (), (),
+    )
+    monkeypatch.setattr(layout, "read_owned_spec", lambda study: {"domain": "ranking", "partition": "held_out"})
+
+    def no_journal(study):
+        pytest.fail("The Choice projection read a protected Study's journal")
+
+    monkeypatch.setattr(models_records, "owned_journal", no_journal)
+    with pytest.raises(HypotrailError) as refused:
+        models_records.choice_selection_under_lock(token, criterion_for=None)
+    assert refused.value.code == "RANKING_HELD_OUT_REFUSED"
 
 
 def _choice_prefix(development_study, metric, threshold):
