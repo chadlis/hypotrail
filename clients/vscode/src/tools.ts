@@ -287,7 +287,7 @@ function lessonPart(outcome: Outcome, station: string | undefined): vscode.Langu
 
 // The cards as the chat reads them: the panel-only parts of each question are left out, its chart's data (per-row values
 // never enter a tool answer, spec 4.4 a), the records of its other charts and the citations its reading's segments
-// already carry, so that one step's card stays within the read's byte bound (D-632).
+// already carry, so that one step's card stays within the read's byte bound (D-634).
 function chatCards(cards: unknown): unknown {
   if (cards === null || typeof cards !== "object" || !Array.isArray((cards as { steps?: unknown }).steps)) return cards;
   const steps = (cards as { steps: unknown[] }).steps.map((step) => {
