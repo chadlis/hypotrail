@@ -420,27 +420,27 @@ def read_development(
 
 def read_verified_development(
     study: Path, spec: dict, declaration: Mapping, preparation: Preparation, *, digest: str,
-    linear: tuple[dict, dict], baseline: tuple[dict, dict],
+    linear: tuple[dict, dict], baseline: tuple[dict, dict], read_verified=None,
 ) -> dict:
     """Calculate the diagnostics from the Models verifier's exact Development inputs."""
     if linear[1]["sha256"] != baseline[1]["sha256"]:
         raise IntegrityError("DATA_INTEGRITY", "The Assessments used different development References.", stage=_STAGE)
-    features = _feature_types(study, spec, declaration, preparation.numeric, preparation.categorical)
-    return _read_development_points(study, spec, declaration, digest, features, linear, baseline)
+    features = _feature_types(study, spec, declaration, preparation.numeric, preparation.categorical, read_verified=read_verified)
+    return _read_development_points(study, spec, declaration, digest, features, linear, baseline, read_verified=read_verified)
 
 
 def _read_development_points(
     study: Path, spec: dict, declaration: Mapping, digest: str, feature_types: Mapping[str, str],
-    linear: tuple[dict, dict], baseline: tuple[dict, dict],
+    linear: tuple[dict, dict], baseline: tuple[dict, dict], read_verified=None,
 ) -> dict:
     linear_observations, linear_references = linear
     baseline_observations, baseline_references = baseline
-    data = development.read(study, spec, declaration, expected_digest=digest)
+    data = development.read(study, spec, declaration, expected_digest=digest, read_verified=read_verified)
     ids, observed, predicted = assess.read_development_observations(
-        study, linear_observations, linear_references, stage=_STAGE,
+        study, linear_observations, linear_references, stage=_STAGE, read_verified=read_verified,
     )
     baseline_ids, _, baseline_predictions = assess.read_development_observations(
-        study, baseline_observations, baseline_references, stage=_STAGE,
+        study, baseline_observations, baseline_references, stage=_STAGE, read_verified=read_verified,
     )
     if ids != baseline_ids:
         raise IntegrityError("DATA_INTEGRITY", "The Assessments used different development rows.", stage=_STAGE)

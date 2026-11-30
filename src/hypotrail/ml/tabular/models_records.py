@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from hypotrail.core import artifacts, canonical, contracts, decisions, evaluator, exposure, lock, requests, revisions, scorers, study_write, write_journal
+from hypotrail.core import artifacts, canonical, contracts, decisions, deviations, evaluator, exposure, lock, requests, revisions, scorers, study_write, write_journal
 from hypotrail.core import study as layout
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
@@ -349,7 +349,7 @@ def _recorded_models(
 def models_evidence(
     study: Path, spec: dict, declaration: Mapping, entries: Sequence[Mapping], continuation: Mapping,
     *, preparation: Mapping, evidence: tuple[tuple[str, Mapping], Mapping[str, tuple[str, Mapping]]],
-    kept_uncertain: Sequence[str], measure: str, development_sha256: str,
+    kept_uncertain: Sequence[str], measure: str, development_sha256: str, owned_handles=False,
 ) -> ModelsEvidence:
     """Verify the Models prefix from the journey's already selected framing evidence.
 
@@ -393,7 +393,7 @@ def models_evidence(
     linear = declared.with_adopted(draft, preparation["option_id"], cited)
     records = _recorded_models(
         study, spec, entries, continuation, development_sha256=development_sha256,
-        scorer_id=f"regression_{measure}_v1", linear_preparation=linear.manifest(),
+        scorer_id=f"regression_{measure}_v1", linear_preparation=linear.manifest(), owned_handles=owned_handles,
     )
     return ModelsEvidence(
         study.resolve(), spec, declaration, linear, development_sha256, records, dict(continuation), f"regression_{measure}_v1",
@@ -467,6 +467,54 @@ def _owned_claim(study: Path, relative: str, kind: str, identifier: str) -> dict
     return record
 
 
+def owned_journal(study: Path) -> list[dict]:
+    folder = write_journal.JOURNAL_DIR
+    return [_owned_record(study, f"{folder}/{name}") for name in layout.record_names(study, folder)]
+
+
+def owned_decisions(study: Path) -> list[dict]:
+    records = []
+    for name in layout.record_names(study, decisions.DECISIONS_DIR):
+        identifier = name.removesuffix(".json").partition("-")[2]
+        records.append(_owned_claim(study, f"{decisions.DECISIONS_DIR}/{name}", study_write.DECISION, identifier))
+    return records
+
+
+def variant_request_owner(study, request_id, entries, records):
+    for row in records:
+        if row["request_id"] == request_id:
+            return study_write.DECISION, row
+    for identifier in layout.attempt_ids(study):
+        row = _owned_claim(study, layout.attempt_manifest_path(identifier), study_write.ATTEMPT, identifier)
+        if row["request_id"] == request_id:
+            return study_write.ATTEMPT, identifier
+    for name in layout.record_names(study, deviations.DEVIATIONS_DIR):
+        identifier = name.removesuffix(".json").partition("-")[2]
+        row = _owned_claim(study, f"{deviations.DEVIATIONS_DIR}/{name}", study_write.DECLARED_DEVIATION, identifier)
+        if row["request_id"] == request_id:
+            return study_write.DECLARED_DEVIATION, identifier
+    if (identifier := study_write.exploration_in(entries, request_id)) is not None:
+        return study_write.EXPLORATION, identifier
+    return None
+
+
+def variant_decision_claim(study, request_id, entries, records):
+    """Resolve the exact request before opening proposal evidence."""
+    owner = variant_request_owner(study, request_id, entries, records)
+    if owner is None:
+        return None
+    kind, record = owner
+    if kind == study_write.ATTEMPT:
+        raise requests.conflict_with_an_attempt(request_id, record, study_write.DECIDE)
+    if kind == study_write.DECLARED_DEVIATION:
+        raise requests.conflict_with_a_declared_deviation(request_id, record)
+    if kind == study_write.EXPLORATION:
+        raise requests.conflict_with_an_exploration(request_id, record)
+    if not decisions.receipt_matches(entries, record):
+        raise _invalid_prefix()
+    return record
+
+
 def refuse_claimed_fit(claimed: dict, request_id: str, effective_config: dict, code_environment: dict) -> None:
     """Refuse an Attempt outside the Models prefix without opening its input or output artifacts."""
     differs = requests.differences(
@@ -486,9 +534,7 @@ def _fit_snapshot(
         raise _invalid_prefix()
     spec = _owned_record(study, layout.STUDY_FILE)
     evaluator.refuse_protected(spec, stage="study")
-    entries = [
-        _owned_record(study, f"{write_journal.JOURNAL_DIR}/{name}") for name in layout.record_names(study, write_journal.JOURNAL_DIR)
-    ]
+    entries = owned_journal(study)
     if read_sequence is not None and read_sequence < len(entries):
         raise write_journal.study_changed(read_sequence, len(entries), entries[read_sequence:])
     write.require_current()
@@ -617,7 +663,7 @@ def models_diagnostics(evidence: ModelsEvidence) -> dict:
     return diagnostics.read_verified_development(
         evidence.study, evidence.spec, evidence.declaration, evidence.preparation,
         digest=evidence.development_sha256, linear=(linear.observation, linear.references),
-        baseline=(baseline.observation, baseline.references),
+        baseline=(baseline.observation, baseline.references), read_verified=read_owned_verified,
     )
 
 
@@ -1159,7 +1205,7 @@ def choice_selection_evidence(
 
 
 def variant_selection(
-    evidence: ModelsEvidence, entries: Sequence[Mapping], *, recorded_decisions: Sequence[dict] = (),
+    evidence: ModelsEvidence, entries: Sequence[Mapping], *, recorded_decisions: Sequence[dict] = (), owned_handles=False,
 ) -> dict | None:
     """Draft Variants from the Models evidence and recorded run metadata."""
     from hypotrail.ml.tabular import variants
@@ -1173,7 +1219,7 @@ def variant_selection(
     if baseline is None or linear is None or baseline.ids.assessment_id is None or linear.ids.assessment_id is None:
         raise _invalid_prefix()
     pair = (baseline.ids.assessment_id, linear.ids.assessment_id)
-    manifests = _variant_manifests(evidence.study)
+    manifests = _variant_manifests(evidence.study, owned_handles=owned_handles)
     revision = evidence.spec["revision"]
     history = decisions.history_in_scope(recorded_decisions, "journey:model_variant", revision, verified_ids=pair)
     if not history:

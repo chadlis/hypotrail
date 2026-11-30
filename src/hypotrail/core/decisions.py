@@ -513,10 +513,17 @@ def decide(
     if prepare_answer is not None:
         spec = layout.read_spec(study)
         evaluator.refuse_protected(spec, stage=STAGE)
-        wanted = prepare_answer
-        check_new_request = partial(prepare_answer, None)
+
+        def wanted(recorded):
+            answer = prepare_answer(recorded)
+            if recorded is None:
+                _require_ordinary_answer(answer)
+            return answer
+
+        check_new_request = partial(wanted, None)
     else:
-        spec, wanted = _decision_input(study, question, option, author, source, cited_ids, question_id, option_id, words, channel, by)
+        spec, wanted = decision_input(study, question, option, author, source, cited_ids, question_id, option_id, words, channel, by)
+        _require_ordinary_answer(wanted)
         check_new_request = None
         if _is_journey_question(question_id):
             evaluator.refuse_protected(spec, stage=STAGE)
@@ -530,7 +537,13 @@ def decide(
         )
 
 
-def _decision_input(study, question, option, author, source, cited_ids, question_id, option_id, words, channel, by):
+def _require_ordinary_answer(answer):
+    if answer["question_id"] == "journey:model_variant":
+        raise _invalid("The current Variants proposal must be recorded by the Track.")
+
+
+def decision_input(study, question, option, author, source, cited_ids, question_id, option_id, words, channel, by, *, owned_spec=False):
+    """Validate supplied Decision fields and normalize their request identity."""
     if not cited_ids:
         raise _invalid("a decision cites at least one id: --artifact is required")
     for field, value in (("question", question), ("option", option)):
@@ -544,11 +557,11 @@ def _decision_input(study, question, option, author, source, cited_ids, question
     if evaluator.inside() and (author != "proxy" or not source or word_inputs):
         raise evaluator.refusal(STAGE)
     if any(kind == "file" for kind, _ in word_inputs):
-        spec = layout.available_spec(study)
+        spec = layout.read_owned_spec(study) if owned_spec else layout.available_spec(study)
         if spec is not None:
             evaluator.refuse_protected(spec, stage=STAGE)
     recorded_words = _words(word_inputs, author=author, option=option, option_id=option_id, channel=channel, by=by, source=source)
-    spec = layout.read_spec(study)  # a folder that is no Study is refused before a lock file is created in it
+    spec = layout.read_owned_spec(study) if owned_spec else layout.read_spec(study)
     return spec, {
         "question": question, "option": option, "author": author, "source": source, "cited_ids": sorted(set(cited_ids)),
         "question_id": question_id, "option_id": option_id, "words": recorded_words,
@@ -559,15 +572,7 @@ def _decide_locked(
     study: Path, write, wanted, request_id: str, read_sequence: int, journey_pause, journey_choice, journey_before_citations: bool,
 ) -> tuple[dict, bool]:
     prepared = callable(wanted)
-
-    def read_recorded(recorded: dict) -> dict:
-        requested = wanted(recorded) if prepared else wanted
-        differs = [field for field in IDENTITY_FIELDS if recorded.get(field) != requested[field]]
-        if differs:
-            raise requests.conflict_between_decisions(request_id, recorded["decision_id"], differs)
-        return recorded
-
-    recorded = write.replay_record(read_recorded)
+    recorded = write.replay_record(partial(match_recorded_decision, wanted, request_id))
     if recorded is not None:
         return recorded, True
     spec = layout.read_spec(study)  # read under the lock, after the stale check
@@ -592,6 +597,30 @@ def _decide_locked(
         _check_journey_reply(study, spec, wanted, journey_pause, journey_choice)
     if wanted["question_id"] == ranking_reviews.QUESTION_ID:
         ranking_reviews.require_confirmation(study, spec, wanted)
+    return _publish_decision(study, write, spec, wanted, request_id, read_sequence), False
+
+
+def match_recorded_decision(wanted, request_id, recorded):
+    """Return an exact replay or raise the ordinary Decision conflict."""
+    requested = wanted(recorded) if callable(wanted) else wanted
+    differs = [field for field in IDENTITY_FIELDS if recorded.get(field) != requested[field]]
+    if differs:
+        raise requests.conflict_between_decisions(request_id, recorded["decision_id"], differs)
+    return recorded
+
+
+def _publish_decision(study: Path, write, spec, wanted, request_id: str, read_sequence: int) -> dict:
+    record = decision_record(spec, wanted, request_id, read_sequence, write_journal.write_sequence(study) + 1)
+    write.begin()
+    position = layout.next_position(study, DECISIONS_DIR)
+    decision_id = record["decision_id"]
+    artifacts.publish_record(study, f"{DECISIONS_DIR}/{position:06d}-{decision_id}.json", record, role="decision")
+    write.wrote(study_write.DECISION, decision_id)
+    return record
+
+
+def decision_record(spec, wanted, request_id, read_sequence, sequence):
+    """Construct and validate a Decision for its writer without publishing it."""
     decision_id = str(uuid.uuid4())
     five = {field: wanted[field] for field in ("question", "option", "author", "source", "cited_ids")}
     record = {
@@ -602,14 +631,10 @@ def _decide_locked(
         **five,
         "revision": spec["revision"],
         "read_sequence": read_sequence,
-        "write_sequence": write_journal.write_sequence(study) + 1,  # the position of the `begin` entry that is appended next
+        "write_sequence": sequence,
         "question_id": wanted["question_id"],
         "option_id": wanted["option_id"],
         "words": wanted["words"],
     }
     contracts.validate(record)
-    write.begin()
-    position = layout.next_position(study, DECISIONS_DIR)
-    artifacts.publish_record(study, f"{DECISIONS_DIR}/{position:06d}-{decision_id}.json", record, role="decision")
-    write.wrote(study_write.DECISION, decision_id)
-    return record, False
+    return record

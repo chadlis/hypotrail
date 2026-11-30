@@ -82,10 +82,10 @@ def _find_exploration(study, request_id: str) -> str | None:
     spec = layout.available_spec(study)
     if spec is None or layout.tabular_workload_ref(spec) is None:
         return None
-    return _exploration_in(write_journal.entries(study), request_id)
+    return exploration_in(write_journal.entries(study), request_id)
 
 
-def _exploration_in(entries, request_id: str) -> str | None:
+def exploration_in(entries, request_id: str) -> str | None:
     return next((
         item["id"]
         for entry in reversed(entries)
@@ -157,7 +157,7 @@ class Write:
                 record = read_claim(self.study, f"{folder}/{name}", kind, identifier)
                 if record["request_id"] == self.request_id:
                     raise conflict(self.request_id, identifier)
-        if (identifier := _exploration_in(entries, self.request_id)) is not None:
+        if (identifier := exploration_in(entries, self.request_id)) is not None:
             raise requests.conflict_with_an_exploration(self.request_id, identifier)
         return None
 

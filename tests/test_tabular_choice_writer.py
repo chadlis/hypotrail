@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import pytest
 
-from _study_helpers import run_json
+from _study_helpers import run_json, seed_variant_proxy
 from test_tabular_run import authorize_export, development_study, execute
 
 from hypotrail.core import artifacts, canonical, decisions, lock, study as layout, write_journal
@@ -22,12 +22,16 @@ def _choice_prefix(development_study, metric, threshold):
     digest = canonical.sha256_hex(export.read_bytes())
 
     def decide(step, option, cited):
+        sequence = write_journal.write_sequence(study)
+        request_id = f"synthetic-{step}-{sequence}"
+        answer = {
+            "question_id": f"journey:{step}", "option_id": option, "question": "Synthetic question",
+            "option": "Synthetic answer", "author": "proxy", "source": "Synthetic fixture", "words": None, "cited_ids": cited,
+        }
+        if step == "model_variant":
+            return seed_variant_proxy(study, request_id, sequence, answer)
         record, _ = decisions.decide(
-            study, author="proxy", request_id=f"synthetic-{step}-{write_journal.write_sequence(study)}", read_sequence=write_journal.write_sequence(study),
-            prepare_answer=lambda _: {
-                "question_id": f"journey:{step}", "option_id": option, "question": "Synthetic question",
-                "option": "Synthetic answer", "author": "proxy", "source": "Synthetic fixture", "words": None, "cited_ids": cited,
-            },
+            study, author="proxy", request_id=request_id, read_sequence=sequence, prepare_answer=lambda _: answer,
         )
         return record
 

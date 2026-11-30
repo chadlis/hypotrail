@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
-from _study_helpers import run_json
+from _study_helpers import run_json, seed_variant_proxy
 from test_tabular_diagnostics import assessed_study
 from test_tabular_run import development_study, execute
 
@@ -259,16 +259,14 @@ def test_latest_applicable_variant_decision_supplies_the_ordered_selection(devel
     selections = [("ridge_nested_cv", "ebm"), ("hgb", "ridge_weaker")]
     for sequence, selection in zip((2, 4), selections, strict=True):
         # Supply a typed fixture answer without changing the pauses the CLI serves.
-        record, replayed = decisions.decide(
-            study, author="proxy", request_id=f"synthetic-variants-{sequence}", read_sequence=sequence,
-            prepare_answer=lambda _: {
+        record = seed_variant_proxy(
+            study, f"synthetic-variants-{sequence}", sequence, {
                 "question": "Which synthetic variants will be compared?", "option": "Synthetic variant selection",
                 "author": "proxy", "source": "Synthetic test fixture", "cited_ids": [spec["revision"]],
                 "question_id": "journey:model_variant", "option_id": variant_choice_id(workload, selection),
                 "words": None,
             },
         )
-        assert not replayed
         assert record["option_id"] == variant_choice_id(workload, selection)
     history = decisions.history(study)
     assert applied_variants(workload, history) == selections[-1]

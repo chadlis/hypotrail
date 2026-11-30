@@ -396,7 +396,25 @@ def choice_comparison(tmp_path):
                 return 0, comparison.compare_choice(study, token, "synthetic-control", "synthetic-candidate", read_sequence=read), ""
             except HypotrailError as error:
                 return error.exit_code, {"ok": False, "error": error.to_dict()}, error.message
+    return study, call
 
+
+def variant_decision(tmp_path):
+    from hypotrail.core import canonical, study as layout
+
+    study, initialize = new_tabular_study(tmp_path)
+    ok(initialize(None))
+    spec = layout.read_spec(study)
+    layout.tabular_workload_ref(spec)["path"] = "artifacts/synthetic-other.json"
+    (study / layout.STUDY_FILE).write_bytes(canonical.dumps(spec))
+
+    def call(read):
+        return run_json(
+            "decide", "--study", study, "--author", "proxy", "--source", "Synthetic fixture",
+            "--question", "Which variants?", "--option", "Synthetic selection",
+            "--question-id", "journey:model_variant", "--option-id", "synthetic-variant",
+            "--artifact", "synthetic-citation", "--request-id", "synthetic-variant-order", "--read-sequence", read,
+        )
     return study, call
 
 
@@ -409,6 +427,7 @@ LOCK_HELD = {
     "assess agent": of("assess", world="chinook", **{"--scorer": "chinook_contract_v1"}),
     **{writer: of(writer) for writer in WORLD_OF},
     "compare choice": choice_comparison,
+    "decide variant": variant_decision,
     "deviation empty text": of("deviation", **{"--text": ""}),
 }
 
@@ -496,6 +515,7 @@ UNDER_THE_LOCK = {
     "decide replay": of("decide", **{"--request-id": "d1"}),
     "decide request conflict": of("decide", **{"--request-id": "d1", "--question": "Another question?"}),
     "decide request_id of an Attempt": of("decide", **{"--request-id": "r1"}),
+    "decide variant Workload": variant_decision,
     "decide cited id": of("decide", **{"--artifact": "no_record"}),
     "run ml request_id of a declared deviation": of("run ml", **{"--request-id": "v1"}),
     "run agent request_id of a declared deviation": of("run agent", **{"--request-id": "v1"}),

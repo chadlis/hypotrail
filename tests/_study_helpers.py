@@ -87,3 +87,13 @@ def run_ml(study, config, partition, request_id, *more):
 
 def declaration_of(path: Path) -> dict:
     return copy.deepcopy(json.loads((Path(path) / "workload.json").read_text(encoding="utf-8")))
+
+
+def seed_variant_proxy(study, request_id, sequence, answer):
+    """Seed a historical synthetic selection for read-side and downstream writer tests."""
+    from hypotrail.core import decisions, study as layout, study_write
+
+    assert answer["author"] == "proxy" and answer["question_id"] == "journey:model_variant"
+    with study_write.locked(study, study_write.DECIDE, request_id, read_sequence=sequence) as write:
+        write.require_current()
+        return decisions._publish_decision(study, write, layout.read_spec(study), answer, request_id, sequence)

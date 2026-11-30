@@ -1255,7 +1255,8 @@ def _journey_answer(args) -> int:
 
     if args.study is None:
         raise InvalidInputError("STUDY_NOT_FOUND", "Give the Study to answer with --study.", stage="study")
-    spec = layout.read_spec(args.study)
+    read_spec = layout.read_owned_spec if args.pause == "model_variant" else layout.read_spec
+    spec = read_spec(args.study)
     evaluator.refuse_protected(spec, stage="journey")
     if layout.tabular_workload_ref(spec) is None:
         raise InvalidInputError("NO_JOURNEY", "This Study's Track does not serve a journey.", stage="journey")
@@ -1281,7 +1282,7 @@ def _journey_answer(args) -> int:
         raise invalid
 
     def read_pause(*, step="current", value=None, **proof):
-        current = layout.read_spec(args.study)
+        current = read_spec(args.study)
         evaluator.refuse_protected(current, stage="journey")
         return journey.read(
             args.study, current, layout.tabular_workload_ref(current), part="pause", since=None, language="en",
@@ -1321,9 +1322,15 @@ def _journey_answer(args) -> int:
             "words": {"texts": args.words or [option], "channel": args.channel, "by": None, "authenticated": False},
         }
 
-    record, replayed = decisions.decide(
-        args.study, author="human", request_id=args.request_id, read_sequence=read_sequence, prepare_answer=prepare,
-    )
+    if args.pause == "model_variant":
+        record, replayed = journey.record_variant_choice(
+            args.study, request_id=args.request_id, read_sequence=read_sequence,
+            option=args.option, value=args.value, channel=args.channel, words=args.words,
+        )
+    else:
+        record, replayed = decisions.decide(
+            args.study, author="human", request_id=args.request_id, read_sequence=read_sequence, prepare_answer=prepare,
+        )
     view = read_pause()
     step_id = record["question_id"].removeprefix("journey:")
     step_name = next((row["name"] for row in view["steps"]["list"] if row["step"] == step_id), None)
@@ -1967,24 +1974,33 @@ def _journey_choice(study, spec, pause, option_id):
 def _decide(args) -> int:
     from hypotrail.core import decisions
 
-    record, replayed = decisions.decide(
-        args.study,
-        question=args.question,
-        option=args.option,
-        author=args.author,
-        source=args.source,
-        cited_ids=args.artifact,
-        request_id=args.request_id,
-        read_sequence=args.read_sequence,
-        question_id=args.question_id,
-        option_id=args.option_id,
-        words=args.words,
-        channel=args.channel,
-        by=args.by,
-        journey_pause=_journey_pause,
-        journey_choice=_journey_choice,
-        journey_before_citations=args.question_id == "journey:preprocessing",
-    )
+    if args.question_id == "journey:model_variant":
+        from hypotrail.ml.tabular import journey
+
+        record, replayed = journey.record_variant_decision(
+            args.study, request_id=args.request_id, read_sequence=args.read_sequence, question=args.question,
+            option=args.option, option_id=args.option_id, author=args.author, source=args.source, cited_ids=args.artifact,
+            words=args.words, channel=args.channel, by=args.by,
+        )
+    else:
+        record, replayed = decisions.decide(
+            args.study,
+            question=args.question,
+            option=args.option,
+            author=args.author,
+            source=args.source,
+            cited_ids=args.artifact,
+            request_id=args.request_id,
+            read_sequence=args.read_sequence,
+            question_id=args.question_id,
+            option_id=args.option_id,
+            words=args.words,
+            channel=args.channel,
+            by=args.by,
+            journey_pause=_journey_pause,
+            journey_choice=_journey_choice,
+            journey_before_citations=args.question_id == "journey:preprocessing",
+        )
     if evaluator.inside():
         receipt = {key: record[key] for key in ("kind", "schema_version", "decision_id", "author", "source", "option", "question", "cited_ids", "write_sequence")}
         _emit({"ok": True, "replayed": replayed, "decision": receipt}, args.json, "Protected ranking proxy Decision recorded.")
