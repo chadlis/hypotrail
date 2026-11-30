@@ -85,7 +85,7 @@ def run_ml(
         if _models_evidence is not None:
             from hypotrail.ml.tabular.run import fit_model_locked
 
-            return fit_model_locked(study, write, _models_evidence, config_id, partition, request_id, retry_of)
+            return fit_model_locked(study, write, _models_evidence, config_id, partition, request_id, retry_of, read_sequence)
         return _run_locked(study, write, config_id, partition, request_id, retry_of=retry_of, examples_dir=examples_dir)
 
 

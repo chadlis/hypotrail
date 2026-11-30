@@ -474,12 +474,11 @@ def refuse_claimed_fit(claimed: dict, request_id: str, effective_config: dict, c
 
 def pending_fit(
     study: Path, write: study_write.Write, evidence: ModelsEvidence, config_id: str, partition: str, request_id: str,
-    retry_of: str | None,
+    retry_of: str | None, read_sequence: int | None,
 ) -> tuple[dict, dict | None]:
     """Authenticate the next Models fit and check its request namespace under the ordinary writer lock."""
     if study.resolve() != evidence.study or partition != DEV or retry_of is not None:
         raise _invalid_prefix()
-    read_sequence = write.read_sequence
     spec = _owned_record(study, layout.STUDY_FILE)
     evaluator.refuse_protected(spec, stage="study")
     entries = [
