@@ -1258,7 +1258,7 @@ def _journey_answer(args) -> int:
 
     if args.study is None:
         raise InvalidInputError("STUDY_NOT_FOUND", "Give the Study to answer with --study.", stage="study")
-    read_spec = layout.read_owned_spec if args.pause == "model_variant" else layout.read_spec
+    read_spec = layout.read_owned_spec if args.pause in ("model_variant", "model_choice") else layout.read_spec
     spec = read_spec(args.study)
     evaluator.refuse_protected(spec, stage="journey")
     if layout.tabular_workload_ref(spec) is None:
@@ -1325,9 +1325,9 @@ def _journey_answer(args) -> int:
             "words": {"texts": args.words or [option], "channel": args.channel, "by": None, "authenticated": False},
         }
 
-    if args.pause == "model_variant":
-        record, replayed = journey.record_variant_choice(
-            args.study, request_id=args.request_id, read_sequence=read_sequence,
+    if args.pause in ("model_variant", "model_choice"):
+        record, replayed = journey.record_model_choice(
+            args.study, step=args.pause, request_id=args.request_id, read_sequence=read_sequence,
             option=args.option, value=args.value, channel=args.channel, words=args.words,
         )
     else:
@@ -1342,7 +1342,7 @@ def _journey_answer(args) -> int:
     pause = view["pause"]
     if step_id == "success_criterion":
         card = journey.recorded_criterion(args.study, step_name, record)
-    elif step_id in _TYPED_PROPOSALS:
+    elif step_id in _TYPED_PROPOSALS or step_id == "model_choice":
         card = journey.recorded_proposal(args.study, step_name, record)
     else:
         card = guide.recorded_action(step_name, record)
@@ -1977,11 +1977,11 @@ def _journey_choice(study, spec, pause, option_id):
 def _decide(args) -> int:
     from hypotrail.core import decisions
 
-    if args.question_id == "journey:model_variant":
+    if args.question_id in ("journey:model_variant", "journey:model_choice"):
         from hypotrail.ml.tabular import journey
 
-        record, replayed = journey.record_variant_decision(
-            args.study, request_id=args.request_id, read_sequence=args.read_sequence, question=args.question,
+        record, replayed = journey.record_model_decision(
+            args.study, step=args.question_id.removeprefix("journey:"), request_id=args.request_id, read_sequence=args.read_sequence, question=args.question,
             option=args.option, option_id=args.option_id, author=args.author, source=args.source, cited_ids=args.artifact,
             words=args.words, channel=args.channel, by=args.by,
         )

@@ -44,6 +44,8 @@ _MODELS = "models"
 _MODEL_VARIANT = "model_variant"
 _MODEL_CHOICE = "model_choice"
 _MODEL_PICKER_IDS = ("fit.linear", "fit.variant", "fit.variant:2", "fit.variant:3", "fit.baseline")
+_ModelDecisionStep = Literal["model_variant", "model_choice"]
+_ModelProposal = tuple[models_records.ModelsEvidence, tuple[str, ...]]
 _REVIEW_POSITIONS = {
     _FEATURE_AVAILABILITY: 3, _ERROR_METRIC: 5, _SUCCESS_CRITERION: 6, _PREPARATION: 8, _MODEL_VARIANT: 11,
 }
@@ -184,7 +186,8 @@ def _steps_after_data_card(
             "results": [*(fit.attempt_id for fit in fits), *assessments],
         }
         if completion[_MODEL_VARIANT]["complete"]:
-            completion["model_choice"]["results"] = list(variant_selection.get("comparisons", ()))
+            completion[_MODEL_CHOICE]["complete"] = bool(variant_selection.get("model_choice"))
+            completion[_MODEL_CHOICE]["results"] = list(variant_selection.get("comparisons", ()))
     return guide.steps(status, order, content["moments"], completion)
 
 
@@ -368,17 +371,20 @@ def read(
     step: str = "current", value: str | None = None, marked_preparation: bool = False, training_execution: bool = False,
     quality_part: str | None = None, at_sequence: int | None = None,
     capture_models: Callable[[models_records.ModelsEvidence | models_records.VariantEvidence | models_records.ChoiceEvidence], None] | None = None,
-    capture_variant_proposal: Callable[[models_records.ModelsEvidence], None] | None = None,
+    capture_model_proposal: Callable[[_ModelProposal], None] | None = None, model_decision_step: _ModelDecisionStep | None = None,
 ) -> dict:
     """Read the framing pause from the frozen declaration and the Study's Write journal."""
     if step == _MODEL_CHOICE and part == "pause" and value in _MODEL_PICKER_IDS:
         step = "current"
     quality_read = part == PREPARATION_QUALITY_PART
-    owned_variant = capture_variant_proposal is not None
+    owned_models = capture_model_proposal is not None
+    model_selection_value = value if owned_models else None
+    if owned_models:
+        value = None  # Only the current Model choice pause may interpret a selected fit.
     if quality_read and (at_sequence is None or quality_part not in QUALITY_PARTS):
         raise study_write.invalid_arguments("Select a Quality part and the pause sequence.", study_write.JOURNEY)
     requested_sequence = at_sequence if quality_read else since
-    if owned_variant:
+    if owned_models:
         journal = models_records.owned_journal(study)
         sequence = len(journal)
     else:
@@ -389,7 +395,7 @@ def read(
         if journal and journal[-1]["phase"] == write_journal.BEGIN:
             raise _quality_unavailable()
     changes = [] if since is None else journal[since:]
-    read_workload = models_records.read_owned_verified if owned_variant else artifacts.read_verified
+    read_workload = models_records.read_owned_verified if owned_models else artifacts.read_verified
     declaration = canonical.loads(read_workload(study, workload))
     content = _catalog("steps")
     copy = _catalog("texts")["python"]
@@ -409,7 +415,7 @@ def read(
         framing = journal_before_training(study, spec, journal, development_sha256=pin) if pin and marked_preparation else journal
         context, templates = _preparation_review(study, spec, declaration, framing, value, marked_only=marked_preparation)
     # Current framing only authorizes the revision and its selected Exploration evidence.
-    read_decisions = models_records.owned_decisions if owned_variant else decisions.records
+    read_decisions = models_records.owned_decisions if owned_models else decisions.records
     scoped_records = read_decisions(study) if step == "current" else None
 
     def framing_history(framing_step):
@@ -458,7 +464,7 @@ def read(
                     )
                 result = current_split(
                     study, spec, declaration, framing, development_sha256=pin, preparation_columns=preparation_columns,
-                    selected_only=quality_read or owned_variant,
+                    selected_only=quality_read or owned_models,
                 ) if pin else None
                 if result is not None:
                     framing_decisions.extend(criterion_history)
@@ -468,7 +474,7 @@ def read(
                     available = preparation_evidence(
                         study, spec, framing, development_sha256=pin,
                         distribution_columns=preparation_columns, marked_only=True, allow_partial=True,
-                        selected_only=quality_read or owned_variant,
+                        selected_only=quality_read or owned_models,
                     )
                     if available is not None:
                         quality, distributions = available
@@ -512,7 +518,7 @@ def read(
                                     models = models_records.models_evidence(
                                         study, spec, declaration, journal, continued, preparation=confirmed,
                                         evidence=structural_evidence, kept_uncertain=kept, measure=criterion_measure,
-                                        development_sha256=pin, owned_handles=owned_variant,
+                                        development_sha256=pin, owned_handles=owned_models,
                                     )
                                     model_commands = models_records.pending_commands(models, continued, criterion_measure)
                                     if model_commands and capture_models is not None:
@@ -520,10 +526,12 @@ def read(
                                     model_results = [item.assessment_id for item in models.progress if item and item.assessment_id]
                                     if not model_commands:
                                         model_selection = models_records.variant_selection(
-                                            models, journal, recorded_decisions=scoped_records, owned_handles=owned_variant,
+                                            models, journal, recorded_decisions=scoped_records, owned_handles=owned_models,
                                         )
                                         if model_selection:
                                             framing_decisions.extend(model_selection.get("decision_history", ()))
+                                            if model_selection.get("model_choice"):
+                                                framing_decisions.append(model_selection["model_choice"])
                         if preparation_history:
                             steps = _steps_after_data_card(
                                 {"decisions": framing_decisions}, content, copy["companion"], split_result=result,
@@ -585,7 +593,7 @@ def read(
             elif scoped_records is not None and split_decisions:
                 steps = _steps_after_data_card({"decisions": framing_decisions}, content, copy["companion"])
     current = steps["current"]
-    if step == "current" and value in _MODEL_PICKER_IDS and (
+    if not owned_models and step == "current" and value in _MODEL_PICKER_IDS and (
         not current or current["step"] != _MODEL_CHOICE or "work" in current
     ):
         raise study_write.invalid_arguments("That model choice is unavailable at the current pause.", study_write.JOURNEY)
@@ -790,13 +798,25 @@ def read(
             token = models_records.VariantEvidence(
                 models, model_selection["decision"], model_selection["adopted"], model_selection["fits"],
             )
-            checked = models_records.choice_selection_evidence(token, criterion_for="linear")
-            context, templates = _model_choice_picker(checked, value) if checked is not None else ({"availability": "blocked"}, {})
+            if owned_models:
+                checked = None
+                if model_decision_step == _MODEL_CHOICE:
+                    checked = models_records.choice_selection_from_snapshot(token, spec, journal, criterion_for="linear")
+            else:
+                checked = models_records.choice_selection_evidence(token, criterion_for="linear")
+            context, templates = {"availability": "blocked"}, {}
             if checked is not None:
-                templates["explain"], facts, resolver = _model_choice_explanation(checked, declaration, workload_id=spec["workload"])
+                if owned_models:
+                    capture_model_proposal((models, (spec["revision"], *model_selection["comparisons"])))
+                    context, templates = _model_choice_picker(checked)
+                    if model_selection_value in {item["id"] for item in context["choice_options"]}:
+                        context, templates = _model_choice_picker(checked, model_selection_value)
+                else:
+                    context, templates = _model_choice_picker(checked, value)
+                    templates["explain"], facts, resolver = _model_choice_explanation(checked, declaration, workload_id=spec["workload"])
         elif current["step"] == _MODEL_VARIANT and model_selection is not None:
-            if capture_variant_proposal is not None:
-                capture_variant_proposal(models)
+            if capture_model_proposal is not None:
+                capture_model_proposal((models, (spec["revision"], *(item.assessment_id for item in models.progress))))
             recorded_questions = {
                 row["question_id"] for row in scoped_records if row["revision"] == spec["revision"]
             }
@@ -845,81 +865,87 @@ def models_handoff(
     return captured[0] if captured else None
 
 
-def variant_answer(pause: Mapping | None, option_id: str | None) -> dict | None:
-    """The typed Variants answer offered by the current native pause."""
-    if not pause or pause["id"] != _MODEL_VARIANT or pause["kind"] != "decision":
+def _model_answer(pause: Mapping | None, option_id: str | None, step: _ModelDecisionStep) -> dict | None:
+    """The selected answer offered by the current native model pause."""
+    if not pause or pause["id"] != step or pause["kind"] != "decision":
         return None
     value = (pause.get("value") or {}).get("id")
     adopt = next((entry for entry in pause["options"] if entry["id"] == "adopt"), None)
-    if not value or not adopt or option_id not in (None, value):
+    if not value or not adopt or option_id not in (None, value) or (step == _MODEL_CHOICE and value != option_id):
         return None
     return {"option_id": value, "question": pause["question"], "option": adopt["label"], "cited_ids": list(pause["cited_ids"])}
 
 
-def record_variant_decision(
-    study, *, request_id, read_sequence, question, option, option_id, author, source, cited_ids, words, channel, by,
+def record_model_decision(
+    study, *, step: _ModelDecisionStep, request_id, read_sequence, question, option, option_id, author, source, cited_ids, words, channel, by,
 ):
-    """Check the direct Decision input against the current Variants pause under the lock."""
+    """Check the direct Decision input against the current model pause under the lock."""
     def prepare(_recorded, _pause=None):
         _, wanted = decisions.decision_input(
-            study, question, option, author, source, cited_ids, "journey:model_variant", option_id,
+            study, question, option, author, source, cited_ids, f"journey:{step}", option_id,
             words, channel, by, owned_spec=True,
         )
         return wanted
 
-    return _write_variant_decision(study, request_id=request_id, read_sequence=read_sequence, prepare=prepare)
+    return _write_model_decision(study, request_id=request_id, read_sequence=read_sequence, prepare=prepare, step=step, selected=option_id)
 
 
-def record_variant_choice(study, *, request_id, read_sequence, option, value, channel, words):
+def record_model_choice(study, *, step: _ModelDecisionStep, request_id, read_sequence, option, value, channel, words):
     """Bind a chat choice to the active proposal, or to the original Decision on replay."""
     if (
         channel not in (decisions.CHAT_CHOICE, decisions.CHAT_RELAYED) or bool(words) != (channel == decisions.CHAT_RELAYED)
         or not all(isinstance(text, str) and text for text in words) or sum(map(len, words)) > 16000
     ):
-        raise study_write.invalid_arguments("Give the channel of the current Variants answer and its words.", study_write.DECIDE)
+        raise study_write.invalid_arguments("Give the channel of the current model answer and its words.", study_write.DECIDE)
 
     def prepare(recorded, pause=None):
         if recorded is None:
             if pause is None:
                 raise InvalidInputError("PAUSE_NOT_WAITING", "This pause is no longer waiting. Read the Study again.", stage="journey")
-            answer = variant_answer(pause, value) if option == "adopt" else None
+            answer = _model_answer(pause, value, step) if option == "adopt" else None
             if answer is None:
-                guide.answer_option(pause, _MODEL_VARIANT, option, value)
+                guide.answer_option(pause, step, option, value)
                 raise InvalidInputError("OPTION_NOT_OFFERED", "This pause does not offer that answer.", stage="journey")
         else:
             if (
-                option != "adopt" or recorded.get("question_id") != "journey:model_variant"
+                option != "adopt" or recorded.get("question_id") != f"journey:{step}"
+                or (step == _MODEL_CHOICE and value is None)
                 or value not in (None, recorded.get("option_id"))
             ):
                 raise requests.conflict_between_decisions(request_id, recorded["decision_id"], ["option_id"])
             answer = {field: recorded[field] for field in ("question", "option", "option_id", "cited_ids")}
         return {
-            **answer, "cited_ids": sorted(set(answer["cited_ids"])), "question_id": "journey:model_variant",
+            **answer, "cited_ids": sorted(set(answer["cited_ids"])), "question_id": f"journey:{step}",
             "author": "human", "source": None,
             "words": {"texts": list(words) or [answer["option"]], "channel": channel, "by": None, "authenticated": False},
         }
 
-    return _write_variant_decision(study, request_id=request_id, read_sequence=read_sequence, prepare=prepare, chat=True)
+    return _write_model_decision(
+        study, request_id=request_id, read_sequence=read_sequence, prepare=prepare, chat=True,
+        step=step, selected=value if option == "adopt" else None,
+    )
 
 
-def _write_variant_decision(study, *, request_id: str, read_sequence: int, prepare, chat=False) -> tuple[dict, bool]:
-    """Write the current native Variants Decision using only its authenticated Models evidence."""
+def _write_model_decision(study, *, request_id: str, read_sequence: int, prepare, step, selected, chat=False) -> tuple[dict, bool]:
+    """Write the current Track-owned Decision using its authenticated Development evidence."""
     from ...core import study as layout
 
     study = Path(study)
+    if step not in (_MODEL_VARIANT, _MODEL_CHOICE):
+        raise study_write.invalid_arguments("--question-id must name the current journey step", study_write.DECIDE)
     study_write.check_arguments(study_write.DECIDE, read_sequence, request_id)
     if read_sequence is None:
         raise study_write.invalid_arguments("a decision is made on the write sequence its author read: --read-sequence is required", study_write.DECIDE)
     evaluator.refuse_protected(layout.read_owned_spec(study), stage=decisions.STAGE)
     if chat:
         def request_owner():
-            return models_records.variant_request_owner(
+            return models_records.owned_request_owner(
                 study, request_id, models_records.owned_journal(study), models_records.owned_decisions(study),
             )
 
         if request_owner() is None:
             try:
-                _, pause, _ = _current_variant_offer(study)
+                _, pause, _ = _current_model_offer(study, step, selected)
                 prepare(None, pause)
             except (InvalidInputError, IntegrityError):
                 # A concurrent Decision may be newer than the journal snapshot read for this proposal.
@@ -928,39 +954,37 @@ def _write_variant_decision(study, *, request_id: str, read_sequence: int, prepa
     with study_write.locked(
         study, study_write.DECIDE, request_id, read_sequence=read_sequence, evaluator_stage=decisions.STAGE, owned_spec=True,
     ) as write:
-        return _record_variant_locked(study, write, prepare, request_id, read_sequence)
+        return _record_model_locked(study, write, prepare, request_id, read_sequence, step, selected)
 
 
-def _record_variant_locked(study, write, prepare, request_id, read_sequence):
+def _record_model_locked(study, write, prepare, request_id, read_sequence, step, selected):
     from ...core import study as layout
 
     entries = models_records.owned_journal(study)
     records = models_records.owned_decisions(study)
-    recorded = models_records.variant_decision_claim(study, request_id, entries, records)
+    recorded = models_records.owned_decision_claim(study, request_id, entries, records)
     if recorded is not None:
         return decisions.match_recorded_decision(prepare, request_id, recorded), True
     if read_sequence < len(entries):
         raise write_journal.study_changed(read_sequence, len(entries), entries[read_sequence:])
     write.require_current()
-    spec, pause, bound = _current_variant_offer(study)
-    answer = variant_answer(pause, None)
+    spec, pause, bound = _current_model_offer(study, step, selected)
+    answer = _model_answer(pause, selected if step == _MODEL_CHOICE else None, step)
     wanted = prepare(None, pause)
-    if not pause or pause["id"] != _MODEL_VARIANT:
+    if not pause or pause["id"] != step:
         raise study_write.invalid_arguments("--question-id must name the current journey step", study_write.DECIDE)
     if pause["kind"] != "decision":
         raise study_write.invalid_arguments("--option-id must name a recordable option of the current journey pause", study_write.DECIDE)
     if (
-        len(bound) != 1 or answer is None or wanted["question_id"] != f"journey:{_MODEL_VARIANT}"
+        len(bound) != 1 or answer is None or wanted["question_id"] != f"journey:{step}"
         or any(wanted[field] != answer[field] for field in ("question", "option", "option_id"))
         or wanted["author"] not in decisions.AUTHORS
     ):
-        raise study_write.invalid_arguments("The answer must match the current Variants proposal.", study_write.DECIDE)
-    evidence, = bound
-    baseline, linear = (item.assessment_id for item in evidence.progress)
-    citations = {spec["revision"], baseline, linear}
+        raise study_write.invalid_arguments("The answer must match the current model proposal.", study_write.DECIDE)
+    (evidence, citations), = bound
     if (
-        None in citations or len(citations) != 3 or set(wanted["cited_ids"]) != citations
-        or set(answer["cited_ids"]) != citations or evidence.sequence != read_sequence
+        None in citations or len(set(citations)) != len(citations) or wanted["cited_ids"] != sorted(citations)
+        or answer["cited_ids"] != list(citations) or evidence.sequence != read_sequence
         or canonical.digest(entries) != evidence.journal_digest
     ):
         raise study_write.invalid_arguments("--artifact must cite the current journey proposal", study_write.DECIDE)
@@ -973,7 +997,7 @@ def _record_variant_locked(study, write, prepare, request_id, read_sequence):
     return record, False
 
 
-def _current_variant_offer(study):
+def _current_model_offer(study, step, selected):
     from ...core import study as layout
 
     spec = layout.read_owned_spec(study)
@@ -982,8 +1006,11 @@ def _current_variant_offer(study):
     if workload is None:
         raise study_write.invalid_arguments("--question-id must name the current journey step", study_write.DECIDE)
     if workload["path"] != "artifacts/workload.json" or workload["media_type"] != "application/json":
-        raise study_write.invalid_arguments("The current Variants proposal requires the frozen Workload.", study_write.DECIDE)
-    view = read(study, spec, workload, part="pause", since=None, language="en", capture_variant_proposal=bound.append)
+        raise study_write.invalid_arguments("The current model proposal requires the frozen Workload.", study_write.DECIDE)
+    view = read(
+        study, spec, workload, part="pause", since=None, language="en", capture_model_proposal=bound.append,
+        model_decision_step=step, value=selected if step == _MODEL_CHOICE else None,
+    )
     return spec, view["pause"], bound
 
 
@@ -2280,7 +2307,7 @@ def recorded_proposal(study: Path, step_name: str, record: Mapping) -> str:
     """Render the receipt from the adopted text and the ledger at the time of the Decision."""
     copy = _catalog("texts")["python"]["recorded_decision"]
     step = record["question_id"].removeprefix("journey:")
-    if step == _PREDICTION_TIME:
+    if step in (_PREDICTION_TIME, _MODEL_CHOICE):
         value = record["question"].rsplit("\n\n", 1)[0]
     elif step == _SPLIT:
         value = _LEGACY_SPLIT_RECEIPT

@@ -232,7 +232,7 @@ def test_variant_chat_rechecks_request_ownership_after_concurrent_receipt(first_
             "question": "Which synthetic variant?", "option": "Adopt the synthetic proposal",
             "author": "proxy", "source": "Synthetic fixture", "words": None, "cited_ids": read["pause"]["cited_ids"],
         })
-        models_records.variant_decision_claim(folder, concurrent_id, entries, models_records.owned_decisions(folder))
+        models_records.owned_decision_claim(folder, concurrent_id, entries, models_records.owned_decisions(folder))
         pytest.fail("The concurrent Decision must exceed the captured journal")
 
     monkeypatch.setattr(journey, "read", concurrent_receipt)
@@ -240,3 +240,67 @@ def test_variant_chat_rechecks_request_ownership_after_concurrent_receipt(first_
     assert code != 0
     assert result["error"]["code"] == ("REQUEST_CONFLICT" if same_request else "ARTIFACT_INTEGRITY")
     assert len(write_journal.entries(folder)) == read["write_sequence"] + 2
+
+
+def test_model_choice_chat_requires_explicit_selection_and_rechecks_words(first_pause, monkeypatch):
+    from hypotrail.ml.tabular import journey
+
+    folder, read = first_pause
+    calls = []
+    question = "Synthetic model selection.\n\nDo you adopt this decision?"
+    offered = {**read["pause"], "id": "model_choice", "kind": "decision", "question": question,
+               "options": [{"id": "adopt", "label": "Adopt"}], "value": {"id": "fit.linear"}}
+
+    def current(*args, **kwargs):
+        calls.append((lock.is_held(folder), kwargs.get("value")))
+        return {"pause": offered}
+
+    monkeypatch.setattr(journey, "read", current)
+    args = answer_arguments(folder, read, pause="model_choice", option="adopt", read_sequence=0)
+    with lock.writer_lock(folder):
+        code, result, _ = run_json(*args)
+    assert code != 0 and result["error"]["code"] == "OPTION_NOT_OFFERED"
+    assert calls == [(True, None)]
+    calls.clear()
+    code, result, _ = run_json(*args, "--value", "fit.linear")
+    assert code != 0 and result["error"]["code"] == "STUDY_CHANGED"
+    assert calls == [(False, "fit.linear")]
+
+
+def test_model_choice_chat_relays_whole_words_and_matches_only_the_selected_fit(first_pause, monkeypatch):
+    from hypotrail.core import decisions
+    from hypotrail.ml.tabular import journey
+
+    folder, read = first_pause
+    pause = {
+        **read["pause"], "id": "model_choice", "kind": "decision",
+        "question": "Choose the mean baseline.\n\nDo you adopt this decision?",
+        "options": [{"id": "adopt", "label": "I adopt this decision"}], "value": {"id": "fit.baseline"},
+    }
+    record = None
+    before = snapshot(folder)
+
+    def capture(study, *, prepare, step, selected, request_id, **kwargs):
+        nonlocal record
+        assert step == "model_choice"
+        if record is not None:
+            return decisions.match_recorded_decision(prepare, request_id, record), True
+        assert selected == "fit.baseline"
+        record = {**prepare(None, pause), "decision_id": "synthetic-captured-model-choice"}
+        return record, False
+
+    monkeypatch.setattr(journey, "_write_model_decision", capture)
+    monkeypatch.setattr(journey, "read", lambda *args, **kwargs: {**read, "pause": {**pause, "kind": "blocked"}})
+    words = ("Keep this synthetic baseline.\n", "Preserve the second line whole.")
+    args = (*answer_arguments(folder, read, pause="model_choice", option="adopt", channel="chat_relayed",
+                              value="fit.baseline"), *(arg for text in words for arg in ("--words", text)))
+    code, receipt, err = run_json(*args)
+    assert code == 0 and not err
+    assert receipt["decision"]["words"] == {"channel": "chat_relayed", "texts": list(words), "by": None, "authenticated": False}
+    assert "Choose the mean baseline." in receipt["recorded"] and "\n".join(words) in receipt["recorded"]
+    code, replay, err = run_json(*args)
+    assert code == 0 and not err and replay["replayed"] and replay["decision"] == receipt["decision"]
+    for changed in [("--value", "fit.linear"), ("--words", "Changed")]:
+        code, denied, _ = run_json(*args, *changed)
+        assert code != 0 and denied["error"]["code"] == "REQUEST_CONFLICT"
+    assert snapshot(folder) == before

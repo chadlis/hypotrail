@@ -622,6 +622,7 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
             assert proposal["question"] == f"{words}\n\nDo you adopt this decision?"
             assert proposal["value"] == {"id": slot, "words": [{"text": words}]}
         assert write_journal.entries(native) == snapshot
+        _check_selected_model_decision(tmp_path, native, proposal, monkeypatch)
         assert [item["line"] for item in advanced_variants["ran"][:2]] == lines[:2]
         assert advanced_variants["panel_line"] == [{"text": lines[-1]}]
         written = write_journal.entries(native)[len(journal):]
@@ -867,3 +868,63 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
     assert code == 0 and err == "", pending
     assert pending["pause"]["id"] == "model_variant"
     assert pending["pause"]["kind"] == "blocked" and pending["pause"]["options"] == []
+
+
+def _check_selected_model_decision(tmp_path, native, proposal, monkeypatch):
+    def no_inventory(*args, **kwargs):
+        pytest.fail("Model choice used an inventory, a nested lock, or reopened the proposal on replay")
+
+    snapshot = write_journal.entries(native)
+    choice_study = tmp_path / "synthetic-selected-model-decision"
+    shutil.copytree(native, choice_study)
+    decide = (
+        "decide", "--study", choice_study, "--author", "proxy", "--source", "Synthetic fixture",
+        "--question-id", "journey:model_choice", "--option-id", "fit.baseline",
+        "--question", proposal["question"], "--option", proposal["options"][0]["label"],
+        "--read-sequence", len(snapshot), "--request-id", "synthetic-selected-model-choice",
+    )
+    citations = tuple(arg for cited in proposal["cited_ids"] for arg in ("--artifact", cited))
+    code, refused, _ = run_json(*decide, *citations[:-2])
+    assert code != 0 and refused["error"]["code"] == "INVALID_ARGUMENTS"
+    assert write_journal.entries(choice_study) == snapshot
+    with monkeypatch.context() as guard:
+        guard.setattr(lock, "reader_lock", no_inventory)
+        guard.setattr(layout, "assessment_records", no_inventory)
+        guard.setattr(layout, "comparison_records", no_inventory)
+        code, wrong_step, _ = run_json(*decide, *citations, "--question-id", "journey:model_variant")
+        assert code != 0 and "current journey step" in wrong_step["error"]["message"]
+        code, receipt, err = run_json(*decide, *citations)
+    assert code == 0 and not err, receipt
+    assert receipt["decision"]["author"] == "proxy"
+    assert receipt["decision"]["cited_ids"] == sorted(proposal["cited_ids"])
+    code, refreshed, err = run_json("journey", "--study", choice_study, "--part", "pause")
+    assert code == 0 and not err, refreshed
+    assert refreshed["pause"]["id"] == "final_test" and refreshed["pause"]["kind"] == "blocked"
+    with monkeypatch.context() as guard:
+        guard.setattr(journey, "_current_model_offer", no_inventory)
+        code, replay, err = run_json(*decide, *citations)
+    assert code == 0 and not err and replay["replayed"] and replay["decision"] == receipt["decision"]
+    assert len(write_journal.entries(choice_study)) == len(snapshot) + 2
+
+    # The generic criterion writer inventories Assessments. Remove the malformed decoy from this fixture copy.
+    shutil.rmtree(choice_study / layout.ASSESSMENTS_DIR / "fff00000-0000-4000-8000-000000000001")
+    criterion = {
+        "question_id": "journey:success_criterion", "option_id": "mae_reduction:0.2",
+        "question": "Which synthetic threshold?", "option": "Twenty percent", "author": "proxy",
+        "source": "Synthetic fixture", "cited_ids": [proposal["cited_ids"][0]], "words": None,
+    }
+    decisions.decide(
+        choice_study, author="proxy", request_id="synthetic-revised-criterion", read_sequence=len(snapshot) + 2,
+        prepare_answer=lambda _: criterion,
+    )
+    code, reopened, err = run_json("journey", "--study", choice_study, "--part", "pause")
+    assert code == 0 and not err, reopened
+    assert reopened["pause"]["id"] == "model_choice" and reopened["pause"]["kind"] == "choice"
+    assert reopened["pause"]["cited_ids"] == proposal["cited_ids"]
+    code, later, err = run_json(*decide, *citations, "--read-sequence", len(snapshot) + 4, "--request-id", "synthetic-readoption")
+    assert code == 0 and not err and not later["replayed"], later
+    code, held, err = run_json("journey", "--study", choice_study, "--part", "pause")
+    assert code == 0 and not err and held["pause"]["id"] == "final_test" and held["pause"]["kind"] == "blocked"
+    model_choice = next(row for row in held["steps"]["list"] if row["step"] == "model_choice")
+    assert model_choice["decision"]["decision_id"] == later["decision"]["decision_id"]
+    assert [entry["command"] for entry in write_journal.entries(choice_study)[len(snapshot):]] == [study_write.DECIDE] * 6

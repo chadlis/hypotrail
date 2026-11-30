@@ -484,7 +484,7 @@ def test_criterion_answer_returns_the_full_recorded_card_without_snapshot_writes
     def capture_variant(study, *, prepare, **kw):
         return capture_only(study, prepare_answer=lambda recorded: prepare(recorded, captured["pause"]), **kw)
 
-    monkeypatch.setattr(journey, "_write_variant_decision", capture_variant)
+    monkeypatch.setattr(journey, "_write_model_decision", capture_variant)
     arguments = (
         "journey", "answer", "--study", study, "--pause", "success_criterion", "--option", "adopt", "--value", "0.2",
         "--request-id", "synthetic-captured-reply", "--read-sequence", picker["write_sequence"],
@@ -560,10 +560,9 @@ def test_direct_typed_decision_binds_to_the_current_verified_proposal(available_
 
             assessments = request.getfixturevalue("assessed_study")[3]
             entries = write_journal.entries(study)
-            kwargs["capture_variant_proposal"](SimpleNamespace(
-                sequence=len(entries), journal_digest=canonical.digest(entries),
-                progress=[SimpleNamespace(assessment_id=assessments[name]["assessment_id"]) for name in ("mean_baseline", "linear")],
-            ))
+            evidence = SimpleNamespace(sequence=len(entries), journal_digest=canonical.digest(entries))
+            citations = (layout.read_spec(study)["revision"], *(assessments[name]["assessment_id"] for name in ("mean_baseline", "linear")))
+            kwargs["capture_model_proposal"]((evidence, citations))
         return current
 
     # Confirm a real Study write through the direct Decision CLI, using a synthetic current frame.
@@ -712,7 +711,7 @@ def test_chat_receipt_preserves_words_and_replays_without_reading_the_selected_p
     def capture_variant(study, *, prepare, **kw):
         return capture_only(study, prepare_answer=lambda recorded: prepare(recorded, captured["pause"]), **kw)
 
-    monkeypatch.setattr(journey, "_write_variant_decision", capture_variant)
+    monkeypatch.setattr(journey, "_write_model_decision", capture_variant)
     chat = (
         "journey", "answer", "--study", study, "--pause", step, "--option", "adopt",
         "--read-sequence", before_chat["write_sequence"],
