@@ -473,8 +473,8 @@ def read(
                                     model_results = [item.assessment_id for item in models.progress if item and item.assessment_id]
                                     if not model_commands:
                                         model_selection = models_records.variant_selection(models, journal, recorded_decisions=scoped_records)
-                                        if model_selection and model_selection.get("decision"):
-                                            framing_decisions.append(model_selection["decision"])
+                                        if model_selection:
+                                            framing_decisions.extend(model_selection.get("decision_history", ()))
                         if preparation_history:
                             steps = _steps_after_data_card(
                                 {"decisions": framing_decisions}, content, copy["companion"], split_result=result,
@@ -923,6 +923,18 @@ def _current_variant_pause(
     else:
         identifier = context["choice_options"][0]["id"]
         why = copy["guide"]["recommendation_reasons"][_MODEL_VARIANT]
+    recorded, applying = guide.step_decisions(read.get("decision_history", ()))
+    previous = applying.get(_MODEL_VARIANT) or recorded.get(_MODEL_VARIANT)
+    if previous and previous["option_id"] == identifier:
+        if "restatement" not in context:
+            option, = context.pop("choice_options")
+            context["restatement"] = option["label"]
+            templates["value"] = {"id": identifier, "words": option["label"]}
+            templates["proposal"] = _guided_proposal(_MODEL_VARIANT, option["label"], copy)
+        context["value_unchanged"] = True
+        context["reconfirm_question"] = copy["pickers"]["questions"]["reconfirm"].format(
+            **remedy_decision_fields(_MODEL_VARIANT, copy["audience"]),
+        )
     templates["digest"] = [copy["guide"]["decision_summary"][_MODEL_VARIANT]]
     templates["recommended"] = {"value_id": identifier, "why": why}
 

@@ -421,6 +421,10 @@ def test_native_variants_decision_binds_the_completed_models_pair_and_its_write(
     reopened(result, kept, unchanged=False)
     old_draft = {**kept, "option_id": variants.variant_choice_id(DECLARATION, result["draft"])}
     reopened(project(old_draft, outside), old_draft, unchanged=True)
+    with monkeypatch.context() as linear:
+        linear.setattr(models_records, "models_diagnostics", lambda _: {"linear_checks": {"flags": []}})
+        tuned = {**kept, "option_id": variants.variant_choice_id(DECLARATION, ("ridge_nested_cv",))}
+        reopened(project(tuned, outside), tuned, unchanged=True)
     assert project(outside)["adopted"] == ()
     assert project({**kept, "revision": EARLIER["revision"]})["adopted"] == ()
     assert project({**kept, "cited_ids": [*kept["cited_ids"], "outside"]})["adopted"] == ()
