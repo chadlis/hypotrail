@@ -102,10 +102,11 @@ test("a synthetic state renders through the real host and document and is compar
   const screen = SCREENS[3];
   const build = await renderState(t, address, syntheticState(screen.state));
   const reference = twin(screen.id).current;
-  // The T26a shell mounts #app and draws nothing yet: the mount matches and the header is the first difference.
-  assert.deepEqual(build, [reference[0]]);
-  assert.deepEqual(compare(build, reference)[0], { check: "structure", index: 1, anchor: null, reference: "header.ht-top[data-block=header]", build: "(none)" });
+  // With T26b the shell mounts #app and draws only its live region, the twin's last element: the header is the first difference.
+  assert.deepEqual(build, [reference[0], reference[reference.length - 1]]);
+  assert.deepEqual(compare(build, reference)[0], { check: "structure", index: 1, anchor: null, reference: "header.ht-top[data-block=header]", build: "div.ht-live" });
   const review = await renderScreen(t, address, screen, "review", syntheticState);
-  assert.deepEqual(review, [twin(screen.id).review[0]]);
+  const reviewTwin = twin(screen.id).review;
+  assert.deepEqual(review, [reviewTwin[0], reviewTwin[reviewTwin.length - 1]]);
   await assert.rejects(renderScreen(t, address, screen, "current"), /No kept read/);
 });
