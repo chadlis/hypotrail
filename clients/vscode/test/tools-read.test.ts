@@ -251,7 +251,7 @@ test("each kept state's Now card reaches the chat within its bound and without t
     const text = await invoke(READ_TOOL, { part: "cards" });
     assert.ok(Buffer.byteLength(text) <= 8000, name);
     assert.doesNotMatch(text, /Ask for one part/, name);
-    assert.doesNotMatch(text, /chart_data|other_charts|"cites"/, name);
+    assert.doesNotMatch(text, /chart_data|other_charts|"cites"|"source":\{"kind"/, name);
     const cards = jsonOfSecondLine(text).cards;
     const served = JSON.parse(answer).cards.steps;
     assert.equal(cards.steps.length, served.length, name);

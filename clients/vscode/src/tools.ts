@@ -285,16 +285,16 @@ function lessonPart(outcome: Outcome, station: string | undefined): vscode.Langu
   return readResult("Lessons for the station.", { lessons: lessons.filter((lesson) => lesson.station === station) });
 }
 
-// The cards as the chat reads them: each question leaves out the records of its other charts and the citations its
-// reading's segments already carry, so that one step's card stays within the read's byte bound (D-634). `readResult`
-// drops every `chart_data` (spec 4.4 a).
+// The cards as the chat reads them: each question leaves out the records of its other charts, the citations its
+// reading's segments already carry, and its source, which names a key of the old engine and is no place to look
+// (spec 4.4 a); so one step's card stays within the read's byte bound (D-634). `readResult` drops every `chart_data`.
 function chatCards(cards: unknown): unknown {
   if (cards === null || typeof cards !== "object" || !Array.isArray((cards as { steps?: unknown }).steps)) return cards;
   const steps = (cards as { steps: unknown[] }).steps.map((step) => {
     if (step === null || typeof step !== "object" || !Array.isArray((step as { questions?: unknown }).questions)) return step;
     const questions = (step as { questions: unknown[] }).questions.map((question) => {
       if (question === null || typeof question !== "object") return question;
-      const { other_charts: _charts, cites: _cites, ...kept } = question as Record<string, unknown>;
+      const { other_charts: _charts, cites: _cites, source: _source, ...kept } = question as Record<string, unknown>;
       return kept;
     });
     return { ...(step as Record<string, unknown>), questions };
