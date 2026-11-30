@@ -59,7 +59,8 @@ export async function until(evaluate: Evaluate, expression: string, limitMs = 10
   throw new Error(`The page did not show ${expression} within ${limitMs} ms.`);
 }
 
-// A view of the test, registered on the page: the step of the read, three folds, a long body, and a button in the last fold.
+// A view of the test, registered on the page: the step of the read, three folds with a button in the last, the draft of
+// "Ask the agent about this", and a long body.
 export const PROBE_VIEW = `
   Hypotrail.register("probe", { stage: "v0", render(snapshot, ctx) {
     const el = ctx.el;
@@ -69,6 +70,7 @@ export const PROBE_VIEW = `
       ["a", "b", "c"].map((id) => ctx.fold("probe-" + id, { summary: "Fold " + id }, () => el("div", { "data-probe-body": id }, [
         el("p", { text: "Body " + id }), el("button", { type: "button", "data-probe-button": id, text: "Button " + id }),
       ]))),
+      ctx.wordsArea({ kind: "askDraft", "data-probe-draft": "" }),
       el("div", { css: { height: "4000px" } }),
     ]);
   } });

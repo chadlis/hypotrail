@@ -15,7 +15,8 @@
   const PALETTE = ["accent", "baseline", "muted", "fg", "warn", "error", "done", "experiment", "border", "bg", "surface", "link", "none"];
   const SVG_NS = ["http:", "", "www.w3.org", "2000", "svg"].join("/");
   const STAGES = ["v0", "v1", "v2", "v3"];
-  // The only setState keys: the companion's, and the scroll, focus and "What if?" sliders of spec 5.3.
+  // The only setState keys: the companion's, and the scroll, focus and "What if?" sliders of spec 5.3. An open drawer is a
+  // fold (`t-<drawer>`), kept with the folds, as in the companion.
   const UI_KEYS = ["askDraft", "folds", "study", "language", "theme", "scroll", "focus", "whatif"];
   const LANGUAGES = ["en"];
   const THEMES = ["auto", "dark", "light"];
@@ -155,7 +156,8 @@
     if (ui.theme !== undefined && !["dark", "light"].includes(ui.theme)) delete ui.theme;
     if (ui.scroll !== undefined && !(typeof ui.scroll === "number" && Number.isFinite(ui.scroll) && ui.scroll >= 0)) delete ui.scroll;
     if (ui.focus !== undefined && !(typeof ui.focus === "string" && ui.focus.length <= 300)) delete ui.focus;
-    if (ui.whatif !== undefined && !isPlain(ui.whatif)) delete ui.whatif;
+    // "What if?" keeps its sliders by name, each a finite number (T37 draws them).
+    if (ui.whatif !== undefined && !(isPlain(ui.whatif) && Object.values(ui.whatif).every((value) => typeof value === "number" && Number.isFinite(value)))) delete ui.whatif;
     if (ui.folds !== undefined) {
       if (!isPlain(ui.folds)) delete ui.folds;
       else {
@@ -647,6 +649,14 @@
     }, 100);
   }
 
+  // Focus that leaves the page for nothing is not kept: a reload does not put it back on a control the person left.
+  function onBlur(event: FocusEvent): void {
+    if (rendering || restoring || event.relatedTarget !== null) return;
+    setTimeout(() => {
+      if (!rendering && (document.activeElement === null || document.activeElement === document.body) && ui.focus !== undefined) uiState.set("focus", undefined);
+    }, 0);
+  }
+
   function onFocus(event: FocusEvent): void {
     if (rendering || restoring) return;
     const target = event.target instanceof Element ? event.target.closest("[data-focus-id]") : null;
@@ -692,7 +702,10 @@
         }
         break;
       case "load_error":
-        if (m.view === null) state.loadError = { message: m.message, detail: m.detail };
+        if (m.view === null) {
+          state.loadError = { message: m.message, detail: m.detail };
+          restoring = false;
+        }
         else state.errors[m.view] = { message: m.message, detail: m.detail };
         break;
       case "busy": state.busy = m.busy ? { op: m.op, target: m.target || null } : null; break;
@@ -727,6 +740,7 @@
     window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("toggle", onToggle, true);
     document.addEventListener("focusin", onFocus);
+    document.addEventListener("focusout", onBlur);
     // PG-14: Escape closes a popover (focus back on its button); a click outside closes it.
     document.addEventListener("keydown", (event) => { if (event.key === "Escape" && state.popover) { event.preventDefault(); closePopover(); } });
     document.addEventListener("click", (event) => {

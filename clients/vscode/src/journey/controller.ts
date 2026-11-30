@@ -52,7 +52,11 @@ export function journeyReceiver(
       try {
         do {
           again = false;
-          result = await read();
+          try {
+            result = await read();
+          } catch {
+            result = { outcome: "no_answer", cause: "not_started", exit_code: null };
+          }
           snapshot();
         } while (again);
       } finally {

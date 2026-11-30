@@ -39,10 +39,13 @@ export function watchStudy(
     changed();
   };
 
-  function open(folder: string, listener: (event: string, filename: string | Buffer | null) => void): Watcher | null {
+  function open(folder: string, listener: (event: string, filename: string | Buffer | null) => void, lost: () => void): Watcher | null {
     try {
       const watcher = watch(folder, { persistent: false }, listener);
-      watcher.on?.("error", (error) => onError?.(error));
+      watcher.on?.("error", (error) => {
+        onError?.(error);
+        lost();
+      });
       return watcher;
     } catch (error) {
       onError?.(error);
@@ -54,11 +57,13 @@ export function watchStudy(
     if (journal || closed) return journal !== null;
     const folder = path.join(study, JOURNAL_FOLDER);
     if (!fs.existsSync(folder)) return false;
-    journal = open(folder, onJournal);
+    journal = open(folder, onJournal, lostJournal);
     return journal !== null;
   }
 
-  if (!openJournal()) {
+  // Until the journal folder exists, the Study's root is watched for it.
+  function watchRoot(): void {
+    if (closed || rootWatch) return;
     rootWatch = open(study, (_event, filename) => {
       if (filename !== null && String(filename) !== JOURNAL_FOLDER) return;
       if (openJournal()) {
@@ -66,8 +71,20 @@ export function watchStudy(
         rootWatch = null;
         changed();
       }
+    }, () => {
+      rootWatch?.close();
+      rootWatch = null;
     });
   }
+
+  // A journal watch that fails (its folder removed, the platform's error) is closed and the root is watched again.
+  function lostJournal(): void {
+    journal?.close();
+    journal = null;
+    if (!openJournal()) watchRoot();
+  }
+
+  if (!openJournal()) watchRoot();
 
   return {
     trigger: (event, filename) => onJournal(event, filename),
