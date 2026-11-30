@@ -1,0 +1,81 @@
+{
+ "card": {
+  "n": 13,
+  "name": "Final test",
+  "questions": [
+   {
+    "chart": "partition_strata",
+    "chartData": null,
+    "id": "final.what",
+    "n": 1,
+    "otherCharts": [],
+    "resultId": null,
+    "source": {
+     "key": "model_choice",
+     "kind": "decision",
+     "slot": null
+    },
+    "status": "answered",
+    "text": "What will the opening measure, and on which rows?"
+   }
+  ],
+  "step": "final_test"
+ },
+ "nextAction": {
+  "kind": "await_user_words"
+ },
+ "running": false,
+ "snapshot": {
+  "caseDisplay": {
+   "columns": {
+    "acceleration": {
+     "en": "acceleration",
+     "fr": "accélération"
+    },
+    "car_name": {
+     "en": "car name",
+     "fr": "nom de la voiture"
+    },
+    "cylinders": {
+     "en": "cylinders",
+     "fr": "cylindres"
+    },
+    "displacement": {
+     "en": "displacement",
+     "fr": "cylindrée"
+    },
+    "horsepower": {
+     "en": "horsepower",
+     "fr": "puissance"
+    },
+    "model_year": {
+     "en": "model year",
+     "fr": "année du modèle"
+    },
+    "mpg": {
+     "en": "mpg",
+     "fr": "mpg"
+    },
+    "origin": {
+     "en": "origin",
+     "fr": "origine"
+    },
+    "weight": {
+     "en": "weight",
+     "fr": "poids"
+    }
+   }
+  },
+  "task": "regression"
+ },
+ "source": {
+  "note": "Synthetic chart state: the old panel inputs of the English twin at this tape, not a kept read of the new CLI.",
+  "screen": "13-final_test",
+  "tape": "16-final_test-pause",
+  "twin_index_sha256": "d44421bf0aad8e9e50e1bf71a160a1a7e598014304223906bb642c64ae9b2932"
+ },
+ "values": {
+  "byId": {},
+  "bySlot": {}
+ }
+}

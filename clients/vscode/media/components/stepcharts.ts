@@ -925,6 +925,152 @@ type StepchartsNamespace = {
     return [box(300, yb + 6, c.aria, kids, { 'data-bias-period': String(groups.length) })];
   }
 
+  // --- block 3 charts of steps 12 to 14, read from the registered values -----------------------------------------
+
+  function selectionOf(ctx: any, q: any) {
+    const v = valuesOf(ctx, q.resultId, q.source.slot || 'evaluate.regression');
+    const s = v && v.model_selection;
+    return s && s.available ? { s, rid: q.resultId || idOf(ctx, 'evaluate.regression') } : null;
+  }
+
+  /** Paired differences with the candidate, ± one standard error (choice.best). */
+  function pairedIntervals(ctx: any, q: any) {
+    const c = C().paired;
+    const sel = selectionOf(ctx, q);
+    if (!sel) return [unavailable('reading')];
+    const rows = arr(sel.s.configurations).filter((x: any) => x.difference && ok(x.difference.mean));
+    if (!rows.length) return [unavailable()];
+    const lo = Math.min(...rows.map((x: any) => x.difference.low), 0);
+    const hi = Math.max(...rows.map((x: any) => x.difference.high), 0);
+    const pad = (hi - lo) * 0.15 || 0.1;
+    const X = (v: any) => 12 + ((v - (lo - pad)) / (hi - lo + 2 * pad)) * 276;
+    const H = 40;
+    const kids = [T(X(lo - pad), 12, c.less, { fs: 10.5 }), T(X(hi + pad), 12, c.more, { fs: 10.5, a: 'end' })];
+    ticks(lo - pad, hi + pad, 4).list.forEach((t: any) => kids.push(Ln(X(t), 18, X(t), 22 + rows.length * H, t === 0 ? 'ink' : 'grid', t === 0 ? 1.5 : 1),
+      T(X(t), 36 + rows.length * H, ctx.format.number(t, 'f1'), { a: 'middle' })));
+    rows.forEach((x: any, i: any) => {
+      const y = 46 + i * H;
+      // The pair's name on its own line above its interval: long names never cross the scale.
+      const name = `${mname(ctx, x.slot)} − ${mname(ctx, x.difference.against)}`;
+      kids.push(T(12, y - 14, name, { fs: 10.5, c: 'ink', w: 600 }), Ln(X(x.difference.low), y, X(x.difference.high), y, 'muted', 2.2),
+        Ln(X(x.difference.low), y - 5, X(x.difference.low), y + 5, 'muted', 2), Ln(X(x.difference.high), y - 5, X(x.difference.high), y + 5, 'muted', 2),
+        Ci(X(x.difference.mean), y, 4.5, 'ink'),
+        T(Math.min(X(x.difference.high) + 6, 288), y + 4, ctx.format.number(x.difference.mean, 'f2'), { fs: 10, a: X(x.difference.high) + 6 > 260 ? 'end' : 'start', c: 'ink', w: 600 }));
+    });
+    const yb = 50 + rows.length * H;
+    kids.push(T(150, yb, c.axis, { fs: 10.5, a: 'middle' }));
+    return [box(300, yb + 6, c.aria, kids, { 'data-paired': String(rows.length) })];
+  }
+
+  /** Per-fold errors of every configuration (choice.best's other chart). */
+  function perFoldDots(ctx: any, q: any) {
+    const c = C().dots;
+    const sel = selectionOf(ctx, q);
+    if (!sel) return [unavailable('reading')];
+    const rows = arr(sel.s.configurations).filter((x: any) => arr(x.per_fold).length);
+    const all = rows.flatMap((x: any) => x.per_fold);
+    const lo = Math.floor(Math.min(...all));
+    const hi = Math.ceil(Math.max(...all));
+    const X = (v: any) => 12 + ((v - lo) / (hi - lo || 1)) * 276;
+    const kids: any[] = [];
+    ticks(lo, hi, 5).list.forEach((t: any) => kids.push(Ln(X(t), 10, X(t), 16 + rows.length * 30, 'grid'), T(X(t), 28 + rows.length * 30, ctx.format.number(t, 'auto'), { a: 'middle' })));
+    rows.forEach((x: any, i: any) => {
+      const y = 24 + i * 30;
+      kids.push(T(12, y - 9, mname(ctx, x.slot), { fs: 10, c: 'ink', w: 600 }));
+      x.per_fold.forEach((v: any) => kids.push(Ci(X(v), y, 3, 'none', { s: 'muted', sw: 1.3 })));
+      if (ok(x.mean)) kids.push(Ci(X(x.mean), y, 4.5, 'ink'));
+    });
+    return [box(300, 40 + rows.length * 30, c.aria, kids, { 'data-per-fold': String(rows.length) })];
+  }
+
+  /** The one-standard-error rule with the study's values (choice.simplest). */
+  function oneSeRule(ctx: any, q: any) {
+    const c = C().oneSe;
+    const sel = selectionOf(ctx, q);
+    if (!sel) return [unavailable('reading')];
+    const s = sel.s;
+    const rows = arr(s.configurations).filter((x: any) => ok(x.mean));
+    const one = obj(s.one_se);
+    const best = rows.find((x: any) => x.slot === (one.best || s.best));
+    const bound = ok(one.bound) ? one.bound : null;
+    const vals = rows.map((x: any) => x.mean).concat(bound === null ? [] : [bound]);
+    const lo = Math.min(...vals) - 0.3;
+    const hi = Math.max(...vals) + 0.3;
+    const X = (v: any) => 130 + ((v - lo) / (hi - lo || 1)) * 158;
+    const kids: any[] = [];
+    if (best && bound !== null) {
+      kids.push(Rc(X(best.mean), 18, X(bound) - X(best.mean), 22 + rows.length * 30, 'ochretint'),
+        Ln(X(bound), 16, X(bound), 42 + rows.length * 30, 'acc', 1.6, '4 3'),
+        T(Math.min(X(bound) + 3, 296), 11, c.band(ctx.format.number(bound, 'f2')), { fs: 10.5, a: 'end', c: 'acc' }));
+    }
+    ticks(lo, hi, 4).list.forEach((t: any) => kids.push(T(X(t), 56 + rows.length * 30, ctx.format.number(t, 'auto'), { a: 'middle' })));
+    rows.forEach((x: any, i: any) => {
+      const y = 36 + i * 30;
+      const picked = x.slot === one.pick;
+      kids.push(T(0, y + 1, mname(ctx, x.slot), { fs: 11.5, c: 'ink', w: picked ? 600 : undefined }),
+        T(0, y + 13, picked ? c.picked : x.slot === (one.best || s.best) ? c.best : '', { fs: 9.5, c: picked ? 'acc' : 'muted', w: picked ? 600 : undefined }),
+        Ci(X(x.mean), y, 4.5, 'ink', { mark: picked ? 'picked' : 'config' }),
+        T(X(x.mean), y - 8, ctx.format.number(x.mean, 'f2'), { fs: 10.5, a: 'middle', c: 'ink' }));
+    });
+    return [box(300, 64 + rows.length * 30, c.aria, kids, { 'data-one-se': one.pick || '' })];
+  }
+
+  /** Development and final evidence on one scale, the criterion's final bound as a line. */
+  function devVsFinal(ctx: any, q: any) {
+    const c = C().devFinal;
+    const metric = metricOf(ctx);
+    const ft = valuesOf(ctx, null, 'final_test.evaluation');
+    const sel = valuesOf(ctx, null, 'evaluate.regression');
+    if (!ft) return [unavailable('reading')];
+    const ms = sel && sel.model_selection ? arr(sel.model_selection.configurations) : [];
+    const fits = Object.keys(obj(ft.models));
+    const rows = fits.map((slot: any) => {
+      const m = ft.models[slot];
+      const iv = obj(obj(ft.intervals)[slot])[metric] || {};
+      const dev = ms.find((x: any) => x.slot === slot);
+      const base = slot === 'fit.baseline' ? valuesOf(ctx, null, 'fit.baseline') : null;
+      const devMean = dev && ok(dev.mean) ? dev.mean : base && base.cross_validation && base.cross_validation.spread
+        ? obj(base.cross_validation.spread[metric]).mean : null;
+      return { slot, f: m[metric], fl: iv.low, fh: iv.high, d: ok(devMean) ? devMean : null };
+    });
+    const cc = ctx.snapshot && ctx.snapshot.criterionConfigurations;
+    const bound = cc && cc.finalTest && cc.finalTest.bound && ok(cc.finalTest.bound.value) ? cc.finalTest.bound.value : null;
+    const vals = rows.flatMap((r: any) => [r.f, r.fl, r.fh, r.d]).filter(ok).concat(bound === null ? [] : [bound]);
+    const lo = Math.floor(Math.min(...vals));
+    const hi = Math.ceil(Math.max(...vals));
+    const X = (v: any) => 12 + ((v - lo) / (hi - lo || 1)) * 276;
+    const kids: any[] = [];
+    ticks(lo, hi, 5).list.forEach((t: any) => kids.push(Ln(X(t), 22, X(t), 26 + rows.length * 40, 'grid'), T(X(t), 40 + rows.length * 40, ctx.format.number(t, 'auto'), { a: 'middle' })));
+    if (bound !== null) kids.push(Ln(X(bound), 16, X(bound), 26 + rows.length * 40, 'leaf', 1.8), T(X(bound) - 3, 14, c.bound(ctx.format.number(bound, 'f2')), { fs: 10.5, a: 'end', c: 'leaf' }));
+    rows.forEach((r: any, i: any) => {
+      const y = 40 + i * 40;
+      kids.push(T(12, y - 10, mname(ctx, r.slot), { fs: 10.5, c: 'ink', w: 600 }));
+      if (r.d !== null) kids.push(Ci(X(r.d), y, 4.5, 'card', { s: 'ink', sw: 1.8, mark: 'development' }));
+      if (ok(r.fl) && ok(r.fh)) kids.push(Ln(X(r.fl), y + 15, X(r.fh), y + 15, 'pen', 2));
+      if (ok(r.f)) kids.push(Ci(X(r.f), y + 15, 4.5, 'pen', { mark: 'final' }));
+    });
+    const yb = 52 + rows.length * 40;
+    kids.push(Ci(8, yb, 4, 'card', { s: 'ink', sw: 1.6 }), T(16, yb + 4, c.dev, { fs: 10.5 }), Ci(150, yb, 4, 'pen'), T(158, yb + 4, c.final, { fs: 10.5 }));
+    return [box(300, yb + 10, c.aria, kids, { 'data-dev-final': String(rows.length) })];
+  }
+
+  /** The criterion on the final test: the reduction, its interval and the minimum (verdict chip outside). */
+  function criterionGauge(ctx: any, q: any) {
+    const c = C().gauge;
+    const ft = valuesOf(ctx, null, 'final_test.evaluation');
+    const k = ft && ft.criterion;
+    if (!k || !ok(k.gain)) return [unavailable('reading')];
+    const X = (v: any) => 16 + v * 268;
+    const pct = (v: any) => ctx.format.number(v, 'pct1');
+    const kids: any[] = [];
+    [0, 0.25, 0.5, 0.75, 1].forEach((t: any) => kids.push(T(X(t), 72, ctx.format.number(t, 'pct0'), { a: t === 1 ? 'end' : t === 0 ? 'start' : 'middle' })));
+    if (ok(k.minimum)) kids.push(Ln(X(k.minimum), 8, X(k.minimum), 58, 'leaf', 1.8), T(X(k.minimum) + 3, 16, c.minimum(pct(k.minimum)), { c: 'leaf' }));
+    if (ok(k.low) && ok(k.high)) kids.push(Ln(X(k.low), 38, X(k.high), 38, 'pen', 2.4));
+    kids.push(Ci(X(k.gain), 38, 5, 'pen'), T(X(k.gain), 28, pct(k.gain), { a: 'middle', c: 'ink', w: 600 }));
+    // R67: the business bar, when the criterion has two levels, is said under the gauge.
+    return [box(300, 80, c.aria(pct(k.gain), ok(k.minimum) ? pct(k.minimum) : ''), kids, { 'data-criterion-gauge': k.status || '' })];
+  }
+
   type StepchartsChart = (ctx: StepchartsContext, q: StepchartsQuestion) => (Node | null)[] | null;
   // The chart kinds of steps 1 to 6; the kinds of steps 7 to 14 join this table with their tickets.
   const CHARTS: Record<string, StepchartsChart> = {
@@ -950,6 +1096,12 @@ type StepchartsNamespace = {
     observed_predicted: observedPredicted,
     residual_by_feature: residualByFeature,
     bias_by_period: biasByPeriod,
+    // Steps 12 to 14; step 13 shares partition_strata with step 4.
+    per_fold_dots: perFoldDots,
+    paired_intervals: pairedIntervals,
+    one_se_rule: oneSeRule,
+    dev_vs_final: devVsFinal,
+    criterion_gauge: criterionGauge,
   };
 
   /** One chart of a question; `kind` defaults to the question's main chart. */
