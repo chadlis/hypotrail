@@ -1,5 +1,6 @@
 // The companion's media/views/page.js at 4ef4925, as a classic script; its texts are unchanged. T27 ports the sticky region
-// (the header, its popovers and the progress line) and the frame of the page; the blocks of `main` come with later tickets.
+// (the header, its popovers and the progress line) and the frame of the page; T28 "To handle" and "Since your last visit";
+// the other blocks of `main` come with later tickets.
 // On the journey: the language menu lists English only (G-9), the study switch is a wave-5 control and is not drawn, and the
 // final-test pill's hover adds the count of Exposures (G-7).
 // The one page (ADR 0004 decision 13; COMPANION-ADVANCED §4, §6; approved mockup
@@ -271,6 +272,89 @@
   // --- To handle (§6.3) ---------------------------------------------------------------------------
 
 
+  function activityWords(ctx: any, activity: any) {
+    const a = C().activities;
+    const id = String(activity || '');
+    return a[id] || (id.startsWith('eda.') ? a.eda : id.startsWith('diag.') ? a.diag : a.other);
+  }
+
+  function todoBlock(ctx: any, page: any) {
+    const c = C();
+    const items = [...page.todo];
+    const checks = ctx.atLeast('v1') ? ctx.data('check') : null;
+    const findings = checks && checks.model && !checks.model.clean ? arr(checks.model.findings).filter((f: any) => f.severity === 'error') : [];
+    if (findings.length) items.push({ kind: 'checks', anchor: 'todo:checks', findings });
+    if (!items.length) return null;
+    // The journey's plan: its steps, each by its short name (the companion's `plan` rows).
+    const planIds = arr(ctx.snapshot.steps && ctx.snapshot.steps.list).map((s: any) => ({ id: s.step, title: s.short || s.name }));
+    // An interrupted run has no result, so no engine step: the page model's fallback names it.
+    const stepTitle = (activity: any) => {
+      const step = HT.pageModel.stepOf(activity, planIds.map((p: any) => p.id));
+      const row = planIds.find((p: any) => p.id === step);
+      return row ? shortName(row.id, row.title) : activityWords(ctx, activity);
+    };
+    const lis = [] as any[];
+    for (const item of items) {
+      if (item.kind === 'execution') {
+        for (const run of item.runs) {
+          const what = activityWords(ctx, run.activity);
+          lis.push(el('li', { 'data-anchor': item.anchor, 'data-todo': 'execution', 'data-execution-card': run.executionId }, run.state === 'late'
+            ? [el('b', { text: c.run.late(stepTitle(run.activity)) }), el('br'), c.run.lateBody(what)]
+            : [el('b', { text: c.run.interrupted(stepTitle(run.activity)) }), el('br'), c.run.body(what),
+              el('div', { className: 'ht-acts' }, [copyButton(ctx, { kind: 'execution', id: run.executionId }, c.run.question(what),
+                { 'data-ask-execution': run.executionId })])]));
+        }
+      } else if (item.kind === 'deliverables') {
+        const snap = ctx.snapshot;
+        const revs = arr(item.artifacts).map((a: any) => a.revision).filter(Number.isInteger);
+        const from = revs.length ? Math.min(...revs) : null;
+        // R34 (lot P): only a rendered deliverable gone stale, or a failed render, is listed.
+        const failed = item.status === 'failed';
+        const label = failed ? (item.artifacts.length === 1 ? c.deliverablesFailedOne[item.artifacts[0].name] : c.deliverablesFailedItem)
+          : item.artifacts.length === 1 ? c.deliverablesOne[item.artifacts[0].name] : c.deliverablesItem;
+        const o = ctx.outcome('render');
+        const working = ctx.busy && ctx.busyTarget === 'render';
+        lis.push(el('li', { 'data-anchor': item.anchor, 'data-todo': 'deliverables',
+          title: arr(item.artifacts).map((a: any) => str(a.juniorMessage)).filter(Boolean).join(' ') || null }, [
+          el('b', { text: label }), el('br'),
+          failed ? c.deliverablesFailed
+            : from !== null && from < snap.write_sequence ? c.deliverablesBody(num(ctx, from), num(ctx, snap.write_sequence)) : c.deliverablesBodyUnknown,
+          el('div', { className: 'ht-acts' }, [item.regenerate && !ctx.reviewer
+            ? el('button', { type: 'button', className: 'ht-act', 'data-write': 'render', 'data-stage': 'v1', disabled: ctx.busy ? true : null,
+              'aria-busy': working ? 'true' : null, text: working ? HT.copy.core.working : c.regenerate,
+              onclick: () => { if (!ctx.busy) ctx.send({ type: 'render' }); } })
+            : el('span', { className: 'ht-off', text: c.askInChat })]),
+          o ? (PARTS('overview').renderOutcomeW5 ? PARTS('overview').renderOutcomeW5(o, ctx) : ctx.renderOutcome(o)) : null,
+        ]));
+      } else if (item.kind === 'sources' || item.kind === 'integrity') {
+        const words = limitWords(ctx, item.limit.id);
+        lis.push(el('li', { 'data-anchor': item.anchor, 'data-todo': item.kind }, [
+          el('b', { text: c[item.kind] }), el('br'), engine(words),
+          item.limit.text && item.limit.text !== words.text ? el('details', { className: 'ht-details' }, [
+            el('summary', { text: c.details }), el('p', { className: 'muted', text: item.limit.text })]) : null]));
+      } else if (item.kind === 'checks') {
+        lis.push(el('li', { 'data-anchor': item.anchor, 'data-todo': 'checks' }, [
+          el('b', { text: c.checks }), PARTS('overview').findings ? PARTS('overview').findings(ctx, item.findings) : null]));
+      }
+    }
+    return el('section', { className: 'ht-todo', 'data-block': 'todo', 'aria-labelledby': 'ht-todo-h' }, [
+      el('h2', { id: 'ht-todo-h', text: c.todo(num(ctx, lis.length)) }), el('ul', {}, lis)]);
+  }
+
+  // --- Since your last visit (§6.4, v1) --------------------------------------------------------------
+
+  function sinceBlock(ctx: any, page: any) {
+    if (!page.since) return null;
+    const c = C();
+    // The read's changes since the panel's previous read (journey `since`), one per line.
+    const n = arr(ctx.snapshot.since).length;
+    return ctx.fold('since', { summary: [c.since, el('span', { className: 'ht-count', text: c.sinceCount(n, num(ctx, n)) })],
+      className: 'ht-since ht-p', attrs: { 'data-block': 'since', 'data-stage': 'v1' } },
+    () => (PARTS('overview').since ? PARTS('overview').since(ctx) : null));
+  }
+
+  // --- Now (§6.5) -----------------------------------------------------------------------------------
+
   // --- the page ----------------------------------------------------------------------------------------
 
   function loadingMain() {
@@ -311,7 +395,7 @@
   }
 
   // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
-  const PAGE_BLOCKS: any[] = [];
+  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock];
 
   HT.register('page', { stage: 'v0', render });
 })(Hypotrail);

@@ -112,7 +112,8 @@
     deliverablesItem: 'Report and notebook out of date',
     deliverablesOne: { report: 'Report out of date', notebook: 'Notebook out of date' },
     notRendered: 'Report and notebook not generated yet',
-    deliverablesBody: (from: any, now: any) => `They date from revision ${from}; the study is at revision ${now}.`,
+    // G-2: the counter is the Write sequence, "write N (Write sequence)", not the companion's "revision N".
+    deliverablesBody: (from: any, now: any) => `They date from write ${from} (Write sequence); the study is at write ${now} (Write sequence).`,
     deliverablesBodyUnknown: 'They no longer match the study.',
     // R34 (lot P): a failed render says so; a stale one says it no longer matches.
     deliverablesFailed: 'The last generation failed: the report and notebook may be incomplete.',
