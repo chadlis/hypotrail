@@ -282,17 +282,13 @@
     "choice_options": [],
     "cited_ids": [],
     "delegable": false,
-    "digest": [
-      {
-        "text": "Proposal on the success criterion: \"You call the model useful if its out-of-fold mean absolute error is at least 10% below that of the mean baseline, with the business bar of the brief, an error of at most 4.5 mpg.\" If it suits you, say that you adopt it; otherwise say what you change."
-      }
-    ],
+    "digest": [],
     "recommended": null,
     "value": {
       "id": null,
       "words": "You call the model useful if its out-of-fold mean absolute error is at least 10% below that of the mean baseline, with the business bar of the brief, an error of at most 4.5 mpg."
     },
-    "proposal": null,
+    "proposal": "Proposal on the success criterion: \"You call the model useful if its out-of-fold mean absolute error is at least 10% below that of the mean baseline, with the business bar of the brief, an error of at most 4.5 mpg.\" If it suits you, say that you adopt it; otherwise say what you change.",
     "explain": [],
     "change_note": null,
     "then": {

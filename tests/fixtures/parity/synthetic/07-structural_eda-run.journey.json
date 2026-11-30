@@ -281,18 +281,18 @@
     "choice_options": [],
     "cited_ids": [],
     "delegable": false,
-    "digest": [
-      {
-        "text": "Next: the data quality check, run without asking you. Which columns have missing cells, rare categories, or values outside their possible range? This check reads the development rows without the target, so the preparation decided from it comes before any look at the target."
-      }
-    ],
+    "digest": [],
     "recommended": null,
     "value": null,
     "proposal": null,
     "explain": [],
     "change_note": null,
     "then": {
-      "text": [],
+      "text": [
+        {
+          "text": "Next: the data quality check, run without asking you. Which columns have missing cells, rare categories, or values outside their possible range? This check reads the development rows without the target, so the preparation decided from it comes before any look at the target."
+        }
+      ],
       "commands": []
     },
     "panel_line": null,

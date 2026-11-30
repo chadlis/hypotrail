@@ -289,18 +289,18 @@
     "choice_options": [],
     "cited_ids": [],
     "delegable": false,
-    "digest": [
-      {
-        "text": "Next: the model comparison, run without asking you. Once it is done, you decide: Does the linear model reduce the out-of-fold error of the mean baseline, in the target unit, by enough to adopt it, given the paired intervals and the residuals?"
-      }
-    ],
+    "digest": [],
     "recommended": null,
     "value": null,
     "proposal": null,
     "explain": [],
     "change_note": null,
     "then": {
-      "text": [],
+      "text": [
+        {
+          "text": "Next: the model comparison, run without asking you. Once it is done, you decide: Does the linear model reduce the out-of-fold error of the mean baseline, in the target unit, by enough to adopt it, given the paired intervals and the residuals?"
+        }
+      ],
       "commands": []
     },
     "panel_line": null,

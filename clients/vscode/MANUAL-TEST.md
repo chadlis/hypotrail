@@ -28,7 +28,7 @@ Record each run in the gate's issue, one line per item: pass, fail (with what yo
 
 ## State and refresh (spec 5.3)
 
-9. **Anchor links into folds.** A link `vscode://hypotrail-local.hypotrail/study?study={path}#{anchor}` printed in the chat (anchors `now`, `path:<step>`, `tools:<drawer>`) opens the panel at that place with every fold on the way open and the focus on its heading. Repeat with a Study folder whose name holds `+` and `&`.
+9. **Anchor links into folds.** A link `vscode://hypotrail-local.hypotrail/study?study={path}#{anchor}` printed in the chat (anchors `now`, `todo:<kind>`, `path:<step>`, `tools:<drawer>`) opens the panel at that place with every fold on the way open and the focus on its heading. Repeat with a Study folder whose name holds `+` and `&`.
 10. **The watcher.** Open three folds and scroll. Answer the pause in the chat: within two seconds the page shows the new step, the three folds are still open, the scroll and the focus are where they were, and the Write sequence in the "more" menu moved once, with no flicker loop.
 11. **State after reload.** Open folds, a drawer, move a "What if?" slider (from step 11), type a draft question; hide the panel, show it again, then run "Developer: Reload Webviews": the same folds, drawer, scroll, slider and draft come back.
 12. **Per Study.** Open folds on one Study, switch to another with the header's study switch: the other shows none of the first one's folds or words.
@@ -48,5 +48,5 @@ Record each run in the gate's issue, one line per item: pass, fail (with what yo
 ## Learning layer (spec 5.5 and 5.6)
 
 19. **Glossary.** Hover and focus a marked term: the term, its definition, this Study's example. "My notions" lists the notions met so far. With `hypotrail.learningLayer` off, no hover, card or prediction exists.
-20. **Predict before you look.** Answer a prediction at step 9, reload the window: the answer persists. The extension's `globalState` holds only `hypotrail.learn.prefs`, `hypotrail.learn.seen` and `hypotrail.learn.predictions`, with no path, words, Write sequence or id; the Study folder holds no trace of the answer.
+20. **Predict before you look.** Answer a prediction at step 9, reload the window: the answer persists. The learning store in the extension's `globalState` is the three keys `hypotrail.learn.prefs`, `hypotrail.learn.seen` and `hypotrail.learn.predictions`, keyed by a digest of the Study's path, with no path, words, Write sequence or id; the only other key is the panel theme's choice (spec 5.4); the Study folder holds no trace of the answer.
 21. **What if?** From step 11, the banner says nothing changes the Study; moving a slider starts no process and writes nothing.

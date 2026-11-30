@@ -274,17 +274,13 @@
     "choice_options": [],
     "cited_ids": [],
     "delegable": false,
-    "digest": [
-      {
-        "text": "Proposal on the split: \"You evaluate with a five-fold cross-validation on the development rows, in contiguous blocks ordered by model year; the final test stays sealed.\" If it suits you, say that you adopt it; otherwise say what you change."
-      }
-    ],
+    "digest": [],
     "recommended": null,
     "value": {
       "id": null,
       "words": "You evaluate with a five-fold cross-validation on the development rows, in contiguous blocks ordered by model year; the final test stays sealed."
     },
-    "proposal": null,
+    "proposal": "Proposal on the split: \"You evaluate with a five-fold cross-validation on the development rows, in contiguous blocks ordered by model year; the final test stays sealed.\" If it suits you, say that you adopt it; otherwise say what you change.",
     "explain": [],
     "change_note": null,
     "then": {

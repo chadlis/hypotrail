@@ -266,17 +266,13 @@
     "choice_options": [],
     "cited_ids": [],
     "delegable": false,
-    "digest": [
-      {
-        "text": "Proposal on the prediction moment: \"You predict when the technical characteristics are fixed, before fuel efficiency is measured.\" If it suits you, say that you adopt it; otherwise say what you change."
-      }
-    ],
+    "digest": [],
     "recommended": null,
     "value": {
       "id": null,
       "words": "You predict when the technical characteristics are fixed, before fuel efficiency is measured."
     },
-    "proposal": null,
+    "proposal": "Proposal on the prediction moment: \"You predict when the technical characteristics are fixed, before fuel efficiency is measured.\" If it suits you, say that you adopt it; otherwise say what you change.",
     "explain": [],
     "change_note": null,
     "then": {

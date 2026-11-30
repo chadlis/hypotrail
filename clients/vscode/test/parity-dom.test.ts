@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { renderHtml } from "../src/journey/html";
 import { CHROME, opened, startChrome } from "./chrome";
 import { withDefensibility } from "./journey-states";
-import { BLOCKS, SCREENS, compare, region, renderState, twin } from "./parity-harness";
+import { BLOCKS, SCREENS, compare, region, renderScreen, twin } from "./parity-harness";
 
 const fixture = path.join(__dirname, "../../../..", "tests/fixtures/parity/reference-en/01-discover_data.dom.json");
 const { current, review } = JSON.parse(fs.readFileSync(fixture, "utf8"));
@@ -75,11 +75,11 @@ test("on every screen of the twin, the header equals the reference's, current an
   assert.ok(address, "Chromium must start for the header's DOM check.");
   for (const screen of SCREENS) {
     const reference = twin(screen.id);
-    const current = region(await renderState(t, address, withDefensibility(screen.state)), BLOCKS.header);
-    assert.ok(region(reference.current, BLOCKS.header).length > 20, screen.id);
-    assert.deepEqual(compare(current, region(reference.current, BLOCKS.header)), [], `${screen.id} current`);
-    if (screen.review === null) continue;
-    const review = region(await renderState(t, address, withDefensibility(screen.review), { review: screen.step }), BLOCKS.header);
-    assert.deepEqual(compare(review, region(reference.review, BLOCKS.header)), [], `${screen.id} review`);
+    for (const view of ["current", "review"] as const) {
+      const build = region(await renderScreen(t, address, screen, view, withDefensibility), BLOCKS.header);
+      const expected = region(reference[view], BLOCKS.header);
+      assert.ok(expected.length > 20, `${screen.id} ${view}`);
+      assert.deepEqual(compare(build, expected), [], `${screen.id} ${view}`);
+    }
   }
 });

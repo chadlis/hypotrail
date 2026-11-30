@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import { CHROME, startChrome } from "./chrome";
 import {
-  BLOCKS, CHARTS, SCREENS, compare, excluding, keptState, region, renderState, splitNumbers, syntheticState, tableRows, twin,
+  BLOCKS, CHARTS, SCREENS, compare, renderScreen, excluding, keptState, region, renderState, splitNumbers, syntheticState, tableRows, twin,
   type DomRecord,
 } from "./parity-harness";
 
@@ -13,9 +13,10 @@ const node = (tag: string, text = "", values: Record<string, string> = {}, class
 
 test("the fifteen screens name their states and every state and twin loads", () => {
   assert.equal(SCREENS.length, 15);
-  assert.deepEqual(SCREENS[3], { id: "04-split", step: "split", state: "04-split-pause", review: "05-error_metric-pause" });
-  assert.deepEqual(SCREENS[9], { id: "10-models", step: "models", state: "12-model_variant-pause", review: null });
-  assert.deepEqual(SCREENS[14], { id: "15-done", step: "done", state: "18-done", review: null });
+  assert.deepEqual(SCREENS[3], { id: "04-split", step: "split", state: "04-split-pause", review: "05-error_metric-pause", navigate: false });
+  assert.deepEqual(SCREENS[9], { id: "10-models", step: "models", state: "12-model_variant-pause", review: null, navigate: true });
+  assert.deepEqual(SCREENS[14], { id: "15-done", step: "done", state: "18-done", review: null, navigate: false });
+  assert.deepEqual(SCREENS.filter((screen) => screen.navigate).map((screen) => screen.id), ["10-models"]);
   for (const screen of SCREENS) {
     const reference = twin(screen.id);
     assert.ok(reference.current.length > 0 && reference.review.length > 0 && reference.chat.length > 0, screen.id);
@@ -51,15 +52,27 @@ test("the three checks report structure, text and number differences in that ord
   ]);
 });
 
-test("an exception names a row of the parity table, an anchor and a tolerance", () => {
+test("an exception names a row of the parity table, an anchor, the reference figure and a bounded tolerance", () => {
   assert.ok(tableRows().includes("G-1"));
-  const reference = [node("li", "", { "data-anchor": "path:model_choice" }), node("span", "EBM 3.40 mpg")];
-  const build = [reference[0], node("span", "EBM 3.52 mpg")];
-  assert.deepEqual(compare(build, reference, { exceptions: [{ row: "G-1", anchor: "path:model_choice", check: "number", tolerance: 0.15 }] }), []);
-  assert.equal(compare(build, reference, { exceptions: [{ row: "G-1", anchor: "path:model_choice", check: "number", tolerance: 0.1 }] }).length, 1);
-  assert.equal(compare([reference[0], node("span", "EBM 3.5 mpg")], reference, { exceptions: [{ row: "G-1", anchor: "path:model_choice", check: "number", tolerance: 0.15 }] }).length, 1);
-  assert.equal(compare(build, reference, { exceptions: [{ row: "G-1", anchor: "now", check: "number", tolerance: 0.15 }] }).length, 1);
-  assert.throws(() => compare(build, reference, { exceptions: [{ row: "G-99", anchor: "now", check: "text" }] }), /G-99 is not a row/);
+  const anchor = "path:model_choice";
+  const reference = [node("li", "", { "data-anchor": anchor }), node("span", "EBM 3.40 mpg, linear 3.69 mpg, 56.6%")];
+  const ebm = { row: "G-1", anchor, check: "number" as const, reference: "3.40", tolerance: 0.15 };
+  assert.deepEqual(compare([reference[0], node("span", "EBM 3.52 mpg, linear 3.69 mpg, 56.6%")], reference, { exceptions: [ebm] }), []);
+  // The exception names one figure: the linear model's figure under the same anchor stays checked.
+  assert.deepEqual(compare([reference[0], node("span", "EBM 3.40 mpg, linear 3.70 mpg, 56.6%")], reference, { exceptions: [ebm] }), [
+    { check: "number", index: 1, anchor, reference: "3.69", build: "3.70" },
+  ]);
+  assert.equal(compare([reference[0], node("span", "EBM 3.56 mpg, linear 3.69 mpg, 56.6%")], reference, { exceptions: [ebm] }).length, 1);
+  assert.equal(compare([reference[0], node("span", "EBM 3.5 mpg, linear 3.69 mpg, 56.6%")], reference, { exceptions: [ebm] }).length, 1);
+  assert.equal(compare([reference[0], node("span", "EBM 3.52 mpg, linear 3.69 mpg, 56.6%")], reference, { exceptions: [{ ...ebm, anchor: "now" }] }).length, 1);
+  const percent = { ...ebm, reference: "56.6%" };
+  assert.equal(compare([reference[0], node("span", "EBM 3.40 mpg, linear 3.69 mpg, 56.7%")], reference, { exceptions: [percent] }).length, 1);
+  const text = { row: "G-1", anchor, check: "text" as const, reference: "EBM 3.40 mpg, linear 3.69 mpg, 56.6%" };
+  assert.deepEqual(compare([reference[0], node("span", "EBM 3.40 mpg")], reference, { exceptions: [text] }), []);
+  assert.throws(() => compare(reference, reference, { exceptions: [{ ...ebm, tolerance: 0.2 }] }), /at most 0.15/);
+  assert.throws(() => compare(reference, reference, { exceptions: [{ ...text, tolerance: 0.1 }] }), /at most 0.15/);
+  assert.throws(() => compare(reference, reference, { exceptions: [{ ...text, check: "structure" } as never] }), /not an exception/);
+  assert.throws(() => compare(reference, reference, { exceptions: [{ ...text, row: "G-99" }] }), /G-99 is not a row/);
 });
 
 test("regions and chart spans are cut the same way on the twin's flat element list", () => {
@@ -95,6 +108,7 @@ test("a synthetic state renders through the real host and document and is compar
   const main = reference.findIndex((record) => record.tag === "main");
   assert.equal(first.check, "structure");
   assert.ok(first.index > main, JSON.stringify(first));
-  const review = await renderState(t, address, syntheticState(screen.review!), { review: screen.step });
+  const review = await renderScreen(t, address, screen, "review", syntheticState);
   assert.deepEqual(compare(region(review, BLOCKS.header), region(twin(screen.id).review, BLOCKS.header)), []);
+  await assert.rejects(renderScreen(t, address, screen, "current"), /No kept read/);
 });

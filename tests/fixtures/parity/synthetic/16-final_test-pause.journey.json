@@ -298,17 +298,13 @@
     "choice_options": [],
     "cited_ids": [],
     "delegable": false,
-    "digest": [
-      {
-        "text": "Proposal on the opening of the final test: \"You open the final test once, for the linear model and the criterion fixed in advance; its figures are the result, even a disappointing one, and any later change is labelled \"after the final test\".\" If it suits you, say that you adopt it; otherwise say what you change."
-      }
-    ],
+    "digest": [],
     "recommended": null,
     "value": {
       "id": null,
       "words": "You open the final test once, for the linear model and the criterion fixed in advance; its figures are the result, even a disappointing one, and any later change is labelled \"after the final test\"."
     },
-    "proposal": null,
+    "proposal": "Proposal on the opening of the final test: \"You open the final test once, for the linear model and the criterion fixed in advance; its figures are the result, even a disappointing one, and any later change is labelled \"after the final test\".\" If it suits you, say that you adopt it; otherwise say what you change.",
     "explain": [],
     "change_note": null,
     "then": {

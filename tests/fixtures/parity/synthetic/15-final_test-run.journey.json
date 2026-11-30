@@ -293,18 +293,18 @@
     "choice_options": [],
     "cited_ids": [],
     "delegable": false,
-    "digest": [
-      {
-        "text": "Next: the captured model, run without asking you. Before the final test is opened, the engine captures the chosen model: it fits it once on every development row, reloads it and checks that it gives the same predictions, so that the Azure ML export carries the evaluated model. No final-test row is read."
-      }
-    ],
+    "digest": [],
     "recommended": null,
     "value": null,
     "proposal": null,
     "explain": [],
     "change_note": null,
     "then": {
-      "text": [],
+      "text": [
+        {
+          "text": "Next: the captured model, run without asking you. Before the final test is opened, the engine captures the chosen model: it fits it once on every development row, reloads it and checks that it gives the same predictions, so that the Azure ML export carries the evaluated model. No final-test row is read."
+        }
+      ],
       "commands": []
     },
     "panel_line": null,

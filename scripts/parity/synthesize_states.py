@@ -27,7 +27,9 @@ STATES = (
 )
 NOTE = (
     "Synthetic journey/1 states derived from the English captures of the old engine. "
-    "They are inputs for building panel views, never kept reads; T19b replaces them."
+    "They are inputs for building panel views, never kept reads; T19b replaces them. "
+    "As in the capture, steps.current lags pause.position at 10-train_eda-read and 11-models-run "
+    "(Exploration current, the Models pause waiting); a new read derives both from one source."
 )
 
 
@@ -61,10 +63,21 @@ def _steps(digest: dict, cards: dict, order: list) -> dict:
     return {"total": len(order), "current": current, "recap": digest["next_action"]["plan_recap"], "moments": moments, "list": rows}
 
 
+def _guide_text(action: dict) -> dict:
+    """Place the old junior digest where the new pause keeps that kind of sentence (spec 2.2)."""
+    text = action.get("junior_digest") or ""
+    if text.startswith("Proposal on "):
+        return {"proposal": text}
+    if text.startswith("Next: "):
+        return {"then": [{"text": text}]}
+    return {"digest": [{"text": text}] if text else []}
+
+
 def _pause(digest: dict, order: list) -> dict:
     action = digest["next_action"]
     old = action["pause"]
     position = old["position"]
+    guide = _guide_text(action)
     return {
         "schema_version": "journey-pause/1",
         "id": position["step_id"],
@@ -81,13 +94,13 @@ def _pause(digest: dict, order: list) -> dict:
         "choice_options": [],
         "cited_ids": [],
         "delegable": False,
-        "digest": [{"text": action["junior_digest"]}] if action.get("junior_digest") else [],
+        "digest": guide.get("digest", []),
         "recommended": None,
         "value": {"id": None, "words": old["proposal_text"]} if old.get("proposal_text") else None,
-        "proposal": None,
+        "proposal": guide.get("proposal"),
         "explain": [],
         "change_note": None,
-        "then": {"text": [], "commands": []},
+        "then": {"text": guide.get("then", []), "commands": []},
         "panel_line": None,
         "limitations": [{"code": item["code"], "text": item["text"]} for item in old["limitations"]],
         "evidence": [],
@@ -168,7 +181,7 @@ def main(argv: list | None = None) -> int:
         print(f"SYNTHETIC_INPUT_INVALID: {error}", file=sys.stderr)
         return 2
     if options.check:
-        present = {path.name for path in options.out.glob("*.json")} if options.out.is_dir() else set()
+        present = {path.name for path in options.out.iterdir()} if options.out.is_dir() else set()
         drifted = sorted(name for name, text in files.items()
                          if name not in present or (options.out / name).read_text(encoding="utf-8") != text)
         extra = sorted(present - set(files))

@@ -43,7 +43,11 @@ projected the twin. `region`, `excluding`, `BLOCKS` and `CHARTS` cut the same
 part of both flat element lists. `compare` runs the checks in order:
 structure, text with each number replaced by "#", then each number as
 displayed. An exception names a row of [the parity table](table.md), the
-anchor it applies under and, for a number, a tolerance.
+anchor it applies under, the reference text or figure it accepts and, for a
+figure, a tolerance of at most 0.15. A structure difference is never an
+exception: cut the element out with `excluding` so the rest is still
+compared. `renderScreen` renders a screen's current or review view with the
+navigation the twin used.
 
 `tests/fixtures/parity/synthetic/` holds 18 synthetic `journey/1` states,
 one per English capture, written by
