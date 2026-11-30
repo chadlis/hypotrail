@@ -568,6 +568,7 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
             decision_path.write_bytes(original)
             # Unjournaled Attempt manifests already consume revision budget. The
             # writer must count them again after the selection was captured.
+            outside_budget = {}
             manifest = layout.read_manifest(native, token.models.progress[1].attempt_id)
             for digit, configuration in enumerate(("ridge_nested_cv", "drop_group:Engine"), 1):
                 identifier = f"bbbbbbbb-0000-4000-8000-{digit:012d}"
@@ -575,10 +576,11 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
                              "configuration": {"id": configuration, "declared": {"kind": configuration}}}
                 path = native / layout.attempt_manifest_path(identifier)
                 path.parent.mkdir()
-                path.write_bytes(canonical.dumps({
+                outside_budget[identifier] = canonical.dumps({
                     **manifest, "attempt_id": identifier, "request_id": f"synthetic-used-{digit}",
                     "effective_config": effective, "effective_config_digest": canonical.digest(effective),
-                }))
+                })
+                path.write_bytes(outside_budget[identifier])
             with pytest.raises(IntegrityError):
                 tabular_run.fit_model(native, token, chosen[0], requests[0], read_sequence=len(journal))
             for digit in (1, 2):
@@ -679,6 +681,16 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
                 with pytest.raises(IntegrityError):
                     score()
                 decision_file.write_bytes(original)
+                for identifier, data in outside_budget.items():
+                    path = receipt_study / layout.attempt_manifest_path(identifier)
+                    path.parent.mkdir()
+                    path.write_bytes(data)
+                with pytest.raises(IntegrityError):
+                    score()
+                for identifier in outside_budget:
+                    path = receipt_study / layout.attempt_manifest_path(identifier)
+                    path.unlink()
+                    path.parent.rmdir()
                 if assessments:
                     prior = receipt_study / layout.ASSESSMENTS_DIR / assessments[0] / "assessment.json"
                     original = prior.read_bytes()
@@ -693,7 +705,7 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
             with monkeypatch.context() as guard:
                 guard.setattr(layout, "assessment_records", no_inventory)
                 guard.setattr(layout, "comparison_records", no_inventory)
-                guard.setattr(layout, "attempt_ids", no_inventory)
+                guard.setattr(layout, "read_manifest", no_inventory)
                 guard.setattr(layout, "read_spec", no_inventory)
                 guard.setattr(layout, "find_observation_set", no_inventory)
                 guard.setattr(artifacts, "read_verified", no_inventory)
