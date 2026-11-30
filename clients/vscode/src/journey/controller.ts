@@ -134,6 +134,9 @@ export function journeyReceiver(
       send("init", { stage: "v3", reviewer: false, learningLayer, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE,
         study: study === undefined ? undefined : studyKey(study), theme: theme() });
       snapshot();
+      if (learningLayer && learnStore) learnState(learnStore.state());
+    } else if (message?.type === "learn_set") {
+      void learnSet(message);
     } else if (message?.type === "refresh") {
       void refresh();
     } else if (message?.type === "ask_agent") {

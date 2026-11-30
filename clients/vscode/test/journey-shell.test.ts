@@ -44,7 +44,7 @@ test("the panel command routes a journey-capable Study to one guarded document",
   assert.equal(calls.length, 2);
 
   panel.send({ v: 2, type: "ready" });
-  assert.deepEqual(panel.updates.map((message) => (message as { type: string }).type), ["init", "snapshot"]);
+  assert.deepEqual(panel.updates.map((message) => (message as { type: string }).type), ["init", "snapshot", "learn_state"]);
   assert.equal((panel.updates[0] as { stage: string }).stage, "v3");
   assert.equal((panel.updates[0] as { surface: unknown }).surface, "panel");
   // The host adds the Study's folder to the read, which heads the panel (T27).

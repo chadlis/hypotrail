@@ -1,5 +1,5 @@
 // The learning layer's local store (spec 5.6), the companion's lib/localstore.js at 4ef4925 in TypeScript. It lives in the
-// extension's globalState, under exactly three keys, and nowhere else:
+// extension's global Memento (its state across workspaces), under exactly three keys, and nowhere else:
 //
 //   hypotrail.learn.prefs        {hideCards: bool}
 //   hypotrail.learn.seen         {cardId: count <= 99}                    (at most 500 ids)
@@ -39,7 +39,7 @@ export function studyKey(studyDir: string): string {
   return createHash("sha256").update(String(studyDir), "utf8").digest("hex").slice(0, 16);
 }
 
-/** null when `value` is a valid value of the globalState key `key`, else the reason. */
+/** null when `value` is a valid value of the stored key `key`, else the reason. */
 export function invalidReason(key: string, value: unknown): string | null {
   if (!ALLOWED_KEYS.includes(key)) return `${key} is not a learning-layer key`;
   if (!isPlain(value)) return `${key} holds an object`;
@@ -97,7 +97,7 @@ export type Store = {
 
 /**
  * The store of one Study: `state()` is the `learn_state` message body for this Study only; each setter validates, applies the
- * limits, writes one key, and returns `state()`. `memento` is the extension's globalState (null: an empty store that never writes).
+ * limits, writes one key, and returns `state()`. `memento` is the extension's global Memento (null: an empty store that never writes).
  */
 export function createStore(memento: Memento | null, studyDir: string): Store {
   const key = studyKey(studyDir);
