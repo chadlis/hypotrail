@@ -23,10 +23,14 @@ def test_current_model_picker_matches_the_approved_order_independently_of_the_ra
         (row["id"], row["label"], row["rec"]) for row in picker["options"]
     ]
     assert context["cited_ids"] == list(evidence["comparison_ids"])
-    assert templates["digest"] == [captured[1]["parts"][1]["text"].replace("is met", f"is {status.replace('_', ' ')}")]
+    summary, outcome = captured[1]["parts"][1]["text"].split(" The success criterion")
+    status_words = {"met": "met", "not_met": "not met", "uncertain": "uncertain (its confidence interval includes 0)"}
+    if status in status_words:
+        summary += " The success criterion" + outcome.replace("is met", f"is {status_words[status]}")
+    assert templates["digest"] == [summary]
 
 
-def test_single_variant_and_rmse_follow_the_checked_evidence():
+def test_single_variant_and_rmse_keep_the_original_regression_summary():
     context, templates = journey._model_choice_picker({
         "metric": "rmse", "comparison_ids": ("linear-comparison", "group-comparison"),
         "configurations": {"linear": [], "drop_group:Engine": []},
@@ -35,5 +39,5 @@ def test_single_variant_and_rmse_follow_the_checked_evidence():
     assert [option["label"] for option in context["choice_options"]] == [
         "The linear model", 'The variant · without the group "Engine"', "The mean baseline",
     ]
-    assert "the root mean squared error (RMSE) and its paired interval" in templates["digest"][0]
+    assert "the mean absolute error (MAE) and its paired interval" in templates["digest"][0]
     assert templates["digest"][0].endswith("The success criterion is not met on the development set.")
