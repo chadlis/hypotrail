@@ -1835,7 +1835,8 @@ def _journey_pause(study, spec):
         ):
             pair = tuple(item.assessment_id for item in evidence.progress)
             pause["_variant_proposal"] = VariantProposalEvidence(
-                evidence.study, evidence.spec["revision"], evidence.sequence, evidence.journal_digest, pair,
+                evidence.study, evidence.spec["revision"], evidence.sequence, evidence.journal_digest,
+                evidence.continuation["decision_id"], pair,
                 pause["question"], adopt["label"], pause["value"]["id"],
             )
     return view["pause"]

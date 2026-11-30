@@ -10,7 +10,11 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from hypotrail.core import artifacts, canonical, contracts, decisions, evaluator, exposure, requests, revisions, scorers, study_write, write_journal
 from hypotrail.core import study as layout
-from hypotrail.core.errors import IntegrityError, InvalidInputError
+from hypotrail.core.errors import InvalidInputError
+from hypotrail.core.models_receipts import (
+    CONFIGURATIONS as _CONFIGURATIONS, RECORD_ID as _ID, invalid_prefix as _invalid_prefix, model_requests,
+    written_ids as _written_ids,
+)
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 from hypotrail.ml.study import MODE
 from hypotrail.ml.tabular import assess
@@ -21,10 +25,8 @@ if TYPE_CHECKING:
     from hypotrail.ml.tabular.configuration import Preparation
 
 
-_CONFIGURATIONS = ("mean_baseline", "linear")
 _SCORERS = ("regression_mae_v1", "regression_rmse_v1")
 _STAGE = "journey"
-_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 
 class ModelEvidence(NamedTuple):
@@ -65,12 +67,6 @@ def _progress(records: Sequence[_RecordedModel | None]) -> tuple[ModelEvidence |
     return tuple(record.ids if record is not None else None for record in records)
 
 
-def model_requests(spec: Mapping, continuation: Mapping) -> tuple[str, ...]:
-    """Derive one request per Configuration from the keeping revision and Decision."""
-    identity = canonical.digest([spec["revision"], continuation["decision_id"]])
-    return tuple(f"journey-models-{identity}-{configuration}" for configuration in _CONFIGURATIONS)
-
-
 def pending_commands(evidence: ModelsEvidence, continuation: Mapping, measure: str) -> list[dict]:
     """Resume the four Models Writes from their verified prefix."""
     commands = []
@@ -97,29 +93,6 @@ def fit_observation_id(study: Path, manifest: Mapping, *, read_sequence: int) ->
     if attempt_id != manifest["attempt_id"] or attempt_id == observation_id:
         raise _invalid_prefix()
     return observation_id
-
-
-def _invalid_prefix() -> IntegrityError:
-    return IntegrityError(
-        "ARTIFACT_INTEGRITY", "The recorded development Models prefix could not be verified.", stage=_STAGE,
-    )
-
-
-def _written_ids(entries: Sequence[Mapping], command: str, request: str | None, *kinds: str) -> tuple[str, ...]:
-    if len(entries) != 2:
-        raise _invalid_prefix()
-    begin, end = entries
-    written = end.get("written") or ()
-    if (
-        begin["phase"] != write_journal.BEGIN or end["phase"] != write_journal.END
-        or begin["command"] != command or end["command"] != command
-        or begin["request_id"] != request or end["request_id"] != request
-        or end.get("outcome") != write_journal.COMPLETED
-        or tuple(item["kind"] for item in written) != kinds
-        or any(not _ID.fullmatch(item["id"]) for item in written)
-    ):
-        raise _invalid_prefix()
-    return tuple(item["id"] for item in written)
 
 
 def _require_owned_path(study: Path, relative: str) -> Path:
