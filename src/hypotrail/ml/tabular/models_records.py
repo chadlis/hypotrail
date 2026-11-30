@@ -427,6 +427,8 @@ def assess_model(
     """Score the Observation just minted by the pending Models run, under the ordinary Assessment lock."""
     from hypotrail.ml.assess import assess as score
 
+    if Path(study).resolve() != evidence.study:
+        raise _invalid_prefix()
     return score(study, observation_set_id, scorer_id, references_id, read_sequence=read_sequence, _models_evidence=evidence)
 
 
