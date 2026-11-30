@@ -10,10 +10,10 @@ from hypotrail.core import artifacts, canonical, comparison, evaluator, exposure
 from hypotrail.core import study as layout
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.assess import csv_rows, per_item_csv
-from hypotrail.ml.partitions import DEV
+from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 from hypotrail.ml.study import MODE
-from hypotrail.ml.tabular import intervals
-from hypotrail.ml.tabular.assess import development_sources, development_values, regression_metrics
+from hypotrail.ml.tabular import final_test, intervals
+from hypotrail.ml.tabular.assess import development_sources, development_values, final_sources, regression_metrics
 
 
 CONTROL = "control"
@@ -27,7 +27,7 @@ def _invalid_comparison() -> IntegrityError:
     )
 
 
-def _side(study: Path, spec: dict, assessment_id: str) -> dict:
+def _found(study: Path, assessment_id: str) -> tuple[dict, dict, dict]:
     assessment = layout.find_assessment(study, assessment_id)
     if assessment is None:
         raise InvalidInputError("ASSESSMENT_NOT_FOUND", "The Study keeps no Assessment with that ID.", stage=comparison.STAGE)
@@ -36,8 +36,21 @@ def _side(study: Path, spec: dict, assessment_id: str) -> dict:
         raise InvalidInputError(
             "OBSERVATION_SET_NOT_FOUND", "The Study keeps no Observation set with that ID.", stage=comparison.STAGE,
         )
-    observation, manifest = found
-    references, population = development_sources(spec, observation, manifest, stage=comparison.STAGE)
+    return assessment, *found
+
+
+def _on_final_test(study: Path, assessment_id: str) -> bool:
+    _, observation, manifest = _found(study, assessment_id)
+    return PUBLIC_CHECK in (observation["provenance"].get("partition"), manifest["effective_config"].get("partition"))
+
+
+def _side(study: Path, spec: dict, assessment_id: str, *, final: bool = False) -> dict:
+    assessment, observation, manifest = _found(study, assessment_id)
+    if final:
+        references = final_sources(spec, observation, manifest, stage=comparison.STAGE)
+        population = observation["population_ref"]
+    else:
+        references, population = development_sources(spec, observation, manifest, stage=comparison.STAGE)
     configuration = manifest["effective_config"]
     declared = configuration.get("configuration")
     name = declared.get("id") if isinstance(declared, dict) else None
@@ -49,7 +62,7 @@ def _side(study: Path, spec: dict, assessment_id: str) -> dict:
         or manifest["effective_config_digest"] != canonical.digest(configuration)
         or layout.tabular_workload_ref(spec) not in manifest["input_refs"]
         or configuration.get("protocol", {}).get("protocol_digest") != spec["protocol_digest"]
-        or configuration.get("bounds") != {"fit_partition": DEV, "validation": "out_of_fold"}
+        or configuration.get("bounds") != (final_test.BOUNDS if final else {"fit_partition": DEV, "validation": "out_of_fold"})
         or not isinstance(name, str) or not name or name != observation["provenance"].get("configuration")
         or not isinstance(datasets.get("dataset"), str) or len(datasets["dataset"]) != 64
     ):
@@ -84,8 +97,8 @@ def _side(study: Path, spec: dict, assessment_id: str) -> dict:
     }
 
 
-def _checked_pair(study: Path, spec: dict, control_id: str, candidate_id: str) -> tuple[dict, dict, list]:
-    control, candidate = (_side(study, spec, assessment_id) for assessment_id in (control_id, candidate_id))
+def _checked_pair(study: Path, spec: dict, control_id: str, candidate_id: str, *, final: bool = False) -> tuple[dict, dict, list]:
+    control, candidate = (_side(study, spec, assessment_id, final=final) for assessment_id in (control_id, candidate_id))
     if control["population"] != candidate["population"] or control["dataset"] != candidate["dataset"]:
         raise _invalid_comparison()
     checks = [{"check": "population", "passed": True, "reason": None}]
@@ -133,14 +146,39 @@ def _bootstrap(control: dict, candidate: dict, targets: dict, predictions: dict,
     }
 
 
-def prepare_comparison(
-    study: Path, spec: dict, control_id: str, candidate_id: str,
-) -> tuple[dict, dict, list[tuple[str, float, float]]]:
-    """Prepare paired dev errors from verified Assessments while the caller holds the Study lock."""
+def prepare_comparison(study: Path, spec: dict, control_id: str, candidate_id: str):
+    """Prepare paired errors from verified Assessments while the caller holds the Study lock.
+
+    Development Assessments are compared out of fold and the result is `(record, population, pairs)`. Two
+    final-test Assessments are compared only as the opened final test permits (`final_test`): the result is then a
+    `comparison.ExposedPreparation`, so that the core journals the Exposure before any final-test value is read.
+    """
     evaluator.refuse_protected(spec, stage="study")
-    control, candidate, checks = _checked_pair(study, spec, control_id, candidate_id)
+    final = any(_on_final_test(study, assessment_id) for assessment_id in (control_id, candidate_id))
+    if not final:
+        return _prepare(study, spec, control_id, candidate_id, DEV, str(uuid.uuid4()))
     workload = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
-    expected = layout.expected_row_ids(study, control["population"], DEV)
+    final_test.require_open(study, spec, workload)
+    control, candidate, _ = _checked_pair(study, spec, control_id, candidate_id, final=True)
+    final_test.require_comparison(study, spec, workload, control, candidate)
+    comparison_id = str(uuid.uuid4())
+    return comparison.ExposedPreparation(
+        ids={
+            "attempt_ids": [side["manifest"]["attempt_id"] for side in (control, candidate)],
+            "assessment_ids": [control_id, candidate_id], "comparison_ids": [comparison_id],
+        },
+        live_basis=final_test.freeze_basis(study, workload),
+        finish=lambda: _prepare(study, spec, control_id, candidate_id, PUBLIC_CHECK, comparison_id),
+    )
+
+
+def _prepare(
+    study: Path, spec: dict, control_id: str, candidate_id: str, partition: str, comparison_id: str,
+) -> tuple[dict, dict, list[tuple[str, float, float]]]:
+    final = partition == PUBLIC_CHECK
+    control, candidate, checks = _checked_pair(study, spec, control_id, candidate_id, final=final)
+    workload = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
+    expected = layout.expected_row_ids(study, control["population"], partition)
     _check_sizes(len(expected), control, candidate)
     targets, left = _points(study, control, expected)
     other_targets, right = _points(study, candidate, expected)
@@ -150,11 +188,10 @@ def prepare_comparison(
     canonical.dumps(summary)
     checks.extend({"check": name, "passed": True, "reason": None} for name in ("items", "mode", "coverage"))
 
-    comparison_id = str(uuid.uuid4())
     count = len(expected)
     population = {
-        "partition": DEV, "row_ids": expected, "count": count,
-        "population_sha256": canonical.digest({"partition": DEV, "row_ids": expected}),
+        "partition": partition, "row_ids": expected, "count": count,
+        "population_sha256": canonical.digest({"partition": partition, "row_ids": expected}),
     }
     pair = [(row, abs(target - left[row]), abs(target - right[row])) for row, target in targets.items()]
     metric = control["metric"]
@@ -176,7 +213,11 @@ def prepare_comparison(
         },
         "interval": interval, "tabular": summary,
         "code_environment": environment, "warnings": [],
-        "limitations": ["These out-of-fold development errors were used to compare Configurations.", environment_sentence],
+        "limitations": [
+            "These final-test errors measure the chosen Configuration and the reference, each fitted on every development row, once."
+            if final else "These out-of-fold development errors were used to compare Configurations.",
+            environment_sentence,
+        ],
         **exposure.marks(study, [control["manifest"], candidate["manifest"]], [control["assessment"], candidate["assessment"]]),
     }
     return record, population, pair

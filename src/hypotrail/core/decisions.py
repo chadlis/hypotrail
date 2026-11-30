@@ -99,6 +99,7 @@ RESULT_CHANGED, EVIDENCE_RESCORED, REPEATED = "result_changed", "evidence_rescor
 EVIDENCE_STATES = (RESULT_CHANGED, EVIDENCE_RESCORED, REPEATED)
 
 # The question and the options of a pending decision: the same for every Comparison of every Study, and held by no Workload file.
+FINAL_TEST_QUESTION = "journey:final_test"
 PENDING_QUESTION = {"id": "keep_after_comparison", "text": "Which Configuration do we keep after this Comparison?"}
 _NOTHING_ELSE = "The Comparison stops being pending while that Decision applies. Beyond that Decision and its two write-journal entries, nothing is written, and the Study enforces nothing on later work"
 PENDING_OPTIONS = (
@@ -489,6 +490,9 @@ def decide(
     else:
         spec, wanted = _decision_input(study, question, option, author, source, cited_ids, question_id, option_id, words, channel, by)
         check_new_request = None
+        if question_id == FINAL_TEST_QUESTION and author != "human":
+            # OD-2: the final test is opened by the person, never delegated and never automatic.
+            raise _invalid("the final test is opened by a human Decision only: --author human")
         if _is_journey_question(question_id):
             evaluator.refuse_protected(spec, stage=STAGE)
             check_new_request = partial(_check_journey_reply, study, spec, wanted, journey_pause, journey_choice)
