@@ -1,6 +1,8 @@
 """Verify the Models prefix with real Development writers on invented data."""
 
 from copy import deepcopy
+from io import BytesIO
+from pathlib import Path
 import os
 
 import pytest
@@ -10,9 +12,10 @@ from test_parity_walk import _adopt_drafted_preparation
 from test_tabular_run import execute
 from test_tabular_split_pause import _advance
 
-from hypotrail.core import artifacts, study as layout, write_journal
+from hypotrail.core import artifacts, canonical, scorers, study as layout, write_journal
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.tabular import development, diagnostics, models_records
+from hypotrail.ml.tabular.configuration import Preparation
 
 
 def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path, monkeypatch):
@@ -34,6 +37,8 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
     pin = os.environ[development.PIN_ENV]
     scorer_id = "regression_mae_v1"
     requests = models_records.model_requests(spec, decision)
+    declaration = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
+    linear_preparation = Preparation.from_study(study, spec, declaration).manifest()
     read_verified = artifacts.read_verified
 
     def progress(entries=None, *, source=pin, scorer=scorer_id):
@@ -48,7 +53,7 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
             shield.setattr(development, "read", lambda *_args, **_kwargs: pytest.fail("Models prefix opened the export"))
             result = models_records.models_progress(
                 study, spec, before if entries is None else entries, decision,
-                development_sha256=source, scorer_id=scorer,
+                development_sha256=source, scorer_id=scorer, linear_preparation=linear_preparation,
             )
         assert write_journal.entries(study) == before
         return result
@@ -64,6 +69,35 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
         partial = (attempt_id, observations, None)
         assert progress() == tuple([*results, partial, *([None] if index == 0 else [])])
 
+        if index == 1:
+            manifest = ran["attempt"]
+            read_manifest = layout.read_manifest
+            drifted = deepcopy(manifest)
+            effective = drifted["effective_config"]
+            effective["configuration"]["declared"]["preparation"]["numeric"] = ["horsepower"]
+            drifted["effective_config_digest"] = canonical.digest(effective)
+            with monkeypatch.context() as tampered:
+                tampered.setattr(layout, "read_manifest", lambda folder, identifier: (
+                    drifted if identifier == attempt_id else read_manifest(folder, identifier)
+                ))
+                with pytest.raises(IntegrityError, match="Models"):
+                    progress()
+
+            duplicate = deepcopy(entries)
+            duplicate[-1]["written"][1]["id"] = results[0][1]
+
+            def no_linear_observation(folder, ref):
+                assert ref["path"] != f"attempts/{attempt_id}/observation_set.json"
+                return read_verified(folder, ref)
+
+            with monkeypatch.context() as guard:
+                guard.setattr(artifacts, "read_verified", no_linear_observation)
+                with pytest.raises(IntegrityError, match="Models"):
+                    models_records.models_progress(
+                        study, spec, duplicate, decision, development_sha256=pin, scorer_id=scorer_id,
+                        linear_preparation=linear_preparation,
+                    )
+
         if index == 0:
             with pytest.raises(IntegrityError, match="Models"):
                 progress(entries[:-1])
@@ -78,6 +112,7 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
                 with pytest.raises(InvalidInputError) as caught:
                     models_records.models_progress(
                         study, spec, entries, decision, development_sha256=pin, scorer_id=scorer_id,
+                        linear_preparation=linear_preparation,
                     )
                 assert caught.value.code == "PUBLIC_CHECK_REFUSED"
 
@@ -108,3 +143,50 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
     )
     assert verified["unit"] == "mpg"
     assert write_journal.entries(study) == journal
+
+
+def test_models_refuses_the_unrelated_assessment_before_the_body(tmp_path, monkeypatch):
+    assessment_id = "a" * 8 + "-aaaa-aaaa-aaaa-" + "a" * 12
+    observation_set_id = "b" * 8 + "-bbbb-bbbb-bbbb-" + "b" * 12
+    unrelated_id = "c" * 8 + "-cccc-cccc-cccc-" + "c" * 12
+    folder = tmp_path / "assessments" / assessment_id
+    folder.mkdir(parents=True)
+    path = folder / "assessment.json"
+    prefix = {
+        "assessment_id": assessment_id,
+        "counts": {
+            "expected": 5, "attempted": 5, "produced": 5, "scored": 5,
+            "correct": None, "incorrect": None, "unscored": 0, "errored": 0,
+        },
+        "kind": "assessment", "limitations": ["These are development errors on out-of-fold predictions."],
+        "metrics": [
+            {"id": name, "value": 0.25, "unit": "mpg", "denominator": 5, "status": "scored", "reason": None,
+             "direction": "descriptive" if name == "mean_residual" else "lower_is_better"}
+            for name in ("mae", "rmse", "mean_residual")
+        ],
+        "observation_set_id": unrelated_id,
+    }
+    header = canonical.dumps(prefix).removesuffix(b"}") + b","
+    data = header + b'"rescoring":{"changed_items":["synthetic opaque sentinel"]}}'
+    path.write_bytes(data)
+    opened = []
+    original_open = Path.open
+
+    class MetadataOnly(BytesIO):
+        def read(self, size=-1):
+            assert 0 < size <= len(header) - self.tell(), "Reading past the Observation set link"
+            return super().read(size)
+
+    def guarded_open(candidate, *args, **kwargs):
+        if candidate == path:
+            opened.append(candidate)
+            return MetadataOnly(data)
+        return original_open(candidate, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", guarded_open)
+    spec = {"memberships": {}, "primary_metric": {"unit": "mpg"}}
+    with pytest.raises(IntegrityError, match="Models"):
+        models_records._verify_assessment(
+            tmp_path, spec, assessment_id, observation_set_id, {}, scorers.get("regression_mae_v1"), 5,
+        )
+    assert opened == [path]

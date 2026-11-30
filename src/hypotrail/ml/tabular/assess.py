@@ -2,7 +2,7 @@
 
 import math
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from itertools import chain
 from pathlib import Path
 
@@ -119,15 +119,6 @@ def assess_locked(
         raise _invalid_observations() from None
 
     size = len(expected)
-    order = [scorer.metric_id, *(name for name in results if name != scorer.metric_id)]
-    metrics = [
-        {
-            "id": name, "value": results[name], "unit": spec["primary_metric"]["unit"],
-            "direction": "descriptive" if name == "mean_residual" else "lower_is_better",
-            "denominator": size, "status": "scored", "reason": None,
-        }
-        for name in order
-    ]
     per_item = per_item_csv(
         (row_id, "produced", "scored", abs(target - prediction), None)
         for row_id, target, prediction in zip(expected, values, predictions, strict=True)
@@ -139,16 +130,12 @@ def assess_locked(
         "media_type": "text/csv", "role": "per_item",
     }
     scorer_record = {"id": scorer.id, "version": scorer.version, "config_digest": scorer.config_digest}
+    summary = development_summary(scorer, size, spec["primary_metric"]["unit"], results)
     record = {
-        "kind": "assessment", "schema_version": "assessment/1", "assessment_id": assessment_id,
+        "kind": summary["kind"], "schema_version": "assessment/1", "assessment_id": assessment_id,
         "observation_set_id": observation_set_id, "references_ref": references, "scorer": scorer_record,
-        "counts": {
-            "expected": size, "attempted": size, "produced": size, "scored": size,
-            "correct": None, "incorrect": None, "unscored": 0, "errored": 0,
-        },
-        "per_item_ref": per_item_ref, "metrics": metrics,
-        "limitations": ["These are development errors on out-of-fold predictions."],
-        "study_revision": revisions.identity(spec), "recorded_at": now(),
+        "counts": summary["counts"], "per_item_ref": per_item_ref, "metrics": summary["metrics"],
+        "limitations": summary["limitations"], "study_revision": revisions.identity(spec), "recorded_at": now(),
         "rescoring": rescoring.describe(
             study, observation_set_id=observation_set_id, scorer=scorer_record, references_ref=references, per_item=per_item,
         ),
@@ -160,6 +147,27 @@ def assess_locked(
     write.wrote(study_write.ASSESSMENT, assessment_id)
     artifacts.publish_record(study, f"{folder}/assessment.json", record, role="assessment")
     return record
+
+
+def development_summary(scorer: scorers.Scorer, size: int, unit: str, results: Mapping[str, float | None]) -> dict:
+    """Build the canonical aggregate fields that precede the Observation set link."""
+    order = [scorer.metric_id, *(name for name in results if name != scorer.metric_id)]
+    return {
+        "kind": "assessment",
+        "counts": {
+            "expected": size, "attempted": size, "produced": size, "scored": size,
+            "correct": None, "incorrect": None, "unscored": 0, "errored": 0,
+        },
+        "limitations": ["These are development errors on out-of-fold predictions."],
+        "metrics": [
+            {
+                "id": name, "value": results[name], "unit": unit,
+                "direction": "descriptive" if name == "mean_residual" else "lower_is_better",
+                "denominator": size, "status": "scored", "reason": None,
+            }
+            for name in order
+        ],
+    }
 
 
 def regression_metrics(targets: Sequence[float], predictions: Sequence[float]) -> dict[str, float]:

@@ -7,7 +7,7 @@ from typing import NamedTuple
 
 from hypotrail.core import artifacts, canonical, contracts, evaluator, exposure, revisions, scorers, study_write, write_journal
 from hypotrail.core import study as layout
-from hypotrail.core.errors import IntegrityError
+from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 from hypotrail.ml.study import MODE
 from hypotrail.ml.tabular import assess
@@ -56,21 +56,27 @@ def _written_ids(entries: Sequence[Mapping], command: str, request: str | None, 
     return tuple(item["id"] for item in written)
 
 
-def _require_metadata_path(study: Path, relative: str) -> None:
+def _require_metadata_path(study: Path, relative: str) -> Path:
     path = artifacts.resolve(study, relative)
     if path.resolve() != path or not path.is_file():
         raise _invalid_prefix()
+    return path
 
 
 def _attempt_references(
     study: Path, spec: dict, workload: dict, configuration: str, request: str,
-    development_sha256: str, attempt_id: str, observation_set_id: str,
-) -> dict:
+    development_sha256: str, attempt_id: str, observation_set_id: str, preparation: Mapping | None,
+) -> tuple[dict, int]:
     _require_metadata_path(study, layout.attempt_manifest_path(attempt_id))
     manifest = layout.read_manifest(study, attempt_id)
     effective = manifest["effective_config"]
     exposure.refuse_public_check(PUBLIC_CHECK, effective.get("partition"), (effective.get("bounds") or {}).get("fit_partition"))
-    declared = effective.get("configuration") or {}
+    declared = {"kind": configuration}
+    if preparation is not None:
+        declared["preparation"] = dict(preparation)
+    expected_configuration = {"id": configuration, "declared": declared}
+    counts = manifest.get("item_counts") or {}
+    size = counts.get("produced")
     protocol = {"protocol_id": spec["protocol_id"], "protocol_digest": spec["protocol_digest"]}
     if (
         manifest["attempt_id"] != attempt_id or manifest["request_id"] != request
@@ -80,8 +86,9 @@ def _attempt_references(
         or effective.get("workload") != spec["workload"] or effective.get("partition") != DEV
         or effective.get("protocol") != protocol or effective.get("input_digests", {}).get("dataset") != development_sha256
         or effective.get("bounds") != {"fit_partition": DEV, "validation": "out_of_fold"}
-        or declared.get("id") != configuration or (declared.get("declared") or {}).get("kind") != configuration
-        or workload not in manifest["input_refs"]
+        or canonical.dumps(effective.get("configuration")) != canonical.dumps(expected_configuration)
+        or workload not in manifest["input_refs"] or type(size) is not int or size < 1
+        or counts != {"produced": size, "failed": 0, "missing": 0}
     ):
         raise _invalid_prefix()
 
@@ -99,16 +106,68 @@ def _attempt_references(
     ):
         raise _invalid_prefix()
     references, _ = assess.development_sources(spec, observation, manifest, stage=_STAGE)
-    return references
+    return references, size
+
+
+def _read_assessment(path: Path, assessment_id: str, observation_set_id: str, summary: dict) -> dict:
+    # The DEV link is near the front of this canonical record, before any rescoring entries.
+    # Use one unbuffered file so neither preflight nor reopening can consume an unrelated body.
+    head = bytearray()
+    with path.open("rb", buffering=0) as source:
+        def take() -> bytes:
+            byte = source.read(1)
+            if not byte:
+                raise _invalid_prefix()
+            head.extend(byte)
+            return byte
+
+        def expect(token: bytes) -> None:
+            for byte in token:
+                if take()[0] != byte:
+                    raise _invalid_prefix()
+
+        expect(canonical.dumps({"assessment_id": assessment_id}).removesuffix(b"}") + b',"c')
+        if (branch := take()) == b"h":
+            expect(b'eck_informed":true,"counts":')
+        elif branch == b"o":
+            expect(b'unts":')
+        else:
+            raise _invalid_prefix()
+        expect(canonical.dumps(summary["counts"]) + b',"kind":' + canonical.dumps(summary["kind"]))
+        expect(b',"limitations":' + canonical.dumps(summary["limitations"]) + b',"metrics":[')
+        for index, metric in enumerate(summary["metrics"]):
+            if index:
+                expect(b",")
+            expect(canonical.dumps(metric).removesuffix(b"null}"))
+            start = len(head)
+            while take() in b"-+0123456789.eE":
+                if len(head) - start > 32:
+                    raise _invalid_prefix()
+            if head[-1] != ord("}") or len(head) == start + 1:
+                raise _invalid_prefix()
+            number = bytes(head[start:-1])
+            try:
+                if canonical.dumps(canonical.loads(number)) != number:
+                    raise _invalid_prefix()
+            except InvalidInputError:
+                raise _invalid_prefix() from None
+
+        expect(b'],"observation_set_id":' + canonical.dumps(observation_set_id) + b",")
+        record = canonical.loads(bytes(head) + source.read())
+    contracts.validate(record)
+    return record
 
 
 def _verify_assessment(
     study: Path, spec: dict, assessment_id: str, observation_set_id: str, references: dict, scorer: scorers.Scorer,
+    size: int,
 ) -> None:
     folder = f"{layout.ASSESSMENTS_DIR}/{assessment_id}"
-    relative = f"{folder}/assessment.json"
-    _require_metadata_path(study, relative)
-    record = layout.read_record(study, relative)
+    path = _require_metadata_path(study, f"{folder}/assessment.json")
+    shape = assess.development_summary(
+        scorer, size, spec["primary_metric"]["unit"], {"mae": None, "rmse": None, "mean_residual": None},
+    )
+    record = _read_assessment(path, assessment_id, observation_set_id, shape)
     if (
         record["assessment_id"] != assessment_id or record["observation_set_id"] != observation_set_id
         or record["study_revision"] != revisions.identity(spec) or record["references_ref"] != references
@@ -120,11 +179,11 @@ def _verify_assessment(
 
 def models_progress(
     study: Path, spec: dict, entries: Sequence[Mapping], continuation: Mapping,
-    *, development_sha256: str, scorer_id: str,
+    *, development_sha256: str, scorer_id: str, linear_preparation: Mapping,
 ) -> tuple[ModelEvidence | None, ...]:
     """Read up to four exact successful Writes after the caller's applying Step 9 Decision.
 
-    The caller selects that Decision and captures the journal before asking for this read.
+    The caller selects that Decision and the verified linear preparation before this read.
     A partial result keeps the Observation set ID for an Assessment that has yet to run.
     Writes after the completed Models prefix are outside its evidence.
     """
@@ -149,15 +208,25 @@ def models_progress(
     scorer = scorers.get(scorer_id)
     prefix = entries[offset + 1:offset + 9]
     progress = [None, None]
+    seen = {decision_id}
     for index, (configuration, request) in enumerate(zip(_CONFIGURATIONS, model_requests(spec, continuation), strict=True)):
         recorded = prefix[index * 4:index * 4 + 4]
         if not recorded:
             break
         attempt_id, observation_set_id = _written_ids(recorded[:2], study_write.RUN_ML, request, study_write.ATTEMPT, "observation_set")
-        references = _attempt_references(study, spec, workload, configuration, request, development_sha256, attempt_id, observation_set_id)
+        if attempt_id == observation_set_id or not seen.isdisjoint((attempt_id, observation_set_id)):
+            raise _invalid_prefix()
+        seen.update((attempt_id, observation_set_id))
+        preparation = linear_preparation if configuration == "linear" else None
+        references, size = _attempt_references(
+            study, spec, workload, configuration, request, development_sha256, attempt_id, observation_set_id, preparation,
+        )
         assessment_id = None
         if len(recorded) > 2:
             assessment_id, = _written_ids(recorded[2:], study_write.ASSESS, None, study_write.ASSESSMENT)
-            _verify_assessment(study, spec, assessment_id, observation_set_id, references, scorer)
+            if assessment_id in seen:
+                raise _invalid_prefix()
+            seen.add(assessment_id)
+            _verify_assessment(study, spec, assessment_id, observation_set_id, references, scorer, size)
         progress[index] = ModelEvidence(attempt_id, observation_set_id, assessment_id)
     return tuple(progress)
