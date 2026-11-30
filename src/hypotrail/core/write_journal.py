@@ -122,6 +122,17 @@ def since(study, read_sequence: int, *, include_previous: bool = False) -> tuple
     return len(names), [layout.read_record(study, f"{JOURNAL_DIR}/{name}") for name in names[start:]]
 
 
+def study_changed(read_sequence: int, current: int, writes_since: list) -> HypotrailError:
+    """Report a stale sequence and the journal entries after it from the same snapshot."""
+    return HypotrailError(
+        "STUDY_CHANGED",
+        f"the Study was written to after the write sequence read ({read_sequence}): it is at {current}; nothing was written (read it again)",
+        stage=SEQUENCE_STAGE,
+        details={"read_sequence": read_sequence, "write_sequence": current, "writes_since": writes_since},
+        exit_code=EXIT_LOCK_OR_CONFLICT,
+    )
+
+
 def require_current(study, read_sequence) -> None:
     """Refuse a write made on a write sequence that is not the Study's: the caller holds the writer lock. `None` (not given) is never refused."""
     if read_sequence is None:
@@ -130,13 +141,7 @@ def require_current(study, read_sequence) -> None:
     if read_sequence > current:
         raise _ahead(read_sequence, current)
     if read_sequence < current:
-        raise HypotrailError(
-            "STUDY_CHANGED",
-            f"the Study was written to after the write sequence read ({read_sequence}): it is at {current}; nothing was written (read it again)",
-            stage=SEQUENCE_STAGE,
-            details={"read_sequence": read_sequence, "write_sequence": current, "writes_since": entries(study)[read_sequence:]},
-            exit_code=EXIT_LOCK_OR_CONFLICT,
-        )
+        raise study_changed(read_sequence, current, entries(study)[read_sequence:])
 
 
 def _append(study, entry: dict) -> None:

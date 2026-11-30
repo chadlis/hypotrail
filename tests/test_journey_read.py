@@ -45,12 +45,14 @@ def test_pause_matches_the_first_kept_english_state_without_a_lock_or_a_write(st
     assert result["language"] == "en"
     assert result["write_sequence"] == 2
     assert result["steps"]["current"] == {"step": "discover_data", "n": 1}
-    assert result["steps"]["total"] == 1
+    assert result["steps"]["total"] == 14
     assert result["ledger"]["target_looks"] == 0
-    old_pause = json.loads(REFERENCE.read_bytes())["summary"]["next_action"]["pause"]
+    next_action = json.loads(REFERENCE.read_bytes())["summary"]["next_action"]
+    old_pause = next_action["pause"]
+    assert result["steps"]["recap"] == next_action["plan_recap"]
     pause = result["pause"]
     assert pause["schema_version"] == "journey-pause/1"
-    assert pause["position"] == {"step_id": old_pause["position"]["step_id"], "n": 1, "total": 1, "completed": 0}
+    assert pause["position"] == {**old_pause["position"], "n": 1}
     assert (pause["kind"], pause["question"]) == (old_pause["kind"], old_pause["question"])
     assert pause["options"] == [
         {"id": option, "label": old_pause["option_labels"][option], "recommended": option == old_pause["recommended_option"]}
@@ -76,6 +78,10 @@ def test_card_and_path_use_the_frozen_declaration_without_opening_memberships(st
         code, result, err = run_json("journey", "--study", study, "--part", part)
         assert code == 0 and err == ""
         assert part in result or part == "path" and "steps" in result
+        if part == "path":
+            steps = result["steps"]
+            assert len(steps["list"]) == steps["total"] == 14
+            assert [item["state"] for item in steps["list"]] == ["current", *["upcoming"] * 13]
 
 
 def test_pause_stays_bounded_with_a_long_write_journal(study):

@@ -6,7 +6,7 @@ import pytest
 from _study_helpers import EXAMPLES, run_cli, run_json
 
 from hypotrail.core import artifacts, canonical, contracts
-from hypotrail.core.errors import EXIT_INVALID_INPUT, EXIT_LOCK_OR_CONFLICT
+from hypotrail.core.errors import EXIT_INTEGRITY_REFUSED, EXIT_INVALID_INPUT, EXIT_LOCK_OR_CONFLICT
 
 
 MEMBERSHIPS = b"row_id,partition,fold\nsynthetic-dev-a,dev,1\nsynthetic-dev-b,dev,2\nsynthetic-private-key,public_check,\n"
@@ -63,7 +63,10 @@ def test_init_freezes_the_workload_and_assignment_and_status_has_only_the_initia
     assert (study / "study.json").read_bytes() == canonical.dumps(spec)
     assert study.stat().st_mode & 0o777 == 0o700
     refs = {entry["ref"]["role"]: entry["ref"] for entry in spec["artifacts"]}
-    assert set(refs) == {"memberships", "tabular_workload", "tabular_sampling"}
+    assert set(refs) == {"memberships", "tabular_workload", "tabular_sampling", "tabular_feature_availability"}
+    assert canonical.loads(artifacts.read_verified(study, refs["tabular_feature_availability"])) == {
+        "available": 5, "unavailable": 0, "uncertain": 1, "doubtful_columns": ["acceleration"],
+    }
     assert canonical.loads(artifacts.read_verified(study, refs["tabular_sampling"]))["created_at"].endswith("+00:00")
     declared = json.loads(inputs[1].read_bytes())
     inputs[1].unlink()
@@ -84,6 +87,23 @@ def test_init_freezes_the_workload_and_assignment_and_status_has_only_the_initia
     assert begin["command"] == end["command"] == "init"
     assert end["written"] == [{"kind": "revision", "id": spec["revision"]}]
     assert "synthetic-private-key" not in json.dumps(status)
+
+
+def test_init_refuses_a_feature_count_alias_before_writing(tmp_path, inputs):
+    study = tmp_path / "study"
+    study.mkdir(mode=0o700)
+    artifact_dir = study / "artifacts"
+    artifact_dir.mkdir()
+    unrelated = artifact_dir / "unrelated.json"
+    snapshot = {"available": 5, "unavailable": 0, "uncertain": 1, "doubtful_columns": ["acceleration"]}
+    unrelated.write_bytes(canonical.dumps(snapshot))
+    (artifact_dir / "feature-availability.json").symlink_to(unrelated)
+
+    code, response, err = run_json(*init_arguments(inputs, study), "--memberships-file", inputs[2])
+    assert code == EXIT_INTEGRITY_REFUSED and response["error"]["code"] == "ARTIFACT_INTEGRITY"
+    assert err.startswith("ARTIFACT_INTEGRITY")
+    assert not (study / "study.json").exists()
+    assert set(artifact_dir.iterdir()) == {unrelated, artifact_dir / "feature-availability.json"}
 
 
 def test_missing_or_altered_assignment_is_refused_before_study_creation(tmp_path, inputs):
