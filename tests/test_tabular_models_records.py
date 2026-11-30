@@ -544,9 +544,13 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         assert [command["arguments"][1] for command in held["steps"]["current"]["work"]["commands"]] == [
             f"--config={configuration}" for configuration in chosen
         ]
-        assert [line.split()[0] for line in held["steps"]["current"]["work"]["confirmation_text"].splitlines()] == [
-            "Fit", "Fit", "Assess", "Assess", "Compare", "Compare", "Compare",
-        ]
+        approved = canonical.loads(REFERENCE.with_name("11-model_variant.chat.json").read_bytes())
+        lines = [item["text"] for item in approved[-1]["parts"] if item.get("k") == "eng"]
+        choice_approved = canonical.loads(REFERENCE.with_name("12-model_choice.chat.json").read_bytes())
+        comparison_line = next(item["text"] for item in choice_approved[0]["parts"] if item.get("k") == "eng")
+        preview = held["steps"]["current"]["work"]
+        assert preview["text"][0]["text"].splitlines() == [*lines[:2], *lines[:2], *([comparison_line] * 3)]
+        assert preview["deferred_commands"] == ["assess", "assess", "compare", "compare", "compare"]
         assert write_journal.entries(study) == journal
 
         # A fresh Advance owns the authorized fits, Assessments and subsequent Model choice Comparisons.
@@ -596,8 +600,6 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         assert [item["command"] for item in advanced_variants["ran"]] == ["run", "run", "assess", "assess", *["compare"] * 3]
         assert advanced_variants["pause"]["position"]["n"] == 12 and advanced_variants["pause"]["kind"] == "blocked"
         assert advanced_variants["pause"]["then"] is None
-        approved = canonical.loads(REFERENCE.with_name("11-model_variant.chat.json").read_bytes())
-        lines = [item["text"] for item in approved[-1]["parts"] if item.get("k") == "eng"]
         assert [item["line"] for item in advanced_variants["ran"][:2]] == lines[:2]
         assert advanced_variants["panel_line"] == [{"text": lines[-1]}]
         written = write_journal.entries(native)[len(journal):]

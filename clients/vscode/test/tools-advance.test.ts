@@ -64,13 +64,13 @@ test("advance confirmation previews both parts of the core's pending Variant wor
   const { studies } = workspace(t, ["auto-mpg"]);
   const work = {
     commands: [{ command: "run", arguments: ["ml", "--config=synthetic"] }],
-    text: "Fit the variant.",
-    confirmation_text: "Fit the variant.\nAssess the variant.\nCompare it with the baseline.",
+    text: "Fit the variant.\nAssess the variant.\nCompare it with the baseline.",
+    deferred_commands: ["assess", "compare"],
   };
   const calls = recorder(t, response({ ok: true, write_sequence: 8, pause: null, steps: { current: { work } } }));
   const prepared = await toolOf(ADVANCE).prepareInvocation!({ input: { study: studies[0], read_sequence: 8 } }, {});
   const message = (prepared as { confirmationMessages: { message: string } }).confirmationMessages.message;
-  assert.equal(message, work.confirmation_text);
+  assert.equal(message, work.text);
   assert.equal(calls.length, 1);
 });
 

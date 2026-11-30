@@ -1565,18 +1565,21 @@ def _advance_sequence(study, sequence, prefix, values, reply, *, allow_replay=Tr
     raise HypotrailError("INFRASTRUCTURE_FAILURE", "The command's write could not be verified. Read the Study again.", stage="infrastructure")
 
 
-def _advance_work_lines(work: dict, command_count: int) -> list[str]:
+def _advance_work_lines(work: dict, command_count: int) -> tuple[list[str], list[dict]]:
+    deferred = work.get("deferred_commands", [])
+    total = command_count + len(deferred)
     text = work["text"]
     progress = text if isinstance(text, str) else "".join(segment["text"] for segment in text)
     lines = progress.splitlines()
     if len(lines) == 1:
-        lines *= command_count
-    if len(lines) != command_count:
+        lines *= total
+    if len(lines) != total:
         raise HypotrailError(
             "INFRASTRUCTURE_FAILURE", "The planned commands have no matching progress lines. Read the Study again.",
             stage="infrastructure",
         )
-    return lines
+    remaining = [{"command": command, "line": line} for command, line in zip(deferred, lines[command_count:], strict=True)]
+    return lines[:command_count], remaining
 
 
 def _journey_advance(args) -> int:
@@ -1622,7 +1625,7 @@ def _journey_advance(args) -> int:
         if start == len(planned):
             raise _advance_refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered.")
     verified_prefix = bool(child_requests) or resuming_quality
-    lines = _advance_work_lines(work, len(planned))
+    lines, deferred = _advance_work_lines(work, len(planned))
     sequence, previous = args.read_sequence, {}
     ran, details = [], []
     execution = planned[start:]
@@ -1699,7 +1702,8 @@ def _journey_advance(args) -> int:
                             "INFRASTRUCTURE_FAILURE", "The planned work could not be verified. Read the Study again.",
                             stage="infrastructure",
                         )
-                    lines.extend(_advance_work_lines(suffix, len(commands)))
+                    suffix_lines, deferred = _advance_work_lines(suffix, len(commands))
+                    lines.extend(suffix_lines)
                     execution.extend(commands)
                     not_run = commands[:]
                     if next_command == "compare":
@@ -1736,7 +1740,7 @@ def _journey_advance(args) -> int:
             row.get("panel_line") for row in finished if row["step"] == current.get("step") and row["state"] == "done"
         ), None)
     payload = {
-        "ok": error is None, "ran": ran, "not_run": not_run, "pause": pause,
+        "ok": error is None, "ran": ran, "not_run": [*not_run, *deferred], "pause": pause,
         "write_sequence": sequence, "panel_line": panel_line,
         "details_line": "\n".join(details) or None,
     }

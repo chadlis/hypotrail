@@ -394,7 +394,7 @@ def test_native_variants_advance_continues_until_the_model_choice_pause(study, m
         assert result["not_run"] == [] and result["write_sequence"] == sequence + 6
 
 
-@pytest.mark.parametrize(("resumed", "refused_at"), [(0, None), (1, None), (2, None), (3, None), (0, 2)])
+@pytest.mark.parametrize(("resumed", "refused_at"), [(0, None), (1, None), (2, None), (3, None), (0, 1), (0, 2)])
 def test_native_variants_advance_scores_each_authenticated_fit_in_the_same_call(study, monkeypatch, resumed, refused_at):
     configurations = ("ridge_nested_cv", "ebm")
     requests = ("synthetic-ridge-fit", "synthetic-ebm-fit")
@@ -417,7 +417,11 @@ def test_native_variants_advance_scores_each_authenticated_fit_in_the_same_call(
         if completed == 4:
             return {"write_sequence": sequence, "pause": {"id": "model_choice", "kind": "blocked"}}
         next_group = 2 if completed < 2 else 4
-        work = {"commands": [*fits, *assessments][completed:next_group], "text": "\n".join(lines[completed:next_group])}
+        work = {
+            "commands": [*fits, *assessments][completed:next_group],
+            "text": "\n".join(lines[completed:]),
+            "deferred_commands": ["assess"] * (4 - next_group),
+        }
         return {"write_sequence": sequence, "pause": None, "steps": {"current": {"step": "model_variant", "work": work}}}
 
     def write_receipt(index):
@@ -462,8 +466,11 @@ def test_native_variants_advance_scores_each_authenticated_fit_in_the_same_call(
     assert reply["write_sequence"] == write_journal.write_sequence(study) == 2 + 2 * completed
     if refused_at is None:
         assert code == 0 and reply["pause"]["id"] == "model_choice" and reply["not_run"] == []
-    else:
+    elif refused_at == 2:
         assert code == 2 and reply["error"] == REFUSAL and reply["not_run"] == assessments[1:]
+    else:
+        assert code == 2 and reply["error"] == REFUSAL
+        assert reply["not_run"] == [{"command": "assess", "line": line} for line in lines[2:]]
 
 
 def test_the_next_waiting_pause_can_share_the_same_step_id(study, monkeypatch):

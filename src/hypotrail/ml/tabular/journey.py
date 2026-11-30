@@ -228,25 +228,34 @@ def _models_work(
     copy: Mapping, question: str, commands: list[dict], activities=("fit.baseline", "fit.baseline", "fit.linear", "fit.linear"),
     *, question_template="question_answered_by_run",
 ) -> dict:
-    guide_copy = copy["guide"]
-    detail = guide_copy[question_template].format(question=question)
-    lines = []
-    for activity in activities[-len(commands):]:
-        lead = guide_copy["scheduled_activity"].format(activity=_guide_activity_words(activity, copy["audience"]), on="")
-        lines.append(f"{lead} {detail}")
+    lines = _scheduled_work_lines(copy, question, activities[-len(commands):], question_template)
     return {"text": [{"text": "\n".join(lines)}], "commands": commands}
 
 
-def _variant_work_confirmation(audience: Mapping, selection: Mapping) -> str:
+def _scheduled_work_lines(copy: Mapping, question: str, activities: Sequence[str], question_template: str) -> list[str]:
+    guide_copy = copy["guide"]
+    detail = guide_copy[question_template].format(question=question)
+    lines = []
+    for activity in activities:
+        lead = guide_copy["scheduled_activity"].format(activity=_guide_activity_words(activity, copy["audience"]), on="")
+        lines.append(f"{lead} {detail}")
+    return lines
+
+
+def _variant_work_preview(work: dict, copy: Mapping, engine: Mapping, selection: Mapping) -> None:
     activities = ("fit.variant", "fit.variant:2", "fit.variant:3")[:len(selection["adopted"])]
-    names = tuple(_guide_activity_words(activity, audience) for activity in activities)
-    baseline = audience["model_words"]["fit.baseline"]
-    candidates = (audience["model_words"]["fit.linear"], *names)
-    return "\n".join([
-        *(f"Fit {name}." for name in names[len(selection.get("fits", ())):]),
-        *(f"Assess {name} on Development." for name in names[len(selection.get("assessments", ())):]),
-        *(f"Compare {baseline} with {name} on Development." for name in candidates[len(selection.get("comparisons", ())):]),
-    ])
+    fits = activities[len(selection.get("fits", ())):]
+    assessments = activities[len(selection.get("assessments", ())):]
+    comparisons = ("evaluate.regression",) * (len(activities) + 1 - len(selection.get("comparisons", ())))
+    lines = [
+        *_scheduled_work_lines(copy, engine[_MODEL_VARIANT]["question"], (*fits, *assessments), "decision_after_run"),
+        *_scheduled_work_lines(copy, engine["model_choice"]["question"], comparisons, "decision_after_run"),
+    ]
+    commands = ["run"] * len(fits) + ["assess"] * len(assessments) + ["compare"] * len(comparisons)
+    work["text"] = [{"text": "\n".join(lines)}]
+    pending = commands[len(work["commands"]):]
+    if pending:
+        work["deferred_commands"] = pending
 
 
 def _training_resolver(summary: tuple[str, dict]):
@@ -540,7 +549,7 @@ def read(
                                         question_template="decision_after_run",
                                     )
                                 if work is not None:
-                                    work["confirmation_text"] = _variant_work_confirmation(copy["audience"], model_selection)
+                                    _variant_work_preview(work, copy, content["engine"], model_selection)
                                     steps["current"]["work"] = work
                             variant_row = next(row for row in steps["list"] if row["step"] == _MODEL_VARIANT)
                             if variant_row["state"] == "done":
