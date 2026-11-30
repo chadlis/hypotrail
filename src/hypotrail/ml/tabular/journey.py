@@ -988,17 +988,17 @@ def _model_choice_picker(checked: Mapping, selected: str | None = None) -> tuple
             "value": {"id": selected, "words": restatement}, "proposal": _guided_proposal(_MODEL_CHOICE, restatement, copy),
         }
     guide_copy = copy["guide"]
-    automation = copy["automation"]
-    summary = guide_copy["decision_summary"]["model_choice"].replace(
-        automation["mae_name"], automation[f'{checked["metric"]}_name'],
-    )
-    criterion = guide_copy["criterion_status"]
-    status = automation["criterion_status"][checked["criterion"]["assessment"]["status"]]
-    outcome = criterion["line"].format(status=status, population=criterion["development"])
+    summary = guide_copy["decision_summary"]["model_choice"]
+    status = checked["criterion"]["assessment"]["status"]
+    if status != "not_assessed":
+        criterion = guide_copy["criterion_status"]
+        words = copy["legacy_zero_copy"]["uncertain"] if status == "uncertain" else criterion[status]
+        outcome = criterion["line"].format(status=words, population=criterion["development"])
+        summary = f"{summary} {outcome}"
     return {
         "question": copy["pickers"]["questions"]["model_choice"], "choice_options": options,
         "cited_ids": citations,
-    }, {"digest": [f"{summary} {outcome}"]}
+    }, {"digest": [summary]}
 
 
 def _variant_review(study, spec, workload) -> tuple[guide.PauseContext, guide.PauseTemplates]:
