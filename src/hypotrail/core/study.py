@@ -136,6 +136,14 @@ def attempt_manifest_path(attempt_id: str) -> str:
     return f"{ATTEMPTS_DIR}/{attempt_id}/{MANIFEST_NAME}"
 
 
+def read_owned_spec(study) -> dict:
+    """Read the StudySpec through a pinned handle to its singly linked regular file."""
+    with artifacts.open_owned(Path(study), STUDY_FILE) as source:
+        spec = canonical.loads(source.read())
+    contracts.validate(spec)
+    return spec
+
+
 def read_spec(study) -> dict:
     """The StudySpec of `study`, validated against the contract schema."""
     path = Path(study) / STUDY_FILE
