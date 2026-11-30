@@ -885,7 +885,8 @@ def _assess(args, *, models=None) -> int:
     else:
         from hypotrail.ml.tabular import models_records
 
-        record = models_records.assess_model(
+        score = models_records.assess_variant if isinstance(models, models_records.VariantEvidence) else models_records.assess_model
+        record = score(
             args.study, models, args.observations, args.scorer, args.references, read_sequence=args.read_sequence,
         )
     if evaluator.inside():
@@ -1456,8 +1457,10 @@ def _models_child_command(args, handler):
     models = journey.models_handoff(args.study, spec, workload) if workload is not None else None
     if models is None:
         raise _advance_refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered.")
-    if isinstance(models, models_records.VariantEvidence) and handler is not _run_ml:
-        raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")
+    if isinstance(models, models_records.VariantEvidence):
+        pending_handler = _run_ml if len(models.fits) < len(models.chosen) else _assess
+        if handler is not pending_handler:
+            raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")
     return handler(args, models=models)
 
 

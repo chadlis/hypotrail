@@ -677,6 +677,27 @@ def variant_commands(evidence: VariantEvidence) -> list[dict]:
     return [_run_command(configuration, request) for configuration, request in zip(evidence.chosen[start:], requests[start:], strict=True)]
 
 
+def pending_variant_assessment(
+    evidence: ModelsEvidence, selection: Mapping,
+) -> tuple[VariantEvidence, list[dict]] | None:
+    """Schedule Assessments only while the selected fits and Assessment prefix end at this cursor."""
+    chosen = selection["adopted"]
+    fits = selection.get("fits", ())
+    assessments = selection.get("assessments", ())
+    if len(fits) != len(chosen) or len(assessments) >= len(fits):
+        return None
+    decision = selection["decision"]
+    if evidence.sequence != decision["write_sequence"] + 1 + 2 * (len(fits) + len(assessments)):
+        return None
+    commands = [
+        {"command": "assess", "arguments": [
+            f"--observations={fit.observation_set_id}", f"--scorer={evidence.scorer_id}", f"--references={assess.REFERENCES_ID}",
+        ]}
+        for fit in fits[len(assessments):]
+    ]
+    return VariantEvidence(evidence, decision, chosen, fits), commands
+
+
 def variant_requests(spec: Mapping, decision: Mapping, chosen: Sequence[str]) -> tuple[str, ...]:
     """Derive a request for each ordered slot of the recorded Variants selection."""
     return tuple(

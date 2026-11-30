@@ -501,15 +501,21 @@ def read(
                             models_row["panel_line"] = [{"text": companion["lines"]["path_figure"].format(
                                 step=models_row["name"], figure=companion["figure_labels"]["diagnostics"],
                             )}]
-                            variant = models_records.pending_variant(models, model_selection)
-                            if variant is not None and part in ("pause", "all"):
-                                if capture_models is not None:
-                                    capture_models(variant)
-                                activities = ("fit.variant", "fit.variant:2", "fit.variant:3")[:len(variant.chosen)]
-                                steps["current"]["work"] = _models_work(
-                                    copy, content["engine"][_MODEL_VARIANT]["question"], models_records.variant_commands(variant), activities,
-                                    question_template="decision_after_run",
+                            if part in ("pause", "all"):
+                                variant = models_records.pending_variant(models, model_selection)
+                                pending = (
+                                    (variant, models_records.variant_commands(variant)) if variant is not None
+                                    else models_records.pending_variant_assessment(models, model_selection)
                                 )
+                                if pending is not None:
+                                    variant, commands = pending
+                                    if capture_models is not None:
+                                        capture_models(variant)
+                                    activities = ("fit.variant", "fit.variant:2", "fit.variant:3")[:len(variant.chosen)]
+                                    steps["current"]["work"] = _models_work(
+                                        copy, content["engine"][_MODEL_VARIANT]["question"], commands, activities,
+                                        question_template="decision_after_run",
+                                    )
                             variant_row = next(row for row in steps["list"] if row["step"] == _MODEL_VARIANT)
                             if variant_row["state"] == "done":
                                 variant_row["panel_line"] = [{"text": companion["lines"]["path_figure"].format(
