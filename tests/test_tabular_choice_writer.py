@@ -270,6 +270,7 @@ def test_later_criterion_reapplies_to_the_same_completed_comparisons(development
     with export.open(newline="") as source:
         rows = list(csv.DictReader(source))
     for row in rows:
+        row["cylinders"] = 4
         row["weight"] = (0, 1, 1, 0, 1, 2)[int(row["row_id"].removeprefix("dev-")) - 1]
     with export.open("w", newline="") as target:
         writer = csv.DictWriter(target, rows[0].keys(), lineterminator="\n")
@@ -306,6 +307,12 @@ def test_later_criterion_reapplies_to_the_same_completed_comparisons(development
         second = models_records.choice_selection_evidence(current, criterion_for=chosen[-1])
     assert second["comparison_ids"] == first["comparison_ids"] == tuple(comparisons)
     assert second["one_se"] == first["one_se"]
+    linear_choice = models_records.choice_selection_evidence(current, criterion_for="linear")
+    assert linear_choice["criterion"]["assessment"]["status"] == "not_met"
+    assert linear_choice["criterion"]["decision_id"] == revised["decision_id"]
+    proposal, templates = journey._model_choice_picker(linear_choice, "fit.linear")
+    assert proposal == {"restatement": "The linear model", "cited_ids": comparisons}
+    assert templates["value"] == {"id": "fit.linear", "words": "The linear model"}
     assert models_records.choice_selection_evidence(current)["comparison_ids"] == tuple(comparisons)
     assert second["criterion"]["measure_decision_id"] == measure["decision_id"]
     assert second["criterion"]["decision_id"] == revised["decision_id"]

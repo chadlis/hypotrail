@@ -1142,7 +1142,7 @@ def _model_choice_picker(checked: Mapping, selected: str | None = None) -> tuple
         if configuration == "linear":
             assessment = checked["criterion"]["assessment"]
             if (checked["one_se"] or {}).get("pick") != "linear" or assessment["status"] != "met" or assessment["business_met"] is False:
-                restatement = None
+                restatement = option["label"]
         if restatement is None:
             raise study_write.invalid_arguments("That model choice has no available proposal.", study_write.JOURNEY)
         return {"restatement": restatement, "cited_ids": citations}, {
