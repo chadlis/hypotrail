@@ -117,13 +117,14 @@ def assess_locked(
             details={"scorer": scorer.id, "scorer_domain": scorer.domain, "observation_set_domain": scorers.REGRESSION},
         )
     observation, manifest, references = development_observation_record(study, spec, observation_set_id, stage=STAGE)
-    return _publish_assessment(study, write, spec, observation, manifest, references, scorer)
+    return publish_development_assessment(study, write, spec, observation, manifest, references, scorer)
 
 
-def _publish_assessment(
+def publish_development_assessment(
     study: Path, write: study_write.Write, spec: dict, observation: dict, manifest: dict,
     references: dict, scorer: scorers.Scorer, *, first_count: int | None = None, read_verified=None,
 ) -> dict:
+    """Score and publish under the Assessment lock, using the verified Models count for a first Assessment."""
     observation_set_id = observation["observation_set_id"]
     expected, values, predictions = read_development_observations(
         study, observation, references, stage=STAGE, read_verified=read_verified,

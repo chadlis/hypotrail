@@ -192,7 +192,7 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
         assert code == 0 and err == "", scored
 
         def score(folder=study, identifier=observations, scorer=scorer_id, handoff=initial):
-            return models_records._assess_model(
+            return models_records.assess_model(
                 folder, handoff, identifier, scorer, "tabular_dev", read_sequence=len(entries),
             )
 

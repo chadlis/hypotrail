@@ -35,6 +35,7 @@ import io
 import math
 import uuid
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from hypotrail.core import artifacts, canonical, contracts, exposure, rescoring, revisions, scorers, study_write
 from hypotrail.core import study as layout
@@ -43,6 +44,9 @@ from hypotrail.core.errors import InvalidInputError
 from hypotrail.ml import ranking_assess, single_features
 from hypotrail.ml.partitions import PUBLIC_CHECK, requires_exposure
 from hypotrail.ml.study import live_basis as _live_basis
+
+if TYPE_CHECKING:
+    from hypotrail.ml.tabular.models_records import ModelsEvidence
 
 STAGE = "assess"
 PER_ITEM_COLUMNS = ["row_id", "execution_status", "criterion", "state", "value", "reason"]
@@ -128,6 +132,7 @@ def assess(
     read_sequence: int | None = None,
     notes: list | None = None,
     run_tool: bool = False,
+    _models_evidence: "ModelsEvidence | None" = None,
 ) -> dict:
     """Write and return a new Assessment of the Observation set by the Scorer, against the References set.
 
@@ -141,12 +146,22 @@ def assess(
     layout.read_spec(study)  # a folder that is no Study is refused before a lock file is created in it
     with study_write.locked(study, study_write.ASSESS, read_sequence=read_sequence, evaluator_stage=STAGE, run_tool=run_tool) as write:
         write.require_current()
-        return _assess_locked(study, write, observation_set_id, scorer_id, references_id, examples_dir, notes if notes is not None else [], run_tool)
+        return _assess_locked(
+            study, write, observation_set_id, scorer_id, references_id, examples_dir,
+            notes if notes is not None else [], run_tool, _models_evidence,
+        )
 
 
-def _assess_locked(study: Path, write, observation_set_id: str, scorer_id: str, references_id: str, examples_dir, notes: list, run_tool: bool) -> dict:
+def _assess_locked(
+    study: Path, write, observation_set_id: str, scorer_id: str, references_id: str, examples_dir, notes: list,
+    run_tool: bool, models_evidence: "ModelsEvidence | None" = None,
+) -> dict:
     spec = layout.read_spec(study)
     scorer = scorers.get(scorer_id)
+    if models_evidence is not None:
+        from hypotrail.ml.tabular.models_records import assess_model_locked
+
+        return assess_model_locked(study, write, spec, models_evidence, observation_set_id, scorer, references_id)
     if layout.tabular_workload_ref(spec) is not None:
         from hypotrail.ml.tabular.assess import assess_locked as assess_tabular
 
