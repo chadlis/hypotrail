@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from _study_helpers import ROOT, run_cli, run_json
+from _study_helpers import ROOT, run_cli, run_json, without_path_words
 from test_tabular_feature_availability import _read
 from test_tabular_init import members_ref
 from test_tabular_split_pause import _adoption, _advance, _authorize_split, _reach_split
@@ -73,7 +73,7 @@ def test_current_error_metric_matches_the_approved_pause(tmp_path, monkeypatch):
     full = _read(study, "path")["steps"]
     assert full == _read(study, "all")["steps"]
     assert len(full["list"]) == full["total"] == 14
-    assert read["steps"] == {**full, "list": full["list"][:5]}
+    assert without_path_words(read["steps"]) == without_path_words({**full, "list": full["list"][:5]})
     assert write_journal.entries(study) == before
 
 

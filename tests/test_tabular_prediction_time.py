@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from _study_helpers import ROOT, run_cli, run_json
+from _study_helpers import ROOT, run_cli, run_json, without_path_words
 from test_tabular_init import initialize, inputs, members_ref
 
 from hypotrail.core import decisions, lock, write_journal
@@ -57,7 +57,7 @@ def test_current_prediction_time_matches_the_approved_english_pause(tmp_path, in
     assert code == 0 and err == ""
     assert len(path["steps"]["list"]) == 14
     assert path["steps"] == full["steps"]
-    assert read["steps"] == {**path["steps"], "list": path["steps"]["list"][:2]}
+    assert without_path_words(read["steps"]) == without_path_words({**path["steps"], "list": path["steps"]["list"][:2]})
     assert read["steps"]["recap"] == expected["plan_recap"]
     pause = read["pause"]
     assert pause["position"] == {**old_pause["position"], "n": 2}

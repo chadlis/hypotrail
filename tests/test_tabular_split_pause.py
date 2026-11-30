@@ -5,7 +5,7 @@ import hashlib
 import json
 
 import pytest
-from _study_helpers import ROOT, run_cli, run_json
+from _study_helpers import ROOT, run_cli, run_json, without_path_words
 from test_tabular_feature_availability import _feature_arguments, _read
 from test_tabular_init import members_ref, tabular_inputs
 from test_tabular_prediction_time import _continue_from_data_card, _prediction_time_arguments
@@ -121,7 +121,7 @@ def test_current_split_matches_the_approved_pause_without_opening_memberships(
     for complete in (path["steps"], full["steps"]):
         assert len(complete["list"]) == complete["total"] == 14
         assert complete == path["steps"]
-        assert reached == {**complete, "list": complete["list"][:4]}
+        assert without_path_words(reached) == without_path_words({**complete, "list": complete["list"][:4]})
         assert complete["list"][3]["results"] == []
     assert write_journal.entries(study) == before
     assert exposure.entries(study) == exposures
@@ -320,7 +320,7 @@ def test_current_split_adoption_advances_real_target_free_work(tmp_path, monkeyp
     assert queued["steps"]["list"][3]["state"] == "current"
     assert queued["steps"]["list"][3]["results"] == []
     assert "panel_line" not in queued["steps"]["list"][3]
-    assert _read(study, "path")["steps"] == queued["steps"]
+    assert without_path_words(_read(study, "path")["steps"]) == without_path_words(queued["steps"])
     _assert_refreshed_answer_replay(study, queued, command, progress, monkeypatch)
     code, refused, _ = _advance(study, before["write_sequence"], "synthetic-stale-advance")
     assert code != 0 and refused["error"]["code"] == "STUDY_CHANGED", refused

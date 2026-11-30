@@ -113,17 +113,26 @@ def recorded_action(step_name: str, record: Mapping) -> str:
 
 def recorded_decision(step_name: str, record: Mapping, value: Mapping | str, copy: Mapping[str, str]) -> str:
     """Render the guided receipt from the recorded words and proposal."""
-    from hypotrail.core.journey_words import restates
-
     words = record["words"]
     messages = "\n".join(words["texts"])
     restatement = record["question"].rsplit("\n\n", 1)[0]
     picked = words["channel"] == "chat_choice"
-    basis = "restated" if not picked and restates(messages, restatement, value) else "endorsed"
+    basis = decision_basis(record, value)
     return copy["card"].format(
         step_name=step_name, restatement=restatement, words=messages,
         basis=copy[basis], mode=copy["picked" if picked else "typed"],
     )
+
+
+def decision_basis(record: Mapping, value: Mapping | str) -> str:
+    """The old basis of a recorded answer: "restated" when the typed words repeat the value, "endorsed" otherwise
+    (OLD commands.py:1666-1683)."""
+    from hypotrail.core.journey_words import restates
+
+    words = record["words"]
+    if words["channel"] == "chat_choice":
+        return "endorsed"
+    return "restated" if restates("\n".join(words["texts"]), record["question"].rsplit("\n\n", 1)[0], value) else "endorsed"
 
 
 def step_decisions(history: Sequence[dict]) -> tuple[dict, dict]:

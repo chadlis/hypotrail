@@ -24,6 +24,15 @@ def without(value, keys):
     return value
 
 
+def chat_cards(cards):
+    """The cards as the read tool gives them: each question without its other charts, citations and source (D-634)."""
+    return {**cards, "steps": [
+        {**step, "questions": [{key: value for key, value in question.items() if key not in ("other_charts", "cites", "source")}
+                               for question in step["questions"]]}
+        for step in cards["steps"]
+    ]}
+
+
 def test_each_reachable_state_reads_within_the_bound_with_its_pause_and_no_key_path(tmp_path, inputs):
     study = tmp_path / "auto-mpg"
     initialize(inputs, study)
@@ -45,7 +54,7 @@ def test_each_reachable_state_reads_within_the_bound_with_its_pause_and_no_key_p
         code, cards_read = cli("journey", f"--study={study}", "--part=cards", "--step=current", "--json")
         assert code == 0
         assert json.loads(cards["text"].split("\n", 1)[1]) == {
-            "write_sequence": cards_read["write_sequence"], "cards": without(cards_read["cards"], ("chart_data", "key_paths")),
+            "write_sequence": cards_read["write_sequence"], "cards": chat_cards(without(cards_read["cards"], ("chart_data", "key_paths"))),
         }
         states += 1
     # Main serves step 1 and the finished journey; the wired journey (T19, T19b) adds the other states to this same walk, which ends at

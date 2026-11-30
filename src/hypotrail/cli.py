@@ -374,7 +374,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     journey = commands.add_parser("journey", help="read the accompanied journey of a tabular Study")
     journey.add_argument("--study", type=Path, metavar="DIR", help="the Study to read")
-    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "preparation-quality", "all"), default="all")
+    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "preparation-quality", "data", "evidence", "all"), default="all")
     journey.add_argument("--quality-part", choices=("first", "second"))
     journey.add_argument("--at-sequence", type=_read_sequence_value, metavar="N")
     journey.add_argument("--step", default="current", metavar="ID|current")
@@ -1198,10 +1198,16 @@ def _journey(args) -> int:
             picked_late = args.step = waiting["id"]
     if error := journey.argument_error(args.step, args.value, part=args.part):
         args.journey_parser.error(error)
+    if args.part in ("data", "evidence") and not args.json:
+        args.journey_parser.error("The data and evidence parts are read with --json.")
     read = journey.read(
         args.study, spec, workload, part=args.part, since=args.since, language=args.lang,
         step=args.step, value=args.value, quality_part=args.quality_part, at_sequence=args.at_sequence,
     )
+    if args.part in ("data", "evidence"):
+        # The panel's views of the registered values (#306): a JSON object, never a chat answer.
+        print(json.dumps({"ok": True, **read}, ensure_ascii=False, separators=(",", ":")))
+        return EXIT_OK
     if quality_read:
         if args.json:
             print(json.dumps({"ok": True, **read}, ensure_ascii=False, separators=(",", ":")))

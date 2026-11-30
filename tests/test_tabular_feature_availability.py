@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from _study_helpers import ROOT, run_cli, run_json
+from _study_helpers import ROOT, run_cli, run_json, without_path_words
 from test_tabular_init import inputs, members_ref
 from test_tabular_prediction_time import _continue_from_data_card, _prediction_time_arguments
 
@@ -108,7 +108,7 @@ def test_current_default_feature_pause_matches_the_approved_read_and_fits(at_fea
     for part in ("path", "all"):
         complete = _read(study, part)["steps"]
         assert len(complete["list"]) == complete["total"] == 14
-        assert reached == {**complete, "list": complete["list"][:3]}
+        assert without_path_words(reached) == without_path_words({**complete, "list": complete["list"][:3]})
     assert write_journal.entries(study) == entries
 
 
