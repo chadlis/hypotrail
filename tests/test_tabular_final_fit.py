@@ -64,3 +64,24 @@ def test_the_final_refit_applies_the_adopted_preparation_learned_on_development_
     assert refit["fitted"]["log_transform"] == ["x"]
     expected = design.pipeline(alpha).fit(fitted, np.asarray(targets)).predict(pending)
     assert predictions == pytest.approx(tuple(expected.tolist()))
+
+
+def test_the_ebm_final_fit_learns_the_adopted_preparation_on_development_rows_only(monkeypatch):
+    from hypotrail.ml.tabular import families
+
+    preparation = Preparation(numeric=("x", "y"), categorical=("group",), fold_preparation=PLAN)
+    development, final = _rows(60), _rows(12, final=True, seed=1)
+    calls = []
+    native = configuration.prepare_fold
+
+    def spy(training, evaluation, features, plan, **options):
+        calls.append({"training": list(training), "evaluation": list(evaluation), "plan": plan})
+        return native(training, evaluation, features, plan, **options)
+
+    monkeypatch.setattr(configuration, "prepare_fold", spy)
+    predictions, parameters = families.fit_final("ebm", development, _target(development), final, preparation)
+    assert len(predictions) == len(final) and parameters["tuning"]["choice"]["value"] in families.FAMILY_GRIDS["ebm"]
+    assert calls and all(call["plan"] is PLAN for call in calls)
+    assert all(not row["_final"] for call in calls for row in call["training"])
+    refit = calls[-1]
+    assert len(refit["training"]) == len(development) and all(row["_final"] for row in refit["evaluation"])

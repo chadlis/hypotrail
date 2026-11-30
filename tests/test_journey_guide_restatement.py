@@ -231,6 +231,8 @@ def test_choosing_the_tuned_ridge_is_restated_by_the_guide_through_the_end(model
     assert final["pause"]["id"] == "final_test"
     _guide_pause(final["pause"], "open")
     assert final["pause"]["then"]["commands"][2]["arguments"][1] == "--config=ridge_nested_cv"
+    # No option is recommended, so no "Recommended: …" line either.
+    assert "Recommended:" not in "".join(segment["text"] for segment in final["pause"]["digest"])
     opened = "You open the final test once, for the tuned ridge and the criterion fixed in advance."
     code, reply = _answer(study, final, restatement=opened, request_id="ridge-13")
     assert code == 0, reply

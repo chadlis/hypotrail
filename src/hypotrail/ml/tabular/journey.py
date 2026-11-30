@@ -1126,7 +1126,9 @@ def _final_test_pause(spec, workload, declaration, offer, copy):
     if offer["configuration"] != late.LINEAR:
         # The fixed sentence names the linear model: another chosen model is restated by the guide (owner decision "A").
         context, guided = _guide_restated(FINAL_TEST_VALUE, [offer["attempt"]])
-        return context, {**templates, **guided, "proposal": None}, values
+        # No option is recommended for the guide's sentence, so the digest gives no "Recommended: …" line either.
+        digest = [guide_copy["decision_summary"][_FINAL_TEST]]
+        return context, {**templates, **guided, "digest": digest, "proposal": None}, values
     return {"restatement": restatement, "cited_ids": [offer["attempt"]]}, templates, values
 
 
