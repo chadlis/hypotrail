@@ -21,17 +21,21 @@ for (const screen of ["10-models", "11-model_variant"]) {
   });
 }
 
-test("the variant budget line equals the reference at step 11 and shows only at steps 11 and 12", async (t) => {
+test("the variant budget line equals the reference at steps 11 and 12 and shows only there", async (t) => {
   const evaluate = await chartPage(t);
-  const reference = matching(fixture("11-model_variant").current, (e) => e.tag === "div" && e.classes.includes("sc-budget"), 6)[0];
-  const budget = (step: string) => evaluate(`(() => {
-    const chartState = ${JSON.stringify(state("11-model_variant"))};
+  const budgetOf = (screen: string, part: "current" | "review") =>
+    matching(fixture(screen)[part], (e) => e.tag === "div" && e.classes.includes("sc-budget"), 6)[0];
+  const budget = (name: string, step: string) => evaluate(`(() => {
+    const chartState = ${JSON.stringify(state(name))};
     const node = Hypotrail.parts.stepcard.budget(ChartHarness.context(chartState), { step: ${JSON.stringify(step)} });
     return node ? ChartHarness.render([node]) : null;
   })()`);
-  assert.deepEqual(await budget("model_variant"), reference);
-  assert.deepEqual((await budget("model_choice"))[0].classes, ["sc-budget"]);
-  assert.equal(await budget("models"), null);
+  assert.deepEqual(await budget("11-model_variant", "model_variant"), budgetOf("11-model_variant", "current"));
+  // The review of screen 11 is the state of step 12: two of the three variants used.
+  const used = budgetOf("11-model_variant", "review");
+  assert.deepEqual(used.filter((e) => e.tag === "i").map((e) => e.classes), [["sc-u"], ["sc-u"], []]);
+  assert.deepEqual(await budget("11-model_variant-done", "model_choice"), used);
+  assert.equal(await budget("11-model_variant", "models"), null);
 });
 
 test("step 10's model dots draw the engine's per-fold errors and their means", async (t) => {
@@ -45,6 +49,18 @@ test("step 10's model dots draw the engine's per-fold errors and their means", a
   assert.deepEqual(texts(drawn).filter((x) => /^\d+\.\d\d$/.test(x)), ["7.17", "3.70"]);
   assert.deepEqual(texts(drawn).filter((x) => /^[A-Z]/.test(x)), ["The reference (predict the mean)", "The linear model"]);
   assert.equal(drawn.filter((e) => e.tag === "circle").length, 5 + 1 + 5 + 1 + 2);
+  // Each fold dot sits at its engine value on the shared axis (12 + (v - lo) / (hi - lo) * 276, lo and hi the whole units
+  // around the folds): read back, the dots give the per-fold errors the independent count finds.
+  const folds = await evaluate(`(() => {
+    const chartState = ${JSON.stringify(state("10-models"))};
+    const question = chartState.card.questions.find((q) => q.id === "models.beat");
+    const [svg] = Hypotrail.components.stepChart(ChartHarness.context(chartState), question, chartState.card);
+    const xs = [...svg.querySelectorAll('circle[data-mark="fold"]')].map((c) => Number(c.getAttribute("cx")));
+    return xs;
+  })()`);
+  const all = [6.69, 7.29, 5.30, 5.78, 10.79, 3.11, 3.79, 2.40, 2.94, 6.26];
+  const [lo, hi] = [Math.floor(Math.min(...all)), Math.ceil(Math.max(...all))];
+  assert.deepEqual(folds.map((x: number) => (lo + ((x - 12) * (hi - lo)) / 276).toFixed(2)), all.map((v) => v.toFixed(2)));
   const others = drawn.filter((e) => e.tag === "summary").map((e) => e.text);
   assert.deepEqual(others, ["Other charts (1)"]);
 });
@@ -54,6 +70,15 @@ test("step 10's observed-against-predicted plot is square, on the development ro
   const drawn = await section(evaluate, state("10-models"), "models.where");
   const svg = drawn.find((e) => e.data.includes("data-observed-predicted"));
   assert.ok(svg);
+  const domains = await evaluate(`(() => {
+    const chartState = ${JSON.stringify(state("10-models"))};
+    const question = chartState.card.questions.find((q) => q.id === "models.where");
+    const [plot] = Hypotrail.components.stepChart(ChartHarness.context(chartState), question, chartState.card);
+    return ["data-observed-predicted", "data-x-domain", "data-y-domain"].map((name) => plot.getAttribute(name)).concat(question.source.slot);
+  })()`);
+  assert.equal(domains[0], "fit.linear");
+  assert.equal(domains[1], domains[2]);
+  assert.equal(domains[3], "diag.regression");
   assert.ok(texts(drawn).includes("perfect prediction"));
   assert.ok(texts(drawn).includes("observed (mpg) ↑"));
   assert.ok(texts(drawn).includes("predicted (mpg) →"));
@@ -78,7 +103,7 @@ test("step 11's bias by period, once computed, says what the old panel said on t
   assert.ok(texts(bars).includes("← over-predicted · mean bias (mpg) · under-predicted →"));
 });
 
-test("nested_cv, which the old panel never drew, says the chart is not available", async (t) => {
+test("nested_cv, which the old dispatcher (stepcharts.js CHARTS at 4ef4925) has no entry for, says the chart is not available", async (t) => {
   const evaluate = await chartPage(t);
   const drawn = await evaluate(`(() => {
     const ctx = ChartHarness.context({ snapshot: {}, values: { byId: {}, bySlot: {} }, nextAction: { kind: "decision" } });
