@@ -87,7 +87,7 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
                 development_sha256=pin,
             )
         assert write_journal.entries(study) == before
-        return result
+        return result.progress
 
     assert progress() == bind() == (None, None)
     with pytest.raises(IntegrityError, match="Models"):
@@ -206,6 +206,57 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
         study, baseline_assessment_id=baseline.assessment_id, linear_assessment_id=linear.assessment_id,
     )
     assert verified["unit"] == "mpg"
+
+    def no_inventory(*_args, **_kwargs):
+        pytest.fail("Models diagnostics used a broad lookup")
+
+    model_folders = {f"attempts/{model.attempt_id}" for model in (baseline, linear)}
+    assessment_paths = {study / "assessments" / model.assessment_id / "assessment.json" for model in (baseline, linear)}
+    opened_assessments = []
+    export_pins = []
+    original_open, read_export = Path.open, development.read
+
+    def exact_artifact(folder, ref):
+        if ref["role"] not in ("memberships", "tabular_sampling"):
+            assert str(Path(ref["path"]).parent) in model_folders
+        return read_verified(folder, ref)
+
+    def exact_assessment(path, *args, **kwargs):
+        if path.name == "assessment.json":
+            assert path in assessment_paths
+            opened_assessments.append(path)
+        assert path.name != "per_item.csv"
+        return original_open(path, *args, **kwargs)
+
+    def pinned_export(folder, spec, declared, *, expected_digest):
+        assert expected_digest == pin
+        export_pins.append(expected_digest)
+        return read_export(folder, spec, declared, expected_digest=expected_digest)
+
+    def diagnose(entries):
+        bound = models_records.models_evidence(
+            study, spec, declaration, entries, decision, preparation=prepared, evidence=selected,
+            kept_uncertain=(), measure="mae", development_sha256=pin,
+        )
+        return models_records.models_diagnostics(bound)
+
+    with monkeypatch.context() as guard:
+        guard.setattr(decisions, "history", no_inventory)
+        guard.setattr(decisions, "latest_applicable", no_inventory)
+        guard.setattr(layout, "assessment_records", no_inventory)
+        guard.setattr(layout, "attempt_ids", no_inventory)
+        guard.setattr(layout, "find_assessment", no_inventory)
+        guard.setattr(layout, "find_observation_set", no_inventory)
+        guard.setattr(Preparation, "from_study", no_inventory)
+        guard.setattr(artifacts, "read_verified", exact_artifact)
+        guard.setattr(Path, "open", exact_assessment)
+        guard.setattr(development, "read", pinned_export)
+        with pytest.raises(IntegrityError, match="Models"):
+            diagnose(anchor)
+        assert not opened_assessments and not export_pins
+        assert diagnose(journal) == verified
+    assert set(opened_assessments) == assessment_paths and len(opened_assessments) == 2
+    assert export_pins == [pin]
     assert write_journal.entries(study) == journal
 
 
