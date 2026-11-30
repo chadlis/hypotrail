@@ -26,7 +26,7 @@ const { panelOf, runCommand }: typeof PanelHarness = require("./panel-harness");
 type Given = {
   folder: string;
   input: Record<string, unknown>;
-  tool?: "hypotrail_read_study" | "hypotrail_run" | "hypotrail_check_text" | "hypotrail_advance";
+  tool?: "hypotrail_read_study" | "hypotrail_run" | "hypotrail_check_text" | "hypotrail_advance" | "hypotrail_answer";
   panelRecord?: boolean | "ranking_review";
   invokeAlone?: boolean;
 };
@@ -70,21 +70,25 @@ async function main(): Promise<void> {
   stub.state.folders = [given.folder];
   activate({ subscriptions: [], extensionPath: "" } as never);
   let text: string;
+  let confirmation: unknown;
   try {
     if (given.panelRecord) {
       text = await recordInPanel(given.input.words, given.panelRecord);
     } else {
       const tool = given.tool ?? "hypotrail_run";
-      if (tool !== "hypotrail_read_study" && tool !== "hypotrail_run" && tool !== "hypotrail_check_text" && tool !== "hypotrail_advance") throw new Error(`Tool outside the guide: ${tool}`);
+      if (tool !== "hypotrail_read_study" && tool !== "hypotrail_run" && tool !== "hypotrail_check_text" && tool !== "hypotrail_advance" && tool !== "hypotrail_answer") throw new Error(`Tool outside the guide: ${tool}`);
       const registered = stub.state.tools.find((each) => each.name === tool)!;
-      if (!given.invokeAlone) await registered.tool.prepareInvocation?.({ input: given.input }, {});
+      const prepared = given.invokeAlone ? undefined : await registered.tool.prepareInvocation?.({ input: given.input }, {});
+      if (tool === "hypotrail_answer" && prepared && typeof prepared === "object" && "confirmationMessages" in prepared) {
+        confirmation = prepared.confirmationMessages;
+      }
       const result = await registered.tool.invoke({ input: given.input, toolInvocationToken: undefined }, {});
       text = result.content.map((part) => (part as { value: string }).value).join("");
     }
   } catch (error) {
     text = (error as Error).message;
   }
-  process.stdout.write(JSON.stringify({ text, calls }));
+  process.stdout.write(JSON.stringify({ text, calls, confirmation }));
 }
 
 void main();

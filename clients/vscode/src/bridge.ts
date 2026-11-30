@@ -181,6 +181,26 @@ export async function recordDecision(root: string, study: string, decision: Deci
   return outcome.outcome === "no_answer" ? { ...outcome, note: contract.write_no_answer_words } : outcome;
 }
 
+type JourneyAnswer = {
+  pauseId: string;
+  optionId: string;
+  valueId?: string;
+  words?: string[];
+  requestId: string;
+  readSequence: number;
+};
+
+export async function answerJourney(root: string, study: string, answer: JourneyAnswer): Promise<Outcome> {
+  const outcome = await start(root, [
+    "journey", "answer", `--study=${study}`, `--pause=${answer.pauseId}`, `--option=${answer.optionId}`,
+    ...(answer.valueId === undefined ? [] : [`--value=${answer.valueId}`]),
+    ...(answer.words ?? []).map((message) => `--words=${message}`),
+    `--channel=${answer.words === undefined ? "chat_choice" : "chat_relayed"}`,
+    `--request-id=${answer.requestId}`, `--read-sequence=${answer.readSequence}`, "--json",
+  ], contract.write_timeout_ms);
+  return outcome.outcome === "no_answer" ? { ...outcome, note: contract.write_no_answer_words } : outcome;
+}
+
 // A refusal can still report earlier completed writers, so keep its whole output object.
 export function advanceJourney(root: string, study: string, readSequence: number, requestId: string): Promise<Outcome> {
   const args = ["journey", "advance", `--study=${study}`, `--read-sequence=${readSequence}`, `--request-id=${requestId}`, "--json"];
