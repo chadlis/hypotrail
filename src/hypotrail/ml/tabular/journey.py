@@ -974,10 +974,13 @@ def _model_choice_picker(checked: Mapping, selected: str | None = None) -> tuple
     options.append({"id": "fit.baseline", "label": models["fit.baseline"].capitalize(), "recommended": False})
     citations = list(checked["comparison_ids"])
     if selected is not None:
-        offered = {option["id"]: name for option, name in zip(options, ("linear", *variants, "mean_baseline"), strict=True)}
-        configuration = offered.get(selected)
-        statements = copy["model_choice_proposals"]
-        restatement = statements.get(configuration)
+        restatement = None
+        configuration = None
+        for option, name in zip(options, ("linear", *variants, "mean_baseline"), strict=True):
+            if option["id"] == selected:
+                configuration = name
+                restatement = copy["model_choice_proposals"].get(name, option["label"])
+                break
         if configuration == "linear":
             assessment = checked["criterion"]["assessment"]
             if (checked["one_se"] or {}).get("pick") != "linear" or assessment["status"] != "met" or assessment["business_met"] is False:

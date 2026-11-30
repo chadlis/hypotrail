@@ -68,7 +68,7 @@ def _checked_models():
 
 @pytest.mark.parametrize("selected, pick, status, business_met", [
     ("fit.linear", "ebm", "met", True), ("fit.linear", "linear", "uncertain", True),
-    ("fit.linear", "linear", "met", False), ("fit.variant", "linear", "met", True),
+    ("fit.linear", "linear", "met", False),
     ("fit.variant:3", "linear", "met", True),
 ])
 def test_unsubstantiated_model_proposals_are_unavailable(selected, pick, status, business_met):
@@ -78,3 +78,24 @@ def test_unsubstantiated_model_proposals_are_unavailable(selected, pick, status,
     checked.update(one_se={"pick": pick}, criterion={"assessment": {"status": status, "business_met": business_met}})
     with pytest.raises(InvalidInputError):
         journey._model_choice_picker(checked, selected)
+
+
+@pytest.mark.parametrize("configurations", [
+    ("ridge_nested_cv", "ridge_weaker", "ridge_stronger"),
+    ("hgb", "drop_group:Engine"),
+    ("ridge_nested_cv",),
+])
+def test_variants_without_a_captured_proposal_repeat_the_offered_label(configurations):
+    # No approved capture records these selected restatements. The contract here is
+    # exact reuse of the offered label, including the variant's ordinal and change.
+    checked = _checked_models()
+    checked["configurations"] = dict.fromkeys(("linear", *configurations), [])
+    checked["comparison_ids"] = tuple(f"{name}-comparison" for name in checked["configurations"])
+    picker, _ = journey._model_choice_picker(checked)
+    transcript = json.loads((Path(__file__).parent / "fixtures/parity/reference-en/12-model_choice.chat.json").read_text())
+    for option in picker["choice_options"][1:-1]:
+        context, templates = journey._model_choice_picker(checked, option["id"])
+        label = option["label"]
+        assert context == {"restatement": label, "cited_ids": picker["cited_ids"]}
+        assert templates["value"] == {"id": option["id"], "words": label}
+        assert templates["proposal"] == transcript[3]["parts"][1]["text"].replace(transcript[4]["record"]["value"], label)
