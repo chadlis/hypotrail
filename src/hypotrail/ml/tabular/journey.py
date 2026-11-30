@@ -443,7 +443,7 @@ def read(
         if canonical.digest([spec["study_id"], journal]) != completed_final.snapshot_digest:
             raise _completed_path_unavailable()
         if since is not None and since > sequence:
-            raise write_journal._ahead(since, sequence)
+            raise write_journal.sequence_ahead(since, sequence)
         owned_decisions = models_records.verified_decision_index(study, journal)
         verified_opening = owned_decisions.get(completed_final.decision_id)
         if verified_opening is None or verified_opening["question_id"] != "journey:final_test":

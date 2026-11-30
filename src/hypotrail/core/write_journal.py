@@ -99,7 +99,8 @@ def read_sequence_fault(read_sequence) -> str | None:
     return None
 
 
-def _ahead(read_sequence: int, current: int) -> InvalidInputError:
+def sequence_ahead(read_sequence: int, current: int) -> InvalidInputError:
+    """Report a requested Write sequence beyond the captured journal."""
     return InvalidInputError(
         "WRITE_SEQUENCE_AHEAD",
         f"the write sequence read ({read_sequence}) is above the Study's ({current}); nothing was written",
@@ -117,7 +118,7 @@ def since(study, read_sequence: int, *, include_previous: bool = False) -> tuple
     """
     names = layout.record_names(study, JOURNAL_DIR)
     if read_sequence > len(names):
-        raise _ahead(read_sequence, len(names))
+        raise sequence_ahead(read_sequence, len(names))
     start = 0 if include_previous else read_sequence
     return len(names), [layout.read_record(study, f"{JOURNAL_DIR}/{name}") for name in names[start:]]
 
@@ -139,7 +140,7 @@ def require_current(study, read_sequence) -> None:
         return
     current = write_sequence(study)
     if read_sequence > current:
-        raise _ahead(read_sequence, current)
+        raise sequence_ahead(read_sequence, current)
     if read_sequence < current:
         raise study_changed(read_sequence, current, entries(study)[read_sequence:])
 
