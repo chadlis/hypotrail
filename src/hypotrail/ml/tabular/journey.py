@@ -9,7 +9,7 @@ from typing import Literal, NotRequired, TypedDict
 
 from ...core import artifacts, canonical, decisions, explorations, journey as guide, study_write, write_journal
 from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fmt_number, parse_path
-from ...core.errors import InvalidInputError
+from ...core.errors import IntegrityError, InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
 from .development import PIN_ENV
 from .exploration_records import (
@@ -38,6 +38,7 @@ _PREPARATION = "preprocessing"
 PREPARATION_QUALITY_PART = "preparation-quality"
 QUALITY_PARTS = ("first", "second")
 _TRAIN_EDA = "train_eda"
+_MODELS = "models"
 _MODEL_VARIANT = "model_variant"
 _REVIEW_POSITIONS = {
     _FEATURE_AVAILABILITY: 3, _ERROR_METRIC: 5, _SUCCESS_CRITERION: 6, _PREPARATION: 8, _MODEL_VARIANT: 11,
@@ -96,6 +97,23 @@ def _data_card(step: Mapping, card: Mapping, declaration: Mapping, data_copy: Ma
     }
 
 
+def _exploration_read(steps: Mapping) -> dict:
+    """The step view once the twelve explorations are recorded: Exploration is done and Models is current.
+
+    The reference reads this state with Models current (position 10, nine steps completed) while its picker
+    asks whether to move on; the Continue it records is the Exploration step's Decision.
+    """
+    current = steps["current"]
+    return {
+        **steps, "current": {"step": _MODELS, "n": current["n"] + 1},
+        "list": [
+            {**row, "state": "done"} if row["step"] == _TRAIN_EDA
+            else {**row, "state": "current"} if row["step"] == _MODELS else row
+            for row in steps["list"]
+        ],
+    }
+
+
 def argument_error(step: str, value: str | None, *, part: str) -> str | None:
     """Explain which explicit review or current-step selector is unavailable."""
     if step == _SUCCESS_CRITERION and part == "pause":
@@ -119,7 +137,7 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
     if step not in ("current", _DISCOVER_DATA):
         return "That step is unavailable in this journey"
     if value is not None:
-        return "The data card has no choice value"
+        return "This pause has no choice value"
     return None
 
 
@@ -346,6 +364,10 @@ def read(
             adopted = applicable.get(_SPLIT)
             if adopted is not None and adopted is latest[_SPLIT] and adopted["option_id"] == "declared":
                 pin = os.environ.get(PIN_ENV)
+                if not pin and any(True for _ in explorations.completed_writes(journal)):
+                    # Once explorations are recorded, the steps past the split are known only from evidence
+                    # of the pinned Development export: refuse rather than show the split as pending again.
+                    raise IntegrityError("DATA_MISSING", "The pinned development export was not supplied.", stage="integrity")
                 criterion_history, observed_measure, preparation_columns = _native_criterion_history(study, declaration, sequence)
                 framing = journal
                 if not quality_read and pin and preparation_columns:
@@ -443,13 +465,10 @@ def read(
             review = steps
             question = approved["run_question"]
             if len(training_results) == len(TRAIN_EXPLORATIONS):
-                # The historical read records the pending Models position while the picker still answers Exploration.
-                review = {
-                    **steps, "current": {"step": "models", "n": current["n"] + 1},
-                    "list": [{**row, "state": "done"} if row["step"] == _TRAIN_EDA else row for row in steps["list"]],
-                }
+                review = _exploration_read(steps)
                 question = approved["read_question"]
             pause = guide.enrich(guide.pause(review, spec["revision"], {"question": question}), {}, lambda *_: None)
+            pause["id"] = _TRAIN_EDA
     elif step in _REVIEW_POSITIONS:
         review = {**steps, "current": {"step": step, "n": _REVIEW_POSITIONS[step]}, "total": len(content["engine"])}
         if step == _SUCCESS_CRITERION:
@@ -596,10 +615,15 @@ def read(
                 ],
             }
             resolver = _training_resolver(training_summary)
+            steps = _exploration_read(steps)
+            current = steps["current"]
         else:
             context = {"availability": "blocked"}
             templates = {}
         pause = guide.enrich(guide.pause(steps, spec["revision"], context), templates, resolver, facts=facts, values=values)
+        if steps["current"] is not None and steps["current"]["step"] == _MODELS and context.get("question"):
+            # The Continue that answers the exploration read is the Exploration step's Decision.
+            pause["id"] = _TRAIN_EDA
         if quality_locator is not None:
             pause["quality_fold"] = quality_locator
         pause["evidence"] = []

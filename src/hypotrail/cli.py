@@ -1193,7 +1193,7 @@ def _journey(args) -> int:
         return EXIT_OK
     pause = read["pause"] or {}
     if args.step == "current" and args.value is not None and (pause.get("id"), pause.get("kind")) != ("success_criterion", "decision"):
-        args.journey_parser.error("The data card has no choice value")
+        args.journey_parser.error("This pause has no choice value")
     if args.step in ("structural_eda", "train_eda") and not pause:
         args.journey_parser.error("That step is unavailable in this journey")
     payload = {"ok": True, **read}
@@ -1201,6 +1201,8 @@ def _journey(args) -> int:
         steps = read["steps"]
         current = (steps["current"] or {}).get("step")
         pause_kind = pause.get("kind")
+        if pause.get("id") == "train_eda":
+            current = "train_eda"
         if current == "train_eda" or (current, pause_kind) in {
             ("success_criterion", "choice"), ("success_criterion", "decision"), ("preprocessing", "decision"),
         }:

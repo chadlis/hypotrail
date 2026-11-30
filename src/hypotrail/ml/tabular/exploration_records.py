@@ -61,6 +61,9 @@ def _training_headers(
     requests = training_requests(revision, decision)
     expected = set(requests)
     related = [(index, entry) for index, entry in enumerate(entries) if entry["request_id"] in expected]
+    if related and related[-1][0] == len(entries) - 1 and related[-1][1]["phase"] == write_journal.BEGIN and len(related) % 2:
+        # The analysis being written now has no END yet: it is still pending, not damaged evidence.
+        related.pop()
     if len(related) % 2:
         raise problem
     accepted = []

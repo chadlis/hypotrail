@@ -308,10 +308,10 @@ def test_native_training_resumes_with_a_new_parent_and_reaches_the_approved_read
     code, read, err = run_json("journey", "--study", study, "--part", "pause")
     assert code == 0 and err == "" and read["pause"] == completed["pause"]
     assert read["ledger"]["target_looks"] == 7
-    assert read["steps"]["current"] == {"step": "train_eda", "n": 9}
+    assert read["steps"]["current"] == {"step": "models", "n": 10}
     assert read["pause"]["id"] == "train_eda" and read["pause"]["kind"] == "action"
     kept = _check_framing_pause(study, "10-train_eda-read.json", 10, "--step", "train_eda")
-    assert read["pause"]["question"] == kept["pause"]["question"]
+    assert (read["pause"]["position"], read["pause"]["question"]) == (kept["pause"]["position"], kept["pause"]["question"])
     journal = write_journal.entries(study)
     assert journal[:prior] == before and len(journal) == completed["write_sequence"] == prior + 2 * len(STEP_NINE)
     summary_id = journal[prior + 1]["written"][0]["id"]
@@ -644,3 +644,133 @@ def test_step_one_matches_the_kept_english_pause_and_records_its_continue_label(
     assert step["decision"]["decision_id"] == answered["decision"]["decision_id"]
     assert step["decision"]["level"] == "relayed"
     assert answered["pause"] == after["pause"]
+
+
+def _expected_pause(name, n, pause_id=None):
+    action = json.loads(REFERENCE.with_name(name).read_bytes())["summary"]["next_action"]
+    expected = action["pause"]
+    return action["plan_recap"], {
+        "id": pause_id or expected["position"]["step_id"],
+        "position": {**expected["position"], "n": n},
+        "kind": expected["kind"],
+        "question": expected["question"],
+        "options": [
+            (option, expected["option_labels"][option], option == expected["recommended_option"])
+            for option in expected["options"]
+        ],
+    }
+
+
+def _served(read):
+    pause = read["pause"]
+    return read["steps"]["recap"], {
+        "id": pause["id"], "position": pause["position"], "kind": pause["kind"], "question": pause["question"],
+        "options": [(option["id"], option["label"], option["recommended"]) for option in pause["options"]],
+    }
+
+
+def test_the_chat_walk_reaches_the_exploration_read_with_human_answers(tmp_path, monkeypatch):
+    """§6.0 shared walk: states 01 to 10 through `journey answer` and `journey advance` only, each pause as kept."""
+    study = tmp_path / "study"
+    initialize(_split_inputs(tmp_path / "inputs"), study)
+    _authorize_split(tmp_path, monkeypatch, horsepower=(10, 12, 11, 11, 100), target_values=(12, 28, 25, 36, 44))
+    answers = (
+        ("01-discover_data.json", "continue", None), ("02-prediction_time-pause.json", "adopt", None),
+        ("03-feature_availability-pause.json", "adopt", None), ("04-split-pause.json", "adopt", None),
+        ("05-error_metric-pause.json", "adopt", None), ("06-success_criterion-pause.json", "adopt", "0.1"),
+    )
+    for n, (name, option, value) in enumerate(answers, 1):
+        selector = ("--step", "current", "--value", value) if value else ()
+        code, raw, err = run_cli("journey", "--study", study, "--part", "pause", *selector, "--json")
+        assert code == 0 and err == "" and len(raw.encode("utf-8")) <= 6000
+        read = json.loads(raw)
+        assert _served(read) == _expected_pause(name, n), name
+        code, answered, err = run_json(*answer_arguments(
+            study, read, option=option, value=value, request_id=f"synthetic-chat-walk-{n}",
+        ))
+        assert code == 0 and err == "", answered
+        assert answered["decision"]["author"] == "human" and answered["decision"]["words"]["channel"] == "chat_choice"
+        assert answered["decision"]["question_id"] == f'journey:{read["pause"]["id"]}'
+        if n == 4:
+            code, ran, err = _advance(study, answered["write_sequence"], "synthetic-chat-walk-split")
+            assert code == 0 and err == "" and [item["command"] for item in ran["ran"]] == ["explore"]
+
+    code, raw, err = run_cli("journey", "--study", study, "--part", "pause", "--step", "structural_eda", "--json")
+    assert code == 0 and err == ""
+    assert _served(json.loads(raw)) == _expected_pause("07-structural_eda-run.json", 7)
+    code, ran, err = _advance(study, write_journal.write_sequence(study), "synthetic-chat-walk-quality")
+    assert code == 0 and err == "" and len(ran["ran"]) == 2
+    code, read, err = run_json("journey", "--study", study, "--part", "pause")
+    assert code == 0 and err == "" and read["pause"] == ran["pause"]
+    assert _served(read) == _expected_pause("08-preprocessing-pause.json", 8)
+    code, answered, err = run_json(*answer_arguments(
+        study, read, option="adopt", request_id="synthetic-chat-walk-8",
+    ))
+    assert code == 0 and err == "" and answered["decision"]["author"] == "human", answered
+    assert answered["decision"]["option_id"] == "draft"
+
+    code, raw, err = run_cli("journey", "--study", study, "--part", "pause", "--step", "train_eda", "--json")
+    assert code == 0 and err == ""
+    code, ran, err = _advance(study, write_journal.write_sequence(study), "synthetic-chat-walk-exploration")
+    assert code == 0 and err == "" and len(ran["ran"]) == len(STEP_NINE)
+
+    # State 10: the reference reads Models as current (position 10, nine completed) while the picker
+    # answers the exploration; the Continue is recorded as the Exploration step's Decision.
+    code, raw, err = run_cli("journey", "--study", study, "--part", "pause", "--json")
+    assert code == 0 and err == "" and len(raw.encode("utf-8")) <= 6000
+    read = json.loads(raw)
+    expected = _expected_pause("10-train_eda-read.json", 10, pause_id="train_eda")
+    assert _served(read) == expected and read["pause"] == ran["pause"]
+    assert read["steps"]["current"] == {"step": "models", "n": 10}
+    assert read["ledger"]["target_looks"] == 7
+    code, explicit, err = run_json("journey", "--study", study, "--part", "pause", "--step", "train_eda")
+    assert code == 0 and err == "" and _served(explicit) == expected
+    code, answered, err = run_json(*answer_arguments(study, read, request_id="synthetic-chat-walk-9"))
+    assert code == 0 and err == "", answered
+    assert answered["decision"]["question_id"] == "journey:train_eda" and answered["decision"]["author"] == "human"
+    code, path, err = run_json("journey", "--study", study, "--part", "path")
+    assert code == 0 and err == ""
+    assert [row["state"] for row in path["steps"]["list"][:9]] == ["done"] * 9
+    assert all(row["decision"]["level"] != "proxy" for row in path["steps"]["list"][:9] if row["decision"])
+    assert path["steps"]["current"] == {"step": "models", "n": 10}
+
+
+def test_a_read_past_the_split_without_the_development_pin_refuses_instead_of_going_back(tmp_path, monkeypatch):
+    study = _walk_native_framing(tmp_path, monkeypatch)
+    before = write_journal.entries(study)
+    monkeypatch.delenv("HYPOTRAIL_TABULAR_DEV_SHA256")
+    for part in ("pause", "path"):
+        code, refused, _ = run_json("journey", "--study", study, "--part", part)
+        assert code != 0 and refused["error"]["code"] == "DATA_MISSING"
+    assert write_journal.entries(study) == before
+
+
+def test_a_read_while_an_exploration_is_being_written_shows_the_work_still_pending(tmp_path, monkeypatch):
+    study, queued = _adopt_drafted_preparation(tmp_path, monkeypatch, target_values=(12, 28, 25, 36, 44))
+    real_child = cli._advance_child
+    original = study_write.Write.wrote
+    attempted, observed = [], []
+
+    def peek(write, kind, identifier):
+        if not observed:
+            # The third analysis has its BEGIN entry and no END yet: a panel refresh happens now.
+            observed.append(run_json("journey", "--study", study, "--part", "pause"))
+        original(write, kind, identifier)
+
+    def child(arguments):
+        attempted.append(arguments)
+        if len(attempted) != 3:
+            return real_child(arguments)
+        with monkeypatch.context() as inside:
+            inside.setenv("HYPOTRAIL_RUN_TOOL", "1")
+            inside.setattr(study_write.Write, "wrote", peek)
+            code, out, _ = run_cli(*arguments)
+        return code, json.loads(out)
+
+    monkeypatch.setattr(cli, "_advance_child", child)
+    code, completed, err = _advance(study, queued["write_sequence"], "synthetic-training-observed")
+    assert code == 0 and err == "", completed
+    (code, mid, err), = observed
+    assert code == 0 and err == "", mid
+    assert mid["pause"] is None and mid["steps"]["current"]["step"] == "train_eda"
+    assert len(mid["steps"]["current"]["work"]["commands"]) == len(STEP_NINE) - 2
