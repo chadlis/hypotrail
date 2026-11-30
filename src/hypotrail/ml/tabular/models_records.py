@@ -1,6 +1,8 @@
 """Verify the recorded development prefix of the Models step."""
 
+import os
 import re
+from contextlib import ExitStack
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -468,9 +470,28 @@ def _owned_claim(study: Path, relative: str, kind: str, identifier: str) -> dict
     return record
 
 
+def _owned_record_names(study: Path, folder: str) -> list[str]:
+    """List record names in one owned journal directory without following a link."""
+    if Path(folder).name != folder or folder in ("", ".", ".."):
+        raise _invalid_prefix()
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    try:
+        with ExitStack() as opened:
+            root = os.open(study.resolve(), flags)
+            opened.callback(os.close, root)
+            try:
+                directory = os.open(folder, flags, dir_fd=root)
+            except FileNotFoundError:
+                return []
+            opened.callback(os.close, directory)
+            return sorted(name for name in os.listdir(directory) if name.endswith(".json") and not name.startswith("."))
+    except OSError:
+        raise _invalid_prefix() from None
+
+
 def owned_journal(study: Path) -> list[dict]:
     folder = write_journal.JOURNAL_DIR
-    return [_owned_record(study, f"{folder}/{name}") for name in layout.record_names(study, folder)]
+    return [_owned_record(study, f"{folder}/{name}") for name in _owned_record_names(study, folder)]
 
 
 def owned_decisions(study: Path) -> list[dict]:
@@ -1091,7 +1112,7 @@ def verified_decision_index(study: Path, entries: Sequence[Mapping]) -> dict:
     names = [f"{position:06d}-{identifier}.json" for position, identifier in enumerate(minted, 1)]
     if (
         len(set(minted)) != len(minted) or any(not _ID.fullmatch(identifier) for identifier in minted)
-        or layout.record_names(study, decisions.DECISIONS_DIR) != names
+        or _owned_record_names(study, decisions.DECISIONS_DIR) != names
     ):
         raise _invalid_prefix()
     recorded = {}
@@ -1116,7 +1137,7 @@ def completed_final_citations_under_lock(
     journal = owned_journal(study)
     if read_sequence != len(journal):
         return None
-    names = layout.record_names(study, exposure.JOURNAL_DIR)
+    names = _owned_record_names(study, exposure.JOURNAL_DIR)
     if len(names) != 3 or any(not name.startswith(f"{i:06d}-") for i, name in enumerate(names, 1)):
         return None
     exposures = [read_exposure_record(study, f"{exposure.JOURNAL_DIR}/{name}") for name in names]

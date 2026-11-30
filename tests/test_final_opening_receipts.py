@@ -356,3 +356,19 @@ def test_locked_read_refuses_a_protected_study_before_its_metadata(tmp_path, mon
     (tmp_path / lock.LOCK_FILE).touch()
     with lock.reader_lock(tmp_path), pytest.raises(InvalidInputError):
         models_records.completed_final_citations_under_lock(tmp_path, **inputs)
+
+
+@pytest.mark.parametrize("folder", ["write_journal", "decisions", "exposures"])
+def test_final_metadata_inventory_refuses_linked_directories(tmp_path, folder):
+    from hypotrail.core.errors import IntegrityError
+    from hypotrail.ml.tabular.models_records import _owned_record_names
+
+    study = tmp_path / "study"
+    study.mkdir()
+    assert _owned_record_names(study, folder) == []
+    external = tmp_path / "synthetic-external"
+    external.mkdir()
+    (external / "000001.json").touch()
+    (study / folder).symlink_to(external, target_is_directory=True)
+    with pytest.raises(IntegrityError):
+        _owned_record_names(study, folder)
