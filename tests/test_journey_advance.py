@@ -192,7 +192,8 @@ def test_models_advance_does_not_return_a_pause_beyond_its_verified_writes(study
                 raise OSError("Synthetic publication overlapped the refresh")
         return view
 
-    def interrupted(argv):
+    def interrupted(argv, *, models):
+        assert models
         result = child(argv)
         if argv[0] == "assess" and interleave == "before_refresh":
             other_writer()
@@ -220,7 +221,8 @@ def test_models_advance_reports_failed_writer_sequence_without_a_later_pause(stu
             view["steps"] = {"current": {"step": "models", "work": work}}
         return view
 
-    def failed_child(argv):
+    def failed_child(argv, *, models):
+        assert models
         if argv[0] == "run":
             return child(argv)
         try:

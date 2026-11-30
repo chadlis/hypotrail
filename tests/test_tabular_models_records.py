@@ -471,6 +471,11 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         assert code == 0 and err == "", fitted
         sequence += 2
         commands = commands[1:]
+    folder = f"{layout.ASSESSMENTS_DIR}/fff00000-0000-4000-8000-000000000001"
+    artifacts.publish_bytes(
+        study, f"{folder}/assessment.json", b"Synthetic unrelated Assessment body.\n",
+        media_type="application/json", role="assessment",
+    )
     code, advanced, err = _advance(study, sequence, "synthetic-native-models")
 
     assert code == 0 and err == "", advanced

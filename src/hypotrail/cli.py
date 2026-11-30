@@ -736,19 +736,26 @@ def _new_revision(args) -> int:
     return EXIT_OK
 
 
-def _run_ml(args) -> int:
+def _run_ml(args, *, models=None) -> int:
     from hypotrail.core import attempts
     from hypotrail.ml import run
 
-    manifest, replayed = run.run_ml(
-        args.study,
-        args.config,
-        args.partition,
-        args.request_id,
-        retry_of=args.retry_of,
-        examples_dir=args.examples_dir,
-        read_sequence=args.read_sequence,
-    )
+    if models is None:
+        manifest, replayed = run.run_ml(
+            args.study,
+            args.config,
+            args.partition,
+            args.request_id,
+            retry_of=args.retry_of,
+            examples_dir=args.examples_dir,
+            read_sequence=args.read_sequence,
+        )
+    else:
+        from hypotrail.ml.tabular import run as tabular_run
+
+        manifest, replayed = tabular_run.fit_model(
+            args.study, models, args.config, args.request_id, read_sequence=args.read_sequence,
+        )
     observation_set_id = attempts.observation_set_id(args.study, manifest)
     counts = manifest.get("item_counts")
     human = (
@@ -860,18 +867,26 @@ def _rescoring_note(record: dict) -> str:
     )
 
 
-def _assess(args) -> int:
+def _assess(args, *, models=None) -> int:
     from hypotrail.core import scorers
 
     scorer = scorers.REGISTRY.get(args.scorer) if isinstance(args.scorer, str) else None
-    if not evaluator.inside() and scorer is not None and scorer.domain == scorers.AGENTIC:
+    if models is None and not evaluator.inside() and scorer is not None and scorer.domain == scorers.AGENTIC:
         return _assess_agent(args)
     from hypotrail.ml import assess
 
     notes = []
-    record = assess.assess(
-        args.study, args.observations, args.scorer, args.references, examples_dir=args.examples_dir, read_sequence=args.read_sequence, notes=notes, run_tool=_from_run_tool()
-    )
+    if models is None:
+        record = assess.assess(
+            args.study, args.observations, args.scorer, args.references, examples_dir=args.examples_dir, read_sequence=args.read_sequence,
+            notes=notes, run_tool=_from_run_tool(),
+        )
+    else:
+        from hypotrail.ml.tabular import models_records
+
+        record = models_records.assess_model(
+            args.study, models, args.observations, args.scorer, args.references, read_sequence=args.read_sequence,
+        )
     if evaluator.inside():
         from hypotrail.report import ranking
 
@@ -1423,10 +1438,33 @@ def _advance_options(plan, *, exploration: tuple[str, str | None] | None = None)
     return prefix, values
 
 
-def _advance_child(arguments):
+def _models_child_command(args, handler):
+    from hypotrail.core import study as layout
+    from hypotrail.ml.partitions import DEV
+    from hypotrail.ml.tabular import journey
+
+    if (
+        args.evaluator or handler not in (_run_ml, _assess) or args.read_sequence is None or args.examples_dir is not None
+        or (handler is _run_ml and (args.partition != DEV or args.retry_of is not None))
+    ):
+        raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")
+    spec = layout.read_spec(args.study)
+    evaluator.refuse_protected(spec, stage="journey")
+    workload = layout.tabular_workload_ref(spec)
+    _require_advance_cursor(args.study, args.read_sequence)
+    models = journey.models_handoff(args.study, spec, workload) if workload is not None else None
+    if models is None:
+        raise _advance_refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered.")
+    return handler(args, models=models)
+
+
+def _advance_child(arguments, *, models=False):
+    entry = (
+        "-c", "from hypotrail.cli import main; raise SystemExit(main(_models_child=True))",
+    ) if models else ("-m", "hypotrail")
     try:
         result = subprocess.run(
-            [sys.executable, "-m", "hypotrail", *arguments], capture_output=True, timeout=120, check=False,
+            [sys.executable, *entry, *arguments], capture_output=True, timeout=120, check=False,
             env={**os.environ, "HYPOTRAIL_RUN_TOOL": "1"},
         )
         reply = json.loads(result.stdout)
@@ -1582,7 +1620,7 @@ def _journey_advance(args) -> int:
                 *prefix, f"--study={args.study}", *(f"{name}={value}" for name, value in values.items()),
                 f"--read-sequence={sequence}", "--json",
             ]
-            exit_code, reply = _advance_child(arguments)
+            exit_code, reply = _advance_child(arguments, models=True) if models else _advance_child(arguments)
             started = True
             not_run = planned[index + 1:]
             if exit_code:
@@ -1975,7 +2013,7 @@ def _spike_live(args) -> int:
     return EXIT_OK
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(argv: Sequence[str] | None = None, *, _models_child: bool = False) -> int:
     parser = build_parser()
     arguments = list(sys.argv[1:] if argv is None else argv)
     protected = "--evaluator" in arguments
@@ -1989,6 +2027,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.print_help()
         return EXIT_OK
     try:
+        if _models_child:
+            return _models_child_command(args, handler)
         if args.evaluator:
             if arguments[0] != "--evaluator" or handler not in (_init, _import_ml, _assess, _compare, _report_command, _decide):
                 raise evaluator.refusal("config")
