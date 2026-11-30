@@ -577,14 +577,20 @@ def read(
                     look_count = len(look_ids)
                     if look_count == 0:
                         digest.append(copy["guide"]["decision_summary"]["preparation_without_target_look"])
-                    elif evidence := development_look_evidence(study, journal, look_ids):
-                        labels = [_guide_activity_words(activity, copy["audience"]) for activity in evidence.activities]
+                    else:
                         words = copy["preparation"]
-                        values = {
-                            "looks": CitedValue(look_count, f"values.{TARGET_LOOK_COUNT}", evidence.latest_id, "compact_decimal2"),
-                            "activities": _join_guide_words(labels),
-                        }
-                        digest.extend([words["target_looks"], words["look_explanation"]])
+                        digest.append(f'{words["target_looks"]} {words["look_explanation"]}')
+                        evidence = development_look_evidence(study, journal, look_ids)
+                        if isinstance(evidence, Unavailable):
+                            values = {"looks": evidence}
+                        else:
+                            labels = [_guide_activity_words(activity, copy["audience"]) for activity in evidence.activities]
+                            values = {
+                                "looks": CitedValue(
+                                    look_count, f"values.{TARGET_LOOK_COUNT}", evidence.latest_id, "compact_decimal2",
+                                ),
+                                "activities": _join_guide_words(labels),
+                            }
         elif current["step"] == _TRAIN_EDA and len(training_results) == len(TRAIN_EXPLORATIONS):
             approved = copy["training_work"]
             explanation = content["steps"][_TRAIN_EDA]

@@ -18,6 +18,7 @@ from test_tabular_split_pause import _advance, _authorize_split, _split_inputs
 
 from hypotrail import cli
 from hypotrail.core import artifacts, canonical, decisions, explorations, lock, study_write, write_journal
+from hypotrail.core.cite import Unavailable
 from hypotrail.core.errors import IntegrityError
 from hypotrail.ml.tabular import exploration_records, journey
 
@@ -337,7 +338,8 @@ def test_native_preparation_digest_names_only_verified_aggregate_looks(tmp_path,
     read = _check_framing_pause(study, "08-preprocessing-pause.json", 8)
     assert read["ledger"]["target_looks"] == len(analyses)
     chat = json.loads(REFERENCE.with_name("08-preprocessing.chat.json").read_bytes())
-    expected = chat[0]["parts"][1]["text"].split(" Look at the target:")[0]
+    base = chat[0]["parts"][1]["text"].split(" Look at the target:")[0]
+    expected = base
     if unverified is None:
         expected += (
             " This preparation is proposed after 3 look(s) at the target (a target mean by group (horsepower) "
@@ -345,6 +347,9 @@ def test_native_preparation_digest_names_only_verified_aggregate_looks(tmp_path,
             "This is not a mistake: it is recorded because a choice guided by the target can make the development "
             "figures slightly optimistic."
         )
+    else:
+        expected += " Stale, not cited." if unverified == "inconsistent" else " Not executed yet."
+        assert all(segment.get("path") != "values.target_looks_after" for segment in read["pause"]["digest"])
     assert "".join(segment["text"] for segment in read["pause"]["digest"]) == expected
     if unverified is None:
         assert len(before[-1]["written"]) == 2
@@ -359,6 +364,11 @@ def test_native_preparation_digest_names_only_verified_aggregate_looks(tmp_path,
         )
         assert code == 0 and err == "" and replay["replayed"], replay
         assert replay["exploration"] == latest and location.read_bytes() == encoded
+        first_sentence = expected.split(" A look at the target is")[0]
+        with monkeypatch.context() as budget:
+            budget.setattr(journey.guide, "_MAX_DIGEST_WORDS", len(first_sentence.split()))
+            trimmed = _check_framing_pause(study, "08-preprocessing-pause.json", 8)
+        assert "".join(segment["text"] for segment in trimmed["pause"]["digest"]) == base
         activity_words = journey._guide_activity_words
         literal = "{synthetic_column}"
 
@@ -390,7 +400,7 @@ def test_prior_look_names_cannot_substitute_another_journaled_artifact(tmp_path,
 
     look_ids = exploration_records.target_look_ids(study, projected)
     assert look_ids == (sample_end["written"][0]["id"],)
-    assert exploration_records.development_look_evidence(study, projected, look_ids) is None
+    assert exploration_records.development_look_evidence(study, projected, look_ids) is Unavailable.MISSING
     assert write_journal.entries(study) == stored
 
 

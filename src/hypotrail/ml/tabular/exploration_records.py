@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from hypotrail.core import artifacts, canonical, decisions, evaluator, explorations, revisions, study_write, write_journal
+from hypotrail.core.cite import Unavailable
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.core.explorations import record_path
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
@@ -207,12 +208,12 @@ def target_looks(study: Path, entries: Sequence[Mapping]) -> int:
 
 def development_look_evidence(
     study: Path, entries: Sequence[Mapping], expected_ids: Sequence[str],
-) -> TargetLookEvidence | None:
+) -> TargetLookEvidence | Unavailable:
     """Authenticate all named aggregate looks and the latest recorded ledger count."""
     from .explore import TARGET_ANALYSES
 
     if not expected_ids:
-        return None
+        return Unavailable.MISSING
     latest_id = expected_ids[-1]
     expected = set(expected_ids)
     retained_specs = {
@@ -224,31 +225,33 @@ def development_look_evidence(
         if write.reads_target is not True or identifier not in expected:
             continue
         if identifier in activities:
-            return None
+            return Unavailable.MISSING
         header = explorations.read_header(study, write, retained_specs, expected_target=True)
         if header is None:
-            return None
+            return Unavailable.MISSING
         analysis, column = header.metadata["analysis"], header.metadata["column"]
         # A data card can include sampled rows. Do not open its body to name a look.
         expected_column = bool(column) if analysis == "mean_by" else column is None
         if analysis not in TARGET_ANALYSES or not expected_column:
-            return None
+            return Unavailable.MISSING
         evidence = explorations.verify_body(header)
         if evidence is None:
-            return None
+            return Unavailable.MISSING
         try:
             record = canonical.loads(evidence.data)
         except InvalidInputError:
-            return None
+            return Unavailable.MISSING
         if not isinstance(record.get("values"), dict) or canonical.dumps(record) != evidence.data:
-            return None
+            return Unavailable.MISSING
         if identifier == latest_id:
             count = record["values"].get(TARGET_LOOK_COUNT)
-            if type(count) is not int or count != len(expected_ids):
-                return None
+            if type(count) is not int or count < 1:
+                return Unavailable.MISSING
+            if count != len(expected_ids):
+                return Unavailable.STALE
         activities[identifier] = f"eda.{analysis}:{column}" if column else f"eda.{analysis}"
     if activities.keys() != expected:
-        return None
+        return Unavailable.MISSING
     return TargetLookEvidence(latest_id, tuple(sorted(set(activities.values()))))
 
 
