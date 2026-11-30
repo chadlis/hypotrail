@@ -71,6 +71,36 @@ def test_variant_use_is_distinct_per_revision_and_independent_of_attempt_status(
     assert used_variants(EARLIER, iter(attempts)) == {"drop_group:Body and performance"}
 
 
+def test_native_variant_selection_counts_an_interrupted_attempt_after_the_next_write(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from hypotrail.core import canonical, study as layout
+    from hypotrail.ml.tabular import models_records
+
+    attempts = [manifest("ridge_stronger"), manifest("ridge_weaker"), manifest("ebm", status="running")]
+    identifiers = [f"00000000-0000-4000-8000-{index:012}" for index in range(1, len(attempts) + 1)]
+    for identifier, record in zip(identifiers, attempts, strict=True):
+        path = tmp_path / layout.attempt_manifest_path(identifier)
+        path.parent.mkdir(parents=True)
+        path.write_bytes(canonical.dumps({**record, "attempt_id": identifier}))
+
+    def read_manifest(study, identifier):
+        return canonical.loads((study / layout.attempt_manifest_path(identifier)).read_bytes())
+
+    monkeypatch.setattr(layout, "read_manifest", read_manifest)
+    monkeypatch.setattr(models_records, "models_diagnostics", lambda _: {"linear_checks": {"flags": []}})
+    evidence = SimpleNamespace(
+        study=tmp_path, spec=CURRENT, declaration=DECLARATION,
+        records=tuple(SimpleNamespace(ids=SimpleNamespace(assessment_id=name)) for name in ("baseline", "linear")),
+    )
+    entries = [
+        {"phase": "end", "command": "run ml", "written": [{"kind": "attempt", "id": identifier}]}
+        for identifier in identifiers[:2]
+    ] + [{"phase": "begin", "command": "run ml"}, {"phase": "end", "command": "decide", "written": []}]
+
+    assert models_records.variant_selection(evidence, entries)["draft"] == ()
+
+
 def test_repeated_variant_can_reuse_the_budget_but_a_fourth_distinct_choice_is_refused():
     from hypotrail.core.errors import InvalidInputError
     from hypotrail.ml.tabular.variants import require_variant_slot

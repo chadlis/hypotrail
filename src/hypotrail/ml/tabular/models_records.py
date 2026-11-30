@@ -368,24 +368,24 @@ def models_diagnostics(evidence: ModelsEvidence) -> dict:
     )
 
 
-def variant_selection(evidence: ModelsEvidence, entries: Sequence[Mapping]) -> dict:
+def variant_selection(evidence: ModelsEvidence, entries: Sequence[Mapping]) -> dict | None:
     """Draft Variants from the Models evidence and recorded run metadata."""
     from hypotrail.ml.tabular.variants import selection_from_diagnostics
 
+    if entries and entries[-1]["phase"] == write_journal.BEGIN and entries[-1]["command"] == study_write.RUN_ML:
+        # A started Attempt can consume a place before its ID reaches an end receipt.
+        return None
     values = models_diagnostics(evidence)
-    identifiers = {
-        record["id"]
-        for entry in entries
-        if entry["phase"] == write_journal.END and entry["command"] == study_write.RUN_ML
-        for record in entry.get("written", ())
-        if record["kind"] == study_write.ATTEMPT
-    }
     manifests = []
-    for identifier in sorted(identifiers):
+    # The writer counts an Attempt once its manifest exists, even without an end receipt.
+    for identifier in layout.attempt_ids(evidence.study):
         if not _ID.fullmatch(identifier):
             raise _invalid_prefix()
         _require_owned_path(evidence.study, layout.attempt_manifest_path(identifier))
-        manifests.append(layout.read_manifest(evidence.study, identifier))
+        manifest = layout.read_manifest(evidence.study, identifier)
+        if manifest["attempt_id"] != identifier:
+            raise _invalid_prefix()
+        manifests.append(manifest)
     baseline, linear = evidence.records
     return selection_from_diagnostics(
         evidence.declaration, evidence.spec, manifests, values,
