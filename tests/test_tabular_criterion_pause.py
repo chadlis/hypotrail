@@ -15,8 +15,8 @@ from hypotrail.ml.tabular import journey
 REFERENCE = ROOT / "tests/fixtures/parity/reference-en"
 
 
-def _reach_criterion(tmp_path, monkeypatch, measure):
-    study, spec = _reach_error_metric(tmp_path, monkeypatch)
+def _reach_criterion(tmp_path, monkeypatch, measure, **export_options):
+    study, spec = _reach_error_metric(tmp_path, monkeypatch, **export_options)
     proposal = _read(study, "pause", "--step", "error_metric", "--value", measure)
     code, reply, err = run_json(*_metric_arguments(study, proposal))
     assert code == 0 and err == "", reply

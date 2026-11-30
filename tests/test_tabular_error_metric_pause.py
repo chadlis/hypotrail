@@ -14,9 +14,9 @@ from hypotrail.core import decisions, lock, write_journal
 REFERENCE = ROOT / "tests/fixtures/parity/reference-en/05-error_metric-pause.json"
 
 
-def _reach_error_metric(tmp_path, monkeypatch, *, metric_fields=None):
+def _reach_error_metric(tmp_path, monkeypatch, *, metric_fields=None, **export_options):
     study, spec = _reach_split(tmp_path, metric_fields=metric_fields)
-    _authorize_split(tmp_path, monkeypatch)
+    _authorize_split(tmp_path, monkeypatch, **export_options)
     code, recorded, err = run_json(*_adoption(study, spec, _read(study)))
     assert code == 0 and err == "", recorded
     assert recorded["decision"]["author"] == "proxy"

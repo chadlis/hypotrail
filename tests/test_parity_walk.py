@@ -360,7 +360,8 @@ def test_native_training_resumes_with_a_new_parent_and_reaches_the_approved_read
 
 
 def _queue_structural_work(tmp_path, monkeypatch):
-    study, _ = _reach_criterion(tmp_path, monkeypatch, "mae")
+    # A skewed horsepower drafts the signed log: the fixed preparation is never adopted (T17).
+    study, _ = _reach_criterion(tmp_path, monkeypatch, "mae", horsepower=(10, 12, 11, 11, 100))
     selected = _select_current(study, "0.1")
     code, recorded, err = run_json(*_criterion_arguments(study, selected))
     assert code == 0 and err == "" and recorded["decision"]["author"] == "proxy"
@@ -424,9 +425,9 @@ def test_native_quality_runs_without_a_picker_and_refreshes_to_preparation(tmp_p
     assert code == 0 and err == "" and len(raw.encode("utf-8")) <= 6000
     preparation_read = json.loads(raw)
     assert preparation_read["pause"] == advanced["pause"]
-    assert preparation_read["pause"]["value"]["id"] == "default"
+    assert preparation_read["pause"]["value"]["id"] == "draft"
     assert preparation_read["steps"]["list"] == [next_read["steps"]["list"][7]]
-    selector = ("journey", "--study", study, "--part", "pause", "--step", "preprocessing", "--value", "default")
+    selector = ("journey", "--study", study, "--part", "pause", "--step", "preprocessing", "--value", "draft")
     code, explicit, err = run_cli(*selector, "--json")
     assert code == 0 and err == ""
     explicit_read = json.loads(explicit)
@@ -440,7 +441,7 @@ def test_native_quality_runs_without_a_picker_and_refreshes_to_preparation(tmp_p
     pause = advanced["pause"]
     adopted = (
         "decide", "--study", study, "--author", "proxy", "--source", "Synthetic test fixture",
-        "--question-id", "journey:preprocessing", "--option-id", "default", "--question", pause["question"],
+        "--question-id", "journey:preprocessing", "--option-id", "draft", "--question", pause["question"],
         "--option", pause["options"][0]["label"],
         "--request-id", "synthetic-native-preparation", "--read-sequence", advanced["write_sequence"],
         *(arg for identifier in pause["cited_ids"] for arg in ("--artifact", identifier)),
@@ -600,7 +601,10 @@ def test_native_preparation_writer_keeps_the_marked_evidence_of_its_offer(tmp_pa
     code, review, err = run_json("journey", "--study", study, "--part", "pause", "--step", "preprocessing")
     assert code == 0 and err == "" and unmarked in review["pause"]["cited_ids"]
     code, current, err = run_json("journey", "--study", study, "--part", "pause")
-    assert code == 0 and err == "" and current["pause"] == advanced["pause"]
+    assert code == 0 and err == ""
+    # The Quality fold locator names the Write sequence of the read that offers it.
+    assert current["pause"]["quality_fold"]["write_sequence"] == current["write_sequence"]
+    assert {**current["pause"], "quality_fold": None} == {**advanced["pause"], "quality_fold": None}
     pause = current["pause"]
     arguments = (
         "decide", "--study", study, "--author", "proxy", "--source", "Synthetic test fixture",
