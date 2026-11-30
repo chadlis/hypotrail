@@ -148,6 +148,7 @@ def _check_question(state, question, past):
     mine, theirs = _variant(question["id"], question["reading"]), _variant(question["id"], past["reading"])
     assert mine is not None and theirs is not None, where
     if question["id"] in DATA_DEPENDENT and mine != theirs:
+        # Only the listed questions may take another variant (`test_the_synthetic_rows_take_only_the_listed_other_variants`).
         return
     for key in ("see", "conclude", "cannot"):
         if question["id"] in DATA_DEPENDENT:
@@ -199,6 +200,8 @@ def _glossary_terms():
 
 @pytest.mark.parametrize("state", KEPT_STATES)
 def test_the_glossary_holds_the_screens_terms_with_their_filled_examples(state):
+    """The twin's screens were captured with the learning layer off, so they mark no term: the set of terms rests on the
+    companion's map of marked places (step_cards._MARKED), and this test checks each served entry against the content."""
     read = _read(state)
     terms = _catalog("glossary")["terms"]
     defined = _glossary_terms()
@@ -281,3 +284,118 @@ def test_no_chart_data_holds_a_row_and_the_variants_follow_their_decision():
         assert variants["max"] == 3
         expected = [] if state < "13" else [("fit.variant", "tuned"), ("fit.variant:2", "family")]
         assert [(item["slot"], item["kind"]) for item in variants["items"]] == expected, state
+
+
+# The variants the synthetic rows lead to where the reference rows led to another, by question: (served, twin). The
+# synthetic rows have no missing cell and an even error, so the twin's `some` and `grows` readings are rendered below
+# from planted aggregates instead.
+SYNTHETIC_VARIANTS = {
+    "quality.missing": ("none", "some"), "models.where": ("even", "grows"),
+}
+
+
+def test_the_synthetic_rows_take_only_the_listed_other_variants():
+    read, twin = _read("18-done"), _twin_cards("18-done")
+    old = {question["id"]: question for card in twin["steps"] for question in card["questions"]}
+    for card in read["cards"]["steps"]:
+        for question in card["questions"]:
+            if question["id"] in GAPS or question["reading"] is None:
+                continue
+            pair = (_variant(question["id"], question["reading"]), _variant(question["id"], old[question["id"]]["reading"]))
+            if pair[0] != pair[1]:
+                assert SYNTHETIC_VARIANTS.get(question["id"]) == pair, question["id"]
+
+
+class _Planted:
+    """The few records two fillers read, planted as aggregates; nothing else of a Study."""
+
+    def __init__(self, quality=None, diagnostics=None):
+        from hypotrail.ml.tabular import journey
+
+        self.copy = journey._panel_catalogs()
+        self.unit, self.target, self.dev, self.sealed, self.looks = "mpg", "mpg", 318, 80, 8
+        self.derived, self._cache, self.rows = {}, {}, {}
+        self.workload_id = "workload-0123456789abcdef"
+        self._quality, self._diagnostics = quality, diagnostics
+
+    def explored(self, step, analysis, column=None):
+        return ("exploration-" + "0" * 64, self._quality) if analysis == "quality" else None
+
+    def diagnostics(self):
+        return self._diagnostics
+
+    def models_assessments(self):
+        return {"linear": {"id": "linear-assessment"}, "mean_baseline": {"id": "baseline-assessment"}}
+
+    def revision(self, identifier):
+        return None
+
+    def dev_value(self):
+        from hypotrail.core.cite import CitedValue
+        return CitedValue(self.dev, "memberships.dev", self.workload_id, "int")
+
+    def sealed_value(self):
+        from hypotrail.core.cite import CitedValue
+        return CitedValue(self.sealed, "memberships.public_check", self.workload_id, "int")
+
+    comparison = {}
+
+
+def _question_of(planted, qid):
+    from hypotrail.ml.tabular import step_cards
+
+    spec = next(spec for spec in step_cards.QUESTIONS if spec["id"] == qid)
+    return step_cards._question(planted, spec, 1)
+
+
+def test_the_twins_missing_cells_reading_and_verdict_render_from_a_quality_record(monkeypatch):
+    from hypotrail.ml.tabular import step_cards
+
+    quality = {"n_rows": 318, "missing": [
+        {"column": "cylinders", "n_missing": 0, "share": 0.0}, {"column": "horsepower", "n_missing": 6, "share": 6 / 318},
+    ]}
+    verdicts = {"result_id": "exploration-" + "0" * 64, "columns": [{"column": "horsepower", "kept": True, "changed": False,
+               "parameters": [], "text": None, "checks": [{"rule": "missing_indicator", "value": 6 / 318, "threshold": 0.05,
+               "exceeds": False, "path": "missing.1.share", "words": "missing"}]}]}
+    monkeypatch.setattr(step_cards, "quality_verdicts", lambda x: verdicts)
+    served = _question_of(_Planted(quality=quality), "quality.missing")
+    old = next(question for card in _twin_cards("18-done")["steps"] for question in card["questions"]
+               if question["id"] == "quality.missing")
+    assert {key: _masked(served["reading"][key]) for key in ("see", "conclude", "cannot")} == {
+        key: _masked(old["reading"][key]) for key in ("see", "conclude", "cannot")
+    }
+    assert served["verdict"]["label"] == old["verdict"]["label"]
+    assert {cite["name"] for cite in served["cites"]} == {cite["name"] for cite in old["cites"]}
+
+
+def test_the_twins_growing_error_reading_renders_from_the_diagnostics():
+    diagnostics = {"scatter": {"n_rows": 318}, "heteroscedasticity": {"abs_residual_prediction_correlation": 0.4, "flag": True}}
+    served = _question_of(_Planted(diagnostics=diagnostics), "models.where")
+    old = next(question for card in _twin_cards("18-done")["steps"] for question in card["questions"]
+               if question["id"] == "models.where")
+    assert {key: _masked(served["reading"][key]) for key in ("see", "conclude", "cannot")} == {
+        key: _masked(old["reading"][key]) for key in ("see", "conclude", "cannot")
+    }
+
+
+from test_explore import exploration_study, explore_cli  # noqa: E402,F401 - the fixture of a small explored Study
+
+
+def test_the_data_part_serves_the_sample_only_once_its_look_is_recorded(exploration_study):
+    from _study_helpers import run_cli
+
+    study, _ = exploration_study
+
+    def data():
+        code, raw, err = run_cli("journey", "--study", study, "--part", "data", "--json")
+        assert code == 0 and err == "", raw
+        return json.loads(raw)
+    before = data()
+    assert before["sample"] is None and before["target"] == {"column": "mpg", "unit": "mpg"}
+    code, receipt, err = explore_cli(study, "data_card", sequence=2)
+    assert code == 0, (receipt, err)
+    after = data()
+    assert after["sample"]["result_id"] == receipt["exploration"]["exploration_id"] and after["sample"]["n_rows"] == 8
+    assert after["write_sequence"] == before["write_sequence"] + 2
+    code, raw, _ = run_cli("journey", "--study", study, "--part", "data")
+    assert code != 0 and "--json" in raw + _

@@ -118,6 +118,8 @@ class Evidence:
         self.dev = declaration["memberships"][DEV]
         self.sealed = declaration["memberships"][PUBLIC_CHECK]
         self._written = None
+        # Values derived at read, by the record they are derived from and their path there (`derived.<name>`).
+        self.derived: dict[str, dict[str, object]] = {}
         self._explorations = {}
         self._cache = {}
 
@@ -174,10 +176,8 @@ class Evidence:
 
     def cached(self, key: str, compute: Callable):
         if key not in self._cache:
-            try:
-                self._cache[key] = compute()
-            except Exception:  # noqa: BLE001 - an unreadable derived read leaves its question pending, as the old cards did
-                self._cache[key] = None
+            # A failed check of a record is the Study's integrity, not a value still to come: it refuses the read.
+            self._cache[key] = compute()
         return self._cache[key]
 
     def comparisons(self) -> dict[str, dict]:
@@ -196,11 +196,16 @@ class Evidence:
             results = (self.rows.get(_MODELS) or {}).get("results") or []
             if (self.rows.get(_MODELS) or {}).get("state") != "done" or len(results) != 2:
                 return None
+            from .comparison_steps import MODELS
+
+            # The Models step's results are its Assessments in `MODELS` order (`_comparison_steps`).
             found = {}
-            for identifier in results:
+            for name, identifier in zip(MODELS, results):
                 record = layout.find_assessment(self.study, identifier)
+                if record is None:
+                    return None
                 metrics = {metric["id"]: metric["value"] for metric in record["metrics"] if metric["status"] == "scored"}
-                found["mean_baseline" if not found else "linear"] = {"id": identifier, "metrics": metrics}
+                found[name] = {"id": identifier, "metrics": metrics}
             return found
         return self.cached("models", load)
 
@@ -233,9 +238,10 @@ class Evidence:
             if not conclusion:
                 return None
             record = next(
-                record for record in layout.comparison_records(self.study) if record["comparison_id"] == conclusion["comparison"]
+                (record for record in layout.comparison_records(self.study) if record["comparison_id"] == conclusion["comparison"]),
+                None,
             )
-            return record, conclusion["configuration"]
+            return None if record is None else (record, conclusion["configuration"])
         return self.cached("final", load)
 
     def variants(self) -> tuple[str, ...]:
@@ -272,6 +278,13 @@ def _engine(path: str, value, fmt: str = "auto") -> CitedValue:
 
 def _record(record_id: str, path: str, value, fmt: str) -> CitedValue:
     return CitedValue(value, path, record_id, fmt)
+
+
+def _derived(x: "Evidence", record_id: str, name: str, value, fmt: str) -> CitedValue:
+    """A value derived at read from one record: cited as `derived.<name>` of that record, and served at that path by the
+    `evidence` part, so that the panel resolves every citation it shows."""
+    x.derived.setdefault(record_id, {})[name] = value
+    return CitedValue(value, f"derived.{name}", record_id, fmt)
 
 
 # --- the fillers, one per question (step_cards.py:218-860) ---------------------------------------------------------------
@@ -505,7 +518,7 @@ def f_quality_missing(x: Evidence) -> Fill:
         return _fill(variant="none", values=values_cited, slot=identifier, chart_data=data)
     i, top = max(some, key=lambda pair: pair[1]["n_missing"])
     values_cited.update(
-        n_columns=_record(identifier, "values.missing", len(some), "int"),
+        n_columns=_derived(x, identifier, "missing_columns", len(some), "int"),
         n_missing=_record(identifier, f"values.missing.{i}.n_missing", top["n_missing"], "int"),
         share=_record(identifier, f"values.missing.{i}.share", top["share"], "pct1"),
     )
@@ -527,13 +540,15 @@ def f_quality_shape(x: Evidence) -> Fill:
     flagged = [(column, check) for column in columns for check in column["checks"]
                if check["rule"] in SHAPE_RULES and check["exceeds"]]
     if not flagged:
-        return _fill(variant="none", slot=identifier, values={"n_columns": _record(identifier, "values.ranges", len(columns), "int")},
+        return _fill(variant="none", slot=identifier, values={"n_columns": _derived(x, identifier, "checked_columns", len(columns), "int")},
                      chart_data=verdicts)
     column, check = flagged[0]
+    threshold_path = "values.preparation_rules.skew_log_min" if check["rule"] == "signed_log" else \
+        f"values.{check['path'].rsplit('.', 1)[0]}.extreme_tail_bound"
     return _fill(variant="flagged", slot=identifier, values={
         "value": _record(identifier, f"values.{check['path']}", check["value"], "f2"),
-        "threshold": _record(identifier, "values.preparation_rules.skew_log_min", check["threshold"], "auto"),
-        "n_others": _record(identifier, "values.ranges", len(columns) - len({item["column"] for item, _ in flagged}), "int"),
+        "threshold": _record(identifier, threshold_path, check["threshold"], "auto"),
+        "n_others": _derived(x, identifier, "columns_under_limits", len(columns) - len({item["column"] for item, _ in flagged}), "int"),
     }, words={"column": _column(column["column"])}, verdict=_verdict(x, check, identifier), chart_data=verdicts)
 
 
@@ -553,7 +568,8 @@ def f_prep_changed(x: Evidence) -> Fill:
         other, values = distribution
         numeric = values.get("numeric") or {}
         data = {"column": column["column"], "result_id": other, "bins": numeric.get("bins"), "log_bins": numeric.get("log_bins")}
-    threshold_path = "values.preparation_rules.skew_log_min" if check["rule"] == "signed_log" else f"values.{check['path']}"
+    threshold_path = "values.preparation_rules.skew_log_min" if check["rule"] == "signed_log" else \
+        f"values.{check['path'].rsplit('.', 1)[0]}.extreme_tail_bound"
     return _fill(variant="changed", slot=distribution[0] if distribution else identifier, values={
         "value": _record(identifier, f"values.{check['path']}", check["value"], "f2"),
         "threshold": _record(identifier, threshold_path, check["threshold"], "auto"),
@@ -566,7 +582,7 @@ def f_prep_unchanged(x: Evidence) -> Fill:
         return _pending()
     identifier = verdicts["result_id"]
     unchanged = [column for column in verdicts["columns"] if column["kept"] and not column["changed"]]
-    return _fill(slot=identifier, values={"n_unchanged": _record(identifier, "values.ranges", len(unchanged), "int")},
+    return _fill(slot=identifier, values={"n_unchanged": _derived(x, identifier, "unchanged_columns", len(unchanged), "int")},
                  chart_data=verdicts)
 
 
@@ -608,7 +624,8 @@ def f_explore_features(x: Evidence) -> Fill:
         "last_mean": _record(identifier, f"values.groups.{last}.mean", groups[last]["mean"], "f1"),
     }
     data = {"column": values["column"], "result_id": identifier, "groups": [
-        {"value": group["value"], "mean": group["mean"], "n_rows": group["n_rows"]} for group in groups
+        {"value": group["value"], "n_rows": group["n_rows"], **({} if group.get("small_count") else {"mean": group["mean"]})}
+        for group in groups
     ], "null_band": (values.get("null_band") or {}).get("chart")}
     return _fill(variant="outside" if outside else "inside", slot=identifier, values=cited,
                  words={"target": _column(x.target), "column": _column(values["column"])},
@@ -654,7 +671,7 @@ def f_models_beat(x: Evidence) -> Fill:
         "linear": _record(linear["id"], f"metrics.{measure}", linear["metrics"][measure], "f2"),
         "reference": _record(reference["id"], f"metrics.{measure}", reference["metrics"][measure], "f2"),
         # Derived at read from the two Assessments' points on the declared folds.
-        "n_better": _record(linear["id"], "folds", better, "int"),
+        "n_better": _derived(x, linear["id"], "folds_better", better, "int"),
         "k": x.declared("memberships.folds", x.declaration["memberships"]["folds"]),
     }
     return _fill(variant="beats" if better == len(pairs) else "mixed", slot=linear["id"], values=cited,
@@ -754,7 +771,8 @@ def _model_name(x: Evidence, name: str, *, capital: bool = False) -> str:
         return choice_label(name, x.variants(), x.copy["python"])
     words = x.copy["python"]["audience"]["model_words"]
     variants = x.variants()
-    slot = _SLOT.get(name) or ("fit.variant" if not variants or variants.index(name) == 0 else f"fit.variant:{variants.index(name) + 1}")
+    position = variants.index(name) if name in variants else 0
+    slot = _SLOT.get(name) or ("fit.variant" if position == 0 else f"fit.variant:{position + 1}")
     return words.get(slot, name)
 
 
@@ -803,7 +821,7 @@ def f_choice_best(x: Evidence) -> Fill:
     folds = len(by_fold[best])
     gaps = [by_fold[best][k][measure] - min(errors[k][measure] for errors in by_fold.values()) for k in range(folds)]
     optimism = sum(gaps) / folds if len(by_fold) > 1 else 0.0
-    cited["optimism"] = _record(linear_record["comparison_id"], "selection.optimism.estimate", optimism, "f2")
+    cited["optimism"] = _derived(x, linear_record["comparison_id"], "optimism", optimism, "f2")
     if best == "linear":
         variant = "alone"
     else:
@@ -828,7 +846,7 @@ def f_choice_simplest(x: Evidence) -> Fill:
     return _fill(slot=source, values={
         "bound": _record(source, "selection.one_se.bound", one_se["bound"], "f2"),
         "se": _record(source, "selection.one_se.se_of_best", one_se["se_of_best"], "f2"),
-        "n_within": _record(source, "selection.configurations", within, "int"),
+        "n_within": _derived(x, source, "within_one_se", within, "int"),
     }, words={"unit": x.unit}, verdict=_criterion_verdict(x, one_se["pick"]))
 
 
@@ -1024,6 +1042,7 @@ def decision_words(x: Evidence, step: str) -> dict | None:
     texts = "\n".join(words["texts"]) if words else None
     basis = decision_basis(record, proposal_value(x.study, record, x.copy["python"]["recorded_decision"])) if words else None
     return {"decision_id": record["decision_id"], "words": texts, "basis": basis,
+            # A `proxy` Decision is the automatic mode's (spec v2 §2.1): the old cards' `automatic`.
             "who": "you" if record["author"] == "human" else "automatic"}
 
 
@@ -1404,6 +1423,7 @@ def evidence(x: Evidence) -> dict:
     """The old `evidence` view (#306 item 4): the registered aggregates behind the charts of steps 7 to 14, by record ID
     and by the old slot. It holds the explorations' values, the Assessments' metrics, the Comparisons' aggregates and the
     values derived at read from them; never a per-row value."""
+    build(x, select=None)  # the cards' fillers record the values they derive at read (`x.derived`)
     by_id: dict[str, dict] = {}
     by_slot: dict[str, str] = {}
     for step in ("split", "structural_eda", "train_eda"):
@@ -1423,9 +1443,16 @@ def evidence(x: Evidence) -> dict:
         diagnostics = x.diagnostics()
         if diagnostics is not None:
             # The aggregates of the development diagnostics; the scatter's points are per row and stay out.
+            # A group under the small-cell bound keeps its count only: its errors would come from a handful of rows.
             by_id[models["linear"]["id"]]["diagnostics"] = {
-                key: value for key, value in diagnostics.items() if key not in ("scatter",)
-            } | {"scatter": {key: value for key, value in diagnostics["scatter"].items() if key == "n_rows"}}
+                key: value for key, value in diagnostics.items() if key not in ("scatter", "by_feature", "residuals_by")
+            } | {
+                "scatter": {key: value for key, value in diagnostics["scatter"].items() if key == "n_rows"},
+                "by_feature": [{**feature, "groups": [_large(group) for group in feature.get("groups") or ()]}
+                               for feature in diagnostics.get("by_feature") or ()],
+                "residuals_by": [{**period, "groups": [_large(group) for group in period.get("groups") or ()]}
+                                 for period in diagnostics.get("residuals_by") or ()],
+            }
             by_slot["diag.regression"] = models["linear"]["id"]
     comparisons = x.comparisons()
     for name, record in comparisons.items():
@@ -1441,7 +1468,15 @@ def evidence(x: Evidence) -> dict:
         record, configuration = final
         by_id[record["comparison_id"]] = {"tabular": record["tabular"], "configuration": configuration}
         by_slot["final_test.evaluation"] = record["comparison_id"]
+    for record_id, values in x.derived.items():
+        by_id.setdefault(record_id, {})["derived"] = dict(values)
     return {"values": {"byId": by_id, "bySlot": by_slot}}
+
+
+def _large(group: Mapping) -> dict:
+    if group.get("small_cell") or group.get("small_count"):
+        return {key: group[key] for key in ("value", "n", "n_rows", "small_cell", "small_count") if key in group}
+    return dict(group)
 
 
 def data(x: Evidence) -> dict:
@@ -1454,7 +1489,7 @@ def data(x: Evidence) -> dict:
     for entry in x.journal:
         for item in entry.get("written", ()) if entry["phase"] == "end" else ():
             record = x.exploration(item["id"]) if item.get("kind") == "exploration" else None
-            if record and record["analysis"] == "data_card" and record["reads_target"] is True:
+            if record and record["analysis"] == "data_card" and record["partition"] == DEV:
                 sample = {"result_id": item["id"], **record["values"]["rows"]}
     return {"target": {"column": x.target, "unit": x.unit}, "development": {"rows": x.dev}, "columns": dictionary,
             "sample": sample}

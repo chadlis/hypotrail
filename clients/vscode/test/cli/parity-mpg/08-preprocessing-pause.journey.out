@@ -1814,7 +1814,7 @@
        },
        {
         "name": "n_others",
-        "path": "values.ranges",
+        "path": "derived.columns_under_limits",
         "result_id": "exploration-SHA256",
         "text": "7",
         "value": 7
@@ -1874,7 +1874,7 @@
         },
         {
          "format": "int",
-         "path": "values.ranges",
+         "path": "derived.columns_under_limits",
          "record_id": "exploration-SHA256",
          "text": "7",
          "value": 7
@@ -2336,7 +2336,7 @@
       "cites": [
        {
         "name": "n_unchanged",
-        "path": "values.ranges",
+        "path": "derived.unchanged_columns",
         "result_id": "exploration-SHA256",
         "text": "4",
         "value": 4
@@ -2376,7 +2376,7 @@
         },
         {
          "format": "int",
-         "path": "values.ranges",
+         "path": "derived.unchanged_columns",
          "record_id": "exploration-SHA256",
          "text": "4",
          "value": 4

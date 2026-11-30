@@ -1814,7 +1814,7 @@
        },
        {
         "name": "n_others",
-        "path": "values.ranges",
+        "path": "derived.columns_under_limits",
         "result_id": "exploration-SHA256",
         "text": "7",
         "value": 7
@@ -1874,7 +1874,7 @@
         },
         {
          "format": "int",
-         "path": "values.ranges",
+         "path": "derived.columns_under_limits",
          "record_id": "exploration-SHA256",
          "text": "7",
          "value": 7
@@ -2341,7 +2341,7 @@
       "cites": [
        {
         "name": "n_unchanged",
-        "path": "values.ranges",
+        "path": "derived.unchanged_columns",
         "result_id": "exploration-SHA256",
         "text": "4",
         "value": 4
@@ -2381,7 +2381,7 @@
         },
         {
          "format": "int",
-         "path": "values.ranges",
+         "path": "derived.unchanged_columns",
          "record_id": "exploration-SHA256",
          "text": "4",
          "value": 4
@@ -3073,7 +3073,7 @@
        },
        {
         "name": "n_better",
-        "path": "folds",
+        "path": "derived.folds_better",
         "result_id": "UUID",
         "text": "5",
         "value": 5
@@ -3158,7 +3158,7 @@
         },
         {
          "format": "int",
-         "path": "folds",
+         "path": "derived.folds_better",
          "record_id": "UUID",
          "text": "5",
          "value": 5
@@ -3632,7 +3632,7 @@
        },
        {
         "name": "optimism",
-        "path": "selection.optimism.estimate",
+        "path": "derived.optimism",
         "result_id": "UUID",
         "text": "0.00",
         "value": 0.00276759
@@ -3688,7 +3688,7 @@
         },
         {
          "format": "f2",
-         "path": "selection.optimism.estimate",
+         "path": "derived.optimism",
          "record_id": "UUID",
          "text": "0.00",
          "value": 0.00276759
@@ -3762,7 +3762,7 @@
        },
        {
         "name": "n_within",
-        "path": "selection.configurations",
+        "path": "derived.within_one_se",
         "result_id": "UUID",
         "text": "3",
         "value": 3
@@ -3832,7 +3832,7 @@
         },
         {
          "format": "int",
-         "path": "selection.configurations",
+         "path": "derived.within_one_se",
          "record_id": "UUID",
          "text": "3",
          "value": 3

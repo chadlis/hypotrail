@@ -699,10 +699,7 @@ def read(
         pause["evidence"] = []
     from . import step_cards
 
-    try:
-        applied = applied_criterion(declaration, steps)
-    except ValueError:
-        applied = None
+    applied = applied_criterion(declaration, steps)
     workload_id = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
     looks = target_looks(study, journal) if look_count is None else look_count
     evidence = step_cards.Evidence(
