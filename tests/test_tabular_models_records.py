@@ -10,12 +10,13 @@ import shutil
 import pytest
 
 from _study_helpers import run_json, seed_variant_proxy
+from test_final_opening_receipts import metadata as opening_metadata, uid
 from test_journey_read import REFERENCE
 from test_parity_walk import _adopt_drafted_preparation
 from test_tabular_run import execute
 from test_tabular_split_pause import _advance
 
-from hypotrail.core import artifacts, canonical, decisions, lock, revisions, scorers, study as layout, study_write, write_journal
+from hypotrail.core import artifacts, canonical, decisions, exposure, lock, revisions, scorers, study as layout, study_write, write_journal
 from hypotrail.core.errors import HypotrailError, IntegrityError, InvalidInputError
 from hypotrail.ml.tabular import development, diagnostics, exploration_records, journey, models_records, variants as variant_configs
 from hypotrail.ml.tabular.configuration import Preparation
@@ -1063,9 +1064,70 @@ def _check_linear_conclusion_on_selected_model(tmp_path, native, spec, proposal,
     _check_completed_path(study, spec, workload, accepted["decision"], monkeypatch)
 
 
+def _write_synthetic_final_metadata(study, spec, journal, records, opening, criterion_id):
+    from hypotrail.ml.tabular.final_opening import OpeningChoice, opening_fit_requests
+
+    model = next(record for record in records.values() if record["question_id"] == "journey:model_choice")
+    choice = OpeningChoice(opening["option_id"], "linear", spec["revision"], model["decision_id"], criterion_id)
+    anchor = {"command": study_write.DECIDE, "request_id": opening["request_id"]}
+    prefix = [*journal, dict(anchor, phase=write_journal.BEGIN), dict(
+        anchor, phase=write_journal.END, outcome=write_journal.COMPLETED,
+        written=[{"kind": study_write.DECISION, "id": opening["decision_id"]}],
+    )]
+    requests = opening_fit_requests(
+        choice=choice, confirmed_opening=opening, records=[*records.values(), opening],
+        journal=prefix, exposures=[], read_sequence=len(prefix),
+    )
+    assert requests is not None
+    writes, exposures = opening_metadata()
+    for index, row in enumerate(writes[:4]):
+        row["request_id"] = requests[index // 2]
+    for index, row in enumerate([*prefix[len(journal):], *writes], len(journal) + 1):
+        (study / write_journal.JOURNAL_DIR / f"{index:06d}.json").write_bytes(canonical.dumps(row))
+    exposures_path = study / exposure.JOURNAL_DIR
+    exposures_path.mkdir()
+    for index, row in enumerate(exposures, 1):
+        (exposures_path / f'{index:06d}-{row["entry_id"]}.json').write_bytes(canonical.dumps(row))
+    revision_number = spec.get("revision_number", 1)
+    frozen = study / exposure.freeze_path(revision_number)
+    frozen.parent.mkdir(parents=True, exist_ok=True)
+    frozen.write_bytes(canonical.dumps({
+        "kind": "freeze", "schema_version": "freeze/1", "freeze_id": uid(5), "study_id": spec["study_id"],
+        "revision_number": revision_number, "protocol_digest": spec["protocol_digest"],
+        "dataset_source": "study_copy", "configuration_digests": {},
+        "environment": {"python": "3.13", "dependency_lock_sha256": None},
+        "code": {"revision": "a" * 40, "dirty": False}, "recorded_at": "2026-01-01T00:00:00Z",
+    }))
+    folder = f"{layout.COMPARISONS_DIR}/{uid(11)}"
+    comparison = study / folder / "comparison.json"
+    comparison.parent.mkdir()
+    bounds = {"low": 0.4, "high": 0.7}
+    models = {
+        role: {"configuration": config, "mae": mae, "rmse": 4.0, "mean_residual": 0.0,
+               "intervals": {"mae": bounds, "rmse": bounds}}
+        for role, config, mae in (("control", "mean_baseline", 6.55), ("candidate", "linear", 2.881))
+    }
+    pairs = {metric: {"point": 0.56, **bounds} for metric in ("mae", "rmse")}
+    manifest = canonical.dumps({
+        "kind": "comparison", "schema_version": "comparison/1", "comparison_id": uid(11),
+        "left_assessment_id": uid(9), "right_assessment_id": uid(7),
+        "roles": {"control_assessment_id": uid(9), "candidate_assessment_id": uid(7)},
+        "comparability": {"status": "compatible", "checks": []}, "coverage": {}, "limitations": [],
+        "population_ref": {"path": f"{folder}/population.json", "sha256": "a" * 64, "size_bytes": 1,
+                           "media_type": "application/json", "role": "comparison_population"},
+        "paired_deltas_ref": None,
+        "tabular": {
+            "models": models, "differences": pairs, "relative_reductions": pairs, "level": 0.95, "seed": 42,
+            "replicates": 10, "method": "paired percentile bootstrap over validation rows",
+        },
+    })
+    comparison.write_bytes(manifest)
+    return choice, comparison, manifest, [*prefix, *writes]
+
+
 def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
-    journal = write_journal.entries(study)
-    records = models_records.verified_decision_index(study, journal)
+    prior_journal = write_journal.entries(study)
+    records = models_records.verified_decision_index(study, prior_journal)
     criterion = max(
         (row for row in records.values() if row["question_id"] == "journey:success_criterion"),
         key=lambda row: row["write_sequence"],
@@ -1075,10 +1137,19 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
         **model_choice, "decision_id": opening_id, "author": "human", "source": None,
         "question_id": "journey:final_test",
         "option_id": canonical.dumps({"model": model_choice["option_id"], "rule": None}).decode(),
-        "option": "Synthetic opening", "read_sequence": len(journal), "write_sequence": len(journal) + 1,
+        "option": "Synthetic opening", "read_sequence": len(prior_journal), "write_sequence": len(prior_journal) + 1,
+        "request_id": "synthetic-final-confirmation",
         "cited_ids": sorted([spec["revision"], criterion["decision_id"], model_choice["decision_id"]]),
     }
-    citations = ("synthetic-selected-assessment", "synthetic-control-assessment", "synthetic-final-comparison")
+    linear = model_choice["option_id"] == "fit.linear"
+    journal = prior_journal
+    if linear:
+        choice, comparison, manifest, journal = _write_synthetic_final_metadata(
+            study, spec, prior_journal, records, opening, criterion["decision_id"],
+        )
+        citations = (uid(7), uid(9), uid(11))
+    else:
+        citations = ("synthetic-selected-assessment", "synthetic-control-assessment", "synthetic-final-comparison")
     final = models_records.CompletedFinal(
         opening_id, citations, opening["write_sequence"], canonical.digest([spec["study_id"], journal]),
     )
@@ -1099,7 +1170,7 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
     def observed_replay(evidence, entries, metric, comparison_end, comparisons, *, completed_final):
         assert completed_final is final
         assert entries == journal
-        criterion, choice, active, conclusion = replay(evidence, entries, metric, comparison_end, comparisons)
+        criterion, choice, active, conclusion = replay(evidence, prior_journal, metric, comparison_end, comparisons)
         return criterion, choice, active and not superseded, verified_conclusion or conclusion
 
     with monkeypatch.context() as guard:
@@ -1107,7 +1178,21 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
         guard.setattr(models_records, "_choice_state", observed_replay)
         guard.setattr(journey, "current_split", selected_split)
         guard.setattr(journey, "preparation_evidence", selected_preparation_evidence)
+        if linear:
+            inputs = dict(
+                choice=choice, confirmed_opening=opening, read_sequence=len(journal),
+                preview_digest=canonical.digest([spec["study_id"], prior_journal]),
+                comparison_sha256=canonical.sha256_hex(manifest),
+            )
+            comparison.write_bytes(manifest + b"\n")
+            with lock.reader_lock(study):
+                assert models_records.completed_final_summary_under_lock(study, **inputs) is None
+            comparison.write_bytes(manifest)
         with lock.reader_lock(study):
+            if linear:
+                summary = models_records.completed_final_summary_under_lock(study, **inputs)
+                assert summary.opening == final
+                final = summary.opening
             view = journey.read(study, spec, workload, part="path", since=None, language="en", completed_final=final)
             with pytest.raises(IntegrityError):
                 journey.read(study, spec, workload, part="path", since=None, language="en",
@@ -1124,8 +1209,8 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
             assert picker["recommended"] is None and not picker["delegable"]
             assert picker["cited_ids"] == [spec["revision"], *citations]
             assert picker["evidence"] == []
-            if model_choice["option_id"] == "fit.linear":
-                _check_linear_conclusion_proposal(study, spec, workload, final, model_choice, criterion["decision_id"])
+            if linear:
+                _check_linear_conclusion_proposal(study, spec, workload, summary)
             else:
                 _check_alternative_conclusion_proposals(study, spec, workload, final)
             with pytest.raises(IntegrityError):
@@ -1194,20 +1279,9 @@ def test_linear_conclusion_answer_refuses_nonsequence_words_before_reading(monke
         journey.prepare_linear_conclusion_answer(None, None, None, None, None, words=words)
 
 
-def _check_linear_conclusion_proposal(study, spec, workload, final, model_choice, criterion_id):
-    from hypotrail.ml.tabular.final_opening import OpeningChoice
-
-    choice = OpeningChoice('{"model":"fit.linear","rule":null}', "linear", spec["revision"], model_choice["decision_id"], criterion_id)
+def _check_linear_conclusion_proposal(study, spec, workload, summary):
+    final, choice, comparison = summary
     comparison_id = final.citations[2]
-    comparison = {
-        "comparison_id": comparison_id,
-        "tabular": {
-            "models": {"candidate": {"configuration": "linear", "mae": 2.881},
-                       "control": {"configuration": "mean_baseline"}},
-            "relative_reductions": {"mae": {"point": 0.56, "low": 0.4, "high": 0.7}},
-        },
-    }
-    summary = models_records.FinalSummary(final, choice, comparison)
 
     def with_reduction(point, low, high):
         other = deepcopy(comparison)
