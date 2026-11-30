@@ -141,6 +141,17 @@ test("the default read on a Bike Study says no journey and gives a summary witho
   assert.deepEqual(calls.map(({ args }) => args[FIRST.length]), ["journey", "status"]);
 });
 
+test("the default read on a Bike Study counts the status read's items to handle", async (t) => {
+  workspace(t, ["bike"]);
+  const unsupported = { ok: false, error: { code: "UNSUPPORTED_CAPABILITY" } };
+  recorder(t, exit(2, JSON.stringify(unsupported)), exit(0, JSON.stringify({
+    ok: true, write_sequence: 7, next_step: { kind: "decide", to_handle: [{ id: "a" }, { id: "b" }] },
+  })));
+  const text = await invoke(READ_TOOL, {});
+  assert.match(text, /Track serves no journey\.\nWrite sequence 7\. 2 to handle\.$/);
+  assert.doesNotMatch(text, /decide|"a"/);
+});
+
 test("the cards read keeps labels and removes raw chart data at every depth", async (t) => {
   const { studies } = workspace(t, ["auto-mpg"]);
   const cards = { steps: [{ title: "Sample table", questions: [{ chart_data: ["synthetic-row"], title: "Sample values" }] }] };

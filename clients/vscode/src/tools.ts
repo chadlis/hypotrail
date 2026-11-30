@@ -230,9 +230,13 @@ function nonempty(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "";
 }
 
+// The summary line: the Write sequence and the count of items to handle, the journey's `todo` or, for a Track that serves no journey,
+// the status read's `next_step.to_handle`.
 function summaryOf(read: Record<string, unknown>): string {
   const sequence = typeof read.write_sequence === "number" ? read.write_sequence : "unavailable";
-  const count = Array.isArray(read.todo) ? read.todo.length : 0;
+  const next = read.next_step !== null && typeof read.next_step === "object" ? (read.next_step as Record<string, unknown>).to_handle : undefined;
+  const items = Array.isArray(read.todo) ? read.todo : next;
+  const count = Array.isArray(items) ? items.length : 0;
   return `Write sequence ${sequence}. ${count} to handle.`;
 }
 

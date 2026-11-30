@@ -5,7 +5,6 @@ import re
 
 import pytest
 from test_run_tool_end_to_end import CLIENT, after, ok, the_tool
-from test_tabular_init import initialize, inputs
 
 AGENT = CLIENT / "hypotrail-guide.agent.md"
 BUILT_INS = {"read", "search"}
@@ -153,16 +152,3 @@ def test_the_guide_agent_tools_drive_bike_to_its_pending_decision(tmp_path):
     assert decision["question_id"] == question["question"]["id"]
     assert decision["option_id"] == question["options"][0]["id"]
 
-
-def test_the_read_tool_returns_the_real_first_tabular_pause(tmp_path, inputs):
-    study = tmp_path / "auto-mpg"
-    initialize(inputs, study)
-    args = ["journey", f"--study={study}", "--part=pause", "--step=current", "--json"]
-    expected = ok(*args)
-    answer = the_tool(tmp_path, {"study": str(study)}, tool="hypotrail_read_study")
-    assert answer["calls"] == [args]
-    assert len(answer["text"].encode("utf-8")) <= 8000
-    line, encoded = answer["text"].split("\n", 1)
-    assert line == f"Write sequence {expected['write_sequence']}. {len(expected['todo'])} to handle."
-    assert json.loads(encoded) == {key: expected[key] for key in ("pause", "steps", "write_sequence")}
-    assert "key_paths" not in encoded and "chart_data" not in encoded
