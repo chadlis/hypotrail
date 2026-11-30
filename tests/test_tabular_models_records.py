@@ -8,7 +8,7 @@ import shutil
 
 import pytest
 
-from _study_helpers import run_json
+from _study_helpers import run_json, seed_variant_proxy
 from test_journey_read import REFERENCE
 from test_parity_walk import _adopt_drafted_preparation
 from test_tabular_run import execute
@@ -16,7 +16,7 @@ from test_tabular_split_pause import _advance
 
 from hypotrail.core import artifacts, canonical, decisions, lock, revisions, scorers, study as layout, study_write, write_journal
 from hypotrail.core.errors import HypotrailError, IntegrityError, InvalidInputError
-from hypotrail.ml.tabular import development, diagnostics, exploration_records, models_records, variants as variant_configs
+from hypotrail.ml.tabular import development, diagnostics, exploration_records, journey, models_records, variants as variant_configs
 from hypotrail.ml.tabular.configuration import Preparation
 
 
@@ -302,10 +302,12 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
     export_pins = []
     original_open, read_export = Path.open, development.read
 
-    def exact_artifact(folder, ref):
-        if ref["role"] not in ("memberships", "tabular_sampling"):
-            assert str(Path(ref["path"]).parent) in model_folders
-        return read_verified(folder, ref)
+    def exact_artifact(reader):
+        def read(folder, ref):
+            if ref["role"] not in ("memberships", "tabular_sampling"):
+                assert str(Path(ref["path"]).parent) in model_folders
+            return reader(folder, ref)
+        return read
 
     def exact_assessment(path, *args, **kwargs):
         if path.name == "assessment.json":
@@ -314,10 +316,10 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
         assert path.name != "per_item.csv"
         return original_open(path, *args, **kwargs)
 
-    def pinned_export(folder, spec, declared, *, expected_digest):
+    def pinned_export(folder, spec, declared, *, expected_digest, read_verified):
         assert expected_digest == pin
         export_pins.append(expected_digest)
-        return read_export(folder, spec, declared, expected_digest=expected_digest)
+        return read_export(folder, spec, declared, expected_digest=expected_digest, read_verified=read_verified)
 
     def bind_frozen(entries):
         return models_records.models_evidence(
@@ -336,7 +338,8 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
         guard.setattr(layout, "find_assessment", no_inventory)
         guard.setattr(layout, "find_observation_set", no_inventory)
         guard.setattr(Preparation, "from_study", no_inventory)
-        guard.setattr(artifacts, "read_verified", exact_artifact)
+        guard.setattr(artifacts, "read_verified", exact_artifact(read_verified))
+        guard.setattr(models_records, "read_owned_verified", exact_artifact(models_records.read_owned_verified))
         guard.setattr(Path, "open", exact_assessment)
         guard.setattr(development, "read", pinned_export)
         with pytest.raises(IntegrityError, match="Models"):
@@ -503,22 +506,16 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
         assert all(word in advanced["details_line"] for word in (configuration, receipt["request_id"], observation_id))
 
     if first_fit_already_written:
-        # Seed an already recorded synthetic proxy answer using the verified pair as
-        # the fixture writer's citation inventory. The unrelated sentinel stays on disk.
+        # Seed a historical proxy selection. The unrelated sentinel stays on disk.
         pair = [receipt["written"][0]["id"] for receipt in writes[3::4]]
         cited = [spec["revision"], *pair]
         chosen = ("ridge_weaker", "ridge_stronger")
         option_id = variant_configs.variant_choice_id({"variant_kinds": chosen}, chosen)
-        with monkeypatch.context() as fixture:
-            fixture.setattr(decisions, "held_ids", lambda _: set(cited))
-            kept, _ = decisions.decide(
-                study, author="proxy", request_id="synthetic-chosen-variants", read_sequence=len(after),
-                prepare_answer=lambda _: {
-                    "question_id": "journey:model_variant", "option_id": option_id,
-                    "question": "Which synthetic variant?", "option": "Synthetic stronger penalty",
-                    "author": "proxy", "source": "Synthetic fixture", "words": None, "cited_ids": cited,
-                },
-            )
+        kept = seed_variant_proxy(study, "synthetic-chosen-variants", len(after), {
+            "question_id": "journey:model_variant", "option_id": option_id,
+            "question": "Which synthetic variant?", "option": "Synthetic stronger penalty",
+            "author": "proxy", "source": "Synthetic fixture", "words": None, "cited_ids": cited,
+        })
 
         journal = write_journal.entries(study)
         bound = []
@@ -740,16 +737,11 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
                 assert [item["command"] for item in progress["steps"]["current"]["work"]["commands"]] == ["assess"]
             assert write_journal.entries(receipt_study) == before_read
 
-        with monkeypatch.context() as fixture:
-            fixture.setattr(decisions, "held_ids", lambda _: set(cited))
-            decisions.decide(
-                study, author="proxy", request_id="synthetic-outside-variants", read_sequence=len(journal),
-                prepare_answer=lambda _: {
-                    "question_id": kept["question_id"], "option_id": kept["option_id"], "question": kept["question"],
-                    "option": "Synthetic outside selection", "author": "proxy", "source": "Synthetic fixture",
-                    "words": None, "cited_ids": cited[:-1],
-                },
-            )
+        seed_variant_proxy(study, "synthetic-outside-variants", len(journal), {
+            "question_id": kept["question_id"], "option_id": kept["option_id"], "question": kept["question"],
+            "option": "Synthetic outside selection", "author": "proxy", "source": "Synthetic fixture",
+            "words": None, "cited_ids": cited[:-1],
+        })
         snapshot = write_journal.entries(study)
         with monkeypatch.context() as guard:
             guard.setattr(layout, "assessment_records", no_inventory)
@@ -791,9 +783,24 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
                     study, author="proxy", request_id="synthetic-bypassed-variant",
                     read_sequence=len(snapshot), prepare_answer=lambda _: answer,
                 )
+            with pytest.raises(InvalidInputError):
+                decisions.decide(
+                    study, author="proxy", request_id="synthetic-revision-only-variant",
+                    read_sequence=len(snapshot), prepare_answer=lambda _: {**answer, "cited_ids": [spec["revision"]]},
+                )
             cite = [argument for identifier in cited for argument in ("--artifact", identifier)]
             code, wrong, _ = run_json(*arguments, "--read-sequence", len(snapshot), *cite[:-2])
             assert code != 0 and wrong["error"]["code"] == "INVALID_ARGUMENTS"
+            with monkeypatch.context() as display:
+                native_read = journey.read
+
+                def incomplete_display(*args, **kwargs):
+                    view = native_read(*args, **kwargs)
+                    return {**view, "pause": {**view["pause"], "cited_ids": cited[:-1]}}
+
+                display.setattr(journey, "read", incomplete_display)
+                code, incomplete, _ = run_json(*arguments, "--read-sequence", len(snapshot), *cite[:-2])
+                assert code != 0 and incomplete["error"]["code"] == "INVALID_ARGUMENTS"
             code, stale, _ = run_json(*arguments, "--read-sequence", len(snapshot) - 2, *cite)
             assert code != 0 and stale["error"]["code"] == "STUDY_CHANGED"
             assert write_journal.entries(study) == snapshot
@@ -802,6 +809,9 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
             assert accepted["decision"]["cited_ids"] == sorted(cited)
             code, replay, err = run_json(*arguments, "--read-sequence", len(snapshot), *cite)
             assert code == 0 and not err and replay["replayed"] and replay["decision"] == accepted["decision"]
+            code, conflict, _ = run_json(*arguments, "--option", "Another answer", "--read-sequence", len(snapshot), *cite)
+            assert code != 0 and conflict["error"]["code"] == "REQUEST_CONFLICT"
+            assert len(write_journal.entries(study)) == len(snapshot) + 2
         return
     with pytest.raises(SystemExit), lock.writer_lock(study), write_journal.writing(
         study, study_write.RUN_ML, "synthetic-interrupted-variant", has_attempt=True,

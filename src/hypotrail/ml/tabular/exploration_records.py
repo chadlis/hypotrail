@@ -125,15 +125,16 @@ def training_progress(
 
 
 def journal_before_training(
-    study: Path, spec: Mapping, entries: Sequence[Mapping], *, development_sha256: str,
+    study: Path, spec: Mapping, entries: Sequence[Mapping], *, development_sha256: str, recorded_decisions=None,
 ) -> Sequence[Mapping]:
     """Exclude only verified target-free plan evidence from prior framing scans."""
     known = {entry["request_id"] for entry in entries if (entry["request_id"] or "").startswith(_TRAIN_REQUEST_PREFIX)}
     if not known:
         return entries
     revision = spec["revision"]
+    records = recorded_decisions if recorded_decisions is not None else decisions.records(study)
     candidates = (
-        record for record in decisions.records(study)
+        record for record in records
         if record.get("question_id") == "journey:preprocessing" and record.get("option_id") in ("draft", "default")
         and record["revision"] == revision and record["write_sequence"] < len(entries)
         and not known.isdisjoint(training_requests(revision, record["decision_id"]))

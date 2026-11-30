@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from _study_helpers import run_json
+from _study_helpers import run_json, seed_variant_proxy
 from test_tabular_run import development_study, execute
 from hypotrail.core import artifacts, canonical, decisions, revisions, study as layout, write_journal
 from hypotrail.core.errors import IntegrityError
@@ -31,9 +31,8 @@ def test_selected_variant_fits_use_the_exact_ordered_requests_and_development_re
         model_records.append(SimpleNamespace(ids=SimpleNamespace(assessment_id=pair[-1]), references=scored["assessment"]["references_ref"]))
 
     chosen = ("ridge_stronger", "drop_group:Engine")
-    decision, _ = decisions.decide(
-        study, author="proxy", request_id="synthetic-variant-selection", read_sequence=write_journal.write_sequence(study),
-        prepare_answer=lambda _: {
+    decision = seed_variant_proxy(
+        study, "synthetic-variant-selection", write_journal.write_sequence(study), {
             "question_id": "journey:model_variant", "option_id": variants.variant_choice_id(declaration, chosen),
             "question": "Which synthetic variants?", "option": "Synthetic ridge and drop-group",
             "author": "proxy", "source": "Synthetic test fixture", "words": None, "cited_ids": [spec["revision"], *pair],

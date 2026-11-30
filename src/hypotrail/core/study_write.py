@@ -82,10 +82,10 @@ def _find_exploration(study, request_id: str) -> str | None:
     spec = layout.available_spec(study)
     if spec is None or layout.tabular_workload_ref(spec) is None:
         return None
-    return _exploration_in(write_journal.entries(study), request_id)
+    return exploration_in(write_journal.entries(study), request_id)
 
 
-def _exploration_in(entries, request_id: str) -> str | None:
+def exploration_in(entries, request_id: str) -> str | None:
     return next((
         item["id"]
         for entry in reversed(entries)
@@ -157,7 +157,7 @@ class Write:
                 record = read_claim(self.study, f"{folder}/{name}", kind, identifier)
                 if record["request_id"] == self.request_id:
                     raise conflict(self.request_id, identifier)
-        if (identifier := _exploration_in(entries, self.request_id)) is not None:
+        if (identifier := exploration_in(entries, self.request_id)) is not None:
             raise requests.conflict_with_an_exploration(self.request_id, identifier)
         return None
 
@@ -170,7 +170,7 @@ class Write:
         if (identifier := _find_exploration(self.study, self.request_id)) is not None:
             raise requests.conflict_with_an_exploration(self.request_id, identifier)
 
-    def replay_record(self, read_recorded, *, read_claim=None, entries=()):
+    def replay_record(self, read_recorded):
         """Read a recorded Decision or exploration, or check a new request's namespace and Write sequence."""
         command = self._journal.command
         if command == DECIDE:
@@ -179,27 +179,6 @@ class Write:
             find_recorded = _find_exploration
         else:
             raise ValueError("This writer does not replay a Decision or an exploration.")
-        if read_claim is not None:
-            if command != DECIDE:
-                raise ValueError("Only a Decision writer uses the owned Decision request check.")
-            for name in layout.record_names(self.study, decisions.DECISIONS_DIR):
-                identifier = name.removesuffix(".json").partition("-")[2]
-                record = read_claim(self.study, f"{decisions.DECISIONS_DIR}/{name}", DECISION, identifier)
-                if record["request_id"] == self.request_id:
-                    return read_recorded(record)
-            for identifier in layout.attempt_ids(self.study):
-                record = read_claim(self.study, layout.attempt_manifest_path(identifier), ATTEMPT, identifier)
-                if record["request_id"] == self.request_id:
-                    raise requests.conflict_with_an_attempt(self.request_id, identifier, DECIDE)
-            for name in layout.record_names(self.study, deviations.DEVIATIONS_DIR):
-                identifier = name.removesuffix(".json").partition("-")[2]
-                record = read_claim(self.study, f"{deviations.DEVIATIONS_DIR}/{name}", DECLARED_DEVIATION, identifier)
-                if record["request_id"] == self.request_id:
-                    raise requests.conflict_with_a_declared_deviation(self.request_id, identifier)
-            if (identifier := _exploration_in(entries, self.request_id)) is not None:
-                raise requests.conflict_with_an_exploration(self.request_id, identifier)
-            self.require_current()
-            return None
         recorded = find_recorded(self.study, self.request_id)
         if recorded is not None:
             return read_recorded(recorded)

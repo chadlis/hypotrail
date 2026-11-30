@@ -19,6 +19,7 @@ AGENT_ASSESS = "hypotrail.agentic.assess:assess"
 COMPARE = "hypotrail.core.comparison:compare"
 RECOVER = "hypotrail.core.state:recover"
 REPORT = "hypotrail.report.command:report"
+VARIANT_DECIDE = "hypotrail.ml.tabular.journey:_write_variant_decision"
 DECIDE = "hypotrail.core.decisions:decide"
 DEVIATION = "hypotrail.core.deviations:record"
 REVIEW_IMPORT = "hypotrail.core.ranking_reviews:import_receipt"
@@ -103,6 +104,7 @@ ENTERS = {
     "decide request conflict": DECIDE,
     "decide request_id of an Attempt": DECIDE,
     "decide cited id": DECIDE,
+    "decide variant Workload": VARIANT_DECIDE,
     "run ml request_id of a declared deviation": RUN_ML,
     "run agent request_id of a declared deviation": RUN_AGENT,
     "import ml request_id of a declared deviation": IMPORT_ML,
@@ -173,6 +175,10 @@ LOCKED_PATHS = {
     },
     RECOVER: {"writer": "recover", "reads_sequence": True, "lock_held": "recover", "after": "recover Attempt"},
     REPORT: {"writer": "report", "reads_sequence": True, "lock_held": "report", "after": "report examples"},
+    VARIANT_DECIDE: {
+        "writer": "decide", "reads_sequence": True, "lock_held": "decide variant",
+        "after": "decide variant Workload", "stale_check_in": "_record_variant_locked",
+    },
     DECIDE: {
         "writer": "decide", "reads_sequence": True, "lock_held": "decide", "after": "decide cited id", "stale_check_in": "_decide_locked",
     },
@@ -224,6 +230,7 @@ SKIPPED_CALLS = {
         "gather.load": "it reads again the records the page read and verified before the lock",
         "gather.touched": "it lists what the model just loaded shows",
     }),
+    "decide variant Workload": ("_current_variant_offer", {}),
     "decide cited id": ("held_ids", {"layout.read_spec": SPEC_READ}),
     "deviation cited id": ("_check_cited", {}),
     "review import receipt": ("_read_receipt", {}),

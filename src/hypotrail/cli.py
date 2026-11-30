@@ -1250,7 +1250,8 @@ def _journey_answer(args) -> int:
 
     if args.study is None:
         raise InvalidInputError("STUDY_NOT_FOUND", "Give the Study to answer with --study.", stage="study")
-    spec = layout.read_spec(args.study)
+    read_spec = layout.read_owned_spec if args.pause == "model_variant" else layout.read_spec
+    spec = read_spec(args.study)
     evaluator.refuse_protected(spec, stage="journey")
     if layout.tabular_workload_ref(spec) is None:
         raise InvalidInputError("NO_JOURNEY", "This Study's Track does not serve a journey.", stage="journey")
@@ -1276,7 +1277,7 @@ def _journey_answer(args) -> int:
         raise invalid
 
     def read_pause(*, step="current", value=None, **proof):
-        current = layout.read_spec(args.study)
+        current = read_spec(args.study)
         evaluator.refuse_protected(current, stage="journey")
         return journey.read(
             args.study, current, layout.tabular_workload_ref(current), part="pause", since=None, language="en",
@@ -1292,9 +1293,7 @@ def _journey_answer(args) -> int:
                 raise InvalidInputError("PAUSE_NOT_WAITING", "This pause is no longer waiting. Read the Study again.", stage="journey")
             selection = None
             if pause["id"] == args.pause and args.option == "adopt":
-                if pause["id"] == "model_variant":
-                    selection = journey.variant_answer(pause, args.value)
-                elif pause["id"] in _TYPED_PROPOSALS:
+                if pause["id"] in _TYPED_PROPOSALS:
                     offered = (pause.get("value") or {}).get("id")
                     selected = args.value if args.value is not None else offered
                     if selected is not None:
@@ -1319,8 +1318,9 @@ def _journey_answer(args) -> int:
         }
 
     if args.pause == "model_variant":
-        record, replayed = journey.record_variant_decision(
-            args.study, request_id=args.request_id, read_sequence=read_sequence, prepare=prepare,
+        record, replayed = journey.record_variant_choice(
+            args.study, request_id=args.request_id, read_sequence=read_sequence,
+            option=args.option, value=args.value, channel=args.channel, words=args.words,
         )
     else:
         record, replayed = decisions.decide(
@@ -1950,18 +1950,30 @@ def _decide(args) -> int:
     if args.question_id == "journey:model_variant":
         from hypotrail.ml.tabular import journey
 
-        def prepare(_recorded):
-            _, wanted = decisions._decision_input(
-                args.study, args.question, args.option, args.author, args.source, args.artifact,
-                args.question_id, args.option_id, args.words, args.channel, args.by,
-            )
-            return wanted
-
         record, replayed = journey.record_variant_decision(
-            args.study, request_id=args.request_id, read_sequence=args.read_sequence, prepare=prepare,
+            args.study, request_id=args.request_id, read_sequence=args.read_sequence, question=args.question,
+            option=args.option, option_id=args.option_id, author=args.author, source=args.source, cited_ids=args.artifact,
+            words=args.words, channel=args.channel, by=args.by,
         )
     else:
-        record, replayed = _ordinary_decide(args, decisions)
+        record, replayed = decisions.decide(
+            args.study,
+            question=args.question,
+            option=args.option,
+            author=args.author,
+            source=args.source,
+            cited_ids=args.artifact,
+            request_id=args.request_id,
+            read_sequence=args.read_sequence,
+            question_id=args.question_id,
+            option_id=args.option_id,
+            words=args.words,
+            channel=args.channel,
+            by=args.by,
+            journey_pause=_journey_pause,
+            journey_choice=_journey_choice,
+            journey_before_citations=args.question_id == "journey:preprocessing",
+        )
     if evaluator.inside():
         receipt = {key: record[key] for key in ("kind", "schema_version", "decision_id", "author", "source", "option", "question", "cited_ids", "write_sequence")}
         _emit({"ok": True, "replayed": replayed, "decision": receipt}, args.json, "Protected ranking proxy Decision recorded.")
@@ -1975,27 +1987,6 @@ def _decide(args) -> int:
     )
     _emit({"ok": True, "replayed": replayed, "decision": record}, args.json, human)
     return EXIT_OK
-
-
-def _ordinary_decide(args, decisions):
-    return decisions.decide(
-        args.study,
-        question=args.question,
-        option=args.option,
-        author=args.author,
-        source=args.source,
-        cited_ids=args.artifact,
-        request_id=args.request_id,
-        read_sequence=args.read_sequence,
-        question_id=args.question_id,
-        option_id=args.option_id,
-        words=args.words,
-        channel=args.channel,
-        by=args.by,
-        journey_pause=_journey_pause,
-        journey_choice=_journey_choice,
-        journey_before_citations=args.question_id == "journey:preprocessing",
-    )
 
 
 def _deviation(args) -> int:

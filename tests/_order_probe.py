@@ -375,6 +375,26 @@ def with_a_key_the_track_does_not_know(declaration):
 
 # --- the table's rows, as calls --------------------------------------------------------------------------------------------------------------
 
+def variant_decision(tmp_path):
+    from hypotrail.core import canonical, study as layout
+
+    study, initialize = new_tabular_study(tmp_path)
+    ok(initialize(None))
+    spec = layout.read_spec(study)
+    layout.tabular_workload_ref(spec)["path"] = "artifacts/synthetic-other.json"
+    (study / layout.STUDY_FILE).write_bytes(canonical.dumps(spec))
+
+    def call(read):
+        return run_json(
+            "decide", "--study", study, "--author", "proxy", "--source", "Synthetic fixture",
+            "--question", "Which variants?", "--option", "Synthetic selection",
+            "--question-id", "journey:model_variant", "--option-id", "synthetic-variant",
+            "--artifact", "synthetic-citation", "--request-id", "synthetic-variant-order", "--read-sequence", read,
+        )
+
+    return study, call
+
+
 LOCK_HELD = {
     "init --read-sequence": lambda tmp_path: new_bike_study(tmp_path, read_sequence=True),
     "init": lambda tmp_path: new_bike_study(tmp_path),
@@ -383,6 +403,7 @@ LOCK_HELD = {
     "init --new-revision agent": of("init --new-revision", world="chinook"),
     "assess agent": of("assess", world="chinook", **{"--scorer": "chinook_contract_v1"}),
     **{writer: of(writer) for writer in WORLD_OF},
+    "decide variant": variant_decision,
     "deviation empty text": of("deviation", **{"--text": ""}),
 }
 
@@ -469,6 +490,7 @@ UNDER_THE_LOCK = {
     "decide replay": of("decide", **{"--request-id": "d1"}),
     "decide request conflict": of("decide", **{"--request-id": "d1", "--question": "Another question?"}),
     "decide request_id of an Attempt": of("decide", **{"--request-id": "r1"}),
+    "decide variant Workload": variant_decision,
     "decide cited id": of("decide", **{"--artifact": "no_record"}),
     "run ml request_id of a declared deviation": of("run ml", **{"--request-id": "v1"}),
     "run agent request_id of a declared deviation": of("run agent", **{"--request-id": "v1"}),
