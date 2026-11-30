@@ -8,7 +8,7 @@
 // the axis the reference shows (0 to 50, ticks 0, 20 and 40): the fixture fixes their number, not their places.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chartPage, chartSlice, fixture, matching, section, state, type ChartState, type Projected } from "./journey-charts";
+import { chartPage, chartSlice, differences, fixture, matching, section, state, type ChartState, type Projected } from "./journey-charts";
 
 const othersOf = (elements: Projected[]) =>
   matching(elements, (e) => e.tag === "details" && e.classes.includes("sc-f"), 1).filter(([, summary]) => summary.text.startsWith("Other charts"));
@@ -44,14 +44,14 @@ test("step 12's two charts, the paired intervals' fold and the budget line equal
   const evaluate = await chartPage(t);
   const current = fixture("12-model_choice").current;
   const chartState = state("12-model_choice");
-  assert.deepEqual(await section(evaluate, chartState, "choice.best"), [...chartSlice(current, "per_fold_dots"), ...othersOf(current)[0]]);
-  assert.deepEqual(await section(evaluate, chartState, "choice.simplest"), chartSlice(current, "one_se_rule"));
+  assert.deepEqual(differences(await section(evaluate, chartState, "choice.best"), [...chartSlice(current, "per_fold_dots"), ...othersOf(current)[0]]), []);
+  assert.deepEqual(differences(await section(evaluate, chartState, "choice.simplest"), chartSlice(current, "one_se_rule")), []);
   const budget = matching(current, (e) => e.tag === "div" && e.classes.includes("sc-budget"), 6)[0];
   const drawn = await evaluate(`(() => {
     const chartState = ${JSON.stringify(chartState)};
     return ChartHarness.render([Hypotrail.components.stepBudget(ChartHarness.context(chartState), chartState.card)]);
   })()`);
-  assert.deepEqual(drawn, budget);
+  assert.deepEqual(differences(drawn, budget), []);
 });
 
 test("step 12's paired intervals, opened, draw each variant's paired difference with the linear model", async (t) => {
@@ -68,16 +68,16 @@ test("step 12's paired intervals, opened, draw each variant's paired difference 
 
 test("step 13's partition strata equal the reference's elements", async (t) => {
   const evaluate = await chartPage(t);
-  assert.deepEqual(await section(evaluate, finalTest(), "final.what"), chartSlice(fixture("13-final_test").current, "partition_strata"));
+  assert.deepEqual(differences(await section(evaluate, finalTest(), "final.what"), chartSlice(fixture("13-final_test").current, "partition_strata")), []);
 });
 
 test("step 14's three final-test charts equal the reference's elements", async (t) => {
   const evaluate = await chartPage(t);
   const current = fixture("14-conclusion").current;
   const chartState = conclusion();
-  assert.deepEqual(await section(evaluate, chartState, "conclusion.beat"), chartSlice(current, "dev_vs_final"));
-  assert.deepEqual(await section(evaluate, chartState, "conclusion.criterion"), chartSlice(current, "criterion_gauge"));
-  assert.deepEqual(await section(evaluate, chartState, "conclusion.where"), chartSlice(current, "observed_predicted"));
+  assert.deepEqual(differences(await section(evaluate, chartState, "conclusion.beat"), chartSlice(current, "dev_vs_final")), []);
+  assert.deepEqual(differences(await section(evaluate, chartState, "conclusion.criterion"), chartSlice(current, "criterion_gauge")), []);
+  assert.deepEqual(differences(await section(evaluate, chartState, "conclusion.where"), chartSlice(current, "observed_predicted")), []);
 });
 
 test("without a final-test result to read, each final chart says it is reading the registered values", async (t) => {
