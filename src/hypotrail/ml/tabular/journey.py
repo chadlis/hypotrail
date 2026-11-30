@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 import json
 from math import isfinite
 import os
+import re
 from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
@@ -1294,14 +1295,19 @@ _MODEL_CHOICE_SLOTS = {
 def _model_choice_explain(study, choice, declaration) -> tuple[list[str], object]:
     """Step 12's "Explain first": the old engine's fixed text (term, context, method, interpretation, consequence).
 
-    Its figures are cited from the linear model's development Comparison. The intended use is not a fact of a tabular
-    Workload, so the old text's own fallback is served.
+    Its figures are cited from the linear model's development Comparison. For the approved Auto MPG Workload, the intended use
+    and the interpretation's literal spacing around each figure are the approved twin's (as step 1's observation unit and
+    step 9's interpretation are, D-517); any other Workload gets the old text with its own fallback, "not stated by the case".
     """
     from . import comparison_steps as late
 
     record = next(item for item in late_records(study) if item["comparison_id"] == choice["by_candidate"][late.LINEAR])
     term = _catalog("glossary")["terms"]["mae"]
-    explanation = _catalog("steps")["steps"][_MODEL_CHOICE]
+    explanation = dict(_catalog("steps")["steps"][_MODEL_CHOICE])
+    if declaration["data_source"] == _AUTO_MPG_DATA_SOURCE:
+        approved = _catalog("texts")["python"]["comparison_work"]["model_choice"]
+        explanation["context"] = re.sub(r"\{\{fact:intended_use\|[^}]*\}\}", lambda _: approved["intended_use"], explanation["context"])
+        explanation["interpretation"] = approved["interpretation"]
     example = term["cited_example"].replace("<unit>", declaration["target_unit"])
     return [
         f'**{term["term"]}**: {term["definition"]} {example}',

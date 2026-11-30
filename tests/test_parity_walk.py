@@ -1005,6 +1005,22 @@ def _masked(text):
     return re.sub(r"\d+(?:\.\d+)?", "N", text)
 
 
+def test_state_fourteen_explains_the_model_choice_as_the_twin_does(comparison_walk):
+    """T25 and D-628: step 12's "Explain first" is the twin's, word for word and space for space; figures are the Study's own."""
+    _, reads, _, _ = comparison_walk
+    picker = next(turn for turn in _chat("12-model_choice.chat.json") if turn.get("kind") == "decision")
+    expected = [part["text"] for part in picker["explain"] if part["k"] == "eng"]
+    # The old engine printed the term's cited example as its list of segments; the core serves the same segments as text (D-517).
+    expected[0] = re.sub(r"\[\{'text'.*\}\]$", lambda found: "".join(
+        a or b for a, b in re.findall(r"'text': (?:\"([^\"]*)\"|'([^']*)')", found.group(0))
+    ), expected[0])
+    served = _joined(reads["14-linear"]["pause"]["explain"]).split("\n\n")
+    signed = lambda text: re.sub(r"-?\d+(?:\.\d+)?", "N", text)
+    assert [signed(text) for text in served] == [signed(text) for text in expected]
+    assert served[1] == expected[1] and "Exercise: estimate a future model fuel efficiency" in served[1]
+    assert "  out of fold, between  " in served[3]
+
+
 def _decision(study, step):
     from hypotrail.core import decisions
 

@@ -233,7 +233,6 @@ export const GAPS: Gap[] = [
     twin: (text) => /^> 🧭 \*\*Panel\*\* · the path, Quality → (Correlation|Distribution · (cylinders|displacement|weight))$/.test(text),
   },
   { name: "\"No pause at this step\" at steps 7 and 10", twin: (text) => text.startsWith("No pause at this step:") },
-  { name: "the model choice's explanation at step 12", twin: (text) => text.startsWith("explain: **Mean absolute error (MAE)**") },
   {
     // The explanation itself is served with the conclusion's choice: what is missing is the adoption read's own copy of it.
     name: "the conclusion's explanation at its adoption picker (step 14)",
@@ -316,8 +315,9 @@ export function twinStream(chats: TwinChat = twinChats()): TwinStream {
 // --- The comparison -----------------------------------------------------------------------------------------------------------------
 
 // The synthetic Study's figures differ from the reference's (spec v2 §1.2, item 4): a text that differs only in its figures matches.
+// A figure's sign is part of the figure.
 export function masked(text: string): string {
-  return text.replace(/\d+(?:[.,]\d+)*/g, "N");
+  return text.replace(/-?\d+(?:[.,]\d+)*/g, "N");
 }
 
 function same(ours: string, twin: string): "exact" | "masked" | false {

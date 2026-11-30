@@ -18,7 +18,7 @@ from test_run_tool_end_to_end import CLIENT, LIVE_KEY
 HARNESS = CLIENT / "out" / "test" / "parity-walk-e2e.js"
 KEPT = CLIENT / "test" / "cli" / "parity-chat" / "walk.json"
 # The twin texts matched only with their figures masked: they hold the synthetic Study's own figures (parity-walk.test.ts lists them).
-MASKED_TEXTS = 7
+MASKED_TEXTS = 8
 
 
 def chat_walk(tmp_path: Path, monkeypatch) -> tuple:

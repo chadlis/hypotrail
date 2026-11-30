@@ -210,9 +210,11 @@ def test_the_model_choice_explain_is_the_old_engines_text_with_cited_figures(mod
         joined = "".join(segment["text"] for segment in pause["explain"])
         parts = joined.split("\n\n")
         assert parts[0].startswith(f'**{term["term"]}**: {term["definition"]} Here the linear model')
-        assert parts[1] == content["context"].replace("{{fact:intended_use|not stated by the case}}", "not stated by the case")
+        # The Auto MPG Workload's intended use and the twin's literal spacing around each figure (D-628, T25).
+        approved = journey._catalog("texts")["python"]["comparison_work"]["model_choice"]
+        assert parts[1] == content["context"].replace("{{fact:intended_use|not stated by the case}}", approved["intended_use"])
         assert parts[2] == content["method"] and parts[4] == content["consequence"]
-        assert re.sub(r"-?\d+\.\d\d", "N", parts[3]) == re.sub(r"\{\{slot:[^}]*\}\}", "N", content["interpretation"])
+        assert re.sub(r"-?\d+\.\d\d", "N", parts[3]) == re.sub(r"\{\{slot:[^}]*\}\}", "N", approved["interpretation"])
         cited = {segment["record_id"] for segment in pause["explain"] if "record_id" in segment}
         assert len(cited) == 1 and cited <= set(pause["cited_ids"])
     code, raw, _ = run_cli("journey", "--study", study, "--part", "pause", "--step", "model_choice", "--value", "hgb", "--json")
