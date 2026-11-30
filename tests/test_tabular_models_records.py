@@ -613,6 +613,9 @@ def test_native_advance_records_two_development_models_and_stops_at_variants(tmp
                 "journey", "--study", native, "--part", "pause", "--step", step, "--value", "fit.baseline",
             )
             assert code == 0 and not err, selected
+            assert [row["step"] for row in selected["steps"]["list"]] == ["model_choice"]
+            chat = {key: selected[key] for key in ("write_sequence", "steps", "pause")}
+            assert len(canonical.dumps(chat)) + len(f'Write sequence {selected["write_sequence"]}. 0 to handle.\n') <= 8000
             proposal = selected["pause"]
             assert proposal["kind"] == "decision" and proposal["cited_ids"] == picker["cited_ids"]
             assert proposal["question"] == "Choose the mean baseline.\n\nDo you adopt this decision?"

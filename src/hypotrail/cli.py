@@ -1221,12 +1221,13 @@ def _journey(args) -> int:
     if args.step in ("structural_eda", "train_eda") and not pause:
         args.journey_parser.error("That step is unavailable in this journey")
     payload = {"ok": True, **read}
-    if args.json and args.part == "pause" and args.step in ("current", "structural_eda", "train_eda") and read["steps"]["total"] > 1:
+    if args.json and args.part == "pause" and args.step in ("current", "structural_eda", "train_eda", "model_choice") and read["steps"]["total"] > 1:
         steps = read["steps"]
         current = (steps["current"] or {}).get("step")
         pause_kind = pause.get("kind")
         if current == "train_eda" or (current, pause_kind) in {
             ("success_criterion", "choice"), ("success_criterion", "decision"), ("preprocessing", "decision"),
+            ("model_choice", "choice"), ("model_choice", "decision"),
         }:
             # Leave room for the full explanation within the chat read's byte limit.
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == current]}
