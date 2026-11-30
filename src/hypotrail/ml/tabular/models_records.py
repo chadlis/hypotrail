@@ -1157,6 +1157,24 @@ def _opening_freeze_absent(study: Path, spec: Mapping) -> bool:
     return False
 
 
+def _confirmed_opening_journal(
+    study: Path, spec: Mapping, confirmed_opening: dict, read_sequence: int, preview_digest: str,
+) -> list[dict] | None:
+    if not isinstance(confirmed_opening, dict) or type(read_sequence) is not int:
+        return None
+    observed = confirmed_opening.get("read_sequence")
+    if type(observed) is not int or not 0 <= observed < read_sequence:
+        return None
+    folder = write_journal.JOURNAL_DIR
+    names = _owned_record_names(study, folder)
+    if len(names) != read_sequence or any(name != f"{index:06d}.json" for index, name in enumerate(names, 1)):
+        return None
+    journal = [_owned_record(study, f"{folder}/{name}") for name in names]
+    if canonical.digest([spec["study_id"], journal[:observed]]) != preview_digest:
+        return None
+    return journal
+
+
 def opening_step_under_lock(
     study: Path, *, choice: "OpeningChoice", confirmed_opening: dict, read_sequence: int, preview_digest: str,
 ) -> "OpeningStep | None":
@@ -1169,21 +1187,10 @@ def opening_step_under_lock(
 
     spec = layout.read_owned_spec(study)
     evaluator.refuse_protected(spec, stage=_STAGE)
-    if (
-        spec["domain"] != "regression" or not isinstance(choice, OpeningChoice) or choice.revision != spec["revision"]
-        or not isinstance(confirmed_opening, dict) or type(read_sequence) is not int
-    ):
+    if spec["domain"] != "regression" or not isinstance(choice, OpeningChoice) or choice.revision != spec["revision"]:
         return None
-    observed = confirmed_opening.get("read_sequence")
-    if type(observed) is not int or not 0 <= observed < read_sequence:
-        return None
-
-    folder = write_journal.JOURNAL_DIR
-    names = _owned_record_names(study, folder)
-    if len(names) != read_sequence or any(name != f"{index:06d}.json" for index, name in enumerate(names, 1)):
-        return None
-    journal = [_owned_record(study, f"{folder}/{name}") for name in names]
-    if canonical.digest([spec["study_id"], journal[:observed]]) != preview_digest:
+    journal = _confirmed_opening_journal(study, spec, confirmed_opening, read_sequence, preview_digest)
+    if journal is None:
         return None
     exposures = _owned_opening_exposures(study, (0, 1, 2))
     if exposures is None:
@@ -1212,17 +1219,17 @@ class CompletedFinal(NamedTuple):
 
 
 def completed_final_citations_under_lock(
-    study: Path, *, choice: "OpeningChoice", confirmed_opening: dict, read_sequence: int,
+    study: Path, *, choice: "OpeningChoice", confirmed_opening: dict, read_sequence: int, preview_digest: str,
 ) -> CompletedFinal | None:
-    """Read consumed final evidence from owned metadata with the caller's Study lock held."""
-    from hypotrail.ml.tabular.final_opening import completed_opening_citations
+    """Bind consumed citations to the confirmed preview while holding the Study lock."""
+    from hypotrail.ml.tabular.final_opening import OpeningChoice, completed_opening_citations
 
     spec = layout.read_owned_spec(study)
     evaluator.refuse_protected(spec, stage=_STAGE)
-    if spec["domain"] != "regression" or choice.revision != spec["revision"]:
+    if spec["domain"] != "regression" or not isinstance(choice, OpeningChoice) or choice.revision != spec["revision"]:
         return None
-    journal = owned_journal(study)
-    if read_sequence != len(journal):
+    journal = _confirmed_opening_journal(study, spec, confirmed_opening, read_sequence, preview_digest)
+    if journal is None:
         return None
     exposures = _owned_opening_exposures(study, (3,))
     if exposures is None:

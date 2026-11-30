@@ -298,7 +298,7 @@ def test_later_receipts_cannot_remint_the_opening_records(kind, identifier):
 
 
 def test_locked_read_projects_only_owned_opening_metadata(tmp_path, monkeypatch):
-    from hypotrail.core import canonical, exposure, lock
+    from hypotrail.core import canonical, exposure, lock, write_journal
     from hypotrail.ml.tabular import models_records
 
     context = completed_context()
@@ -307,7 +307,10 @@ def test_locked_read_projects_only_owned_opening_metadata(tmp_path, monkeypatch)
         "protocol_digest": "a" * 64,
     }
     monkeypatch.setattr(models_records.layout, "read_owned_spec", lambda study: spec)
-    monkeypatch.setattr(models_records, "owned_journal", lambda study: context["journal"])
+    journal_folder = tmp_path / write_journal.JOURNAL_DIR
+    journal_folder.mkdir()
+    for index, row in enumerate(context["journal"], 1):
+        (journal_folder / f"{index:06d}.json").write_bytes(canonical.dumps(row))
 
     def verified_records(study, entries):
         assert study == tmp_path and entries == context["journal"]
@@ -346,17 +349,28 @@ def test_locked_read_projects_only_owned_opening_metadata(tmp_path, monkeypatch)
     read = models_records._owned_record
 
     def metadata_only(study, relative):
-        assert relative in (relative_freeze, comparison_path) or relative.startswith(f"{exposure.JOURNAL_DIR}/")
+        assert relative in (relative_freeze, comparison_path) or relative.startswith(
+            (f"{exposure.JOURNAL_DIR}/", f"{write_journal.JOURNAL_DIR}/"),
+        )
         return read(study, relative)
 
     monkeypatch.setattr(models_records, "_owned_record", metadata_only)
     inputs = {name: context[name] for name in ("choice", "confirmed_opening", "read_sequence")}
+    original = context["journal"][:context["confirmed_opening"]["read_sequence"]]
+    inputs["preview_digest"] = canonical.digest([spec["study_id"], original])
     (tmp_path / lock.LOCK_FILE).touch()
     with lock.reader_lock(tmp_path):
         assert models_records.completed_final_citations_under_lock(tmp_path, **inputs) == models_records.CompletedFinal(
             context["confirmed_opening"]["decision_id"], (uid(7), uid(9), uid(11)),
             context["confirmed_opening"]["write_sequence"], canonical.digest([spec["study_id"], context["journal"]]),
         )
+        foreign = canonical.digest(["different-study", original])
+        assert models_records.completed_final_citations_under_lock(tmp_path, **{**inputs, "preview_digest": foreign}) is None
+        first_write = journal_folder / "000001.json"
+        foreign_name = first_write.with_name("000000.json")
+        first_write.rename(foreign_name)
+        assert models_records.completed_final_citations_under_lock(tmp_path, **inputs) is None
+        foreign_name.rename(first_write)
         for invalid in (
             dict(record, left_assessment_id=uid(7), right_assessment_id=uid(9)),
             dict(record, roles={"control_assessment_id": uid(7), "candidate_assessment_id": uid(9)}),
@@ -383,12 +397,12 @@ def test_locked_read_refuses_a_protected_study_before_its_metadata(tmp_path, mon
     from hypotrail.ml.tabular import models_records
 
     monkeypatch.setattr(models_records.layout, "read_owned_spec", lambda study: {"domain": "ranking", "partition": "held_out"})
-    monkeypatch.setattr(models_records, "owned_journal", lambda study: pytest.fail("metadata reached"))
+    monkeypatch.setattr(models_records, "_owned_record_names", lambda *_: pytest.fail("metadata reached"))
     context = opening_context()
     inputs = {name: context[name] for name in ("choice", "confirmed_opening", "read_sequence")}
     (tmp_path / lock.LOCK_FILE).touch()
     with lock.reader_lock(tmp_path), pytest.raises(InvalidInputError):
-        models_records.completed_final_citations_under_lock(tmp_path, **inputs)
+        models_records.completed_final_citations_under_lock(tmp_path, **inputs, preview_digest="synthetic")
 
 
 @pytest.mark.parametrize("folder", ["write_journal", "decisions", "exposures"])
