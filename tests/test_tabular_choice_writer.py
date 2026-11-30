@@ -1,5 +1,7 @@
 """Scoped native Model choice writes on invented Development fits."""
 
+from uuid import uuid4
+
 import pytest
 
 from _study_helpers import run_json
@@ -62,7 +64,7 @@ def test_scoped_writer_compares_only_the_next_bound_development_pair(development
     def forbidden(*args, **kwargs):
         pytest.fail("The scoped Comparison used a general record inventory or artifact reader")
 
-    for name in ("attempt_ids", "find_observation_set", "assessment_records", "comparison_records"):
+    for name in ("read_manifest", "find_observation_set", "assessment_records", "comparison_records"):
         monkeypatch.setattr(layout, name, forbidden)
     monkeypatch.setattr(artifacts, "read_verified", forbidden)
     monkeypatch.setattr(comparison, "_side", forbidden)
@@ -79,6 +81,27 @@ def test_scoped_writer_compares_only_the_next_bound_development_pair(development
     assert protected.value.code == "PUBLIC_CHECK_REFUSED"
     manifest_path.write_bytes(original)
     assert write_journal.entries(study) == entries
+
+    extra_paths = []
+    for name in ("ridge_nested_cv", "ridge_weaker"):
+        identifier = str(uuid4())
+        extra_config = {
+            **manifest["effective_config"],
+            "configuration": {"id": name, "declared": variants.declared_variant(declaration, name)},
+        }
+        extra = {**manifest, "attempt_id": identifier, "effective_config": extra_config, "effective_config_digest": canonical.digest(extra_config)}
+        path = study / layout.attempt_manifest_path(identifier)
+        path.parent.mkdir()
+        path.write_bytes(canonical.dumps(extra))
+        extra_paths.append(path)
+    with monkeypatch.context() as guard:
+        guard.setattr(comparison, "_points", forbidden)
+        with pytest.raises(IntegrityError):
+            comparison.compare_choice(study, token, pair[0], pair[1], read_sequence=len(entries))
+    assert write_journal.entries(study) == entries
+    for path in extra_paths:
+        path.unlink()
+        path.parent.rmdir()
 
     model_attempts = [record.ids.attempt_id for record in evidence.records]
     all_candidates = list(zip((pair[1], *assessments), (model_attempts[1], *(fit.attempt_id for fit in fits)), strict=True))
