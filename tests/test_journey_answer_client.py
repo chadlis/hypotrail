@@ -86,13 +86,14 @@ def test_the_extension_refuses_a_bike_study_no_journey_before_invalid_input(tmp_
     assert snapshot(study) == before
 
 
-def test_a_finished_pause_is_refused_pause_not_waiting_and_nothing_is_written(first_pause):
+def test_an_answered_pause_is_refused_pause_not_waiting_and_nothing_is_written(first_pause):
     study, read = first_pause
     pause = read["pause"]
     given = {"study": str(study), "pause_id": pause["id"], "option_id": "continue", "read_sequence": read["write_sequence"]}
     the_tool(study.parent, given, tool="hypotrail_answer")
     code, after, _ = run_json("journey", "--study", study, "--part", "pause")
-    assert code == 0 and after["pause"]["kind"] == "complete"
+    # Main then serves the finished journey; the wired journey serves step 2. Either way step 1's pause waits no more.
+    assert code == 0 and (after["pause"]["kind"] == "complete" or after["pause"]["id"] != pause["id"])
     before = snapshot(study)
 
     reply = the_tool(study.parent, {**given, "read_sequence": after["write_sequence"]}, tool="hypotrail_answer", invoke_alone=True)
