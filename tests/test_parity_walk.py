@@ -816,11 +816,30 @@ def comparison_walk(tmp_path_factory):
                 reads["13-explicit"] = read_pause(study, "--step", "model_choice")
             if state == "14-model_choice-pause":
                 reads["14-linear"] = read_pause(study, "--step", "model_choice", "--value", "linear")
+                reads["14-current"] = _current_picks(study, "linear")
             if state == "17-conclusion-pause":
                 reads["17-adopt"] = read_pause(study, "--step", "conclusion", "--value", "adopt_model")
+                reads["17-current"] = _current_picks(study, "adopt_model")
 
         replies = {state: reply for state, _, reply in late_walk(study, observe)}
         yield study, reads, replies, kept
+
+
+def _current_picks(study, value):
+    """T25: a value picked at the waiting choice, read at `--step=current`, and an unoffered one, with the journal before and after."""
+    before = write_journal.entries(study)
+    picked = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", value, "--json")
+    unoffered = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", "unoffered", "--json")
+    return picked, unoffered, before == write_journal.entries(study)
+
+
+def test_a_pick_at_the_model_choice_or_the_conclusion_reads_at_the_current_step(comparison_walk):
+    _, reads, _, _ = comparison_walk
+    for state, explicit in (("14-current", "14-linear"), ("17-current", "17-adopt")):
+        (code, raw, err), (refused, refusal, _), unchanged = reads[state]
+        assert code == 0 and err == "" and json.loads(raw) == reads[explicit], state
+        assert refused != 0 and json.loads(refusal)["error"]["code"] in ("INVALID_ARGUMENTS", "ARGUMENTS_NOT_VALID"), state
+        assert unchanged, state
 
 
 def test_state_eleven_runs_the_models_after_the_exploration_continue(comparison_walk):

@@ -13,11 +13,17 @@ import { exit, recorder } from "./recorder";
 import { FIRST, invoke, workspace } from "./tools-harness";
 import * as stub from "./vscode-stub";
 import {
-  AGAIN, END_HANDOFF, END_PRESENT, END_QUESTION, GAPS, GUIDE_TOOLS, compare, gapsServed, masked, personReplies, twinChats, twinStream,
+  AGAIN, collapsed, END_HANDOFF, END_PRESENT, END_QUESTION, GAPS, GUIDE_TOOLS, compare, gapsServed, masked, personReplies, twinChats, twinStream,
   unserialized, walkChat, type Item,
 } from "./parity-chat";
 
 type Kept = { args: string[]; exit: number; stdout: string };
+// The twin's texts that hold one of the Study's own figures (rows, target mean, final error), matched with the figures masked.
+const MASKED = [
+  "k-fold cross-validation: the development set (31", "**Target distribution**: How the values of the t",
+  "Holdout (final test): rows sealed since the star", "Proposal on the conclusion: \"You adopt the linea",
+  ...Array(4).fill("You adopt the linear model: on the final test it"), "Recorded · Conclusion · You adopt the linear mod",
+];
 const CALLS: Kept[] = JSON.parse(fs.readFileSync(path.join(KEPT, "parity-chat", "walk.json"), "utf8"));
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
@@ -38,9 +44,14 @@ test("the scripted guide's chat equals the English twin's through the fourteen s
   const twin = twinStream();
   const comparison = compare(walk.stream, twin.stream);
   assert.deepEqual(comparison.differences, []);
-  assert.ok(comparison.items > 100 && comparison.exact > comparison.masked, JSON.stringify(comparison));
+  assert.ok(comparison.items > 100 && comparison.exact > 150, JSON.stringify(comparison));
+  // Only the Study's own figures differ: never a position, a share of the criterion or a step count.
+  assert.deepEqual(comparison.masked.map((text) => text.slice(0, 48)), MASKED);
   assert.deepEqual(gapsServed(walk.answers), []);
   assert.deepEqual([...new Set(twin.gaps.map((gap) => gap.name))].sort(), GAPS.map((gap) => gap.name).sort());
+  // Each gap drops a bounded number of the twin's items: two "No pause" lines, four step 9 panel lines, the model choice's explanation
+  // at its two pickers, and one item for each other gap.
+  assert.equal(twin.gaps.length, GAPS.length + 1 + 3 + 1);
   // Every pause ends with its picker; the end offers the guide's two options, none recommended.
   assert.deepEqual(walk.stream.at(-1), {
     kind: "picker", question: END_QUESTION,
@@ -91,7 +102,7 @@ test("the person's part is the twin's: the labels picked and the three replies t
 });
 
 test("the comparison catches a changed word, a changed label, a lost recommendation and a missing turn, and masks only figures", () => {
-  const twin = twinStream().stream;
+  const twin = collapsed(twinStream().stream);
   const changed = (index: number, change: (item: Item) => Item): Item[] => twin.map((item, at) => (at === index ? change(item) : item));
   const text = twin.findIndex((item) => item.kind === "text" && item.text.startsWith("Proposal on the split"));
   const picker = twin.findIndex((item) => item.kind === "picker" && item.options.some((option) => option.recommended));

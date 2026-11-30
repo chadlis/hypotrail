@@ -153,8 +153,9 @@ def open_choice(study: Path) -> str | None:
     """The late choice step that waits, from the Decisions alone: a value picked there is read as that step's own pause.
 
     The success criterion reads a picked value at `current`; the model choice and the conclusion read it at their own step. The guide
-    reads every pick at `current` (spec v2 §4.1), so the CLI names the step. Taking no lock and reading no evidence, it lets an argument
-    that names no waiting choice be refused before any read.
+    reads every pick at `current` (spec v2 §4.1), so the CLI names the step. It reads the Decisions only and takes no lock: a value at a
+    pause that waits for no late choice is still refused before the journey is read, and a value the waiting choice does not offer is
+    refused by that step's own read.
     """
     for step, before in ((_CONCLUSION, _FINAL_TEST), (_MODEL_CHOICE, _MODEL_VARIANT)):
         _, previous = guide.step_decisions(decisions.history(study, question_id=f"journey:{before}"))

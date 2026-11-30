@@ -88,8 +88,10 @@ export function personReplies(chats: TwinChat = twinChats()): Reply[] {
 // The guide's part. `call` starts a registered tool as VS Code does and returns its answer's text.
 export async function walkChat(call: Call, study: string, replies: Reply[] = personReplies()): Promise<Walk> {
   const walk: Walk = { stream: [], details: [], answers: [], tools: [] };
+  // A line the guide has just said is not said again back to back: an answer announces the work its advance then reports.
   const say = (text: string): void => {
-    if (text !== "") walk.stream.push({ kind: "text", text });
+    const last = walk.stream.at(-1);
+    if (text !== "" && !(last?.kind === "text" && last.text === text)) walk.stream.push({ kind: "text", text });
   };
   const use = async (tool: string, input: Record<string, unknown>): Promise<string> => {
     if (!GUIDE_TOOLS.includes(tool)) throw new Error(`${tool} is not a tool the walk may use`);
@@ -317,22 +319,25 @@ function same(ours: string, twin: string): "exact" | "masked" | false {
   return ours === twin ? "exact" : masked(ours) === masked(twin) ? "masked" : false;
 }
 
-// A line said twice back to back reads once: the twin repeats an announced line at the top of the next screen.
-function collapsed(stream: Item[]): Item[] {
+// The twin repeats an announced line at the top of the next screen: a line it says twice back to back reads once there.
+export function collapsed(stream: Item[]): Item[] {
   return stream.filter((item, index) => {
     const before = stream[index - 1];
     return !(index > 0 && item.kind === "text" && before.kind === "text" && before.text === item.text);
   });
 }
 
-export type Comparison = { differences: string[]; exact: number; masked: number; items: number };
+// `masked` lists each twin text matched only once its figures are masked, so that a test can bound them.
+export type Comparison = { differences: string[]; exact: number; masked: string[]; items: number };
 
 export function compare(ours: Item[], twin: Item[]): Comparison {
-  const left = collapsed(ours);
+  const left = ours;
   const right = collapsed(twin);
-  const result: Comparison = { differences: [], exact: 0, masked: 0, items: right.length };
-  const count = (match: "exact" | "masked" | false): boolean => {
-    if (match) result[match] += 1;
+  const result: Comparison = { differences: [], exact: 0, masked: [], items: right.length };
+  const matches = (mine: string, theirs: string): boolean => {
+    const match = same(mine, theirs);
+    if (match === "exact") result.exact += 1;
+    if (match === "masked") result.masked.push(theirs);
     return match !== false;
   };
   for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
@@ -341,14 +346,15 @@ export function compare(ours: Item[], twin: Item[]): Comparison {
     const describe = (item: Item | undefined): string => (item === undefined ? "nothing" : JSON.stringify(item).slice(0, 400));
     let equal = a !== undefined && b !== undefined && a.kind === b.kind;
     if (equal && a.kind === "picker" && b.kind === "picker") {
-      equal = count(same(a.question, b.question)) && a.options.length === b.options.length
+      equal = matches(a.question, b.question) && a.options.length === b.options.length
         && a.options.every((option, at) => {
           const expected = b.options[at];
-          return count(same(option.label, expected.label)) && option.recommended === expected.recommended
-            && (expected.description === undefined || count(same(option.description ?? "", expected.description)));
+          return matches(option.label, expected.label) && option.recommended === expected.recommended
+            && (option.description === undefined) === (expected.description === undefined)
+            && (expected.description === undefined || matches(option.description!, expected.description));
         });
     } else if (equal && a.kind !== "picker" && b.kind !== "picker") {
-      equal = count(same(a.text, b.text));
+      equal = matches(a.text, b.text);
     }
     if (!equal) {
       result.differences.push(`item ${index}: the walk gives ${describe(a)}; the twin gives ${describe(b)}`);
