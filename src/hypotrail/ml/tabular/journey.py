@@ -1093,10 +1093,13 @@ def _feature_review(spec, workload, value: str | None = None) -> tuple[guide.Pau
         return {"availability": "blocked"}, {}
     copy = _catalog("texts")["python"]
     default = feature_choice_id(workload, ())
+    default_proposal = copy["feature_and_measure_proposals"][_FEATURE_AVAILABILITY]
     if value in (None, default):
-        value, proposal = default, copy["feature_and_measure_proposals"][_FEATURE_AVAILABILITY]
+        value, proposal = default, default_proposal
     elif value == feature_choice_id(workload, uncertain):
-        proposal = copy["defensibility"]["limits"]["uncertain_features_included"].format(features=", ".join(uncertain))
+        known, _, _ = default_proposal.partition(";")
+        limitation = copy["defensibility"]["limits"]["uncertain_features_included"].format(features=", ".join(uncertain))
+        proposal = f"{known}. {limitation}"
     else:
         raise study_write.invalid_arguments("That value is unavailable for feature availability.", study_write.JOURNEY)
     return {"restatement": proposal}, {"value": {"id": value, "words": proposal}}

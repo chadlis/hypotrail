@@ -356,7 +356,10 @@ def test_uncertain_feature_review_carries_the_pinned_inclusion_limit_without_wri
     before = command("status", "--study", study)
     selector = ("journey", "--study", study, "--part", "pause", "--step", "feature_availability")
     selected = 'keep:["acceleration"]'
-    restatement = "These features are used although their availability at prediction time is uncertain: acceleration."
+    restatement = (
+        "You keep cylinders, displacement, horsepower, weight and origin, known when the technical characteristics are fixed. "
+        "These features are used although their availability at prediction time is uncertain: acceleration."
+    )
     code, reply, err = run_json(*selector, "--value", selected)
     assert code == 0 and not err, reply
     pause = reply["pause"]
