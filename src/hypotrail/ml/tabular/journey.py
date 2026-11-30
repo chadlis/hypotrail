@@ -43,6 +43,7 @@ _TRAIN_EDA = "train_eda"
 _MODELS = "models"
 _MODEL_VARIANT = "model_variant"
 _MODEL_CHOICE = "model_choice"
+_TUNED_VARIANT_ID = 'variants:["ridge_nested_cv"]'
 _MODEL_PICKER_IDS = ("fit.linear", "fit.variant", "fit.variant:2", "fit.variant:3", "fit.baseline")
 _ModelDecisionStep = Literal["model_variant", "model_choice"]
 _ModelProposal = tuple[models_records.ModelsEvidence, tuple[str, ...]]
@@ -128,6 +129,8 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
     if step == _ERROR_METRIC and part == "pause" and value in (None, "mae", "rmse"):
         return None
     if step == _PREPARATION and part == "pause" and value in (None, "draft", "default"):
+        return None
+    if step in ("current", _MODEL_VARIANT) and part == "pause" and value == _TUNED_VARIANT_ID:
         return None
     if step == _MODEL_VARIANT and part == "pause" and value is None:
         return None
@@ -600,6 +603,10 @@ def read(
             elif scoped_records is not None and split_decisions:
                 steps = _steps_after_data_card({"decisions": framing_decisions}, content, copy["companion"])
     current = steps["current"]
+    if step == "current" and value == _TUNED_VARIANT_ID and (
+        not current or current["step"] != _MODEL_VARIANT or "work" in current
+    ):
+        raise study_write.invalid_arguments("That variant is unavailable at the current pause.", study_write.JOURNEY)
     if not owned_models and step == "current" and value in _MODEL_PICKER_IDS and (
         not current or current["step"] != _MODEL_CHOICE or "work" in current
     ):
@@ -652,6 +659,8 @@ def read(
             context, templates = _measure_review(declaration, value)
         elif step == _MODEL_VARIANT:
             context, templates = _variant_review(study, spec, declaration)
+            if value is not None:
+                context, templates = _selected_variant_offer(context, templates, value, copy)
         frame = guide.pause(review, spec["revision"], context)
         pause = guide.enrich(frame, templates, lambda *_: None)
         pause["evidence"] = []
@@ -835,7 +844,7 @@ def read(
             recorded_questions = {
                 row["question_id"] for row in scoped_records if row["revision"] == spec["revision"]
             }
-            context, templates = _current_variant_pause(declaration, model_selection, recorded_questions)
+            context, templates = _current_variant_pause(declaration, model_selection, recorded_questions, selected=value)
         else:
             context = {"availability": "blocked"}
             templates = {}
@@ -1336,11 +1345,24 @@ def _variant_signal(flags: Sequence[Mapping], copy: Mapping[str, str]) -> str:
     return _join_guide_words(parts)
 
 
+def _selected_variant_offer(context, templates, selected, copy):
+    offered = next((item for item in context.get("choice_options", ()) if item["id"] == selected), None)
+    if offered is None:
+        raise study_write.invalid_arguments("That variant is unavailable at the current pause.", study_write.JOURNEY)
+    # The pinned value_words for a single tuned variant is its picker label.
+    words = offered["label"]
+    return {"restatement": words, "cited_ids": context["cited_ids"]}, {
+        **templates, "value": {"id": selected, "words": words}, "proposal": _guided_proposal(_MODEL_VARIANT, words, copy),
+    }
+
+
 def _current_variant_pause(
-    workload: Mapping, read: Mapping, recorded_questions: set[str],
+    workload: Mapping, read: Mapping, recorded_questions: set[str], *, selected: str | None = None,
 ) -> tuple[guide.PauseContext, guide.PauseTemplates]:
     from .variants import variant_choice_id
 
+    if selected is not None and (read["adopted"] or read["draft"] != ("ridge_nested_cv",)):
+        raise study_write.invalid_arguments("That variant is unavailable at the current pause.", study_write.JOURNEY)
     if read["adopted"]:
         # The selection is recorded. The step still needs fit or Assessment receipts.
         return {"availability": "blocked", "cited_ids": [*read["cited_ids"], read["decision"]["decision_id"]]}, {}
@@ -1370,12 +1392,10 @@ def _current_variant_pause(
         why = copy["guide"]["recommendation_reasons"][_MODEL_VARIANT]
     recorded, applying = guide.step_decisions(read.get("decision_history", ()))
     previous = applying.get(_MODEL_VARIANT) or recorded.get(_MODEL_VARIANT)
-    if previous and previous["option_id"] == identifier:
-        if "restatement" not in context:
-            option, = context.pop("choice_options")
-            context["restatement"] = option["label"]
-            templates["value"] = {"id": identifier, "words": option["label"]}
-            templates["proposal"] = _guided_proposal(_MODEL_VARIANT, option["label"], copy)
+    unchanged = previous and previous["option_id"] == identifier
+    if selected is not None or (unchanged and "restatement" not in context):
+        context, templates = _selected_variant_offer(context, templates, selected or identifier, copy)
+    if unchanged:
         context["value_unchanged"] = True
         context["reconfirm_question"] = copy["pickers"]["questions"]["reconfirm"].format(
             **remedy_decision_fields(_MODEL_VARIANT, copy["audience"]),

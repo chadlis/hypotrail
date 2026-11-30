@@ -643,7 +643,7 @@ def test_current_drafted_preparation_allows_the_verified_default_comparison(deve
     assert command(*arguments)["replayed"]
 
 
-def test_current_tuned_only_picker_cannot_use_its_label_as_a_proposal(assessed_study, monkeypatch):
+def test_tuned_only_picker_selects_the_offered_label_without_authorizing_a_write(assessed_study, monkeypatch):
     from hypotrail.ml.tabular import journey
 
     study, *_ = assessed_study
@@ -656,8 +656,17 @@ def test_current_tuned_only_picker_cannot_use_its_label_as_a_proposal(assessed_s
     assert proposed["pause"]["kind"] == "choice"
     offered, = proposed["pause"]["options"]
     assert offered["label"] == "penalty chosen by nested cross-validation"
-    code, _, _ = run_json(*selector, "--value", offered["id"])
-    assert code != 0
+    before = command("status", "--study", study)
+    code, refused, _ = run_json("journey", "--study", study, "--part", "pause", "--step", "current", "--value", offered["id"])
+    assert code != 0 and refused["error"]["code"] == "INVALID_ARGUMENTS"
+    selected = command(*selector, "--value", offered["id"])
+    pause = selected["pause"]
+    assert pause["kind"] == "decision" and [option["id"] for option in pause["options"]] == ["adopt", "change", "explain"]
+    assert pause["value"] == {"id": offered["id"], "words": [{"text": offered["label"]}]}
+    assert pause["question"] == offered["label"] + "\n\nDo you adopt this decision?"
+    assert pause["options"][0]["description"] == offered["label"]
+    assert pause["cited_ids"] == proposed["pause"]["cited_ids"] and selected["write_sequence"] == proposed["write_sequence"]
+    assert command("status", "--study", study) == before
     native_read = journey.read
 
     def read(*args, **kwargs):
