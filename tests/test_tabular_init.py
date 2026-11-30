@@ -8,7 +8,7 @@ import pytest
 from _study_helpers import EXAMPLES, run_cli, run_json
 
 from hypotrail.core import artifacts, canonical, contracts
-from hypotrail.core.errors import EXIT_INVALID_INPUT
+from hypotrail.core.errors import EXIT_INVALID_INPUT, EXIT_LOCK_OR_CONFLICT
 
 
 MEMBERSHIPS = b"row_id,partition,fold\nsynthetic-dev-a,dev,1\nsynthetic-dev-b,dev,2\nsynthetic-private-key,public_check,\n"
@@ -16,10 +16,16 @@ MEMBERSHIPS = b"row_id,partition,fold\nsynthetic-dev-a,dev,1\nsynthetic-dev-b,de
 
 @pytest.fixture
 def inputs(tmp_path):
+    return tabular_inputs(tmp_path)
+
+
+def tabular_inputs(tmp_path, *, ordered_split=True):
     examples = tmp_path / "examples"
     directory = examples / "auto_mpg"
     directory.mkdir(parents=True)
     declaration = json.loads((EXAMPLES / "auto_mpg" / "workload.json").read_bytes())
+    if not ordered_split:
+        declaration.pop("split_order_column", None)
     declaration["memberships"] = {
         "sha256": hashlib.sha256(MEMBERSHIPS).hexdigest(),
         "dev": 2,
@@ -59,7 +65,8 @@ def test_init_freezes_the_workload_and_assignment_and_status_has_only_the_initia
     assert (study / "study.json").read_bytes() == canonical.dumps(spec)
     assert study.stat().st_mode & 0o777 == 0o700
     refs = {entry["ref"]["role"]: entry["ref"] for entry in spec["artifacts"]}
-    assert set(refs) == {"memberships", "tabular_workload"}
+    assert set(refs) == {"memberships", "tabular_workload", "tabular_sampling"}
+    assert canonical.loads(artifacts.read_verified(study, refs["tabular_sampling"]))["created_at"].endswith("+00:00")
     declared = json.loads(inputs[1].read_bytes())
     inputs[1].unlink()
     inputs[2].unlink()
@@ -91,7 +98,7 @@ def test_the_journey_panel_reads_a_synthetic_study_through_the_real_cli(tmp_path
 
     assert reply == {
         "text": "journey/1",
-        "calls": [["journey", f"--study={study}", "--part=pause", "--json"]],
+        "calls": [["status", f"--study={study}", "--since=0", "--json"], ["journey", f"--study={study}", "--part=pause", "--json"]],
     }
 
 
@@ -122,7 +129,7 @@ def test_a_bike_study_uses_the_same_legacy_document_through_the_real_bridge(tmp_
     ]
     assert reply == {
         "text": "LEGACY_DOCUMENT_MATCH",
-        "calls": [["journey", f"--study={study}", "--part=pause", "--json"], *legacy_reads, *legacy_reads],
+        "calls": [legacy_reads[0], ["journey", f"--study={study}", "--part=pause", "--json"], *legacy_reads[1:], *legacy_reads],
     }
 
 
@@ -176,14 +183,14 @@ def test_tabular_study_uses_existing_reads_without_opening_or_linking_private_me
     assert re.search(r">public_check</td>.*?>1</td>", table, re.S)
 
 
-def test_legacy_regression_writer_refuses_tabular_before_opening_artifacts(tmp_path, inputs):
+def test_tabular_attempt_refuses_an_unknown_configuration_before_opening_artifacts(tmp_path, inputs):
     study = tmp_path / "study"
     spec = initialize(inputs, study)["study"]
     (study / members_ref(spec)["path"]).unlink()
     code, payload, _ = run_json(
         "run", "ml", "--study", study, "--config", "unused", "--partition", "dev", "--request-id", "synthetic"
     )
-    assert code == EXIT_INVALID_INPUT and payload["error"]["code"] == "UNSUPPORTED_CAPABILITY"
+    assert code == EXIT_INVALID_INPUT and payload["error"]["code"] == "CONFIGURATION_NOT_DECLARED"
     code, status, _ = run_json("status", "--study", study)
     assert code == 0 and status["write_sequence"] == 2 and status["attempts"] == []
 
@@ -223,22 +230,22 @@ def test_figures_serves_a_synthetic_comparison_on_the_tabular_study(tmp_path, in
     ]
 
 
-@pytest.mark.parametrize(("command", "arguments", "lookup"), [
-    ("assess", ("--observations", "unused", "--scorer", "regression_mae_v1", "--references", "unused"), "find_observation_set"),
-    ("compare", ("--control", "unused", "--candidate", "unused"), "find_assessment"),
+@pytest.mark.parametrize(("command", "arguments", "lookup", "refusal", "exit_code"), [
+    ("assess", ("--observations", "unused", "--scorer", "regression_mae_v1", "--references", "unused"), "find_observation_set", "REFERENCES_NOT_FOUND", EXIT_INVALID_INPUT),
+    ("compare", ("--control", "unused", "--candidate", "unused", "--read-sequence", "1"), "find_assessment", "STUDY_CHANGED", EXIT_LOCK_OR_CONFLICT),
 ])
-def test_assessment_and_comparison_writers_refuse_before_looking_up_artifacts(tmp_path, inputs, monkeypatch, command, arguments, lookup):
+def test_writers_refuse_invalid_references_or_stale_sequence_before_looking_up_artifacts(tmp_path, inputs, monkeypatch, command, arguments, lookup, refusal, exit_code):
     from hypotrail.core import study as layout
 
     study = tmp_path / "study"
     initialize(inputs, study)
 
     def forbidden(*args):
-        pytest.fail("The unsupported writer looked for a record")
+        pytest.fail("The refused writer looked for a record")
 
     monkeypatch.setattr(layout, lookup, forbidden)
     code, payload, _ = run_json(command, "--study", study, *arguments)
-    assert code == EXIT_INVALID_INPUT and payload["error"]["code"] == "UNSUPPORTED_CAPABILITY"
+    assert code == exit_code and payload["error"]["code"] == refusal
     code, status, _ = run_json("status", "--study", study)
     assert code == 0 and status["write_sequence"] == 2
     assert status["attempts"] == status["assessments"] == status["comparisons"] == []

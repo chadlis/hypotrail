@@ -13,7 +13,7 @@ import contract from "../contract.json";
 import { checkoutRoot, isLessonTrack, newRequestId, readFigures, readJourney, readLesson, readProfile, readStudy, readTrackLesson, recordDecision, type DecisionInput, type LessonTrack, type Outcome } from "./bridge";
 import { bodyOf, cardsOf, packStationsOf, pendingLessonPart, usableFigures, usableLesson, type View } from "./content";
 
-import { journeyReceiver, servesLegacyPanel, type JourneyRead, type JourneyReceiver, type ThemeStore } from "./journey/controller";
+import { journeyReceiver, servesLegacyPanel, type JourneyReceiver, type ThemeStore } from "./journey/controller";
 import { renderHtml } from "./journey/html";
 import { watchStudy, type StudyWatch } from "./journey/watch";
 
@@ -85,31 +85,34 @@ function panelFor(next: Target | undefined): boolean {
   return true;
 }
 
-export function openPanel(next: Target): void {
+export function openPanel(next: Target, status?: Outcome): void {
   opening += 1;
   if (panelFor(next)) {
     panel!.title = "Hypotrail";
-    void read();
+    void read(undefined, status);
   }
 }
 
-export async function openStudyRoute(next: Target, probe: JourneyRead = readJourney): Promise<void> {
+export async function openStudyRoute(next: Target): Promise<void> {
   if (panel && (inFlight || unanswered)) {
     panel.reveal();
     return;
   }
   const request = ++opening;
-  const readPause = () => probe(ROOT, next.study, "pause");
-  const result = await readPause();
+  const readStatus = () => readStudy(ROOT, next.study, 0);
+  const status = await readStatus();
   if (request !== opening) return;
-  if (servesLegacyPanel(result)) {
-    openPanel(next);
+  const readPause = (current: Outcome) => current.outcome === "success" ? readJourney(ROOT, next.study, "pause") : current;
+  const result = await readPause(status);
+  if (request !== opening) return;
+  if (status.outcome === "success" && servesLegacyPanel(result)) {
+    openPanel(next, status);
     return;
   }
   if (!panelFor(next)) return;
   const opened = panel!;
   opened.title = `Hypotrail · ${path.basename(next.study)}`;
-  const receiver = journeyReceiver(result, readPause, (message) => {
+  const receiver = journeyReceiver(result, async () => readPause(await readStatus()), (message) => {
     if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
   }, { study: next.study, themes });
   journey = receiver;
@@ -341,13 +344,13 @@ async function write(input: DecisionInput): Promise<void> {
 // `written` is the answer of the write this read follows, if any. The panel stays in flight, with no new document, until the
 // figures call that follows a successful status read has answered; only a figures read usable beside that status read is kept. The
 // profile call follows, out of flight.
-async function read(written?: Outcome): Promise<void> {
+async function read(written?: Outcome, status?: Outcome): Promise<void> {
   const opened = panel!;
   const study = target!.study;
   inFlight = true;
   show({ reading: true, object: held, figures, profile, lesson, unanswered: unanswered !== undefined, sent: unanswered, decision: target!.decision, study });
   const sequence = held?.write_sequence;
-  const outcome = await readStudy(ROOT, study, Number.isSafeInteger(sequence) && (sequence as number) >= 0 ? (sequence as number) : 0);
+  const outcome = status ?? await readStudy(ROOT, study, Number.isSafeInteger(sequence) && (sequence as number) >= 0 ? (sequence as number) : 0);
   if (panel !== opened) return;
   const object = outcome.outcome === "success" ? outcome.object : undefined;
   const answer = object === undefined ? undefined : await readFigures(ROOT, study);

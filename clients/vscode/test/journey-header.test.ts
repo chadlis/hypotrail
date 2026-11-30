@@ -12,7 +12,7 @@ import { hasChrome, startChrome } from "./chrome";
 import { livePage, until } from "./journey-live";
 import { withDefensibility } from "./journey-states";
 import { syntheticState } from "./parity-harness";
-import { panelOf, runCommand, success, workspace } from "./panel-harness";
+import { keptObject, panelOf, runCommand, success, workspace } from "./panel-harness";
 import { recorder } from "./recorder";
 import { THEMES, themed } from "./themes";
 
@@ -48,7 +48,7 @@ test("the theme choice is kept by the extension and survives a reload", async (t
   workspace(t, ["study-mpg"]);
   const store = memento();
   activate({ subscriptions: [], globalState: store } as never);
-  recorder(t, success(withDefensibility("04-split-pause")));
+  recorder(t, success(keptObject("status-success")), success(withDefensibility("04-split-pause")));
   await runCommand();
   const panel = panelOf();
   const address = await startChrome(t);
@@ -91,7 +91,7 @@ for (const name of ["hc", "hcl"] as const) {
     assert.ok(THEMES[name], name);
     workspace(t, ["study-mpg"]);
     activate({ subscriptions: [] } as never);
-    recorder(t, success(withDefensibility("04-split-pause")));
+    recorder(t, success(keptObject("status-success")), success(withDefensibility("04-split-pause")));
     await runCommand();
     const panel = panelOf();
     const address = await startChrome(t);

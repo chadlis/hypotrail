@@ -261,6 +261,7 @@ export const RUN_COMMANDS = [
   { command: "compare", track: null, options: ["--control", "--candidate", "--factor"], read_sequence: true },
   { command: "profile", track: null, options: [], read_sequence: false },
   { command: "report", track: null, options: ["--out"], read_sequence: true },
+  { command: "explore", track: null, options: ["--analysis", "--column", "--request-id"], read_sequence: true },
 ];
 
 // The refusal codes of each rule, in the order the rules are checked.
@@ -280,7 +281,7 @@ export const RUN_REFUSALS = [
   ["PUBLIC_CHECK_REFUSED"],
 ];
 
-const COMMANDS = ["run", "import", "assess", "compare", "profile", "report"];
+const COMMANDS = ["run", "import", "assess", "compare", "profile", "report", "explore"];
 // The options that only the Mode llm_live of `run agent` takes, and the one Mode the tool passes.
 const LIVE_ONLY = ["--partition", "--repeats", "--model", "--cases", "--episode-cost-limit-usd", "--price-list"];
 const FIXTURE = "scripted_fixture";

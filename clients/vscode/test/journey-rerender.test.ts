@@ -11,13 +11,16 @@ import { journeyReceiver } from "../src/journey/controller";
 import { watchStudy, DEBOUNCE_MS } from "../src/journey/watch";
 import { startChrome, hasChrome } from "./chrome";
 import { KEPT_VIEW, PROBE_VIEW, arrange, livePage, until } from "./journey-live";
-import { panelOf, runCommand, success, workspace } from "./panel-harness";
+import { keptObject, panelOf, runCommand, success, workspace } from "./panel-harness";
 import { recorder } from "./recorder";
 
 const read = (sequence: number, step: string | null) => ({
   ok: true, schema_version: "journey/1", language: "en", write_sequence: sequence,
   steps: { total: 14, current: step === null ? null : { step, n: 1 }, moments: [], list: [] },
 });
+
+// Each read of the journey panel reads the Study's status first (T26a), then the journey.
+const STATUS = () => success(keptObject("status-success"));
 
 const fixture = path.join(__dirname, "../../../..", "tests/fixtures/parity/reference-en/01-discover_data.dom.json");
 
@@ -72,7 +75,7 @@ test("a write keeps three folds, the scroll and the focus, and shows the new ste
   const [study] = workspace(t, ["auto_mpg"]);
   fs.mkdirSync(path.join(study, "write_journal"));
   activate({ subscriptions: [] } as never);
-  const calls = recorder(t, success(read(2, "discover_data")), success(read(4, "prediction_time")));
+  const calls = recorder(t, STATUS(), success(read(2, "discover_data")), STATUS(), success(read(4, "prediction_time")));
   await runCommand();
   const panel = panelOf();
   assert.equal(panel.documents.length, 1);
@@ -95,7 +98,8 @@ test("a write keeps three folds, the scroll and the focus, and shows the new ste
   assert.ok(Date.now() - started <= 2000);
   assert.deepEqual(await evaluate(KEPT_VIEW), before);
   assert.equal(panel.documents.length, 1, "a read never replaces the document");
-  assert.deepEqual(calls.map((call) => call.args.slice(-3)), [["--study=" + study, "--part=pause", "--json"].slice(-3), ["--study=" + study, "--part=pause", "--json"].slice(-3)]);
+  const commands = calls.map((call) => call.args.find((argument) => argument === "status" || argument === "journey"));
+  assert.deepEqual(commands, ["status", "journey", "status", "journey"]);
 
   // The frame's own elements: the mount and the live region at its foot, as the reference draws them.
   const { current } = JSON.parse(fs.readFileSync(fixture, "utf8"));
@@ -113,7 +117,7 @@ test("a reload puts the folds, the scroll and the focus back from the kept state
   const [study] = workspace(t, ["auto_mpg"]);
   fs.mkdirSync(path.join(study, "write_journal"));
   activate({ subscriptions: [] } as never);
-  recorder(t, success(read(4, "prediction_time")));
+  recorder(t, STATUS(), success(read(4, "prediction_time")));
   await runCommand();
   const panel = panelOf();
   const address = await startChrome(t);
@@ -145,7 +149,7 @@ test("the kept state holds only its keys and drops another Study's folds", async
   if (!hasChrome(t, "The kept state check")) return;
   workspace(t, ["auto_mpg"]);
   activate({ subscriptions: [] } as never);
-  recorder(t, success(read(2, "discover_data")));
+  recorder(t, STATUS(), success(read(2, "discover_data")));
   await runCommand();
   const panel = panelOf();
   const address = await startChrome(t);
@@ -162,7 +166,7 @@ test("the kept sliders of \"What if?\" are numbers by name, and other values are
   if (!hasChrome(t, "The kept sliders check")) return;
   workspace(t, ["auto_mpg"]);
   activate({ subscriptions: [] } as never);
-  recorder(t, success(read(2, "discover_data")));
+  recorder(t, STATUS(), success(read(2, "discover_data")));
   await runCommand();
   const panel = panelOf();
   const address = await startChrome(t);

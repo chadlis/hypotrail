@@ -16,7 +16,7 @@ The corpus of command cases is `clients/vscode/test/run-tool-corpus/cases.jsonl`
     },
     "command": {
       "type": "string",
-      "enum": ["run", "import", "assess", "compare", "profile", "report"],
+      "enum": ["run", "import", "assess", "compare", "profile", "report", "explore"],
       "description": "The command of the CLI to run. import is always refused: a person runs an Import through the CLI."
     },
     "arguments": {
@@ -27,7 +27,7 @@ The corpus of command cases is `clients/vscode/test/run-tool-corpus/cases.jsonl`
     "read_sequence": {
       "type": "integer",
       "minimum": 0,
-      "description": "The write_sequence of the Study as last read. Required for run, assess, compare and report; profile writes nothing and does not take it."
+      "description": "The write_sequence of the Study as last read. Required for run, assess, compare, report and explore; profile writes nothing and does not take it."
     }
   },
   "required": ["study", "command", "arguments"]
@@ -46,6 +46,7 @@ The tool runs only these commands, each with only the options its row lists. An 
 | `compare` | none | `--control`, `--candidate`, `--factor` | passed |
 | `profile` | none | none | not passed |
 | `report` | none | `--out` | passed |
+| `explore` | none | `--analysis`, `--column`, `--request-id` | passed |
 
 For `run agent`, the only value of `--mode` the tool passes is `scripted_fixture`.
 
@@ -58,6 +59,8 @@ The tool starts the CLI with the program and first arguments of `contract.json` 
 5. `--json`.
 
 What the CLI checks is left to the CLI: a required option that is missing, an unknown Configuration, Scorer or id, a stale Write sequence (`STUDY_CHANGED`). The tool reports the CLI's answer as printed, and it never starts the command again.
+
+These are Hypotrail's own commands and no kit status is needed to run them. The `explore` writer records one development analysis under the CLI's Write sequence and request checks.
 
 VS Code asks the person to confirm each call before the command starts, unless they chose "Always Allow" for the tool.
 
@@ -83,7 +86,7 @@ For the scans of live Mode and protected Partitions, an argument or Partition va
 | Code | When |
 |---|---|
 | `STUDY_NOT_FOUND` | `study` is not the absolute path of one of the Studies the walk finds in the workspace. |
-| `COMMAND_NOT_ALLOWED` | `command` is not exactly one of the six commands of the input: `decide`, `deviation`, `init`, `recover`, `status`, `figures`, `data` and `spike` included, and any other spelling. |
+| `COMMAND_NOT_ALLOWED` | `command` is not exactly one of the seven commands of the input: `decide`, `deviation`, `init`, `recover`, `status`, `figures`, `data` and `spike` included, and any other spelling. |
 | `IMPORT_REFUSED` | `command` is `import`: a person runs an Import through the CLI, since no read gives the Partition of an Import's population before it is recorded. |
 | `ARGUMENTS_NOT_VALID` | `arguments` is not a list of strings. |
 | `LIVE_MODE_REFUSED` | An argument holds `llmlive` once normalized. Or, for `run` with `agent` first, an option name that is not exactly one of its row's names is a prefix, in any case, of an option that only `llm_live` takes: `--partition`, `--repeats`, `--model`, `--cases`, `--episode-cost-limit-usd` or `--price-list`. Or the value of `--mode` is not `scripted_fixture`. |
@@ -104,3 +107,5 @@ The ranking `held_out` Partition is available only in the declared evaluator CLI
 
 - A refusal: its code, why it refused, and that nothing was started.
 - The CLI's answer: the object it printed, its error with the exit code, or what the bridge holds of a call that got no usable answer. A command that got no usable answer may have written. The tool does not start it again, and it asks for a new read of the Study first.
+
+A successful writer reply includes `panel_line`, taken from the current verified journey pause when available, and `details_line`. For `run`, `details_line` names the Configuration, request and Observation set. An unavailable pause leaves `panel_line` null and the saved command result stays available. Other writers have a null `details_line`.
