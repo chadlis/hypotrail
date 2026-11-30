@@ -8,11 +8,20 @@ no key path as a place to look; the cards answer holds no `chart_data`. A lesson
 import json
 
 from _chat_walk import answer_text_paths, walk
-from test_run_tool_end_to_end import ROOT, ok, study_bytes, the_tool
+from test_run_tool_end_to_end import ROOT, cli, ok, study_bytes, the_tool
 from test_tabular_init import initialize, inputs  # noqa: F401  (the `inputs` fixture)
 
 LIMIT = 8_000
 PACK = ROOT / "tests" / "fixtures" / "lesson_packs" / "minimal"
+
+
+def without(value, keys):
+    """The value with each of `keys` removed at every depth, as the tool removes them."""
+    if isinstance(value, dict):
+        return {key: without(each, keys) for key, each in value.items() if key not in keys}
+    if isinstance(value, list):
+        return [without(each, keys) for each in value]
+    return value
 
 
 def test_each_reachable_state_reads_within_the_bound_with_its_pause_and_no_key_path(tmp_path, inputs):
@@ -33,6 +42,11 @@ def test_each_reachable_state_reads_within_the_bound_with_its_pause_and_no_key_p
         assert json.loads(encoded) == {key: expected[key] for key in ("write_sequence", "steps", "pause")}
         assert "key_paths" not in encoded
         assert "chart_data" not in cards["text"]
+        code, cards_read = cli("journey", f"--study={study}", "--part=cards", "--step=current", "--json")
+        assert code == 0
+        assert json.loads(cards["text"].split("\n", 1)[1]) == {
+            "write_sequence": cards_read["write_sequence"], "cards": without(cards_read["cards"], ("chart_data", "key_paths")),
+        }
         states += 1
     # Main serves step 1 and the finished journey; the wired journey (T19, T19b) adds the other states to this same walk, which ends at
     # the first terminal pause.
@@ -58,5 +72,7 @@ def test_a_lesson_read_without_a_station_lists_the_stations_only(tmp_path, monke
 def test_the_scan_finds_a_key_path_offered_as_a_place_and_allows_a_cited_segments_source():
     offered = 'Line.\n{"pause": {"evidence": [{"label": "look at comparisons[].delta.value"}], "digest": "see partitions.train.n_rows"}}'
     assert answer_text_paths(offered) == ["comparisons[].delta.value", "partitions.train.n_rows"]
+    ids = '{"choice_options": [{"id": "fit.linear"}], "then": {"commands": [{"command": "run", "arguments": ["--config=fit.linear"]}]}}'
+    assert answer_text_paths("Line.\n" + ids) == []
     cited = '{"digest": [{"text": "318", "value": 318, "path": "partitions.train.n_rows", "record_id": "r"}], "note": "auto-mpg.data, e.g. here"}'
     assert answer_text_paths("Line.\n" + cited) == []

@@ -15,10 +15,15 @@ from test_run_tool_end_to_end import cli
 ANSWERABLE = ("action", "decision", "choice")
 
 # A key path offered as a place to look (B3 of spec v2 §4.5): `comparisons[].delta.value`, `partitions.train.n_rows`. A cited segment's own
-# `path` is its source and is allowed. File names and abbreviations are not paths.
+# `path` is its source and is allowed. File names and abbreviations are not paths, and neither is a machine id (a value under a key named
+# `id` or ending in `_id`/`_ids`, or a command's arguments), such as the value id `fit.linear`.
 SEGMENT = r"[A-Za-z_]\w+(?:\[\d*\])?"
 KEY_PATH = re.compile(rf"\b{SEGMENT}(?:\.{SEGMENT})+|\b[A-Za-z_]\w*\[\d*\]")
 FILE_SUFFIXES = {"csv", "data", "names", "json", "jsonl", "md", "txt", "html", "py", "ts", "js", "eval", "toml"}
+
+
+def _machine_id(key) -> bool:
+    return key is not None and (key == "id" or key.endswith(("_id", "_ids")) or key in ("arguments", "command"))
 
 
 def key_paths(value, *, key=None, cited=False) -> list:
@@ -27,8 +32,8 @@ def key_paths(value, *, key=None, cited=False) -> list:
         segment = "record_id" in value or "value" in value
         return [found for name, each in value.items() for found in key_paths(each, key=name, cited=segment)]
     if isinstance(value, list):
-        return [found for each in value for found in key_paths(each)]
-    if not isinstance(value, str) or (cited and key == "path"):
+        return [found for each in value for found in key_paths(each, key=key)]
+    if not isinstance(value, str) or (cited and key == "path") or _machine_id(key):
         return []
     return [found for found in KEY_PATH.findall(value) if found.rsplit(".", 1)[-1] not in FILE_SUFFIXES]
 
