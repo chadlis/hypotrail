@@ -45,6 +45,7 @@ test("the panel command routes a journey-capable Study to one guarded document",
 
   panel.send({ v: 2, type: "ready" });
   assert.deepEqual(panel.updates.map((message) => (message as { type: string }).type), ["init", "snapshot"]);
+  assert.equal((panel.updates[0] as { stage: string }).stage, "v3");
   assert.equal((panel.updates[0] as { surface: unknown }).surface, "panel");
   assert.deepEqual((panel.updates[1] as { model: unknown }).model, snapshot);
   assert.equal(panel.documents.length, 1);
