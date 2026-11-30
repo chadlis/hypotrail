@@ -272,6 +272,24 @@ def test_models_advance_does_not_report_a_receipt_with_an_extra_record(study, mo
     assert reply["ran"] == [] and reply["details_line"] is None and reply["pause"] is None
 
 
+@pytest.mark.parametrize("arguments", [
+    ["run", "ml", "--config=linear", "--partition=public_check", "--request-id=synthetic-partition"],
+    ["run", "ml", "--config=linear", "--partition=held_out", "--request-id=synthetic-partition"],
+    ["run", "ml", "--config=linear", "--partition=dev", "--request-id=synthetic-retry", "--retry-of=synthetic-attempt"],
+    ["assess", "--observations=synthetic-observations", "--scorer=regression_mae_v1", "--references=tabular_dev", "--examples-dir=unused"],
+    ["compare", "--control=synthetic-control", "--candidate=synthetic-candidate"],
+    ["--evaluator", "assess", "--observations=synthetic-observations", "--scorer=regression_mae_v1", "--references=tabular_dev"],
+])
+def test_private_models_child_refuses_other_work_before_opening_the_study(arguments, tmp_path, monkeypatch, capsys):
+    def forbidden(*_args, **_kwargs):
+        pytest.fail("Private Models child accessed the Study for a refused command")
+
+    monkeypatch.setattr(layout, "read_spec", forbidden)
+    code = cli.main([*arguments, f"--study={tmp_path / 'unused'}", "--read-sequence=0", "--json"], _models_child=True)
+    result = capsys.readouterr()
+    assert code == 2 and json.loads(result.out)["error"]["code"] == "COMMAND_NOT_ALLOWED"
+
+
 def test_the_next_waiting_pause_can_share_the_same_step_id(study, monkeypatch):
     plan = [RUN, ASSESS]
     calls, child = journal_child(study)
