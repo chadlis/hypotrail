@@ -9,6 +9,13 @@
 // T27 places the sticky region: the header's pills and the progress line; T28 "To handle" and "Since your last visit"; T29
 // Now and the step cards, in the form the companion's lib/models/summary.js gave them (camelCase keys). Later tickets add the
 // other blocks of the page.
+//
+// The shapes of `todo` and `since` are T19d's to fix; the panel reads them as follows, and ignores anything else:
+//   todo:  {kind: "execution", runs: [{execution_id, activity, state: "interrupted" | "suspected" | "late"}]}
+//          {kind: "sources" | "integrity", limit: {id, text}}
+//          {kind: "deliverables", artifacts: [{name: "report" | "notebook", status: "stale" | "failed", write_sequence, message}]}
+//   since: [{write_sequence, kind, text, from_panel?}], the changes after the panel's previous read, the core's texts.
+// "A decision that came back" (spec 5.1 item 2) has no item of its own in the companion either; it waits for T19d's shape.
 export function pageModelFactory() {
   const STAGES = ["v0", "v1", "v2", "v3"];
   const arr = (value: unknown): any[] => (Array.isArray(value) ? value : []);
@@ -222,6 +229,7 @@ export function pageModelFactory() {
       .map((artifact) => ({ name: artifact.name, status: artifact.status === "failed" ? "failed" : "stale", revision: Number.isSafeInteger(artifact.write_sequence) ? artifact.write_sequence : null,
         juniorMessage: typeof artifact.message === "string" ? artifact.message : "" }));
     if (artifacts.length) {
+      // "Regenerate" is a wave-5 control (spec 5.7): in wave 4 the item says "Ask for it in the chat.".
       items.push({ kind: "deliverables", anchor: "todo:deliverables", artifacts, status: artifacts.some((artifact) => artifact.status === "failed") ? "failed" : "stale", regenerate: false });
     }
     return items;

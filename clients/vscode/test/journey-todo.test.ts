@@ -4,7 +4,11 @@
 // The states are synthetic until T19d keeps the walk's reads (D-136).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { activate } from "../src/extension";
 import { pageModel } from "../src/journey/models/page";
+import { livePage, until } from "./journey-live";
+import { keptObject, panelOf, runCommand, success, workspace } from "./panel-harness";
+import { recorder } from "./recorder";
 import { hasChrome, startChrome } from "./chrome";
 import { withSince } from "./journey-states";
 import { BLOCKS, SCREENS, compare, region, renderScreen, renderState, syntheticState, twin, type DomRecord } from "./parity-harness";
@@ -61,9 +65,16 @@ test("the three blocking states draw the companion's items under To handle, befo
   ]);
   assert.deepEqual(stale[3].values, { "data-anchor": "todo:deliverables" });
 
-  const failed = cut(await renderState(t, address, integrity()), BLOCKS.todo);
-  assert.deepEqual(texts(failed).slice(0, 2), ["To handle (1)", "A result failed its integrity check"]);
+  const page = await renderState(t, address, integrity());
+  const failed = cut(page, BLOCKS.todo);
+  // The core's text differs from the panel's words for the limit, so it is shown, and the core's own text is in "Details".
+  assert.deepEqual(texts(failed), [
+    "To handle (1)", "A result failed its integrity check", "A stored result failed its integrity check; it is not cited.",
+    "Details", "A result's artifact does not match its digest.",
+  ]);
   assert.deepEqual(failed[3].values, { "data-anchor": "todo:integrity" });
+  const order = ["todo", "since", "now"].map((block) => page.findIndex((record) => record.values["data-block"] === block));
+  assert.ok(order[0] >= 0 && order.every((index, at) => at === 0 || index < 0 || index > order[0]), JSON.stringify(order));
 });
 
 test("with nothing to handle the block is absent, not empty, on every screen", async (t) => {
@@ -89,4 +100,26 @@ test("on every screen of the twin, Since your last visit equals the reference's,
       assert.deepEqual(compare(build, expected), [], `${screen.id} ${view}`);
     }
   }
+});
+
+test("opened, Since your last visit lists one line per change, with \"requested from this panel\" where it applies", async (t) => {
+  if (!hasChrome(t, "The Since fold")) return;
+  workspace(t, ["study-mpg"]);
+  activate({ subscriptions: [] } as never);
+  recorder(t, success(keptObject("status-success")), success({ ...syntheticState("04-split-pause"), since: [
+    { write_sequence: 5, kind: "decided", text: "The split was adopted." },
+    { write_sequence: 6, kind: "requested", text: "A chart was computed.", from_panel: true },
+  ] }));
+  await runCommand();
+  const panel = panelOf();
+  const address = await startChrome(t);
+  assert.ok(address);
+  const page = await livePage(t, address, panel, panel.documents[0], 420, 700);
+  await until(page.evaluate, `document.querySelector('[data-block="since"] > summary')`);
+  assert.equal(await page.evaluate(`document.querySelector('[data-block="since"] > summary').textContent`), "Since your last visit2 changes");
+  await page.evaluate(`document.querySelector('[data-block="since"] > summary').click()`);
+  await until(page.evaluate, `document.querySelector('[data-digest]')`);
+  assert.deepEqual(await page.evaluate(`[...document.querySelectorAll('[data-digest] li')].map((li) => li.textContent)`), [
+    "The split was adopted.", "A chart was computed. · requested from this panel",
+  ]);
 });

@@ -350,7 +350,16 @@
     const n = arr(ctx.snapshot.since).length;
     return ctx.fold('since', { summary: [c.since, el('span', { className: 'ht-count', text: c.sinceCount(n, num(ctx, n)) })],
       className: 'ht-since ht-p', attrs: { 'data-block': 'since', 'data-stage': 'v1' } },
-    () => (PARTS('overview').since ? PARTS('overview').since(ctx) : null));
+    () => (PARTS('overview').since ? PARTS('overview').since(ctx) : sinceLines(ctx)));
+  }
+
+  // Until the companion's overview part is ported (T38), the fold lists the read's changes, one per line, each the core's text,
+  // with "requested from this panel" where it applies (spec 5.1 item 3).
+  function sinceLines(ctx: any) {
+    const c = C();
+    return el('ul', { className: 'ov-digest', 'data-digest': true }, arr(ctx.snapshot.since).map((item: any) => el('li', {
+      className: 'ov-digest-item', 'data-digest-item': str(item && item.kind),
+    }, [engine({ text: str(item && item.text), lang: 'en' }), item && item.from_panel === true ? [' · ', el('span', { 'data-from-panel': true, text: c.fromPanel })] : null])));
   }
 
   // --- Now (§6.5) -----------------------------------------------------------------------------------
