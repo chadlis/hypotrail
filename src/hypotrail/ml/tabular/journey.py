@@ -829,6 +829,23 @@ def read(
                 else:
                     context, templates = _model_choice_picker(checked, value)
                     templates["explain"], facts, resolver = _model_choice_explanation(checked, declaration, workload_id=spec["workload"])
+        elif (
+            current["step"] == "final_test" and model_selection and model_selection.get("model_choice_active")
+            and declaration["final_test"]["opened_in_walk"] and declaration["memberships"][PUBLIC_CHECK] > 0
+        ):
+            choice = model_selection["model_choice"]
+            context = {"availability": "blocked", "cited_ids": [choice["decision_id"]]}
+            guide_copy = copy["guide"]
+            summary = guide_copy["decision_summary"]
+            templates = {"digest": [
+                summary["final_test"], guide_copy["recommendation_reasons"]["final_test"], summary["final_count"],
+            ]}
+            workload_id = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
+            values = {
+                "sealed_rows": CitedValue(
+                    declaration["memberships"][PUBLIC_CHECK], f"memberships.{PUBLIC_CHECK}", workload_id, "int",
+                ),
+            }
         elif current["step"] == _MODEL_VARIANT and model_selection is not None:
             if capture_model_proposal is not None:
                 capture_model_proposal((models, (spec["revision"], *(item.assessment_id for item in models.progress))))

@@ -917,6 +917,19 @@ def _check_selected_model_decision(tmp_path, native, proposal, monkeypatch):
     code, refreshed, err = run_json("journey", "--study", choice_study, "--part", "pause")
     assert code == 0 and not err, refreshed
     assert refreshed["pause"]["id"] == "final_test" and refreshed["pause"]["kind"] == "blocked"
+    preview = refreshed["pause"]
+    assert preview["cited_ids"] == [receipt["decision"]["revision"], receipt["decision"]["decision_id"]]
+    assert preview["question"] is None and preview["options"] == [] and preview["choice_options"] == []
+    assert preview["proposal"] is None and preview["value"] is None and preview["then"] is None
+    assert preview["delegable"] is False
+    assert "rows sealed since the start" in "".join(segment["text"] for segment in preview["digest"])
+    count, = (segment for segment in preview["digest"] if "path" in segment)
+    spec = layout.read_spec(choice_study)
+    workload = layout.tabular_workload_ref(spec)
+    declaration = canonical.loads(artifacts.read_verified(choice_study, workload))
+    workload_id = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
+    assert count["path"] == "memberships.public_check" and count["record_id"] == workload_id
+    assert count["value"] == declaration["memberships"]["public_check"]
     with monkeypatch.context() as guard:
         guard.setattr(journey, "_current_model_offer", no_inventory)
         code, replay, err = run_json(*decide, *citations)
@@ -985,6 +998,7 @@ def _check_selected_model_decision(tmp_path, native, proposal, monkeypatch):
     assert code == 0 and not err and not later["replayed"], later
     code, held, err = run_json("journey", "--study", choice_study, "--part", "pause")
     assert code == 0 and not err and held["pause"]["id"] == "final_test" and held["pause"]["kind"] == "blocked"
+    assert held["pause"]["cited_ids"] == [later["decision"]["revision"], later["decision"]["decision_id"]]
     model_choice = next(row for row in held["steps"]["list"] if row["step"] == "model_choice")
     assert model_choice["decision"]["decision_id"] == later["decision"]["decision_id"]
     assert model_choice["state"] == "done" and not any(row["reopened"] for row in held["steps"]["list"])
