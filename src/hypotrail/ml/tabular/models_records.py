@@ -1147,12 +1147,12 @@ def choice_selection_evidence(
     with lock.reader_lock(study):
         spec = layout.read_owned_spec(study)
         evaluator.refuse_protected(spec, stage=_STAGE)
-        return _choice_selection_snapshot(
+        return choice_selection_from_snapshot(
             token, spec, owned_journal(study), criterion_for=criterion_for, include_diagnostics=include_diagnostics,
         )
 
 
-def _choice_selection_snapshot(token, spec, entries, *, criterion_for, include_diagnostics=False):
+def choice_selection_from_snapshot(token, spec, entries, *, criterion_for, include_diagnostics=False):
     """Authenticate the selected evidence from the Track's owned journal snapshot."""
     from hypotrail.ml.tabular import comparison, diagnostics, journey
 

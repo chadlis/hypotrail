@@ -801,7 +801,7 @@ def read(
             if owned_models:
                 checked = None
                 if model_decision_step == _MODEL_CHOICE:
-                    checked = models_records._choice_selection_snapshot(token, spec, journal, criterion_for="linear")
+                    checked = models_records.choice_selection_from_snapshot(token, spec, journal, criterion_for="linear")
             else:
                 checked = models_records.choice_selection_evidence(token, criterion_for="linear")
             context, templates = {"availability": "blocked"}, {}
