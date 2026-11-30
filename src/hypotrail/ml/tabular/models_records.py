@@ -1032,9 +1032,11 @@ def _choice_criterion(evidence: ModelsEvidence, entries: Sequence[Mapping], metr
     raise _invalid_prefix()
 
 
-def choice_selection_evidence(token: VariantEvidence, *, criterion_for: str | None = None) -> dict | None:
+def choice_selection_evidence(
+    token: VariantEvidence, *, criterion_for: str | None = None, include_diagnostics: bool = False,
+) -> dict | None:
     """Derive the fold selection and, when requested, authenticate one candidate's paired criterion outcome."""
-    from hypotrail.ml.tabular import comparison, journey
+    from hypotrail.ml.tabular import comparison, diagnostics, journey
 
     evidence, decision, chosen, fits = token
     study = evidence.study
@@ -1081,14 +1083,19 @@ def choice_selection_evidence(token: VariantEvidence, *, criterion_for: str | No
             criterion = _choice_criterion(evidence, entries, scorer.metric_id)
             record = comparisons[("linear", *chosen).index(criterion_for)]
             numeric_check = (record, evidence.declaration["resampling"])
-        derived = comparison.selection_from_sides(
-            study, control, candidates, metric=scorer.metric_id, read_verified=read_owned_verified, verify_summary=numeric_check,
-        )
+        points = comparison.read_selection_points(study, control, candidates, read_verified=read_owned_verified)
+        derived = comparison.fold_selection(control, candidates, points, metric=scorer.metric_id, verify_summary=numeric_check)
         result = {"comparison_ids": tuple(row["comparison_id"] for row in comparisons), "metric": scorer.metric_id, **derived}
         if criterion is not None:
+            result["verified_comparison"] = {"comparison_id": record["comparison_id"], "tabular": record["tabular"]}
             result["criterion"] = {
                 **criterion, "assessment": journey.criterion_assessment(criterion["value"], record, configuration=criterion_for),
             }
+        if include_diagnostics:
+            result["diagnostics"] = diagnostics.choice_diagnostics(
+                study, spec, evidence.declaration, evidence.preparation, evidence.development_sha256,
+                points.targets, points.predictions["linear"], points.reference, read_verified=read_owned_verified,
+            )
         return result
 
 

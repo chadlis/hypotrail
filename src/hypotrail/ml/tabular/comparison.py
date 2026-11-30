@@ -5,7 +5,7 @@ import statistics
 import uuid
 from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from hypotrail.core import artifacts, canonical, comparison, evaluator, exposure, revisions, study_write
 from hypotrail.core import study as layout
@@ -288,6 +288,13 @@ def selection(study: Path, comparison_ids: Sequence[str], *, metric: str = "mae"
     return selection_from_sides(study, baseline, sides, metric=metric)
 
 
+class SelectionPoints(NamedTuple):
+    folds: dict
+    targets: dict
+    reference: dict
+    predictions: dict
+
+
 def selection_from_sides(
     study: Path, baseline: dict | None, sides: dict[str, dict], *, metric: str, read_verified=None,
     verify_summary: tuple[dict, dict] | None = None,
@@ -297,6 +304,12 @@ def selection_from_sides(
         raise _invalid_comparison()
     if baseline is None or "linear" not in sides:
         return {"configurations": {}, "differences": {}, "one_se": None}
+    points = read_selection_points(study, baseline, sides, read_verified=read_verified)
+    return fold_selection(baseline, sides, points, metric=metric, verify_summary=verify_summary)
+
+
+def read_selection_points(study: Path, baseline: dict, sides: dict[str, dict], *, read_verified) -> SelectionPoints:
+    """Read the matched Development targets and each candidate's predictions once."""
     read_verified = read_verified or artifacts.read_verified
     sides = {"linear": sides["linear"], **sides}
     rows = csv_rows(read_verified(study, baseline["population"]))
@@ -308,6 +321,14 @@ def selection_from_sides(
         other, predictions[name] = _points(study, side, tuple(folds), read_verified=read_verified)
         if list(other.items()) != list(targets.items()):
             raise _invalid_comparison()
+    return SelectionPoints(folds, targets, reference, predictions)
+
+
+def fold_selection(
+    baseline: dict, sides: dict[str, dict], points: SelectionPoints, *, metric: str, verify_summary: tuple[dict, dict] | None,
+) -> dict:
+    """Apply the native fold and bootstrap computations to the supplied verified points."""
+    folds, targets, reference, predictions = points
     if verify_summary is not None:
         record, resampling = verify_summary
         candidate = record["tabular"]["models"][CANDIDATE]["configuration"]
@@ -318,11 +339,11 @@ def selection_from_sides(
         if canonical.dumps(summary) != canonical.dumps(record["tabular"]):
             raise _invalid_comparison()
     by_fold = intervals.per_fold_errors(targets, predictions, folds)
-    points = {
+    pooled = {
         name: regression_metrics(tuple(targets.values()), tuple(model.values()))[metric]
         for name, model in predictions.items()
     }
-    picked = intervals.one_standard_error(by_fold, {name: _complexity(side) for name, side in sides.items()}, metric=metric, points=points)
+    picked = intervals.one_standard_error(by_fold, {name: _complexity(side) for name, side in sides.items()}, metric=metric, points=pooled)
     return {
         "configurations": by_fold, "differences": _fold_differences(by_fold, metric) if picked else {}, "one_se": picked,
     }

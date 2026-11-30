@@ -9,7 +9,7 @@ from test_tabular_run import development_study, execute
 
 from hypotrail.core import artifacts, canonical, decisions, lock, study as layout, write_journal
 from hypotrail.core.errors import HypotrailError, IntegrityError
-from hypotrail.ml.tabular import comparison, models_records, variants
+from hypotrail.ml.tabular import comparison, development, models_records, variants
 from hypotrail.ml.tabular.configuration import Preparation
 
 
@@ -63,6 +63,7 @@ def test_scoped_writer_compares_only_the_next_bound_development_pair(development
 
     fits = models_records.variant_fit_receipts(evidence, entries, decision, chosen)
     token = models_records.VariantEvidence(evidence, decision, chosen, fits)
+    expected_diagnostics = models_records.models_diagnostics(evidence)
 
     def forbidden(*args, **kwargs):
         pytest.fail("The scoped Comparison used a general record inventory or artifact reader")
@@ -113,7 +114,8 @@ def test_scoped_writer_compares_only_the_next_bound_development_pair(development
     for candidate, attempt in all_candidates:
         with monkeypatch.context() as guard:
             guard.setattr(comparison, "_points", forbidden)
-            assert models_records.choice_selection_evidence(token) is None
+            guard.setattr(development, "_read_file", forbidden)
+            assert models_records.choice_selection_evidence(token, include_diagnostics=True) is None
             for invalid in (
                 token._replace(decision={**decision, "revision": "f" * 64}),
                 token._replace(fits=tuple(reversed(fits))),
@@ -210,4 +212,34 @@ def test_scoped_writer_compares_only_the_next_bound_development_pair(development
     linear_path.write_bytes(linear_bytes)
     other = models_records.choice_selection_evidence(token, criterion_for="drop_group:Engine")["criterion"]
     assert other["assessment"]["status"] == "not_met" and other["assessment"]["result_id"] == comparison_ids[-1]
+    assert write_journal.entries(study) == entries
+
+    reads = []
+    convert = development.ProjectedDevelopment.cells
+    def selected_cells(projected, ids, columns):
+        assert set(columns) == {*evidence.preparation.numeric, *evidence.preparation.categorical, "mpg", "model_year"}
+        assert ids == projected.ids
+        reads.append("export")
+        return convert(projected, ids, columns)
+    native_points = comparison._points
+    def points(folder, side, *args, **kwargs):
+        reads.append(side["configuration"])
+        return native_points(folder, side, *args, **kwargs)
+    with monkeypatch.context() as guard:
+        guard.setattr(development.ProjectedDevelopment, "cells", selected_cells)
+        guard.setattr(comparison, "_points", points)
+        guard.setattr(development, "read", forbidden)
+        guard.setattr(models_records, "read_exposure_record", forbidden)
+        diagnosed = models_records.choice_selection_evidence(token, criterion_for="linear", include_diagnostics=True)
+    assert diagnosed["verified_comparison"] == {
+        "comparison_id": comparison_ids[0], "tabular": canonical.loads(linear_bytes)["tabular"],
+    }
+    assert diagnosed["diagnostics"] == expected_diagnostics
+    assert reads == ["mean_baseline", "linear", *chosen, "export"]
+    assert write_journal.entries(study) == entries
+    with monkeypatch.context() as guard:
+        guard.setenv(development.PIN_ENV, "f" * 64)
+        guard.setattr(development.ProjectedDevelopment, "cells", forbidden)
+        with pytest.raises(IntegrityError, match="pin differs"):
+            models_records.choice_selection_evidence(token, include_diagnostics=True)
     assert write_journal.entries(study) == entries
