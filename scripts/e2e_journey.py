@@ -246,17 +246,25 @@ def test_chinook_journey(tmp_path, monkeypatch):
 
 def test_guide_pack_tool(tmp_path):
     instructions = (ROOT / "clients/vscode/hypotrail-guide.agent.md").read_text(encoding="utf-8")
-    assert all(line in instructions for line in GUIDE_LINES)
+    assert all(line in instructions.splitlines() for line in GUIDE_LINES)
     before = tuple(tmp_path.iterdir())
     cli = json.loads(raw_lesson("--track", "temporal_regression"))
+    # Spec v2 §4.4 a: a Track read without a station lists the stations' titles and ids, and no lesson.
     answer = the_tool(tmp_path, {"track": "temporal_regression"}, tool="hypotrail_read_study")
     assert answer["calls"] == [["lesson", "--track=temporal_regression", "--json"]]
-    _, notice, text = answer["text"].partition("\n")
-    assert notice
-    pack = json.loads(text)
-    assert pack == cli
-    assert {"framing", "data", "compare_decide"} <= {item["station"] for item in pack["lessons"]}
-    [wall] = [station for station in pack["stations"] if station["id"] == "held_out"]
+    notice, _, text = answer["text"].partition("\n")
+    assert notice == "Available stations."
+    assert json.loads(text) == {"stations": [{"id": station["id"], "title": station["title"]} for station in cli["stations"]]}
+    assert {"framing", "data", "compare_decide"} <= {item["station"] for item in cli["lessons"]}
+    [wall] = [station for station in cli["stations"] if station["id"] == "held_out"]
     assert wall["chat"] is False
-    assert not any(item["station"] == "held_out" for item in pack["lessons"])
+    # With a station, the read gives only that station's lessons.
+    for station in ("framing", "data", "compare_decide", "held_out"):
+        answer = the_tool(tmp_path, {"track": "temporal_regression", "station": station}, tool="hypotrail_read_study")
+        notice, _, text = answer["text"].partition("\n")
+        assert notice == "Lessons for the station."
+        lessons = json.loads(text)["lessons"]
+        assert [item["id"] for item in lessons] == [item["id"] for item in cli["lessons"] if item["station"] == station]
+        assert "key_paths" not in text
+        assert bool(lessons) == (station != "held_out")
     assert tuple(tmp_path.iterdir()) == before

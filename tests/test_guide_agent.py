@@ -1,5 +1,6 @@
 """The guide's tool list and rules (spec v2 §4.3, T24 #454), its fixed texts, and its demonstration Bike path on the real CLI."""
 
+import hashlib
 import json
 import re
 
@@ -48,58 +49,43 @@ LOOP = (
     "6. the closed question, the last line of `question`;",
     "7. the picker (`vscode/askQuestions`), single choice, with `options` labelled by their `label`, word for word.",
     "Mark an option recommended only when its `recommended` is true.",
-    "Put the whole message inside the picker's question, at most 150 words, because text written before a tool call is folded.",
+    "Put the whole message inside the picker's question, because text written before a tool call is folded.",
+    "Your own words in it are at most 150 words; the engine's texts you relay are never shortened.",
+    "An open question needs no picker.",
     "Ask in plain text only when the picker call fails or the tool is missing.",
     "When `pause.kind` is `choice`, offer `choice_options`, none recommended unless the read marks one.",
     "A pick records nothing: read the pause again with that `value`, then ask the adoption question about it.",
     '- "I adopt this decision" picked: call `hypotrail_answer` with `option_id` "adopt" and no `words`.',
     '- A typed yes to that question ("yes", "ok", "I confirm"): call `hypotrail_answer` with `option_id` "adopt" and `words`, the person\'s message whole and unchanged.',
     "Only when your last message asked that question about this value.",
-    '- "Change something": ask "What do you want to change?", then offer the choices again, or relay `change_note`.',
-    '- "Explain first": relay `explain` word for word, then show the block and ask again.',
+    '- "Change something": ask "What do you want to change?". When the pause has `choice_options`, offer them again as a choice: a pick records nothing until the adoption.',
+    "When it has a `change_note`, relay it word for word.",
+    '- "Explain first": relay `explain` word for word, say "Here is the decision again.", then show the block and ask again.',
     '- "Let\'s continue": call `hypotrail_answer` with `option_id` "continue", then `hypotrail_advance`.',
-    '- A picker closed without an answer: say "Nothing is recorded yet: here is the decision again." and call the picker again.',
+    '- A picker closed unanswered, or a reply typed instead, is not a failed call: read a typed reply as the answer; to ask again, say "Nothing is recorded yet: here is the decision again." and call the picker again.',
     "After a recording, relay the \"Recorded\" card the tool returns, with its level, word for word.",
-    "record it only if the read says `delegable` is true.",
-    "The opening of the final test, the model choice and the conclusion are never delegated: ask the person, stating the default.",
+    "The opening of the final test, the model choice and the conclusion are never delegated.",
+    "**Check the reason.** Before you record a typed answer, read a reason the person gave against the data card and the case.",
+    "Before each major step write one short line, after it one line with its result from the output, and tick the step in the `todo` tool.",
     "Propose the opening only when the read's pause is the final test.",
     "relay it, and add no message of your own.",
     "You have no terminal and you edit no file.",
 )
-# Sentences of the old guide, hypotrail/hypotrail@4ef4925 `framework/mlkit/study/agent/CLAUDE.md.in` (regression variant, as rendered
-# for the Auto MPG replay study), that the new guide keeps word for word. Whitespace is compared after folding.
-OLD = (
-    "Use at most four tool calls per pause.",
-    'Numbers in words are numbers ("the seven columns", "about six <unit>"), the target unit included.',
-    "Example: 'an error of <N> <unit>'.",
-    "Example replies you suggest contain no invented figures: a placeholder such as <N>, never a made-up number.",
-    'answered "not supported in this version".',
-    "the **development set** and the **holdout (final test)** (term first), the target, the column groups, the columns whose timing is doubtful",
-    'A request for one action ("update the report", "explain the split") does only that action: do it, name the next planned step, and stop.',
-    "Never replace it by a summary or by a pointer to the panel.",
-    "Their earlier words never confirm it, and a quiz answer or a guess confirms nothing.",
-    'An agreement that repeats a limit ("yes, and never an input") is an agreement.',
-    "Do not coach their wording.",
-    "A reason is optional.",
-    "Do not repeat the same option menu on consecutive turns: after a reply that decides nothing, ask a single question.",
-    'A bare "ok" or silence is never a delegation.',
-    "Say that it stopped, that its outcome is unknown, and that nothing was recorded from it.",
-    "No causal language: figures are associations on past rows.",
-    "Every figure before the opening is **development evidence**, not a forecast.",
-    'Write "on the out-of-fold predictions, the linear model was off by <A> <unit> on average (MAE)", not "the model will be off by <A>".',
-    "Give the MAE first, then the RMSE, each with its paired interval, and the mean residual as the bias (observed minus predicted: a positive bias means the model predicts too low).",
-    "Read the residuals by period.",
-    "When the model choice changes, say that nothing was refitted.",
-    "The time column orders the rows and is not a model feature; rows of a group in several folds are not independent.",
-    "never a home-made translation.",
-    "Nothing reads the final-test rows before the opening, and nothing you do should try.",
-    "its figures are the result, a disappointing one included",
-    'any later change is labelled "after the final test"',
-)
+# The old guide as GitHub Copilot read it in the Auto MPG replay study of the reference: hypotrail/hypotrail@4ef4925
+# `framework/mlkit/study/agent/CLAUDE.md.in` and `copilot-agent.md.in`, rendered by its `init` for the regression task, copied from
+# chadlis/hypotrail-learning@32882bf `notes/vision/parity-v1/replay/study-mpg/.github/` (`copilot-instructions.md`, sha256 78eb2eef…;
+# `agents/hypotrail.agent.md`, sha256 0dc225d5…) with the two install paths put back as `{{HYPOTRAIL}}` and `{{STUDY}}`.
+OLD_GUIDE = TWIN.parent / "old-guide"
+OLD_DIGESTS = {
+    "mpg-instructions.md": "086846c594ad5dd1666d088586304377750d78fdea47a659bc8179412e302758",
+    "mpg-agent.md": "64ff8b2cde57584df32c35a386aedd12fc5ce54185d404a13c1901989538c947",
+}
 # The fixed texts the guide says to the person, with the row of `docs/parity/translated.md` that gives them in the English twin.
 SAID = {
     "Unanswered picker": "Nothing is recorded yet: here is the decision again.",
     "Change prompt": "What do you want to change?",
+    "Explanation return": "Here is the decision again.",
+    "End, picker question": "What do you want to do with this result?",
 }
 # The guide sentences that the Copilot instructions template carries, where they apply to a chat that has no journey tool.
 TEMPLATE_RULES = (
@@ -180,10 +166,25 @@ def test_the_instructions_hold_the_pause_loop_and_its_recording():
     assert places == sorted(places)
 
 
-def test_the_instructions_keep_the_old_guide_word_for_word_where_no_tool_changed():
+def old_sentences():
+    """The sentences of the old guide's rules (up to its command list) and of its Copilot agent file, whitespace folded."""
+    for name, digest in OLD_DIGESTS.items():
+        assert hashlib.sha256((OLD_GUIDE / name).read_bytes()).hexdigest() == digest, name
+    rules = (OLD_GUIDE / "mpg-instructions.md").read_text(encoding="utf-8").split("\n## Commands\n", 1)[0]
+    agent = (OLD_GUIDE / "mpg-agent.md").read_text(encoding="utf-8").split("---\n", 2)[2]
+    text = folded(re.sub(r"<!--.*?-->", "", rules + "\n" + agent, flags=re.S))
+    return [sentence for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z\"*(`\d])", text) if sentence]
+
+
+def test_every_old_sentence_is_kept_word_for_word_or_listed_with_why_it_is_not():
+    """A dropped old rule fails here unless `not-kept.json` names it with the reason: a tool change, a later ticket, or §8 of spec v2."""
     instructions = folded(guide())
-    for sentence in OLD:
-        assert folded(sentence) in instructions, sentence
+    old = old_sentences()
+    assert len(old) == len(set(old)) == 151
+    not_kept = json.loads((OLD_GUIDE / "not-kept.json").read_text(encoding="utf-8"))
+    assert all(set(entry) == {"old", "why"} and entry["why"].strip() for entry in not_kept)
+    assert [entry["old"] for entry in not_kept] == [sentence for sentence in old if sentence not in instructions]
+    assert len(old) - len(not_kept) >= 32  # the sentences kept word for word on this head
 
 
 def test_the_texts_the_guide_says_are_the_english_twin_s():
@@ -209,8 +210,11 @@ def test_the_position_and_the_option_labels_are_those_of_the_twin_chat_turns():
     assert labels == {"I adopt this decision", "Change something", "Explain first", "Let's continue"}
     for label in labels:
         assert f'"{label}"' in instructions, label
+    # Part 4 of a pause message follows the digest in the twin's turns, as the guide's fourth item places it after the third.
     recommended = [part["text"] for turn in turns if turn["t"] == "agent" for part in turn["parts"] if "Recommended: " in part.get("text", "")]
-    assert recommended and '"Recommended: "' in instructions
+    assert len(recommended) >= 5
+    assert all(re.search(r"(?:^|[.:!?] )Recommended: \S", text) for text in recommended)
+    assert '\n3. `digest`, then where to look in the panel (`evidence`);\n4. "Recommended: " and `recommended.why`, when `recommended` is present;\n' in instructions
 
 
 def test_the_fixes_of_the_demo_bugs_hold():
@@ -236,6 +240,66 @@ def test_the_copilot_template_carries_the_guide_sentences_that_apply_to_it():
     for sentence in TEMPLATE_RULES:
         assert sentence in instructions, sentence
         assert sentence in template, sentence
+
+
+def test_every_built_in_tool_granted_is_used_by_the_instructions():
+    instructions = guide()
+    for tool in BUILT_INS:
+        assert f"`{tool}`" in instructions, tool
+
+
+def test_a_delegation_is_never_recorded_as_the_person_s_own_answer():
+    """`delegable` is false in the core and `hypotrail_answer` carries no basis: delegation is T43's."""
+    instructions = guide()
+    assert "recorded as delegated" not in instructions and "delegable" not in instructions
+    assert (
+        'When the person hands you the decision ("go with your recommendation"), say that this version records only an answer they pick or type '
+        "themselves, state your recommended default, and ask them to pick or type their answer. Never record \"adopt\" from such a sentence: it is "
+        "not their answer."
+    ) in instructions
+
+
+def test_the_word_bound_applies_to_the_guide_s_own_words_and_never_to_the_engine_s_texts():
+    """The twin's pause turns relay engine texts longer than the old bound: they are never shortened."""
+    instructions = guide()
+    lengths = {}
+    for name in ("09-train_eda", "11-model_variant", "13-final_test"):
+        turns = json.loads((TWIN / f"{name}.chat.json").read_text(encoding="utf-8"))
+        lengths[name] = sum(len(part.get("text", "").split()) for turn in turns if turn["t"] == "agent" for part in turn["parts"] if part["k"] == "eng")
+    assert all(length > 150 for length in lengths.values()), lengths
+    assert "the engine's texts you relay are never shortened" in instructions
+    # The bound of 150 words is on the data card's summary and on the guide's own words, nowhere else.
+    bounded = [sentence for sentence in re.split(r"(?<=[.;])\s", folded(instructions)) if "150" in sentence]
+    assert bounded == [
+        "- At the first step, show the data card in at most 150 words: what one row is, the **development set** and the **holdout (final test)** "
+        "(term first), the target, the column groups, the columns whose timing is doubtful.",
+        "Your own words in it are at most 150 words;",
+    ]
+
+
+def test_change_something_says_what_this_version_cannot_record():
+    instructions = guide()
+    assert (
+        "Otherwise, as at the prediction moment, this version cannot record a value other than the one proposed: when the person restates it in "
+        'their own words, say that a changed value is "not supported in this version", that nothing is recorded, and ask the closed question again.'
+    ) in instructions
+
+
+def test_the_end_of_the_journey_offers_the_twin_s_picker_without_the_azure_ml_export():
+    instructions = guide()
+    rows = dict(re.findall(r"(?m)^\| ([^|]+?) \| [^|]+ \| ([^|]+?) \|$", TRANSLATED.read_text(encoding="utf-8")))
+    offered = rows["End, picker options"].split(" / ")
+    [end] = [turn for turn in json.loads((TWIN / "15-done.chat.json").read_text(encoding="utf-8")) if turn["t"] == "picker"]
+    assert [option["label"] for option in end["options"]] == offered and end["question"] == rows["End, picker question"]
+    # G-6 (docs/parity/table.md) leaves the Azure ML export out of v1.
+    [g6] = [line for line in (ROOT / "docs" / "parity" / "table.md").read_text(encoding="utf-8").splitlines() if line.startswith("| G-6 |")]
+    assert '"Prepare the Azure ML export"' in g6
+    kept = [label for label in offered if label != "Prepare the Azure ML export"]
+    assert (
+        f'then ask "{end["question"]}" in the picker, with "{kept[0]}" and "{kept[1]}", none recommended. A pick records nothing.'
+    ) in instructions
+    assert "Azure" not in instructions
+    assert "When the read's pause is `complete`, every step of the plan is done." in instructions
 
 
 def test_the_guide_agent_tools_drive_bike_to_its_pending_decision(tmp_path):
