@@ -424,6 +424,11 @@ def publish_paired_deltas(study: Path, folder: str, pairs: list) -> dict:
 
 def _compare_tabular(study: Path, write, spec: dict, control_id: str, candidate_id: str, prepare) -> dict:
     record, population, pairs = prepare(study, spec, control_id, candidate_id)
+    return publish_tabular_comparison(study, write, record, population, pairs)
+
+
+def publish_tabular_comparison(study: Path, write, record: dict, population: dict, pairs: list) -> dict:
+    """Publish one prepared tabular Comparison while the caller holds the Compare lock."""
     comparison_id = record["comparison_id"]
     folder = f"{layout.COMPARISONS_DIR}/{comparison_id}"
     population_bytes = canonical.dumps(population)

@@ -171,6 +171,50 @@ def test_selected_variant_fits_use_the_exact_ordered_requests_and_development_re
     with pytest.raises(IntegrityError):
         choice([*entries, *entries[-2:]])
 
+    comparisons = []
+    for candidate in (pair[1], *assessed):
+        code, payload, err = run_json("compare", "--study", study, "--control", pair[0], "--candidate", candidate)
+        assert code == 0 and not err
+        comparisons.append(payload["comparison"]["comparison_id"])
+    complete = write_journal.entries(study)
+
+    def project(journal):
+        original_open = models_records._open_owned
+        def metadata_only(folder, relative):
+            assert relative.endswith("/comparison.json")
+            return original_open(folder, relative)
+        def forbidden(*args):
+            pytest.fail("Comparison projection used a general inventory or artifact reader")
+        with monkeypatch.context() as guard:
+            guard.setattr(models_records, "_open_owned", metadata_only)
+            for name in ("attempt_ids", "assessment_records", "comparison_records", "find_observation_set"):
+                guard.setattr(layout, name, forbidden)
+            guard.setattr(artifacts, "read_verified", forbidden)
+            return models_records.choice_comparison_receipts(evidence, journal, decision, chosen, assessed)
+
+    for count in range(2 * len(comparisons) + 1):
+        assert project(complete[:len(entries) + count]) == tuple(comparisons[:count // 2])
+    assert models_records.variant_selection(evidence, complete, recorded_decisions=[decision])["comparisons"] == tuple(comparisons)
+    for malformed in ([*entries, *complete[-2:]], [*complete, *complete[-2:]]):
+        with pytest.raises(IntegrityError):
+            project(malformed)
+    wrong_kind = deepcopy(complete)
+    wrong_kind[-1]["written"][0]["kind"] = "assessment"
+    with pytest.raises(IntegrityError):
+        project(wrong_kind)
+    record_path = study / "comparisons" / comparisons[-1] / "comparison.json"
+    record = canonical.loads(record_path.read_bytes())
+    for key, value in (("comparison_id", comparisons[0]), ("right_assessment_id", assessed[0]),
+                       ("roles", {**record["roles"], "control_assessment_id": pair[1]})):
+        record_path.write_bytes(canonical.dumps({**record, key: value}))
+        with pytest.raises(IntegrityError):
+            project(complete)
+    record_path.write_bytes(canonical.dumps(record))
+    moved = record_path.rename(record_path.with_suffix(".saved"))
+    record_path.symlink_to(moved)
+    with pytest.raises(IntegrityError):
+        project(complete)
+
 
 def test_step_11_needs_an_assessment_for_each_selected_fit():
     from hypotrail.ml.tabular import journey
@@ -183,12 +227,14 @@ def test_step_11_needs_an_assessment_for_each_selected_fit():
         for i, step in enumerate((row["step"] for row in canonical.loads((journey._CONTENT / "step_order.json").read_bytes())), 1)
     ]
     selection = {"adopted": ("a", "b"), "fits": (models_records.VariantFit("aa", "oa"), models_records.VariantFit("ab", "ob"))}
-    for assessments in ((), ("sa",), ("sa", "sb")):
+    for assessments, comparisons in (
+        ((), ()), (("sa",), ()), (("sa", "sb"), ()), (("sa", "sb"), ("c1",)), (("sa", "sb"), ("c1", "c2", "c3")),
+    ):
         steps = journey._steps_after_data_card(
             {"decisions": decisions}, content, copy, split_result="split", criterion_ready=True,
             structural_results=["structural"], preparation_ready=True, training_results=journey.TRAIN_EXPLORATIONS,
-            model_results=["base", "linear"], variant_selection={**selection, "assessments": assessments},
+            model_results=["base", "linear"], variant_selection={**selection, "assessments": assessments, "comparisons": comparisons},
         )
         assert steps["current"]["n"] == (12 if len(assessments) == 2 else 11)
         assert steps["list"][10]["results"] == ["aa", "ab", *assessments]
-        assert steps["list"][11]["results"] == []
+        assert steps["list"][11]["results"] == list(comparisons)

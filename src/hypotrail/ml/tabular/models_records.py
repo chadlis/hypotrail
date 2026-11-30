@@ -36,6 +36,7 @@ class ModelEvidence(NamedTuple):
 class _RecordedModel(NamedTuple):
     ids: ModelEvidence
     observation: dict
+    manifest: dict
     references: dict
 
 
@@ -262,7 +263,7 @@ def _read_assessment(source_file, assessment_id: str, observation_set_id: str, s
 def _verify_assessment(
     study: Path, spec: dict, assessment_id: str, observation_set_id: str, references: dict, scorer: scorers.Scorer,
     size: int, *, owned_handles=False,
-) -> None:
+) -> dict:
     folder = f"{layout.ASSESSMENTS_DIR}/{assessment_id}"
     path = _require_owned_path(study, f"{folder}/assessment.json")
     shape = assess.development_summary(
@@ -277,6 +278,7 @@ def _verify_assessment(
         or record["rescoring"] is not None or record["per_item_ref"]["path"] != f"{folder}/per_item.csv"
     ):
         raise _invalid_prefix()
+    return record
 
 
 def models_progress(
@@ -330,7 +332,7 @@ def _recorded_models(
             raise _invalid_prefix()
         seen.update((attempt_id, observation_set_id))
         preparation = linear_preparation if configuration == "linear" else None
-        observation, _, references, size = _attempt_observation(
+        observation, manifest, references, size = _attempt_observation(
             study, spec, workload, configuration, request, development_sha256, attempt_id, observation_set_id, preparation, owned_handles=owned_handles,
         )
         assessment_id = None
@@ -340,7 +342,7 @@ def _recorded_models(
                 raise _invalid_prefix()
             seen.add(assessment_id)
             _verify_assessment(study, spec, assessment_id, observation_set_id, references, scorer, size, owned_handles=owned_handles)
-        models[index] = _RecordedModel(ModelEvidence(attempt_id, observation_set_id, assessment_id), observation, references)
+        models[index] = _RecordedModel(ModelEvidence(attempt_id, observation_set_id, assessment_id), observation, manifest, references)
     return tuple(models)
 
 
@@ -760,6 +762,26 @@ def _variant_fit_records(
     return tuple(fits)
 
 
+def _next_receipt(entries: Sequence[Mapping], offset: int, command: str, kind: str) -> str | None:
+    pair = entries[offset:offset + 2]
+    if not pair or pair[0]["command"] != command:
+        return None
+    if pair[0]["phase"] != write_journal.BEGIN or pair[0].get("request_id") is not None:
+        raise _invalid_prefix()
+    if len(pair) == 1:
+        return None
+    if (
+        pair[1]["phase"] == write_journal.END and pair[1]["command"] == command
+        and pair[1].get("request_id") is None and pair[1].get("outcome") in (write_journal.FAILED, write_journal.REFUSED)
+        and not pair[1].get("written")
+    ):
+        return None
+    identifier, = _written_ids(pair, command, None, kind)
+    _require_fresh_ids(entries[:offset], identifier)
+    _require_fresh_ids(entries[offset + 2:], identifier)
+    return identifier
+
+
 def variant_assessment_receipts(
     evidence: ModelsEvidence, entries: Sequence[Mapping], decision: Mapping, fits: Sequence[VariantFit],
 ) -> tuple[str, ...]:
@@ -769,22 +791,9 @@ def variant_assessment_receipts(
     start = decision["write_sequence"] + 1 + 2 * len(fits)
     for slot, fit in enumerate(fits):
         offset = start + 2 * slot
-        pair = entries[offset:offset + 2]
-        if not pair or pair[0]["command"] != study_write.ASSESS:
+        assessment_id = _next_receipt(entries, offset, study_write.ASSESS, study_write.ASSESSMENT)
+        if assessment_id is None:
             break
-        if pair[0]["phase"] != write_journal.BEGIN or pair[0].get("request_id") is not None:
-            raise _invalid_prefix()
-        if len(pair) == 1:
-            break
-        if (
-            pair[1]["phase"] == write_journal.END and pair[1]["command"] == study_write.ASSESS
-            and pair[1].get("request_id") is None and pair[1].get("outcome") in (write_journal.FAILED, write_journal.REFUSED)
-            and not pair[1].get("written")
-        ):
-            break
-        assessment_id, = _written_ids(pair, study_write.ASSESS, None, study_write.ASSESSMENT)
-        _require_fresh_ids(entries[:offset], assessment_id)
-        _require_fresh_ids(entries[offset + 2:], assessment_id)
         # Step 11 authenticated these shared Reference metadata and each fit's owned path.
         references = {**evidence.records[1].references, "path": f"{layout.ATTEMPTS_DIR}/{fit.attempt_id}/references.csv"}
         _verify_assessment(
@@ -793,6 +802,53 @@ def variant_assessment_receipts(
         )
         _require_owned_path(evidence.study, f"{layout.ASSESSMENTS_DIR}/{assessment_id}/per_item.csv")
         results.append(assessment_id)
+    return tuple(results)
+
+
+def choice_comparison_receipts(
+    evidence: ModelsEvidence, entries: Sequence[Mapping], decision: Mapping, chosen: Sequence[str], assessments: Sequence[str],
+) -> tuple[str, ...]:
+    """Read only the Comparison manifests linked to the verified current-revision Assessments."""
+    evaluator.refuse_protected(evidence.spec, stage=_STAGE)
+    if not chosen or len(chosen) != len(assessments) or decision["revision"] != evidence.spec["revision"]:
+        raise _invalid_prefix()
+    control, linear = (record.ids.assessment_id for record in evidence.records)
+    start = decision["write_sequence"] + 1 + 4 * len(chosen)
+    results = []
+    size = evidence.declaration["memberships"][DEV]
+    for slot, (name, candidate) in enumerate(zip(("linear", *chosen), (linear, *assessments), strict=True)):
+        identifier = _next_receipt(entries, start + 2 * slot, study_write.COMPARE, study_write.COMPARISON)
+        if identifier is None:
+            break
+        folder = f"{layout.COMPARISONS_DIR}/{identifier}"
+        record = _owned_record(evidence.study, f"{folder}/comparison.json")
+        models = record.get("tabular", {}).get("models", {})
+        if (
+            record.get("comparison_id") != identifier
+            or record.get("left_assessment_id") != control or record.get("right_assessment_id") != candidate
+            or record.get("roles") != {"control_assessment_id": control, "candidate_assessment_id": candidate}
+            or models.get("control", {}).get("configuration") != "mean_baseline"
+            or models.get("candidate", {}).get("configuration") != name
+            or record["comparability"]["status"] != "compatible"
+            or record["comparability"]["checks"] != [
+                {"check": check, "passed": True, "reason": None}
+                for check in ("population", "references", "scorer", "unit", "items", "mode", "coverage")
+            ]
+            or (record.get("delta") or {}).get("metric") != scorers.get(evidence.scorer_id).metric_id
+            or record["delta"].get("unit") != evidence.spec["primary_metric"]["unit"]
+            or record["coverage"] != dict.fromkeys(("paired", "expected", "control_scored", "candidate_scored"), size)
+        ):
+            raise _invalid_prefix()
+        for key, filename, role, media_type in (
+            ("population_ref", "population.json", "comparison_population", "application/json"),
+            ("paired_deltas_ref", "paired_deltas.csv", "paired_deltas", "text/csv"),
+        ):
+            ref = record.get(key) or {}
+            relative = f"{folder}/{filename}"
+            if ref.get("path") != relative or ref.get("role") != role or ref.get("media_type") != media_type:
+                raise _invalid_prefix()
+            _require_owned_path(evidence.study, relative)
+        results.append(identifier)
     return tuple(results)
 
 
@@ -916,6 +972,40 @@ def assess_variant_locked(
     )
 
 
+def choice_sides_locked(
+    study: Path, write: study_write.Write, token: VariantEvidence, control_id: str, candidate_id: str, read_sequence: int,
+) -> tuple[dict, dict]:
+    """Authenticate both sides of the next Comparison before the writer reads Development points."""
+    from hypotrail.ml.tabular.comparison import check_side
+
+    evidence, decision, chosen, fits = token
+    spec, entries = _fit_snapshot(study, write, evidence, DEV, None, read_sequence)
+    if evidence.sequence != read_sequence or not chosen or len(chosen) != len(fits):
+        raise _invalid_prefix()
+    _, selected = _verify_variant_choice(study, spec, entries, token)
+    assessments = variant_assessment_receipts(evidence, entries, decision, fits)
+    if len(assessments) != len(fits):
+        raise _invalid_prefix()
+    previous = choice_comparison_receipts(evidence, entries, decision, chosen, assessments)
+    slot = len(previous)
+    baseline, linear = evidence.records
+    candidates = (linear.ids.assessment_id, *assessments)
+    if (
+        slot >= len(candidates) or control_id != baseline.ids.assessment_id or candidate_id != candidates[slot]
+        or len(entries) != decision["write_sequence"] + 1 + 4 * len(fits) + 2 * slot
+    ):
+        raise _invalid_prefix()
+
+    def checked(identifier, side):
+        assessment = _verify_assessment(
+            study, spec, identifier, side.observation["observation_set_id"], side.references,
+            scorers.get(evidence.scorer_id), evidence.declaration["memberships"][DEV], owned_handles=True,
+        )
+        return check_side(study, spec, identifier, assessment, side.observation, side.manifest)
+
+    return checked(control_id, baseline), checked(candidate_id, selected[slot - 1] if slot else linear)
+
+
 def variant_selection(
     evidence: ModelsEvidence, entries: Sequence[Mapping], *, recorded_decisions: Sequence[dict] = (),
 ) -> dict | None:
@@ -966,6 +1056,8 @@ def variant_selection(
                 selection.update(adopted=chosen, decision=row, fits=fits)
                 if len(fits) == len(chosen):
                     selection["assessments"] = variant_assessment_receipts(evidence, entries, row, fits)
+                    if len(selection["assessments"]) == len(chosen):
+                        selection["comparisons"] = choice_comparison_receipts(evidence, entries, row, chosen, selection["assessments"])
 
     # The path keeps an earlier applicable value even when the newer record
     # reopens this step. Only the current applicable record can authorize work.

@@ -5,8 +5,9 @@ import statistics
 import uuid
 from collections.abc import Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from hypotrail.core import artifacts, canonical, comparison, evaluator, exposure, revisions
+from hypotrail.core import artifacts, canonical, comparison, evaluator, exposure, revisions, study_write
 from hypotrail.core import study as layout
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.assess import csv_rows, per_item_csv
@@ -14,6 +15,10 @@ from hypotrail.ml.partitions import DEV
 from hypotrail.ml.study import MODE
 from hypotrail.ml.tabular import intervals
 from hypotrail.ml.tabular.assess import development_sources, development_values, regression_metrics
+
+
+if TYPE_CHECKING:
+    from hypotrail.ml.tabular.models_records import VariantEvidence
 
 
 CONTROL = "control"
@@ -144,6 +149,28 @@ def _bootstrap(control: dict, candidate: dict, targets: dict, predictions: dict,
         "method": report["method"], "replicates": report["replicates"], "seed": report["seed"], "level": report["level"],
         "models": models, "differences": report["deltas"][CANDIDATE], "relative_reductions": report["relative_reductions"][CANDIDATE],
     }
+
+
+def compare_choice(study: Path, token: "VariantEvidence", control_id: str, candidate_id: str, *, read_sequence: int) -> dict:
+    """Write the next paired Development Comparison authorized by the captured Model choice prefix."""
+    from hypotrail.ml.tabular import models_records
+
+    study_write.check_read_sequence(study_write.COMPARE, read_sequence)
+    models_records.require_model_study(Path(study), token.models)
+    study = token.models.study
+    with study_write.locked(study, study_write.COMPARE, read_sequence=read_sequence, owned_spec=True) as write:
+        control, candidate = models_records.choice_sides_locked(study, write, token, control_id, candidate_id, read_sequence)
+        destination = study / layout.COMPARISONS_DIR
+        if destination.is_symlink() or (destination.exists() and not destination.is_dir()):
+            raise _invalid_comparison()
+        record, population, pairs = prepare_comparison_from_sides(
+            study, token.models.spec, control, candidate,
+            read_verified=models_records.read_owned_verified, read_record=models_records.read_exposure_record,
+        )
+        folder = destination / record["comparison_id"]
+        if folder.exists() or folder.is_symlink():
+            raise _invalid_comparison()
+        return comparison.publish_tabular_comparison(study, write, record, population, pairs)
 
 
 def prepare_comparison(
