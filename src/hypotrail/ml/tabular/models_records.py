@@ -1129,6 +1129,8 @@ class CompletedFinal(NamedTuple):
 
     decision_id: str
     citations: tuple[str, str, str]
+    write_sequence: int
+    snapshot_digest: str
 
 
 def completed_final_citations_under_lock(
@@ -1166,13 +1168,18 @@ def completed_final_citations_under_lock(
         or comparison["comparability"]["status"] != "compatible"
     ):
         return None
-    return CompletedFinal(confirmed_opening["decision_id"], citations)
+    return CompletedFinal(
+        confirmed_opening["decision_id"], citations, confirmed_opening["write_sequence"],
+        canonical.digest([spec["study_id"], journal]),
+    )
 
 
 def _choice_state(
     evidence: ModelsEvidence, entries: Sequence[Mapping], metric: str, comparison_end: int, comparisons: Sequence[str],
+    *, completed_final: CompletedFinal | None = None,
 ) -> tuple[dict, dict | None, bool]:
     """Authenticate the criterion and the latest model adoption against the same Development comparisons."""
+    from hypotrail.ml.tabular.final_opening import OPENING_JOURNAL_ENTRIES
     from hypotrail.ml.tabular.journey import criterion_id, criterion_options
 
     revision = evidence.spec["revision"]
@@ -1202,13 +1209,36 @@ def _choice_state(
     offered = {"fit.linear", "fit.baseline", *variant_ids}
     last_selection = None
     selection_active = False
+    opening_offset = None
+    opening_commands = range(0)
+    if completed_final is not None:
+        opening_offset = completed_final.write_sequence - 1
+        opening_end = opening_offset + OPENING_JOURNAL_ENTRIES
+        if (
+            not comparison_end <= opening_offset < opening_end <= len(entries)
+            or (opening_offset - comparison_end) % 2
+            or canonical.digest([evidence.spec["study_id"], entries]) != completed_final.snapshot_digest
+        ):
+            raise _invalid_prefix()
+        opening_commands = range(opening_offset + 2, opening_end, 2)
     for offset in range(comparison_end, len(entries), 2):
+        if offset in opening_commands:
+            continue
         pair = entries[offset:offset + 2]
         identifier, = _written_ids(pair, study_write.DECIDE, pair[0]["request_id"], study_write.DECISION)
         changed = recorded[identifier]
         if changed["revision"] != revision or changed["write_sequence"] != offset + 1:
             raise _invalid_prefix()
-        if changed["question_id"] == "journey:success_criterion":
+        if offset == opening_offset:
+            if (
+                identifier != completed_final.decision_id or not selection_active or last_selection is None
+                or changed["question_id"] != "journey:final_test" or changed["author"] != "human"
+                or changed["read_sequence"] != offset
+                or changed["cited_ids"] != sorted([revision, criterion["decision_id"], last_selection["decision_id"]])
+                or changed["option_id"] != canonical.dumps({"model": last_selection["option_id"], "rule": None}).decode("utf-8")
+            ):
+                raise _invalid_prefix()
+        elif changed["question_id"] == "journey:success_criterion":
             if (
                 changed["read_sequence"] not in (None, offset) or changed["cited_ids"] != [revision]
                 or changed["option_id"] not in options

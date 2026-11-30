@@ -16,6 +16,7 @@ _SLOTS = (
     (write.ASSESS, (write.EXPOSURE, write.ASSESSMENT)),
     (write.COMPARE, (write.EXPOSURE, write.COMPARISON)),
 )
+OPENING_JOURNAL_ENTRIES = 2 * (1 + len(_SLOTS))
 
 
 def opening_receipts_match(journal, exposures, *, decision, read_sequence, fit_requests):
@@ -254,7 +255,7 @@ def completed_opening_citations(*, choice, confirmed_opening, records, journal, 
     position = confirmed_opening.get("write_sequence")
     if type(position) is not int or position <= 0 or position % 2 != 1:
         return None
-    end = position + 1 + 2 * len(_SLOTS)
+    end = position - 1 + OPENING_JOURNAL_ENTRIES
     if end > read_sequence:
         return None
     try:

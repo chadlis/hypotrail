@@ -352,6 +352,7 @@ def test_locked_read_projects_only_owned_opening_metadata(tmp_path, monkeypatch)
     with lock.reader_lock(tmp_path):
         assert models_records.completed_final_citations_under_lock(tmp_path, **inputs) == models_records.CompletedFinal(
             context["confirmed_opening"]["decision_id"], (uid(7), uid(9), uid(11)),
+            context["confirmed_opening"]["write_sequence"], canonical.digest([spec["study_id"], context["journal"]]),
         )
         for invalid in (
             dict(record, left_assessment_id=uid(7), right_assessment_id=uid(9)),
@@ -397,3 +398,82 @@ def test_final_metadata_inventory_refuses_linked_directories(tmp_path, folder):
     (study / folder).symlink_to(external, target_is_directory=True)
     with pytest.raises(IntegrityError):
         _owned_record_names(study, folder)
+
+
+def test_choice_replay_preserves_journal_positions_around_verified_opening(monkeypatch):
+    from types import SimpleNamespace
+
+    from hypotrail.core import canonical
+    from hypotrail.core.errors import IntegrityError
+    from hypotrail.ml.tabular import models_records
+    from hypotrail.ml.tabular.final_opening import completed_opening_citations, opening_fit_requests
+
+    context = opening_context()
+    measure = dict(context["records"][0], question_id="journey:error_metric", option_id="mae",
+                   decision_id=uid(20), request_id="synthetic-measure")
+    for record in context["records"]:
+        record["read_sequence"] += 2
+        record["write_sequence"] += 2
+    comparisons = [uid(40), uid(41)]
+    context["records"][0]["option_id"] = "mae_reduction:0.1"
+    context["records"][1]["cited_ids"] = sorted(["r1", *comparisons])
+    context["records"].insert(0, measure)
+    anchor = {"command": "decide", "request_id": measure["request_id"]}
+    context["journal"][:0] = [
+        dict(anchor, phase="begin"),
+        dict(anchor, phase="end", outcome="completed", written=[{"kind": "decision", "id": uid(20)}]),
+    ]
+    context["confirmed_opening"] = deepcopy(context["records"][-1])
+    context["read_sequence"] = len(context["journal"])
+    requests = opening_fit_requests(**context)
+    writes, exposures = metadata()
+    for index in range(4):
+        writes[index]["request_id"] = requests[index // 2]
+    context["journal"].extend(writes)
+    context["exposures"] = exposures
+    context["read_sequence"] = len(context["journal"])
+    append_decision(context, "success_criterion", "mae_reduction:0.2", 30)
+
+    evidence = SimpleNamespace(
+        study=None, spec={"revision": "r1", "study_id": "synthetic-study"}, continuation={"write_sequence": 4},
+        declaration={"error_metrics": ["mae"], "target_unit": "mpg",
+                     "brief": {"current_method_error": {"measure": "mae", "unit": "mpg", "value": 7}}},
+    )
+    monkeypatch.setattr(models_records, "verified_decision_index",
+                        lambda study, entries: {row["decision_id"]: row for row in context["records"]})
+
+    def verified_opening():
+        citations = completed_opening_citations(**context)
+        assert citations == (uid(7), uid(9), uid(11))
+        opening = context["confirmed_opening"]
+        return models_records.CompletedFinal(opening["decision_id"], citations, opening["write_sequence"],
+                                            canonical.digest([evidence.spec["study_id"], context["journal"]]))
+
+    def replay(opening=None):
+        return models_records._choice_state(evidence, context["journal"], "mae", 4, comparisons, completed_final=opening)
+
+    opening = verified_opening()
+    criterion, prior_choice, active = replay(opening)
+    assert criterion["decision_id"] == uid(30) and criterion["value"]["min_share"] == 0.2
+    assert prior_choice["decision_id"] == uid(22) and not active
+
+    append_decision(context, "model_choice", "fit.baseline", 31)
+    context["records"][-1]["cited_ids"] = sorted(["r1", *comparisons])
+    with pytest.raises(IntegrityError):
+        replay(opening)
+    refreshed = verified_opening()
+    _, current, active = replay(refreshed)
+    assert current["decision_id"] == uid(31) and active
+
+    for invalid in (None, refreshed._replace(write_sequence=5), refreshed._replace(decision_id=uid(24))):
+        with pytest.raises(IntegrityError):
+            replay(invalid)
+
+    with monkeypatch.context() as other:
+        other.setitem(evidence.spec, "study_id", "another-synthetic-study")
+        with pytest.raises(IntegrityError):
+            replay(refreshed)
+    with monkeypatch.context() as wrong_basis:
+        wrong_basis.setitem(context["records"][3], "cited_ids", ["r1", uid(20), uid(22)])
+        with pytest.raises(IntegrityError):
+            replay(refreshed)

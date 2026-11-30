@@ -271,7 +271,7 @@ def test_consumed_final_stays_complete_after_a_later_model_choice():
         )
 
     citations = ("selected-final", "baseline-final", "final-comparison")
-    consumed = models_records.CompletedFinal("final_test", citations)
+    consumed = models_records.CompletedFinal("final_test", citations, original_opening["write_sequence"], "synthetic-digest")
     view = project(consumed)
     final, conclusion = view["list"][-2:]
     assert final["state"] == "done" and not final["reopened"]
@@ -280,7 +280,7 @@ def test_consumed_final_stays_complete_after_a_later_model_choice():
     assert view["current"] == {"step": "conclusion", "n": 14}
     assert original_opening["applies"] is False
 
-    for absent in (None, models_records.CompletedFinal("another-opening", citations)):
+    for absent in (None, consumed._replace(decision_id="another-opening")):
         unopened = project(absent)
         assert unopened["current"] == {"step": "final_test", "n": 13}
         assert unopened["list"][-1]["results"] == []
