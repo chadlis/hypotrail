@@ -113,7 +113,27 @@ test("the final test requires its own modal on invocation and dismissal writes n
   ]);
 });
 
-const finalPause = { id: "final_test", position: { step_id: "final_test", n: 13, total: 14 } };
+const finalPause = {
+  id: "final_test",
+  position: { step_id: "final_test", n: 13, total: 14 },
+  proposal: [{ text: "Opening proposal" }],
+};
+
+test("the selected read cannot discard the current read's final-test marker", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const current = read({
+    kind: "choice",
+    position: finalPause.position,
+    choice_options: [{ id: "declared" }],
+    value: null,
+  });
+  const calls = recorder(t, current, read());
+  const result = await invokeAlone(TOOL, { study, ...input, value_id: "declared" });
+  assert.match(result, /FINAL_TEST_NOT_CONFIRMED/);
+  assert.equal(stub.callsOf("showWarningMessage").length, 1);
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(({ args }) => !args.includes("answer")));
+});
 
 test("a stale final test answer refuses before showing the modal", async (t) => {
   const { studies: [study] } = workspace(t, ["study"]);
