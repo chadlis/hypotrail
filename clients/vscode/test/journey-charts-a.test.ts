@@ -253,3 +253,25 @@ test("a chart kind not drawn yet, a missing input and a failing drawing each say
     reading: [["sc-unavailable", "reading", "Reading the registered values..."]],
   });
 });
+
+// A journey/1 read has no `dataStructure` and no `finalTest` beside its cards: the structure bars draw from the question's
+// `chart_data` (spec 2.4, row 20), whose keys are those of the old digest's `data_structure`, with the development rows beside
+// them. The values are the twin capture's (reference-en/01-discover_data.json, digest `data_structure` and
+// `final_test.development_rows`).
+const STRUCTURE = { development_rows: 318, duplicates: { rows: 0, identical_feature_rows: 0 },
+  groups: [{ column: "car_name", groups: 254, rows_in_repeated_groups: 107 }] };
+
+test("the structure bars draw from the question's chart_data of a journey/1 read, as the twin's step 1 shows them", async (t) => {
+  const evaluate = await page(t);
+  const [, expected] = charts("01-discover_data");
+  const read = syntheticState("01-discover_data");
+  const [actual, markup] = await evaluate(`(() => {
+    const ctx = { format: Hypotrail.format, snapshot: ${JSON.stringify(read)}, data: () => null, want: () => {} };
+    const q = { id: "data.structure", n: 2, chart: "structure_bars", chartData: ${JSON.stringify(STRUCTURE)} };
+    const node = Hypotrail.el("div", { className: "sc-chart", "data-chart": q.chart }, Hypotrail.components.stepChart(ctx, q, null));
+    document.getElementById("app").appendChild(node);
+    return [${PROJECT}(node), node.innerHTML];
+  })()`);
+  assert.deepEqual(compare(actual, expected), []);
+  assert.equal(markup, GOLDEN.structure_bars.drawn);
+});

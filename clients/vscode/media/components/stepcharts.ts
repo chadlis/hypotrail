@@ -566,11 +566,24 @@ type StepchartsNamespace = {
     return out;
   }
 
-  function structureBars(ctx: StepchartsContext): (SVGElement | HTMLElement)[] {
+  /** The structure of a journey/1 question's `chart_data` (the old digest's `data_structure` keys and the development rows). */
+  function structureOf(data: any) {
+    if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+    const d = data.duplicates && typeof data.duplicates === "object" ? data.duplicates : {};
+    return {
+      ds: { duplicates: { rows: d.rows, identicalFeatureRows: d.identical_feature_rows },
+        groups: arr(data.groups).filter((g) => g && typeof g.column === "string").map((g) => ({ column: g.column, groups: g.groups, rowsInRepeatedGroups: g.rows_in_repeated_groups })) },
+      ft: { developmentRows: data.development_rows },
+    };
+  }
+
+  function structureBars(ctx: StepchartsContext, q?: StepchartsQuestion): (SVGElement | HTMLElement)[] {
     const c = C().structure;
     const snap = ctx.snapshot || {};
-    const ds = snap.dataStructure;
-    const ft = snap.finalTest;
+    // A journey/1 read carries the structure in the question's chart data; the companion's snapshot carried it beside the cards.
+    const own = structureOf(q && q.chartData);
+    const ds = own ? own.ds : snap.dataStructure;
+    const ft = own ? own.ft : snap.finalTest;
     if (!ds) return [unavailable()];
     const dev = ft && ok(ft.developmentRows) ? ft.developmentRows : null;
     const g = arr(ds.groups)[0] || null;
@@ -592,7 +605,7 @@ type StepchartsNamespace = {
   // The chart kinds of steps 1 to 6; the kinds of steps 7 to 14 join this table with their tickets.
   const CHARTS: Record<string, StepchartsChart> = {
     sample_table: (ctx) => sampleTable(ctx),
-    structure_bars: (ctx) => structureBars(ctx),
+    structure_bars: (ctx, q) => structureBars(ctx, q),
     moment_timeline: (ctx, q) => (q.chartData ? [momentTimeline(ctx, q, q.chartData, true)] : [unavailable()]),
     variables_board: (ctx, q) => (q.chartData ? variablesBoard(ctx, q, q.chartData) : [unavailable()]),
     partition_strata: (ctx, q) => (q.chartData ? partitionStrata(ctx, q, q.chartData) : [unavailable()]),
