@@ -1,0 +1,78 @@
+{
+  "note": "Synthetic journey/1 states derived from the English captures of the old engine. They are inputs for building panel views, never kept reads; T19b replaces them. As in the capture, steps.current lags pause.position at 10-train_eda-read and 11-models-run (Exploration current, the Models pause waiting); a new read derives both from one source.",
+  "kept_read": false,
+  "states": [
+    {
+      "state": "01-discover_data",
+      "source": "tests/fixtures/parity/reference-en/01-discover_data.json"
+    },
+    {
+      "state": "02-prediction_time-pause",
+      "source": "tests/fixtures/parity/reference-en/02-prediction_time-pause.json"
+    },
+    {
+      "state": "03-feature_availability-pause",
+      "source": "tests/fixtures/parity/reference-en/03-feature_availability-pause.json"
+    },
+    {
+      "state": "04-split-pause",
+      "source": "tests/fixtures/parity/reference-en/04-split-pause.json"
+    },
+    {
+      "state": "05-error_metric-pause",
+      "source": "tests/fixtures/parity/reference-en/05-error_metric-pause.json"
+    },
+    {
+      "state": "06-success_criterion-pause",
+      "source": "tests/fixtures/parity/reference-en/06-success_criterion-pause.json"
+    },
+    {
+      "state": "07-structural_eda-run",
+      "source": "tests/fixtures/parity/reference-en/07-structural_eda-run.json"
+    },
+    {
+      "state": "08-preprocessing-pause",
+      "source": "tests/fixtures/parity/reference-en/08-preprocessing-pause.json"
+    },
+    {
+      "state": "09-train_eda-run",
+      "source": "tests/fixtures/parity/reference-en/09-train_eda-run.json"
+    },
+    {
+      "state": "10-train_eda-read",
+      "source": "tests/fixtures/parity/reference-en/10-train_eda-read.json"
+    },
+    {
+      "state": "11-models-run",
+      "source": "tests/fixtures/parity/reference-en/11-models-run.json"
+    },
+    {
+      "state": "12-model_variant-pause",
+      "source": "tests/fixtures/parity/reference-en/12-model_variant-pause.json"
+    },
+    {
+      "state": "13-model_choice-run",
+      "source": "tests/fixtures/parity/reference-en/13-model_choice-run.json"
+    },
+    {
+      "state": "14-model_choice-pause",
+      "source": "tests/fixtures/parity/reference-en/14-model_choice-pause.json"
+    },
+    {
+      "state": "15-final_test-run",
+      "source": "tests/fixtures/parity/reference-en/15-final_test-run.json"
+    },
+    {
+      "state": "16-final_test-pause",
+      "source": "tests/fixtures/parity/reference-en/16-final_test-pause.json"
+    },
+    {
+      "state": "17-conclusion-pause",
+      "source": "tests/fixtures/parity/reference-en/17-conclusion-pause.json"
+    },
+    {
+      "state": "18-done",
+      "source": "tests/fixtures/parity/reference-en/18-done.json"
+    }
+  ]
+}

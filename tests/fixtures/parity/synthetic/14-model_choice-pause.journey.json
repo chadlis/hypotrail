@@ -1,0 +1,2762 @@
+{
+  "ok": true,
+  "schema_version": "journey/1",
+  "language": "en",
+  "write_sequence": 60,
+  "steps": {
+    "total": 14,
+    "current": {
+      "step": "model_choice",
+      "n": 12
+    },
+    "recap": "The plan, in order: Frame the change (Data, Prediction moment, Available variables, Split, Error measure, Success criterion); Prepare evidence (Quality check, Preparation, Exploration); Work and compare (Models, Variants, Model choice); Conclude and hand over (Final test, Conclusion). Current step: Model choice (12 of 14).",
+    "moments": [
+      {
+        "id": "frame",
+        "title": "Frame the change",
+        "steps": [
+          "discover_data",
+          "prediction_time",
+          "feature_availability",
+          "split",
+          "error_metric",
+          "success_criterion"
+        ]
+      },
+      {
+        "id": "evidence",
+        "title": "Prepare evidence",
+        "steps": [
+          "structural_eda",
+          "preprocessing",
+          "train_eda"
+        ]
+      },
+      {
+        "id": "compare",
+        "title": "Work and compare",
+        "steps": [
+          "models",
+          "model_variant",
+          "model_choice"
+        ]
+      },
+      {
+        "id": "conclude",
+        "title": "Conclude and hand over",
+        "steps": [
+          "final_test",
+          "conclusion"
+        ]
+      }
+    ],
+    "list": [
+      {
+        "step": "discover_data",
+        "n": 1,
+        "name": "Data",
+        "short": "Data",
+        "title": "Discover the data",
+        "moment": "frame",
+        "state": "done",
+        "value_words": null,
+        "decision": null,
+        "results": [],
+        "reopened": false
+      },
+      {
+        "step": "prediction_time",
+        "n": 2,
+        "name": "Prediction moment",
+        "short": "Moment",
+        "title": "Define the prediction moment",
+        "moment": "frame",
+        "state": "done",
+        "value_words": "“When technical characteristics are fixed, before measuring fuel efficiency”.",
+        "decision": {
+          "decision_id": "prediction_time",
+          "option_id": null,
+          "level": "relayed"
+        },
+        "results": [],
+        "reopened": false
+      },
+      {
+        "step": "feature_availability",
+        "n": 3,
+        "name": "Available variables",
+        "short": "Variables",
+        "title": "Decide which variables are available at prediction time",
+        "moment": "frame",
+        "state": "done",
+        "value_words": "Keep cylinders, displacement, horsepower, origin and weight; exclude acceleration (its timing is uncertain).",
+        "decision": {
+          "decision_id": "feature_availability",
+          "option_id": null,
+          "level": "relayed"
+        },
+        "results": [],
+        "reopened": false
+      },
+      {
+        "step": "split",
+        "n": 4,
+        "name": "Split",
+        "short": "Split",
+        "title": "Split the data before exploring it",
+        "moment": "frame",
+        "state": "done",
+        "value_words": "Cross-validation on the development rows: 5 folds, blocks in time order; every row is predicted once by a model that did not see it.",
+        "decision": {
+          "decision_id": "split",
+          "option_id": null,
+          "level": "relayed"
+        },
+        "results": [],
+        "reopened": false
+      },
+      {
+        "step": "error_metric",
+        "n": 5,
+        "name": "Error measure",
+        "short": "Measure",
+        "title": "Choose how the error is measured",
+        "moment": "frame",
+        "state": "done",
+        "value_words": "The mean absolute error (MAE).",
+        "decision": {
+          "decision_id": "error_metric",
+          "option_id": null,
+          "level": "relayed"
+        },
+        "results": [],
+        "reopened": false
+      },
+      {
+        "step": "success_criterion",
+        "n": 6,
+        "name": "Success criterion",
+        "short": "Criterion",
+        "title": "Fix the success criterion before seeing a model",
+        "moment": "frame",
+        "state": "done",
+        "value_words": "Adopt only if the model's mean absolute error is at least 10% below the mean baseline's.",
+        "decision": {
+          "decision_id": "success_criterion",
+          "option_id": null,
+          "level": "relayed"
+        },
+        "results": [],
+        "reopened": false
+      },
+      {
+        "step": "structural_eda",
+        "n": 7,
+        "name": "Quality check",
+        "short": "Quality",
+        "title": "Check the structure of the data",
+        "moment": "evidence",
+        "state": "done",
+        "value_words": "318 development rows checked, 0 duplicated.",
+        "decision": null,
+        "results": [],
+        "reopened": false
+      },
+      {
+        "step": "preprocessing",
+        "n": 8,
+        "name": "Preparation",
+        "short": "Preparation",
+        "title": "Decide how the model prepares the variables",
+        "moment": "evidence",
+        "state": "done",
+        "value_words": "Log transform of horsepower.",
+        "decision": {
+          "decision_id": "preprocessing",
+          "option_id": null,
+          "level": "relayed"
+        },
+        "results": [],
+        "reopened": false
+      },
+      {
+        "step": "train_eda",
+        "n": 9,
+        "name": "Exploration",
+        "short": "Explore",
+        "title": "Explore the target on the development rows",
+        "moment": "evidence",
+        "state": "done",
+        "value_words": "Mean target 23.53 mpg on the explored rows.",
+        "decision": null,
+        "results": [],
+        "reopened": false
+      },
+      {
+        "step": "models",
+        "n": 10,
+        "name": "Models",
+        "short": "Models",
+        "title": "Fit a mean baseline and a linear model",
+        "moment": "compare",
+        "state": "done",
+        "value_words": null,
+        "decision": null,
+        "results": [],
+        "reopened": false
+      },
+      {
+        "step": "model_variant",
+        "n": 11,
+        "name": "Variants",
+        "short": "Variants",
+        "title": "Choose the variants to compare",
+        "moment": "compare",
+        "state": "done",
+        "value_words": "Compare the model with: penalty chosen by nested cross-validation and an Explainable Boosting Machine.",
+        "decision": {
+          "decision_id": "model_variant",
+          "option_id": null,
+          "level": "relayed"
+        },
+        "results": [],
+        "reopened": false
+      },
+      {
+        "step": "model_choice",
+        "n": 12,
+        "name": "Model choice",
+        "short": "Choice",
+        "title": "Choose the model",
+        "moment": "compare",
+        "state": "current",
+        "value_words": null,
+        "decision": null,
+        "results": [],
+        "reopened": false
+      },
+      {
+        "step": "final_test",
+        "n": 13,
+        "name": "Final test",
+        "short": "Final test",
+        "title": "Open the final test once",
+        "moment": "conclude",
+        "state": "upcoming",
+        "value_words": null,
+        "decision": null,
+        "results": [],
+        "reopened": false
+      },
+      {
+        "step": "conclusion",
+        "n": 14,
+        "name": "Conclusion",
+        "short": "Conclusion",
+        "title": "Conclude proportionately",
+        "moment": "conclude",
+        "state": "upcoming",
+        "value_words": null,
+        "decision": null,
+        "results": [],
+        "reopened": false
+      }
+    ]
+  },
+  "pause": {
+    "schema_version": "journey-pause/1",
+    "id": "model_choice",
+    "kind": "decision",
+    "position": {
+      "step_id": "model_choice",
+      "n": 12,
+      "total": 14,
+      "completed": 11
+    },
+    "question": "You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows.\n\nDo you adopt this decision?",
+    "options": [
+      {
+        "id": "adopt",
+        "label": "I adopt this decision",
+        "recommended": true
+      },
+      {
+        "id": "change",
+        "label": "Change something",
+        "recommended": false
+      },
+      {
+        "id": "explain",
+        "label": "Explain first",
+        "recommended": false
+      }
+    ],
+    "choice_options": [],
+    "cited_ids": [],
+    "delegable": false,
+    "digest": [],
+    "recommended": null,
+    "value": {
+      "id": null,
+      "words": "You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows."
+    },
+    "proposal": "Proposal on the model choice: \"You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows.\" If it suits you, say that you adopt it; otherwise say what you change.",
+    "explain": [],
+    "change_note": null,
+    "then": {
+      "text": [],
+      "commands": []
+    },
+    "panel_line": null,
+    "limitations": [
+      {
+        "code": "unconfirmed_decisions",
+        "text": "Not confirmed by you yet: the model choice, the opening of the final test and the conclusion."
+      },
+      {
+        "code": "validation_is_not_independent",
+        "text": "Out-of-fold predictions on the development rows are used to compare the models and the variant, so they are development evidence, not independent evidence of future performance. Only the sealed final test, opened once, is."
+      },
+      {
+        "code": "public_data_already_explored",
+        "text": "The data were explored or published before this study; its rows are not unseen."
+      }
+    ],
+    "evidence": []
+  },
+  "cards": {
+    "schema_version": "step-cards/1",
+    "current": 12,
+    "total": 14,
+    "steps": [
+      {
+        "step": "discover_data",
+        "n": 1,
+        "name": "Data",
+        "short": "Data",
+        "moment": "frame",
+        "state": "done",
+        "picture": {
+          "kind": "row_card",
+          "caption": "One row = A vehicle model for a model year. The columns are grouped as the case groups them.",
+          "more": "The data card shows the values as written in the file, before any preparation. A question mark or an odd code is read as it stands, then decided later.",
+          "illustrative": false,
+          "data": null
+        },
+        "prepares": "These answers prepare the Prediction moment step, which fixes the columns allowed.",
+        "questions": [
+          {
+            "id": "data.row",
+            "n": 1,
+            "text": "What does one row describe, and what do the columns say?",
+            "source": {
+              "kind": "digest",
+              "slot": null,
+              "key": "sample"
+            },
+            "chart": "sample_table",
+            "chart_data": null,
+            "other_charts": [],
+            "frame": {
+              "evidence": "structure",
+              "rows": "Structure · development rows (318), without the target"
+            },
+            "status": "answered",
+            "result_id": null,
+            "result_revision": null,
+            "reading": {
+              "see": "9 columns describe each row; the sample shows 8 development rows drawn at random, values as written in the file.",
+              "conclude": "Reading the columns first tells what each one describes and when it is known; the prediction moment rests on this reading.",
+              "cannot": "A handful of rows says nothing of the whole distribution, and the sample is a look at the target, counted."
+            },
+            "cites": [
+              {
+                "name": "n_columns",
+                "result_id": null,
+                "path": "case:variables",
+                "value": 9,
+                "text": "9"
+              },
+              {
+                "name": "n_sample",
+                "result_id": null,
+                "path": "digest:sample.row_keys",
+                "value": 8,
+                "text": "8"
+              }
+            ],
+            "verdict": null,
+            "folds": {
+              "how": "One row per line of the file; the target column is marked.",
+              "trap": "A file is often sorted; its first rows do not look like the others. The sample is drawn at random for that reason."
+            }
+          },
+          {
+            "id": "data.structure",
+            "n": 2,
+            "text": "Could a split separate a row from its twin?",
+            "source": {
+              "kind": "digest",
+              "slot": null,
+              "key": "data_structure"
+            },
+            "chart": "structure_bars",
+            "chart_data": null,
+            "other_charts": [],
+            "frame": {
+              "evidence": "structure",
+              "rows": "Structure · development rows (318), without the target"
+            },
+            "status": "answered",
+            "result_id": null,
+            "result_revision": null,
+            "reading": {
+              "see": "Distinct values of car name: 254; rows sharing their value with another row: 107; exact duplicates: 0.",
+              "conclude": "The same entity comes back from one row to another; a split can put one row in training and its twin in validation, which would flatter the error a little.",
+              "cannot": "A shared name does not prove a shared entity, and the count does not say by how much the error would be flattered."
+            },
+            "cites": [
+              {
+                "name": "duplicates",
+                "result_id": null,
+                "path": "digest:data_structure.duplicates.rows",
+                "value": 0,
+                "text": "0"
+              },
+              {
+                "name": "n_groups",
+                "result_id": null,
+                "path": "digest:data_structure.groups.0.groups",
+                "value": 254,
+                "text": "254"
+              },
+              {
+                "name": "repeated",
+                "result_id": null,
+                "path": "digest:data_structure.groups.0.rows_in_repeated_groups",
+                "value": 107,
+                "text": "107"
+              }
+            ],
+            "verdict": null,
+            "folds": {
+              "how": "Each bar counts rows.",
+              "trap": "No exact duplicate does not mean no repeated entity; two rows can differ by one column only."
+            }
+          }
+        ],
+        "no_chart": null,
+        "limit": "Nothing is measured yet, no model and no performance figure. The only look at the target is the sample, counted.",
+        "next": "Next: the prediction moment, which fixes the columns the models may use.",
+        "decision": null
+      },
+      {
+        "step": "prediction_time",
+        "n": 2,
+        "name": "Prediction moment",
+        "short": "Moment",
+        "moment": "frame",
+        "state": "done",
+        "picture": {
+          "kind": "moment_timeline",
+          "caption": "To predict is to stand at a moment. Only the columns known before it may serve; the target is measured after.",
+          "more": "A column known after the moment would be a leak, information the model would not have when it serves. The milestones are a hypothesis of the scenario.",
+          "illustrative": true,
+          "data": {
+            "milestones": [
+              {
+                "id": "design",
+                "label": "Engine designed"
+              },
+              {
+                "id": "body",
+                "label": "Body and weight fixed"
+              },
+              {
+                "id": "tests",
+                "label": "Performance tests"
+              },
+              {
+                "id": "measured",
+                "label": "Fuel use measured"
+              }
+            ],
+            "moment_after": "body",
+            "slider": true,
+            "decided": true,
+            "status": "scenario_assumption",
+            "columns": [
+              {
+                "column": "mpg",
+                "name": "mpg",
+                "group": "Outcome",
+                "known_at": "measured",
+                "uncertain": false,
+                "state": "not_feature",
+                "reason": "the target, measured after the moment"
+              },
+              {
+                "column": "cylinders",
+                "name": "cylinders",
+                "group": "Engine",
+                "known_at": "design",
+                "uncertain": false,
+                "state": "kept",
+                "reason": null
+              },
+              {
+                "column": "displacement",
+                "name": "displacement",
+                "group": "Engine",
+                "known_at": "design",
+                "uncertain": false,
+                "state": "kept",
+                "reason": null
+              },
+              {
+                "column": "horsepower",
+                "name": "horsepower",
+                "group": "Engine",
+                "known_at": "design",
+                "uncertain": false,
+                "state": "kept",
+                "reason": null
+              },
+              {
+                "column": "weight",
+                "name": "weight",
+                "group": "Body and performance",
+                "known_at": "body",
+                "uncertain": false,
+                "state": "kept",
+                "reason": null
+              },
+              {
+                "column": "acceleration",
+                "name": "acceleration",
+                "group": "Body and performance",
+                "known_at": null,
+                "uncertain": true,
+                "state": "excluded",
+                "reason": "availability at the prediction moment not documented"
+              },
+              {
+                "column": "model_year",
+                "name": "model year",
+                "group": "Model",
+                "known_at": null,
+                "uncertain": false,
+                "state": "not_feature",
+                "reason": "orders the split, not a variable"
+              },
+              {
+                "column": "origin",
+                "name": "origin",
+                "group": "Model",
+                "known_at": "design",
+                "uncertain": false,
+                "state": "kept",
+                "reason": null
+              },
+              {
+                "column": "car_name",
+                "name": "car name",
+                "group": "Model",
+                "known_at": null,
+                "uncertain": false,
+                "state": "not_feature",
+                "reason": "an identifier: a name does not carry over to another row"
+              }
+            ],
+            "positions": [
+              {
+                "after": "design",
+                "kept": [
+                  "cylinders",
+                  "displacement",
+                  "horsepower",
+                  "origin"
+                ],
+                "dropped": [
+                  "weight"
+                ],
+                "uncertain": [
+                  "acceleration"
+                ]
+              },
+              {
+                "after": "body",
+                "kept": [
+                  "cylinders",
+                  "displacement",
+                  "horsepower",
+                  "weight",
+                  "origin"
+                ],
+                "dropped": [],
+                "uncertain": [
+                  "acceleration"
+                ]
+              },
+              {
+                "after": "tests",
+                "kept": [
+                  "cylinders",
+                  "displacement",
+                  "horsepower",
+                  "weight",
+                  "origin"
+                ],
+                "dropped": [],
+                "uncertain": [
+                  "acceleration"
+                ]
+              }
+            ]
+          }
+        },
+        "prepares": "This answer prepares the Available variables step, the list of allowed columns.",
+        "questions": [
+          {
+            "id": "moment.when",
+            "n": 1,
+            "text": "At which moment is the prediction made, and what is known then?",
+            "source": {
+              "kind": "case",
+              "slot": null,
+              "key": "case_display.timeline"
+            },
+            "chart": "moment_timeline",
+            "chart_data": {
+              "milestones": [
+                {
+                  "id": "design",
+                  "label": "Engine designed"
+                },
+                {
+                  "id": "body",
+                  "label": "Body and weight fixed"
+                },
+                {
+                  "id": "tests",
+                  "label": "Performance tests"
+                },
+                {
+                  "id": "measured",
+                  "label": "Fuel use measured"
+                }
+              ],
+              "moment_after": "body",
+              "slider": true,
+              "decided": true,
+              "status": "scenario_assumption",
+              "columns": [
+                {
+                  "column": "mpg",
+                  "name": "mpg",
+                  "group": "Outcome",
+                  "known_at": "measured",
+                  "uncertain": false,
+                  "state": "not_feature",
+                  "reason": "the target, measured after the moment"
+                },
+                {
+                  "column": "cylinders",
+                  "name": "cylinders",
+                  "group": "Engine",
+                  "known_at": "design",
+                  "uncertain": false,
+                  "state": "kept",
+                  "reason": null
+                },
+                {
+                  "column": "displacement",
+                  "name": "displacement",
+                  "group": "Engine",
+                  "known_at": "design",
+                  "uncertain": false,
+                  "state": "kept",
+                  "reason": null
+                },
+                {
+                  "column": "horsepower",
+                  "name": "horsepower",
+                  "group": "Engine",
+                  "known_at": "design",
+                  "uncertain": false,
+                  "state": "kept",
+                  "reason": null
+                },
+                {
+                  "column": "weight",
+                  "name": "weight",
+                  "group": "Body and performance",
+                  "known_at": "body",
+                  "uncertain": false,
+                  "state": "kept",
+                  "reason": null
+                },
+                {
+                  "column": "acceleration",
+                  "name": "acceleration",
+                  "group": "Body and performance",
+                  "known_at": null,
+                  "uncertain": true,
+                  "state": "excluded",
+                  "reason": "availability at the prediction moment not documented"
+                },
+                {
+                  "column": "model_year",
+                  "name": "model year",
+                  "group": "Model",
+                  "known_at": null,
+                  "uncertain": false,
+                  "state": "not_feature",
+                  "reason": "orders the split, not a variable"
+                },
+                {
+                  "column": "origin",
+                  "name": "origin",
+                  "group": "Model",
+                  "known_at": "design",
+                  "uncertain": false,
+                  "state": "kept",
+                  "reason": null
+                },
+                {
+                  "column": "car_name",
+                  "name": "car name",
+                  "group": "Model",
+                  "known_at": null,
+                  "uncertain": false,
+                  "state": "not_feature",
+                  "reason": "an identifier: a name does not carry over to another row"
+                }
+              ],
+              "positions": [
+                {
+                  "after": "design",
+                  "kept": [
+                    "cylinders",
+                    "displacement",
+                    "horsepower",
+                    "origin"
+                  ],
+                  "dropped": [
+                    "weight"
+                  ],
+                  "uncertain": [
+                    "acceleration"
+                  ]
+                },
+                {
+                  "after": "body",
+                  "kept": [
+                    "cylinders",
+                    "displacement",
+                    "horsepower",
+                    "weight",
+                    "origin"
+                  ],
+                  "dropped": [],
+                  "uncertain": [
+                    "acceleration"
+                  ]
+                },
+                {
+                  "after": "tests",
+                  "kept": [
+                    "cylinders",
+                    "displacement",
+                    "horsepower",
+                    "weight",
+                    "origin"
+                  ],
+                  "dropped": [],
+                  "uncertain": [
+                    "acceleration"
+                  ]
+                }
+              ]
+            },
+            "other_charts": [],
+            "frame": {
+              "evidence": "none",
+              "rows": "Nothing measured · case metadata, no value"
+            },
+            "status": "answered",
+            "result_id": null,
+            "result_revision": null,
+            "reading": {
+              "see": "At the proposed moment, known columns: 5; columns of the question-mark lane: 1. The target is measured only at the last milestone.",
+              "conclude": "The moment fixes the list of allowed columns; a column known after it would be a leak, information the model would not have when it serves.",
+              "cannot": "These milestones are a hypothesis of the scenario, not a fact of the data; the timeline does not prove when each column was known."
+            },
+            "cites": [
+              {
+                "name": "n_kept",
+                "result_id": null,
+                "path": "case:display.positions.kept",
+                "value": 5,
+                "text": "5"
+              },
+              {
+                "name": "n_uncertain",
+                "result_id": null,
+                "path": "case:display.positions.uncertain",
+                "value": 1,
+                "text": "1"
+              }
+            ],
+            "verdict": null,
+            "folds": {
+              "how": "Move the slider; the columns left of the moment are known, those right of it are not yet.",
+              "trap": "The milestones are evenly spaced for reading; the distances are not durations."
+            }
+          }
+        ],
+        "no_chart": null,
+        "limit": "The moment is a hypothesis of the scenario; the data documentation does not establish it.",
+        "next": "Next: the available variables, column by column, on the same timeline.",
+        "decision": {
+          "decision_id": "prediction_time",
+          "words": "I adopt this decision",
+          "basis": "endorsed",
+          "who": "you"
+        }
+      },
+      {
+        "step": "feature_availability",
+        "n": 3,
+        "name": "Available variables",
+        "short": "Variables",
+        "moment": "frame",
+        "state": "done",
+        "picture": {
+          "kind": "variables_board",
+          "caption": "Three kinds of columns: those the model will read, those excluded, and those that are not variables.",
+          "more": "The target is not a variable; an identifier neither, since a name does not carry over to another row. A time column orders the split.",
+          "illustrative": false,
+          "data": {
+            "milestones": [
+              {
+                "id": "design",
+                "label": "Engine designed"
+              },
+              {
+                "id": "body",
+                "label": "Body and weight fixed"
+              },
+              {
+                "id": "tests",
+                "label": "Performance tests"
+              },
+              {
+                "id": "measured",
+                "label": "Fuel use measured"
+              }
+            ],
+            "moment_after": "body",
+            "slider": false,
+            "decided": true,
+            "status": "scenario_assumption",
+            "columns": [
+              {
+                "column": "mpg",
+                "name": "mpg",
+                "group": "Outcome",
+                "known_at": "measured",
+                "uncertain": false,
+                "state": "not_feature",
+                "reason": "the target, measured after the moment"
+              },
+              {
+                "column": "cylinders",
+                "name": "cylinders",
+                "group": "Engine",
+                "known_at": "design",
+                "uncertain": false,
+                "state": "kept",
+                "reason": null
+              },
+              {
+                "column": "displacement",
+                "name": "displacement",
+                "group": "Engine",
+                "known_at": "design",
+                "uncertain": false,
+                "state": "kept",
+                "reason": null
+              },
+              {
+                "column": "horsepower",
+                "name": "horsepower",
+                "group": "Engine",
+                "known_at": "design",
+                "uncertain": false,
+                "state": "kept",
+                "reason": null
+              },
+              {
+                "column": "weight",
+                "name": "weight",
+                "group": "Body and performance",
+                "known_at": "body",
+                "uncertain": false,
+                "state": "kept",
+                "reason": null
+              },
+              {
+                "column": "acceleration",
+                "name": "acceleration",
+                "group": "Body and performance",
+                "known_at": null,
+                "uncertain": true,
+                "state": "excluded",
+                "reason": "availability at the prediction moment not documented"
+              },
+              {
+                "column": "model_year",
+                "name": "model year",
+                "group": "Model",
+                "known_at": null,
+                "uncertain": false,
+                "state": "not_feature",
+                "reason": "orders the split, not a variable"
+              },
+              {
+                "column": "origin",
+                "name": "origin",
+                "group": "Model",
+                "known_at": "design",
+                "uncertain": false,
+                "state": "kept",
+                "reason": null
+              },
+              {
+                "column": "car_name",
+                "name": "car name",
+                "group": "Model",
+                "known_at": null,
+                "uncertain": false,
+                "state": "not_feature",
+                "reason": "an identifier: a name does not carry over to another row"
+              }
+            ],
+            "positions": [
+              {
+                "after": "design",
+                "kept": [
+                  "cylinders",
+                  "displacement",
+                  "horsepower",
+                  "origin"
+                ],
+                "dropped": [
+                  "weight"
+                ],
+                "uncertain": [
+                  "acceleration"
+                ]
+              },
+              {
+                "after": "body",
+                "kept": [
+                  "cylinders",
+                  "displacement",
+                  "horsepower",
+                  "weight",
+                  "origin"
+                ],
+                "dropped": [],
+                "uncertain": [
+                  "acceleration"
+                ]
+              },
+              {
+                "after": "tests",
+                "kept": [
+                  "cylinders",
+                  "displacement",
+                  "horsepower",
+                  "weight",
+                  "origin"
+                ],
+                "dropped": [],
+                "uncertain": [
+                  "acceleration"
+                ]
+              }
+            ]
+          }
+        },
+        "prepares": "This answer prepares the Split and the Models, what each model may read.",
+        "questions": [
+          {
+            "id": "variables.kept",
+            "n": 1,
+            "text": "Which variables are known at the moment, which are excluded, and why?",
+            "source": {
+              "kind": "decision",
+              "slot": null,
+              "key": "feature_availability"
+            },
+            "chart": "variables_board",
+            "chart_data": {
+              "milestones": [
+                {
+                  "id": "design",
+                  "label": "Engine designed"
+                },
+                {
+                  "id": "body",
+                  "label": "Body and weight fixed"
+                },
+                {
+                  "id": "tests",
+                  "label": "Performance tests"
+                },
+                {
+                  "id": "measured",
+                  "label": "Fuel use measured"
+                }
+              ],
+              "moment_after": "body",
+              "slider": false,
+              "decided": true,
+              "status": "scenario_assumption",
+              "columns": [
+                {
+                  "column": "mpg",
+                  "name": "mpg",
+                  "group": "Outcome",
+                  "known_at": "measured",
+                  "uncertain": false,
+                  "state": "not_feature",
+                  "reason": "the target, measured after the moment"
+                },
+                {
+                  "column": "cylinders",
+                  "name": "cylinders",
+                  "group": "Engine",
+                  "known_at": "design",
+                  "uncertain": false,
+                  "state": "kept",
+                  "reason": null
+                },
+                {
+                  "column": "displacement",
+                  "name": "displacement",
+                  "group": "Engine",
+                  "known_at": "design",
+                  "uncertain": false,
+                  "state": "kept",
+                  "reason": null
+                },
+                {
+                  "column": "horsepower",
+                  "name": "horsepower",
+                  "group": "Engine",
+                  "known_at": "design",
+                  "uncertain": false,
+                  "state": "kept",
+                  "reason": null
+                },
+                {
+                  "column": "weight",
+                  "name": "weight",
+                  "group": "Body and performance",
+                  "known_at": "body",
+                  "uncertain": false,
+                  "state": "kept",
+                  "reason": null
+                },
+                {
+                  "column": "acceleration",
+                  "name": "acceleration",
+                  "group": "Body and performance",
+                  "known_at": null,
+                  "uncertain": true,
+                  "state": "excluded",
+                  "reason": "availability at the prediction moment not documented"
+                },
+                {
+                  "column": "model_year",
+                  "name": "model year",
+                  "group": "Model",
+                  "known_at": null,
+                  "uncertain": false,
+                  "state": "not_feature",
+                  "reason": "orders the split, not a variable"
+                },
+                {
+                  "column": "origin",
+                  "name": "origin",
+                  "group": "Model",
+                  "known_at": "design",
+                  "uncertain": false,
+                  "state": "kept",
+                  "reason": null
+                },
+                {
+                  "column": "car_name",
+                  "name": "car name",
+                  "group": "Model",
+                  "known_at": null,
+                  "uncertain": false,
+                  "state": "not_feature",
+                  "reason": "an identifier: a name does not carry over to another row"
+                }
+              ],
+              "positions": [
+                {
+                  "after": "design",
+                  "kept": [
+                    "cylinders",
+                    "displacement",
+                    "horsepower",
+                    "origin"
+                  ],
+                  "dropped": [
+                    "weight"
+                  ],
+                  "uncertain": [
+                    "acceleration"
+                  ]
+                },
+                {
+                  "after": "body",
+                  "kept": [
+                    "cylinders",
+                    "displacement",
+                    "horsepower",
+                    "weight",
+                    "origin"
+                  ],
+                  "dropped": [],
+                  "uncertain": [
+                    "acceleration"
+                  ]
+                },
+                {
+                  "after": "tests",
+                  "kept": [
+                    "cylinders",
+                    "displacement",
+                    "horsepower",
+                    "weight",
+                    "origin"
+                  ],
+                  "dropped": [],
+                  "uncertain": [
+                    "acceleration"
+                  ]
+                }
+              ]
+            },
+            "other_charts": [],
+            "frame": {
+              "evidence": "none",
+              "rows": "Nothing measured · case metadata, no value"
+            },
+            "status": "answered",
+            "result_id": null,
+            "result_revision": null,
+            "reading": {
+              "see": "Kept columns: 5; excluded: 1; not variables: 3.",
+              "conclude": "The models will read only the allowed columns. Excluding an uncertain column may cost a little accuracy; including it would rest the model on information perhaps absent at the moment.",
+              "cannot": "The board does not say how much an excluded column would have helped, nor whether the kept ones are enough."
+            },
+            "cites": [
+              {
+                "name": "n_kept",
+                "result_id": null,
+                "path": "decision:feature_availability",
+                "value": 5,
+                "text": "5"
+              },
+              {
+                "name": "n_excluded",
+                "result_id": null,
+                "path": "decision:feature_availability",
+                "value": 1,
+                "text": "1"
+              },
+              {
+                "name": "n_not_feature",
+                "result_id": null,
+                "path": "case:variables",
+                "value": 3,
+                "text": "3"
+              }
+            ],
+            "verdict": null,
+            "folds": {
+              "how": "Kept: the model reads it; excluded: with its reason; not a variable: the target, an identifier, the order.",
+              "trap": "The groups come from the case; they say nothing of the importance of a column."
+            }
+          }
+        ],
+        "no_chart": null,
+        "limit": "The availability comes from the scenario, not from a check of the data.",
+        "next": "Next: the split, which sets rows aside before any look at their outcomes.",
+        "decision": {
+          "decision_id": "feature_availability",
+          "words": "I adopt this decision",
+          "basis": "endorsed",
+          "who": "you"
+        }
+      },
+      {
+        "step": "split",
+        "n": 4,
+        "name": "Split",
+        "short": "Split",
+        "moment": "frame",
+        "state": "done",
+        "picture": {
+          "kind": "partition_strip",
+          "caption": "Set rows aside before any look: 80 sealed rows for the end; the 318 others, cut into blocks, serve to compare.",
+          "more": "Cross-validation with k folds: the development rows in k blocks; each block is predicted by a model fitted on the others. Here k = 5.",
+          "illustrative": false,
+          "data": {
+            "development": 318,
+            "sealed": 80
+          }
+        },
+        "prepares": "These answers prepare every later measure, on which rows each error is computed.",
+        "questions": [
+          {
+            "id": "split.sealed",
+            "n": 1,
+            "text": "Which rows are sealed, and how were they drawn?",
+            "source": {
+              "kind": "case",
+              "slot": null,
+              "key": "partition.strata_counts"
+            },
+            "chart": "partition_strata",
+            "chart_data": {
+              "total": 398,
+              "development": 318,
+              "sealed": 80,
+              "method": "quantile_stratified",
+              "bins": 5,
+              "strata": [
+                {
+                  "development": 70,
+                  "sealed": 17,
+                  "stratum": 1
+                },
+                {
+                  "development": 58,
+                  "sealed": 15,
+                  "stratum": 2
+                },
+                {
+                  "development": 64,
+                  "sealed": 16,
+                  "stratum": 3
+                },
+                {
+                  "development": 67,
+                  "sealed": 17,
+                  "stratum": 4
+                },
+                {
+                  "development": 59,
+                  "sealed": 15,
+                  "stratum": 5
+                }
+              ],
+              "opened": false
+            },
+            "other_charts": [],
+            "frame": {
+              "evidence": "structure",
+              "rows": "Structure · development rows (318), without the target"
+            },
+            "status": "answered",
+            "result_id": null,
+            "result_revision": null,
+            "reading": {
+              "see": "The 80 sealed rows were drawn at random within 5 bands of the target; the 318 others are the development rows.",
+              "conclude": "The final test covers the whole range of the target; its figure will not come from an easy corner of the data.",
+              "cannot": "The sealed rows come from the same period as the others and say nothing of later rows. The drawing shows no target value."
+            },
+            "cites": [
+              {
+                "name": "sealed",
+                "result_id": null,
+                "path": "partition:final_test.n_rows",
+                "value": 80,
+                "text": "80"
+              },
+              {
+                "name": "development",
+                "result_id": null,
+                "path": "partition:development.n_rows",
+                "value": 318,
+                "text": "318"
+              },
+              {
+                "name": "bins",
+                "result_id": null,
+                "path": "partition:strata_counts",
+                "value": 5,
+                "text": "5"
+              }
+            ],
+            "verdict": null,
+            "folds": {
+              "how": "One column per band of the target, from the lowest to the highest; sealed rows and development rows stacked.",
+              "trap": "The bands have no bounds shown, on purpose; showing them would already be a look at the target."
+            }
+          },
+          {
+            "id": "split.folds",
+            "n": 2,
+            "text": "How will each development row be predicted?",
+            "source": {
+              "kind": "result",
+              "slot": "split",
+              "key": null
+            },
+            "chart": "folds",
+            "chart_data": {
+              "illustrative": false,
+              "k": 5,
+              "n_rows": 318,
+              "order_column": "model year",
+              "sealed": 80,
+              "blocks": [
+                {
+                  "fold": 1,
+                  "n_rows": 64,
+                  "min": 70.0,
+                  "max": 72.0
+                },
+                {
+                  "fold": 2,
+                  "n_rows": 64,
+                  "min": 72.0,
+                  "max": 75.0
+                },
+                {
+                  "fold": 3,
+                  "n_rows": 64,
+                  "min": 75.0,
+                  "max": 78.0
+                },
+                {
+                  "fold": 4,
+                  "n_rows": 63,
+                  "min": 78.0,
+                  "max": 80.0
+                },
+                {
+                  "fold": 5,
+                  "n_rows": 63,
+                  "min": 80.0,
+                  "max": 82.0
+                }
+              ]
+            },
+            "other_charts": [],
+            "frame": {
+              "evidence": "structure",
+              "rows": "Structure · development rows (318), without the target"
+            },
+            "status": "answered",
+            "result_id": "360b57b1660a216f46c10a5d10a2ec40e01ca1053c7380477683dd0b58905264",
+            "result_revision": 9,
+            "reading": {
+              "see": "The 318 development rows in 5 blocks of 63 to 64 rows, in the order of model year; the 80 sealed rows stay aside.",
+              "conclude": "Each block is predicted by a model fitted on the others, later periods included; the error measured says the stability from one period to another, not a forecast of the future.",
+              "cannot": "5 blocks are not 5 independent samples; the gap from one block to another is indicative. The split does not make the rows already looked at unseen."
+            },
+            "cites": [
+              {
+                "name": "dev",
+                "result_id": null,
+                "path": "partition:development.n_rows",
+                "value": 318,
+                "text": "318"
+              },
+              {
+                "name": "sealed",
+                "result_id": null,
+                "path": "partition:final_test.n_rows",
+                "value": 80,
+                "text": "80"
+              },
+              {
+                "name": "k",
+                "result_id": "360b57b1660a216f46c10a5d10a2ec40e01ca1053c7380477683dd0b58905264",
+                "path": "folds",
+                "value": 5,
+                "text": "5"
+              },
+              {
+                "name": "min_rows",
+                "result_id": "360b57b1660a216f46c10a5d10a2ec40e01ca1053c7380477683dd0b58905264",
+                "path": "fold_rows.3.n_rows",
+                "value": 63,
+                "text": "63"
+              },
+              {
+                "name": "max_rows",
+                "result_id": "360b57b1660a216f46c10a5d10a2ec40e01ca1053c7380477683dd0b58905264",
+                "path": "fold_rows.0.n_rows",
+                "value": 64,
+                "text": "64"
+              }
+            ],
+            "verdict": null,
+            "folds": {
+              "how": "One row per round; the validation block is predicted, the training blocks serve to learn. After all the rounds, each row has been predicted once.",
+              "trap": "A block can cut a period in two when the counts require it."
+            }
+          }
+        ],
+        "no_chart": null,
+        "limit": "The sealed rows are a protocol the tool and you follow, not a lock.",
+        "next": "Next: the error measure, chosen before seeing any figure.",
+        "decision": {
+          "decision_id": "split",
+          "words": "I adopt this decision",
+          "basis": "endorsed",
+          "who": "you"
+        }
+      },
+      {
+        "step": "error_metric",
+        "n": 5,
+        "name": "Error measure",
+        "short": "Measure",
+        "moment": "frame",
+        "state": "done",
+        "picture": {
+          "kind": "error_gap",
+          "caption": "The error of one prediction is the gap between the observed and the predicted value. It remains to summarise the gaps of every row.",
+          "more": "The mean absolute error (MAE) is the mean of the gaps, without sign. The root mean squared error (RMSE) is the root of the mean of the squared gaps; a big gap weighs much more in it.",
+          "illustrative": true,
+          "data": null
+        },
+        "prepares": "This answer prepares the Success criterion, the measure it will be fixed on.",
+        "questions": [
+          {
+            "id": "metric.weigh",
+            "n": 1,
+            "text": "Does one big miss cost much more than several small ones?",
+            "source": {
+              "kind": "illustration",
+              "slot": null,
+              "key": "METRIC_EXAMPLE_ERRORS"
+            },
+            "chart": "metric_bars",
+            "chart_data": {
+              "illustrative": true,
+              "errors": [
+                1,
+                1,
+                1,
+                1,
+                6
+              ],
+              "squares": [
+                1,
+                1,
+                1,
+                1,
+                36
+              ],
+              "mae": 2.0,
+              "mean_square": 8.0,
+              "rmse": 2.8284271247461903,
+              "unit": "mpg",
+              "unit_note": "25 mpg ≈ 9.4 L/100 km"
+            },
+            "other_charts": [],
+            "frame": {
+              "evidence": "illustration",
+              "rows": "Made-up example · no data of the study, no look"
+            },
+            "status": "answered",
+            "result_id": null,
+            "result_revision": null,
+            "reading": {
+              "see": "Five made-up errors: 1, 1, 1, 1 and 6 mpg. Their mean is 2; the mean of their squares is 8, its root about 2.83.",
+              "conclude": "The big miss is 6 of the 10 summed gaps, but 36 of the 40 summed squares. The measure rests on a business question: does one big miss cost much more than several small ones?",
+              "cannot": "The example is made up; it says nothing of the models' errors on these data."
+            },
+            "cites": [
+              {
+                "name": "e1",
+                "result_id": null,
+                "path": "engine:METRIC_EXAMPLE_ERRORS.0",
+                "value": 1,
+                "text": "1"
+              },
+              {
+                "name": "e2",
+                "result_id": null,
+                "path": "engine:METRIC_EXAMPLE_ERRORS.1",
+                "value": 1,
+                "text": "1"
+              },
+              {
+                "name": "e3",
+                "result_id": null,
+                "path": "engine:METRIC_EXAMPLE_ERRORS.2",
+                "value": 1,
+                "text": "1"
+              },
+              {
+                "name": "e4",
+                "result_id": null,
+                "path": "engine:METRIC_EXAMPLE_ERRORS.3",
+                "value": 1,
+                "text": "1"
+              },
+              {
+                "name": "e5",
+                "result_id": null,
+                "path": "engine:METRIC_EXAMPLE_ERRORS.4",
+                "value": 6,
+                "text": "6"
+              },
+              {
+                "name": "mae",
+                "result_id": null,
+                "path": "engine:METRIC_EXAMPLE_ERRORS:mean",
+                "value": 2.0,
+                "text": "2"
+              },
+              {
+                "name": "mean_square",
+                "result_id": null,
+                "path": "engine:METRIC_EXAMPLE_ERRORS:mean_square",
+                "value": 8.0,
+                "text": "8"
+              },
+              {
+                "name": "rmse",
+                "result_id": null,
+                "path": "engine:METRIC_EXAMPLE_ERRORS:root_mean_square",
+                "value": 2.8284271247461903,
+                "text": "2.83"
+              },
+              {
+                "name": "big",
+                "result_id": null,
+                "path": "engine:METRIC_EXAMPLE_ERRORS.4",
+                "value": 6,
+                "text": "6"
+              },
+              {
+                "name": "sum",
+                "result_id": null,
+                "path": "engine:METRIC_EXAMPLE_ERRORS:sum",
+                "value": 10,
+                "text": "10"
+              },
+              {
+                "name": "big_square",
+                "result_id": null,
+                "path": "engine:METRIC_EXAMPLE_ERRORS:max_square",
+                "value": 36,
+                "text": "36"
+              },
+              {
+                "name": "sum_square",
+                "result_id": null,
+                "path": "engine:METRIC_EXAMPLE_ERRORS:sum_square",
+                "value": 40,
+                "text": "40"
+              }
+            ],
+            "verdict": null,
+            "folds": {
+              "how": "Left, the gaps and their mean; right, the same gaps squared.",
+              "trap": "The two panels do not share a vertical scale; compare the written values, not the heights."
+            }
+          }
+        ],
+        "no_chart": null,
+        "limit": "The measure does not say which error is acceptable; that is the next step.",
+        "next": "Next: the success criterion, a bar fixed on this measure before any model.",
+        "decision": {
+          "decision_id": "error_metric",
+          "words": "I adopt this decision",
+          "basis": "endorsed",
+          "who": "you"
+        }
+      },
+      {
+        "step": "success_criterion",
+        "n": 6,
+        "name": "Success criterion",
+        "short": "Criterion",
+        "moment": "frame",
+        "state": "done",
+        "picture": {
+          "kind": "criterion_bar",
+          "caption": "Fix the bar before seeing a figure: the model must err clearly less than the reference, here at least 10% less.",
+          "more": "The reference (predict the mean) is the most naive model. The criterion says by how much a model must do better to count; it is judged on the final test, against the reference measured on the same rows.",
+          "illustrative": true,
+          "data": null
+        },
+        "prepares": "This answer prepares the Final test and the Conclusion, the bar they will judge.",
+        "questions": [
+          {
+            "id": "criterion.bar",
+            "n": 1,
+            "text": "How much smaller than the reference's error must the model's be, and what does this bar mean for the business?",
+            "source": {
+              "kind": "illustration",
+              "slot": null,
+              "key": "CRITERION_EXAMPLE_REFERENCE"
+            },
+            "chart": "criterion_example",
+            "chart_data": {
+              "illustrative": true,
+              "unit": "mpg",
+              "min_share": 0.1,
+              "bars": [
+                {
+                  "id": "reference",
+                  "value": 7.0,
+                  "source": "example"
+                },
+                {
+                  "id": "minimum",
+                  "value": 6.3,
+                  "source": "example"
+                },
+                {
+                  "id": "current_method",
+                  "value": 4.5,
+                  "source": "brief"
+                },
+                {
+                  "id": "target",
+                  "value": 3.5,
+                  "source": "brief"
+                }
+              ]
+            },
+            "other_charts": [],
+            "frame": {
+              "evidence": "illustration",
+              "rows": "Made-up example · no data of the study, no look"
+            },
+            "status": "answered",
+            "result_id": null,
+            "result_revision": null,
+            "reading": {
+              "see": "If the reference erred by 7 mpg, a criterion of 10% would ask for 6.3 or less. The current method errs by about 4.5 (PO figure); the PO aims at 3.5.",
+              "conclude": "The criterion is a statistical minimum; a model can reach it and still err more than the current method. The two bars answer different questions.",
+              "cannot": "An example; the reference's real error is known at the Models step, and the current method's comes from the PO, not from these data."
+            },
+            "cites": [
+              {
+                "name": "reference",
+                "result_id": null,
+                "path": "engine:CRITERION_EXAMPLE_REFERENCE",
+                "value": 7.0,
+                "text": "7"
+              },
+              {
+                "name": "min_share",
+                "result_id": null,
+                "path": "decision:success_criterion.min_share",
+                "value": 0.1,
+                "text": "10%"
+              },
+              {
+                "name": "bound",
+                "result_id": null,
+                "path": "engine:CRITERION_EXAMPLE_REFERENCE:bound",
+                "value": 6.3,
+                "text": "6.3"
+              },
+              {
+                "name": "current",
+                "result_id": null,
+                "path": "case:brief.current_method_error.value",
+                "value": 4.5,
+                "text": "4.5"
+              },
+              {
+                "name": "target",
+                "result_id": null,
+                "path": "case:brief.target_error.value",
+                "value": 3.5,
+                "text": "3.5"
+              }
+            ],
+            "verdict": null,
+            "folds": {
+              "how": "Each bar is a mean error; shorter is better. The minimum is the bar fixed here; the last two come from the use-case brief.",
+              "trap": "A relative share depends on the reference; a share of a weak reference stays a low bar."
+            }
+          }
+        ],
+        "no_chart": null,
+        "limit": "Reaching the criterion will not say the model is enough for every use; that is a business question.",
+        "next": "Next: the quality check, column by column, without looking at the target.",
+        "decision": {
+          "decision_id": "success_criterion",
+          "words": "I adopt this decision",
+          "basis": "endorsed",
+          "who": "you"
+        }
+      },
+      {
+        "step": "structural_eda",
+        "n": 7,
+        "name": "Quality check",
+        "short": "Quality",
+        "moment": "evidence",
+        "state": "done",
+        "picture": {
+          "kind": "quality_checks",
+          "caption": "Checks per column: empty cells, rare categories, long tails, values out of range. Each has its limit, fixed beforehand.",
+          "more": "The checks read the columns of the development rows, never the target. A limit crossed triggers a preparation proposal; it changes nothing by itself.",
+          "illustrative": true,
+          "data": null
+        },
+        "prepares": "These answers prepare the Preparation, which columns to transform and why.",
+        "questions": [
+          {
+            "id": "quality.missing",
+            "n": 1,
+            "text": "Which columns have missing cells?",
+            "source": {
+              "kind": "result",
+              "slot": "eda.quality",
+              "key": null
+            },
+            "chart": "bars",
+            "chart_data": null,
+            "other_charts": [],
+            "frame": {
+              "evidence": "structure",
+              "rows": "Structure · development rows (318), without the target"
+            },
+            "status": "answered",
+            "result_id": "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e",
+            "result_revision": 15,
+            "reading": {
+              "see": "Columns with missing cells: 1; the most affected, horsepower, misses 6 of 318 rows (1.9%).",
+              "conclude": "Missing cells are filled by the preparation, learnt on the rows each model is fitted on; a small share weighs little on the error.",
+              "cannot": "The chart does not say why these values are missing, nor whether they are missing at random."
+            },
+            "cites": [
+              {
+                "name": "n_rows",
+                "result_id": "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e",
+                "path": "n_rows",
+                "value": 318,
+                "text": "318"
+              },
+              {
+                "name": "n_columns",
+                "result_id": "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e",
+                "path": "missing",
+                "value": 1,
+                "text": "1"
+              },
+              {
+                "name": "n_missing",
+                "result_id": "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e",
+                "path": "missing.2.n_missing",
+                "value": 6,
+                "text": "6"
+              },
+              {
+                "name": "share",
+                "result_id": "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e",
+                "path": "missing.2.share",
+                "value": 0.018867924528301886,
+                "text": "1.9%"
+              }
+            ],
+            "verdict": {
+              "label": "under the limit",
+              "met": false,
+              "value": 0.018867924528301886,
+              "bound": 0.05,
+              "result_id": "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e",
+              "path": "missing.2.n_missing"
+            },
+            "folds": {
+              "how": "One bar per column, the share of empty cells; the line is the limit.",
+              "trap": "A very short bar is still a problem if the column is read as text."
+            }
+          },
+          {
+            "id": "quality.shape",
+            "n": 2,
+            "text": "Which columns are skewed or have extreme tails?",
+            "source": {
+              "kind": "digest",
+              "slot": null,
+              "key": "quality_verdicts"
+            },
+            "chart": "verdicts_table",
+            "chart_data": null,
+            "other_charts": [],
+            "frame": {
+              "evidence": "structure",
+              "rows": "Structure · development rows (318), without the target"
+            },
+            "status": "answered",
+            "result_id": "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e",
+            "result_revision": 15,
+            "reading": {
+              "see": "horsepower exceeds the skewness limit, 1.05 for a limit of 1; other columns under their limits: 7.",
+              "conclude": "The preparation proposal rests on these verdicts; a column over a limit gets a transformation, the others have no recorded reason to change.",
+              "cannot": "A limit crossed does not say that a transformation will reduce the error; only the models will measure it."
+            },
+            "cites": [
+              {
+                "name": "value",
+                "result_id": "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e",
+                "path": "ranges.2.skewness",
+                "value": 1.0522043350803072,
+                "text": "1.05"
+              },
+              {
+                "name": "threshold",
+                "result_id": null,
+                "path": "engine:drafts.SKEW_THRESHOLD",
+                "value": 1.0,
+                "text": "1"
+              },
+              {
+                "name": "n_others",
+                "result_id": "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e",
+                "path": "ranges",
+                "value": 7,
+                "text": "7"
+              }
+            ],
+            "verdict": {
+              "label": "limit exceeded",
+              "met": true,
+              "value": 1.0522043350803072,
+              "bound": 1.0,
+              "result_id": "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e",
+              "path": "ranges.2.skewness"
+            },
+            "folds": {
+              "how": "One line per check; the verdict compares the value with the limit fixed before the check.",
+              "trap": "Skewness sums up a shape in one number; two columns on either side of the limit look more alike than their verdicts."
+            }
+          }
+        ],
+        "no_chart": null,
+        "limit": "A structural check; it does not read the target and says nothing of the models' error.",
+        "next": "Next: the preparation, with the reason of each change and of each status quo.",
+        "decision": null
+      },
+      {
+        "step": "preprocessing",
+        "n": 8,
+        "name": "Preparation",
+        "short": "Preparation",
+        "moment": "evidence",
+        "state": "done",
+        "picture": {
+          "kind": "log_before_after",
+          "caption": "A long tail can crush a straight line. The log draws the large values closer; the distribution becomes more symmetric.",
+          "more": "Each transformation is learnt on the training part of each fold, then applied to the part it predicts; the predicted rows never shape it.",
+          "illustrative": true,
+          "data": null
+        },
+        "prepares": "These answers prepare the Models, the columns as they will read them.",
+        "questions": [
+          {
+            "id": "prep.changed",
+            "n": 1,
+            "text": "Which columns get a transformation, and why?",
+            "source": {
+              "kind": "digest",
+              "slot": null,
+              "key": "quality_verdicts"
+            },
+            "chart": "distribution_before_after",
+            "chart_data": null,
+            "other_charts": [],
+            "frame": {
+              "evidence": "structure",
+              "rows": "Structure · development rows (318), without the target"
+            },
+            "status": "answered",
+            "result_id": "16443debaadb78bc27897be6cf7bc39544797906c61e631ac74871531128525e",
+            "result_revision": 17,
+            "reading": {
+              "see": "horsepower has a tail of high values, skewness 1.05 for a limit of 1; the log draws the large values closer.",
+              "conclude": "The log narrows the large values, which would otherwise weigh much on a straight line; it is learnt on the training part of each fold.",
+              "cannot": "The histogram does not read the target; it does not say whether the log will reduce the error."
+            },
+            "cites": [
+              {
+                "name": "value",
+                "result_id": "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e",
+                "path": "ranges.2.skewness",
+                "value": 1.0522043350803072,
+                "text": "1.05"
+              },
+              {
+                "name": "threshold",
+                "result_id": null,
+                "path": "engine:drafts.SKEW_THRESHOLD",
+                "value": 1.0,
+                "text": "1"
+              }
+            ],
+            "verdict": null,
+            "folds": {
+              "how": "Left, the column as written; right, its log.",
+              "trap": "The right axis is in log; a step is a ratio, not a difference."
+            }
+          },
+          {
+            "id": "prep.unchanged",
+            "n": 2,
+            "text": "Why are the other columns left as they are?",
+            "source": {
+              "kind": "digest",
+              "slot": null,
+              "key": "quality_verdicts"
+            },
+            "chart": "verdicts_table",
+            "chart_data": null,
+            "other_charts": [],
+            "frame": {
+              "evidence": "structure",
+              "rows": "Structure · development rows (318), without the target"
+            },
+            "status": "answered",
+            "result_id": "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e",
+            "result_revision": 15,
+            "reading": {
+              "see": "Columns left as they are: 4; each of their checks stays under its limit.",
+              "conclude": "These columns enter the models as they are; no rule asks to change them, and a change without a recorded reason would be made by eye.",
+              "cannot": "Under the limit does not mean without effect; a transformation could still change the error."
+            },
+            "cites": [
+              {
+                "name": "n_unchanged",
+                "result_id": "c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e",
+                "path": "ranges",
+                "value": 4,
+                "text": "4"
+              }
+            ],
+            "verdict": null,
+            "folds": {
+              "how": "One line per column left as it is, with the rule that leaves it.",
+              "trap": "No change is a decision like any other; it has its reason, here the limit."
+            }
+          }
+        ],
+        "no_chart": null,
+        "limit": "The preparation is learnt on the development rows; the final test receives it as it is.",
+        "next": "Next: the exploration, the first counted look at the target.",
+        "decision": {
+          "decision_id": "preprocessing",
+          "words": "I adopt this decision",
+          "basis": "endorsed",
+          "who": "you"
+        }
+      },
+      {
+        "step": "train_eda",
+        "n": 9,
+        "name": "Exploration",
+        "short": "Explore",
+        "moment": "evidence",
+        "state": "done",
+        "picture": {
+          "kind": "trend_reading",
+          "caption": "Read the target along a variable. The trend follows the overall shape, straight or curved.",
+          "more": "The mean of the target by band of a column follows the shape without assuming a straight line. If it bends, a straight relation will not be enough.",
+          "illustrative": true,
+          "data": null
+        },
+        "prepares": "These answers prepare the Models, which shape they will have to follow.",
+        "questions": [
+          {
+            "id": "explore.target",
+            "n": 1,
+            "text": "How is the target distributed?",
+            "source": {
+              "kind": "result",
+              "slot": "eda.target_summary",
+              "key": null
+            },
+            "chart": "histogram",
+            "chart_data": null,
+            "other_charts": [
+              {
+                "slot": "eda.special_values",
+                "chart": "bars",
+                "result_id": "c9d3dd9f07d1da9bd19d2a1cc1fbc8228c04690a4ab4ed7b9b56bc2ed1e4aea7",
+                "result_revision": 23,
+                "status": "answered"
+              }
+            ],
+            "frame": {
+              "evidence": "development",
+              "rows": "Development evidence · development rows (318) · looks at the target, counted (looks: 10)"
+            },
+            "status": "answered",
+            "result_id": "b79683e072721fa59329652bbf51974cccb1c84ec83594cac60ff0eea5b1c016",
+            "result_revision": 21,
+            "reading": {
+              "see": "mpg goes from 9.0 to 46.6 mpg, median 23.0, over 318 development rows.",
+              "conclude": "Half of the rows lie between 17.1 and 29.0 mpg; the mean, 23.5, is what the reference predicts for every row.",
+              "cannot": "This chart says nothing of the link between the target and the other columns, nor of rows outside the period of the data."
+            },
+            "cites": [
+              {
+                "name": "min",
+                "result_id": "b79683e072721fa59329652bbf51974cccb1c84ec83594cac60ff0eea5b1c016",
+                "path": "min",
+                "value": 9.0,
+                "text": "9.0"
+              },
+              {
+                "name": "max",
+                "result_id": "b79683e072721fa59329652bbf51974cccb1c84ec83594cac60ff0eea5b1c016",
+                "path": "max",
+                "value": 46.6,
+                "text": "46.6"
+              },
+              {
+                "name": "median",
+                "result_id": "b79683e072721fa59329652bbf51974cccb1c84ec83594cac60ff0eea5b1c016",
+                "path": "median",
+                "value": 23.0,
+                "text": "23.0"
+              },
+              {
+                "name": "q25",
+                "result_id": "b79683e072721fa59329652bbf51974cccb1c84ec83594cac60ff0eea5b1c016",
+                "path": "q25",
+                "value": 17.125,
+                "text": "17.1"
+              },
+              {
+                "name": "q75",
+                "result_id": "b79683e072721fa59329652bbf51974cccb1c84ec83594cac60ff0eea5b1c016",
+                "path": "q75",
+                "value": 29.0,
+                "text": "29.0"
+              },
+              {
+                "name": "mean",
+                "result_id": "b79683e072721fa59329652bbf51974cccb1c84ec83594cac60ff0eea5b1c016",
+                "path": "mean",
+                "value": 23.52578616352201,
+                "text": "23.5"
+              },
+              {
+                "name": "n",
+                "result_id": "b79683e072721fa59329652bbf51974cccb1c84ec83594cac60ff0eea5b1c016",
+                "path": "n",
+                "value": 318,
+                "text": "318"
+              }
+            ],
+            "verdict": null,
+            "folds": {
+              "how": "Each bar counts the rows in a band of the target; the dashed line marks the median.",
+              "trap": "The width of the bands changes the shape; a bump can appear or vanish."
+            }
+          },
+          {
+            "id": "explore.features",
+            "n": 2,
+            "text": "Which variables move with the target, straight or curved?",
+            "source": {
+              "kind": "result",
+              "slot": "eda.mean_by",
+              "key": null
+            },
+            "chart": "trend_by_bins",
+            "chart_data": null,
+            "other_charts": [
+              {
+                "slot": "eda.mean_by:cylinders",
+                "chart": "trend_by_bins",
+                "result_id": "14f641a84a412528cfacac102cc84a2d527ddd8a9e6003b8ed4a7e2e6836b35e",
+                "result_revision": 25,
+                "status": "answered"
+              },
+              {
+                "slot": "eda.mean_by:displacement",
+                "chart": "trend_by_bins",
+                "result_id": "ae384a61bf51e3efb70f85d6b51811118da50ea477472641f781bdfb25ce5306",
+                "result_revision": 27,
+                "status": "answered"
+              },
+              {
+                "slot": "eda.mean_by:horsepower",
+                "chart": "trend_by_bins",
+                "result_id": "e8f926e1861eb12607a56d7f4da81dbd3f787a9fc969d6f38df44610805c5b6b",
+                "result_revision": 29,
+                "status": "answered"
+              },
+              {
+                "slot": "eda.mean_by:origin",
+                "chart": "trend_by_bins",
+                "result_id": "8f8165e176640ae7435ad8cceaae28143accdeb40d59753c8363170b7a1cc40c",
+                "result_revision": 33,
+                "status": "answered"
+              }
+            ],
+            "frame": {
+              "evidence": "development",
+              "rows": "Development evidence · development rows (318) · looks at the target, counted (looks: 10)"
+            },
+            "status": "answered",
+            "result_id": "4cb2f9d76b106e273a640d49bfb83e15d2fc30cb16383c482a3de08da755e0f8",
+            "result_revision": 31,
+            "reading": {
+              "see": "Along weight, the mean of mpg goes from 33.2 in the lowest band to 14.3 in the highest.",
+              "conclude": "The gap between bands is larger than what shuffling the target draws; this column carries a signal. How straight it is, the models will measure.",
+              "cannot": "A link is not a cause; it describes these rows, not the effect of changing this column for one row."
+            },
+            "cites": [
+              {
+                "name": "first_mean",
+                "result_id": "4cb2f9d76b106e273a640d49bfb83e15d2fc30cb16383c482a3de08da755e0f8",
+                "path": "groups.0.mean",
+                "value": 33.1765625,
+                "text": "33.2"
+              },
+              {
+                "name": "last_mean",
+                "result_id": "4cb2f9d76b106e273a640d49bfb83e15d2fc30cb16383c482a3de08da755e0f8",
+                "path": "groups.4.mean",
+                "value": 14.3265625,
+                "text": "14.3"
+              }
+            ],
+            "verdict": null,
+            "folds": {
+              "how": "One point per band of the column, the mean of the target with its interval; the grey band is what chance draws.",
+              "trap": "Bands hide the spread inside each one; a smooth mean can cover very different rows."
+            }
+          },
+          {
+            "id": "explore.redundant",
+            "n": 3,
+            "text": "Do some variables say the same thing?",
+            "source": {
+              "kind": "result",
+              "slot": "eda.correlation",
+              "key": null
+            },
+            "chart": "correlation",
+            "chart_data": null,
+            "other_charts": [],
+            "frame": {
+              "evidence": "structure",
+              "rows": "Structure · development rows (318), without the target"
+            },
+            "status": "answered",
+            "result_id": "42942f014624a1094afb37e0c4a9a25e12cf9b44eff3a368f0cd0987739a0b1e",
+            "result_revision": 35,
+            "reading": {
+              "see": "6 pairs of predictors reach 0.8 or more in absolute value; the strongest, displacement and weight, reach 0.94.",
+              "conclude": "Strongly linked predictors say nearly the same thing; a prediction can stay good, but their separate coefficients will be unstable and will not read one by one.",
+              "cannot": "A strong correlation does not say which one matters most, nor whether one is needed."
+            },
+            "cites": [
+              {
+                "name": "level",
+                "result_id": "42942f014624a1094afb37e0c4a9a25e12cf9b44eff3a368f0cd0987739a0b1e",
+                "path": "level",
+                "value": 0.8,
+                "text": "0.8"
+              },
+              {
+                "name": "n_flagged",
+                "result_id": "42942f014624a1094afb37e0c4a9a25e12cf9b44eff3a368f0cd0987739a0b1e",
+                "path": "n_flagged",
+                "value": 6,
+                "text": "6"
+              },
+              {
+                "name": "value",
+                "result_id": "42942f014624a1094afb37e0c4a9a25e12cf9b44eff3a368f0cd0987739a0b1e",
+                "path": "flagged.0.value",
+                "value": 0.9438875606480072,
+                "text": "0.94"
+              }
+            ],
+            "verdict": null,
+            "folds": {
+              "how": "Each cell crosses two predictors; the darker, the stronger the link.",
+              "trap": "A correlation sums up a straight trend; two columns linked along a curve can show a modest number."
+            }
+          }
+        ],
+        "no_chart": null,
+        "limit": "Development evidence; these charts choose nothing, and each look at the target is counted.",
+        "next": "Next: the models, the reference and the linear model first.",
+        "decision": null
+      },
+      {
+        "step": "models",
+        "n": 10,
+        "name": "Models",
+        "short": "Models",
+        "moment": "compare",
+        "state": "done",
+        "picture": {
+          "kind": "mean_vs_line",
+          "caption": "Two simple models first. The reference always predicts the mean, a flat line; the linear model draws a straight line through the points.",
+          "more": "The reference is the bar any model must beat. The linear model is simple and readable; its errors show what a more flexible shape would have to correct.",
+          "illustrative": true,
+          "data": null
+        },
+        "prepares": "These answers prepare the Variants, what the linear model misses.",
+        "questions": [
+          {
+            "id": "models.beat",
+            "n": 1,
+            "text": "Does the linear model err less than the reference, out of fold?",
+            "source": {
+              "kind": "result",
+              "slot": "fit.linear",
+              "key": null
+            },
+            "chart": "model_dots",
+            "chart_data": null,
+            "other_charts": [
+              {
+                "slot": "fit.baseline",
+                "chart": "model_dots",
+                "result_id": "cc8f47312d0357246662b23014923b40240123a7e0030c598f62c87152471dea",
+                "result_revision": 45,
+                "status": "answered"
+              }
+            ],
+            "frame": {
+              "evidence": "development",
+              "rows": "Development evidence · development rows (318) · looks at the target, counted (looks: 10)"
+            },
+            "status": "answered",
+            "result_id": "cd7707fafc112b03c56a6203c2bee7a4484f57375dd7ecf5a8cd91e729fcd7f5",
+            "result_revision": 47,
+            "reading": {
+              "see": "Out of fold, the linear model errs by 3.69 mpg (MAE), the reference by 7.16; the linear model errs less in 5 of 5 folds.",
+              "conclude": "The linear model errs less than predicting the mean, fold after fold; it learns something from the columns. The criterion is judged only on the final test.",
+              "cannot": "These figures served to compare; they are a little optimistic. They do not say whether a more flexible shape would do better."
+            },
+            "cites": [
+              {
+                "name": "linear",
+                "result_id": "cd7707fafc112b03c56a6203c2bee7a4484f57375dd7ecf5a8cd91e729fcd7f5",
+                "path": "validation.mae",
+                "value": 3.6936009038448265,
+                "text": "3.69"
+              },
+              {
+                "name": "reference",
+                "result_id": "cc8f47312d0357246662b23014923b40240123a7e0030c598f62c87152471dea",
+                "path": "validation.mae",
+                "value": 7.164709319770103,
+                "text": "7.16"
+              },
+              {
+                "name": "n_better",
+                "result_id": "cd7707fafc112b03c56a6203c2bee7a4484f57375dd7ecf5a8cd91e729fcd7f5",
+                "path": "cross_validation.per_fold",
+                "value": 5,
+                "text": "5"
+              },
+              {
+                "name": "k",
+                "result_id": "cd7707fafc112b03c56a6203c2bee7a4484f57375dd7ecf5a8cd91e729fcd7f5",
+                "path": "cross_validation.folds",
+                "value": 5,
+                "text": "5"
+              }
+            ],
+            "verdict": null,
+            "folds": {
+              "how": "Small circles, one per fold; disc, the mean.",
+              "trap": "The folds are not independent; their spread understates the real uncertainty."
+            }
+          },
+          {
+            "id": "models.where",
+            "n": 2,
+            "text": "Where does the linear model err?",
+            "source": {
+              "kind": "result",
+              "slot": "diag.regression",
+              "key": null
+            },
+            "chart": "observed_predicted",
+            "chart_data": null,
+            "other_charts": [],
+            "frame": {
+              "evidence": "development",
+              "rows": "Development evidence · development rows (318) · looks at the target, counted (looks: 10)"
+            },
+            "status": "answered",
+            "result_id": "bf311ed15d8977754bb17ab0bd04a3e28eb7e8b6c09120e77ebaa568a43e59f3",
+            "result_revision": 59,
+            "reading": {
+              "see": "Over the 318 rows predicted out of fold, the size of the error grows with the prediction: rank correlation 0.40 between them.",
+              "conclude": "The errors are not spread evenly along the prediction; one interval width would be wrong for every row. The Variants step examines this pattern.",
+              "cannot": "This cloud does not say which column causes the gap, nor whether another model would correct it."
+            },
+            "cites": [
+              {
+                "name": "n",
+                "result_id": "bf311ed15d8977754bb17ab0bd04a3e28eb7e8b6c09120e77ebaa568a43e59f3",
+                "path": "models.[fit.linear].scatter.n_rows",
+                "value": 318,
+                "text": "318"
+              },
+              {
+                "name": "rho",
+                "result_id": "bf311ed15d8977754bb17ab0bd04a3e28eb7e8b6c09120e77ebaa568a43e59f3",
+                "path": "models.[fit.linear].heteroscedasticity.abs_residual_prediction_correlation",
+                "value": 0.4038820658762677,
+                "text": "0.40"
+              }
+            ],
+            "verdict": null,
+            "folds": {
+              "how": "One point per row, predicted across, observed up, on the same scale; on the diagonal the prediction is perfect.",
+              "trap": "Without the same scale on both axes, the diagonal would not be the perfect prediction and the cloud would look shifted."
+            }
+          }
+        ],
+        "no_chart": null,
+        "limit": "These figures served to compare; they are optimistic, and the final test stays sealed.",
+        "next": "Next: the variants, under the same evaluation.",
+        "decision": null
+      },
+      {
+        "step": "model_variant",
+        "n": 11,
+        "name": "Variants",
+        "short": "Variants",
+        "moment": "compare",
+        "state": "done",
+        "picture": {
+          "kind": "line_misses_curve",
+          "caption": "A straight line can miss a curve. A variant tries a more flexible shape, under the same evaluation.",
+          "more": "Each variant answers one question and counts in a budget of trials; the more configurations compared on the same folds, the more the best one is flattered.",
+          "illustrative": true,
+          "data": null
+        },
+        "prepares": "These answers prepare the Model choice, the configurations it will weigh.",
+        "questions": [
+          {
+            "id": "variants.shape",
+            "n": 1,
+            "text": "Do the linear model's errors draw a shape?",
+            "source": {
+              "kind": "result",
+              "slot": "diag.regression",
+              "key": null
+            },
+            "chart": "residual_by_feature",
+            "chart_data": null,
+            "other_charts": [
+              {
+                "slot": "diag.regression#origin",
+                "chart": "residual_by_feature",
+                "result_id": "bf311ed15d8977754bb17ab0bd04a3e28eb7e8b6c09120e77ebaa568a43e59f3",
+                "result_revision": 59,
+                "status": "answered"
+              },
+              {
+                "slot": "diag.regression#cylinders",
+                "chart": "residual_by_feature",
+                "result_id": "bf311ed15d8977754bb17ab0bd04a3e28eb7e8b6c09120e77ebaa568a43e59f3",
+                "result_revision": 59,
+                "status": "answered"
+              },
+              {
+                "slot": "diag.regression#displacement",
+                "chart": "residual_by_feature",
+                "result_id": "bf311ed15d8977754bb17ab0bd04a3e28eb7e8b6c09120e77ebaa568a43e59f3",
+                "result_revision": 59,
+                "status": "answered"
+              },
+              {
+                "slot": "diag.regression#weight",
+                "chart": "residual_by_feature",
+                "result_id": "bf311ed15d8977754bb17ab0bd04a3e28eb7e8b6c09120e77ebaa568a43e59f3",
+                "result_revision": 59,
+                "status": "answered"
+              }
+            ],
+            "frame": {
+              "evidence": "development",
+              "rows": "Development evidence · development rows (318) · looks at the target, counted (looks: 10)"
+            },
+            "status": "answered",
+            "result_id": "bf311ed15d8977754bb17ab0bd04a3e28eb7e8b6c09120e77ebaa568a43e59f3",
+            "result_revision": 59,
+            "reading": {
+              "see": "Along horsepower, the mean residual by band goes from -2.4 to 2.0 mpg.",
+              "conclude": "The errors draw a shape along this column, wider than the engine's bound of 1 mpg; a straight line misses part of the relation.",
+              "cannot": "A shape in the residuals says a straight line misses something, not what would fix it."
+            },
+            "cites": [
+              {
+                "name": "low",
+                "result_id": "bf311ed15d8977754bb17ab0bd04a3e28eb7e8b6c09120e77ebaa568a43e59f3",
+                "path": "models.[fit.linear].by_feature.3.groups.2.mean_residual",
+                "value": -2.3522770170893983,
+                "text": "-2.4"
+              },
+              {
+                "name": "high",
+                "result_id": "bf311ed15d8977754bb17ab0bd04a3e28eb7e8b6c09120e77ebaa568a43e59f3",
+                "path": "models.[fit.linear].by_feature.3.groups.0.mean_residual",
+                "value": 1.960192389580961,
+                "text": "2.0"
+              },
+              {
+                "name": "bound",
+                "result_id": null,
+                "path": "engine:RESIDUAL_SHAPE_MIN",
+                "value": 1.0,
+                "text": "1"
+              }
+            ],
+            "verdict": null,
+            "folds": {
+              "how": "One point per band of the column, the mean residual; above zero the model predicts too low.",
+              "trap": "A band with few rows can draw a shape by itself."
+            }
+          },
+          {
+            "id": "variants.period",
+            "n": 2,
+            "text": "Is the error stable from one period to the next?",
+            "source": {
+              "kind": "result",
+              "slot": "evaluate.regression",
+              "key": null
+            },
+            "chart": "bias_by_period",
+            "chart_data": null,
+            "other_charts": [],
+            "frame": {
+              "evidence": "development",
+              "rows": "Development evidence · development rows (318) · looks at the target, counted (looks: 10)"
+            },
+            "status": "answered",
+            "result_id": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7",
+            "result_revision": 57,
+            "reading": {
+              "see": "The linear model's mean residual goes from -2.5 mpg in the first band of model year to 5.3 in the last band.",
+              "conclude": "The model errs in a direction that changes with the periods, beyond the engine's bound of 1 mpg; a limit to write in the conclusion.",
+              "cannot": "With 5 bands, it is a signal, not a proof; nothing says how the model would behave after the last period."
+            },
+            "cites": [
+              {
+                "name": "first_bias",
+                "result_id": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7",
+                "path": "residuals_by.0.groups.0.models.[fit.linear].mean_residual",
+                "value": -2.4589994672661475,
+                "text": "-2.5"
+              },
+              {
+                "name": "last_bias",
+                "result_id": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7",
+                "path": "residuals_by.0.groups.4.models.[fit.linear].mean_residual",
+                "value": 5.268985577135032,
+                "text": "5.3"
+              },
+              {
+                "name": "bound",
+                "result_id": null,
+                "path": "engine:DRIFT_BOUND",
+                "value": 1.0,
+                "text": "1"
+              },
+              {
+                "name": "n_bands",
+                "result_id": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7",
+                "path": "residuals_by.0.groups",
+                "value": 5,
+                "text": "5"
+              }
+            ],
+            "verdict": null,
+            "folds": {
+              "how": "One bar per period band; to the left the model over-predicts, to the right it under-predicts.",
+              "trap": "Bands of unequal size weigh unequally; a small band moves more by chance."
+            }
+          }
+        ],
+        "no_chart": null,
+        "limit": "Development evidence; every configuration compared on the same folds flatters the best one a little.",
+        "next": "Next: the model choice, with the noise from one fold to the next.",
+        "decision": {
+          "decision_id": "model_variant",
+          "words": "I adopt this decision",
+          "basis": "endorsed",
+          "who": "you"
+        }
+      },
+      {
+        "step": "model_choice",
+        "n": 12,
+        "name": "Model choice",
+        "short": "Choice",
+        "moment": "compare",
+        "state": "current",
+        "picture": {
+          "kind": "one_se_rule",
+          "caption": "The best mean is not the whole story: a simpler configuration within one standard error of the best does as well, within the noise.",
+          "more": "The one-standard-error rule keeps the simplest configuration whose mean is within one standard error of the best one. It is fixed before the results.",
+          "illustrative": true,
+          "data": null
+        },
+        "prepares": "These answers prepare the Final test, the one configuration it will measure.",
+        "questions": [
+          {
+            "id": "choice.best",
+            "n": 1,
+            "text": "Which configuration errs least, and is the gap larger than the noise?",
+            "source": {
+              "kind": "result",
+              "slot": "evaluate.regression",
+              "key": null
+            },
+            "chart": "per_fold_dots",
+            "chart_data": null,
+            "other_charts": [
+              {
+                "slot": "evaluate.regression",
+                "chart": "paired_intervals",
+                "result_id": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7",
+                "result_revision": 57,
+                "status": "answered"
+              }
+            ],
+            "frame": {
+              "evidence": "development",
+              "rows": "Development evidence · development rows (318) · looks at the target, counted (looks: 10)"
+            },
+            "status": "answered",
+            "result_id": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7",
+            "result_revision": 57,
+            "reading": {
+              "see": "Lowest mean error, The second variant · an Explainable Boosting Machine: 3.40 mpg; the linear model: 3.70.",
+              "conclude": "The gap between the lowest and the linear model is larger than the noise from fold to fold; their paired interval excludes zero.",
+              "cannot": "These figures served to choose; the lowest mean is flattered by the choice itself, by about 0.04 mpg."
+            },
+            "cites": [
+              {
+                "name": "best_mean",
+                "result_id": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7",
+                "path": "model_selection.configurations.2.mean",
+                "value": 3.4047355536952537,
+                "text": "3.40"
+              },
+              {
+                "name": "linear_mean",
+                "result_id": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7",
+                "path": "model_selection.configurations.0.mean",
+                "value": 3.6992577377631988,
+                "text": "3.70"
+              },
+              {
+                "name": "optimism",
+                "result_id": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7",
+                "path": "model_selection.optimism.estimate",
+                "value": 0.04086048109733111,
+                "text": "0.04"
+              }
+            ],
+            "verdict": {
+              "label": "met",
+              "met": true,
+              "value": 3.3981500614774,
+              "bound": 6.448238387793093,
+              "result_id": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7",
+              "path": "models.[fit.variant:2].mae"
+            },
+            "folds": {
+              "how": "One line per configuration; small circles, the folds; disc, the mean.",
+              "trap": "Means close to each other can hide folds where the order flips."
+            }
+          },
+          {
+            "id": "choice.simplest",
+            "n": 2,
+            "text": "Which is the simplest configuration within one standard error of the best?",
+            "source": {
+              "kind": "result",
+              "slot": "evaluate.regression",
+              "key": null
+            },
+            "chart": "one_se_rule",
+            "chart_data": null,
+            "other_charts": [],
+            "frame": {
+              "evidence": "development",
+              "rows": "Development evidence · development rows (318) · looks at the target, counted (looks: 10)"
+            },
+            "status": "answered",
+            "result_id": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7",
+            "result_revision": 57,
+            "reading": {
+              "see": "The one-standard-error bound is 4.01 mpg, the lowest mean plus one standard error of 0.61; 3 configuration(s) sit under it.",
+              "conclude": "The rule weighs simplicity against a gap smaller than the noise; it was fixed before any result was seen.",
+              "cannot": "The rule does not say that the simplest configuration is the best for every use; that stays your decision."
+            },
+            "cites": [
+              {
+                "name": "bound",
+                "result_id": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7",
+                "path": "model_selection.one_se.bound",
+                "value": 4.014637634507414,
+                "text": "4.01"
+              },
+              {
+                "name": "se",
+                "result_id": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7",
+                "path": "model_selection.one_se.se_of_best",
+                "value": 0.60990208081216,
+                "text": "0.61"
+              },
+              {
+                "name": "n_within",
+                "result_id": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7",
+                "path": "model_selection.configurations",
+                "value": 3,
+                "text": "3"
+              }
+            ],
+            "verdict": {
+              "label": "met",
+              "met": true,
+              "value": 3.6936009038448265,
+              "bound": 6.448238387793093,
+              "result_id": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7",
+              "path": "models.[fit.linear].mae"
+            },
+            "folds": {
+              "how": "The dashed line is the bound; the configurations left of it are within the noise of the best.",
+              "trap": "The standard error of a few folds is itself uncertain."
+            }
+          }
+        ],
+        "no_chart": null,
+        "limit": "These figures served to choose; the chosen one is flattered by the choice itself.",
+        "next": "Next: the final test, opened once on the chosen configuration.",
+        "decision": null
+      },
+      {
+        "step": "final_test",
+        "n": 13,
+        "name": "Final test",
+        "short": "Final test",
+        "moment": "conclude",
+        "state": "upcoming",
+        "picture": {
+          "kind": "sealed_once",
+          "caption": "The 318 development rows served to choose; the 80 sealed rows are read once.",
+          "more": "Once opened, every later change is marked as made after the final test. The opening measures the chosen configuration and the reference on the same rows.",
+          "illustrative": false,
+          "data": {
+            "development": 318,
+            "sealed": 80
+          }
+        },
+        "prepares": "This answer prepares the Conclusion, the independent evidence it rests on.",
+        "questions": [],
+        "no_chart": null,
+        "limit": "One opening gives one measure with its interval, not a guarantee on later data.",
+        "next": "Next: the conclusion, what the study can claim and its limits.",
+        "decision": null
+      },
+      {
+        "step": "conclusion",
+        "n": 14,
+        "name": "Conclusion",
+        "short": "Conclusion",
+        "moment": "conclude",
+        "state": "upcoming",
+        "picture": {
+          "kind": "dev_vs_final",
+          "caption": "Two frames: development figures, used to choose and optimistic; the final test, measured once on rows no choice used.",
+          "more": "The conclusion is judged against the criterion fixed before any model. Keeping the reference, or not concluding, are valid results.",
+          "illustrative": true,
+          "data": null
+        },
+        "prepares": "These answers prepare your conclusion, for which use and with which limits.",
+        "questions": [],
+        "no_chart": null,
+        "limit": "The final test comes from the same period as the development rows; it establishes neither later performance nor a causal effect.",
+        "next": "Next: present the conclusion, then hand the study over.",
+        "decision": null
+      }
+    ]
+  },
+  "todo": [],
+  "since": [],
+  "ledger": {
+    "target_looks": 10,
+    "lines": []
+  },
+  "deliverables": [],
+  "pills": {
+    "defensible": {
+      "state": "pending",
+      "points": [
+        {
+          "id": "framing_in_your_words",
+          "done": false
+        },
+        {
+          "id": "model_chosen_by_you",
+          "done": false
+        },
+        {
+          "id": "final_test_opened_once",
+          "done": false
+        },
+        {
+          "id": "conclusion_written",
+          "done": false
+        },
+        {
+          "id": "no_stale_figure",
+          "done": true
+        }
+      ]
+    },
+    "mode": "guided",
+    "final_test": {
+      "state": "sealed",
+      "rows": 80,
+      "exposures": 0
+    }
+  },
+  "glossary": {},
+  "predictions": [],
+  "whatif": null,
+  "after": null
+}
