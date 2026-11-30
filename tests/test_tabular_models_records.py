@@ -191,9 +191,9 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
         )
         assert code == 0 and err == "", scored
 
-        def score(folder=study, identifier=observations, scorer=scorer_id):
+        def score(folder=study, identifier=observations, scorer=scorer_id, handoff=initial):
             return models_records._assess_model(
-                folder, initial, identifier, scorer, "tabular_dev", read_sequence=len(entries),
+                folder, handoff, identifier, scorer, "tabular_dev", read_sequence=len(entries),
             )
 
         with monkeypatch.context() as guard:
@@ -212,10 +212,23 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
             # An old receipt with the same Observation cannot certify a first Assessment.
             duplicate = deepcopy(entries)
             duplicate[1]["written"] = list(duplicate[1]["written"]) + [duplicate[-1]["written"][1]]
+            duplicate_handoff = bind(duplicate[:len(anchor)], full=True)
             with monkeypatch.context() as synthetic:
                 synthetic.setattr(write_journal, "entries", lambda _: duplicate)
                 with pytest.raises(IntegrityError, match="Models"):
-                    score()
+                    score(handoff=duplicate_handoff)
+
+            if index == 1:
+                # The generic writer created this real Assessment of the linear
+                # Observation on the twin. Its receipt cannot satisfy the baseline slot.
+                other = scored["assessment"]["assessment_id"]
+                shutil.copytree(twin / "assessments" / other, study / "assessments" / other)
+                misplaced = deepcopy(entries)
+                misplaced[-3]["written"] = [{"kind": study_write.ASSESSMENT, "id": other}]
+                with monkeypatch.context() as synthetic:
+                    synthetic.setattr(write_journal, "entries", lambda _: misplaced)
+                    with pytest.raises(IntegrityError, match="Models"):
+                        score()
 
             for name in ("predictions.csv", "references.csv", "observations.csv"):
                 point = study / "attempts" / attempt_id / name
