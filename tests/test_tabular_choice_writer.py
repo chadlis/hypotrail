@@ -7,7 +7,7 @@ import pytest
 from _study_helpers import run_json
 from test_tabular_run import development_study, execute
 
-from hypotrail.core import artifacts, canonical, decisions, study as layout, write_journal
+from hypotrail.core import artifacts, canonical, decisions, lock, study as layout, write_journal
 from hypotrail.core.errors import HypotrailError, IntegrityError
 from hypotrail.ml.tabular import comparison, models_records, variants
 from hypotrail.ml.tabular.configuration import Preparation
@@ -106,9 +106,11 @@ def test_scoped_writer_compares_only_the_next_bound_development_pair(development
     model_attempts = [record.ids.attempt_id for record in evidence.records]
     all_candidates = list(zip((pair[1], *assessments), (model_attempts[1], *(fit.attempt_id for fit in fits)), strict=True))
     reference = models_records.read_owned_verified
+    comparison_ids = []
     for candidate, attempt in all_candidates:
         with monkeypatch.context() as guard:
             guard.setattr(comparison, "_points", forbidden)
+            assert models_records.choice_selection_evidence(token) is None
             for invalid in (
                 token._replace(decision={**decision, "revision": "f" * 64}),
                 token._replace(fits=tuple(reversed(fits))),
@@ -133,6 +135,7 @@ def test_scoped_writer_compares_only_the_next_bound_development_pair(development
         with monkeypatch.context() as guard:
             guard.setattr(models_records, "read_owned_verified", authorized)
             record = comparison.compare_choice(study, token, pair[0], candidate, read_sequence=len(entries))
+        comparison_ids.append(record["comparison_id"])
         assert record["roles"] == {"control_assessment_id": pair[0], "candidate_assessment_id": candidate}
         refreshed = write_journal.entries(study)
         assert refreshed[-1]["written"] == [{"kind": "comparison", "id": record["comparison_id"]}]
@@ -144,4 +147,29 @@ def test_scoped_writer_compares_only_the_next_bound_development_pair(development
         token = token._replace(models=evidence._replace(sequence=len(entries), journal_digest=canonical.digest(entries)))
     with pytest.raises(IntegrityError):
         comparison.compare_choice(study, token, pair[0], assessments[-1], read_sequence=len(entries))
+    assert write_journal.entries(study) == entries
+
+    with lock.writer_lock(study), pytest.raises(HypotrailError) as busy:
+        models_records.choice_selection_evidence(token)
+    assert busy.value.code == "STUDY_LOCKED"
+    record_path = study / layout.COMPARISONS_DIR / comparison_ids[-1] / "comparison.json"
+    saved = record_path.read_bytes()
+    changed = {**canonical.loads(saved), "right_assessment_id": pair[1]}
+    record_path.write_bytes(canonical.dumps(changed))
+    with monkeypatch.context() as guard:
+        guard.setattr(comparison, "_points", forbidden)
+        with pytest.raises(IntegrityError):
+            models_records.choice_selection_evidence(token)
+    record_path.write_bytes(saved)
+    result = models_records.choice_selection_evidence(token)
+    assert result["comparison_ids"] == tuple(comparison_ids)
+    assert result["metric"] == "mae"
+    assert tuple(result["configurations"]) == ("linear", *chosen)
+    assert result["one_se"]["pick"] == result["one_se"]["best"] == "linear"
+    assert result["one_se"]["bound"] == pytest.approx(0, abs=1e-12)
+    assert [row["mae"] for row in result["configurations"]["linear"]] == pytest.approx([0, 0], abs=1e-12)
+    assert [row["mae"] for row in result["configurations"]["drop_group:Engine"]] == pytest.approx([6, 6])
+    assert tuple(result["differences"]) == chosen
+    with pytest.raises(IntegrityError):
+        models_records.choice_selection_evidence(token._replace(models=evidence))
     assert write_journal.entries(study) == entries

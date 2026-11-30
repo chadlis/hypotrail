@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from hypotrail.core import artifacts, canonical, contracts, decisions, evaluator, exposure, requests, revisions, scorers, study_write, write_journal
+from hypotrail.core import artifacts, canonical, contracts, decisions, evaluator, exposure, lock, requests, revisions, scorers, study_write, write_journal
 from hypotrail.core import study as layout
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
@@ -983,6 +983,51 @@ def choice_sides_locked(
         return check_side(study, spec, identifier, assessment, side.observation, side.manifest)
 
     return checked(control_id, baseline), checked(candidate_id, selected[slot - 1] if slot else linear)
+
+
+def choice_selection_evidence(token: VariantEvidence) -> dict | None:
+    """Derive the fold errors and one-SE choice only for the complete captured Comparison prefix."""
+    from hypotrail.ml.tabular import comparison
+
+    evidence, decision, chosen, fits = token
+    study = evidence.study
+    with lock.reader_lock(study):
+        spec = layout.read_owned_spec(study)
+        evaluator.refuse_protected(spec, stage=_STAGE)
+        entries = [
+            _owned_record(study, f"{write_journal.JOURNAL_DIR}/{name}")
+            for name in layout.record_names(study, write_journal.JOURNAL_DIR)
+        ]
+        if spec != evidence.spec or len(entries) != evidence.sequence or canonical.digest(entries) != evidence.journal_digest:
+            raise _invalid_prefix()
+        if not chosen or len(fits) != len(chosen):
+            return None
+        _, variants = _verify_variant_choice(study, spec, entries, token)
+        assessments = variant_assessment_receipts(evidence, entries, decision, fits)
+        if len(assessments) != len(fits):
+            return None
+        comparisons = choice_comparison_receipts(evidence, entries, decision, chosen, assessments)
+        if len(comparisons) != 1 + len(fits):
+            return None
+        if len(entries) != decision["write_sequence"] + 1 + 4 * len(fits) + 2 * len(comparisons):
+            raise _invalid_prefix()
+
+        baseline, linear = evidence.records
+        scorer = scorers.get(evidence.scorer_id)
+
+        def side(model, identifier):
+            scored = _verify_assessment(
+                study, spec, identifier, model.observation["observation_set_id"], model.references,
+                scorer, evidence.declaration["memberships"][DEV], owned_handles=True,
+            )
+            return comparison.check_side(study, spec, identifier, scored, model.observation, model.manifest)
+
+        control = side(baseline, baseline.ids.assessment_id)
+        candidates = {"linear": side(linear, linear.ids.assessment_id)}
+        for name, variant, identifier in zip(chosen, variants, assessments, strict=True):
+            candidates[name] = side(variant, identifier)
+        derived = comparison.selection_from_sides(study, control, candidates, metric=scorer.metric_id, read_verified=read_owned_verified)
+        return {"comparison_ids": comparisons, "metric": scorer.metric_id, **derived}
 
 
 def variant_selection(
