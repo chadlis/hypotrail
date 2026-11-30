@@ -15,7 +15,8 @@
     "onLanguageModelTool:hypotrail_decide",
     "onLanguageModelTool:hypotrail_run",
     "onLanguageModelTool:hypotrail_check_text",
-    "onLanguageModelTool:hypotrail_answer"
+    "onLanguageModelTool:hypotrail_answer",
+    "onLanguageModelTool:hypotrail_advance"
   ],
   "contributes": {
     "commands": [
@@ -194,6 +195,30 @@
             "command",
             "arguments"
           ]
+        }
+      },
+      {
+        "name": "hypotrail_advance",
+        "toolReferenceName": "hypotrailAdvance",
+        "displayName": "Advance the Hypotrail Study",
+        "userDescription": "Runs the work planned between two pauses of the Hypotrail Study.",
+        "modelDescription": "Starts the Hypotrail Study's planned work and stops at the next pause or the first refusal. Give only the absolute Study folder and its last read Write sequence. The CLI supplies the commands and their arguments.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "study": {
+              "type": "string",
+              "description": "The absolute path of the Study found in this workspace."
+            },
+            "read_sequence": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The Write sequence of the latest read of this Study."
+            }
+          },
+          "required": ["study", "read_sequence"]
         }
       },
       {
