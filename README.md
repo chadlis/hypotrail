@@ -51,7 +51,7 @@ An [Auto MPG Study](docs/handbook/handbook.html#tabular-regression-track) starts
 
 In the protected development proof, `run ml` records out-of-fold predictions for the mean baseline and linear Configurations. `assess` reports MAE, RMSE and mean residual in the target unit.
 
-`explore --analysis target_summary` records a look at the development target. `journey --json` reports the recorded look count.
+`explore --analysis target_summary` records a look at the development target. `journey --json` reports the recorded look count and the ledger line, lists what is to handle (a run whose writer is gone, a Decision that came back), and with `--since N` the changes after that write ([contract](docs/contracts/journey-todo.md)).
 
 The ranking Track compares two development Assessments of the same Items. A declared evaluator job can also assess and compare the held-out Partition and export its aggregate report. Both paths use the same recall difference, paired entity interval, and counts of usable draws and date omissions.
 

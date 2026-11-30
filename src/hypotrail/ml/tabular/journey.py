@@ -11,7 +11,7 @@ from ...core import artifacts, canonical, decisions, explorations, journey as gu
 from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fmt_number, parse_path
 from ...core.errors import IntegrityError, InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
-from . import claims, final_test
+from . import claims, final_test, handle
 from .development import PIN_ENV
 from .exploration_records import (
     TRAIN_EXPLORATIONS, current_split, journal_before_training, preparation_evidence, target_looks, training_progress,
@@ -331,7 +331,6 @@ def read(
             raise write_journal.study_changed(at_sequence, sequence, journal[at_sequence:])
         if journal and journal[-1]["phase"] == write_journal.BEGIN:
             raise _quality_unavailable()
-    changes = [] if since is None else journal[since:]
     declaration = canonical.loads(artifacts.read_verified(study, workload))
     content = _catalog("steps")
     copy = _catalog("texts")["python"]
@@ -694,6 +693,8 @@ def read(
             pause["conclusion_text"] = conclusion_text
         pause["evidence"] = []
     final_pill = _final_test_pill(study, declaration, comparison)
+    look_count = target_looks(study, journal) if look_count is None else look_count
+    deliverables: list[dict] = []  # T19e records them
     cards = []
     if part in ("cards", "all"):
         cards.append(_data_card(steps["list"][0], card_copy, declaration, copy["data_card_text"]))
@@ -706,10 +707,16 @@ def read(
         **({"structural_completed": structural_completed} if training_execution and structural_completed else {}),
         **({"training_preparation": training_preparation} if training_execution and training_preparation else {}),
         "cards": {"schema_version": "step-cards/1", "current": current["n"] if current else None, "total": steps["total"], "steps": cards},
-        "todo": [],
-        "since": changes if part in ("path", "all") else [],
-        "ledger": {"target_looks": target_looks(study, journal) if look_count is None else look_count, "lines": []},
-        "deliverables": [],
+        "todo": handle.todo(study, steps, deliverables, copy),
+        # "Since your last visit" comes with the path's parts; the chat's read keeps its bound.
+        "since": handle.since(
+            study, journal, since if part in ("path", "all") else None, steps,
+            json.loads((_CONTENT / "step_order.json").read_bytes()), copy, _catalog("texts")["yaml"]["digest"],
+        ),
+        "ledger": {"target_looks": look_count, "lines": handle.ledger_lines(
+            study, journal, steps, final_pill, look_count, bool(declaration["memberships"].get(PUBLIC_CHECK)),
+        )},
+        "deliverables": deliverables,
         "pills": {
             # The chat's read (`--part pause`) keeps its bound: the limits and points come with the path's parts.
             "defensible": claims.defensible(steps, declaration, final_pill, copy, detailed=part in ("path", "all")),
