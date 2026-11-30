@@ -13,11 +13,12 @@ from test_journey_answer import answer_arguments
 from test_journey_read import REFERENCE
 from test_tabular_criterion_pause import _criterion_arguments, _reach_criterion, _select_current
 from test_tabular_init import initialize, inputs
-from test_tabular_run import authorize_export
+from test_tabular_run import authorize_export, execute
 from test_tabular_split_pause import _advance, _authorize_split, _split_inputs
 
 from hypotrail import cli
 from hypotrail.core import artifacts, canonical, decisions, explorations, lock, study_write, write_journal
+from hypotrail.core import study as layout
 from hypotrail.core.cite import Unavailable
 from hypotrail.core.errors import IntegrityError
 from hypotrail.ml.tabular import exploration_records, journey
@@ -144,6 +145,119 @@ def test_native_preparation_matches_the_approved_draft_pause(tmp_path, monkeypat
     assert following["steps"]["current"]["step"] == "train_eda"
     assert following["steps"]["current"]["n"] == 9
     assert following["pause"] is None
+
+
+def test_native_framing_does_not_open_assessments_or_comparisons_for_decisions(tmp_path, monkeypatch):
+    study, queued = _adopt_drafted_preparation(tmp_path, monkeypatch, target_values=(12, 28, 25, 36, 44))
+    code, explored, err = _advance(study, queued["write_sequence"], "synthetic-bounded-framing-eda")
+    assert code == 0 and err == "", explored
+
+    code, baseline, err = execute(
+        study, "mean_baseline", sequence=explored["write_sequence"], request_id="synthetic-unrelated-framing-attempt",
+    )
+    assert code == 0 and err == "", baseline
+    code, scored, err = run_json(
+        "assess", "--study", study, "--observations", baseline["observation_set_id"], "--scorer", "regression_mae_v1",
+        "--references", "tabular_dev", "--read-sequence", write_journal.write_sequence(study),
+    )
+    assert code == 0 and err == "", scored
+    assessment = scored["assessment"]["assessment_id"]
+    recorded = {record["question_id"]: record for record in decisions.records(study)}
+    first, split, preparation = (recorded[f"journey:{step}"] for step in ("discover_data", "split", "preprocessing"))
+    original_open = Path.open
+
+    def refuse_body(path, *args, **kwargs):
+        assert path.name not in ("assessment.json", "comparison.json"), "Native framing opened an unrelated record body"
+        return original_open(path, *args, **kwargs)
+
+    def refuse_inventory(*_args, **_kwargs):
+        pytest.fail("Native framing used a generic evidence inventory")
+
+    def current():
+        before = write_journal.entries(study)
+        with monkeypatch.context() as guard:
+            guard.setattr(Path, "open", refuse_body)
+            guard.setattr(layout, "assessment_records", refuse_inventory)
+            guard.setattr(layout, "comparison_records", refuse_inventory)
+            code, result, err = run_json("journey", "--study", study, "--part", "all")
+        assert code == 0 and err == "", result
+        assert write_journal.entries(study) == before
+        return result
+
+    pending = current()
+    pause = pending["pause"]
+    assert pause == explored["pause"]
+    assert [row["state"] for row in pending["steps"]["list"][:8]] == ["done"] * 8
+    code, continued, err = run_json(
+        "decide", "--study", study, "--author", "proxy", "--source", "Synthetic test fixture",
+        "--question-id", "journey:train_eda", "--option-id", "continue", "--question", pause["question"],
+        "--option", pause["options"][0]["label"], "--artifact", first["revision"],
+        "--request-id", "synthetic-bounded-framing-continue", "--read-sequence", pending["write_sequence"],
+    )
+    assert code == 0 and err == "", continued
+    ready = current()
+    assert ready["steps"]["current"]["step"] == "models"
+    assert ready["steps"]["list"][8]["decision"]["decision_id"] == continued["decision"]["decision_id"]
+
+    def untrusted_reply(step, question, label, option_id="continue"):
+        scope = {
+            "id": step, "kind": "action" if option_id == "continue" else "decision",
+            "question": question, "options": [{"id": option_id, "label": label}],
+        }
+        choice = {"question": question, "option": label, "cited_ids": [assessment]}
+        return decisions.decide(
+            study, author="proxy", source="Synthetic test fixture", question=question, option=label,
+            question_id=f"journey:{step}", option_id=option_id, cited_ids=[assessment],
+            request_id=f"synthetic-untrusted-{step}", read_sequence=write_journal.write_sequence(study),
+            journey_pause=lambda *_: scope, journey_choice=lambda *_: choice,
+        )
+
+    newest, replayed = untrusted_reply("train_eda", pause["question"], pause["options"][0]["label"])
+    assert not replayed and newest["cited_ids"] == [assessment]
+    unfinished = current()
+    assert unfinished["steps"]["current"] == {"step": "train_eda", "n": 9}
+    row = unfinished["steps"]["list"][8]
+    assert row["reopened"] and row["decision"]["decision_id"] == continued["decision"]["decision_id"]
+
+    original_records = decisions.records
+
+    def drifted_records(folder):
+        return [
+            {**record, "write_sequence": record["write_sequence"] - 2}
+            if record["decision_id"] == continued["decision"]["decision_id"] else record
+            for record in original_records(folder)
+        ]
+
+    with monkeypatch.context() as corrupt:
+        corrupt.setattr(decisions, "records", drifted_records)
+        row = current()["steps"]["list"][8]
+        assert row["reopened"] and row["decision"] is None
+
+    newest, replayed = untrusted_reply("preprocessing", preparation["question"], preparation["option"], preparation["option_id"])
+    assert not replayed and newest["cited_ids"] == [assessment]
+    reopened_preparation = current()
+    assert reopened_preparation["steps"]["current"] == {"step": "preprocessing", "n": 8}
+    row = reopened_preparation["steps"]["list"][7]
+    assert row["reopened"] and row["decision"]["decision_id"] == preparation["decision_id"]
+
+    newest, replayed = untrusted_reply("split", split["question"], split["option"], split["option_id"])
+    assert not replayed and newest["cited_ids"] == [assessment]
+    reopened_split = current()
+    assert reopened_split["steps"]["current"] == {"step": "split", "n": 4}
+    row = reopened_split["steps"]["list"][3]
+    assert row["reopened"] and row["decision"]["decision_id"] == split["decision_id"]
+
+    newest, replayed = untrusted_reply("discover_data", first["question"], first["option"])
+    assert not replayed and newest["cited_ids"] == [assessment]
+    reopened = current()
+    assert reopened["steps"]["current"] == {"step": "discover_data", "n": 1}
+    row = reopened["steps"]["list"][0]
+    assert row["reopened"] and row["decision"]["decision_id"] == first["decision_id"]
+
+    code, explicit, err = run_json("journey", "--study", study, "--step", "discover_data", "--part", "path")
+    assert code == 0 and err == "", explicit
+    explicit_row, = explicit["steps"]["list"]
+    assert not explicit_row["reopened"] and explicit_row["decision"]["decision_id"] == newest["decision_id"]
 
 
 def test_native_preparation_quality_fold_is_bounded_sequence_checked_and_read_only(tmp_path, monkeypatch):

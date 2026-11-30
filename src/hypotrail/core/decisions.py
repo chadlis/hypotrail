@@ -59,7 +59,7 @@ a later Assessment, and no decision that applies cites it. Each comes with the o
 """
 
 import contextlib
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from functools import partial
 import re
 import uuid
@@ -126,6 +126,22 @@ PENDING_OPTIONS = (
 def records(study) -> list:
     """The Study's decisions, in the order they were recorded; each is validated after it is read."""
     return layout.read_records(study, DECISIONS_DIR)
+
+
+def receipt_matches(entries: Sequence[Mapping], record: Mapping) -> bool:
+    """Check that the Decision names its exact completed Write in the captured journal."""
+    position = record["write_sequence"]
+    if not 0 < position < len(entries):
+        return False
+    begin, end = entries[position - 1:position + 1]
+    request = record["request_id"]
+    return (
+        begin["phase"] == write_journal.BEGIN and end["phase"] == write_journal.END
+        and begin["command"] == study_write.DECIDE and end["command"] == study_write.DECIDE
+        and begin["request_id"] == request and end["request_id"] == request
+        and end.get("outcome") == write_journal.COMPLETED
+        and end["written"] == [{"kind": study_write.DECISION, "id": record["decision_id"]}]
+    )
 
 
 def find_by_request(study, request_id: str):
@@ -306,7 +322,20 @@ def history(study, *, question_id: str | None = None) -> list:
     if not recorded:
         return []
     requested = {identifier for record in recorded for identifier in record["cited_ids"]}
-    shared = _applicability_inputs(study, requested)
+    return _history_rows(recorded, _applicability_inputs(study, requested))
+
+
+def history_in_scope(
+    recorded: Sequence[dict], question_id: str, revision: str, *, verified_ids: Collection[str] = (),
+) -> list[dict]:
+    """Project a question whose caller authorizes only the revision and supplied verified evidence."""
+    return _history_rows(
+        (record for record in recorded if record.get("question_id") == question_id),
+        {"held": {revision, *verified_ids}, "revision": revision, "assessments": {}, "comparisons": {}, "order": None},
+    )
+
+
+def _history_rows(recorded, shared) -> list[dict]:
     rows = []
     for record in recorded:
         reasons = _reasons(record, **shared)
