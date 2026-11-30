@@ -150,11 +150,12 @@ def predict_final(
     if configuration == "mean_baseline":
         return tuple(np.full(len(evaluation), observed.mean()).tolist()), None
     if (configuration == "linear" or configuration in variants.RIDGE_VARIANTS) and preparation is not None:
-        train, pending = preparation.inputs(rows), preparation.inputs(evaluation)
+        # The adopted preparation is learned on the development rows only and applied to the final rows, exactly as each
+        # development fold learns it on its training rows (`Preparation.prepared_pair`).
+        train = preparation.fitting_rows(rows)
         alpha = RIDGE_ALPHA.get(configuration)
         if configuration == "ridge_nested_cv":
-            # The inner choice learns any fold preparation on its own training rows, as the development fit's does.
-            choice = choose_ridge(preparation, preparation.fitting_rows(rows), observed)
+            choice = choose_ridge(preparation, train, observed)
             alpha = choice["value"]
             parameters = {"tuning": {
                 "parameter": "alpha", "values": RIDGE_GRID, "inner_folds": INNER_FOLDS, "seed": INNER_SEED,
@@ -162,7 +163,8 @@ def predict_final(
             }}
         elif alpha is not None:
             parameters = {"alpha": alpha}
-        predictions = preparation.pipeline(alpha).fit(train, observed).predict(pending)
+        design, fitted, pending = preparation.prepared_pair(train, preparation.fitting_rows(evaluation))
+        predictions = design.pipeline(alpha).fit(fitted, observed).predict(pending)
         return tuple(np.asarray(predictions, dtype=float).tolist()), parameters
     if configuration in variants.MODEL_FAMILIES and preparation is not None:
         predictions, parameters = families.fit_final(configuration, rows, observed, evaluation, preparation)
