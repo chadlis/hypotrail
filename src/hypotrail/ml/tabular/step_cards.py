@@ -16,6 +16,7 @@ never in a chat answer (spec v2 §4.4 a).
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from copy import deepcopy
 import math
 import re
 import statistics
@@ -627,13 +628,15 @@ def f_explore_features(x: Evidence) -> Fill:
     ranked = sorted(found, key=spread, reverse=True)
     identifier, values = ranked[0]
     groups = values.get("groups") or []
-    if len(groups) < 2:
+    # A group under the small-count bound keeps only its count (`evidence`): the reading uses the first and last others.
+    large = [(index, group) for index, group in enumerate(groups) if not group.get("small_count") and _number(group.get("mean"))]
+    if len(large) < 2:
         return _pending()
     outside = bool((((values.get("null_band") or {}).get("chart")) or {}).get("outside"))
-    last = len(groups) - 1
+    (first, low), (last, high) = large[0], large[-1]
     cited = {
-        "first_mean": _record(identifier, "values.groups.0.mean", groups[0]["mean"], "f1"),
-        "last_mean": _record(identifier, f"values.groups.{last}.mean", groups[last]["mean"], "f1"),
+        "first_mean": _record(identifier, f"values.groups.{first}.mean", low["mean"], "f1"),
+        "last_mean": _record(identifier, f"values.groups.{last}.mean", high["mean"], "f1"),
     }
     data = {"column": values["column"], "result_id": identifier, "groups": [
         {"value": group["value"], "n_rows": group["n_rows"], **({} if group.get("small_count") else {"mean": group["mean"]})}
@@ -1446,7 +1449,9 @@ def evidence(x: Evidence) -> dict:
             record = x.exploration(identifier)
             if record is None or record["partition"] != DEV:
                 continue
-            by_id[identifier] = record  # the registered record: its citations' paths start at `values`
+            # The registered record, its citations' paths starting at `values`; a group under the small-count bound
+            # keeps only its count, as in the diagnostics.
+            by_id[identifier] = _without_small_groups(record)
             analysis, column = record["analysis"], record["column"]
             slot = {"quality": "eda.quality", "split": "split"}.get(analysis, f"eda.{analysis}")
             by_slot[f"{slot}:{column}" if column else slot] = identifier
@@ -1486,8 +1491,17 @@ def evidence(x: Evidence) -> dict:
         by_slot["final_test.evaluation"] = record["comparison_id"]
     # The frozen Workload declaration: the counts, folds and brief that cards and lines cite.
     by_id[x.workload_id] = {key: x.declaration[key] for key in ("memberships", "brief", "columns") if key in x.declaration}
+    # The frozen feature availability snapshot that the Available variables digest cites: counts only.
+    availability = next((entry["artifact_id"] for entry in x.spec["artifacts"] if entry["ref"].get("role") == "tabular_feature_availability"), None)
+    if availability is not None:
+        from .study import feature_availability_snapshot
+
+        counts = feature_availability_snapshot(x.declaration)
+        by_id[availability] = {key: counts[key] for key in ("available", "unavailable", "uncertain")}
     for record_id, values in x.derived.items():
-        _merge_into(by_id.setdefault(record_id, {}), values)
+        # A copy: the cached exploration records and the derived values stay as the cards read them.
+        by_id[record_id] = deepcopy(by_id.get(record_id, {}))
+        _merge_into(by_id[record_id], deepcopy(values))
     return {"values": {"byId": by_id, "bySlot": by_slot}}
 
 
@@ -1512,6 +1526,17 @@ def _checks_without_small_bins(checks: Mapping) -> dict:
             for item in checks["nonlinearity"]
         ]
     return out
+
+
+def _without_small_groups(value):
+    """A copy of a registered value in which every group flagged under the small-count bound keeps only its count."""
+    if isinstance(value, Mapping):
+        if value.get("small_count") or value.get("small_cell"):
+            return _large(value)
+        return {key: _without_small_groups(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_without_small_groups(item) for item in value]
+    return value
 
 
 def _large(group: Mapping) -> dict:

@@ -460,3 +460,28 @@ def test_a_refused_exploration_serves_no_sample(exploration_study):
     assert code != 0, receipt
     code, raw, err = run_cli("journey", "--study", study, "--part", "data", "--json")
     assert code == 0 and json.loads(raw)["sample"] is None
+
+
+def test_a_small_target_group_keeps_its_count_only_in_reading_chart_and_evidence():
+    from hypotrail.ml.tabular import step_cards
+
+    def group(value, mean, small=False):
+        return {"value": value, "n_rows": 4 if small else 60, "mean": mean, "sd": 1.0, "small_count": small,
+                "interval": {"low": mean - 1, "high": mean + 1}}
+    values = {"column": "weight", "groups": [group("a", 40.0, small=True), group("b", 33.2), group("c", 20.0),
+                                             group("d", 14.3), group("e", 9.0, small=True)],
+              "null_band": {"chart": {"observed": 5.0, "outside": True}}}
+
+    class Features(_Planted):
+        def explored_all(self, step, analysis):
+            return [("exploration-" + "1" * 64, values)] if analysis == "mean_by" else []
+
+        def revision(self, identifier):
+            return None
+    served = _question_of(Features(), "explore.features")
+    cites = {cite["name"]: cite for cite in served["cites"]}
+    assert (cites["first_mean"]["path"], cites["last_mean"]["path"]) == ("values.groups.1.mean", "values.groups.3.mean")
+    assert [("mean" in item) for item in served["chart_data"]["groups"]] == [False, True, True, True, False]
+    kept = step_cards._without_small_groups({"values": values})
+    assert kept["values"]["groups"][0] == {"value": "a", "n_rows": 4, "small_count": True}
+    assert kept["values"]["groups"][1] == values["groups"][1] and values["groups"][0]["mean"] == 40.0

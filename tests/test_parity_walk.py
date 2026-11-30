@@ -1035,11 +1035,12 @@ def _resolved(by_id, record_id, path):
 
 
 def _citations(value):
+    """Every citation in a read: a cited segment, a card's `cites` entry or a verdict, each naming a record, a path and
+    the value cited there."""
     if isinstance(value, dict):
-        if "record_id" in value and "path" in value:
-            yield value["record_id"], value["path"], value["value"]
-        elif {"name", "result_id", "path", "value", "text"} <= set(value):
-            yield value["result_id"], value["path"], value["value"]
+        record = value.get("record_id", value.get("result_id"))
+        if isinstance(record, str) and isinstance(value.get("path"), str) and "value" in value:
+            yield record, value["path"], value["value"]
         for item in value.values():
             yield from _citations(item)
     elif isinstance(value, list):
@@ -1047,20 +1048,26 @@ def _citations(value):
             yield from _citations(item)
 
 
-def test_every_citation_of_the_cards_and_the_path_resolves_in_the_evidence_part(comparison_walk):
-    """Each number a card or a path line cites, and each card's `cites`, is served by `--part evidence` at the cited
-    record and path, with the cited value (#306 item 4)."""
+# Debt of #450: `claims` (T19c, #475) cites each criterion bound at the reference's MAE path, which holds the reference's
+# error and not the bound (`claims.py` `_criterion`); the evidence part cannot resolve it until claims cites a served bound.
+UNRESOLVED_PARTS = ("claims",)
+
+
+def test_every_citation_of_the_read_resolves_in_the_evidence_part(comparison_walk):
+    """Each citation of the `--part all` read (cards, their cites and verdicts, the path's lines, the glossary's
+    examples, the predictions, the pause and the pills) is served by `--part evidence` at the cited record and path,
+    with the cited value (#306 item 4). `UNRESOLVED_PARTS` is named Debt."""
     _, reads, _, _ = comparison_walk
     for state in KEPT_STATES:
         read = json.loads(reads[f"{state}.all"])
         by_id = json.loads(reads[f"{state}.evidence"])["values"]["byId"]
-        cited = [*_citations(read["cards"]), *_citations([row["value_words"] for row in read["steps"]["list"]])]
+        cited = list(_citations({key: value for key, value in read.items() if key not in UNRESOLVED_PARTS}))
         assert cited, state
         for record_id, path, value in cited:
             served = _resolved(by_id, record_id, path)
-            assert isinstance(served, (int, float)) and math.isclose(served, value, rel_tol=1e-9, abs_tol=1e-12), (
-                state, record_id, path, value, served,
-            )
+            assert isinstance(served, (int, float)) and isinstance(value, (int, float)) and math.isclose(
+                served, value, rel_tol=1e-9, abs_tol=1e-12,
+            ), (state, record_id, path, value, served)
 
 
 def test_the_kept_reads_are_the_walks_own(comparison_walk):
