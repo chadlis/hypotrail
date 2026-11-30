@@ -12,7 +12,7 @@ from test_parity_walk import _adopt_drafted_preparation
 from test_tabular_run import execute
 from test_tabular_split_pause import _advance
 
-from hypotrail.core import artifacts, canonical, decisions, scorers, study as layout, write_journal
+from hypotrail.core import artifacts, canonical, decisions, scorers, study as layout, study_write, write_journal
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.tabular import development, diagnostics, exploration_records, models_records
 from hypotrail.ml.tabular.configuration import Preparation
@@ -92,6 +92,36 @@ def test_models_progress_recovers_the_exact_recorded_development_prefix(tmp_path
     assert progress() == bind() == (None, None)
     with pytest.raises(IntegrityError, match="Models"):
         bind(preparation={**prepared, "cited_ids": [spec["revision"]]})
+    _, distributions = selected
+    distribution_id, distribution = distributions["horsepower"]
+    distribution_end = next(
+        index for index, entry in enumerate(anchor) if any(item["id"] == distribution_id for item in entry.get("written", ()))
+    )
+    preparation_end = prepared["write_sequence"]
+    assert 2 < distribution_end < preparation_end
+    misplaced = deepcopy(anchor)
+    misplaced[preparation_end - 1:preparation_end + 1] = anchor[distribution_end - 1:distribution_end + 1]
+    misplaced[distribution_end - 1:distribution_end + 1] = anchor[preparation_end - 1:preparation_end + 1]
+    with pytest.raises(IntegrityError, match="Models"):
+        bind(misplaced, preparation={**prepared, "write_sequence": distribution_end})
+
+    for wrong in (None, "synthetic-other-structure-request"):
+        mismatched = deepcopy(anchor)
+        for entry in mismatched[distribution_end - 1:distribution_end + 1]:
+            assert entry["request_id"] == distribution["request_id"]
+            entry["request_id"] = wrong
+        with pytest.raises(IntegrityError, match="Models"):
+            bind(mismatched)
+
+    marked_target = deepcopy(anchor)
+    marked_target[distribution_end]["written"][1]["kind"] = study_write.TARGET_LOOK
+    with pytest.raises(IntegrityError, match="Models"):
+        bind(marked_target)
+
+    duplicate = deepcopy(anchor)
+    duplicate[0:2] = anchor[distribution_end - 1:distribution_end + 1]
+    with pytest.raises(IntegrityError, match="Models"):
+        bind(duplicate)
     results = []
     for index, configuration in enumerate(("mean_baseline", "linear")):
         code, ran, err = execute(study, configuration, sequence=len(anchor) + 4 * index, request_id=requests[index])

@@ -5,7 +5,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
-from hypotrail.core import artifacts, canonical, contracts, evaluator, exposure, revisions, scorers, study_write, write_journal
+from hypotrail.core import artifacts, canonical, contracts, evaluator, explorations, exposure, revisions, scorers, study_write, write_journal
 from hypotrail.core import study as layout
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
@@ -247,8 +247,10 @@ def models_evidence(
 
     evaluator.refuse_protected(spec, stage=_STAGE)
     quality, distributions = evidence
-    quality_id, quality_record = quality
-    cited = {quality_id, *(identifier for identifier, _ in distributions.values())}
+    _, quality_record = quality
+    selected = (quality, *distributions.values())
+    cited = {identifier for identifier, _ in selected}
+    requests = {record["request_id"] for _, record in selected}
     memberships = next((entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == "memberships"), None)
     offset = preparation.get("write_sequence")
     continuation_offset = continuation.get("write_sequence")
@@ -259,6 +261,7 @@ def models_evidence(
         or preparation.get("question_id") != "journey:preprocessing"
         or preparation.get("revision") != spec["revision"] or preparation.get("option_id") not in ("draft", "default")
         or sorted(preparation.get("cited_ids") or ()) != sorted({spec["revision"], *cited})
+        or len(cited) != len(selected) or len(requests) != len(selected)
         or memberships is None or measure not in declaration["error_metrics"]
         or quality_record.get("study_revision") != spec["revision"]
         or quality_record.get("development_sha256") != development_sha256
@@ -269,6 +272,15 @@ def models_evidence(
         entries[offset - 1:offset + 1], study_write.DECIDE, preparation["request_id"], study_write.DECISION,
     )
     if decision_id != preparation.get("decision_id"):
+        raise _invalid_prefix()
+    expected = {
+        explorations.ExplorationWrite(identifier, record["request_id"], False) for identifier, record in selected
+    }
+    recorded = [
+        write for write in explorations.completed_writes(entries[:offset - 1], require_exact_marks=True)
+        if write.identifier in cited or write.request in requests
+    ]
+    if len(recorded) != len(expected) or set(recorded) != expected:
         raise _invalid_prefix()
     draft = draft_from_verified_evidence(study, spec, declaration, evidence, kept_uncertain)
     declared = Preparation.from_workload(declaration, kept_uncertain=kept_uncertain)
