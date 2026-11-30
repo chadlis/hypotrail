@@ -453,6 +453,9 @@ def build_parser() -> argparse.ArgumentParser:
     decide.add_argument(
         "--question-id", metavar="ID", help="the id of the pending question answered (`status --json`); given with --option-id"
     )
+    decide.add_argument(
+        "--review-step", choices=("success_criterion",), help="record a reviewed proposal for a previously adopted success criterion",
+    )
     decide.add_argument("--option-id", metavar="ID", help="the id of the option chosen among the pending question's options; given with --question-id")
     decide.add_argument(
         "--words-file",
@@ -1977,11 +1980,14 @@ def _journey_choice(study, spec, pause, option_id):
 def _decide(args) -> int:
     from hypotrail.core import decisions
 
-    if args.question_id in ("journey:model_variant", "journey:model_choice"):
+    if args.review_step is not None and args.question_id != f"journey:{args.review_step}":
+        raise InvalidInputError("INVALID_ARGUMENTS", "--question-id must match --review-step", stage="decide")
+    if args.review_step is not None or args.question_id in ("journey:model_variant", "journey:model_choice"):
         from hypotrail.ml.tabular import journey
 
         record, replayed = journey.record_model_decision(
-            args.study, step=args.question_id.removeprefix("journey:"), request_id=args.request_id, read_sequence=args.read_sequence, question=args.question,
+            args.study, step=args.question_id.removeprefix("journey:"), review_step=args.review_step, request_id=args.request_id,
+            read_sequence=args.read_sequence, question=args.question,
             option=args.option, option_id=args.option_id, author=args.author, source=args.source, cited_ids=args.artifact,
             words=args.words, channel=args.channel, by=args.by,
         )

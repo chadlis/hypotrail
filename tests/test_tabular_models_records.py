@@ -923,17 +923,52 @@ def _check_selected_model_decision(tmp_path, native, proposal, monkeypatch):
     assert code == 0 and not err and replay["replayed"] and replay["decision"] == receipt["decision"]
     assert len(write_journal.entries(choice_study)) == len(snapshot) + 2
 
-    # The generic criterion writer inventories Assessments. Remove the malformed decoy from this fixture copy.
+    # The ordinary unflagged Decision inventories Assessments before it checks the current pause.
     shutil.rmtree(choice_study / layout.ASSESSMENTS_DIR / "fff00000-0000-4000-8000-000000000001")
-    criterion = {
-        "question_id": "journey:success_criterion", "option_id": "mae_reduction:0.2",
-        "question": "Which synthetic threshold?", "option": "Twenty percent", "author": "proxy",
-        "source": "Synthetic fixture", "cited_ids": [proposal["cited_ids"][0]], "words": None,
-    }
-    decisions.decide(
-        choice_study, author="proxy", request_id="synthetic-revised-criterion", read_sequence=len(snapshot) + 2,
-        prepare_answer=lambda _: criterion,
+    code, reviewed, err = run_json("journey", "--study", choice_study, "--step", "success_criterion", "--value", "0.2", "--part", "pause")
+    assert code == 0 and not err, reviewed
+    criterion = reviewed["pause"]
+    revise = (
+        "decide", "--study", choice_study, "--author", "proxy", "--source", "Synthetic fixture",
+        "--question-id", "journey:success_criterion", "--option-id", criterion["value"]["id"],
+        "--question", criterion["question"], "--option", criterion["options"][0]["label"],
+        "--artifact", proposal["cited_ids"][0], "--read-sequence", len(snapshot) + 2, "--request-id", "synthetic-revised-criterion",
     )
+    code, denied, _ = run_json(*revise)
+    assert code != 0 and denied["error"]["code"] == "INVALID_ARGUMENTS"
+    explicit = (*revise, "--review-step", "success_criterion")
+    before_review = write_journal.entries(choice_study)
+    for step in ("error_metric", "success_criterion"):
+        prior, = (row for row in models_records.owned_decisions(choice_study) if row.get("question_id") == f"journey:{step}")
+        prior_path, = (choice_study / decisions.DECISIONS_DIR).glob(f'*-{prior["decision_id"]}.json')
+        original = prior_path.read_bytes()
+        prior_path.write_bytes(canonical.dumps({**prior, "question": "Changed synthetic proposal"}))
+        code, refused, _ = run_json(*explicit)
+        assert code != 0 and refused["error"]["code"] == "INVALID_ARGUMENTS"
+        assert write_journal.entries(choice_study) == before_review
+        prior_path.write_bytes(original)
+    for overrides, expected in (
+        (("--question-id", "journey:split"), "INVALID_ARGUMENTS"),
+        (("--option-id", "rmse_reduction:0.2"), "INVALID_ARGUMENTS"),
+        (("--question", "Synthetic mismatched threshold"), "INVALID_ARGUMENTS"),
+        (("--artifact", proposal["cited_ids"][1]), "INVALID_ARGUMENTS"),
+        (("--read-sequence", len(snapshot)), "STUDY_CHANGED"),
+    ):
+        code, refused, _ = run_json(*explicit, *overrides)
+        assert code != 0 and refused["error"]["code"] == expected
+        assert write_journal.entries(choice_study) == before_review
+    with monkeypatch.context() as guard:
+        guard.setattr(layout, "assessment_records", no_inventory)
+        guard.setattr(layout, "comparison_records", no_inventory)
+        guard.setattr(development, "read", no_inventory)
+        guard.setattr(journey, "read", no_inventory)
+        code, revised, err = run_json(*explicit)
+    assert code == 0 and not err, revised
+    assert revised["decision"]["option_id"] == "mae_reduction:0.2" and revised["decision"]["author"] == "proxy"
+    code, replay, err = run_json(*explicit)
+    assert code == 0 and not err and replay["replayed"] and replay["decision"] == revised["decision"]
+    code, conflict, _ = run_json(*explicit, "--option", "Synthetic changed text")
+    assert code != 0 and conflict["error"]["code"] == "REQUEST_CONFLICT"
     code, reopened, err = run_json("journey", "--study", choice_study, "--part", "pause")
     assert code == 0 and not err, reopened
     assert reopened["pause"]["id"] == "model_choice" and reopened["pause"]["kind"] == "choice"
