@@ -523,3 +523,57 @@ def test_a_small_special_value_a_small_folded_group_and_a_small_null_band_keep_c
     served = _question_of(Features(), "explore.features")
     assert served["status"] == "pending" and served["reading"] is None
     assert served["chart_data"] is None or "observed" not in json.dumps(served["chart_data"])
+
+
+def test_the_evidence_part_serves_no_small_statistic_of_its_recorded_explorations(monkeypatch):
+    """Through `evidence()`, as the panel reads it: the planted records of a 6-row special value, a 5-row folded group
+    and a null band with one large group among three keep their counts and flags only."""
+    from hypotrail.ml.tabular import step_cards
+
+    special_id, mean_by_id = "exploration-" + "3" * 64, "exploration-" + "4" * 64
+    records = {
+        special_id: {"analysis": "special_values", "column": None, "partition": "dev", "values": {"special_values": [
+            {"column": "horsepower", "value": "?", "n_rows": 6, "share": 6 / 318, "mean_target": 26.4},
+        ], "co_occurrence": []}},
+        mean_by_id: {"analysis": "mean_by", "column": "car_name", "partition": "dev", "values": {
+            "column": "car_name", "groups": [
+                {"value": "a", "n_rows": 60, "mean": 30.0, "sd": 1.0, "small_count": False},
+                {"value": "b", "n_rows": 4, "mean": 25.0, "sd": 1.0, "small_count": True},
+                {"value": "(other values)", "n_rows": 5, "mean": 12.0, "sd": 1.0, "small_count": True},
+            ],
+            "other": {"n_values": 40, "n_rows": 5, "mean": 12.0},
+            "null_band": {"chart": {"statistic": "spread", "observed": 18.0, "null_min": 1.0, "null_max": 2.0,
+                                    "outside": True}, "shuffles": 19},
+        }},
+    }
+
+    class Planted(_Planted):
+        def __init__(self):
+            super().__init__()
+            self.rows = {"train_eda": {"results": list(records)}}
+            self.declaration = {"memberships": {"dev": 318, "public_check": 80, "folds": 5}}
+            self.spec = {"revision": "0" * 64, "artifacts": []}
+
+        def exploration(self, identifier):
+            return records.get(identifier)
+
+        def models_assessments(self):
+            return None
+
+        def comparisons(self):
+            return {}
+
+        def final(self):
+            return None
+    monkeypatch.setattr(step_cards, "build", lambda x, select=None, data_card=None: None)
+    by_id = step_cards.evidence(Planted())["values"]["byId"]
+    special = by_id[special_id]["values"]["special_values"][0]
+    assert "mean_target" not in special and special["n_rows"] == 6
+    values = by_id[mean_by_id]["values"]
+    assert values["other"] == {"n_values": 40, "n_rows": 5}
+    assert values["null_band"]["chart"] == {"statistic": "spread", "outside": True}
+    assert [sorted(group) for group in values["groups"][1:]] == [["n_rows", "small_count", "value"]] * 2
+    served = json.dumps(by_id)
+    for statistic in ("26.4", "25.0", "12.0", "18.0"):
+        assert statistic not in served, statistic
+    assert records[mean_by_id]["values"]["other"]["mean"] == 12.0  # the records themselves are untouched

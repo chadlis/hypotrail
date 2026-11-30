@@ -641,9 +641,7 @@ def f_explore_features(x: Evidence) -> Fill:
     data = {"column": values["column"], "result_id": identifier, "groups": [
         {"value": group["value"], "n_rows": group["n_rows"], **({} if group.get("small_count") else {"mean": group["mean"]})}
         for group in groups
-    ], "null_band": (lambda chart: _band_flags(chart) if _small_null_band(values) else chart)(
-        (values.get("null_band") or {}).get("chart"),
-    )}
+    ], "null_band": (values.get("null_band") or {}).get("chart")}  # two large groups or more: the band is theirs
     return _fill(variant="outside" if outside else "inside", slot=identifier, values=cited,
                  words={"target": _column(x.target), "column": _column(values["column"])},
                  other_charts=[_other(x, other, "trend_by_bins", f"eda.mean_by:{item['column']}") for other, item in ranked[1:]],
