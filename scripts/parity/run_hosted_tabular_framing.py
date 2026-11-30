@@ -158,16 +158,13 @@ def replay_framing(command, study, expected):
     check_pause(read("--step", "train_eda"), expected[8], sequence)
     advance("train_eda", 12, 7)
 
-    # The old read describes the pending Models position internally. The actual picker
-    # is still the Exploration action and is independently checked on the current view.
-    check_pause(read("--step", "train_eda"), expected[9], sequence)
-    read_ready = {
-        "recap": expected[9]["recap"],
-        "pause": {**expected[9]["pause"], "id": "train_eda", "position": expected[8]["pause"]["position"]},
-    }
+    # The kept read has Models current (position 10, nine completed) while the picker
+    # answers the Exploration step: the current and explicit reads serve that same pause.
+    read_ready = {"recap": expected[9]["recap"], "pause": {**expected[9]["pause"], "id": "train_eda"}}
+    check_pause(read("--step", "train_eda"), read_ready, sequence)
     current = read()
     check_pause(current, read_ready, sequence)
-    require(current["ledger"]["target_looks"] == 7)
+    require(current["steps"]["current"] == {"step": "models", "n": 10} and current["ledger"]["target_looks"] == 7)
 
 
 def main(argv):

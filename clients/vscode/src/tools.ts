@@ -163,6 +163,29 @@ function confirmation(study: string, input: DecideInput): string {
   ].join("\n");
 }
 
+// The final test is opened by the person in the extension's own modal, which VS Code's "Always Allow" for the tool does not
+// skip (Parity v1 T18, OD-2). The CLI then checks the Write sequence read under the Study's writer lock, so a Study written to
+// while the dialog was open refuses the opening.
+const FINAL_TEST_QUESTION = "journey:final_test";
+const OPEN_FINAL_TEST = "Open the final test";
+const FINAL_TEST_MODAL = "Open the final test once, for the Configuration this Decision cites?";
+
+function finalTestDetail(study: string, input: DecideInput): string {
+  return [
+    `Study folder: ${json(study)}`,
+    `Option: ${json(input.option)}`,
+    `Cited ids: ${(input.cited_ids as string[]).map(json).join(", ")}`,
+    "",
+    "The chosen Configuration and the reference are then measured once on the final-test rows. Their figures are the result, even a disappointing one, and anything changed later is labelled \"after the final test\".",
+  ].join("\n");
+}
+
+async function finalTestConfirmed(study: string, input: DecideInput): Promise<boolean> {
+  if (input.question_id !== FINAL_TEST_QUESTION) return true;
+  const choice = await vscode.window.showWarningMessage(FINAL_TEST_MODAL, { modal: true, detail: finalTestDetail(study, input) }, OPEN_FINAL_TEST);
+  return choice === OPEN_FINAL_TEST;
+}
+
 export const decideTool: vscode.LanguageModelTool<DecideInput> = {
   // Runs the checks and the walk and nothing else: it starts no process and writes nothing. A refusal is thrown, so
   // that no confirmation is asked for a Decision that would not be sent.
@@ -177,6 +200,9 @@ export const decideTool: vscode.LanguageModelTool<DecideInput> = {
     const input = options.input;
     const resolved = await checked(input);
     if ("refusal" in resolved) return answer(resolved.refusal);
+    if (!(await finalTestConfirmed(resolved.study, input))) {
+      return answer(`Nothing was sent to the CLI: the user did not open the final test in the extension's dialog. Ask the user whether to open it, then call ${DECIDE} again.`);
+    }
     const source = sourceOf(input);
     const outcome = await recordDecision(ROOT, resolved.study, {
       question: input.question as string,
@@ -502,3 +528,5 @@ export const runTool: vscode.LanguageModelTool<RunInput> = {
     return answer(runAnswer(checked.args, await runCommand(ROOT, checked.args)));
   },
 };
+
+export { studyOf };
