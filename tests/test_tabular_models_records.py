@@ -1241,6 +1241,65 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
     assert view["pills"]["final_test"]["state"] == "opened"
     assert view["pills"]["final_test"]["exposures"] == 3
     assert write_journal.entries(study) == journal
+    if linear:
+        _check_criterion_reopens_only_after_final(study, spec, workload, inputs, records, criterion, monkeypatch)
+
+
+def _check_criterion_reopens_only_after_final(study, spec, workload, inputs, records, criterion, monkeypatch):
+    opening = inputs["confirmed_opening"]
+    synthetic_records = {**records, opening["decision_id"]: opening}
+
+    def append_fixture(record, *, identifier, request_id):
+        with lock.writer_lock(study):
+            sequence = write_journal.write_sequence(study)
+            record = dict(record, decision_id=identifier, request_id=request_id,
+                          read_sequence=sequence, write_sequence=sequence + 1)
+            anchor = {"command": study_write.DECIDE, "request_id": request_id}
+            for position, item in enumerate((
+                dict(anchor, phase=write_journal.BEGIN),
+                dict(anchor, phase=write_journal.END, outcome=write_journal.COMPLETED,
+                     written=[{"kind": study_write.DECISION, "id": identifier}]),
+            ), sequence + 1):
+                file = study / write_journal.JOURNAL_DIR / f"{position:06d}.json"
+                file.write_bytes(canonical.dumps(item))
+            # The confirmed and personal Decisions exist only inside the test.
+            synthetic_records[identifier] = record
+        return record
+
+    def read():
+        with lock.reader_lock(study):
+            sequence = write_journal.write_sequence(study)
+            summary = models_records.completed_final_summary_under_lock(study, **{**inputs, "read_sequence": sequence})
+            assert summary is not None
+            return journey.read(study, spec, workload, part="path", since=None, language="en", completed_final=summary.opening)
+
+    with monkeypatch.context() as guard:
+        guard.setattr(models_records, "verified_decision_index", lambda *_: synthetic_records)
+        citations = (uid(7), uid(9), uid(11))
+        conclusion = {
+            **opening, "question_id": "journey:conclusion", "option_id": "keep_baseline",
+            "option": "Synthetic conclusion", "cited_ids": sorted([spec["revision"], *citations]),
+        }
+        append_fixture(conclusion, identifier=uid(200), request_id="synthetic-completed-conclusion")
+        before = read()
+        assert before["steps"]["current"] is None
+        before_rows = {row["step"]: row for row in before["steps"]["list"]}
+        assert before_rows["success_criterion"]["decision"]["option_id"] == "mae_reduction:0.1"
+        changed = append_fixture(
+            {**criterion, "option_id": "mae_reduction:0.2", "option": "Synthetic 20% criterion"},
+            identifier=uid(201), request_id="synthetic-later-criterion",
+        )
+        after = read()
+
+    assert after["steps"]["current"] == {"step": "model_choice", "n": 12}
+    assert [row["step"] for row in after["steps"]["list"] if row["reopened"]] == ["model_choice", "conclusion"]
+    rows = {row["step"]: row for row in after["steps"]["list"]}
+    assert rows["success_criterion"]["decision"]["option_id"] == changed["option_id"]
+    assert rows["model_choice"]["results"] == before_rows["model_choice"]["results"]
+    assert rows["final_test"] == before_rows["final_test"]
+    assert rows["conclusion"]["results"] == list(citations)
+    assert after["pills"]["final_test"]["state"] == "changed"
+    assert after["pills"]["final_test"]["exposures"] == 3
 
 
 def _check_alternative_conclusion_proposals(study, spec, workload, final):
