@@ -1069,7 +1069,7 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
             assert picker["position"] == {"step_id": "conclusion", "n": 14, "total": 14, "completed": 13}
             assert picker["question"] == approved["question"]
             assert picker["options"] == [
-                {"id": item["id"], "label": item["label"], "recommended": bool(item.get("recommended"))}
+                {"id": item["id"], "label": item["label"], "recommended": item["rec"]}
                 for item in approved["options"]
             ]
             assert picker["recommended"] is None and not picker["delegable"]
