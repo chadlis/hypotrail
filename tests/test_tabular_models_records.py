@@ -1034,7 +1034,17 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
         opening_id, citations, opening["write_sequence"], canonical.digest([spec["study_id"], journal]),
     )
     replay = models_records._choice_state
+    split = journey.current_split
+    preparation_evidence = journey.preparation_evidence
     superseded = False
+
+    def selected_split(*args, **kwargs):
+        assert kwargs["selected_only"]
+        return split(*args, **kwargs)
+
+    def selected_preparation_evidence(*args, **kwargs):
+        assert kwargs["selected_only"]
+        return preparation_evidence(*args, **kwargs)
 
     def observed_replay(evidence, entries, metric, comparison_end, comparisons, *, completed_final):
         assert completed_final is final
@@ -1045,6 +1055,8 @@ def _check_completed_path(study, spec, workload, model_choice, monkeypatch):
     with monkeypatch.context() as guard:
         guard.setattr(models_records, "verified_decision_index", lambda study, entries: {**records, opening_id: opening})
         guard.setattr(models_records, "_choice_state", observed_replay)
+        guard.setattr(journey, "current_split", selected_split)
+        guard.setattr(journey, "preparation_evidence", selected_preparation_evidence)
         with lock.reader_lock(study):
             view = journey.read(study, spec, workload, part="path", since=None, language="en", completed_final=final)
             with pytest.raises(IntegrityError):
@@ -1126,3 +1138,19 @@ def _check_native_tuned_adoption(tmp_path, source, spec, linear_id, monkeypatch)
     commands = current["steps"]["current"]["work"]["commands"]
     assert len(commands) == 1 and "--config=ridge_nested_cv" in commands[0]["arguments"]
     assert len(write_journal.entries(study)) == len(before) + 2
+
+
+def test_completed_path_rejects_a_foreign_workload_before_reading(tmp_path, monkeypatch):
+    spec = {"domain": "regression", "study_id": "synthetic-study"}
+    workload = {"path": "declared-workload.json"}
+    final = models_records.CompletedFinal("synthetic-opening", ("a", "b", "c"), 1, "synthetic-snapshot")
+    monkeypatch.setattr(layout, "read_owned_spec", lambda study: spec)
+    monkeypatch.setattr(layout, "tabular_workload_ref", lambda actual: workload)
+
+    def unexpected_journal(*args):
+        pytest.fail("The path read started before refusing the foreign Workload")
+
+    monkeypatch.setattr(models_records, "owned_journal", unexpected_journal)
+    with pytest.raises(IntegrityError):
+        journey.read(tmp_path, spec, {"path": "synthetic-other.json"}, part="path", since=None, language="en",
+                     completed_final=final)

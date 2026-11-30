@@ -405,7 +405,8 @@ def read(
         actual = layout.read_owned_spec(study)
         evaluator.refuse_protected(actual, stage="journey")
         if (
-            actual != spec or part != "path" or step != "current" or value is not None
+            actual != spec or actual["domain"] != "regression" or workload != layout.tabular_workload_ref(actual)
+            or part != "path" or step != "current" or value is not None
             or capture_models is not None or capture_model_proposal is not None or training_execution
         ):
             raise _completed_path_unavailable()
@@ -515,7 +516,7 @@ def read(
                     )
                 result = current_split(
                     study, spec, declaration, framing, development_sha256=pin, preparation_columns=preparation_columns,
-                    selected_only=quality_read or owned_models,
+                    selected_only=quality_read or owned_reads,
                 ) if pin else None
                 if result is not None:
                     framing_decisions.extend(criterion_history)
@@ -525,7 +526,7 @@ def read(
                     available = preparation_evidence(
                         study, spec, framing, development_sha256=pin,
                         distribution_columns=preparation_columns, marked_only=True, allow_partial=True,
-                        selected_only=quality_read or owned_models,
+                        selected_only=quality_read or owned_reads,
                     )
                     if available is not None:
                         quality, distributions = available
