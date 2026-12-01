@@ -20,7 +20,7 @@ import {
 type Kept = { args: string[]; exit: number; stdout: string };
 // The twin's texts that hold one of the Study's own figures (rows, target mean, model errors, final error), matched with the figures masked.
 const MASKED = [
-  "k-fold cross-validation: the development set (31", "**Target distribution**: How the values of the t",
+  "Step 0, discover the data. The development set i", "k-fold cross-validation: the development set (31", "**Target distribution**: How the values of the t",
   "**Mean absolute error (MAE)**: The average size ", "Holdout (final test): rows sealed since the star", "Proposal on the conclusion: \"You adopt the linea",
   ...Array(2).fill("You adopt the linear model: on the final test it"), "Recorded · Conclusion · You adopt the linear mod",
 ];
@@ -54,10 +54,12 @@ test("the scripted guide's chat equals the English twin's through the fourteen s
   // Each gap drops a bounded number of the twin's items: two "No pause" lines, four step 9 panel lines, and one item for each other gap.
   assert.equal(twin.gaps.length, GAPS.length + 1 + 3);
   // Every pause ends with its picker; the end offers the guide's two options, none recommended.
-  assert.deepEqual(walk.stream.at(-1), {
+  const { message: end, ...last } = walk.stream.at(-1) as Extract<Item, { kind: "picker" }>;
+  assert.deepEqual(last, {
     kind: "picker", question: END_QUESTION,
     options: [{ label: END_PRESENT, recommended: false }, { label: END_HANDOFF, recommended: false }],
   });
+  assert.ok(end?.endsWith(`\n\n${END_QUESTION}`), end);
   assert.equal(walk.stream.filter((item) => item.kind === "explain").length, 8);
   // The final test opens only through the extension's own modal (spec v2 §4.2).
   assert.deepEqual(stub.callsOf("showWarningMessage").map(({ args: argv }) => argv), [
@@ -68,6 +70,25 @@ test("the scripted guide's chat equals the English twin's through the fourteen s
   assert.ok(walk.details.every((details) => details.split("\n").every((line) => (
     /^Configuration \w+ · request \S+ · Observation set UUID$/.test(line)
   ))), walk.details.join("\n"));
+});
+
+test("each picker's question is the whole pause message of spec v2 §4.1, its quoted block directly above the closed question", async (t) => {
+  const { walk } = await replayed(t);
+  const pickers = walk.stream.filter((item): item is Extract<Item, { kind: "picker" }> => item.kind === "picker");
+  assert.equal(pickers.length, 24);
+  for (const picker of pickers) {
+    const message = picker.message ?? "";
+    const closed = picker.question.split("\n").at(-1)!;
+    assert.ok(message.endsWith(closed), message);
+    const restatement = picker.question.split("\n\n");
+    if (restatement.length > 1 && closed === "Do you adopt this decision?") {
+      // A decision: "> " and the restatement, then the closed question, and the plan's position or the guide's return above them.
+      assert.ok(message.endsWith(`\n\n> ${restatement.slice(0, -1).join("\n\n")}\n\n${closed}`), message);
+      assert.match(message, /^(?:.+\n\n)?(?:Current step: .+ \(\d+ of 14\)\.|Here is the decision again\.)\n\n/s);
+    }
+  }
+  // The first message gives the plan recap and the step-0 digest above the data card's question.
+  assert.match(pickers[0].message!, /^The plan, in order: .+\n\nStep 0, discover the data\. .+\n\nThe data card is shown\. Shall we move on/s);
 });
 
 test("the recorded Decisions carry the person's words verbatim with the picked or typed channel", async (t) => {
@@ -119,3 +140,4 @@ test("the comparison catches a changed word, a changed label, a lost recommendat
   assert.deepEqual(compare(changed(text, (item) => ({ ...item, text: (item as { text: string }).text.replace(/\.$/, " 400.") })), changed(text, (item) => ({ ...item, text: (item as { text: string }).text.replace(/\.$/, " 318.") }))).differences, []);
   assert.equal(unserialized("A. [{'text': \"It's \"}, {'text': '3.69', 'path': 'x'}, {'text': ' mpg.'}]"), "A. It's 3.69 mpg.");
 });
+

@@ -788,6 +788,7 @@ import re
 from _parity_late_walk import KEPT, KEPT_STATES, MODEL_CHOICE_WORDS, kept_reads, late_walk_study, read_pause
 from _parity_late_walk import answer as late_answer
 from _parity_late_walk import walk as late_walk
+from test_run_tool_end_to_end import the_tool
 
 
 def _chat(name):
@@ -821,6 +822,14 @@ def comparison_walk(tmp_path_factory):
                 reads["13-explicit"] = read_pause(study, "--step", "model_choice")
             if state in ("12b-model_variant-run", "13-model_choice-run", "15-final_test-run"):
                 reads[f"{state}-refused"] = _refused_while_no_late_choice_waits(study)
+            if state in EARLY_PICKS:
+                step, value, unoffered = EARLY_PICKS[state]
+                reads[f"{state}-explicit"] = read_pause(study, "--step", step, "--value", value)
+                reads[f"{state}-current"] = _current_picks(study, value, unoffered)
+                reads[f"{state}-tool"] = [
+                    the_tool(study.parent, {"study": str(study), "part": "pause", "value": each}, tool="hypotrail_read_study")["text"]
+                    for each in (value, unoffered)
+                ]
             if state == "14-model_choice-pause":
                 reads["14-linear"] = read_pause(study, "--step", "model_choice", "--value", "linear")
                 reads["14-current"] = _current_picks(study, "linear")
@@ -832,12 +841,21 @@ def comparison_walk(tmp_path_factory):
         yield study, reads, replies, kept
 
 
-def _current_picks(study, value):
+# The decision pauses whose "Change something" offers `choice_options`: the step, a value the pause offers, and one it does not.
+EARLY_PICKS = {
+    "03-feature_availability-pause": ("feature_availability", 'keep:["acceleration"]', 'keep:["horsepower"]'),
+    "05-error_metric-pause": ("error_metric", "rmse", "mape"),
+    "08-preprocessing-pause": ("preprocessing", "default", "standardized"),
+    "12-model_variant-pause": ("model_variant", 'variants:["ridge_stronger","hgb"]', 'variants:["random_forest"]'),
+}
+
+
+def _current_picks(study, value, unoffered="unoffered"):
     """T25: a value picked at the waiting choice, read at `--step=current`, and an unoffered one, with the journal before and after."""
     before = write_journal.entries(study)
     picked = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", value, "--json")
-    unoffered = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", "unoffered", "--json")
-    return picked, unoffered, before == write_journal.entries(study)
+    refused = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", unoffered, "--json")
+    return picked, refused, before == write_journal.entries(study)
 
 
 def _refused_while_no_late_choice_waits(study):
@@ -1047,6 +1065,28 @@ def test_a_pick_at_the_model_choice_or_the_conclusion_reads_at_the_current_step(
         assert code == 0 and err == "" and json.loads(raw) == reads[explicit], state
         assert refused != 0 and json.loads(refusal)["error"]["code"] in ("INVALID_ARGUMENTS", "ARGUMENTS_NOT_VALID"), state
         assert unchanged, state
+
+
+def test_a_pick_at_an_offering_decision_pause_reads_at_the_current_step(comparison_walk):
+    """Spec v2 §4.1: "A pick records nothing: the guide reads the pause again with the picked value", at `--step=current`."""
+    _, reads, _, _ = comparison_walk
+    verdicts = {}
+    for state, (_, value, _) in EARLY_PICKS.items():
+        explicit = reads[f"{state}-explicit"]
+        (code, raw, err), (refused, refusal, _), unchanged = reads[f"{state}-current"]
+        picked, unoffered = reads[f"{state}-tool"]
+        verdicts[state] = {
+            "explicit read takes the value": explicit["pause"]["value"]["id"] == value,
+            "current read equals it": (code, err) == (0, "") and json.loads(raw) == explicit,
+            "unoffered value refused": refused != 0 and json.loads(refusal)["error"]["code"] in ("INVALID_ARGUMENTS", "ARGUMENTS_NOT_VALID"),
+            "nothing written": unchanged,
+            # The guide's read tool reads the same pick at the current step and refuses the unoffered value.
+            "tool reads it": picked.split("\n", 1)[-1].startswith("{") and json.loads(picked.split("\n", 1)[1]).get("pause") == explicit["pause"],
+            "tool refuses the unoffered value": unoffered.startswith("The CLI refused the read"),
+        }
+    assert {state: [name for name, held in checks.items() if not held] for state, checks in verdicts.items()} == {
+        state: [] for state in EARLY_PICKS
+    }
 
 
 def test_state_eleven_runs_the_models_after_the_exploration_continue(comparison_walk):

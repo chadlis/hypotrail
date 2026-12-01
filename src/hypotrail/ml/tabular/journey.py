@@ -150,17 +150,6 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
     return None
 
 
-def late_choice_may_wait(study: Path) -> bool:
-    """Whether the model choice or the conclusion can be the pause the journey waits at: once a Variants Decision exists.
-
-    The guide reads every pick at `current` (spec v2 §4.1); the model choice and the conclusion read a picked value at their own
-    step, so the CLI asks the journey itself which pause waits, and reads the pick there only when it is one of these choices. This is
-    not a second copy of the journey's rule, only the step order: before any Variants Decision, neither choice can wait, so a picked
-    value the current pause does not take is refused without reading the journey.
-    """
-    return bool(decisions.history(study, question_id=f"journey:{_MODEL_VARIANT}"))
-
-
 def declared_choice(pause: Mapping, option_id: str) -> dict | None:
     """Resolve the declared prediction moment or split from the current Decision pause."""
     if (
@@ -568,6 +557,7 @@ def read(
             explanation = content["steps"][_DISCOVER_DATA]
             context = {"question": copy["pickers"]["questions"]["data_card"]}
             templates = {
+                "digest": _discover_digest(declaration, copy),
                 "explain": [
                     f'**{term["term"]}**: {term["definition"]}',
                     *(explanation[key] for key in ("context", "method", "interpretation", "consequence")),
@@ -576,6 +566,7 @@ def read(
             }
             if declaration["data_source"] == AUTO_MPG_DATA_SOURCE:
                 facts = {"observation_unit": copy["feature_and_measure_proposals"]["feature_observation_unit"]}
+            values = _declared_counts(spec, workload, declaration)
         elif (
             current["step"] == _PREDICTION_TIME and spec["workload"] == "auto_mpg"
             and declaration["prediction_moment"] == _AUTO_MPG_PREDICTION_MOMENT
@@ -631,14 +622,7 @@ def read(
                     *(explanation[key] for key in ("context", "method", "consequence")),
                 ],
             }
-            workload_id = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
-            counts = declaration["memberships"]
-            # These are frozen declaration counts, available before the split or final test runs.
-            values = {
-                "development_rows": CitedValue(counts[DEV], f"memberships.{DEV}", workload_id, "int"),
-                "folds": CitedValue(counts["folds"], "memberships.folds", workload_id, "int"),
-                "sealed_rows": CitedValue(counts[PUBLIC_CHECK], f"memberships.{PUBLIC_CHECK}", workload_id, "int"),
-            }
+            values = _declared_counts(spec, workload, declaration)
         elif current["step"] == _ERROR_METRIC and _approved_error_metric(declaration):
             context, templates = _measure_review(declaration, None)
             guide_copy = copy["guide"]
@@ -819,6 +803,34 @@ def _feature_review(spec, workload, value: str | None = None) -> tuple[guide.Pau
         "label": words.format(count=len(uncertain), columns=", ".join(uncertain)),
     }
     return {"restatement": proposal, "alternatives": [alternative]}, {"value": {"id": default, "words": proposal}}
+
+
+def _declared_counts(spec, workload, declaration) -> dict[str, NamedValue]:
+    """The frozen declaration's counts, available before the split or the final test runs."""
+    workload_id = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
+    counts = declaration["memberships"]
+    return {
+        "development_rows": CitedValue(counts[DEV], f"memberships.{DEV}", workload_id, "int"),
+        "folds": CitedValue(counts["folds"], "memberships.folds", workload_id, "int"),
+        "sealed_rows": CitedValue(counts[PUBLIC_CHECK], f"memberships.{PUBLIC_CHECK}", workload_id, "int"),
+    }
+
+
+def _discover_digest(declaration, copy) -> list[str]:
+    """The old step-0 digest of the data card: the development rows, the sealed final test, the target, what the card shows."""
+    from .explore import SAMPLE_ROWS
+
+    zero = copy["legacy_zero_copy"]
+    card = copy["guide"]["data_card"]
+    # The "int" format groups thousands, as the old `{development_rows:,}` did; a slot takes a bare name.
+    counted = zero["discover_with_count"].replace("{development_rows:,}", "{development_rows}")
+    target = card["target"].format(target=declaration["target_column"], target_suffix=f' ({declaration["target_unit"]})')
+    # The old digest wrote the sample's size in words: "eight development rows".
+    rows_in_words = {8: "eight"}[SAMPLE_ROWS]
+    return [
+        zero["discover_prefix"] + counted, card["sealed"], target,
+        card["explanation"].format(sample_rows_in_words=rows_in_words),
+    ]
 
 
 def _feature_digest(study, spec, declaration, guide_copy) -> tuple[list[str], dict[str, NamedValue]]:
