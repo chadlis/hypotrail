@@ -360,7 +360,7 @@ def _respond(study, read, value=None, *, request_id):
 def _drive(study, picks):
     """Answer every pause with `picks[step]`, the default otherwise, and run the work between pauses, up to the end.
 
-    Returns the work texts the read announced before each run, by step.
+    Returns the work texts the read announced before each piece of work, by step.
     """
     from _parity_late_walk import advance
 

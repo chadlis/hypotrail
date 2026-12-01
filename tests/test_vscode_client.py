@@ -821,6 +821,7 @@ TOOLS = {
             "value_id": {"type": "string"},
             "words": {"type": "array", "items": {"type": "string"}},
             "restatement": {"type": "string"},
+            "moment_message": {"type": "string"},
             "read_sequence": {"type": "integer", "minimum": 0},
         },
         "required": ["study", "pause_id", "option_id", "read_sequence"],
