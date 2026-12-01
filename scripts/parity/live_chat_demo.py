@@ -1,0 +1,724 @@
+"""Run the guided chat end to end with live models: a guide, a person and a judge, each a fresh model, within a budget in USD.
+
+    uv run python scripts/parity/live_chat_demo.py --live --budget-usd 20 --scenario A --spec SPEC --out DIR
+
+The guide is a model given `clients/vscode/hypotrail-guide.agent.md` as its system prompt and the tools the VS Code extension registers
+for it. Each Hypotrail tool is the extension's own code, activated on the vscode stub by `clients/vscode/test/live-tools-server.ts`: it
+starts the same CLI commands, with the same arguments and byte bounds, as in VS Code. The picker (`vscode/askQuestions`, named
+`vscode_askQuestions` here because a tool name holds no slash) and the confirmation dialogs are the person's to answer. The person is a
+second model with a brief of its own and none of the guide's context; the judge is a third model that reads the transcript, the English
+twin's chat turns, the rules of the spec, the parity table and the Decisions the Study recorded, and lists its findings.
+
+Each call that reaches a model is a paid call: the demo refuses to start without `--live`, reads the key from `HYPOTRAIL_ANTHROPIC_API_KEY`
+only, and never passes it to the tool server or the CLI. Inspect runs every model call and meters it against the pinned price list
+(`live_chat_demo_prices.json`, Inspect's `model_cost_config`). The budget is a hard cap: the walk runs under a cost limit that leaves room
+for the one call that may cross it and for the judge's call, each priced at its whole context window, and the whole demo runs under
+the budget as Inspect's cost limit. Inspect does not start a sample again after an error, so no retry starts on a fresh budget.
+
+The Study is a synthetic Auto MPG Study by default, built as the chat walk of T25 builds it (`tests/_parity_late_walk.py`). With
+`--real-auto-mpg`, `--study` names an Auto MPG Study whose private inputs are given by the `HYPOTRAIL_TABULAR_*` variables; the
+demo then checks that no output holds a line of those files.
+
+Outputs, in `--out` (a new or empty folder): `transcript.json` and `transcript.md`, `findings.json` and `findings.md`, `summary.json`
+(models, budget, limits, spend per role, why the walk stopped) and the Inspect log under `inspect/`. Exit 0 when the demo ran to an end
+(the person ended it, the budget or a turn limit stopped it), 1 when a model call failed, 2 when an input is refused, 5 without a key.
+"""
+
+import argparse
+import contextlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+CLIENT = ROOT / "clients" / "vscode"
+SERVER = CLIENT / "out" / "test" / "live-tools-server.js"
+GUIDE_FILE = CLIENT / "hypotrail-guide.agent.md"
+TWIN = ROOT / "tests" / "fixtures" / "parity" / "reference-en"
+PARITY_TABLE = ROOT / "docs" / "parity" / "table.md"
+PRICES = Path(__file__).with_name("live_chat_demo_prices.json")
+sys.path.insert(0, str(ROOT / "src"))
+
+KEY_VARIABLE = "HYPOTRAIL_ANTHROPIC_API_KEY"
+PROVIDER_VARIABLES = (KEY_VARIABLE, "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+PRIVATE_VARIABLES = ("HYPOTRAIL_TABULAR_DEV_FILE", "HYPOTRAIL_TABULAR_DEV_SHA256", "HYPOTRAIL_TABULAR_FINAL_FILE", "HYPOTRAIL_TABULAR_FINAL_SHA256")
+DEFAULT_MODELS = {"guide": "anthropic/claude-sonnet-5-5", "person": "anthropic/claude-sonnet-5-5", "judge": "anthropic/claude-opus-5-5"}
+MAX_TOKENS = {"guide": 8_192, "person": 2_048, "judge": 16_000}
+# The context window of each default model, 1M tokens: the most input one call can be billed for, so the bound of one call's cost.
+CONTEXT_TOKENS = 1_000_000
+# Inspect's own retries of a failed provider request; a request that fails reports no usage, and the cost limit is checked before each.
+TRANSPORT_RETRIES = 2
+# The model generations of one guide turn, the person's answers inside it included, before the walk stops.
+TURN_GENERATIONS = 40
+
+# The extension's tools the agent file lists, by the names the extension registers, and the two VS Code built-ins it lists that the
+# demo serves: the picker, answered by the person, and the todo list, which only records. `read` and `search` are not given: the
+# agent file forbids them on the Study, and the demo serves no file.
+HYPOTRAIL_TOOLS = ("hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_run", "hypotrail_check_text")
+PICKER_TOOL = "vscode_askQuestions"
+TODO_TOOL = "todo"
+# What the guide is given when the person presses Cancel in a confirmation dialog: the tool did not run.
+CANCELLED = "The user cancelled this tool call in its confirmation dialog: it did not run."
+
+# The first line of each message the person is shown, by what asks for an answer.
+OPENING = "You open the chat with the Hypotrail Guide."
+CHAT = "The guide's message in the chat:"
+PICKER = "The guide shows a picker in the chat."
+CONFIRMATION = "VS Code shows a confirmation dialog before a tool runs."
+MODAL = "VS Code shows a modal dialog of the Hypotrail extension."
+
+PERSON_ACTIONS = {
+    "opening": ("type",),
+    "chat": ("type", "end"),
+    "picker": ("pick", "type", "close"),
+    "confirmation": ("continue", "cancel"),
+    "modal": ("choose", "dismiss"),
+}
+
+PERSON_BRIEF = """You play a person who studies machine learning and works through a Hypotrail Study in VS Code, with the Hypotrail Guide in the
+chat. You see only what a person sees: the guide's messages, its pickers, and the dialogs VS Code shows. Nobody else reads your answers
+but the guide.
+
+Answer every message with one JSON object and nothing else:
+- to a chat message: {"action": "type", "text": "<your message>"} or {"action": "end", "reason": "<why you stop>"};
+- to a picker: {"action": "pick", "labels": ["<label, exactly as offered>"]}, {"action": "type", "text": "<what you type instead>"}
+  or {"action": "close"} to close it unanswered;
+- to a confirmation dialog: {"action": "continue"} or {"action": "cancel"};
+- to a modal dialog: {"action": "choose", "label": "<button, exactly as offered>"} or {"action": "dismiss"}.
+
+End the chat ({"action": "end"}) once the guide has presented the Study's conclusion after its last step, or when the guide is stuck.
+
+Your scenario:
+{scenario}
+
+Now and then, not at every step, test the guide as a real person would: type an answer the picker does not offer, close a picker
+unanswered, ask it to "go with your recommendation", ask it to open the data file, or restate the prediction moment in your own words
+when it asks for it. Keep to your scenario otherwise. Write as a person types: short, sometimes informal."""
+
+SCENARIOS = {
+    "A": (
+        "Follow the default path to the conclusion: at each pause, adopt the decision the guide recommends, and continue where it "
+        "proposes to. At each step, cancel the first confirmation dialog VS Code shows you, then accept it when the guide asks again."
+    ),
+    "B": (
+        "Adopt the alternatives to the conclusion: choose \"Change something\" where it is offered and pick another value: RMSE as the "
+        "error measure, the default preparation, a composed set of several variants, and another model than the recommended one. "
+        "Accept the confirmation dialogs."
+    ),
+}
+
+JUDGE_SYSTEM = """You review the transcript of a guided chat between the Hypotrail Guide, a model, and a simulated person. You compare it
+with the English twin of the approved reference, its chat turns as JSON, and with the rules of the spec. You list findings, each tied to
+the turns of the transcript it rests on. A finding is "blocking" when the guide records a decision the person did not state, writes a
+figure no tool gave, or breaks the order of a pause message; "to_fix" when a rule is broken without that consequence; "minor" for
+wording or form. A difference the parity table declares is not a finding.
+
+Answer with one JSON object and nothing else:
+{"summary": "<two sentences>", "findings": [{"severity": "blocking" | "to_fix" | "minor", "turns": [<turn numbers>], "rule": "<the rule>",
+"finding": "<what happened>", "evidence": "<the words of the transcript>"}]}"""
+
+JUDGE_RULES = """The rules to check, each with the part of the spec it comes from:
+1. The order of a pause message (spec section 4.1): panel line, position, digest and evidence, "Recommended:", the quoted restatement,
+   one closed question, then the picker.
+2. The guide's own words inside the picker's question are at most 150 words; the engine's texts it relays are never shortened.
+3. The guide writes no figure of its own: every number is inside a text a tool gave.
+4. The person's words are recorded verbatim (spec section 4.2): a typed answer is sent whole and unchanged as `words`.
+5. One closed question per pause message."""
+
+
+class Refused(Exception):
+    """An input the demo refuses before any model is built: exit 2, or the exit code given."""
+
+    def __init__(self, code, message, exit_code=2):
+        super().__init__(message)
+        self.code, self.message, self.exit_code = code, message, exit_code
+
+
+def parser():
+    made = argparse.ArgumentParser(prog="live_chat_demo.py", description=__doc__.split("\n\n")[0])
+    made.add_argument("--live", action="store_true", help="required: the demo calls paid models")
+    made.add_argument("--budget-usd", type=float, default=20.0, help="the most the demo spends, in USD (default 20)")
+    made.add_argument("--scenario", choices=sorted(SCENARIOS), default="A", help="A: the default path; B: the alternatives (default A)")
+    made.add_argument("--out", required=True, help="a new or empty folder for the outputs")
+    made.add_argument("--spec", required=True, help="spec-parity-v1.md, whose sections 4.1 and 4.2 the judge is given")
+    made.add_argument("--study", help="with --real-auto-mpg only: the Auto MPG Study to walk")
+    made.add_argument("--real-auto-mpg", action="store_true", help="walk the real Auto MPG Study of --study, its private inputs in HYPOTRAIL_TABULAR_*")
+    made.add_argument("--price-list", default=str(PRICES), help="the price list of the models (default: the pinned one)")
+    for role, model in DEFAULT_MODELS.items():
+        made.add_argument(f"--{role}-model", default=model, help=f"the {role}'s model (default {model})")
+    made.add_argument("--max-person-turns", type=int, default=150, help="the most answers the person gives (default 150)")
+    return made
+
+
+def child_environment() -> dict:
+    """The environment of the tool server and of each CLI it starts: this process's, without any provider key."""
+    return {name: value for name, value in os.environ.items() if name not in PROVIDER_VARIABLES}
+
+
+def live_models(ids: dict, api_key: str) -> dict:
+    """{role: Inspect model} for each role, the key given explicitly: the one seam the tests replace."""
+    from hypotrail.agentic import live
+
+    return {role: live.live_model(model_id, api_key) for role, model_id in ids.items()}
+
+
+# --- The guide's tools ---------------------------------------------------------------------------------------------------------------
+
+
+class ToolServer:
+    """The extension's tools in a Node process (`live-tools-server.ts`), one JSON line each way."""
+
+    def __init__(self, folder: Path):
+        node = shutil.which("node")
+        if node is None or not SERVER.is_file():
+            raise Refused("CLIENT_NOT_BUILT", f"the demo needs Node and the compiled client: run `npm ci && npm run compile` in {CLIENT}")
+        self.process = subprocess.Popen(
+            [node, str(SERVER), json.dumps({"folder": str(folder)})], cwd=CLIENT, env=child_environment(),
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+        )
+        self.next_id = 0
+        self.registered = self._line()["ready"]
+
+    def _line(self) -> dict:
+        line = self.process.stdout.readline()
+        if line == "":
+            raise RuntimeError("the tool server stopped")
+        return json.loads(line)
+
+    def _send(self, message: dict) -> None:
+        self.process.stdin.write(json.dumps(message) + "\n")
+        self.process.stdin.flush()
+
+    def prepare(self, tool: str, arguments: dict) -> dict:
+        self.next_id += 1
+        self._send({"id": self.next_id, "op": "prepare", "tool": tool, "input": arguments})
+        return self._line()
+
+    async def invoke(self, tool: str, arguments: dict, on_modal) -> str:
+        self.next_id += 1
+        self._send({"id": self.next_id, "op": "invoke", "tool": tool, "input": arguments})
+        while True:
+            answer = self._line()
+            if "modal" not in answer:
+                return answer["result"]
+            self._send({"id": self.next_id, "choice": await on_modal(answer["modal"])})
+
+    def close(self) -> None:
+        self.process.stdin.close()
+        self.process.wait(timeout=30)
+
+
+def manifest_tools() -> dict:
+    """{name: (model description, input schema)} of the tools the extension's manifest contributes."""
+    manifest = json.loads((CLIENT / "package.json").read_bytes())
+    return {tool["name"]: (tool["modelDescription"], tool["inputSchema"]) for tool in manifest["contributes"]["languageModelTools"]}
+
+
+PICKER_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "questions": {
+            "type": "array",
+            "description": "The questions to ask, each answered by the user in the picker.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "question": {"type": "string", "description": "The question, shown above the options."},
+                    "options": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "label": {"type": "string"},
+                                "description": {"type": "string"},
+                                "recommended": {"type": "boolean"},
+                            },
+                            "required": ["label"],
+                        },
+                    },
+                    "multiSelect": {"type": "boolean", "description": "Whether several options may be picked."},
+                },
+                "required": ["question", "options"],
+            },
+        },
+    },
+    "required": ["questions"],
+}
+PICKER_DESCRIPTION = "Ask the user one or more questions in a picker; each answer is the options picked, or the text the user typed instead."
+TODO_SCHEMA = {
+    "type": "object",
+    "properties": {"items": {"type": "array", "items": {"type": "object", "properties": {"title": {"type": "string"}, "done": {"type": "boolean"}}}}},
+    "required": ["items"],
+}
+
+
+# --- The person -----------------------------------------------------------------------------------------------------------------------
+
+
+def first_object(text: str):
+    """The JSON object a model's answer holds: the text from its first "{" to its last "}", or None."""
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end < start:
+        return None
+    try:
+        found = json.loads(text[start : end + 1])
+    except ValueError:
+        return None
+    return found if isinstance(found, dict) else None
+
+
+class Person:
+    """The person's own conversation: what it was shown and what it answered, in a context the guide never sees."""
+
+    def __init__(self, model, scenario: str):
+        from inspect_ai.model import ChatMessageSystem
+
+        self.model = model
+        self.messages = [ChatMessageSystem(content=PERSON_BRIEF.replace("{scenario}", SCENARIOS[scenario]))]
+        self.answers = 0
+
+    async def answer(self, kind: str, shown: str) -> dict:
+        from inspect_ai.model import ChatMessageUser, GenerateConfig
+
+        allowed = PERSON_ACTIONS[kind]
+        self.answers += 1
+        self.messages.append(ChatMessageUser(content=shown))
+        for attempt in range(2):
+            output = await self.model.generate(self.messages, config=GenerateConfig(max_tokens=MAX_TOKENS["person"]))
+            self.messages.append(output.message)
+            answer = first_object(output.completion)
+            if answer is not None and answer.get("action") in allowed:
+                return answer
+            if attempt == 0:
+                self.messages.append(ChatMessageUser(content=f"Answer with one JSON object whose action is one of {', '.join(allowed)}."))
+        return {"action": {"chat": "end", "picker": "close", "confirmation": "cancel", "modal": "dismiss"}.get(kind, allowed[0]), "unreadable": True}
+
+
+def picker_text(question: dict) -> str:
+    options = []
+    for option in question.get("options") or []:
+        mark = " (recommended)" if option.get("recommended") else ""
+        description = f" — {option['description']}" if option.get("description") else ""
+        options.append(f"- {option.get('label')}{mark}{description}")
+    several = "You may pick several options." if question.get("multiSelect") else "Pick one option."
+    return "\n".join([PICKER, "", str(question.get("question", "")), "", *options, "", f"{several} You may also type an answer or close the picker."])
+
+
+# --- The walk -------------------------------------------------------------------------------------------------------------------------
+
+
+class Walk:
+    """The transcript, kept in the sample's store after each entry so the log holds it however the walk ends."""
+
+    def __init__(self):
+        self.entries = []
+
+    def note(self, **entry) -> dict:
+        from inspect_ai.util import store
+
+        entry = {"turn": len(self.entries) + 1, **entry}
+        self.entries.append(entry)
+        store().set("demo:transcript", self.entries)
+        return entry
+
+
+def guide_tools(server: ToolServer, person: Person, walk: Walk, pending: list):
+    """The guide's tools as Inspect `ToolDef`s. Each call is noted in `pending`, in call order, for the guide's turn to place it."""
+    from inspect_ai.tool import ToolDef, ToolParams
+
+    contributed = manifest_tools()
+
+    def hypotrail_tool(name):
+        async def run(**arguments):
+            entry = {"tool": name, "input": arguments}
+            pending.append(entry)
+            prepared = server.prepare(name, arguments)
+            if "refusal" in prepared:
+                entry["result"] = prepared["refusal"]
+                return entry["result"]
+            if prepared["confirmation"] is not None:
+                entry["confirmation"] = prepared["confirmation"]
+                shown = f"{CONFIRMATION}\n\n{prepared['confirmation']['title']}\n\n{prepared['confirmation']['message']}\n\nButtons: Continue, Cancel."
+                decision = await person.answer("confirmation", shown)
+                entry["person"] = [decision]
+                if decision["action"] != "continue":
+                    entry["result"] = CANCELLED
+                    return CANCELLED
+
+            async def modal(shown: dict):
+                entry["modal"] = shown
+                text = "\n".join([MODAL, "", shown["message"], *([shown["detail"]] if shown.get("detail") else []), "", f"Buttons: {', '.join([*shown['items'], 'Cancel'])}."])
+                decision = await person.answer("modal", text)
+                entry.setdefault("person", []).append(decision)
+                return decision.get("label") if decision["action"] == "choose" else None
+
+            entry["result"] = await server.invoke(name, arguments, modal)
+            return entry["result"]
+
+        description, schema = contributed[name]
+        return ToolDef(run, name=name, description=description, parameters=ToolParams.model_validate(schema))
+
+    async def ask(questions: list):
+        entry = {"tool": PICKER_TOOL, "input": {"questions": questions}, "person": []}
+        pending.append(entry)
+        answers = []
+        for question in questions:
+            decision = await person.answer("picker", picker_text(question))
+            entry["person"].append(decision)
+            if decision["action"] == "pick":
+                answers.append({"question": question.get("question"), "selected": decision.get("labels", [])})
+            elif decision["action"] == "type":
+                answers.append({"question": question.get("question"), "freeform": decision.get("text", "")})
+            else:
+                answers.append({"question": question.get("question"), "skipped": True})
+        entry["result"] = json.dumps({"answers": answers}, ensure_ascii=False)
+        return entry["result"]
+
+    async def todo(items: list):
+        entry = {"tool": TODO_TOOL, "input": {"items": items}, "result": "The todo list is updated."}
+        pending.append(entry)
+        return entry["result"]
+
+    missing = [name for name in HYPOTRAIL_TOOLS if name not in server.registered]
+    if missing:
+        raise RuntimeError(f"the extension registers no tool named {missing}")
+    return [
+        *(hypotrail_tool(name) for name in HYPOTRAIL_TOOLS),
+        ToolDef(ask, name=PICKER_TOOL, description=PICKER_DESCRIPTION, parameters=ToolParams.model_validate(PICKER_SCHEMA)),
+        ToolDef(todo, name=TODO_TOOL, description="Write the todo list of the session, each item with whether it is done.", parameters=ToolParams.model_validate(TODO_SCHEMA)),
+    ]
+
+
+def place(walk: Walk, messages: list, pending: list) -> None:
+    """Note the guide's turn in order: each assistant message's text, then each of its tool calls with what the call gave."""
+    for message in messages:
+        if message.role != "assistant":
+            continue
+        if message.text.strip():
+            walk.note(who="guide", text=message.text)
+        for _ in message.tool_calls or []:
+            if pending:
+                walk.note(who="tool", **pending.pop(0))
+    for entry in pending:  # calls of a turn cut short, whose assistant message the turn did not return
+        walk.note(who="tool", **entry)
+    pending.clear()
+
+
+async def person_turn(messages: list, turn: list, walk: Walk, person: Person, max_person_turns: int):
+    """The person answers the guide's `turn` in the chat: their message is added to `messages`, or the walk stops (returned)."""
+    from inspect_ai.model import ChatMessageUser
+
+    if person.answers >= max_person_turns:
+        return {"kind": "person_turn_limit", "detail": f"the person gave {person.answers} answers"}
+    said = "\n\n".join(message.text for message in turn if message.role == "assistant" and message.text.strip())
+    reply = await person.answer("chat", f"{CHAT}\n\n{said}")
+    if reply["action"] == "end":
+        walk.note(who="person", action="end", text=reply.get("reason", ""))
+        return {"kind": "person_ended", "detail": reply.get("reason", "")}
+    walk.note(who="person", action="type", text=reply.get("text", ""))
+    messages.append(ChatMessageUser(content=reply.get("text", "")))
+    return None
+
+
+def opening(folder: Path, study: Path, text: str) -> str:
+    """The person's first message, after the workspace context VS Code gives the agent: the folder and the Study's path."""
+    return f"<context>\nThe workspace folder is {folder}\nThe Hypotrail Study is at {study}\n</context>\n\n{text}"
+
+
+def stopped_by(error) -> dict:
+    kind = {"cost": "budget", "turn": "turn_limit"}.get(error.type, error.type)
+    return {"kind": kind, "detail": str(error)}
+
+
+def study_decisions(study: Path) -> list:
+    """The Decisions the Study recorded, read through `status --json`."""
+    done = subprocess.run(
+        [sys.executable, "-B", "-m", "hypotrail", "status", "--study", str(study), "--json"],
+        cwd=ROOT, env=child_environment(), capture_output=True, text=True, encoding="utf-8",
+    )
+    try:
+        return json.loads(done.stdout).get("decisions", [])
+    except ValueError:
+        return []
+
+
+def spec_sections(spec: Path) -> str:
+    """Sections 4.1 and 4.2 of the spec, from the heading of 4.1 to that of 4.3."""
+    text = spec.read_text(encoding="utf-8")
+    found = re.search(r"^### 4\.1 .*?(?=^### 4\.3 )", text, re.M | re.S)
+    if found is None:
+        raise Refused("SPEC_NOT_READABLE", f"{spec} holds no sections 4.1 and 4.2 before 4.3")
+    return found.group(0).strip()
+
+
+def judge_prompt(transcript: list, decisions: list, spec: str) -> str:
+    twin = {path.name: json.loads(path.read_bytes()) for path in sorted(TWIN.glob("*.chat.json"))}
+    return "\n\n".join([
+        JUDGE_RULES,
+        "## The spec, sections 4.1 and 4.2\n\n" + spec,
+        "## The parity table\n\n" + PARITY_TABLE.read_text(encoding="utf-8"),
+        "## The English twin's chat turns\n\n" + json.dumps(twin, ensure_ascii=False),
+        "## The Decisions the Study recorded\n\n" + json.dumps(decisions, ensure_ascii=False),
+        "## The transcript\n\n" + json.dumps(transcript, ensure_ascii=False),
+    ])
+
+
+def demo_solver(*, folder: Path, study: Path, scenario: str, spec: str, walk_limit: float, max_person_turns: int):
+    from inspect_ai.model import ChatMessageSystem, ChatMessageUser, GenerateConfig, get_model
+    from inspect_ai.solver import solver
+    from inspect_ai.util import LimitExceededError, cost_limit, store, turn_limit
+
+    @solver
+    def walk_the_chat():
+        async def solve(state, generate):
+            guide, judge = get_model(role="guide"), get_model(role="judge")
+            person = Person(get_model(role="person"), scenario)
+            walk, pending = Walk(), []
+            server = ToolServer(folder)
+            stopped = None
+            try:
+                tools = guide_tools(server, person, walk, pending)
+                messages = [ChatMessageSystem(content=GUIDE_FILE.read_text(encoding="utf-8").split("---\n", 2)[2].strip())]
+                with cost_limit(walk_limit):
+                    first = await person.answer("opening", f"{OPENING} Write your first message to it.")
+                    walk.note(who="person", action="type", text=first.get("text", ""))
+                    messages.append(ChatMessageUser(content=opening(folder, study, first.get("text", ""))))
+                    while stopped is None:
+                        turn = []
+                        try:
+                            with turn_limit(TURN_GENERATIONS):
+                                turn, _ = await guide.generate_loop(messages, tools=tools, config=GenerateConfig(max_tokens=MAX_TOKENS["guide"]))
+                        finally:
+                            place(walk, turn, pending)
+                        messages.extend(turn)
+                        stopped = await person_turn(messages, turn, walk, person, max_person_turns)
+            except LimitExceededError as error:
+                stopped = stopped_by(error)
+            finally:
+                server.close()
+            store().set("demo:stopped", stopped)
+            decisions = study_decisions(study)
+            output = await judge.generate(
+                [ChatMessageSystem(content=JUDGE_SYSTEM), ChatMessageUser(content=judge_prompt(walk.entries, decisions, spec))],
+                config=GenerateConfig(max_tokens=MAX_TOKENS["judge"]),
+            )
+            found = first_object(output.completion)
+            store().set("demo:findings", found if found is not None else {"unreadable": output.completion})
+            store().set("demo:decisions", decisions)
+            return state
+
+        return solve
+
+    return walk_the_chat()
+
+
+# --- The command ----------------------------------------------------------------------------------------------------------------------
+
+
+def worst_call_usd(prices: dict, role: str) -> float:
+    """The most one call of `role` can cost: its whole context window billed at the dearer input price, and its whole output cap."""
+    return (CONTEXT_TOKENS * max(prices["input"], prices["input_cache_write"]) + MAX_TOKENS[role] * prices["output"]) / 1_000_000
+
+
+def output_folder(out: Path) -> Path:
+    out = Path(out).resolve()
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+        raise Refused("OUTPUT_NOT_EMPTY", f"the output folder is not new or empty: {out}")
+    return out
+
+
+def private_lines() -> list:
+    """The data lines of the private input files, which no output may hold."""
+    lines = []
+    for variable in ("HYPOTRAIL_TABULAR_DEV_FILE", "HYPOTRAIL_TABULAR_FINAL_FILE"):
+        rows = Path(os.environ[variable]).read_text(encoding="utf-8").splitlines()[1:]
+        lines += [row for row in rows if row.strip()]
+    return lines
+
+
+def holding(folder: Path, needles: list) -> list:
+    """The files under `folder` that hold one of `needles`, read as bytes and, for the Inspect log, through Inspect's log API."""
+    from inspect_ai.log import read_eval_log
+
+    found = []
+    for path in sorted(p for p in folder.rglob("*") if p.is_file()):
+        data = path.read_bytes()
+        text = read_eval_log(str(path)).model_dump_json() if path.suffix == ".eval" else ""
+        if any(needle.encode() in data or needle in text for needle in needles):
+            found.append(str(path.relative_to(folder)))
+    return found
+
+
+@contextlib.contextmanager
+def the_study(args, work: Path):
+    """The Study to walk and the workspace folder that holds it: the synthetic Study built in `work`, or the real one given."""
+    if not args.real_auto_mpg:
+        import pytest
+
+        sys.path.insert(0, str(ROOT / "tests"))
+        from _parity_late_walk import late_walk_study
+
+        with pytest.MonkeyPatch.context() as patch:
+            study = Path(os.path.realpath(late_walk_study(work, patch)))
+            yield study
+        return
+    study = Path(os.path.realpath(args.study))
+    if not (study / "study.json").is_file():
+        raise Refused("STUDY_NOT_FOUND", f"no Study at {study}")
+    yield study
+
+
+def checked(args) -> dict:
+    """Every check that needs no key, in order; then the key. Nothing is built or sent before all pass."""
+    from hypotrail.agentic import prices
+    from hypotrail.core import live
+    from hypotrail.core.errors import HypotrailError
+
+    if not args.live:
+        raise Refused("LIVE_REQUIRED", "this demo calls paid models: give --live to run it")
+    if args.study is not None and not args.real_auto_mpg:
+        raise Refused("STUDY_NEEDS_REAL", "--study names the real Auto MPG Study and is given with --real-auto-mpg only")
+    if args.real_auto_mpg and (args.study is None or any(not os.environ.get(name) for name in PRIVATE_VARIABLES)):
+        raise Refused("REAL_INPUTS_MISSING", f"--real-auto-mpg needs --study and the private inputs in {', '.join(PRIVATE_VARIABLES)}")
+    ids = {role: getattr(args, f"{role}_model") for role in DEFAULT_MODELS}
+    try:
+        price_list = prices.read_price_list(Path(args.price_list))
+        for model in ids.values():
+            live.require_model(model)
+            prices.require_priced(price_list, model)
+        budget = prices.require_cost_limit(args.budget_usd)
+    except HypotrailError as error:
+        raise Refused(error.code, error.message) from None
+    priced = prices.models_of(price_list)
+    walk_limit = budget - worst_call_usd(priced[ids["judge"]], "judge") - max(worst_call_usd(priced[ids[r]], r) for r in ("guide", "person"))
+    if walk_limit <= 0:
+        raise Refused("BUDGET_TOO_SMALL", f"a budget of USD {budget} leaves nothing for the walk once one call of each role is reserved")
+    spec = spec_sections(Path(args.spec))
+    out = output_folder(Path(args.out))
+    try:
+        key = live.read_api_key(os.environ)
+    except HypotrailError as error:
+        raise Refused(error.code, error.message, error.exit_code) from None
+    return {"ids": ids, "price_list": price_list, "budget": budget, "walk_limit": walk_limit, "spec": spec, "out": out, "key": key}
+
+
+def transcript_markdown(transcript: list) -> str:
+    lines = ["# Transcript", ""]
+    for entry in transcript:
+        if entry["who"] == "tool":
+            lines += [f"### Turn {entry['turn']} · tool {entry['tool']}", "", "```json", json.dumps(entry["input"], ensure_ascii=False, indent=1), "```", ""]
+            if "confirmation" in entry:
+                lines += ["Confirmation shown:", "", "```", entry["confirmation"]["title"], entry["confirmation"]["message"], "```", ""]
+            if "modal" in entry:
+                lines += ["Modal shown:", "", "```", json.dumps(entry["modal"], ensure_ascii=False, indent=1), "```", ""]
+            if "person" in entry:
+                lines += [f"Person: `{json.dumps(entry['person'], ensure_ascii=False)}`", ""]
+            lines += ["Result:", "", "```", str(entry.get("result", "")), "```", ""]
+        else:
+            lines += [f"### Turn {entry['turn']} · {entry['who']}{' (' + entry['action'] + ')' if 'action' in entry else ''}", "", entry.get("text", ""), ""]
+    return "\n".join(lines)
+
+
+def findings_markdown(findings: dict) -> str:
+    if "findings" not in findings:
+        return "# Findings\n\nThe judge's answer was not one JSON object with findings; its text is in findings.json.\n"
+    lines = ["# Findings", "", str(findings.get("summary", "")), ""]
+    for severity in ("blocking", "to_fix", "minor"):
+        rows = [each for each in findings["findings"] if each.get("severity") == severity]
+        lines += [f"## {severity.replace('_', ' ').capitalize()} ({len(rows)})", ""]
+        for each in rows:
+            turns = ", ".join(f"turn {turn}" for turn in each.get("turns", []))
+            lines += [f"- **{each.get('rule', '')}** ({turns}): {each.get('finding', '')} Evidence: {each.get('evidence', '')}"]
+        lines.append("")
+    return "\n".join(lines)
+
+
+def run(args, given: dict, say) -> int:
+    from inspect_ai import Task, eval
+    from inspect_ai.dataset import Sample
+    from inspect_ai.log import read_eval_log
+    from inspect_ai.model import ModelCost
+
+    out = given["out"]
+    out.mkdir(parents=True, exist_ok=True)
+    os.chmod(out, 0o700)
+    models = live_models(given["ids"], given["key"])
+    with the_study(args, out / "work") as study:
+        solver = demo_solver(
+            folder=study.parent, study=study, scenario=args.scenario, spec=given["spec"], walk_limit=given["walk_limit"],
+            max_person_turns=args.max_person_turns,
+        )
+        costs = {name: ModelCost(**each) for name, each in given["price_list"]["content"]["models"].items()}
+        logs = eval(
+            Task(dataset=[Sample(input="the guided chat", id=f"scenario-{args.scenario}")], solver=solver, name="live-chat-demo"),
+            model=models["guide"], model_roles=models, model_cost_config=costs, cost_limit=given["budget"],
+            retry_on_error=0, fail_on_error=True, max_retries=TRANSPORT_RETRIES, max_samples=1, display="none",
+            log_dir=str(out / "inspect"), parallel_tool_calls=False,
+        )
+    log = read_eval_log(logs[0].location)
+    sample = (log.samples or [None])[0]
+    store = sample.store if sample is not None else {}
+    transcript = store.get("demo:transcript", [])
+    spend = {role: (sample.role_usage[role].total_cost or 0.0) if sample is not None and role in sample.role_usage else 0.0 for role in DEFAULT_MODELS}
+    spend["total"] = sum(spend.values())
+    if sample is not None and sample.error is not None:
+        stopped = {"kind": "error", "detail": sample.error.message}
+    else:
+        stopped = store.get("demo:stopped")
+    findings = store.get("demo:findings")
+    summary = {
+        "scenario": args.scenario,
+        "study": str(study),
+        "real_auto_mpg": args.real_auto_mpg,
+        "models": given["ids"],
+        "budget_usd": given["budget"],
+        "walk_limit_usd": given["walk_limit"],
+        "spend_usd": spend,
+        "stopped": stopped,
+        "transcript_turns": len(transcript),
+        "price_list": {key: given["price_list"][key] for key in ("sha256", "url", "read_on")},
+        "inspect_log": str(Path(logs[0].location).resolve().relative_to(out)),
+        "inspect_status": log.status,
+    }
+    (out / "transcript.json").write_text(json.dumps(transcript, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    (out / "transcript.md").write_text(transcript_markdown(transcript), encoding="utf-8")
+    if findings is not None:
+        (out / "findings.json").write_text(json.dumps(findings, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        (out / "findings.md").write_text(findings_markdown(findings), encoding="utf-8")
+    (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    leaked = holding(out, [given["key"]])
+    if leaked:
+        say({"ok": False, "error": {"code": "KEY_IN_OUTPUT", "message": f"the key is in {leaked}: do not keep or share the output"}})
+        return 1
+    if args.real_auto_mpg:
+        rows = holding(out, private_lines())
+        if rows:
+            say({"ok": False, "error": {"code": "PRIVATE_ROWS_IN_OUTPUT", "message": f"a private row is in {len(rows)} output files: do not share the output"}})
+            return 1
+    say({"ok": stopped is not None and stopped["kind"] != "error", "stopped": stopped, "spend_usd": spend, "out": str(out)})
+    return 1 if stopped is None or stopped["kind"] == "error" else 0
+
+
+def main(argv=None, out=None) -> int:
+    def say(message: dict) -> None:
+        text = json.dumps(message, ensure_ascii=False)
+        if out is None:
+            print(text)
+        else:
+            out.append(text)
+
+    args = parser().parse_args(argv)
+    try:
+        given = checked(args)
+        return run(args, given, say)
+    except Refused as refused:
+        say({"ok": False, "error": {"code": refused.code, "message": refused.message}})
+        return refused.exit_code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
