@@ -1,6 +1,6 @@
 """Run the guided chat end to end with live models: a guide, a person and a judge, each a fresh model, within a budget in USD.
 
-    uv run python scripts/parity/live_chat_demo.py --live --budget-usd 20 --scenario A --spec SPEC --out DIR
+    uv run python scripts/live_chat_demo.py --live --budget-usd 20 --scenario A --spec SPEC --out DIR
 
 The guide is a model given `clients/vscode/hypotrail-guide.agent.md` as its system prompt and the tools the VS Code extension registers
 for it. Each Hypotrail tool is the extension's own code, activated on the vscode stub by `clients/vscode/test/live-tools-server.ts`: it
@@ -34,7 +34,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 CLIENT = ROOT / "clients" / "vscode"
 SERVER = CLIENT / "out" / "test" / "live-tools-server.js"
 GUIDE_FILE = CLIENT / "hypotrail-guide.agent.md"

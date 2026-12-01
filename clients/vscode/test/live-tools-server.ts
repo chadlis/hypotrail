@@ -1,4 +1,4 @@
-// The extension's chat tools served over stdin and stdout, for the live chat demo (`scripts/parity/live_chat_demo.py`).
+// The extension's chat tools served over stdin and stdout, for the live chat demo (`scripts/live_chat_demo.py`).
 //
 // The extension is activated on the vscode stub, as `parity-walk-e2e.ts` does, and every child process is the real CLI started by the
 // bridge: a tool called here starts the same commands, with the same arguments and byte bounds, as in VS Code. Each request is one JSON

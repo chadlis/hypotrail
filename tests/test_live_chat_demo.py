@@ -1,4 +1,4 @@
-"""The live chat demo (`scripts/parity/live_chat_demo.py`), run end to end with its three models patched: no provider is called.
+"""The live chat demo (`scripts/live_chat_demo.py`), run end to end with its three models patched: no provider is called.
 
 The demo is the exact command the owner runs live, given `--live` and a planted key; `live_models`, its one seam to the provider, is
 replaced by Inspect's mock model driven by a script per role, priced by a test price list (`_cost_limit_helpers.priceable`). The guide's
@@ -23,7 +23,7 @@ from _study_helpers import run_json
 from hypotrail.agentic import runner
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "scripts" / "parity" / "live_chat_demo.py"
+SCRIPT = ROOT / "scripts" / "live_chat_demo.py"
 SERVER = ROOT / "clients" / "vscode" / "out" / "test" / "live-tools-server.js"
 KEY = "sk-ant-planted-not-a-key"
 MODELS = ("anthropic/claude-sonnet-5-5", "anthropic/claude-opus-5-5")
@@ -212,7 +212,7 @@ class Spender:
         return call("hypotrail_read_study", {"study": study_of(input), "part": "glossary"}, COSTLY)
 
 
-def test_a_run_that_reaches_the_budget_stops_the_walk_still_judges_and_spends_no_more_than_the_budget(module, tmp_path, spec, priced, monkeypatch):
+def test_a_demo_that_reaches_the_budget_stops_the_walk_still_judges_and_spends_no_more_than_the_budget(module, tmp_path, spec, priced, monkeypatch):
     needs_client()
     guide = Spender()
     patch_models(monkeypatch, module, guide, Person(module))
@@ -239,7 +239,7 @@ class Failing:
         return call("hypotrail_read_study", {"study": study_of(input)}, COSTLY)
 
 
-def test_a_failed_run_is_not_started_again_with_a_fresh_budget_and_its_spend_is_recorded(module, tmp_path, spec, priced, monkeypatch):
+def test_a_demo_whose_model_call_fails_is_not_started_again_with_a_fresh_budget_and_its_spend_is_recorded(module, tmp_path, spec, priced, monkeypatch):
     needs_client()
     guide = Failing()
     patch_models(monkeypatch, module, guide, Person(module))
