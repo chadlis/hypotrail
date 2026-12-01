@@ -3650,7 +3650,49 @@
  "ok": true,
  "pause": {
   "change_note": null,
-  "choice_options": [],
+  "choice_max": 3,
+  "choice_options": [
+   {
+    "id": "ridge_nested_cv",
+    "label": "penalty chosen by nested cross-validation",
+    "value": "ridge_nested_cv"
+   },
+   {
+    "id": "ridge_stronger",
+    "label": "stronger regularisation",
+    "value": "ridge_stronger"
+   },
+   {
+    "id": "ridge_weaker",
+    "label": "weaker regularisation",
+    "value": "ridge_weaker"
+   },
+   {
+    "id": "drop_group:Engine",
+    "label": "without the group \"Engine\"",
+    "value": "drop_group:Engine"
+   },
+   {
+    "id": "drop_group:Body and performance",
+    "label": "without the group \"Body and performance\"",
+    "value": "drop_group:Body and performance"
+   },
+   {
+    "id": "drop_group:Model",
+    "label": "without the group \"Model\"",
+    "value": "drop_group:Model"
+   },
+   {
+    "id": "ebm",
+    "label": "an Explainable Boosting Machine",
+    "value": "ebm"
+   },
+   {
+    "id": "hgb",
+    "label": "histogram gradient boosting",
+    "value": "hgb"
+   }
+  ],
   "cited_ids": [
    "SHA256",
    "UUID",

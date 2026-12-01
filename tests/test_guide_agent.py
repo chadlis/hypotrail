@@ -277,12 +277,20 @@ def test_the_word_bound_applies_to_the_guide_s_own_words_and_never_to_the_engine
     ]
 
 
-def test_change_something_says_what_this_version_cannot_record():
+def test_change_something_proposes_the_persons_moment_back_and_composes_a_set_of_picked_alternatives():
     instructions = guide()
-    assert (
-        "Otherwise, as at the prediction moment, this version cannot record a value other than the one proposed: when the person restates it in "
-        'their own words, say that a changed value is "not supported in this version", that nothing is recorded, and ask the closed question again.'
-    ) in instructions
+    for rule in (
+        "At the prediction moment, the person restates the moment in their own words: show their moment, verbatim as they typed it, as the "
+        "quoted block above the closed question, with no option recommended.",
+        "When they adopt it, call `hypotrail_answer` with that moment, unchanged, as `restatement`, and their typed messages as `words`.",
+        "It is recorded as the person's own restatement, not yours.",
+        'At any other pause with neither, this version cannot record a value other than the one proposed: say that a changed value is '
+        '"not supported in this version", that nothing is recorded, and ask the closed question again.',
+        "When the pause has `choice_max`, its `choice_options` are parts the person picks together to compose one value: offer them in one "
+        "multi-select picker, none recommended, at most `choice_max` picks.",
+        'Read the pause again with the value "variants:" followed by the JSON list of the picked ids in the offered order',
+    ):
+        assert rule in instructions, rule
 
 
 def test_the_end_of_the_journey_offers_the_twin_s_picker_without_the_azure_ml_export():

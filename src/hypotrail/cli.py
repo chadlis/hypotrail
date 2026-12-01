@@ -1259,6 +1259,15 @@ _TYPED_PROPOSALS = {
     "model_variant": ('variants:["ridge_nested_cv","ebm"]', 'variants:["ridge_nested_cv"]'),
     "final_test": ("open",),
 }
+
+
+def _typed_proposal(step: str, option_id: str | None) -> bool:
+    """Whether an adopted value id is one the step's Decision pause may record; the read checks a composed variant set."""
+    if step == "model_variant" and isinstance(option_id, str) and option_id.startswith("variants:"):
+        return True
+    return option_id in _TYPED_PROPOSALS.get(step, ())
+
+
 # Steps whose pause is a free choice: the person picks a value, then adopts its proposal (`--value`).
 _CHOICE_STEPS = ("success_criterion", "model_choice", "conclusion")
 # The Variants picker is a choice when only the tuned ridge is drafted (D-620, lifted by owner decision "A").
@@ -1332,15 +1341,27 @@ def _journey_answer(args) -> int:
                 option_id = selection["option_id"]
                 label = selection.get("label", option)
             guided = selection is not None and selection.get("restatement_by") == "guide"
+            # The prediction moment changes no computation: the person's own moment, proposed back verbatim, is recorded
+            # as the option text (spec v2 §4.2: "At the prediction moment after "Change something": the person's restated
+            # moment").
+            moment = selection is not None and not guided and args.pause == "prediction_time" and args.restatement is not None
             if guided and args.restatement is None:
                 raise InvalidInputError(
                     "RESTATEMENT_REQUIRED", "This value has no fixed restatement: give the guide's, as shown to the person.",
                     stage="journey",
                 )
-            if not guided and args.restatement is not None:
+            if moment and not any(args.restatement in text for text in args.words):
+                raise InvalidInputError(
+                    "RESTATEMENT_NOT_ACCEPTED", "A restated moment is the person's own: give it as it is in their typed words.",
+                    stage="journey",
+                )
+            if not guided and not moment and args.restatement is not None:
                 raise InvalidInputError(
                     "RESTATEMENT_NOT_ACCEPTED", "This answer records the engine's own restatement: give none.", stage="journey",
                 )
+            if moment:
+                question = f"{args.restatement}\n\n{question.rsplit(chr(10) * 2, 1)[-1]}"
+                option = args.restatement
             if guided:
                 # Owner decision "A" (chadlis/hypotrail#75, comment 7282959254): the guide's sentence, verbatim.
                 question = f"{args.restatement}\n\n{question}"
@@ -1354,9 +1375,9 @@ def _journey_answer(args) -> int:
             label = guide.adoption_label() if args.option == "adopt" else option
             if args.restatement is not None:
                 question = f'{args.restatement}\n\n{question.rsplit(chr(10) * 2, 1)[-1]}'
-                if args.pause == "conclusion":
+                if args.pause in ("conclusion", "prediction_time"):
                     option = args.restatement
-            guided = args.restatement is not None
+            guided = args.restatement is not None and args.pause != "prediction_time"
         return {
             "question": question, "option": option, "author": "human",
             "source": decisions.GUIDE_RESTATEMENT_SOURCE if guided else None, "cited_ids": sorted(set(citations)),
@@ -1863,7 +1884,7 @@ def _replayed_journey_option(args, recorded):
     if args.option == "adopt" and args.pause in _TYPED_PROPOSALS:
         if recorded.get("question_id") != f"journey:{args.pause}" or args.value not in (None, option_id):
             return None
-        return option_id if option_id in _TYPED_PROPOSALS[args.pause] else None
+        return option_id if _typed_proposal(args.pause, option_id) else None
     if args.value is None:
         return args.option
     if args.pause in ("model_choice", "conclusion") and args.option == "adopt":
@@ -1876,15 +1897,15 @@ def _replayed_journey_option(args, recorded):
 
 def _verified_journey_proposal(pause, option_id, read_pause):
     step = pause["id"]
-    if pause["kind"] != "decision" or option_id not in _TYPED_PROPOSALS.get(step, ()):
+    if pause["kind"] != "decision" or not _typed_proposal(step, option_id):
         return None
     if step in ("prediction_time", "split", "final_test"):
         from hypotrail.ml.tabular import journey
 
         return journey.declared_choice(pause, option_id)
     active = (pause.get("value") or {}).get("id")
-    alternate = step in ("error_metric", "feature_availability")
-    if active not in _TYPED_PROPOSALS[step] or (active != option_id and not alternate):
+    alternate = step in ("error_metric", "feature_availability", "model_variant")
+    if not _typed_proposal(step, active) or (active != option_id and not alternate):
         return None
     selectable = step in ("error_metric", "preprocessing")
     proof = {"marked_preparation": True} if step == "preprocessing" else {}

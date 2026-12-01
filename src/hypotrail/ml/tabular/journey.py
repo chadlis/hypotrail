@@ -1,6 +1,6 @@
 """Named text bindings for the tabular Study journey."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 import json
 from math import isfinite
 import os
@@ -618,6 +618,8 @@ def read(
                 ],
                 "value": {"id": "declared", "words": restatement},
                 "proposal": _guided_proposal(_SPLIT, restatement, copy),
+                # Spec v2 §4.1: "Only the split has no alternative in the chat: the guide relays `pause.change_note`".
+                "change_note": copy["split_pause"]["change_note"],
                 "explain": [
                     f'**{term["term"]}**: {term["definition"]}',
                     *(explanation[key] for key in ("context", "method", "consequence")),
@@ -839,7 +841,12 @@ def _measure_review(workload, selected) -> tuple[guide.PauseContext, guide.Pause
     proposal = copy["feature_and_measure_proposals"][_ERROR_METRIC].format(
         measure=term[0].lower() + term[1:], unit=workload["target_unit"],
     )
-    return {"restatement": proposal}, {"value": {"id": measure, "words": proposal}}
+    # The other declared measures, labelled with the old panel's value words: what "Change something" offers.
+    words = _catalog("texts")["panel"]["junior"]["value"]["measure"]
+    alternatives = [
+        {"id": other, "label": words[other], "value": other} for other in workload["error_metrics"] if other != measure
+    ]
+    return {"restatement": proposal, "alternatives": alternatives}, {"value": {"id": measure, "words": proposal}}
 
 
 def _preparation_review(
@@ -924,7 +931,7 @@ def _preparation_pause(
 
 
 def _variant_review(study, spec, workload, value: str | None = None) -> tuple[guide.PauseContext, guide.PauseTemplates]:
-    from .variants import read_selection, variant_choice_id
+    from .variants import MAX_VARIANTS, read_selection, variant_choice_id
 
     read = read_selection(study, spec, workload)
     draft = read["draft"]
@@ -934,13 +941,23 @@ def _variant_review(study, spec, workload, value: str | None = None) -> tuple[gu
     identifier = variant_choice_id(workload, draft)
     features = read["nonlinear_features"]
     cited_ids = list(read["cited_ids"])
-    if value is not None and (draft != ("ridge_nested_cv",) or value != identifier):
+    composed = draft == ("ridge_nested_cv", "ebm") and features
+    if value is not None and (draft != ("ridge_nested_cv",) or value != identifier) and not composed:
         raise study_write.invalid_arguments("That value is unavailable for the variants.", study_write.JOURNEY)
-    if draft == ("ridge_nested_cv", "ebm") and features:
+    if composed:
+        if value is not None and value != identifier:
+            _composed_variants(workload, _used_variants(study, spec), value)
+            # A set other than the draft has no fixed old text: the guide restates it.
+            return _guide_restated(value, cited_ids)
         last = copy["trials"]["last_separator"]
         names = last.join((", ".join(features[:-1]), features[-1])) if len(features) > 1 else features[0]
         proposal = copy["trials"]["tuned_ebm_proposal"].format(features=names)
-        return {"restatement": proposal, "cited_ids": cited_ids}, {
+        # The declared kinds, from which the person composes another set of at most three (OD-1, option A′).
+        alternatives = [
+            {"id": kind, "label": variant_change(kind, copy), "value": kind}
+            for kind in workload["variant_kinds"] if variant_change(kind, copy) is not None
+        ]
+        return {"restatement": proposal, "cited_ids": cited_ids, "alternatives": alternatives, "choice_max": MAX_VARIANTS}, {
             "value": {"id": identifier, "words": proposal}, "_draft": tuple(draft), "_signal": names,
         }
     if draft != ("ridge_nested_cv",):
@@ -950,6 +967,34 @@ def _variant_review(study, spec, workload, value: str | None = None) -> tuple[gu
         return _guide_restated(identifier, cited_ids)
     option = {"id": identifier, "label": copy["trials"]["tuned"], "value": draft, "recommended": True}
     return {"question": copy["pickers"]["questions"][_MODEL_VARIANT], "choice_options": [option], "cited_ids": cited_ids}, {}
+
+
+def _used_variants(study, spec) -> frozenset[str]:
+    from ...core import study as layout
+    from .variants import used_variants
+
+    return used_variants(spec, (layout.read_manifest(study, identifier) for identifier in layout.attempt_ids(study)))
+
+
+def _composed_variants(workload: Mapping, used: Collection[str], value: str) -> tuple[str, ...]:
+    """The variant set a value names: one to three distinct declared kinds, in the declared order, within this revision's slots."""
+    from .variants import MAX_VARIANTS, variant_choice_id
+
+    unavailable = study_write.invalid_arguments("That set is not one of the declared variants.", study_write.JOURNEY)
+    try:
+        selection = json.loads(value.removeprefix("variants:")) if value.startswith("variants:") else None
+        if not isinstance(selection, list) or variant_choice_id(workload, selection) != value:
+            raise unavailable
+    except ValueError:
+        raise unavailable from None
+    declared = list(workload["variant_kinds"])
+    if [declared.index(kind) for kind in selection] != sorted(declared.index(kind) for kind in selection):
+        raise study_write.invalid_arguments("Give the variants in the declared order.", study_write.JOURNEY)
+    if len(set(used) | set(selection)) > MAX_VARIANTS:
+        raise study_write.invalid_arguments(
+            "That set is over the variant limit for this revision: choose fewer new variants.", study_write.JOURNEY,
+        )
+    return tuple(selection)
 
 
 def _late_decision(study, step: str, after: int, cited: Sequence[str]) -> dict | None:
@@ -1269,6 +1314,12 @@ def choice_label(name: str, selected: Sequence[str], copy: Mapping) -> str:
     pickers = copy["pickers"]["model_variant"]
     index = selected.index(name)
     head = pickers["ordered"][index] if len(selected) > 1 else pickers["single"]
+    change = variant_change(name, copy)
+    return pickers["detail"].format(label=head, change=change) if change else head
+
+
+def variant_change(name: str, copy: Mapping) -> str | None:
+    """What a variant kind changes, in the old engine's words, or None for a kind it has no words for."""
     trials = copy["trials"]
     kind = name.split(":", 1)[0]
     change = {
@@ -1277,7 +1328,7 @@ def choice_label(name: str, selected: Sequence[str], copy: Mapping) -> str:
     }.get(kind) or trials["family"].get(kind)
     if change is None and kind == "drop_group":
         change = trials["drop_group"].format(group=name.split(":", 1)[1])
-    return pickers["detail"].format(label=head, change=change) if change else head
+    return change
 
 
 # The old engine's slots of the step 12 explanation, bound to the development Comparison of the linear model.

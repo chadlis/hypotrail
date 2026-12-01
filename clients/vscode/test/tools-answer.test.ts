@@ -213,3 +213,78 @@ for (const [code, overrides, reply] of [
     assert.equal(calls.length, 1);
   });
 }
+
+// "Change something" at the Variants: the person composes a set from the declared kinds, at most `choice_max`.
+const kinds = ["ridge_nested_cv", "ridge_stronger", "ebm", "hgb"].map((id) => ({ id, label: id, value: id }));
+const variants = read({
+  id: "model_variant", position: { step_id: "model_variant", n: 11, total: 14 }, choice_max: 3, choice_options: kinds,
+  value: { id: 'variants:["ridge_nested_cv","ebm"]', words: [{ text: restatement }] },
+});
+const composedSet = 'variants:["ridge_stronger","hgb"]';
+const composedPause = read({ id: "model_variant", ...guided, value: { id: composedSet, words: [] } });
+
+test("a variant set composed from the offered kinds is read again with its value and recorded with the guide's restatement", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const calls = recorder(t, variants, composedPause, success);
+  const answer = { study, ...input, pause_id: "model_variant", value_id: composedSet, restatement: sentence };
+  assert.deepEqual(JSON.parse(await invokeAlone(TOOL, answer)), answered);
+  assert.deepEqual(calls[1].args.slice(FIRST.length), [
+    "journey", `--study=${study}`, "--part=pause", "--step=model_variant", `--value=${composedSet}`, "--json",
+  ]);
+  assert.ok(calls[2].args.includes(`--value=${composedSet}`) && calls[2].args.includes(`--restatement=${sentence}`));
+});
+
+for (const [name, value] of [
+  ["more than choice_max kinds", 'variants:["ridge_nested_cv","ridge_stronger","ebm","hgb"]'],
+  ["a kind that is not offered", 'variants:["random_forest"]'],
+  ["kinds out of the offered order", 'variants:["hgb","ridge_stronger"]'],
+  ["a kind twice", 'variants:["hgb","hgb"]'],
+  ["an empty set", "variants:[]"],
+] as const) {
+  test(`a variant set with ${name} is refused before any read again`, async (t) => {
+    const { studies: [study] } = workspace(t, ["study"]);
+    const calls = recorder(t, variants);
+    const answer = { study, ...input, pause_id: "model_variant", value_id: value, restatement: sentence };
+    assert.match(await invokeAlone(TOOL, answer), /OPTION_NOT_OFFERED/);
+    assert.equal(calls.length, 1);
+  });
+}
+
+test("without choice_max a pause takes one offered alternative only", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const single = read({ id: "model_variant", choice_options: kinds, value: { id: 'variants:["ridge_nested_cv","ebm"]', words: [] } });
+  const calls = recorder(t, single);
+  const answer = { study, ...input, pause_id: "model_variant", value_id: composedSet, restatement: sentence };
+  assert.match(await invokeAlone(TOOL, answer), /OPTION_NOT_OFFERED/);
+  assert.equal(calls.length, 1);
+});
+
+// "Change something" at the prediction moment: the person's own moment, proposed back verbatim, is the person's restatement.
+const moment = "when the dealer orders the car, before it is built";
+const predictionTime = read({ id: "prediction_time", position: { step_id: "prediction_time", n: 2, total: 14 } });
+
+test("a restated prediction moment is confirmed as the person's words, without the guide's provenance", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const calls = recorder(t, predictionTime, predictionTime, success);
+  const typed = [`I would say ${moment}.`];
+  const args = { study, ...input, pause_id: "prediction_time", restatement: moment, words: typed };
+  const prepared = await toolOf(TOOL).prepareInvocation!({ input: args }, {}) as { confirmationMessages: { message: string } };
+  assert.deepEqual(prepared.confirmationMessages.message.split("\n"), [
+    "Current step", moment, ...typed, "Recorded as: your decision, typed in the chat and relayed by the guide · not authenticated",
+  ]);
+  assert.deepEqual(JSON.parse(await invokeAlone(TOOL, args)), answered);
+  assert.ok(calls[2].args.includes(`--restatement=${moment}`) && calls[2].args.includes(`--words=${typed[0]}`));
+});
+
+for (const [name, overrides, reply] of [
+  ["without the person's typed words", { pause_id: "prediction_time", restatement: moment }, predictionTime],
+  ["when the typed words do not hold it", { pause_id: "prediction_time", restatement: moment, words: ["Yes."] }, predictionTime],
+  ["at any other step", { restatement: moment, words: [`I would say ${moment}.`] }, read()],
+] as const) {
+  test(`a restated moment is refused ${name} before a writer starts`, async (t) => {
+    const { studies: [study] } = workspace(t, ["study"]);
+    const calls = recorder(t, reply);
+    assert.match(await invokeAlone(TOOL, { study, ...input, ...overrides }), /RESTATEMENT_NOT_ACCEPTED/);
+    assert.equal(calls.length, 1);
+  });
+}

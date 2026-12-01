@@ -63,12 +63,30 @@ const restatementRequired = { code: "RESTATEMENT_REQUIRED", message: "This value
 const restatementNotAccepted = { code: "RESTATEMENT_NOT_ACCEPTED", message: "This answer records the engine's own restatement: give none." };
 const GUIDE_PROVENANCE = "Restatement written by the guide in the chat, shown to you";
 const RESTATEMENT_LIMIT = 2000;
+// At the prediction moment the person's own moment is proposed back verbatim: it must be in their typed words.
+const momentNotTyped = { code: "RESTATEMENT_NOT_ACCEPTED", message: "A restated moment is the person's own: give it as it is in their typed words." };
 const finalTestUnconfirmed = { code: "FINAL_TEST_NOT_CONFIRMED", message: "The final test was not confirmed." };
 
 function validWords(words: unknown): words is string[] | undefined {
   return words === undefined
     || (Array.isArray(words) && words.length > 0 && words.every(nonempty)
       && words.reduce((count, message) => count + [...message].length, 0) <= contract.words_limit_characters);
+}
+
+// A value composed of several picked alternatives (the variant kinds): distinct, in the offered order, at most `choice_max`.
+function composed(pause: RecordValue, valueId: string): boolean {
+  const offered = records(pause.choice_options).map((choice) => choice.id);
+  const limit = pause.choice_max;
+  if (typeof limit !== "number" || !valueId.startsWith("variants:")) return false;
+  let picked: unknown;
+  try {
+    picked = JSON.parse(valueId.slice("variants:".length));
+  } catch {
+    return false;
+  }
+  if (!Array.isArray(picked) || picked.length < 1 || picked.length > limit) return false;
+  const positions = picked.map((kind) => offered.indexOf(kind));
+  return positions.every((position, index) => position >= 0 && (index === 0 || position > positions[index - 1]));
 }
 
 type Ready = {
@@ -81,6 +99,7 @@ type Ready = {
   valueId?: string;
   words?: string[];
   restatement?: string;
+  guided: boolean;
   readSequence: number;
 };
 
@@ -108,7 +127,7 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   // A picked choice is read again with its value: the core may name the selected decision value by its own id.
   let selected = false;
   if (value_id !== undefined && value_id !== object(pause.value)?.id) {
-    if (!records(pause.choice_options).some((choice) => choice.id === value_id)) return unoffered;
+    if (!records(pause.choice_options).some((choice) => choice.id === value_id) && !composed(pause, value_id)) return unoffered;
     const reread = await readJourney(ROOT, study, "pause", pause_id, value_id);
     if (reread.outcome !== "success") return fromCli(reread, false);
     pause = object(reread.object.pause);
@@ -123,12 +142,14 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
     return unoffered;
   }
   const guided = pause.restatement_by === "guide";
+  const moment = !guided && pause.id === "prediction_time" && restatement !== undefined;
   if (guided && restatement === undefined) return restatementRequired;
-  if (!guided && restatement !== undefined) return restatementNotAccepted;
+  if (moment && !(words ?? []).some((message) => message.includes(restatement as string))) return momentNotTyped;
+  if (!guided && !moment && restatement !== undefined) return restatementNotAccepted;
   const steps = records(object(current.object.steps)?.list);
   return {
     study, pause, steps, label: option.label, pauseId: pause_id, optionId: option_id, valueId: value_id, words,
-    restatement: restatement as string | undefined, readSequence: read_sequence,
+    restatement: restatement as string | undefined, guided, readSequence: read_sequence,
   };
 }
 
@@ -138,7 +159,7 @@ function confirmation(ready: Ready): string {
   const where = position && nonempty(name) ? `Step ${position.n}/${position.total} · ${name}` : "Current step";
   const statement = ready.restatement ?? (text(object(ready.pause.value)?.words) || text(ready.pause.question));
   const mode = ready.words === undefined ? "picked" : "typed";
-  return [where, statement, ...(ready.restatement === undefined ? [] : [GUIDE_PROVENANCE]), ...(ready.words ?? [ready.label]),
+  return [where, statement, ...(ready.guided ? [GUIDE_PROVENANCE] : []), ...(ready.words ?? [ready.label]),
     `Recorded as: your decision, ${mode} in the chat and relayed by the guide · not authenticated`].join("\n");
 }
 

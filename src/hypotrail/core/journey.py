@@ -46,6 +46,7 @@ class PauseContext(TypedDict, total=False):
     review: bool
     restatement_by: Literal["guide"]
     alternatives: list[Choice]
+    choice_max: int
 
 
 class Command(TypedDict):
@@ -293,6 +294,8 @@ def pause(step_view: Mapping, revision: str, context: PauseContext) -> dict:
         "choice_options": choices,
         "cited_ids": list(dict.fromkeys([revision, *context.get("cited_ids", [])])) if current else [],
         "delegable": False,
+        # Several alternatives may be picked together, up to this many, to compose one value (the variant kinds).
+        **({"choice_max": context["choice_max"]} if kind == "decision" and "choice_max" in context else {}),
         **({"restatement_by": "guide"} if kind == "decision" and context.get("restatement_by") == "guide" else {}),
     }
 
