@@ -10,7 +10,6 @@ import subprocess
 import sys
 
 import pytest
-
 from _journey_states import KILL, KILL_AT, KILLED_EXIT
 from _parity_branch_walk import fresh_study, prefix
 from _study_helpers import run_json

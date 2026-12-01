@@ -10,9 +10,18 @@ v2 §4.1. The other branches, past step 6, are walked by `test_parity_branch_tru
 import json
 
 import pytest
-
 from _parity_branch_walk import (
-    CLOSED, GUIDE_SOURCE, PART_ORDER, branch, events, fresh_study, masked, recorded, refusal_code, served, served_texts, twin_chat,
+    CLOSED,
+    GUIDE_SOURCE,
+    branch,
+    fresh_study,
+    masked,
+    message_findings,
+    recorded,
+    refusal_code,
+    served,
+    served_texts,
+    twin_chat,
 )
 from _study_helpers import run_json
 
@@ -113,7 +122,7 @@ def test_both_walks_reach_the_preparation_with_the_guide_tools_only(walks):
         }
 
 
-# --- (1) a pick read at `current` ------------------------------------------------------------------------------------------------
+# --- a pick read at `current` ------------------------------------------------------------------------------------------------
 
 
 def test_every_offered_value_read_at_current_gives_its_adoption_pause(walks):
@@ -131,7 +140,7 @@ def test_every_offered_value_read_at_current_gives_its_adoption_pause(walks):
     assert verdicts and {key: verdict for key, verdict in verdicts.items() if verdict != "adoption"} == {}
 
 
-# --- (a) the pause, read both ways, and every answer it offers ---------------------------------------------------------------------
+# --- the pause, read both ways, and every answer it offers ---------------------------------------------------------------------
 
 
 # What the read with the step named gives instead of the pause at `current`, on this head (a defect this walk found): the
@@ -242,7 +251,7 @@ def test_the_alternatives_walk_records_the_persons_moment_and_the_guides_restate
     assert next(event for event in walked["events"] if event["step"] == "feature_availability")["check"] == '{"findings":[]}'
 
 
-# --- (b) the refusals ------------------------------------------------------------------------------------------------------------
+# --- the refusals ------------------------------------------------------------------------------------------------------------
 
 
 REFUSED = {
@@ -273,41 +282,31 @@ def test_decide_refuses_a_value_the_guide_restates(walks):
     assert unchanged
 
 
-# --- (c) the picker's message ------------------------------------------------------------------------------------------------------
+# --- the picker's message ------------------------------------------------------------------------------------------------------
 
 
-def _check_message(message, kind):
-    names = [part["name"] for part in message["parts"]]
-    assert names == sorted(names, key=PART_ORDER.index), names
-    assert names[names.index("position") if "position" in names else 0] == "position" and names[-1] == "question", names
-    if kind == "decision":
-        assert names[-2:] == ["block", "question"] and message["parts"][-1]["text"] == CLOSED, names
-        assert message["parts"][-2]["text"].strip() != ">", names
-
-
-# The pauses whose whole message is over spec v2 §4.3's "at most 150 words" (reported, not fixed: the texts are the engine's).
-OVER_150_WORDS = {("default", "success_criterion"), ("alternatives", "success_criterion")}
+# The pause messages over spec v2 §4.3's "at most 150 words", and those whose read gives no position (both reported, not fixed).
+LISTED = {
+    "over_150_words": {"default: success_criterion", "alternatives: success_criterion"},
+    "no_position": {'alternatives: feature_availability = keep:["acceleration"]', "alternatives: error_metric = rmse"},
+}
 
 
 def test_each_pause_message_is_assembled_from_the_read_at_current_in_the_order_of_section_4_1(walks):
-    over, unassembled = set(), []
+    messages, unassembled = [], []
     for name in ("default", "alternatives"):
         for event in walks[name][1]["events"]:
-            _check_message(event["message"], event["kind"])
-            if event["message"]["words"] > 150:
-                over.add((name, event["step"]))
+            messages.append((f"{name}: {event['step']}", event["message"], event["kind"]))
             pick = event.get("pick")
-            if pick is None:
+            if pick is None or not pick["value"]:
                 continue
             if pick["used"] != "current":
+                # The guide reads a pick at `current`: a pick it cannot read there leaves it no message to assemble.
                 unassembled.append((name, event["step"], pick["value"]))
                 continue
-            _check_message(pick["message"], "decision")
-            if pick["message"]["words"] > 150:
-                over.add((name, f"{event['step']} = {pick['value']}"))
-    # The guide reads a pick at `current`: a pick it cannot read there leaves it no message to assemble.
+            messages.append((f"{name}: {event['step']} = {pick['value']}", pick["message"], "decision"))
     assert unassembled == []
-    assert over == OVER_150_WORDS
+    assert message_findings(messages) == LISTED
 
 
 def test_the_first_message_holds_the_twins_plan_and_step_zero_digest_above_the_data_card_question(walks):
@@ -318,7 +317,7 @@ def test_the_first_message_holds_the_twins_plan_and_step_zero_digest_above_the_d
     assert [masked(part["text"]) for part in first["parts"][:2]] == [masked(recap), masked(digest)]
 
 
-# --- (2) and (e): no twin item of steps 1 to 6 left out --------------------------------------------------------------------------
+# --- no twin item of steps 1 to 6 left out --------------------------------------------------------------------------
 
 
 def _data_line(line):

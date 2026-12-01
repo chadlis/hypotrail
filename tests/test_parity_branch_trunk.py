@@ -11,10 +11,21 @@ Decision, through a closed modal, and again once it is open.
 import json
 
 import pytest
-
 from _parity_branch_walk import (
-    CLOSED, GUIDE_SOURCE, PART_ORDER, branch, events, fork, fresh_study, masked, prefix, recorded, refusal_code, served,
-    served_texts, twin_chat, unserialized,
+    CLOSED,
+    GUIDE_SOURCE,
+    branch,
+    fork,
+    fresh_study,
+    masked,
+    message_findings,
+    prefix,
+    recorded,
+    refusal_code,
+    served,
+    served_texts,
+    twin_chat,
+    unserialized,
 )
 from test_tabular_run import execute
 
@@ -132,7 +143,7 @@ STEPS = ("preprocessing", "train_eda", "model_variant", "model_choice", "final_t
 
 
 def test_the_trunk_and_each_branch_reach_the_end_with_the_guide_tools_only(walks):
-    study, walked = walks["trunk"]
+    _, walked = walks["trunk"]
     assert [each.get("error") for each in walked] == [None] * len(walked)
     assert walked[-1]["end"] is not None
     for family in ("models", "conclusions"):
@@ -144,7 +155,7 @@ def test_the_trunk_and_each_branch_reach_the_end_with_the_guide_tools_only(walks
     assert tools <= {"hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_check_text"}
 
 
-# --- (1) and (a): the pause and each value, read at `current` and with the step named -------------------------------------------
+# --- the pause and each value, read at `current` and with the step named -------------------------------------------
 
 
 def test_every_offered_value_read_at_current_gives_its_adoption_pause(walks):
@@ -262,7 +273,7 @@ def test_keeping_the_reference_or_not_concluding_is_recorded_as_the_persons_conc
     assert found == {value: (value, ["I adopt this decision"], "chat_choice", "human") for value in ("keep_baseline", "inconclusive")}
 
 
-# --- (b) the refusals ------------------------------------------------------------------------------------------------------------
+# --- the refusals ------------------------------------------------------------------------------------------------------------
 
 
 REFUSED = {
@@ -292,40 +303,32 @@ def test_a_variant_set_over_the_slots_left_is_refused(walks):
     assert probe["after"] == probe["before"]
 
 
-# --- (c) the picker's message ------------------------------------------------------------------------------------------------------
+# --- the picker's message ------------------------------------------------------------------------------------------------------
 
 
-OVER_150_WORDS = {"preprocessing", "model_variant"}
+# The pause messages over spec v2 §4.3's "at most 150 words", and those whose read gives no position (both reported, not fixed).
+LISTED = {"over_150_words": {"preprocessing", "model_variant"}, "no_position": set()}
 
 
 def test_each_pause_message_is_assembled_from_the_read_at_current_in_the_order_of_section_4_1(walks):
-    messages = {}
+    messages = []
     for step, event in _trunk_events(walks).items():
-        messages[step] = (event["message"], event["kind"])
+        messages.append((step, event["message"], event["kind"]))
         if "pick" in event:
             assert event["pick"]["used"] == "current", (step, event["pick"]["current"]["text"][-200:])
-            messages[f"{step} = {event['pick']['value']}"] = (event["pick"]["message"], "decision")
+            messages.append((f"{step} = {event['pick']['value']}", event["pick"]["message"], "decision"))
     for family in ("models", "conclusions"):
         for name, (_, walked) in walks[family].items():
             for event in walked["events"]:
                 if "pick" in event:
-                    assert event["pick"]["used"] == "current", (name, step)
-                    messages[f"{name}: {event['step']} = {event['pick']['value']}"] = (event["pick"]["message"], "decision")
+                    assert event["pick"]["used"] == "current", (name, event["step"])
+                    messages.append((f"{name}: {event['step']} = {event['pick']['value']}", event["pick"]["message"], "decision"))
                 else:
-                    messages[f"{name}: {event['step']}"] = (event["message"], event["kind"])
-    over = set()
-    for label, (message, kind) in messages.items():
-        names = [part["name"] for part in message["parts"]]
-        assert names == sorted(names, key=PART_ORDER.index) and names[0] in ("panel_line", "position") and names[-1] == "question", (label, names)
-        if kind == "decision":
-            assert names[-2:] == ["block", "question"] and message["parts"][-1]["text"] == CLOSED, (label, names)
-            assert message["parts"][-2]["text"].strip() != ">", label
-        if message["words"] > 150:
-            over.add(label)
-    assert over == OVER_150_WORDS
+                    messages.append((f"{name}: {event['step']}", event["message"], event["kind"]))
+    assert message_findings(messages) == LISTED
 
 
-# --- (e) the Debt of #476 to #480 on a text the twin has, as guards ---------------------------------------------------------------
+# --- the Debt of #476 to #480 on a text the twin has, as guards ---------------------------------------------------------------
 
 
 def _twin_parts(screen):

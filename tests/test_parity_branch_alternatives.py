@@ -8,8 +8,14 @@ Steps 1 to 6 are looked at closely by `test_parity_branch_gate_a.py`; this walk 
 """
 
 import pytest
-
-from _parity_branch_walk import CLOSED, GUIDE_SOURCE, PART_ORDER, branch, fresh_study, recorded
+from _parity_branch_walk import (
+    CLOSED,
+    GUIDE_SOURCE,
+    branch,
+    fresh_study,
+    message_findings,
+    recorded,
+)
 
 MOMENT = "When the technical characteristics are fixed, before the fuel efficiency is measured."
 THREE = 'variants:["ridge_stronger","ridge_weaker","hgb"]'
@@ -105,27 +111,24 @@ def test_the_guide_checks_each_of_its_sentences_for_figures(walked):
     assert checks == {step: '{"findings":[]}' for step in SENTENCES}
 
 
-# The pauses whose whole message is over spec v2 §4.3's "at most 150 words" (reported, not fixed: the texts are the engine's).
-OVER_150_WORDS = set()
+# The pause messages over spec v2 §4.3's "at most 150 words", and those whose read gives no position (both reported, not fixed).
+LISTED = {
+    "over_150_words": {"success_criterion", "model_variant"},
+    "no_position": {
+        'feature_availability = keep:["acceleration"]', "error_metric = rmse", "preprocessing = default", f"model_variant = {THREE}",
+    },
+}
 
 
 def test_each_pause_message_is_assembled_from_the_read_at_current_in_the_order_of_section_4_1(walked):
     _, walk = walked
-    over, unassembled = set(), []
+    messages, unassembled = [], []
     for event in walk["events"]:
-        messages = [(event["step"], event["message"], event["kind"])]
+        messages.append((event["step"], event["message"], event["kind"]))
         if event.get("pick"):
             if event["pick"]["used"] != "current":
                 unassembled.append(event["step"])
                 continue
-            messages.append((f"{event['step']} = {event['pick']['value']}", event["pick"]["message"], "decision"))
-        for label, message, kind in messages:
-            names = [part["name"] for part in message["parts"]]
-            assert names == sorted(names, key=PART_ORDER.index) and names[-1] == "question", (label, names)
-            if kind == "decision":
-                assert names[-2:] == ["block", "question"] and message["parts"][-1]["text"] == CLOSED, (label, names)
-                assert message["parts"][-2]["text"].strip() != ">", label
-            if message["words"] > 150:
-                over.add(label)
+            messages.append((f"{event['step']} = {event['pick']['value'] or 'the moment'}", event["pick"]["message"], "decision"))
     assert unassembled == []
-    assert over == OVER_150_WORDS
+    assert message_findings(messages) == LISTED

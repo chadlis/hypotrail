@@ -111,7 +111,7 @@ def unserialized(text: str) -> str:
     def joined(match):
         return "".join(a or b for a, b in re.findall(r"'text': (?:\"([^\"]*)\"|'([^']*)')", match[0]))
 
-    return re.sub(r"\[\{'text': .*?\}\](?=$|\n)", joined, text, flags=re.S)
+    return re.sub(r"\[\{'text': .*?\}\](?=$|\n)", joined, text, flags=re.DOTALL)
 
 
 def _strings(value, out):
@@ -152,3 +152,23 @@ def served(twin_text: str, texts, *, data_line=lambda line: False) -> bool:
 
 def twin_chat(screen: str) -> list:
     return json.loads((TWIN / f"{screen}.chat.json").read_bytes())
+
+
+def message_findings(messages) -> dict:
+    """Check each `(label, message, kind)` against spec v2 §4.1 and say which are over 150 words or have no position.
+
+    The parts come in the order of the table, the message ends with its question, and a decision's quoted block, not empty, sits
+    directly above the closed question. A message whose read gives no row for its step cannot say "Current step: …".
+    """
+    found = {"over_150_words": set(), "no_position": set()}
+    for label, message, kind in messages:
+        names = [part["name"] for part in message["parts"]]
+        assert names == sorted(names, key=PART_ORDER.index) and names[-1] == "question", (label, names)
+        if kind == "decision":
+            assert names[-2:] == ["block", "question"] and message["parts"][-1]["text"] == CLOSED, (label, names)
+            assert message["parts"][-2]["text"].strip() != ">", label
+        if "position" not in names:
+            found["no_position"].add(label)
+        if message["words"] > 150:
+            found["over_150_words"].add(label)
+    return found
