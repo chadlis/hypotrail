@@ -374,7 +374,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     journey = commands.add_parser("journey", help="read the accompanied journey of a tabular Study")
     journey.add_argument("--study", type=Path, metavar="DIR", help="the Study to read")
-    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "all"), default="all")
+    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "preparation-quality", "data", "evidence", "all"), default="all")
+    journey.add_argument("--quality-part", choices=("first", "second"))
+    journey.add_argument("--at-sequence", type=_read_sequence_value, metavar="N")
     journey.add_argument("--step", default="current", metavar="ID|current")
     journey.add_argument("--value", metavar="ID")
     journey.add_argument("--since", type=_read_sequence_value, metavar="N")
@@ -390,6 +392,14 @@ def build_parser() -> argparse.ArgumentParser:
     journey_answer.add_argument("--value", nargs="?", const="", metavar="ID")
     journey_answer.add_argument("--words", nargs="?", const="", action="append", default=[], metavar="TEXT")
     journey_answer.add_argument("--channel", nargs="?", metavar="C")
+    journey_answer.add_argument(
+        "--restatement", nargs="?", const="", metavar="TEXT",
+        help="the guide's restatement, shown to the person, for a value the read marks restatement_by guide",
+    )
+    journey_answer.add_argument(
+        "--moment-message", nargs="?", const="", metavar="TEXT",
+        help="at the prediction moment: the person's message that restates the moment, as they typed it",
+    )
     journey_answer.add_argument("--read-sequence", nargs="?", metavar="N")
     journey_answer.add_argument("--request-id", nargs="?", metavar="ID")
     journey_answer.add_argument("--json", action="store_true", help="print one JSON object")
@@ -746,6 +756,7 @@ def _run_ml(args) -> int:
         retry_of=args.retry_of,
         examples_dir=args.examples_dir,
         read_sequence=args.read_sequence,
+        run_tool=_from_run_tool(),
     )
     observation_set_id = attempts.observation_set_id(args.study, manifest)
     counts = manifest.get("item_counts")
@@ -1171,11 +1182,117 @@ def _journey(args) -> int:
             stage="study",
             details={"command": "journey", "study_domain": spec["domain"]},
         )
-    if error := journey.argument_error(args.step, args.value):
+    quality_read = args.part == journey.PREPARATION_QUALITY_PART
+    if quality_read:
+        if args.quality_part is None or args.at_sequence is None or args.since is not None or args.step != "current" or args.value is not None:
+            args.journey_parser.error("Read one Preparation Quality part at the pause sequence.")
+    elif args.quality_part is not None or args.at_sequence is not None:
+        args.journey_parser.error("Select --part preparation-quality to read a Quality part.")
+    picked_late = None
+    if (
+        args.part == "pause" and args.step == "current" and args.value is not None
+        and journey.argument_error(args.step, args.value, part=args.part) and journey.late_choice_may_wait(args.study)
+    ):
+        # The journey itself names the pause that waits: a pick there is read at that step (the model choice or the conclusion).
+        waiting = journey.read(
+            args.study, spec, workload, part="pause", since=None, language=args.lang, step="current", value=None,
+            quality_part=None, at_sequence=None,
+        )["pause"] or {}
+        if waiting.get("kind") == "choice" and waiting.get("id") in ("model_choice", "conclusion"):
+            picked_late = args.step = waiting["id"]
+    if error := journey.argument_error(args.step, args.value, part=args.part):
         args.journey_parser.error(error)
-    read = journey.read(args.study, spec, workload, part=args.part, since=args.since, language=args.lang)
-    _emit({"ok": True, **read}, args.json, read["steps"]["recap"])
+    if args.part in ("data", "evidence") and not args.json:
+        args.journey_parser.error("The data and evidence parts are read with --json.")
+    read = journey.read(
+        args.study, spec, workload, part=args.part, since=args.since, language=args.lang,
+        step=args.step, value=args.value, quality_part=args.quality_part, at_sequence=args.at_sequence,
+    )
+    if args.part in ("data", "evidence"):
+        # The panel's views of the registered values (#306): a JSON object, never a chat answer.
+        print(json.dumps({"ok": True, **read}, ensure_ascii=False, separators=(",", ":")))
+        return EXIT_OK
+    if quality_read:
+        if args.json:
+            print(json.dumps({"ok": True, **read}, ensure_ascii=False, separators=(",", ":")))
+        else:
+            print("".join(segment["text"] for segment in read["segments"]))
+        return EXIT_OK
+    pause = read["pause"] or {}
+    if picked_late is not None and (pause.get("id"), pause.get("kind")) != (picked_late, "decision"):
+        # The choice the Decisions allowed is not the pause that waits (its comparisons are still pending): nothing takes the value.
+        args.journey_parser.error("This pause has no choice value")
+    if args.step == "current" and args.value is not None and (pause.get("id"), pause.get("kind")) != ("success_criterion", "decision"):
+        args.journey_parser.error("This pause has no choice value")
+    if args.step in ("structural_eda", "train_eda", "model_choice", "conclusion") and not pause:
+        args.journey_parser.error("That step is unavailable in this journey")
+    payload = {"ok": True, **read}
+    if args.json and args.part == "pause" and args.step in ("current", "structural_eda", "train_eda", "model_choice", "conclusion") and read["steps"]["total"] > 1:
+        steps = read["steps"]
+        current = (steps["current"] or {}).get("step")
+        pause_kind = pause.get("kind")
+        if pause.get("id") == "train_eda":
+            current = "train_eda"
+        if current == "train_eda" or (current, pause_kind) in {
+            ("success_criterion", "choice"), ("success_criterion", "decision"), ("preprocessing", "decision"),
+        }:
+            # Leave room for the full explanation within the chat read's byte limit.
+            payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == current]}
+        elif current is None and pause_kind == "complete":
+            # A finished journey has no current step: the chat's read keeps no row, the path read has every row.
+            payload["steps"] = {**steps, "list": []}
+        elif current in {"models", "model_variant", "model_choice", "final_test", "conclusion"}:
+            # The chat's read keeps the current step's row; the path read has every row.
+            payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == current]}
+        elif current in {"discover_data", "prediction_time", "feature_availability", "structural_eda", "preprocessing"} or (
+            current, pause_kind
+        ) in {("error_metric", "decision"), ("split", "decision")}:
+            payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["state"] != "upcoming"]}
+        print(json.dumps(payload, separators=(",", ":")))
+    else:
+        _emit(payload, args.json, read["steps"]["recap"])
     return EXIT_OK
+
+
+_TYPED_PROPOSALS = {
+    "prediction_time": ("declared",),
+    "feature_availability": ('keep:[]', 'keep:["acceleration"]'),
+    "split": ("declared",),
+    "error_metric": ("mae", "rmse"),
+    "preprocessing": ("draft", "default"),
+    "model_variant": ('variants:["ridge_nested_cv","ebm"]', 'variants:["ridge_nested_cv"]'),
+    "final_test": ("open",),
+}
+
+
+def _typed_proposal(step: str, option_id: str | None) -> bool:
+    """Whether an adopted value id is one the step's Decision pause may record; the read checks a composed variant set."""
+    if step == "model_variant" and isinstance(option_id, str) and option_id.startswith("variants:"):
+        return True
+    return option_id in _TYPED_PROPOSALS.get(step, ())
+
+
+# Steps whose pause is a free choice: the person picks a value, then adopts its proposal (`--value`).
+_CHOICE_STEPS = ("success_criterion", "model_choice", "conclusion")
+# The Variants picker is a choice when only the tuned ridge is drafted (D-620, lifted by owner decision "A").
+_PICKED_STEPS = (*_CHOICE_STEPS, "model_variant")
+_RESTATEMENT_LIMIT = 2000
+
+
+# The quote pairs a restated moment may be wrapped in, opening then closing, and the whitespace around it; the chat tool
+# (`clients/vscode/src/journey-tools.ts`) trims with the same sets.
+_QUOTE_PAIRS = ('""', "''", "\u201c\u201d", "\u2018\u2019", "\u00ab\u00bb")
+_SPACES = " \t\r\n\u00a0"
+
+
+def _restated_moment(message: str) -> str:
+    """The moment a person restated: their whole message, without the whitespace around it and at most one matched pair
+    of quotes that wraps all of it (a quote of that pair inside the message keeps it whole)."""
+    moment = message.strip(_SPACES)
+    pair = next((pair for pair in _QUOTE_PAIRS if len(moment) >= 2 and moment[0] == pair[0] and moment[-1] == pair[1]), None)
+    if pair is not None and not set(pair) & set(moment[1:-1]):
+        moment = moment[1:-1].strip(_SPACES)
+    return moment
 
 
 def _journey_answer(args) -> int:
@@ -1196,6 +1313,7 @@ def _journey_answer(args) -> int:
         not all((args.pause, args.option, args.channel, args.request_id, args.read_sequence))
         or not args.request_id.strip()
         or args.value == ""
+        or (args.restatement is not None and (not args.restatement.strip() or len(args.restatement) > _RESTATEMENT_LIMIT))
         or re.fullmatch(r"-?[0-9]+", args.read_sequence) is None
         or args.channel not in (decisions.CHAT_CHOICE, decisions.CHAT_RELAYED)
         or bool(args.words) != (args.channel == decisions.CHAT_RELAYED)
@@ -1210,27 +1328,97 @@ def _journey_answer(args) -> int:
     if read_sequence < 0:
         raise invalid
 
-    def read_pause():
+    if args.moment_message is not None and (
+        args.pause != "prediction_time" or args.restatement is None
+        or _restated_moment(args.moment_message) != args.restatement
+    ):
+        raise InvalidInputError(
+            "RESTATEMENT_NOT_ACCEPTED",
+            "A restated moment is the person's whole message, as they typed it: give it, and the same moment as restatement.",
+            stage="journey",
+        )
+    if args.moment_message is not None and any(
+        _restated_moment(text) == _restated_moment(args.moment_message) for text in args.words
+    ):
+        # The adoption answers the closed question asked after the moment was shown back: it is another message.
+        raise InvalidInputError(
+            "RESTATEMENT_NOT_ACCEPTED",
+            "A typed adoption is the person's answer to the closed question, not their moment message again.",
+            stage="journey",
+        )
+
+    def read_pause(*, step="current", value=None, **proof):
         current = layout.read_spec(args.study)
         evaluator.refuse_protected(current, stage="journey")
         return journey.read(
             args.study, current, layout.tabular_workload_ref(current), part="pause", since=None, language="en",
+            step=step, value=value, **proof,
         )
 
     def prepare(recorded):
         question_id = f"journey:{args.pause}"
+        option_id = args.option
         if recorded is None:
             pause = read_pause()["pause"]
-            option = guide.answer_option(pause, args.pause, args.option, args.value)
-            question, citations = pause["question"], pause["cited_ids"]
+            if pause is None:
+                raise InvalidInputError("PAUSE_NOT_WAITING", "This pause is no longer waiting. Read the Study again.", stage="journey")
+            selection = None
+            if pause["id"] == args.pause and args.option == "adopt":
+                if pause["id"] in _TYPED_PROPOSALS and pause["kind"] != "choice":
+                    offered = (pause.get("value") or {}).get("id")
+                    selected = args.value if args.value is not None else offered
+                    if selected is not None:
+                        selection = _verified_journey_proposal(pause, selected, read_pause)
+                elif args.value is not None:
+                    selection = _criterion_reply(pause, args.value, read_pause)
+            if selection is None:
+                option = guide.answer_option(pause, args.pause, args.option, args.value)
+                question, citations = pause["question"], pause["cited_ids"]
+                label = option
+            else:
+                question, option, citations = (selection[key] for key in ("question", "option", "cited_ids"))
+                option_id = selection["option_id"]
+                label = selection.get("label", option)
+            guided = selection is not None and selection.get("restatement_by") == "guide"
+            # The prediction moment changes no computation: the person's own moment, proposed back verbatim, is recorded
+            # as the option text (spec v2 §4.2: "At the prediction moment after "Change something": the person's restated
+            # moment").
+            moment = selection is not None and not guided and args.moment_message is not None
+            if guided and args.restatement is None:
+                raise InvalidInputError(
+                    "RESTATEMENT_REQUIRED", "This value has no fixed restatement: give the guide's, as shown to the person.",
+                    stage="journey",
+                )
+            if not guided and not moment and args.restatement is not None:
+                raise InvalidInputError(
+                    "RESTATEMENT_NOT_ACCEPTED", "This answer records the engine's own restatement: give none.", stage="journey",
+                )
+            if moment:
+                question = f"{args.restatement}\n\n{question.rsplit(chr(10) * 2, 1)[-1]}"
+                option = args.restatement
+            if guided:
+                # Owner decision "A" (chadlis/hypotrail#75, comment 7282959254): the guide's sentence, verbatim.
+                question = f"{args.restatement}\n\n{question}"
+                if pause["id"] == "conclusion":
+                    option = args.restatement  # the conclusion's text (spec v2 §4.2), as for the verdicts without one
         else:
-            if args.value is not None:
+            option_id = _replayed_journey_option(args, recorded)
+            if option_id is None:
                 raise requests.conflict_between_decisions(args.request_id, recorded["decision_id"], ["option_id"])
             question, option, citations = (recorded[key] for key in ("question", "option", "cited_ids"))
+            label = guide.adoption_label() if args.option == "adopt" else option
+            if args.restatement is not None:
+                question = f'{args.restatement}\n\n{question.rsplit(chr(10) * 2, 1)[-1]}'
+                if args.pause in ("conclusion", "prediction_time"):
+                    option = args.restatement
+            guided = args.restatement is not None and args.pause != "prediction_time"
         return {
-            "question": question, "option": option, "author": "human", "source": None, "cited_ids": sorted(set(citations)),
-            "question_id": question_id, "option_id": args.option,
-            "words": {"texts": args.words or [option], "channel": args.channel, "by": None, "authenticated": False},
+            "question": question, "option": option, "author": "human",
+            "source": decisions.GUIDE_RESTATEMENT_SOURCE if guided else None, "cited_ids": sorted(set(citations)),
+            "question_id": question_id, "option_id": option_id,
+            # A pick records the picked label, never the option's text (spec v2 §4.2): at the conclusion that text is the
+            # engine's or the guide's, not the person's words.
+            "words": {"texts": args.words or [label], "channel": args.channel, "by": None, "authenticated": False},
         }
 
     record, replayed = decisions.decide(
@@ -1238,11 +1426,20 @@ def _journey_answer(args) -> int:
     )
     view = read_pause()
     step_id = record["question_id"].removeprefix("journey:")
-    step_name = next(step["name"] for step in view["steps"]["list"] if step["step"] == step_id)
+    step_name = next((row["name"] for row in view["steps"]["list"] if row["step"] == step_id), None)
+    if step_name is None:
+        step_name = journey.step_name(step_id)
     pause = view["pause"]
-    card = guide.recorded_action(step_name, record)
-    then = pause["then"]
-    panel_line = pause["panel_line"]
+    if step_id == "success_criterion":
+        card = journey.recorded_criterion(args.study, step_name, record)
+    elif step_id in _TYPED_PROPOSALS or step_id in ("model_choice", "conclusion"):
+        card = journey.recorded_proposal(args.study, step_name, record)
+    else:
+        card = guide.recorded_action(step_name, record)
+    if pause is None:
+        then, panel_line = (view["steps"]["current"] or {}).get("work"), None
+    else:
+        then, panel_line = pause["then"], pause["panel_line"]
     _emit(
         {"ok": True, "recorded": card, "decision": record, "replayed": replayed,
          "write_sequence": view["write_sequence"], "pause": pause,
@@ -1257,6 +1454,10 @@ _ADVANCE_COMMAND_OPTIONS = {
     ("run", "agent"): {"--mode", "--config", "--request-id", "--retry-of"},
     ("assess",): {"--observations", "--scorer", "--references"},
     ("compare",): {"--control", "--candidate", "--factor"},
+    ("explore",): {"--analysis", "--request-id"},
+}
+_ADVANCE_EXPLORATIONS = {
+    "structural_eda": (("quality", None), ("distribution", "horsepower")),
 }
 _ADVANCE_LIVE_OPTIONS = (
     "--partition", "--repeats", "--model", "--cases", "--episode-cost-limit-usd", "--price-list",
@@ -1276,16 +1477,16 @@ def _advance_view(study):
     workload = layout.tabular_workload_ref(spec)
     if workload is None:
         raise _advance_refusal("NO_JOURNEY", "This Study's Track does not serve a journey.")
-    return journey.read(study, spec, workload, part="pause", since=None, language="en")
+    return journey.read(study, spec, workload, part="pause", since=None, language="en", training_execution=True)
 
 
-def _advance_options(plan):
+def _advance_options(plan, *, exploration: tuple[str, str | None] | None = None, final: bool = False):
     if not isinstance(plan, dict):
         raise _advance_refusal("ARGUMENTS_NOT_VALID", "A planned command requires a command and its arguments.")
     command = plan.get("command")
     if command == "import":
         raise _advance_refusal("IMPORT_REFUSED", "A person starts an Import directly.")
-    if command not in ("run", "assess", "compare"):
+    if command not in ("run", "assess", "compare", "explore") or (exploration is not None and command != "explore"):
         raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")
     arguments = plan.get("arguments")
     if not isinstance(arguments, list) or any(not isinstance(argument, str) for argument in arguments):
@@ -1305,19 +1506,22 @@ def _advance_options(plan):
                 and any(option.startswith(name.strip().lower()) for option in _ADVANCE_LIVE_OPTIONS)
             ):
                 raise _advance_refusal("LIVE_MODE_REFUSED", "The journey cannot start a live Attempt.")
-    if any("publiccheck" in argument for argument in normalized):
+    # The opened final test's own fits name public_check; `run ml` checks the opening again under the writer lock.
+    opened_fit = final and command == "run" and arguments[:1] == ["ml"] and "--partition=public_check" in arguments
+    if not opened_fit and any("publiccheck" in argument for argument in normalized):
         raise _advance_refusal("PUBLIC_CHECK_REFUSED", "The journey cannot read this Partition.")
     prefix = (command, *arguments[:1]) if command == "run" else (command,)
     if command == "run" and prefix not in _ADVANCE_COMMAND_OPTIONS:
         raise _advance_refusal("ARGUMENTS_NOT_VALID", "A planned run requires the ml or agent Track.")
     arguments = arguments[1:] if command == "run" else arguments
+    allowed = {"--analysis", "--column"} if exploration is not None else _ADVANCE_COMMAND_OPTIONS[prefix]
     options = []
     words = iter(arguments)
     for argument in words:
         name, equals, value = argument.partition("=")
         if not name.startswith("-"):
             raise _advance_refusal("ARGUMENTS_NOT_VALID", "A planned option requires a name.")
-        if name not in _ADVANCE_COMMAND_OPTIONS[prefix]:
+        if name not in allowed:
             raise _advance_refusal("OPTION_NOT_ALLOWED", "The journey cannot pass that option to this command.")
         if not equals:
             value = next(words, None)
@@ -1327,6 +1531,8 @@ def _advance_options(plan):
     values = dict(options)
     if len(values) != len(options):
         raise _advance_refusal("OPTION_REPEATED", "A planned option is repeated.")
+    if command == "explore" and (values.get("--analysis"), values.get("--column")) != (exploration or ("split", None)):
+        raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")
     partition = re.sub(r"[\s_-]", "", values.get("--partition", "")).lower()
     if partition == "heldout":
         raise evaluator.refusal("journey")
@@ -1352,17 +1558,45 @@ def _advance_child(arguments):
     return error.exit_code, {"ok": False, "error": error.to_dict()}
 
 
-def _advance_sequence(study, sequence, prefix, values, reply):
-    from hypotrail.core import write_journal
+def _advance_exploration_matches(record, values, written, expected):
+    from hypotrail.core import study_write
+    from hypotrail.ml.tabular.explore import TARGET_ANALYSES
 
-    if reply.get("replayed") is True:
-        return sequence
-    _, entries = write_journal.since(study, sequence)
+    analysis = values.get("--analysis")
+    reads_target = analysis in TARGET_ANALYSES
+    access_mark = study_write.TARGET_LOOK if reads_target else study_write.EXPLORATION_WITHOUT_TARGET
+    return (
+        record.get("analysis") == analysis and record.get("column") == values.get("--column")
+        and (analysis == "split" or "column" in record)
+        and record.get("reads_target") is reads_target
+        and written == [expected, {"kind": access_mark, "id": expected["id"]}]
+    )
+
+
+def _advance_sequence(study, sequence, prefix, values, reply, *, allow_replay=True):
+    from hypotrail.core import study_write, write_journal
+
     label = " ".join(prefix)
     request_id = values.get("--request-id")
+    replayed = reply.get("replayed") is True
+    current = sequence
+    if replayed:
+        if label != study_write.EXPLORE:
+            return sequence
+        if allow_replay:
+            history = write_journal.entries(study)
+        else:
+            current, history = write_journal.since(study, sequence, include_previous=True)
+        entries = next((
+            (begin, end) for begin, end in zip(history, history[1:])
+            if end["command"] == label and end["request_id"] == request_id
+            and end.get("outcome") == write_journal.COMPLETED
+        ), ())
+    else:
+        _, entries = write_journal.since(study, sequence)
     if len(entries) >= 2:
         begin, end = entries[:2]
-        kind = {"run": "attempt", "assess": "assessment", "compare": "comparison"}[prefix[0]]
+        kind = {"run": "attempt", "assess": "assessment", "compare": "comparison", "explore": study_write.EXPLORATION}[prefix[0]]
         record = reply.get(kind)
         expected = {"kind": kind, "id": record.get(f"{kind}_id")} if isinstance(record, dict) else None
         observation = reply.get("observation_set_id")
@@ -1373,13 +1607,22 @@ def _advance_sequence(study, sequence, prefix, values, reply):
             and begin["request_id"] == end["request_id"] == request_id
             and end["outcome"] == "completed"
             and expected and expected["id"] and expected in written
+            and (kind != study_write.EXPLORATION or _advance_exploration_matches(record, values, written, expected))
             and (observation is None or {"kind": "observation_set", "id": observation} in written)
         ):
-            return sequence + 2
+            if not replayed or allow_replay:
+                return sequence if replayed else sequence + 2
+            # Planned work already excludes verified receipts from its read sequence.
+            if current > sequence:
+                raise write_journal.study_changed(sequence, current, history[sequence:])
     raise HypotrailError("INFRASTRUCTURE_FAILURE", "The command's write could not be verified. Read the Study again.", stage="infrastructure")
 
 
 def _journey_advance(args) -> int:
+    from hypotrail.core import study as layout, write_journal
+    from hypotrail.ml.tabular.development import PIN_ENV
+    from hypotrail.ml.tabular.exploration_records import TRAIN_EXPLORATIONS, training_progress
+
     view = _advance_view(args.study)
     pause = view.get("pause") or {}
     current = (view.get("steps") or {}).get("current") or {}
@@ -1387,11 +1630,38 @@ def _journey_advance(args) -> int:
     planned = work.get("commands", [])
     if pause.get("kind") in ("decision", "choice") or not planned:
         raise _advance_refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered.")
+    autonomous = view.get("pause") is None
+    training = autonomous and current.get("step") == "train_eda"
+    exploration = TRAIN_EXPLORATIONS if training else _ADVANCE_EXPLORATIONS.get(current.get("step")) if autonomous else None
+    if exploration is not None and (not isinstance(planned, list) or len(planned) != len(exploration)):
+        raise _advance_refusal("COMMAND_NOT_ALLOWED", "The journey cannot start that command.")
     if not args.request_id.strip():
         raise _advance_refusal("ARGUMENTS_NOT_VALID", "Give a request ID for the advance.")
+    child_requests = ()
+    resuming_quality = autonomous and current.get("step") == "structural_eda" and view.get("structural_completed") == 1
+    start = 1 if resuming_quality else 0
+    preparation = view.get("training_preparation") if training else None
+    if preparation is not None or resuming_quality:
+        sequence, journal = write_journal.since(args.study, args.read_sequence, include_previous=True)
+        if sequence != args.read_sequence:
+            raise write_journal.study_changed(args.read_sequence, sequence, journal[args.read_sequence:])
+        if resuming_quality and sequence != view["write_sequence"]:
+            observed = view["write_sequence"]
+            raise write_journal.study_changed(observed, sequence, journal[observed:])
+    if preparation is not None:
+        spec = layout.read_spec(args.study)
+        verified = training_progress(
+            args.study, spec, journal, preparation, development_sha256=os.environ.get(PIN_ENV),
+        )
+        child_requests = verified.requests
+        start = len(verified.results)
+        if start == len(planned):
+            raise _advance_refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered.")
+    verified_prefix = bool(child_requests) or resuming_quality
     text = work["text"]
     progress = text if isinstance(text, str) else "".join(segment["text"] for segment in text)
-    lines = progress.splitlines()
+    # One line per planned command; a command whose progress is told by another line has an empty one.
+    lines = progress.split("\n")
     if len(lines) == 1:
         lines *= len(planned)
     if len(lines) != len(planned):
@@ -1399,18 +1669,22 @@ def _journey_advance(args) -> int:
             "INFRASTRUCTURE_FAILURE", "The planned commands have no matching progress lines. Read the Study again.",
             stage="infrastructure",
         )
-    sequence, previous = args.read_sequence, {}
+    sequence, previous, assessed = args.read_sequence, {}, []
     ran, details = [], []
-    not_run = list(planned)
+    not_run = planned[start:]
     error, exit_code = None, EXIT_OK
     refused = None
-    for index, plan in enumerate(planned):
+    for index, plan in enumerate(not_run, start):
         started = False
         try:
-            prefix, values = _advance_options(plan)
+            prefix, values = _advance_options(
+                plan, exploration=exploration[index] if exploration is not None else None,
+                final=current.get("step") == "final_test" and (pause or {}).get("id") in (None, "final_test"),
+            )
             command = prefix[0]
-            if command == "run":
-                values.setdefault("--request-id", f"{args.request_id}-{index + 1}")
+            if command in ("run", "explore"):
+                request = child_requests[index] if child_requests else f"{args.request_id}-{index + 1}"
+                values.setdefault("--request-id", request)
             if command == "assess" and "attempt" in previous:
                 observation = previous.get("observation_set_id")
                 if not observation:
@@ -1423,6 +1697,9 @@ def _journey_advance(args) -> int:
                 missing = {"--control", "--candidate"} - values.keys()
                 if len(missing) == 1:
                     values[missing.pop()] = previous["assessment"]["assessment_id"]
+                elif len(missing) == 2 and len(assessed) >= 2:
+                    # A planned comparison of the two Assessments this advance just made, the first as Control.
+                    values["--control"], values["--candidate"] = assessed[-2], assessed[-1]
             arguments = [
                 *prefix, f"--study={args.study}", *(f"{name}={value}" for name, value in values.items()),
                 f"--read-sequence={sequence}", "--json",
@@ -1434,8 +1711,13 @@ def _journey_advance(args) -> int:
                 error = reply["error"]
                 refused = {"command": command, "started": started}
                 break
-            sequence = _advance_sequence(args.study, sequence, prefix, values, reply)
+            sequence = _advance_sequence(
+                args.study, sequence, prefix, values, reply,
+                allow_replay=not verified_prefix,
+            )
             previous = reply
+            if command == "assess":
+                assessed.append(reply["assessment"]["assessment_id"])
             ran.append({"command": command, "line": lines[index]})
             if command == "run":
                 details.append(_run_details_line(values.get("--config"), values["--request-id"], reply.get("observation_set_id")))
@@ -1457,10 +1739,24 @@ def _journey_advance(args) -> int:
             view = _advance_view(args.study)
         except (HypotrailError, OSError):
             pass  # Keep the last verified view and the original refusal.
+        if verified_prefix and error["code"] == "STUDY_CHANGED":
+            sequence = max(view["write_sequence"], error["details"].get("write_sequence", sequence))
     pause = view.get("pause")
+    if verified_prefix and error is None and (not_run or pause is None):
+        failure = HypotrailError(
+            "INFRASTRUCTURE_FAILURE", "The development exploration did not reach its next pause. Read the Study again.",
+            stage="infrastructure",
+        )
+        error, exit_code = failure.to_dict(), failure.exit_code
+    panel_line = (pause or {}).get("panel_line")
+    if panel_line is None and ran and not not_run and error is None:
+        finished = (view.get("steps") or {}).get("list", [])
+        panel_line = next((
+            row.get("panel_line") for row in finished if row["step"] == current.get("step") and row["state"] == "done"
+        ), None)
     payload = {
         "ok": error is None, "ran": ran, "not_run": not_run, "pause": pause,
-        "write_sequence": sequence, "panel_line": (pause or {}).get("panel_line"),
+        "write_sequence": sequence, "panel_line": panel_line,
         "details_line": "\n".join(details) or None,
     }
     if error:
@@ -1590,6 +1886,100 @@ def _journey_pause(study, spec):
     return journey.read(study, spec, workload, part="pause", since=None, language="en")["pause"]
 
 
+def _criterion_reply(pause, selected, read_pause, *, persisted=False):
+    from hypotrail.ml.tabular import journey
+
+    if pause["id"] not in _PICKED_STEPS or pause["kind"] != "choice":
+        return None
+    criterion = pause["id"] == "success_criterion"
+    selected_choice = next((
+        choice for choice in pause["choice_options"]
+        if selected == (journey.criterion_id(choice["value"]) if persisted and criterion else choice["id"])
+    ), None)
+    if selected_choice is None:
+        return None
+    proposal = read_pause(step=pause["id"], value=selected_choice["id"])["pause"]
+    adopt = next((option for option in proposal["options"] if option["id"] == "adopt"), None)
+    option_id = journey.criterion_id(selected_choice["value"]) if criterion else selected_choice["id"]
+    if (
+        proposal["id"] != pause["id"] or proposal["kind"] != "decision" or adopt is None
+        or (proposal.get("value") or {}).get("id") != option_id
+    ):
+        return None
+    return {
+        "question": proposal["question"], "option": proposal.get("conclusion_text") or adopt["label"],
+        "cited_ids": proposal["cited_ids"], "option_id": option_id, "restatement_by": proposal.get("restatement_by"),
+        "label": adopt["label"],
+    }
+
+
+def _replayed_journey_option(args, recorded):
+    option_id = recorded.get("option_id")
+    if args.option == "adopt" and args.pause in _TYPED_PROPOSALS:
+        if recorded.get("question_id") != f"journey:{args.pause}" or args.value not in (None, option_id):
+            return None
+        return option_id if _typed_proposal(args.pause, option_id) else None
+    if args.value is None:
+        return args.option
+    if args.pause in ("model_choice", "conclusion") and args.option == "adopt":
+        return option_id if option_id == args.value else None
+    if args.pause != "success_criterion" or args.option != "adopt":
+        return None
+    criterion = re.fullmatch(r"(?:mae|rmse)_reduction:(0\.05|0\.1|0\.2)", option_id or "")
+    return option_id if criterion and criterion[1] == args.value else None
+
+
+def _verified_journey_proposal(pause, option_id, read_pause):
+    step = pause["id"]
+    if pause["kind"] != "decision" or not _typed_proposal(step, option_id):
+        return None
+    if step in ("prediction_time", "split", "final_test"):
+        from hypotrail.ml.tabular import journey
+
+        return journey.declared_choice(pause, option_id)
+    active = (pause.get("value") or {}).get("id")
+    alternate = step in ("error_metric", "feature_availability", "model_variant", "preprocessing")
+    if not _typed_proposal(step, active) or (active != option_id and not alternate):
+        return None
+    selectable = step in ("error_metric", "preprocessing")
+    proof = {"marked_preparation": True} if step == "preprocessing" else {}
+    proposal = read_pause(step=step, value=active if selectable else None, **proof)["pause"]
+    if (
+        proposal["kind"] != "decision" or proposal["question"] != pause["question"]
+        or (proposal.get("value") or {}).get("id") != active
+        or set(proposal["cited_ids"]) != set(pause["cited_ids"])
+    ):
+        return None
+    if active != option_id:
+        proposal = read_pause(step=step, value=option_id, **proof)["pause"]
+    adopt = next((option for option in proposal["options"] if option["id"] == "adopt"), None)
+    if (
+        proposal["id"] != step or proposal["kind"] != "decision" or adopt is None
+        or (proposal.get("value") or {}).get("id") != option_id
+        or set(proposal["cited_ids"]) != set(pause["cited_ids"])
+    ):
+        return None
+    return {
+        "question": proposal["question"], "option": adopt["label"], "cited_ids": proposal["cited_ids"],
+        "option_id": option_id, "restatement_by": proposal.get("restatement_by"),
+    }
+
+
+def _journey_choice(study, spec, pause, option_id):
+    from hypotrail.core import study as layout
+    from hypotrail.ml.tabular import journey
+
+    def read_pause(*, step, value, **proof):
+        return journey.read(
+            study, spec, layout.tabular_workload_ref(spec), part="pause", since=None, language="en",
+            step=step, value=value, **proof,
+        )
+
+    if pause["id"] in _CHOICE_STEPS or pause["kind"] == "choice":
+        return _criterion_reply(pause, option_id, read_pause, persisted=True)
+    return _verified_journey_proposal(pause, option_id, read_pause)
+
+
 def _decide(args) -> int:
     from hypotrail.core import decisions
 
@@ -1608,6 +1998,8 @@ def _decide(args) -> int:
         channel=args.channel,
         by=args.by,
         journey_pause=_journey_pause,
+        journey_choice=_journey_choice,
+        journey_before_citations=args.question_id == "journey:preprocessing",
     )
     if evaluator.inside():
         receipt = {key: record[key] for key in ("kind", "schema_version", "decision_id", "author", "source", "option", "question", "cited_ids", "write_sequence")}

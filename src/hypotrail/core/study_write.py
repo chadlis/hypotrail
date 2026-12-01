@@ -29,6 +29,7 @@ RECOVER = "recover"
 REPORT = "report"
 REVIEW_IMPORT = "review import"
 EXPLORE = "explore"
+JOURNEY = "journey"
 
 DECISION = "decision"
 DECLARED_DEVIATION = "declared_deviation"

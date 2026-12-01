@@ -25,7 +25,7 @@ def bounded(path):
 
 
 @contextmanager
-def verified_study(source, workload, assignment, export, export_pin, *, nested_cli=False):
+def verified_study(source, workload, assignment, export, export_pin, *, nested_cli=False, timeout=30):
     """Initialize an offline Study after verifying the development-only inputs."""
     declaration = json.loads(bounded(workload))
     membership = declaration["memberships"]
@@ -63,7 +63,7 @@ def verified_study(source, workload, assignment, export, export_pin, *, nested_c
                 subprocess.run(
                     [sys.executable, "-I", "-B", "-c", program, source, str(LIMIT + 1), *args],
                     cwd=scratch, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.DEVNULL,
-                    env=environment, timeout=30, check=True,
+                    env=environment, timeout=timeout, check=True,
                 )
                 output.seek(0)
                 raw = output.read(LIMIT + 1)

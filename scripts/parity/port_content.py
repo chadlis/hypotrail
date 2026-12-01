@@ -1801,7 +1801,17 @@ def read_state_limits(source: Source) -> dict:
     limits["missing_structure"] = _read_pinned_passages(source, {
         2188: "time_and_entity", 2191: "time", 2194: "entity",
     }, {})
+    limits.update(_read_pinned_passages(source, {(2336, 26): "workbench_not_tracked"}, {}))
+    # T19c: the same two limits before the split is a cross-validation, in the words of the two partitions.
+    limits["partition"] = _read_pinned_passages(source, {(2227, 30): "validation_is_not_independent"}, {
+        2258: ("grouped_split_unsupported", group),
+    })
     return limits
+
+
+def read_view_limits(source: Source) -> dict[str, str]:
+    """Read the governance limit of a final test still sealed (T19c)."""
+    return _read_pinned_passages(source, {(2041, 28): "final_test_sealed"}, {})
 
 
 def read_path_headlines(junior: Source, panel: Source) -> dict[str, str]:
@@ -2596,7 +2606,81 @@ def read_criterion_copy(source: Source) -> dict[str, str]:
             "_num(1 - f, lang, 2)": 'fmt_number(1 - f, "f2")',
         })),
         "lead": named_template(passages[665], read_binding_fields(bindings, "criterion_unit_fields")),
+        **read_criterion_proposal_copy(),
     }
+
+
+
+def _approved_capture(filename: str, digest: str) -> dict:
+    references = Path(__file__).resolve().parents[2] / "tests/fixtures/parity/reference-en"
+    raw = (references / filename).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError(f"The approved English capture changed: {filename}")
+    return json.loads(raw)
+
+
+def _approved_proposal(filename: str, digest: str) -> str:
+    return _approved_capture(filename, digest)["summary"]["next_action"]["pause"]["proposal_text"]
+
+
+def _proposal_slot(filename: str, digest: str, captured: str, field: str) -> str:
+    proposal = _approved_proposal(filename, digest)
+    if proposal.count(captured) != 1:
+        raise ValueError(f"Cannot bind the proposal field in {filename}")
+    return proposal.replace(captured, "{" + field + "}")
+
+
+def read_criterion_proposal_copy() -> dict[str, str]:
+    """Bind the captured Step 6 restatements from the approved English twin."""
+    captures = (
+        (
+            "default", "06-success_criterion-pause.json",
+            "223145c63890d6574a9de1dea40ec718cbe384b93ad2d6017d5a28420f8218f9",
+            ", with the business bar of the brief, an error of at most ",
+        ),
+        (
+            "alternate", "06-success_criterion-pause.20-percent.json",
+            "5a5e8f229ece93816279a649a642c534d7e37540cb7fcbb7b7c5e37a5fb07ae9",
+            " and at most ",
+        ),
+    )
+    templates = {}
+    for name, filename, digest, separator in captures:
+        proposal = _approved_proposal(filename, digest)
+        sentence, found, bar = proposal.removesuffix(".").partition(separator)
+        if not (
+            proposal.endswith(".") and found
+            and re.fullmatch(r"[0-9]+(?:\.[0-9]+)? [^ .]+", bar)
+            and sentence.count("mean absolute error") == 1
+        ):
+            raise ValueError(f"Cannot bind the criterion proposal in {filename}")
+        body, count = re.subn(r"\b[0-9]+%", "{minimum_percent}%", sentence)
+        if count != 1:
+            raise ValueError(f"Cannot bind the criterion minimum in {filename}")
+        templates[f"{name}_proposal"] = body.replace("mean absolute error", "{metric}") + "{business}."
+        templates[f"{name}_proposal_business"] = separator + "{business_bar} {unit}"
+    return templates
+
+
+def read_evidence_reply_values() -> dict:
+    """Keep the old typed values' stable terms for recognizing restatements after replay."""
+    availability = _approved_capture(
+        "03-feature_availability-pause.change.json", "98486b7d3732f31a0af09f22ed3cf58cea88b477cf851d215863804c7990c255",
+    )["before_proposal"]["default_value"]
+    preparation = _approved_capture(
+        "08-preprocessing-pause.change.json", "7f6978c41ad65ffc9918e827b7ca1eb6c83652cf777b8e0a66c99087adff7029",
+    )["before_proposal"]["alternatives"][0]["value"]
+    variants = _approved_capture(
+        "12-model_variant-pause.change.json", "773fbcc4040eaa1d1af7f85318acbba49dbb5d5c8e07fdfeb5d5ee592928786a",
+    )["before_proposal"]["default_value"]["variants"]
+    # The names of the actual features are already in the recorded restatement.
+    # The old receipt's provenance IDs are unnecessary to classify those words.
+    preparation["motivated_by"] = []
+    if preparation.pop("rare_category_min_rows") != 0:
+        raise ValueError("The approved fixed preparation activates rare-category grouping.")
+    for variant in variants:
+        variant["question"] = variant["question"].replace("horsepower and weight", "")
+    return {"feature_availability": availability, "preprocessing": preparation, "model_variant": {"variants": variants}}
 
 
 def read_trial_bibliography(source: Source) -> dict[str, str]:
@@ -3033,8 +3117,164 @@ def read_report_engine_copy(narrative: Source, trials: Source, html: Source) -> 
     }
 
 
+def _approved_pause_copy(filename: str, digest: str) -> dict[str, str]:
+    action = _approved_capture(filename, digest)["summary"]["next_action"]
+    return {"restatement": action["pause"]["proposal_text"], "digest": action["junior_digest"]}
+
+
+def _approved_split_work() -> dict[str, str]:
+    chat = _approved_capture("04-split.chat.json", "740f59feecf710da9c1f9fdb553204237c66a59b4fe82672ccec76f5a7d133f6")
+    progress, panel = (part["text"] for part in chat[-1]["parts"] if part["k"] == "eng")
+    return {"progress": progress, "panel": panel}
+
+
+def _approved_feature_observation_unit() -> str:
+    chat = _approved_capture("03-feature_availability.chat.json",
+                             "f5720835761604c39b3f9e5d4cd622bd962f257c55978950bd845882de27102f")
+    picker, = (turn for turn in chat if turn.get("kind") == "decision")
+    prefix = "The case describes one row as: "
+    context, = (part["text"] for part in picker["explain"] if part["text"].startswith(prefix))
+    unit, separator, _ = context.removeprefix(prefix).partition(". For each variable")
+    if not separator or not unit:
+        raise ValueError("The approved feature explanation must state its observation unit.")
+    return unit
+
+
+def _approved_preparation_chat_copy(preparation: dict) -> dict[str, str]:
+    chat = _approved_capture("08-preprocessing.chat.json", "32b6e2ff266816c18f582428da65e7a6b37955f762844bb44be743a5391964d7")
+    label = preparation["without_transformation"]
+    why = preparation["comparison_reason"]
+    option, = (part["text"] for part in chat[0]["parts"] if part.get("text", "").endswith(f"{label}: {why}"))
+    title, = (part["fold"] for part in chat[0]["parts"] if part.get("fold"))
+    return {
+        "comparison_option": option.removesuffix(f"{label}: {why}") + "{label}: {why}",
+        "quality_fold_title": title,
+    }
+
+
+def _approved_structural_work() -> dict[str, str]:
+    chat = _approved_capture("07-structural_eda.chat.json", "df80880ae2346b6e08305771232c2bae1289f783643abf93d1d6c520a89d84e0")
+    turn, = chat
+    quality, distribution, panel = (part["text"] for part in turn["parts"] if part["k"] == "eng")
+    return {"quality": quality, "distribution": distribution, "panel": panel}
+
+
+def _approved_training_work() -> dict:
+    chat = _approved_capture("09-train_eda.chat.json", "04686c56fc745b59ecd0e5dd75164d8d1b294fca714402393280fde98c8839ba")
+    running = _approved_capture("09-train_eda-run.json", "043f0305778867172a73087ccfee4039fd8169136bca99e0741356dd26b68343")
+    read = _approved_capture("10-train_eda-read.json", "00bdd819f7ed5508f7d84519a46447b3287df30299192fc4a15b403ba0bbab98")
+    parts = [part["text"] for part in chat[0]["parts"] if part["k"] == "eng"]
+    explanations = [part["text"] for part in chat[-1]["explain"] if part["k"] == "eng"]
+    target = explanations[1].removeprefix("The target is: ").partition(". Exploration reads ")[0]
+    before_mean, between, after_sd = re.split(r"[0-9]+\.[0-9]+", explanations[3])
+    action = read["summary"]["next_action"]
+    return {
+        "progress": [part for part in parts if part.startswith("Next: ")],
+        "panel": parts[-1],
+        "run_question": running["summary"]["next_action"]["pause"]["question"],
+        "read_question": action["pause"]["question"],
+        "read_digest": action["junior_digest"],
+        "target_fact": target,
+        "interpretation": (
+            f"{before_mean}{{{{slot:eda.target_summary:mean|f2}}}}{between}"
+            f"{{{{slot:eda.target_summary:sd|f2}}}}{after_sd}"
+        ),
+    }
+
+
+def _approved_comparison_work() -> dict:
+    """Steps 10 to 12: the progress lines, panel lines and restatements of the approved English twin (T19b)."""
+    models = _approved_capture("10-models.chat.json", "d696ad746612bcc5a1d24483912aafcc187ccf1dd970295765b220caaa956705")
+    variants = _approved_capture("11-model_variant.chat.json", "26f789f8ddb560c1070ec6fb211b654e41ebd3a44dc06753aaf98efd75ab7b1d")
+    choice = _approved_capture("12-model_choice.chat.json", "7094fb2fb57dd59645a571e7c0531620740aada3277b32d34fb09a62cd0e070a")
+    model_lines = [part["text"] for part in models[0]["parts"] if part["k"] == "eng"]
+    variant_lines = [part["text"] for part in variants[-1]["parts"] if part["k"] == "eng"]
+    choice_lines = [part["text"] for part in choice[0]["parts"] if part["k"] == "eng"]
+    digest = next(part["text"] for part in variants[0]["parts"] if part["text"].startswith("Variant: "))
+    captured = "the shape of horsepower and weight"
+    if digest.count(captured) != 1:
+        raise ValueError("Cannot bind the variant signal in 11-model_variant.chat.json")
+    restatements = {
+        value: _approved_proposal(name, digest_)
+        for value, name, digest_ in (
+            ("linear", "14-model_choice-pause.json", "edc9eb236a5659bcd118811fe904bb7489e49ab0051aa2fb2beee16a23fdc386"),
+            ("ebm", "14-model_choice-pause.ebm.json", "e71b5b8258bbe0294978cc0dc881939815cad9056e57318f4386987f24f820fb"),
+            ("mean_baseline", "14-model_choice-pause.reference.json",
+             "bf74710d931eceb3d6195213eadfdea741c6a1a45af5a4b21895336624cbab0b"),
+        )
+    }
+    return {
+        "models": {"progress": model_lines[:-1], "panel": model_lines[-1]},
+        "variants": {"progress": variant_lines[:-1], "panel": variant_lines[-1], "signal": "the shape of {features}"},
+        "model_choice": {"progress": choice_lines, "restatements": restatements, **_approved_choice_explanation(choice)},
+    }
+
+
+# Step 12's "Explain first" in the approved twin: the Workload's intended use, and the interpretation with the old engine's literal
+# spacing around each cited figure (as D-517 keeps it at step 9). The figures become the slots of `steps.json`.
+_CHOICE_SLOTS = (
+    "deltas.[fit.linear].mae.point", "deltas.[fit.linear].mae.low", "deltas.[fit.linear].mae.high", "models.[fit.linear].mean_residual",
+)
+
+
+def _approved_choice_explanation(choice: list) -> dict[str, str]:
+    picker = next(turn for turn in choice if turn.get("kind") == "decision")
+    texts = [part["text"] for part in picker["explain"] if part["k"] == "eng"]
+    prefix = "The intended use is: "
+    context, = (text for text in texts if text.startswith(prefix))
+    intended_use, separator, _ = context.removeprefix(prefix).partition(". A model is adopted")
+    interpretation, = (text for text in texts if text.startswith("The linear model's MAE minus the baseline's is "))
+    pieces = re.split(r"-?[0-9]+\.[0-9]+", interpretation)
+    if not separator or not intended_use or len(pieces) != len(_CHOICE_SLOTS) + 1:
+        raise ValueError("Cannot bind the model choice's explanation in 12-model_choice.chat.json")
+    slotted = pieces[0] + "".join(
+        f"{{{{slot:evaluate.regression:{slot}|f2}}}}{piece}" for slot, piece in zip(_CHOICE_SLOTS, pieces[1:])
+    )
+    return {"intended_use": intended_use, "interpretation": slotted}
+
+
+def _approved_conclusion_work() -> dict:
+    """Steps 13 and 14 and the end: restatements, progress and panel lines of the approved English twin (T19b)."""
+    opening = _approved_capture("13-final_test.chat.json", "a0c6f363c2da688d75e777315ace0cb496c10aa223c8d1273f65f96ed0c96cb2")
+    done = _approved_capture("18-done.json", "c3becec4f732e8a4d6bf97a0e8a31f95f5815fa562ee2b8ae6780b858a374069")
+    progress, panel = (part["text"] for part in opening[-1]["parts"] if part["k"] == "eng")
+    linear = _approved_proposal("17-conclusion-pause.json", "40918d21ff3c3d78b71fb712d79edcd048260c754b1ef5dc157348dafdbac7cb")
+    text = done["summary"]["decisions"]["conclusion"]["value"]["text"]
+    for captured, sentence in (("2.88", linear), ("2.88", text), ("80", text)):
+        if sentence.count(captured) != 1:
+            raise ValueError("Cannot bind the conclusion's figures")
+    return {
+        "final_test": {
+            "restatement": _approved_proposal(
+                "16-final_test-pause.json", "de113e21b308e4e38c9234301b56559578bb8abfae9f58dcf7c2dd30bf7c7563",
+            ),
+            "progress": progress, "panel": panel,
+        },
+        "conclusion": {
+            "restatements": {
+                "adopt_model": linear.replace("2.88", "{final_mae}"),
+                "keep_baseline": _approved_proposal(
+                    "17-conclusion-pause.keep-reference.json",
+                    "f9476faa59b3227d46784a15795037e6f46cf76af48a21029e2131b6bd7b4911",
+                ),
+                "inconclusive": _approved_proposal(
+                    "17-conclusion-pause.do-not-conclude.json",
+                    "bb339a5943a65c4123a9bfa0a8e77ed8a0cf1aac6d8e1d2a75ba26f0e4f9f7cb",
+                ),
+            },
+            "text": text.replace("2.88", "{final_mae}").replace("80", "{sealed_rows}"),
+        },
+    }
+
+
 def static_catalogs(sources: list[Source]) -> dict[str, dict]:
     sources = {source.path: source for source in sources}
+    feature_capture = _approved_capture(
+        "03-feature_availability-pause.json", "86efcfa0551f21424c80c5bcd6ae6a6c04c38d8cb127b2848e27991c16a8f2b4",
+    )["summary"]["next_action"]
+    metric_file = "05-error_metric-pause.json"
+    metric_digest = "a1808a8f7f1acb0c0b2f133a2a247649f686ed533e398fe3ed8369cfb7434b20"
+    preparation = read_preparation_copy(sources[f"{_ENGINE}/drafts.py"])
     catalogs = {kind: static_catalog(sources[f"{_CONTENT}/{kind}.yaml"]) for kind in _STATIC_FILES}
     catalogs["lesson"] = lesson_catalog(sources[f"{_CONTENT}/lesson.yaml"], sources[f"{_CONTENT}/report.yaml"])
     catalogs["lesson"]["data"]["engine"] = read_report_engine_copy(
@@ -3067,7 +3307,13 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 ),
                 "pickers": read_junior_pickers(sources[f"{_ENGINE}/junior.py"]),
                 "guide": read_guide_copy(sources[f"{_ENGINE}/junior.py"]),
-                "trials": read_trial_copy(sources[f"{_ENGINE}/trials.py"]),
+                "trials": {
+                    **read_trial_copy(sources[f"{_ENGINE}/trials.py"]),
+                    "tuned_ebm_proposal": _proposal_slot(
+                        "12-model_variant-pause.json", "7ddb7eb9f95bdd85f2c6fa4b219c39736b45023c6042a4fee8cddebcfb50b6e7",
+                        "horsepower and weight", "features",
+                    ),
+                },
                 "adoption": read_adoption_copy(sources[f"{_ENGINE}/preconditions.py"]),
                 "opening": read_opening_copy(sources[f"{_ENGINE}/opening.py"]),
                 "remedy": read_remedy_copy(sources[f"{_ENGINE}/feasibility.py"]),
@@ -3076,7 +3322,14 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                     sources[f"{_ENGINE}/cmd_data.py"], sources[f"{_ENGINE}/assurance.py"], sources[f"{_ENGINE}/junior.py"],
                 ),
                 "data_card_text": read_data_card_text(sources[f"{_ENGINE}/cmd_data.py"], sources[f"{_ENGINE}/junior.py"]),
-                "preparation": read_preparation_copy(sources[f"{_ENGINE}/drafts.py"]),
+                "preparation": {
+                    **preparation,
+                    **_approved_preparation_chat_copy(preparation),
+                    "signed_log_proposal": _proposal_slot(
+                        "08-preprocessing-pause.json", "56f628ef9b22c3b38bb435ce01dc926fb22b22b6101be66c8578bd57da0c88de",
+                        "horsepower", "feature",
+                    ),
+                },
                 "companion": {
                     **read_companion_copy(sources[f"{_ENGINE}/companion_env.py"]),
                     **read_companion_figures(sources[f"{_ENGINE}/companion_env.py"]),
@@ -3084,10 +3337,41 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "progress": read_progress_copy(sources[f"{_ENGINE}/progress.py"]),
                 "defensibility": {
                     **read_defensibility_copy(sources[f"{_ENGINE}/panel_digest.py"]),
-                    "limits": read_state_limits(sources[f"{_ENGINE}/state.py"]),
+                    "limits": {
+                        **read_state_limits(sources[f"{_ENGINE}/state.py"]),
+                        **read_view_limits(sources[f"{_ENGINE}/view.py"]),
+                    },
                 },
                 "headlines": read_path_headlines(sources[f"{_ENGINE}/junior.py"], sources[f"{_ENGINE}/panel_digest.py"]),
+                "prediction_time_pause": _approved_pause_copy(
+                    "02-prediction_time-pause.json",
+                    "4580d2d6d5b4365e9683aa56a1c1bb1b0fd78ecacf65b35a068a399306c64e7a",
+                ),
+                "split_pause": {
+                    **_approved_pause_copy(
+                        "04-split-pause.json",
+                        "7bcaf6752ee32f881a6eb69195fd87e3b3cf5fb276695e9824bbc97ad5ae7075",
+                    ),
+                    # Neither the twin nor the old engine has this text. Spec v2 §4.1: "Only the split has no alternative
+                    # in the chat: the guide relays `pause.change_note` (a new revision of the Workload; a person makes it)."
+                    "change_note": "A changed split needs a new revision of the Workload; a person makes it.",
+                },
+                "split_work": _approved_split_work(),
+                "structural_work": _approved_structural_work(),
+                "training_work": _approved_training_work(),
+                "comparison_work": _approved_comparison_work(),
+                "conclusion_work": _approved_conclusion_work(),
                 "guidance": read_english_pairs(sources[f"{_ENGINE}/guidance.py"], "OPTION_LABELS"),
+                # Parity v1 §4.2 specifies the receipt around the old engine's value and basis.
+                "recorded_decision": {
+                    "card": 'Recorded · {step_name} · {restatement} · your words: "{words}" · {basis} · guided · '
+                            '{mode} in the chat, relayed, not authenticated',
+                    "picked": "picked",
+                    "typed": "typed",
+                    "endorsed": "endorsed",
+                    "restated": "restated",
+                    "evidence_values": read_evidence_reply_values(),
+                },
                 "availability": read_english_pairs(sources[f"{_ENGINE}/case_display.py"], "REASONS"),
                 "audience": {
                     **read_audience_copy(sources[f"{_ENGINE}/audience.py"]),
@@ -3095,6 +3379,14 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                     "guide_status": read_guide_status_copy(sources[f"{_ENGINE}/audience.py"]),
                 },
                 "criterion": read_criterion_copy(sources[f"{_ENGINE}/criterion.py"]),
+                "feature_and_measure_proposals": {
+                    "feature_availability": feature_capture["pause"]["proposal_text"],
+                    "feature_observation_unit": _approved_feature_observation_unit(),
+                    "error_metric": _proposal_slot(
+                        metric_file, metric_digest,
+                        "mean absolute error (MAE)", "measure",
+                    ).replace("in mpg,", "in {unit},"),
+                },
             },
             "panel": {name: read_panel_copy(sources[f"{_COPY}/{name}.js"], include_reference_copy=True)
                       for name in _PANEL_COPY},
