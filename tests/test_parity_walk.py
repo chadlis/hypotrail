@@ -822,6 +822,25 @@ def comparison_walk(tmp_path_factory):
                 reads["13-explicit"] = read_pause(study, "--step", "model_choice")
             if state in ("12b-model_variant-run", "13-model_choice-run", "15-final_test-run"):
                 reads[f"{state}-refused"] = _refused_while_no_late_choice_waits(study)
+            if state == "01-discover_data":
+                fold = read["pause"]["data_card_fold"]
+                reads["01-card"] = run_cli("journey", "--study", study, "--part", "data-card", "--at-sequence", fold["write_sequence"], "--json")
+                reads["01-card-stale"] = run_cli("journey", "--study", study, "--part", "data-card", "--at-sequence", fold["write_sequence"] + 1, "--json")
+                reads["01-card-tool"] = the_tool(
+                    study.parent, {"study": str(study), "part": "fold", "fold": "data_card", "at_sequence": fold["write_sequence"]},
+                    tool="hypotrail_read_study",
+                )["text"]
+            if state == "05-error_metric-pause":
+                reads["05-card"] = run_cli("journey", "--study", study, "--part", "data-card", "--at-sequence", read["write_sequence"], "--json")
+            if state == "08-preprocessing-pause":
+                fold = read["pause"]["quality_fold"]
+                reads["08-quality-tool"] = [the_tool(
+                    study.parent, {"study": str(study), "part": "fold", "fold": f"quality_{part}", "at_sequence": fold["write_sequence"]},
+                    tool="hypotrail_read_study",
+                )["text"] for part in fold["parts"]]
+                reads["08-quality-cli"] = [json.loads(run_cli(
+                    "journey", "--study", study, "--part", "preparation-quality", "--quality-part", part, "--at-sequence", fold["write_sequence"], "--json",
+                )[1]) for part in fold["parts"]]
             if state in EARLY_PICKS:
                 step, value, unoffered = EARLY_PICKS[state]
                 reads[f"{state}-explicit"] = read_pause(study, "--step", step, "--value", value)
@@ -1087,6 +1106,44 @@ def test_a_pick_at_an_offering_decision_pause_reads_at_the_current_step(comparis
     assert {state: [name for name, held in checks.items() if not held] for state, checks in verdicts.items()} == {
         state: [] for state in EARLY_PICKS
     }
+
+
+def test_the_data_card_fold_is_read_at_its_sequence_from_the_frozen_workload_only(comparison_walk):
+    """D-644: step 1's pause carries only the fold's title and sequence; the card is its own read, aggregates of the Workload only."""
+    _, reads, _, _ = comparison_walk
+    pause = reads["01-discover_data"]["pause"]
+    title = json.loads(REFERENCE.with_name("01-discover_data.chat.json").read_bytes())[1]["parts"][3]["fold"]
+    assert pause["data_card_fold"] == {"title": title, "write_sequence": reads["01-discover_data"]["write_sequence"]}
+    code, raw, err = reads["01-card"]
+    assert (code, err) == (0, ""), raw
+    card = json.loads(raw)
+    assert (card["schema_version"], card["title"], card["write_sequence"]) == ("journey-data-card/1", title, pause["data_card_fold"]["write_sequence"])
+    text = _joined(card["segments"])
+    assert text.startswith("One row: A vehicle model for a model year\nDevelopment rows: 400, columns: 9\nTarget: mpg (in mpg)\n40 rows are set aside")
+    assert "    special value '?': Missing value." in text and "## Other columns" in text
+    # Every figure is one of the three cited Workload counts: no row value, no sample, no per-column count.
+    cited = [segment for segment in card["segments"] if "record_id" in segment]
+    assert [(segment["path"], segment["value"]) for segment in cited] == [
+        ("memberships.dev", 400), ("derived.columns", 9), ("memberships.public_check", 40),
+    ]
+    plain = "".join(segment["text"] for segment in card["segments"] if "record_id" not in segment)
+    assert re.findall(r"\b\d+\b", plain) == [], plain
+    assert not any(word in text for word in ("examples", "missing 0", "drawn at random", "seed"))
+    # A sequence other than the Study's and another step's pause are refused.
+    code, raw, _ = reads["01-card-stale"]
+    assert code != 0 and json.loads(raw)["error"]["code"] == "WRITE_SEQUENCE_AHEAD"
+    code, raw, _ = reads["05-card"]
+    assert code != 0 and json.loads(raw)["error"]["code"] == "NO_DATA_CARD"
+    # The guide's read tool serves the same card, within its byte bound.
+    tool = reads["01-card-tool"]
+    assert tool.startswith("Study fold:") and json.loads(tool.split("\n", 1)[1])["segments"] == card["segments"]
+
+
+def test_the_quality_fold_parts_are_read_by_the_guides_tool(comparison_walk):
+    _, reads, _, _ = comparison_walk
+    for text, cli in zip(reads["08-quality-tool"], reads["08-quality-cli"], strict=True):
+        assert text.startswith("Study fold:"), text
+        assert json.loads(text.split("\n", 1)[1]) == {key: cli[key] for key in ("write_sequence", "title", "segments")}
 
 
 def test_state_eleven_runs_the_models_after_the_exploration_continue(comparison_walk):

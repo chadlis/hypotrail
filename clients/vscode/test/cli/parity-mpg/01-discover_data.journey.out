@@ -734,6 +734,10 @@
   "cited_ids": [
    "SHA256"
   ],
+  "data_card_fold": {
+   "title": "The data card as returned by the engine (the agent summarized it in at most 150 words)",
+   "write_sequence": 2
+  },
   "delegable": false,
   "digest": [
    {

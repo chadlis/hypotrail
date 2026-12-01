@@ -6,7 +6,7 @@
 import * as vscode from "vscode";
 import * as path from "node:path";
 import contract from "../contract.json";
-import { checkoutRoot, isLessonTrack, missingInputs, newRequestId, readJourney, readLesson, readStudy, readTrackLesson, recordDecision, runCommand, type Outcome } from "./bridge";
+import { checkoutRoot, isLessonTrack, missingInputs, newRequestId, readJourney, readJourneyFold, readLesson, readStudy, readTrackLesson, recordDecision, runCommand, type Outcome } from "./bridge";
 import { findStudies, workspaceFolders } from "./studies";
 
 type ReadInput = {
@@ -17,6 +17,8 @@ type ReadInput = {
   value?: unknown;
   station?: unknown;
   fields?: unknown;
+  fold?: unknown;
+  at_sequence?: unknown;
 };
 
 type DecideInput = {
@@ -224,7 +226,12 @@ export const decideTool: vscode.LanguageModelTool<DecideInput> = {
 
 const READ_LIMIT = 8_000;
 const ASK_FOR_ONE = "Ask for one part, one step or one station.";
-const READ_PARTS = ["pause", "cards", "path", "glossary", "status", "lesson"] as const;
+const READ_PARTS = ["pause", "cards", "path", "glossary", "status", "lesson", "fold"] as const;
+const FOLDS = ["data_card", "quality_first", "quality_second"] as const;
+
+function isFold(value: unknown): value is (typeof FOLDS)[number] {
+  return FOLDS.some((fold) => fold === value);
+}
 
 function isReadPart(value: unknown): value is (typeof READ_PARTS)[number] {
   return READ_PARTS.some((part) => part === value);
@@ -304,10 +311,14 @@ function chatCards(cards: unknown): unknown {
 
 export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
   async invoke(options) {
-    const { study, track, step, value, station, fields } = options.input;
+    const { study, track, step, value, station, fields, fold, at_sequence } = options.input;
     const requested = options.input.part;
     const part = requested === undefined ? (track === undefined ? "pause" : "lesson") : requested;
-    if (!isReadPart(part)) return readText("Choose pause, cards, path, glossary, status or lesson.");
+    if (!isReadPart(part)) return readText("Choose pause, cards, path, glossary, status, lesson or fold.");
+    if ((part === "fold") !== (fold !== undefined) || (part === "fold") !== (at_sequence !== undefined)
+        || (fold !== undefined && !isFold(fold)) || (at_sequence !== undefined && !(Number.isSafeInteger(at_sequence) && (at_sequence as number) >= 0))) {
+      return readText("For a fold read, give part fold, the fold (data_card, quality_first or quality_second) and the fold's write_sequence as at_sequence.");
+    }
     if (step !== undefined && (!nonempty(step) || (part !== "pause" && part !== "cards"))) {
       return readText("Give a step for a pause or cards read.");
     }
@@ -326,6 +337,12 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
     const resolved = await studyOf(study, READ);
     if ("refusal" in resolved) return readText(resolved.refusal);
     if (part === "lesson") return lessonPart(await readLesson(ROOT, resolved.study), station);
+    if (part === "fold") {
+      const outcome = await readJourneyFold(ROOT, resolved.study, fold as (typeof FOLDS)[number], at_sequence as number);
+      if (outcome.outcome !== "success") return readRefusal(outcome);
+      const { write_sequence, title, segments } = outcome.object;
+      return readResult("Study fold: show it folded under its title, word for word.", { write_sequence, title, segments });
+    }
     if (part === "status") {
       const outcome = await readStudy(ROOT, resolved.study);
       return outcome.outcome === "success" ? statusPart(outcome.object, fields) : readRefusal(outcome);

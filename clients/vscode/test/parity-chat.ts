@@ -133,10 +133,25 @@ export async function walkChat(call: Call, study: string, replies: Reply[] = per
   };
   // Spec v2 §4.1: the panel line, the position, the digest and the places to look, the reasoned default, the proposal and the quoted
   // block in the picker's question, the options.
-  const message = (current: Json, first: boolean): Message => {
+  // A fold the pause offers is read with its own part and shown folded under its title, after the digest (guide §4).
+  const folds = async (pause: Json): Promise<void> => {
+    const offered: [Json, string[]][] = [
+      [pause.data_card_fold, ["data_card"]], [pause.quality_fold, (pause.quality_fold?.parts ?? []).map((part: string) => `quality_${part}`)],
+    ];
+    for (const [fold, names] of offered) {
+      if (fold === undefined || fold === null) continue;
+      for (const name of names) {
+        const text = await use(READ, { part: "fold", fold: name, at_sequence: fold.write_sequence });
+        if (!text.startsWith("Study fold:")) throw new Error(`The fold ${name} was not read: ${text}`);
+      }
+      say(`fold: ${fold.title}`);
+    }
+  };
+  const message = async (current: Json, first: boolean): Promise<Message> => {
     const pause = current.pause;
     const parts = opening(current, pause, first);
     parts.forEach((part) => say(part.text));
+    await folds(pause);
     say(joined(pause.comparison_option));
     say(joined(pause.proposal));
     return pickerMessage([...parts, ...closing(pause)]);
@@ -175,7 +190,7 @@ export async function walkChat(call: Call, study: string, replies: Reply[] = per
       return walk;
     }
     if (!["action", "decision", "choice"].includes(pause.kind)) throw new Error(`The walk stopped at a ${pause.kind} pause`);
-    offer(pause, message(current, first));
+    offer(pause, await message(current, first));
     first = false;
     let target = current;
     let value: string | undefined;
@@ -272,8 +287,6 @@ export function words(text: string): number {
 // of the walk by the twin's own text (`gapsServed`): once a tool serves it, the gap must leave this list and be compared.
 export type Gap = { name: string; twin: (text: string, afterPick: boolean) => boolean; served?: (walk: Walk) => boolean };
 export const GAPS: Gap[] = [
-  { name: "the data card's fold at step 1", twin: (text) => text.startsWith("fold: The data card") },
-  { name: "the quality check's fold at step 8", twin: (text) => text.startsWith("fold: What the quality check found") },
   {
     name: "the panel lines between the analyses of step 9 (the advance gives only the last)",
     twin: (text) => /^> 🧭 \*\*Panel\*\* · the path, Quality → (Correlation|Distribution · (cylinders|displacement|weight))$/.test(text),
