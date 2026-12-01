@@ -597,9 +597,10 @@ def test_direct_typed_decision_binds_to_the_current_verified_proposal(available_
 
 
 
-def test_preparation_default_comparison_has_no_adoptable_restatement(development_study, monkeypatch):
+def test_the_preparation_default_is_restated_by_the_guide_and_refused_by_decide(development_study, monkeypatch):
     # The twin shows the fixed preparation only as the comparison line "Comparison option · Without
-    # transformation: …". No approved restatement adopts it, so it is neither previewed nor recordable.
+    # transformation: …". No approved restatement adopts it: "Change something" offers it, the guide restates it,
+    # and `decide`, which cannot declare who wrote the restatement, refuses it.
     from hypotrail.ml.tabular import journey
 
     study, export = development_study
@@ -610,8 +611,7 @@ def test_preparation_default_comparison_has_no_adoptable_restatement(development
     proposed = command(*selector)
     assert proposed["pause"]["value"]["id"] == "draft"
     before = command("status", "--study", study)
-    code, refused, _ = run_json(*selector, "--value", "default")
-    assert code == 2 and refused["error"]["code"] == "INVALID_ARGUMENTS"
+    assert command(*selector, "--value", "default")["pause"]["restatement_by"] == "guide"
     native_read = journey.read
 
     def read(*args, **kwargs):
@@ -628,7 +628,7 @@ def test_preparation_default_comparison_has_no_adoptable_restatement(development
     )
     code, denied, _ = run_json(*arguments)
     assert code == 2 and denied["error"]["code"] == "INVALID_ARGUMENTS"
-    assert "--option-id must name a recordable option" in denied["error"]["message"]
+    assert "journey answer" in denied["error"]["message"]
     assert command("status", "--study", study) == before
 
 
@@ -947,8 +947,8 @@ def test_adopted_preparation_changes_native_fit_and_preserves_the_fixed_missing_
     assert pause["kind"] == expected["kind"] and pause["question"] == expected["question"]
     assert pause["cited_ids"] == [layout.read_spec(study)["revision"], quality, distribution]
     assert pause["value"]["id"] == "draft"
-    code, _, _ = run_json(*selector, "--value", "default")
-    assert code == 2
+    # The default is offered by "Change something" and restated by the guide (OD-1, option A′).
+    assert command(*selector, "--value", "default")["pause"]["restatement_by"] == "guide"
     _record_synthetic_choice(study, "preprocessing", "draft", evidence=(quality, distribution))
     sequence = command("status", "--study", study)["write_sequence"]
     code, adopted, err = execute(study, sequence=sequence, request_id="synthetic-adopted-draft")

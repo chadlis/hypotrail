@@ -1255,7 +1255,7 @@ _TYPED_PROPOSALS = {
     "feature_availability": ('keep:[]', 'keep:["acceleration"]'),
     "split": ("declared",),
     "error_metric": ("mae", "rmse"),
-    "preprocessing": ("draft",),
+    "preprocessing": ("draft", "default"),
     "model_variant": ('variants:["ridge_nested_cv","ebm"]', 'variants:["ridge_nested_cv"]'),
     "final_test": ("open",),
 }
@@ -1904,7 +1904,7 @@ def _verified_journey_proposal(pause, option_id, read_pause):
 
         return journey.declared_choice(pause, option_id)
     active = (pause.get("value") or {}).get("id")
-    alternate = step in ("error_metric", "feature_availability", "model_variant")
+    alternate = step in ("error_metric", "feature_availability", "model_variant", "preprocessing")
     if not _typed_proposal(step, active) or (active != option_id and not alternate):
         return None
     selectable = step in ("error_metric", "preprocessing")

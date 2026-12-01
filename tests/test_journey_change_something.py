@@ -8,6 +8,8 @@ restates it in their own words and that text is proposed back. Only the split ha
 import shutil
 
 import pytest
+from _parity_late_walk import late_walk_study, read_pause
+from _parity_late_walk import walk as late_walk
 from _study_helpers import run_json
 from test_journey_guide_restatement import _answer
 from test_tabular_comparison import command
@@ -66,8 +68,12 @@ def test_a_restated_prediction_moment_changes_no_computation(tmp_path, inputs):
     restated, default = _read(folder, "all"), _read(declared, "all")
     assert restated["pause"] == default["pause"] and restated["pause"]["id"] == "feature_availability"
     assert restated["steps"]["current"] == default["steps"]["current"]
+    # Only the step's own line differs: it quotes the moment the person restated.
     for kept, adopted in zip(restated["steps"]["list"], default["steps"]["list"], strict=True):
-        assert {**kept, "decision": None} == {**adopted, "decision": None}
+        own = kept["step"] == "prediction_time"
+        assert {**kept, "decision": None, **({"value_words": None} if own else {})} == {
+            **adopted, "decision": None, **({"value_words": None} if own else {}),
+        }
         assert (kept["decision"] or {}).get("option_id") == (adopted["decision"] or {}).get("option_id")
 
 
@@ -85,6 +91,27 @@ def test_a_restated_moment_needs_the_persons_typed_words_and_is_refused_at_any_o
     code, refused = _answer(study, split, restatement=MOMENT, words=(TYPED,), request_id="synthetic-split-moment")
     assert code != 0 and refused["error"]["code"] == "RESTATEMENT_NOT_ACCEPTED", refused
     assert write_journal.entries(study) == before
+
+
+def test_the_path_quotes_a_restated_moment_and_the_declared_one_otherwise(tmp_path, inputs):
+    folder, read = _at_prediction_time(tmp_path, inputs)
+    declared = tmp_path / "declared"
+    shutil.copytree(folder, declared)
+    code, reply = _answer(folder, read, restatement=MOMENT, words=(TYPED,), request_id="synthetic-moment")
+    assert code == 0, reply
+    code, reply = _answer(declared, read, request_id="synthetic-moment")
+    assert code == 0, reply
+
+    def step_two(study):
+        row = _read(study, "path")["steps"]["list"][1]
+        assert row["step"] == "prediction_time"
+        return row["value_words"] if isinstance(row["value_words"], str) else "".join(
+            segment["text"] for segment in row["value_words"]
+        )
+
+    assert MOMENT in step_two(folder)
+    assert "When technical characteristics are fixed, before measuring fuel efficiency" in step_two(declared)
+    assert "When technical characteristics are fixed" not in step_two(folder)
 
 
 # Step 4: the split has no alternative in the chat.
@@ -225,3 +252,56 @@ def test_a_variant_set_over_the_slots_left_in_this_revision_is_refused(assessed_
     )
     assert code != 0 and refused["error"]["code"] == "INVALID_ARGUMENTS", refused
     assert "limit" in refused["error"]["message"]
+
+
+# Step 8: the drafted preparation or the default, without transformation.
+
+
+class _Stop(Exception):
+    pass
+
+
+@pytest.fixture(scope="module")
+def preparation_study(tmp_path_factory):
+    """A synthetic Study walked to the Preparation pause (state 8 of the twin)."""
+    with pytest.MonkeyPatch.context() as patch:
+        root = tmp_path_factory.mktemp("change-preparation")
+        study = late_walk_study(root, patch)
+
+        def stop(state, read):
+            if state == "08-preprocessing-pause":
+                raise _Stop
+
+        with pytest.raises(_Stop):
+            for _ in late_walk(study, stop):
+                pass
+        yield study, root
+
+
+DEFAULT_SENTENCE = "You keep only the fixed preparation, with no transformation added, to compare."
+
+
+def test_change_something_at_the_preparation_offers_the_default_restated_by_the_guide(preparation_study, tmp_path):
+    origin, _ = preparation_study
+    study = tmp_path / "study"
+    shutil.copytree(origin, study)
+    read = read_pause(study)
+    pause = read["pause"]
+    assert pause["id"] == "preprocessing" and pause["value"]["id"] == "draft"
+    assert pause["choice_options"] == [{"id": "default", "label": "Without transformation", "value": "default"}]
+    picked = read_pause(study, "--step", "preprocessing", "--value", "default")["pause"]
+    assert picked["restatement_by"] == "guide" and picked["value"] == {"id": "default", "words": []}
+    assert picked["question"] == ADOPT and picked["cited_ids"] == pause["cited_ids"]
+    code, refused = _answer(study, read, value="default", request_id="synthetic-default-without")
+    assert code != 0 and refused["error"]["code"] == "RESTATEMENT_REQUIRED", refused
+    code, reply = _answer(study, read, value="default", restatement=DEFAULT_SENTENCE, request_id="synthetic-default")
+    assert code == 0, reply
+    decision = reply["decision"]
+    assert decision["option_id"] == "default" and decision["question"] == f"{DEFAULT_SENTENCE}\n\n{ADOPT}"
+    assert decision["source"] == decisions.GUIDE_RESTATEMENT_SOURCE
+    # The adopted default applies: the journey moves on to the Exploration's work.
+    after = read_pause(study)
+    assert after["steps"]["current"]["step"] == "train_eda", after["steps"]["current"]
+    path = _read(study, "path")["steps"]["list"]
+    preparation = next(row for row in path if row["step"] == "preprocessing")
+    assert preparation["state"] == "done" and preparation["decision"]["option_id"] == "default"

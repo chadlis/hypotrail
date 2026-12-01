@@ -137,7 +137,7 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
         return None
     if step == _ERROR_METRIC and part == "pause" and value in (None, "mae", "rmse"):
         return None
-    if step == _PREPARATION and part == "pause" and value in (None, "draft"):
+    if step == _PREPARATION and part == "pause" and value in (None, "draft", "default"):
         return None
     if step == _MODEL_VARIANT and part == "pause":
         return None
@@ -316,14 +316,20 @@ def _applied_preparation(study, spec, declaration, evidence, steps, sequence):
         study, f"journey:{_PREPARATION}", verify_explorations=current_ids.intersection,
     )
     if (
-        adopted is None or adopted is not latest or adopted["option_id"] != "draft"
+        adopted is None or adopted is not latest or adopted["option_id"] not in ("draft", "default")
         or adopted["write_sequence"] > sequence
     ):
         return None
     context, _ = _preparation_pause(study, spec, declaration, evidence, adopted["option_id"])
     offered = guide.pause(steps, spec["revision"], context)
+    question = adopted["question"]
+    if offered.get("restatement_by") == "guide":
+        # The guide's restatement precedes the closed question the guided pause asks.
+        if adopted["source"] != decisions.GUIDE_RESTATEMENT_SOURCE:
+            return None
+        question = question.rsplit("\n\n", 1)[-1]
     if (
-        offered["kind"] == "decision" and adopted["question"] == offered["question"]
+        offered["kind"] == "decision" and question == offered["question"]
         and adopted["option"] == offered["options"][0]["label"] and set(adopted["cited_ids"]) == set(offered["cited_ids"])
     ):
         return {**adopted, "applies": True, "level": decisions.level(adopted)}
@@ -915,6 +921,11 @@ def _preparation_pause(
     else:
         return {"availability": "blocked"}, {}
     cited_ids = [quality[0], *(identifier for identifier, _ in distributions.values())]
+    if selected == "default":
+        # The old engine has no restatement that adopts the default (its comparison option): the guide restates it.
+        return _guide_restated("default", cited_ids)
+    if selected not in (None, decision_id):
+        raise study_write.invalid_arguments("That value is unavailable for the preparation.", study_write.JOURNEY)
     templates: guide.PauseTemplates = {"value": {"id": decision_id, "words": proposal}}
     if include_digest and decision_id == "draft":
         alternative, = draft["alternatives"]
@@ -927,7 +938,10 @@ def _preparation_pause(
             copy["guide"]["recommendation"].format(**guide_recommendation_fields(draft)),
             copy["preparation"]["pipeline"].format(inactive=0, active=1),
         ]
-    return {"restatement": proposal, "cited_ids": cited_ids}, templates
+    # The default, without transformation, is what "Change something" offers instead (OD-1, option A′).
+    alternative, = draft["alternatives"]
+    choice = {"id": "default", "label": alternative["label"], "value": "default"}
+    return {"restatement": proposal, "cited_ids": cited_ids, "alternatives": [choice]}, templates
 
 
 def _variant_review(study, spec, workload, value: str | None = None) -> tuple[guide.PauseContext, guide.PauseTemplates]:
@@ -2432,7 +2446,9 @@ def proposal_value(study: Path, record: Mapping, copy: Mapping) -> object:
     step = record["question_id"].removeprefix("journey:")
     if step == _SUCCESS_CRITERION:
         return _criterion_value(study, record)
-    guided = record.get("source") == decisions.GUIDE_RESTATEMENT_SOURCE and step in (_FEATURE_AVAILABILITY, _MODEL_VARIANT)
+    guided = record.get("source") == decisions.GUIDE_RESTATEMENT_SOURCE and step in (
+        _FEATURE_AVAILABILITY, _MODEL_VARIANT, _PREPARATION,
+    )
     if step == _PREDICTION_TIME or guided:
         # A guide-restated alternative has no evidence value: its restatement is what the words are read against.
         value = record["question"].rsplit("\n\n", 1)[0]
@@ -2448,7 +2464,7 @@ def proposal_value(study: Path, record: Mapping, copy: Mapping) -> object:
         value = {"text": record["option"], "verdict": record["option_id"]}
     else:
         value = copy["evidence_values"][step]
-    if step == _PREPARATION and record["words"]["channel"] != "chat_choice":
+    if step == _PREPARATION and record["words"]["channel"] != "chat_choice" and not guided:
         prior_writes = write_journal.entries(study)[:record["write_sequence"] - 1]
         looks_before = target_looks(study, prior_writes)
         value = {

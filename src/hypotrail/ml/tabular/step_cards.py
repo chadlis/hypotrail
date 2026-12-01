@@ -24,6 +24,7 @@ import statistics
 from ...core import artifacts, canonical, explorations
 from ...core import study as layout
 from ...core.cite import CitedValue, NamedValue, Segment, Unavailable, fill, fmt_number, parse_path
+from ...core.journey import adoption_label
 from ..partitions import DEV, PUBLIC_CHECK
 
 SCHEMA = "step-cards/1"
@@ -1177,7 +1178,9 @@ def path_words(x: Evidence) -> None:
             words = _filled(fallback["discover_data"]["variants"]["with_rows"],
                             dict(rows=rows, dev=x.dev_value(), sealed=x.sealed_value()))
         elif step == "prediction_time" and decision:
-            words = line([headlines["quoted_decision"].format(value=x.declaration["prediction_moment"])])
+            # A moment the person restated is the Decision's option; an adoption keeps the declared moment.
+            restated = row["value_words"] if row["value_words"] != adoption_label() else None
+            words = line([headlines["quoted_decision"].format(value=restated or x.declaration["prediction_moment"])])
         elif step == "feature_availability" and decision:
             kept, excluded, _ = _availability(x)
             availability = python["automation"]["availability"]

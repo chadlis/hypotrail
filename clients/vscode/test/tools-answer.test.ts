@@ -288,3 +288,21 @@ for (const [name, overrides, reply] of [
     assert.equal(calls.length, 1);
   });
 }
+
+// "Change something" at the Preparation: the default, without transformation, is read again and restated by the guide.
+test("the default preparation is an offered alternative, read again and recorded with the guide's restatement", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const drafted = read({
+    id: "preprocessing", position: { step_id: "preprocessing", n: 8, total: 14 },
+    choice_options: [{ id: "default", label: "Without transformation", value: "default" }],
+    value: { id: "draft", words: [{ text: restatement }] },
+  });
+  const restated = read({ id: "preprocessing", ...guided, value: { id: "default", words: [] } });
+  const calls = recorder(t, drafted, restated, success);
+  const answer = { study, ...input, pause_id: "preprocessing", value_id: "default", restatement: sentence };
+  assert.deepEqual(JSON.parse(await invokeAlone(TOOL, answer)), answered);
+  assert.deepEqual(calls[1].args.slice(FIRST.length), [
+    "journey", `--study=${study}`, "--part=pause", "--step=preprocessing", "--value=default", "--json",
+  ]);
+  assert.ok(calls[2].args.includes("--value=default") && calls[2].args.includes(`--restatement=${sentence}`));
+});
