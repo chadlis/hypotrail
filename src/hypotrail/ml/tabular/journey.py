@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
 from ...core import artifacts, canonical, decisions, explorations, journey as guide, study_write, write_journal
-from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fmt_number, parse_path
+from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fill, fmt_number, parse_path
 from ...core.errors import IntegrityError, InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
 from . import claims, final_test, handle
@@ -547,6 +547,7 @@ def read(
     elif part in ("pause", "glossary", "all") and (current is None or "work" not in current):
         resolver = lambda *_: None
         conclusion_text = None
+        data_card_fold = None
         facts = None
         values = None
         if current is None and comparison and comparison["conclusion"]:
@@ -567,6 +568,7 @@ def read(
             if declaration["data_source"] == AUTO_MPG_DATA_SOURCE:
                 facts = {"observation_unit": copy["feature_and_measure_proposals"]["feature_observation_unit"]}
             values = _declared_counts(spec, workload, declaration)
+            data_card_fold = _data_card_fold(spec, workload, declaration, copy, facts)
         elif (
             current["step"] == _PREDICTION_TIME and spec["workload"] == "auto_mpg"
             and declaration["prediction_moment"] == _AUTO_MPG_PREDICTION_MOMENT
@@ -707,6 +709,8 @@ def read(
             pause["id"] = _TRAIN_EDA
         if quality_locator is not None:
             pause["quality_fold"] = quality_locator
+        if data_card_fold is not None:
+            pause["data_card_fold"] = data_card_fold
         if conclusion_text is not None:
             # The conclusion's text is recorded as the Decision's option (spec v2 §4.2), beside the restatement.
             pause["conclusion_text"] = conclusion_text
@@ -831,6 +835,57 @@ def _discover_digest(declaration, copy) -> list[str]:
         zero["discover_prefix"] + counted, card["sealed"], target,
         card["explanation"].format(sample_rows_in_words=rows_in_words),
     ]
+
+
+def _data_card_fold(spec, workload, declaration, copy, facts) -> dict:
+    """Step 1's data card, as the old `data --format text` laid it out, from the frozen Workload alone.
+
+    No record holds the development rows' per-column counts, repeated groups or sample before the step's Continue, and
+    the Workload declares no column description: the card leaves out those lines and the descriptions after each name.
+    """
+    card = copy["data_card_text"]
+    labels = card["labels"]
+    columns = declaration["columns"]
+    target = declaration["target_column"]
+    workload_id = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
+    values = {
+        **_declared_counts(spec, workload, declaration),
+        "columns": CitedValue(len(columns), "derived.columns", workload_id, "int"),
+    }
+    unit = {"value": facts["observation_unit"]} if facts else {}
+    lines: list[list[Segment]] = [
+        [{"text": card["observation"].format_map(card_observation_fields(unit, labels))}],
+        fill(labels["development"].replace("{rows}", "{development_rows}"), lambda *_: None, values=values),
+        [{"text": card["target"].removesuffix(": {description}").format(
+            target_label=labels["target"], column=target, unit_label=labels["in"], unit=declaration["target_unit"],
+        )}],
+        fill(card["sealed_partition"], lambda *_: None, values=values),
+    ]
+    groups: dict[str, list[str]] = {}
+    for name, column in columns.items():
+        groups.setdefault(column.get("group") or copy["data_drawer"]["ungrouped"], []).append(name)
+    for group, names in groups.items():
+        lines += [[], [{"text": card["dictionary_group"].format_map(card_dictionary_group_fields({"group": group}))}]]
+        for name in names:
+            column = columns[name]
+            unit_suffix = f', {column["unit"]}' if column.get("unit") else ""
+            text = [card["variable"].removesuffix(": {description}").format(
+                name=name, type=column["type"], unit_suffix=unit_suffix, role=column["role"],
+            )]
+            if column["role"] == "feature":
+                text.append(card["availability"].format_map(card_availability_fields(column["availability"], labels)))
+            if special := column.get("special_missing"):
+                fields = card_special_fields({**special, "n_rows": None}, labels)
+                text.append(card["special"].removesuffix(" ({rows} {rows_label})").format_map(fields))
+            lines.append([{"text": "\n".join(text)}])
+    segments: list[Segment] = []
+    for index, line in enumerate(lines):
+        for segment in [{"text": "\n"}] * bool(index) + line:
+            if segments and "record_id" not in segment and "record_id" not in segments[-1]:
+                segments[-1] = {"text": segments[-1]["text"] + segment["text"]}
+            else:
+                segments.append(segment)
+    return {"title": card["fold_title"], "text": segments}
 
 
 def _feature_digest(study, spec, declaration, guide_copy) -> tuple[list[str], dict[str, NamedValue]]:
