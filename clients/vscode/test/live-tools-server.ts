@@ -1,4 +1,4 @@
-// The extension's chat tools served over stdin and stdout, for the live chat demo (`scripts/live_chat_demo.py`).
+// The extension's chat tools served over stdin and stdout, for the live chat demo (`scripts/parity/live_chat_demo.py`).
 //
 // The extension is activated on the vscode stub, as `parity-walk-e2e.ts` does, and every child process is the real CLI started by the
 // bridge: a tool called here starts the same commands, with the same arguments and byte bounds, as in VS Code. Each request is one JSON
@@ -6,7 +6,7 @@
 // while a tool waits for it, the server writes `{"id", "modal"}` and reads the person's `{"id", "choice"}` before it answers the tool.
 //
 //   {"id", "op": "prepare", "tool", "input"} -> {"id", "confirmation": {"title", "message"} | null} or {"id", "refusal": text}
-//   {"id", "op": "invoke", "tool", "input"}  -> {"id", "result": text}
+//   {"id", "op": "invoke", "tool", "input"}  -> {"id", "result": text}, the tool's answer or the message of the error it threw
 //
 // "refusal" is the message of a `prepareInvocation` that threw: VS Code gives it to the model as the tool's answer, and asks no confirmation.
 import Module = require("node:module");
@@ -68,8 +68,13 @@ async function serve(): Promise<void> {
         send({ id: request.id, refusal: (error as Error).message });
       }
     } else {
-      const result = await tool.invoke({ input, toolInvocationToken: undefined }, { isCancellationRequested: false });
-      send({ id: request.id, result: result.content.map((part) => part.value).join("") });
+      // A tool that throws is answered with its error's message, as VS Code gives a failed tool call back to the model.
+      try {
+        const result = await tool.invoke({ input, toolInvocationToken: undefined }, { isCancellationRequested: false });
+        send({ id: request.id, result: result.content.map((part) => part.value).join("") });
+      } catch (error) {
+        send({ id: request.id, result: (error as Error).message });
+      }
     }
   }
 }

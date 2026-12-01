@@ -1,6 +1,6 @@
 """Run the guided chat end to end with live models: a guide, a person and a judge, each a fresh model, within a budget in USD.
 
-    uv run python scripts/live_chat_demo.py --live --budget-usd 20 --scenario A --spec SPEC --out DIR
+    uv run python scripts/parity/live_chat_demo.py --live --budget-usd 20 --scenario A --spec SPEC --out DIR
 
 The guide is a model given `clients/vscode/hypotrail-guide.agent.md` as its system prompt and the tools the VS Code extension registers
 for it. Each Hypotrail tool is the extension's own code, activated on the vscode stub by `clients/vscode/test/live-tools-server.ts`: it
@@ -12,16 +12,18 @@ twin's chat turns, the rules of the spec, the parity table and the Decisions the
 Each call that reaches a model is a paid call: the demo refuses to start without `--live`, reads the key from `HYPOTRAIL_ANTHROPIC_API_KEY`
 only, and never passes it to the tool server or the CLI. Inspect runs every model call and meters it against the pinned price list
 (`live_chat_demo_prices.json`, Inspect's `model_cost_config`). The budget is a hard cap: the walk runs under a cost limit that leaves room
-for the one call that may cross it and for the judge's call, each priced at its whole context window, and the whole demo runs under
-the budget as Inspect's cost limit. Inspect does not start a sample again after an error, so no retry starts on a fresh budget.
+for the one call that may cross it and for the judge's call, each priced at its whole context window written to the prompt cache at the
+one-hour rate, and the whole demo runs under the budget as Inspect's cost limit. No request is retried, by Inspect or by the provider's
+client, and Inspect does not start a sample again after an error: a request that fails ends the demo, so at most one request goes
+unmetered, and the reserve of the call it takes the place of covers it.
 
-The Study is a synthetic Auto MPG Study by default, built as the chat walk of T25 builds it (`tests/_parity_late_walk.py`). With
-`--real-auto-mpg`, `--study` names an Auto MPG Study whose private inputs are given by the `HYPOTRAIL_TABULAR_*` variables; the
-demo then checks that no output holds a line of those files.
+The Study is always a synthetic Auto MPG Study, built as the chat walk of T25 builds it (`tests/_parity_late_walk.py`). The tool server
+and the CLI are given its development inputs and no other input of the Track: the final test's inputs stay with this process.
 
 Outputs, in `--out` (a new or empty folder): `transcript.json` and `transcript.md`, `findings.json` and `findings.md`, `summary.json`
 (models, budget, limits, spend per role, why the walk stopped) and the Inspect log under `inspect/`. Exit 0 when the demo ran to an end
-(the person ended it, the budget or a turn limit stopped it), 1 when a model call failed, 2 when an input is refused, 5 without a key.
+(the person ended it, the budget or a turn limit stopped it), 1 when a model call failed or an output holds the key, 2 when an input
+is refused, 5 without a key.
 """
 
 import argparse
@@ -34,7 +36,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 CLIENT = ROOT / "clients" / "vscode"
 SERVER = CLIENT / "out" / "test" / "live-tools-server.js"
 GUIDE_FILE = CLIENT / "hypotrail-guide.agent.md"
@@ -45,13 +47,19 @@ sys.path.insert(0, str(ROOT / "src"))
 
 KEY_VARIABLE = "HYPOTRAIL_ANTHROPIC_API_KEY"
 PROVIDER_VARIABLES = (KEY_VARIABLE, "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
-PRIVATE_VARIABLES = ("HYPOTRAIL_TABULAR_DEV_FILE", "HYPOTRAIL_TABULAR_DEV_SHA256", "HYPOTRAIL_TABULAR_FINAL_FILE", "HYPOTRAIL_TABULAR_FINAL_SHA256")
+# The Track's input variables: of these, the children are given only the development inputs.
+TABULAR_PREFIX = "HYPOTRAIL_TABULAR_"
+DEVELOPMENT_VARIABLES = ("HYPOTRAIL_TABULAR_DEV_FILE", "HYPOTRAIL_TABULAR_DEV_SHA256")
 DEFAULT_MODELS = {"guide": "anthropic/claude-sonnet-5-5", "person": "anthropic/claude-sonnet-5-5", "judge": "anthropic/claude-opus-5-5"}
 MAX_TOKENS = {"guide": 8_192, "person": 2_048, "judge": 16_000}
 # The context window of each default model, 1M tokens: the most input one call can be billed for, so the bound of one call's cost.
 CONTEXT_TOKENS = 1_000_000
-# Inspect's own retries of a failed provider request; a request that fails reports no usage, and the cost limit is checked before each.
-TRANSPORT_RETRIES = 2
+# Inspect's retries of a failed request. A request that fails reports no usage, though the provider may bill it: with none retried, the
+# first failure ends the demo. The provider's client is built with no retry of its own (`hypotrail.agentic.live.live_model`).
+TRANSPORT_RETRIES = 0
+# Anthropic bills a one-hour cache write at 2 / 1.25 times the five-minute rate the price list gives, and Inspect's provider writes at one
+# hour once a sample has waited more than five minutes between two requests (Inspect's `CACHE_WRITE_1H_MULTIPLIER`).
+CACHE_WRITE_1H = 2.0 / 1.25
 # The model generations of one guide turn, the person's answers inside it included, before the walk stops.
 TURN_GENERATIONS = 40
 
@@ -145,8 +153,6 @@ def parser():
     made.add_argument("--scenario", choices=sorted(SCENARIOS), default="A", help="A: the default path; B: the alternatives (default A)")
     made.add_argument("--out", required=True, help="a new or empty folder for the outputs")
     made.add_argument("--spec", required=True, help="spec-parity-v1.md, whose sections 4.1 and 4.2 the judge is given")
-    made.add_argument("--study", help="with --real-auto-mpg only: the Auto MPG Study to walk")
-    made.add_argument("--real-auto-mpg", action="store_true", help="walk the real Auto MPG Study of --study, its private inputs in HYPOTRAIL_TABULAR_*")
     made.add_argument("--price-list", default=str(PRICES), help="the price list of the models (default: the pinned one)")
     for role, model in DEFAULT_MODELS.items():
         made.add_argument(f"--{role}-model", default=model, help=f"the {role}'s model (default {model})")
@@ -155,8 +161,12 @@ def parser():
 
 
 def child_environment() -> dict:
-    """The environment of the tool server and of each CLI it starts: this process's, without any provider key."""
-    return {name: value for name, value in os.environ.items() if name not in PROVIDER_VARIABLES}
+    """The environment of the tool server and of each CLI it starts: this process's, without any provider key, and of the Track's inputs
+    only the development ones."""
+    return {
+        name: value for name, value in os.environ.items()
+        if name not in PROVIDER_VARIABLES and (not name.startswith(TABULAR_PREFIX) or name in DEVELOPMENT_VARIABLES)
+    }
 
 
 def live_models(ids: dict, api_key: str) -> dict:
@@ -520,8 +530,10 @@ def demo_solver(*, folder: Path, study: Path, scenario: str, spec: str, walk_lim
 
 
 def worst_call_usd(prices: dict, role: str) -> float:
-    """The most one call of `role` can cost: its whole context window billed at the dearer input price, and its whole output cap."""
-    return (CONTEXT_TOKENS * max(prices["input"], prices["input_cache_write"]) + MAX_TOKENS[role] * prices["output"]) / 1_000_000
+    """The most one call of `role` can cost: its whole context window billed at the dearest input price, a one-hour cache write, and its
+    whole output cap."""
+    dearest = max(prices["input"], prices["input_cache_write"] * CACHE_WRITE_1H)
+    return (CONTEXT_TOKENS * dearest + MAX_TOKENS[role] * prices["output"]) / 1_000_000
 
 
 def output_folder(out: Path) -> Path:
@@ -529,15 +541,6 @@ def output_folder(out: Path) -> Path:
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
         raise Refused("OUTPUT_NOT_EMPTY", f"the output folder is not new or empty: {out}")
     return out
-
-
-def private_lines() -> list:
-    """The data lines of the private input files, which no output may hold."""
-    lines = []
-    for variable in ("HYPOTRAIL_TABULAR_DEV_FILE", "HYPOTRAIL_TABULAR_FINAL_FILE"):
-        rows = Path(os.environ[variable]).read_text(encoding="utf-8").splitlines()[1:]
-        lines += [row for row in rows if row.strip()]
-    return lines
 
 
 def holding(folder: Path, needles: list) -> list:
@@ -554,22 +557,15 @@ def holding(folder: Path, needles: list) -> list:
 
 
 @contextlib.contextmanager
-def the_study(args, work: Path):
-    """The Study to walk and the workspace folder that holds it: the synthetic Study built in `work`, or the real one given."""
-    if not args.real_auto_mpg:
-        import pytest
+def the_study(work: Path):
+    """The synthetic Study, built in `work` with its invented inputs, while the variables that name them are set."""
+    import pytest
 
-        sys.path.insert(0, str(ROOT / "tests"))
-        from _parity_late_walk import late_walk_study
+    sys.path.insert(0, str(ROOT / "tests"))
+    from _parity_late_walk import late_walk_study
 
-        with pytest.MonkeyPatch.context() as patch:
-            study = Path(os.path.realpath(late_walk_study(work, patch)))
-            yield study
-        return
-    study = Path(os.path.realpath(args.study))
-    if not (study / "study.json").is_file():
-        raise Refused("STUDY_NOT_FOUND", f"no Study at {study}")
-    yield study
+    with pytest.MonkeyPatch.context() as patch:
+        yield Path(os.path.realpath(late_walk_study(work, patch)))
 
 
 def checked(args) -> dict:
@@ -580,10 +576,6 @@ def checked(args) -> dict:
 
     if not args.live:
         raise Refused("LIVE_REQUIRED", "this demo calls paid models: give --live to run it")
-    if args.study is not None and not args.real_auto_mpg:
-        raise Refused("STUDY_NEEDS_REAL", "--study names the real Auto MPG Study and is given with --real-auto-mpg only")
-    if args.real_auto_mpg and (args.study is None or any(not os.environ.get(name) for name in PRIVATE_VARIABLES)):
-        raise Refused("REAL_INPUTS_MISSING", f"--real-auto-mpg needs --study and the private inputs in {', '.join(PRIVATE_VARIABLES)}")
     ids = {role: getattr(args, f"{role}_model") for role in DEFAULT_MODELS}
     try:
         price_list = prices.read_price_list(Path(args.price_list))
@@ -647,7 +639,7 @@ def run(args, given: dict, say) -> int:
     out.mkdir(parents=True, exist_ok=True)
     os.chmod(out, 0o700)
     models = live_models(given["ids"], given["key"])
-    with the_study(args, out / "work") as study:
+    with the_study(out / "work") as study:
         solver = demo_solver(
             folder=study.parent, study=study, scenario=args.scenario, spec=given["spec"], walk_limit=given["walk_limit"],
             max_person_turns=args.max_person_turns,
@@ -673,7 +665,6 @@ def run(args, given: dict, say) -> int:
     summary = {
         "scenario": args.scenario,
         "study": str(study),
-        "real_auto_mpg": args.real_auto_mpg,
         "models": given["ids"],
         "budget_usd": given["budget"],
         "walk_limit_usd": given["walk_limit"],
@@ -694,11 +685,6 @@ def run(args, given: dict, say) -> int:
     if leaked:
         say({"ok": False, "error": {"code": "KEY_IN_OUTPUT", "message": f"the key is in {leaked}: do not keep or share the output"}})
         return 1
-    if args.real_auto_mpg:
-        rows = holding(out, private_lines())
-        if rows:
-            say({"ok": False, "error": {"code": "PRIVATE_ROWS_IN_OUTPUT", "message": f"a private row is in {len(rows)} output files: do not share the output"}})
-            return 1
     say({"ok": stopped is not None and stopped["kind"] != "error", "stopped": stopped, "spend_usd": spend, "out": str(out)})
     return 1 if stopped is None or stopped["kind"] == "error" else 0
 

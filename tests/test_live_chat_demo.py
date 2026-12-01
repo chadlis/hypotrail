@@ -1,4 +1,4 @@
-"""The live chat demo (`scripts/live_chat_demo.py`), run end to end with its three models patched: no provider is called.
+"""The live chat demo (`scripts/parity/live_chat_demo.py`), run end to end with its three models patched: no provider is called.
 
 The demo is the exact command the owner runs live, given `--live` and a planted key; `live_models`, its one seam to the provider, is
 replaced by Inspect's mock model driven by a script per role, priced by a test price list (`_cost_limit_helpers.priceable`). The guide's
@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from inspect_ai.log import read_eval_log
 from inspect_ai.model import ModelOutput, ModelUsage
 
 from _cost_limit_helpers import MOCK, price_list, priceable, write_price_list
@@ -23,7 +24,7 @@ from _study_helpers import run_json
 from hypotrail.agentic import runner
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "scripts" / "live_chat_demo.py"
+SCRIPT = ROOT / "scripts" / "parity" / "live_chat_demo.py"
 SERVER = ROOT / "clients" / "vscode" / "out" / "test" / "live-tools-server.js"
 KEY = "sk-ant-planted-not-a-key"
 MODELS = ("anthropic/claude-sonnet-5-5", "anthropic/claude-opus-5-5")
@@ -148,6 +149,7 @@ def patch_models(monkeypatch, module, guide, person, judged=judge):
     monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
     models = {"guide": runner.mock_model(guide), "person": runner.mock_model(person), "judge": runner.mock_model(judged)}
     monkeypatch.setattr(module, "live_models", lambda ids, key: models)
+    return models
 
 
 def run_demo(module, tmp_path, spec, priced, *extra):
@@ -199,31 +201,75 @@ def test_the_demo_walks_with_the_extensions_tools_and_the_persons_picks_and_writ
     assert "turn 2" in (out / "findings.md").read_text(encoding="utf-8")
     assert f"### Turn {picker['turn']} · tool vscode_askQuestions" in (out / "transcript.md").read_text(encoding="utf-8")
     assert not [name for name in files_under(out) if KEY.encode() in (out / name).read_bytes()]
+    # No request was retried: a failed request, which the provider may bill without reporting its usage, ends the demo.
+    header = read_eval_log(str(out / summary["inspect_log"]), header_only=True)
+    assert header.plan.config.max_retries == 0
 
 
 class Spender:
-    """A guide that reads the Study on every call, each call at USD 1.02, and never stops of its own."""
+    """A guide that reads the Study on every call and never stops of its own. Each call writes 980,000 tokens to the prompt cache.
 
-    def __init__(self):
+    After its first call the sample has seen a gap of more than five minutes between two requests, as Inspect's Anthropic provider
+    detects it: from then on every cache write of the sample, the judge's included, is billed at the one-hour rate (`cache_write_ttl`).
+    """
+
+    def __init__(self, gap):
         self.calls = 0
+        self.gap = gap
 
     def __call__(self, input, tools, tool_choice, config):
         self.calls += 1
-        return call("hypotrail_read_study", {"study": study_of(input), "part": "glossary"}, COSTLY)
+        made = call("hypotrail_read_study", {"study": study_of(input), "part": "glossary"}, CACHED)
+        self.gap["seen"] = True
+        return made
+
+
+# USD 2.55 a call at the five-minute cache-write rate and 4.02 at the one-hour rate (2.5 x 2 / 1.25 = 4 per million written)
+CACHED = ModelUsage(input_tokens=10_000, input_tokens_cache_write=980_000, output_tokens=8_000, total_tokens=998_000)
+# USD 4.096 at the one-hour rate
+JUDGED = ModelUsage(input_tokens=0, input_tokens_cache_write=984_000, output_tokens=16_000, total_tokens=1_000_000)
+
+
+def costly_judge(input, tools, tool_choice, config):
+    return output(json.dumps(FINDINGS), JUDGED)
 
 
 def test_a_demo_that_reaches_the_budget_stops_the_walk_still_judges_and_spends_no_more_than_the_budget(module, tmp_path, spec, priced, monkeypatch):
     needs_client()
-    guide = Spender()
-    patch_models(monkeypatch, module, guide, Person(module))
+    gap = {"seen": False}
+    guide = Spender(gap)
+    models = patch_models(monkeypatch, module, guide, Person(module), costly_judge)
+    for model in models.values():
+        monkeypatch.setattr(model.api, "cache_write_ttl", lambda: "1h" if gap["seen"] else None)
     code, out, printed = run_demo(module, tmp_path, spec, priced, "--budget-usd", "20")
     assert code == 0, printed
     summary = json.loads((out / "summary.json").read_bytes())
     assert summary["stopped"]["kind"] == "budget"
     spend = summary["spend_usd"]
-    assert spend["guide"] >= summary["walk_limit_usd"] and spend["judge"] > 0 and spend["total"] <= 20
-    assert guide.calls == pytest.approx(summary["walk_limit_usd"] / 1.02, abs=2)
+    assert spend["guide"] >= summary["walk_limit_usd"] and spend["judge"] == pytest.approx(4.096)
+    assert spend["total"] <= 20
     assert json.loads((out / "findings.json").read_bytes()) == FINDINGS
+
+
+def test_the_judges_reserve_is_priced_with_the_judges_own_model_at_the_one_hour_cache_write_rate(module, tmp_path, spec, monkeypatch):
+    dear = "anthropic/claude-test-judge"
+    prices = price_list(models=(*MODELS, MOCK))
+    prices["models"][dear] = {"input": 10.0, "output": 50.0, "input_cache_write": 12.5, "input_cache_read": 1.0}
+    path = write_price_list(tmp_path, prices)
+    monkeypatch.setenv(module.KEY_VARIABLE, KEY)
+    arguments = ["--live", "--out", str(tmp_path / "out"), "--spec", str(spec), "--price-list", str(path), "--budget-usd", "60"]
+    given = module.checked(module.parser().parse_args([*arguments, "--judge-model", dear]))
+    # 60 less the judge's call (1M written at 12.5 x 2 / 1.25 = 20, and 16,000 output tokens at 50) and one guide call (1M written at
+    # 2.5 x 2 / 1.25 = 4, and 8,192 output tokens at 10)
+    assert given["walk_limit"] == pytest.approx(60 - (20 + 0.8) - (4 + 0.08192))
+
+
+def test_a_model_the_price_list_does_not_price_is_refused_before_any_model_is_built(module, tmp_path, spec, priced, monkeypatch):
+    monkeypatch.setattr(module, "live_models", lambda *a: pytest.fail("a model was built"))
+    monkeypatch.setenv(module.KEY_VARIABLE, KEY)
+    code, out, printed = run_demo(module, tmp_path, spec, priced, "--judge-model", "anthropic/claude-unpriced-1")
+    assert code == 2 and json.loads(printed)["error"]["code"] == "MODEL_NOT_PRICED"
+    assert not out.exists()
 
 
 class Failing:
@@ -271,26 +317,68 @@ def test_with_live_and_no_key_the_demo_names_the_blocker_and_calls_no_model(modu
     assert code == 5 and "HYPOTRAIL_ANTHROPIC_API_KEY is not set" in printed
 
 
-@pytest.mark.parametrize("extra, code", [
-    (["--study", "/tmp/somewhere"], "STUDY_NEEDS_REAL"),
-    (["--real-auto-mpg"], "REAL_INPUTS_MISSING"),
-])
-def test_the_real_study_is_used_only_with_its_flag_and_its_private_inputs(module, tmp_path, spec, priced, monkeypatch, extra, code):
-    for name in ("HYPOTRAIL_TABULAR_DEV_FILE", "HYPOTRAIL_TABULAR_DEV_SHA256", "HYPOTRAIL_TABULAR_FINAL_FILE", "HYPOTRAIL_TABULAR_FINAL_SHA256"):
-        monkeypatch.delenv(name, raising=False)
+@pytest.mark.parametrize("extra", [["--real-auto-mpg"], ["--study", "/tmp/somewhere"]])
+def test_the_demo_takes_no_real_study(module, tmp_path, spec, priced, monkeypatch, extra):
     monkeypatch.setattr(module, "live_models", lambda *a: pytest.fail("a model was built"))
     monkeypatch.setenv(module.KEY_VARIABLE, KEY)
-    printed = []
-    assert module.main(["--live", "--out", str(tmp_path / "out"), "--spec", str(spec), "--price-list", str(priced), *extra], out=printed) == 2
-    assert json.loads(printed[-1])["error"]["code"] == code
+    with pytest.raises(SystemExit) as refused:
+        module.main(["--live", "--out", str(tmp_path / "out"), "--spec", str(spec), "--price-list", str(priced), *extra], out=[])
+    assert refused.value.code == 2
 
 
-def test_the_tool_server_and_the_cli_get_no_provider_key(module, monkeypatch):
+DEVELOPMENT = ("HYPOTRAIL_TABULAR_DEV_FILE", "HYPOTRAIL_TABULAR_DEV_SHA256")
+WITHHELD = ("HYPOTRAIL_TABULAR_FINAL_FILE", "HYPOTRAIL_TABULAR_FINAL_SHA256", "HYPOTRAIL_TABULAR_OTHER")
+
+
+def plant(monkeypatch):
     for name in ("HYPOTRAIL_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
         monkeypatch.setenv(name, KEY)
-    monkeypatch.setenv("HYPOTRAIL_TABULAR_DEV_FILE", "/kept")
+    for name in (*DEVELOPMENT, *WITHHELD):
+        monkeypatch.setenv(name, f"/planted/{name}")
+
+
+def forwarded(env):
+    return KEY not in env.values() and [name for name in env if name.startswith("HYPOTRAIL_TABULAR_")] == list(DEVELOPMENT)
+
+
+def test_the_tool_server_and_the_cli_get_no_provider_key_and_only_the_development_inputs(module, monkeypatch):
+    plant(monkeypatch)
     env = module.child_environment()
-    assert KEY not in env.values() and env["HYPOTRAIL_TABULAR_DEV_FILE"] == "/kept"
+    assert forwarded(env)
+    assert env["HYPOTRAIL_TABULAR_DEV_FILE"] == "/planted/HYPOTRAIL_TABULAR_DEV_FILE"
+
+
+def test_the_tool_server_process_is_started_with_that_environment(module, tmp_path, monkeypatch):
+    needs_client()
+    plant(monkeypatch)
+    started = []
+    real = subprocess.Popen
+
+    def recorded(*args, **kwargs):
+        started.append(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(module.subprocess, "Popen", recorded)
+    server = module.ToolServer(tmp_path)
+    server.close()
+    assert len(started) == 1 and "env" in started[0] and forwarded(started[0]["env"])
+
+
+class Leaking:
+    """A person whose first message holds the key, so that the transcript does."""
+
+    def __call__(self, input, tools, tool_choice, config):
+        if input[-1].text.startswith("You open the chat"):
+            return output(json.dumps({"action": "type", "text": f"my key is {KEY}"}))
+        return output(json.dumps({"action": "end", "reason": "done"}))
+
+
+def test_a_key_in_an_output_is_reported_and_the_demo_fails(module, tmp_path, spec, priced, monkeypatch):
+    needs_client()
+    patch_models(monkeypatch, module, lambda *a: output("Hello."), Leaking())
+    code, out, printed = run_demo(module, tmp_path, spec, priced)
+    assert code == 1
+    assert json.loads(printed)["error"]["code"] == "KEY_IN_OUTPUT" and KEY not in printed
 
 
 def test_the_launcher_help_starts_and_calls_no_model():
