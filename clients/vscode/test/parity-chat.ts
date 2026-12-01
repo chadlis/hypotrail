@@ -16,7 +16,7 @@ export type Call = (tool: string, input: Record<string, unknown>) => Promise<str
 export type Option = { label: string; recommended: boolean; description?: string };
 export type Item =
   | { kind: "text"; text: string }
-  | { kind: "picker"; question: string; options: Option[] }
+  | { kind: "picker"; question: string; options: Option[]; message?: string }
   | { kind: "explain"; text: string }
   | { kind: "recorded"; text: string };
 
@@ -110,43 +110,40 @@ export async function walkChat(call: Call, study: string, replies: Reply[] = per
       throw new Error(`The read gave no pause: ${text}`);
     }
   };
-  const picker = (pause: Json): void => {
+  // The picker call's question is the whole message (`message`); `question` keeps the pause's own question, which the twin's picker shows.
+  const picker = (pause: Json, message: string): void => {
     walk.stream.push({
       kind: "picker", question: pause.question,
       options: pause.options.map((option: Json) => ({
         label: option.label, recommended: option.recommended === true,
         ...(option.description === undefined ? {} : { description: option.description }),
       })),
+      message,
     });
   };
   // Every picker that offers "Explain first" is answered with it once: the guide relays the texts, says the guide's sentence, then
-  // offers the same picker again. Nothing is recorded.
-  const offer = (pause: Json): void => {
-    picker(pause);
+  // offers the same picker again, with the block and the question. Nothing is recorded.
+  const offer = (pause: Json, message: string): void => {
+    picker(pause, message);
     const explain = joined(pause.explain);
     if (explain === "" || !pause.options.some((option: Json) => option.id === "explain")) return;
     walk.stream.push({ kind: "explain", text: explain });
     say(AGAIN);
-    picker(pause);
+    picker(pause, pickerMessage([AGAIN, ...closing(pause)]));
   };
   // Spec v2 §4.1: the panel line, the position, the digest and the places to look, the reasoned default, the proposal and the quoted
   // block in the picker's question, the options.
-  const message = (current: Json, first: boolean): void => {
+  const message = (current: Json, first: boolean): string => {
     const pause = current.pause;
-    say(joined(pause.panel_line));
-    if (first) say(current.steps.recap);
-    else {
-      const step = current.steps.list.find((row: Json) => row.step === pause.id);
-      say(`Current step: ${step.name} (${step.n} of ${current.steps.total}).`);
-    }
+    const parts = [joined(pause.panel_line), position(current, pause, first)];
     const digest = joined(pause.digest);
-    say(digest);
-    for (const place of pause.evidence ?? []) say(place.label);
+    parts.push(digest, ...(pause.evidence ?? []).map((place: Json) => place.label));
     const why = joined(pause.recommended?.why);
-    if (why !== "") say(`Recommended: ${why}`);
+    if (why !== "") parts.push(`Recommended: ${why}`);
+    parts.forEach(say);
     say(joined(pause.comparison_option));
     say(joined(pause.proposal));
-    offer(pause);
+    return pickerMessage([...parts, ...closing(pause)]);
   };
   const advance = async (sequence: number): Promise<Json> => {
     const lines = (await use(ADVANCE, { read_sequence: sequence })).split("\n");
@@ -177,11 +174,12 @@ export async function walkChat(call: Call, study: string, replies: Reply[] = per
       walk.stream.push({
         kind: "picker", question: END_QUESTION,
         options: [END_PRESENT, END_HANDOFF].map((label) => ({ label, recommended: false })),
+        message: pickerMessage([joined(pause.digest), END_QUESTION]),
       });
       return walk;
     }
     if (!["action", "decision", "choice"].includes(pause.kind)) throw new Error(`The walk stopped at a ${pause.kind} pause`);
-    message(current, first);
+    offer(pause, message(current, first));
     first = false;
     let target = current;
     let value: string | undefined;
@@ -192,7 +190,12 @@ export async function walkChat(call: Call, study: string, replies: Reply[] = per
       target = await read({ part: "pause", value });
       say(joined(target.pause.proposal));
       if (joined(target.pause.explain) !== "") walk.adoptionExplains.push(pause.id);
-      offer(target.pause);
+      // The decision loop on the picked value (§4.1, `choice`): its own message, from the read with the value.
+      const adoption = target.pause;
+      const parts = [joined(adoption.panel_line), position(target, adoption, false), joined(adoption.digest),
+        ...(adoption.evidence ?? []).map((place: Json) => place.label)];
+      const why = joined(adoption.recommended?.why);
+      offer(adoption, pickerMessage([...parts, ...(why === "" ? [] : [`Recommended: ${why}`]), ...closing(adoption)]));
     }
     const reply = replies.shift();
     if (reply === undefined) throw new Error(`The person has no reply left for ${pause.id}`);
@@ -219,13 +222,36 @@ export async function walkChat(call: Call, study: string, replies: Reply[] = per
   throw new Error("The walk did not finish within 40 pauses");
 }
 
+// Spec v2 §4.1, part 2: the plan recap on the first message of a session, else the current step and its position.
+function position(current: Json, pause: Json, first: boolean): string {
+  if (first) return current.steps.recap;
+  const step = current.steps.list.find((row: Json) => row.step === pause.id);
+  return `Current step: ${step.name} (${step.n} of ${current.steps.total}).`;
+}
+
+// Spec v2 §4.1, parts 5 and 6: a decision ends with the restatement as a quoted block directly above the closed question, the last line
+// of `question`; an action or a choice ends with its `question`.
+export function closing(pause: Json): string[] {
+  if (pause.kind !== "decision") return [pause.question];
+  const block = joined(pause.value?.words).split("\n").map((line) => `> ${line}`).join("\n");
+  return [block, pause.question.split("\n").at(-1)];
+}
+
+// "With GitHub Copilot the whole message is the question of the picker call that ends the turn" (spec v2 §4.1).
+export function pickerMessage(parts: string[]): string {
+  return parts.filter((part) => part !== "").join("\n\n");
+}
+
+export function words(text: string): number {
+  return text.split(/\s+/).filter((word) => word !== "").length;
+}
+
 // --- The twin's side --------------------------------------------------------------------------------------------------------------
 
 // Texts of the twin that no chat tool serves on this head. Each is named and never compared. Each is checked against every tool answer
 // of the walk by the twin's own text (`gapsServed`): once a tool serves it, the gap must leave this list and be compared.
 export type Gap = { name: string; twin: (text: string, afterPick: boolean) => boolean; served?: (walk: Walk) => boolean };
 export const GAPS: Gap[] = [
-  { name: "the step-0 digest of step 1", twin: (text) => text.startsWith("Step 0, discover the data.") },
   { name: "the data card's fold at step 1", twin: (text) => text.startsWith("fold: The data card") },
   { name: "the quality check's fold at step 8", twin: (text) => text.startsWith("fold: What the quality check found") },
   {
