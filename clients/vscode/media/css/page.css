@@ -227,7 +227,13 @@ button.ht-term[aria-expanded="true"] { color: var(--yellow); }
 /* High Contrast and forced colours (THEME-4): the editor's colours and the contrast border. */
 body.vscode-high-contrast .ht-pill, body.vscode-high-contrast-light .ht-pill,
 body.vscode-high-contrast .ht-todo, body.vscode-high-contrast-light .ht-todo { border-color: var(--vscode-contrastBorder, currentColor); }
+body:is(.vscode-high-contrast, .vscode-high-contrast-light) .ht-ph i.ht-seg-current {
+  box-shadow: none;
+  outline: 1px solid var(--vscode-contrastBorder, currentColor);
+  outline-offset: 1px;
+}
 @media (forced-colors: active) {
+  .ht-ph i.ht-seg-current { box-shadow: none; outline: 1px solid CanvasText; outline-offset: 1px; }
   .ht-ph i, .ht-ph i.ht-seg-done, .ht-ph i.ht-seg-current { background: CanvasText; forced-color-adjust: none; }
   .ht-pill, .ht-todo, button.ht-copy, button.ht-ib { border: 1px solid CanvasText; }
   :focus-visible { outline-color: Highlight; }

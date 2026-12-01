@@ -1,15 +1,23 @@
 // The three language-model tools Copilot chat calls: a read of the Study, with no side effect, the write of a Decision, and
 // the run tool, which starts one command of its contract (`run-tool.contract.md`) and may write records, never an act.
-// Each starts its processes through the bridge and holds nothing between calls. The read starts status and, on success, lesson.
+// Each starts its processes through the bridge and holds nothing between calls. The read serves one part.
 // It takes the Study the walk finds, or the folder given as `study` when the walk finds it; the write and the run tool take only
 // the folder given as `study`, when the walk finds it. Otherwise they refuse and start nothing.
 import * as vscode from "vscode";
 import * as path from "node:path";
 import contract from "../contract.json";
-import { checkoutRoot, isLessonTrack, missingInputs, newRequestId, readLesson, readStudy, readTrackLesson, recordDecision, runCommand, type Outcome } from "./bridge";
+import { checkoutRoot, isLessonTrack, missingInputs, newRequestId, readJourney, readLesson, readStudy, readTrackLesson, recordDecision, runCommand, type Outcome } from "./bridge";
 import { findStudies, workspaceFolders } from "./studies";
 
-type ReadInput = { study?: unknown; track?: unknown };
+type ReadInput = {
+  study?: unknown;
+  track?: unknown;
+  part?: unknown;
+  step?: unknown;
+  value?: unknown;
+  station?: unknown;
+  fields?: unknown;
+};
 
 type DecideInput = {
   question?: unknown;
@@ -75,20 +83,6 @@ async function noStudyGiven(): Promise<string> {
 function notSent(tool: string, missing: string[]): string {
   const given = missing.filter((field) => field !== "request_id");
   return `Nothing was sent to the CLI: these inputs are missing or not valid: ${given.join(", ")}. Call ${tool} again with them corrected.`;
-}
-
-// What the read gives back: the object the CLI printed, whole, or what the bridge says of a call that did not succeed.
-function readAnswer(study: string, outcome: Outcome): string {
-  switch (outcome.outcome) {
-    case "success":
-      return `The Study ${json(study)}, as the CLI's read printed it:\n${json(outcome.object)}`;
-    case "refusal":
-      return `The CLI refused to read the Study ${json(study)}, with exit code ${outcome.exit_code}. Correct what its error names, then call ${READ} again. Its error, as printed:\n${json(outcome.error)}`;
-    case "no_answer":
-      return `The CLI gave no usable answer to the read of the Study ${json(study)} (${outcome.cause}). Call ${READ} again to read it. What the bridge holds of the call:\n${json(outcome)}`;
-    case "client_refusal":
-      return notSent(READ, outcome.missing);
-  }
 }
 
 function writeAnswer(study: string, outcome: Outcome): string {
@@ -169,15 +163,28 @@ function confirmation(study: string, input: DecideInput): string {
   ].join("\n");
 }
 
-export const readTool: vscode.LanguageModelTool<ReadInput> = {
-  async invoke(options) {
-    const resolved = await studyOf(options.input.study, READ);
-    if ("refusal" in resolved) return answer(resolved.refusal);
-    const outcome = await readStudy(ROOT, resolved.study);
-    if (outcome.outcome !== "success") return answer(readAnswer(resolved.study, outcome));
-    return answer(`${readAnswer(resolved.study, outcome)}\n${lessonAnswer(await readLesson(ROOT, resolved.study))}`);
-  },
-};
+// The final test is opened by the person in the extension's own modal, which VS Code's "Always Allow" for the tool does not
+// skip (Parity v1 T18, OD-2). The CLI then checks the Write sequence read under the Study's writer lock, so a Study written to
+// while the dialog was open refuses the opening.
+const FINAL_TEST_QUESTION = "journey:final_test";
+const OPEN_FINAL_TEST = "Open the final test";
+const FINAL_TEST_MODAL = "Open the final test once, for the Configuration this Decision cites?";
+
+function finalTestDetail(study: string, input: DecideInput): string {
+  return [
+    `Study folder: ${json(study)}`,
+    `Option: ${json(input.option)}`,
+    `Cited ids: ${(input.cited_ids as string[]).map(json).join(", ")}`,
+    "",
+    "The chosen Configuration and the reference are then measured once on the final-test rows. Their figures are the result, even a disappointing one, and anything changed later is labelled \"after the final test\".",
+  ].join("\n");
+}
+
+async function finalTestConfirmed(study: string, input: DecideInput): Promise<boolean> {
+  if (input.question_id !== FINAL_TEST_QUESTION) return true;
+  const choice = await vscode.window.showWarningMessage(FINAL_TEST_MODAL, { modal: true, detail: finalTestDetail(study, input) }, OPEN_FINAL_TEST);
+  return choice === OPEN_FINAL_TEST;
+}
 
 export const decideTool: vscode.LanguageModelTool<DecideInput> = {
   // Runs the checks and the walk and nothing else: it starts no process and writes nothing. A refusal is thrown, so
@@ -193,6 +200,9 @@ export const decideTool: vscode.LanguageModelTool<DecideInput> = {
     const input = options.input;
     const resolved = await checked(input);
     if ("refusal" in resolved) return answer(resolved.refusal);
+    if (!(await finalTestConfirmed(resolved.study, input))) {
+      return answer(`Nothing was sent to the CLI: the user did not open the final test in the extension's dialog. Ask the user whether to open it, then call ${DECIDE} again.`);
+    }
     const source = sourceOf(input);
     const outcome = await recordDecision(ROOT, resolved.study, {
       question: input.question as string,
@@ -212,38 +222,134 @@ export const decideTool: vscode.LanguageModelTool<DecideInput> = {
   },
 };
 
+const READ_LIMIT = 8_000;
+const ASK_FOR_ONE = "Ask for one part, one step or one station.";
+const READ_PARTS = ["pause", "cards", "path", "glossary", "status", "lesson"] as const;
+
+function isReadPart(value: unknown): value is (typeof READ_PARTS)[number] {
+  return READ_PARTS.some((part) => part === value);
+}
+
+function readText(text: string): vscode.LanguageModelToolResult {
+  return answer(Buffer.byteLength(text) <= READ_LIMIT ? text : ASK_FOR_ONE);
+}
+
+function readResult(line: string, object: Record<string, unknown>): vscode.LanguageModelToolResult {
+  const contents = JSON.stringify(object, (key, value: unknown) => key === "key_paths" || key === "chart_data" ? undefined : value);
+  const text = `${line}\n${contents}`;
+  return Buffer.byteLength(text) <= READ_LIMIT ? answer(text) : readText(`${json(Object.keys(object))}\n${ASK_FOR_ONE}`);
+}
+
+function readRefusal(outcome: Exclude<Outcome, { outcome: "success" }>): vscode.LanguageModelToolResult {
+  if (outcome.outcome === "refusal") {
+    const error = outcome.error;
+    const object = error !== null && typeof error === "object" && !Array.isArray(error) ? error as Record<string, unknown> : {};
+    return readResult(`The CLI refused the read with exit code ${outcome.exit_code}. Correct what its error names, then call ${READ} again.`, object);
+  }
+  if (outcome.outcome === "no_answer") {
+    return readText(`The CLI gave no usable answer to the read (${outcome.cause}). Call ${READ} again.`);
+  }
+  return readText(notSent(READ, outcome.missing));
+}
+
+function nonempty(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+// The summary line: the Write sequence and the count of items to handle, the journey's `todo` or, for a Track that serves no journey,
+// the status read's `next_step.to_handle`.
+function summaryOf(read: Record<string, unknown>): string {
+  const sequence = typeof read.write_sequence === "number" ? read.write_sequence : "unavailable";
+  const next = read.next_step !== null && typeof read.next_step === "object" ? (read.next_step as Record<string, unknown>).to_handle : undefined;
+  const items = Array.isArray(read.todo) ? read.todo : next;
+  const count = Array.isArray(items) ? items.length : 0;
+  return `Write sequence ${sequence}. ${count} to handle.`;
+}
+
+function statusPart(read: Record<string, unknown>, fields: string[] | undefined): vscode.LanguageModelToolResult {
+  if (fields === undefined) {
+    const sizes = Object.fromEntries(Object.entries(read).map(([key, value]) => [key, Buffer.byteLength(json(value))]));
+    return readResult("Available status keys and their sizes in bytes.", sizes);
+  }
+  const selected = Object.fromEntries(fields.filter((key) => Object.hasOwn(read, key)).map((key) => [key, read[key]]));
+  return readResult("Study status fields.", selected);
+}
+
+function lessonPart(outcome: Outcome, station: string | undefined): vscode.LanguageModelToolResult {
+  if (outcome.outcome !== "success") return readRefusal(outcome);
+  if (station === undefined) {
+    const stations = Array.isArray(outcome.object.stations) ? outcome.object.stations : [];
+    return readResult("Available stations.", { stations: stations.map(({ id, title }) => ({ id, title })) });
+  }
+  const lessons = Array.isArray(outcome.object.lessons) ? outcome.object.lessons : [];
+  return readResult("Lessons for the station.", { lessons: lessons.filter((lesson) => lesson.station === station) });
+}
+
+// The cards as the chat reads them: each question leaves out the records of its other charts, the citations its
+// reading's segments already carry, and its source, which names a key of the old engine and is no place to look
+// (spec 4.4 a); so one step's card stays within the read's byte bound (D-634). `readResult` drops every `chart_data`.
+function chatCards(cards: unknown): unknown {
+  if (cards === null || typeof cards !== "object" || !Array.isArray((cards as { steps?: unknown }).steps)) return cards;
+  const steps = (cards as { steps: unknown[] }).steps.map((step) => {
+    if (step === null || typeof step !== "object" || !Array.isArray((step as { questions?: unknown }).questions)) return step;
+    const questions = (step as { questions: unknown[] }).questions.map((question) => {
+      if (question === null || typeof question !== "object") return question;
+      const { other_charts: _charts, cites: _cites, source: _source, ...kept } = question as Record<string, unknown>;
+      return kept;
+    });
+    return { ...(step as Record<string, unknown>), questions };
+  });
+  return { ...(cards as Record<string, unknown>), steps };
+}
+
 export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
-  async invoke(options, token) {
-    const { study, track } = options.input;
-    if (track === undefined) return readTool.invoke(options, token);
-    if (study !== undefined || !isLessonTrack(track)) {
-      return answer("To read without a Study, give track as temporal_regression or tool_using_agent and omit study.");
+  async invoke(options) {
+    const { study, track, step, value, station, fields } = options.input;
+    const requested = options.input.part;
+    const part = requested === undefined ? (track === undefined ? "pause" : "lesson") : requested;
+    if (!isReadPart(part)) return readText("Choose pause, cards, path, glossary, status or lesson.");
+    if (step !== undefined && (!nonempty(step) || (part !== "pause" && part !== "cards"))) {
+      return readText("Give a step for a pause or cards read.");
     }
-    const outcome = await readTrackLesson(ROOT, track);
-    return answer(outcome.outcome === "success"
-      ? `The stations and lessons for ${track}, as the CLI printed them:\n${json(outcome.object)}`
-      : lessonAnswer(outcome));
+    if (value !== undefined && (!nonempty(value) || part !== "pause")) return readText("Give a choice value for a pause read.");
+    if (station !== undefined && (!nonempty(station) || part !== "lesson")) return readText("Give a station for a lesson read.");
+    if (fields !== undefined && (part !== "status" || !Array.isArray(fields) || !fields.every(nonempty))) {
+      return readText("Give a list of top-level field names for a status read.");
+    }
+    if (track !== undefined) {
+      if (study !== undefined || part !== "lesson" || !isLessonTrack(track)) {
+        return readText("To read lessons without a Study, give track as temporal_regression or tool_using_agent and omit study.");
+      }
+      return lessonPart(await readTrackLesson(ROOT, track), station);
+    }
+
+    const resolved = await studyOf(study, READ);
+    if ("refusal" in resolved) return readText(resolved.refusal);
+    if (part === "lesson") return lessonPart(await readLesson(ROOT, resolved.study), station);
+    if (part === "status") {
+      const outcome = await readStudy(ROOT, resolved.study);
+      return outcome.outcome === "success" ? statusPart(outcome.object, fields) : readRefusal(outcome);
+    }
+    const outcome = await readJourney(ROOT, resolved.study, part, step ?? (part === "pause" || part === "cards" ? "current" : undefined), value);
+    if (outcome.outcome !== "success") {
+      if (part === "pause" && step === undefined && value === undefined && outcome.outcome === "refusal"
+          && (outcome.error as { code?: unknown } | null)?.code === "UNSUPPORTED_CAPABILITY") {
+        const status = await readStudy(ROOT, resolved.study);
+        if (status.outcome !== "success") return readRefusal(status);
+        return readText(`This Study's Track serves no journey.\n${summaryOf(status.object)}`);
+      }
+      return readRefusal(outcome);
+    }
+
+    const { write_sequence, steps, pause, cards, glossary, ledger } = outcome.object;
+    switch (part) {
+      case "pause": return readResult(summaryOf(outcome.object), { write_sequence, steps, pause });
+      case "cards": return readResult("Study cards.", { write_sequence, cards: chatCards(cards) });
+      case "path": return readResult("Study path.", { write_sequence, steps, ledger });
+      case "glossary": return readResult("Study glossary.", { write_sequence, glossary });
+    }
   },
 };
-
-
-// What the read gives back of the lesson read made after a status read that succeeded, on two lines: what the call gave, then the object
-// the CLI printed, whole, its error as printed, or what the bridge holds of a call that did not succeed. The cards explain the steps the
-// Study shows, so that the chat explains with the same text.
-function lessonAnswer(outcome: Outcome): string {
-  switch (outcome.outcome) {
-    case "success":
-      return Object.hasOwn(outcome.object, "packs")
-        ? `The Study's Track cards and lesson pack content, as the CLI printed them:\n${json(outcome.object)}`
-        : `The lesson cards of the Study, as the CLI's lesson read printed them; each explains a kind of step the Study shows:\n${json(outcome.object)}`;
-    case "refusal":
-      return `The CLI refused the lesson read, with exit code ${outcome.exit_code}: the Study has no cards to explain with. Its error, as printed:\n${json(outcome.error)}`;
-    case "no_answer":
-      return `The CLI gave no usable answer to the lesson read (${outcome.cause}). What the bridge holds of the call:\n${json(outcome)}`;
-    case "client_refusal":
-      return notSent(READ, outcome.missing);
-  }
-}
 
 // --- The run tool ---------------------------------------------------------------------------------------------------------------
 
@@ -439,3 +545,5 @@ export const runTool: vscode.LanguageModelTool<RunInput> = {
     return answer(runAnswer(checked.args, await runCommand(ROOT, checked.args)));
   },
 };
+
+export { studyOf };

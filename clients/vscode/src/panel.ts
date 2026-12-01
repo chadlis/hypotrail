@@ -38,12 +38,12 @@ let lesson: Record<string, unknown> | undefined;
 let journey: JourneyReceiver | undefined;
 let watching: StudyWatch | undefined;
 let themes: ThemeStore | undefined;
+let opening = 0;
 
-// The store of the journey panel's theme (spec 5.4): the extension's global state, given at activation.
+// The store of the Journey panel's theme (spec 5.4) is the extension's global state.
 export function useThemeStore(store: ThemeStore | undefined): void {
   themes = store;
 }
-let opening = 0;
 
 function stopWatching(): void {
   watching?.dispose();
@@ -102,25 +102,35 @@ export async function openStudyRoute(next: Target): Promise<void> {
   const readStatus = () => readStudy(ROOT, next.study, 0);
   const status = await readStatus();
   if (request !== opening) return;
-  const readPause = (current: Outcome) => current.outcome === "success" ? readJourney(ROOT, next.study, "pause") : current;
-  const result = await readPause(status);
-  if (request !== opening) return;
-  if (status.outcome === "success" && servesLegacyPanel(result)) {
-    openPanel(next, status);
-    return;
+  const readPanel = (current: Outcome) => current.outcome === "success" ? readJourney(ROOT, next.study, "all") : current;
+  let changedWhileOpening = false;
+  let refresh = () => { changedWhileOpening = true; };
+  // Subscribe before the first Journey read can miss a newly published journal entry.
+  const openWatch = () => watchStudy(next.study, () => refresh());
+  const watch = status.outcome === "success" ? openWatch() : undefined;
+  try {
+    const result = await readPanel(status);
+    if (request !== opening) return;
+    if (status.outcome === "success" && servesLegacyPanel(result)) {
+      openPanel(next, status);
+      return;
+    }
+    if (!panelFor(next)) return;
+    const opened = panel!;
+    opened.title = `Hypotrail · ${path.basename(next.study)}`;
+    const receiver = journeyReceiver(result, async () => readPanel(await readStatus()), (message) => {
+      if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
+    }, { study: next.study, themes });
+    journey = receiver;
+    refresh = () => {
+      if (panel === opened && journey === receiver) void receiver.refresh();
+    };
+    setDocument(renderHtml());
+    watching = watch ?? openWatch();
+    if (changedWhileOpening) refresh();
+  } finally {
+    if (watch !== watching) watch?.dispose();
   }
-  if (!panelFor(next)) return;
-  const opened = panel!;
-  opened.title = `Hypotrail · ${path.basename(next.study)}`;
-  const receiver = journeyReceiver(result, async () => readPause(await readStatus()), (message) => {
-    if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
-  }, { study: next.study, themes });
-  journey = receiver;
-  // Spec 5.3: the panel reads again by itself when the Study's write journal changes.
-  watching = watchStudy(next.study, () => {
-    if (panel === opened && journey === receiver) void receiver.refresh();
-  });
-  setDocument(renderHtml());
 }
 
 export function openStationsPanel(): void {

@@ -84,10 +84,13 @@ export function pageModelFactory() {
     };
     const moments = momentsOf(s);
     const current = currentStepId(s);
+    // While Models runs without a pause, the core keeps the visible card on Train EDA.
+    const shown = arr(obj(s.steps).list).find((step) => step.n === obj(s.cards).current)?.step;
+    const progressStep = current === null ? null : shown ?? current;
     return {
       stage: opts.stage, lang: opts.lang, reviewer: opts.reviewer,
       header: { study: typeof s.study === "string" ? s.study : "", seal: sealOf(s), defensibility: defensibilityOf(s), automation: null, reviewer: opts.reviewer, skew: null },
-      progress: progressOf(s, moments, current),
+      progress: progressOf(s, moments, progressStep),
       current,
     };
   }

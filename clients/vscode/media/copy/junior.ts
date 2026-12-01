@@ -33,7 +33,7 @@
     model_variant: 'the variant to compare',
     final_test: 'the opening of the final test',
     conclusion: 'the conclusion',
-  })[id] || String(id || '').replace(/_/g, ' ');
+  } as Record<string, string>)[id] || String(id || '').replace(/_/g, ' ');
 
   // Why the decision matters, in the words of the use case (the term first, then its use).
   const why = (id: any, task: any) => ({
@@ -52,7 +52,7 @@
       : 'A variant is one change to the model, such as stronger regularisation or one group of variables left out, compared under the same protocol: the choice between the two has a purpose and is counted.',
     final_test: 'The final test is the set of rows sealed when the study was created. Opened once, after the choices, it gives the one figure that did not help to choose; anything changed afterwards is marked as made after it.',
     conclusion: 'The conclusion says what the study supports, and what it does not.',
-  })[id] || '';
+  } as Record<string, string>)[id] || '';
 
   // --- readable values ----------------------------------------------------------------------
 
@@ -71,7 +71,7 @@
     const v = i >= 0 ? list[i] : null;
     if (!v || typeof v !== 'object') return null;
     if (v.kind === 'tuned') return 'ridge';
-    if (v.kind === 'family') return { ebm: 'EBM', hgb: 'boosting' }[v.family] || null;
+    if (v.kind === 'family') return ({ ebm: 'EBM', hgb: 'boosting' } as Record<string, string>)[v.family] || null;
     if (v.kind === 'regularisation') return v.strength === 'weak' ? 'less penalised' : 'more penalised';
     if (v.kind === 'drop_group') return `without ${str(v.group)}`;
     return null;
@@ -208,7 +208,7 @@
   function errorMetric(raw: any) {
     const v = parse(raw);
     const m = v && typeof v === 'object' ? v.metric : raw;
-    return { mae: 'The mean absolute error (MAE)', rmse: 'The root mean squared error (RMSE)' }[m] || null;
+    return ({ mae: 'The mean absolute error (MAE)', rmse: 'The root mean squared error (RMSE)' } as Record<string, string>)[m] || null;
   }
 
   // v0.2a (WP-A4): the two governance decisions in words. The share is a recorded value

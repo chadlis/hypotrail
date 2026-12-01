@@ -1,5 +1,6 @@
 import importlib.util
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -84,6 +85,8 @@ class ClosureTest(unittest.TestCase):
         ((number, self.files),) = (
             (number, files) for number, (name, files) in checkout.PROFILES.items() if name == "tabular-previews"
         )
+        # D-618: Claude's recut #461 replaces Codex's superseded draft #435 with the same reviewed blobs.
+        self.assertEqual(number, "461")
         self.assertIn("src/hypotrail/core/decisions.py", self.files)
         self.assertEqual(len(self.files), 24)
         self.assertFalse({"pyproject.toml", "uv.lock", "examples/auto_mpg/workload.json"} & self.files.keys())
@@ -92,8 +95,34 @@ class ClosureTest(unittest.TestCase):
             file.parent.mkdir(parents=True, exist_ok=True)
             file.touch()
         self.assertEqual(self.verify(pull=number), "tabular-previews")
+        for refused in ("77", "435"):
+            with self.assertRaises(ValueError):
+                self.verify(pull=refused)
+        self.override["hash-object"] = b"changed"
         with self.assertRaises(ValueError):
-            self.verify(pull="77")
+            self.verify(pull=number)
+
+    def test_tabular_framing_admits_only_the_t19_candidate(self):
+        ((number, self.files),) = (
+            (number, files) for number, (name, files) in checkout.PROFILES.items() if name == "tabular-framing"
+        )
+        # The T19 framing replay (states 01 to 10 on the protected Development export) admits #468 only.
+        self.assertEqual(number, "468")
+        self.assertTrue({
+            "src/hypotrail/ml/tabular/journey.py", "src/hypotrail/ml/tabular/journey/step_order.json",
+            "tests/test_parity_walk.py",
+        } <= self.files.keys())
+        self.assertFalse({"pyproject.toml", "uv.lock", ".github/workflows/protected-parity.yml"} & self.files.keys())
+        # The candidate never changes the trusted replay code (only the content porter is in its scope).
+        self.assertEqual({name for name in self.files if name.startswith("scripts/")}, {"scripts/parity/port_content.py"})
+        for name in self.files:
+            file = self.candidate / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.touch()
+        self.assertEqual(self.verify(pull=number), "tabular-framing")
+        for refused in ("426", "427"):
+            with self.assertRaises(ValueError):
+                self.verify(pull=refused)
         self.override["hash-object"] = b"changed"
         with self.assertRaises(ValueError):
             self.verify(pull=number)
@@ -134,3 +163,19 @@ class ClosureTest(unittest.TestCase):
             return self.git(candidate, *args)
         with patch.object(checkout, "git", side_effect=stale), self.assertRaises(subprocess.CalledProcessError):
             checkout.verified_profile(self.candidate, BASE, HEAD, "383")
+
+    def test_workflow_routes_every_admitted_profile_and_no_other(self):
+        workflow = (SCRIPT.parents[2] / ".github" / "workflows" / "protected-parity.yml").read_text(encoding="utf-8")
+        replay = workflow[workflow.index("\n  replay:\n"):workflow.index("\n  verdict:\n")]
+        verdict = workflow[workflow.index("\n  verdict:\n"):]
+        condition = r"needs\.admit\.outputs\.pull_request == '([0-9]+)'"
+        for name, routed in (
+            ("replay condition", re.findall(condition, replay[:replay.index("runs-on:")])),
+            ("verdict condition", re.findall(condition, verdict[:verdict.index("runs-on:")])),
+            ("verdict context", re.findall(r"^ {12}([0-9]+)\) context=", verdict, re.M)),
+        ):
+            self.assertEqual(sorted(routed), sorted(set(routed)), name)
+            self.assertEqual(set(routed), set(checkout.PROFILES), name)
+        self.assertIn("            461) context='parity / hosted previews' ;;", workflow)
+        self.assertIn("            463) context='parity / hosted final test' ;;", workflow)
+        self.assertIn("            468) context='parity / hosted framing' ;;", workflow)
