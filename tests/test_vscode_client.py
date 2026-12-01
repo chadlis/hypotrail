@@ -777,9 +777,11 @@ TOOLS = {
         "properties": {
             "study": {"type": "string"},
             "track": {"type": "string", "enum": ["temporal_regression", "tool_using_agent"]},
-            "part": {"type": "string", "enum": ["pause", "cards", "path", "glossary", "status", "lesson"]},
+            "part": {"type": "string", "enum": ["pause", "cards", "path", "glossary", "status", "lesson", "fold"]},
             "step": {"type": "string"},
             "value": {"type": "string"},
+            "fold": {"type": "string", "enum": ["data_card", "quality_first", "quality_second"]},
+            "at_sequence": {"type": "integer", "minimum": 0},
             "station": {"type": "string"},
             "fields": {"type": "array", "items": {"type": "string"}},
         },
