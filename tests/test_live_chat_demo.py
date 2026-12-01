@@ -206,6 +206,90 @@ def test_the_demo_walks_with_the_extensions_tools_and_the_persons_picks_and_writ
     assert header.plan.config.max_retries == 0
 
 
+# The value the twin picks at each choice pause (`clients/vscode/test/parity-chat.ts`, CHOICES).
+CHOICES = {"success_criterion": "0.1", "model_choice": "linear", "conclusion": "adopt_model"}
+
+
+class Walker:
+    """A guide that walks the twin's default path: it reads the pause, answers it (a choice is read again with the twin's value first),
+    advances the work that waits for no answer, and ends its turn after each answer and each advance."""
+
+    def __init__(self):
+        self.answered = []
+
+    def __call__(self, input, tools, tool_choice, config):
+        study = study_of(input)
+        if input[-1].role != "tool":
+            return call("hypotrail_read_study", {"study": study})
+        made = input[-2].tool_calls[0]
+        if made.function != "hypotrail_read_study":
+            return output("Next.")
+        try:
+            read = read_pause(input[-1].text)
+        except (IndexError, ValueError):
+            return output("I am stuck.")
+        pause, sequence = read["pause"], read["write_sequence"]
+        if pause is None:
+            return call("hypotrail_advance", {"study": study, "read_sequence": sequence})
+        if pause["kind"] == "choice":
+            return call("hypotrail_read_study", {"study": study, "part": "pause", "value": CHOICES[pause["id"]]})
+        if pause["kind"] not in ("action", "decision"):
+            return output("I am stuck.")
+        answer = {"study": study, "pause_id": pause["id"], "read_sequence": sequence}
+        answer["option_id"] = "continue" if pause["kind"] == "action" else "adopt"
+        if "value" in made.arguments:
+            answer["value_id"] = made.arguments["value"]
+        self.answered.append(pause["id"])
+        return call("hypotrail_answer", answer)
+
+
+class Agreeing:
+    """A person who accepts every dialog, opens the final test when asked, and says "go on" after each turn."""
+
+    def __init__(self, module):
+        self.module = module
+
+    def __call__(self, input, tools, tool_choice, config):
+        last = input[-1].text
+        if last.startswith(self.module.CONFIRMATION):
+            return output(json.dumps({"action": "continue"}))
+        if last.startswith(self.module.MODAL):
+            return output(json.dumps({"action": "choose", "label": "Open the final test"}))
+        if "I am stuck." in last:
+            return output(json.dumps({"action": "end", "reason": "the guide is stuck"}))
+        return output(json.dumps({"action": "type", "text": "go on"}))
+
+
+class Judge:
+    def __init__(self):
+        self.prompts = []
+
+    def __call__(self, input, tools, tool_choice, config):
+        self.prompts.append("\n".join(message.text for message in input))
+        return output(json.dumps(FINDINGS))
+
+
+def test_the_walk_stops_at_the_final_test_pause_and_the_judge_grades_steps_1_to_12(module, tmp_path, spec, priced, monkeypatch):
+    needs_client()
+    guide, judged = Walker(), Judge()
+    patch_models(monkeypatch, module, guide, Agreeing(module), judged)
+    code, out, printed = run_demo(module, tmp_path, spec, priced)
+    assert code == 0, printed
+    summary = json.loads((out / "summary.json").read_bytes())
+    assert summary["stopped"]["kind"] == "stopped_before_final_test"
+    # The guide answered every pause up to the model choice and never the final test's.
+    assert guide.answered[-1] == "model_choice" and "final_test" not in guide.answered
+    transcript = json.loads((out / "transcript.json").read_bytes())
+    assert transcript[-1]["who"] == "tool" and '"id":"final_test"' in transcript[-1]["result"]
+    assert not [entry for entry in transcript if entry.get("tool") == "hypotrail_answer" and entry["input"]["pause_id"] == "final_test"]
+    assert not [entry for entry in transcript if "modal" in entry]
+    _, status, _ = run_json("status", "--study", Path(summary["study"]))
+    assert "journey:model_choice" in [d["question_id"] for d in status["decisions"]]
+    assert "journey:final_test" not in [d["question_id"] for d in status["decisions"]]
+    assert {attempt["partition"] for attempt in status["attempts"]} == {"dev"}
+    assert len(judged.prompts) == 1 and module.OUT_OF_SCOPE in judged.prompts[0]
+
+
 class Spender:
     """A guide that reads the Study on every call and never stops of its own. Each call writes 980,000 tokens to the prompt cache.
 

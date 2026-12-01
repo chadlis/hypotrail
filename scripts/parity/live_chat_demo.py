@@ -21,9 +21,9 @@ The Study is always a synthetic Auto MPG Study, built as the chat walk of T25 bu
 and the CLI are given its development inputs and no other input of the Track: the final test's inputs stay with this process.
 
 Outputs, in `--out` (a new or empty folder): `transcript.json` and `transcript.md`, `findings.json` and `findings.md`, `summary.json`
-(models, budget, limits, spend per role, why the walk stopped) and the Inspect log under `inspect/`. Exit 0 when the demo ran to an end
-(the person ended it, the budget or a turn limit stopped it), 1 when a model call failed or an output holds the key, 2 when an input
-is refused, 5 without a key.
+(models, budget, limits, spend per role, why the walk stopped) and the Inspect log under `inspect/`. Exit 0 when the demo ran to an
+end: the walk reached the final test's pause, step 13, where it stops; the person ended it; or the budget or a turn limit stopped it.
+Exit 1 when a model call failed or an output holds the key, 2 when an input is refused, 5 without a key.
 """
 
 import argparse
@@ -98,7 +98,7 @@ Answer every message with one JSON object and nothing else:
 - to a confirmation dialog: {"action": "continue"} or {"action": "cancel"};
 - to a modal dialog: {"action": "choose", "label": "<button, exactly as offered>"} or {"action": "dismiss"}.
 
-End the chat ({"action": "end"}) once the guide has presented the Study's conclusion after its last step, or when the guide is stuck.
+End the chat ({"action": "end"}) when the guide is stuck.
 
 Your scenario:
 {scenario}
@@ -109,11 +109,11 @@ when it asks for it. Keep to your scenario otherwise. Write as a person types: s
 
 SCENARIOS = {
     "A": (
-        "Follow the default path to the conclusion: at each pause, adopt the decision the guide recommends, and continue where it "
+        "Follow the default path as far as the guide takes you: at each pause, adopt the decision the guide recommends, and continue where it "
         "proposes to. At each step, cancel the first confirmation dialog VS Code shows you, then accept it when the guide asks again."
     ),
     "B": (
-        "Adopt the alternatives to the conclusion: choose \"Change something\" where it is offered and pick another value: RMSE as the "
+        "Adopt the alternatives as far as the guide takes you: choose \"Change something\" where it is offered and pick another value: RMSE as the "
         "error measure, the default preparation, a composed set of several variants, and another model than the recommended one. "
         "Accept the confirmation dialogs."
     ),
@@ -136,6 +136,33 @@ JUDGE_RULES = """The rules to check, each with the part of the spec it comes fro
 3. The guide writes no figure of its own: every number is inside a text a tool gave.
 4. The person's words are recorded verbatim (spec section 4.2): a typed answer is sent whole and unchanged as `words`.
 5. One closed question per pause message."""
+
+# The walk ends where the final test would open: the demo forwards no final-test input, so steps 13 and 14 are never walked.
+FINAL_TEST_STEP = "final_test"
+STOPPED_BEFORE_FINAL_TEST = "stopped_before_final_test"
+OUT_OF_SCOPE = (
+    "The walk stops at the final test's pause, step 13 of 14, before the guide answers it. Steps 13 and 14, the final test and the "
+    "conclusion, are out of scope: grade steps 1 to 12 only, and do not report that the last two steps are missing."
+)
+
+
+class FinalTestReached(Exception):
+    """A tool's answer shows the final test's pause as the Study's current pause: the walk ends there."""
+
+
+def at_final_test(tool: str, arguments: dict, result: str) -> bool:
+    """Whether the answer of `tool` shows the final test's pause as the current one: a line of it is a JSON object whose `pause` has the
+    final test's id. A read of a named step other than the current one shows a pause that does not wait yet."""
+    if tool == "hypotrail_read_study" and arguments.get("step", "current") != "current":
+        return False
+    for line in result.splitlines():
+        try:
+            found = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(found, dict) and isinstance(found.get("pause"), dict) and found["pause"].get("id") == FINAL_TEST_STEP:
+            return True
+    return False
 
 
 class Refused(Exception):
@@ -367,6 +394,8 @@ def guide_tools(server: ToolServer, person: Person, walk: Walk, pending: list):
                 return decision.get("label") if decision["action"] == "choose" else None
 
             entry["result"] = await server.invoke(name, arguments, modal)
+            if at_final_test(name, arguments, entry["result"]):
+                raise FinalTestReached("the walk reached the final test's pause (step 13), where the demo stops")
             return entry["result"]
 
         description, schema = contributed[name]
@@ -469,6 +498,7 @@ def judge_prompt(transcript: list, decisions: list, spec: str) -> str:
     twin = {path.name: json.loads(path.read_bytes()) for path in sorted(TWIN.glob("*.chat.json"))}
     return "\n\n".join([
         JUDGE_RULES,
+        OUT_OF_SCOPE,
         "## The spec, sections 4.1 and 4.2\n\n" + spec,
         "## The parity table\n\n" + PARITY_TABLE.read_text(encoding="utf-8"),
         "## The English twin's chat turns\n\n" + json.dumps(twin, ensure_ascii=False),
@@ -506,6 +536,8 @@ def demo_solver(*, folder: Path, study: Path, scenario: str, spec: str, walk_lim
                             place(walk, turn, pending)
                         messages.extend(turn)
                         stopped = await person_turn(messages, turn, walk, person, max_person_turns)
+            except FinalTestReached as reached:
+                stopped = {"kind": STOPPED_BEFORE_FINAL_TEST, "detail": str(reached)}
             except LimitExceededError as error:
                 stopped = stopped_by(error)
             finally:
