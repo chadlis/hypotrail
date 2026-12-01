@@ -112,7 +112,13 @@ export async function openStudyRoute(next: Target): Promise<void> {
   if (!panelFor(next)) return;
   const opened = panel!;
   opened.title = `Hypotrail · ${path.basename(next.study)}`;
-  const receiver = journeyReceiver(result, async () => readPause(await readStatus()), (message) => {
+  const receiver = journeyReceiver(result, async (since) => {
+    const current = await readStatus();
+    // The full Journey view carries the current pause and the writes since the preceding snapshot.
+    return current.outcome === "success" && since !== undefined
+      ? readJourney(ROOT, next.study, "all", undefined, undefined, since)
+      : readPause(current);
+  }, (message) => {
     if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
   }, { study: next.study, themes });
   journey = receiver;

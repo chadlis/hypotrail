@@ -4,10 +4,11 @@
 // The states are synthetic until T19d keeps the walk's reads (D-136).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import contract from "../contract.json";
 import { activate } from "../src/extension";
 import { pageModel } from "../src/journey/models/page";
 import { livePage, until } from "./journey-live";
-import { keptObject, panelOf, runCommand, success, workspace } from "./panel-harness";
+import { keptObject, panelOf, runCommand, settle, success, workspace } from "./panel-harness";
 import { recorder } from "./recorder";
 import { hasChrome, startChrome } from "./chrome";
 import { withSince } from "./journey-states";
@@ -142,4 +143,28 @@ test("opened, Since your last visit lists one line per change, with \"requested 
   assert.deepEqual(await page.evaluate(`[...document.querySelectorAll('[data-digest] li')].map((li) => li.textContent)`), [
     "The split was adopted.", "A chart was computed. · requested from this panel",
   ]);
+});
+
+test("refresh reads Since from the last successful Journey snapshot", async (t) => {
+  const [study] = workspace(t, ["study-mpg"]);
+  activate({ subscriptions: [] } as never);
+  const old = syntheticState("04-split-pause");
+  const since = [{ write_sequence: old.write_sequence + 2, kind: "confirmed", text: "The split was adopted." }];
+  const current = { ...old, write_sequence: old.write_sequence + 2, since };
+  const status = success(keptObject("status-success"));
+  const calls = recorder(t, status, success(old), status, success(current));
+
+  await runCommand();
+  const panel = panelOf();
+  panel.send({ v: 2, type: "ready" });
+  panel.send({ v: 2, type: "refresh" });
+  await settle();
+
+  assert.deepEqual(calls.map((call) => call.args.slice(contract.first_arguments.length)), [
+    ["status", `--study=${study}`, "--since=0", "--json"],
+    ["journey", `--study=${study}`, "--part=pause", "--json"],
+    ["status", `--study=${study}`, "--since=0", "--json"],
+    ["journey", `--study=${study}`, "--part=all", `--since=${old.write_sequence}`, "--json"],
+  ]);
+  assert.deepEqual((panel.updates.at(-1) as { model: { since: unknown } }).model.since, since);
 });
