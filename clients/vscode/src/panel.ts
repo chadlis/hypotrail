@@ -97,24 +97,33 @@ export async function openStudyRoute(next: Target): Promise<void> {
   const status = await readStatus();
   if (request !== opening) return;
   const readPause = (current: Outcome) => current.outcome === "success" ? readJourney(ROOT, next.study, "pause") : current;
-  const result = await readPause(status);
-  if (request !== opening) return;
-  if (status.outcome === "success" && servesLegacyPanel(result)) {
-    openPanel(next, status);
-    return;
+  let changedWhileOpening = false;
+  let refresh = () => { changedWhileOpening = true; };
+  // Subscribe before the first Journey read can miss a newly published journal entry.
+  const watch = status.outcome === "success" ? watchStudy(next.study, () => refresh()) : undefined;
+  try {
+    const result = await readPause(status);
+    if (request !== opening) return;
+    if (status.outcome === "success" && servesLegacyPanel(result)) {
+      openPanel(next, status);
+      return;
+    }
+    if (!panelFor(next)) return;
+    const opened = panel!;
+    opened.title = `Hypotrail · ${path.basename(next.study)}`;
+    const receiver = journeyReceiver(result, async () => readPause(await readStatus()), (message) => {
+      if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
+    }, studyKey(next.study));
+    journey = receiver;
+    refresh = () => {
+      if (panel === opened && journey === receiver) void receiver.refresh();
+    };
+    setDocument(renderHtml());
+    watching = watch;
+    if (changedWhileOpening) refresh();
+  } finally {
+    if (watch !== watching) watch?.dispose();
   }
-  if (!panelFor(next)) return;
-  const opened = panel!;
-  opened.title = `Hypotrail · ${path.basename(next.study)}`;
-  const receiver = journeyReceiver(result, async () => readPause(await readStatus()), (message) => {
-    if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
-  }, studyKey(next.study));
-  journey = receiver;
-  // Spec 5.3: the panel reads again by itself when the Study's write journal changes.
-  watching = watchStudy(next.study, () => {
-    if (panel === opened && journey === receiver) void receiver.refresh();
-  });
-  setDocument(renderHtml());
 }
 
 export function openStationsPanel(): void {

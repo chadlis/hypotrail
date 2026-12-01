@@ -612,6 +612,9 @@
           out.push(el("p", { className: "alert", role: "alert", "data-view-error": view.name, text: `${C().viewError} ${String((error as Error)?.message || error)}` }));
         }
       }
+      if (!out.length && state.loadError !== null) {
+        out.push(el("p", { role: "status", text: state.loadError.message }));
+      }
       root.textContent = "";
       append(root, [...out, liveRegion()]);
       // Reviewer mode: no write control, except the handoff export (decision CA.9).

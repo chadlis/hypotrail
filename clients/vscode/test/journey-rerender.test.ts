@@ -11,8 +11,8 @@ import { journeyReceiver } from "../src/journey/controller";
 import { watchStudy, DEBOUNCE_MS } from "../src/journey/watch";
 import { startChrome, hasChrome } from "./chrome";
 import { KEPT_VIEW, PROBE_VIEW, arrange, livePage, until } from "./journey-live";
-import { keptObject, panelOf, runCommand, success, workspace } from "./panel-harness";
-import { recorder } from "./recorder";
+import { keptObject, panelOf, runCommand, settle, success, workspace } from "./panel-harness";
+import { exit, heldRecorder, recorder } from "./recorder";
 
 const read = (sequence: number, step: string | null) => ({
   ok: true, schema_version: "journey/1", language: "en", write_sequence: sequence,
@@ -186,4 +186,54 @@ test("a read that throws is shown as a load error, not left unhandled", async ()
   const receive = journeyReceiver({ outcome: "success", object: read(2, "discover_data") }, async () => { throw new Error("gone"); }, (message: { type: string }) => sent.push(message));
   await receive.refresh();
   assert.deepEqual(sent.map((message) => message.type), ["load_error"]);
+});
+
+test("a write during the first Journey read is replayed after the panel opens", async (t) => {
+  const [study] = workspace(t, ["auto_mpg"]);
+  const folder = path.join(study, "write_journal");
+  fs.mkdirSync(folder);
+  activate({ subscriptions: [] } as never);
+  const cli = heldRecorder(t);
+  const opening = runCommand();
+
+  await until(async () => cli.calls.length === 1, "the initial status call");
+  cli.answer(STATUS());
+  await until(async () => cli.calls.length === 2, "the delayed Journey call");
+  fs.writeFileSync(path.join(folder, "000003.json"), "{}");
+  fs.writeFileSync(path.join(folder, "000004.json"), "{}");
+  await wait(DEBOUNCE_MS + 100);
+  cli.answer(success(read(2, "discover_data")));
+  await opening;
+  await settle();
+
+  assert.equal(cli.calls.length, 3, "the deferred journal change starts a fresh status read");
+  cli.answer(STATUS());
+  await settle();
+  cli.answer(success(read(4, "prediction_time")));
+  await settle();
+
+  const panel = panelOf();
+  panel.send({ v: 2, type: "ready" });
+  const latest = panel.updates.at(-1) as { model: { write_sequence: number; steps: { current: { step: string } } } };
+  assert.equal(latest.model.write_sequence, 4);
+  assert.equal(latest.model.steps.current.step, "prediction_time");
+  assert.equal(panel.documents.length, 1);
+});
+
+test("a failed refresh leaves the shell's load-error message visible", async (t) => {
+  if (!hasChrome(t, "The shell load-error check")) return;
+  workspace(t, ["auto_mpg"]);
+  activate({ subscriptions: [] } as never);
+  recorder(t, STATUS(), success(read(2, "discover_data")), exit(6, JSON.stringify({
+    ok: false, error: { code: "STUDY_CHANGED" },
+  })));
+  await runCommand();
+  const panel = panelOf();
+  const address = await startChrome(t);
+  assert.ok(address);
+  const page = await livePage(t, address, panel, panel.documents[0], 420, 700);
+  panel.send({ v: 2, type: "refresh" });
+  await until(page.evaluate, "document.querySelector('[role=status]')", 2_000);
+  assert.equal(await page.evaluate("document.querySelector('[role=status]').textContent"), "The panel could not read the study.");
+  assert.equal(panel.documents.length, 1);
 });
