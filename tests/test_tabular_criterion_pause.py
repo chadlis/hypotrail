@@ -136,9 +136,22 @@ def test_current_choice_selector_preserves_preflight_and_standalone_review(tmp_p
     def unexpected_read(*_args, **_kwargs):
         pytest.fail("This argument or standalone selection must refuse or resolve before that read")
 
+    waiting_read = journey.read
+
+    def read_without_the_value(*args, **kwargs):
+        # A value at `current` is checked against the waiting pause's offer, read without it; no read takes the value.
+        if kwargs.get("value") is not None:
+            pytest.fail("An unoffered value must be refused before a read takes it")
+        return waiting_read(*args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(journey, "read", read_without_the_value)
+        for part, value in (("pause", "undeclared"), ("pause", "0.10")):
+            code, refusal, _ = run_json("journey", "--study", study, "--part", part, "--step", "current", "--value", value)
+            assert code != 0 and refusal["error"]["code"] == "INVALID_ARGUMENTS"
     with monkeypatch.context() as patch:
         patch.setattr(journey, "read", unexpected_read)
-        for part, value in (("pause", "undeclared"), ("pause", "0.10"), ("cards", "0.1")):
+        for part, value in (("cards", "0.1"),):
             code, refusal, _ = run_json("journey", "--study", study, "--part", part, "--step", "current", "--value", value)
             assert code != 0 and refusal["error"]["code"] == "INVALID_ARGUMENTS"
     with monkeypatch.context() as patch:
