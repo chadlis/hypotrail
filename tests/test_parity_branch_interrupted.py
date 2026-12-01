@@ -1,4 +1,4 @@
-"""The guided chat after a killed run (layer 1, guide §10): what the chat's read gives the guide about "To handle".
+"""The guided chat after a fit killed mid-way (layer 1, guide §10): what the chat's read gives the guide about "To handle".
 
 The synthetic Study reaches the planned fits of the Models through the CLI; the first one, `run ml` of the reference, is started as
 `journey advance` starts it and killed once its running manifest is published (`_journey_states.KILL`). The CLI's read then lists
@@ -51,7 +51,7 @@ def test_the_cli_lists_the_killed_run_to_handle_with_the_old_sentence(killed):
 
 
 def test_the_chats_read_gives_the_guide_only_the_count_to_handle(killed):
-    """Guide §10: "When a read lists a run under "To handle", stop. … Say that it stopped, that its outcome is unknown"."""
+    """Guide §10 asks the guide to stop on what "To handle" lists, and to say that it stopped and that its outcome is unknown."""
     _, cli, chat, _, unchanged = killed
     summary, payload = chat.split("\n", 1)
     assert summary == f"Write sequence {cli['write_sequence']}. 1 to handle."
@@ -65,8 +65,9 @@ def test_the_chats_read_gives_the_guide_only_the_count_to_handle(killed):
     assert unchanged
 
 
-def test_the_status_read_names_the_run_to_handle(killed):
-    _, _, _, status, _ = killed
+def test_the_status_read_names_the_attempt_to_handle_by_its_id_only(killed):
+    _, cli, _, status, _ = killed
     assert status.startswith("Study status fields.\n")
     next_step = json.loads(status.split("\n", 1)[1])["next_step"]
-    assert next_step["to_handle"], next_step
+    attempt, = next_step["to_handle"]
+    assert attempt == cli["todo"][0]["runs"][0]["execution_id"] and STOPPED not in status
