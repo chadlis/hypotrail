@@ -313,3 +313,38 @@ test("the default preparation is an offered alternative, read again and recorded
   ]);
   assert.ok(calls[2].args.includes("--value=default") && calls[2].args.includes(`--restatement=${sentence}`));
 });
+
+// The CLI and the tool trim a change message alike: the cases are shared with `tests/test_journey_change_something.py`.
+const trimCases = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "test", "moment-trim-cases.json"), "utf8")).cases as
+  { message: string; moment: string }[];
+
+for (const { message: typed, moment: kept } of trimCases) {
+  test(`the change message ${JSON.stringify(typed)} restates the moment ${JSON.stringify(kept)}`, async (t) => {
+    const { studies: [study] } = workspace(t, ["study"]);
+    const calls = recorder(t, predictionTime, success);
+    const args = { study, ...input, pause_id: "prediction_time", restatement: kept, moment_message: typed };
+    assert.deepEqual(JSON.parse(await invokeAlone(TOOL, args)), answered);
+    assert.ok(calls[1].args.includes(`--restatement=${kept}`) && calls[1].args.includes(`--moment-message=${typed}`));
+  });
+}
+
+test("a part of a message with quotes inside is refused: the message is kept whole", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const calls = recorder(t, predictionTime);
+  const args = {
+    study, ...input, pause_id: "prediction_time", moment_message: '"after delivery" or "before delivery"',
+    restatement: 'after delivery" or "before delivery',
+  };
+  assert.match(await invokeAlone(TOOL, args), /RESTATEMENT_NOT_ACCEPTED/);
+  assert.equal(calls.length, 1);
+});
+
+for (const typed of [message, moment, ` ${moment}\t`]) {
+  test(`a typed adoption ${JSON.stringify(typed)} that repeats the moment message is refused`, async (t) => {
+    const { studies: [study] } = workspace(t, ["study"]);
+    const calls = recorder(t, predictionTime);
+    const args = { study, ...input, pause_id: "prediction_time", restatement: moment, moment_message: message, words: [typed] };
+    assert.match(await invokeAlone(TOOL, args), /not their moment message again/);
+    assert.equal(calls.length, 1);
+  });
+}

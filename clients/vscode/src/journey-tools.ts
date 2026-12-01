@@ -70,15 +70,30 @@ const momentNotTheirs = {
   code: "RESTATEMENT_NOT_ACCEPTED",
   message: "A restated moment is the person's whole message, as they typed it: give it, and the same moment as restatement.",
 };
-const QUOTES = "\"'\u201c\u201d\u2018\u2019\u00ab\u00bb";
+const adoptionRepeatsMoment = {
+  code: "RESTATEMENT_NOT_ACCEPTED",
+  message: "A typed adoption is the person's answer to the closed question, not their moment message again.",
+};
+// The quote pairs a restated moment may be wrapped in and the whitespace around it, as the CLI trims them
+// (`_restated_moment` in `src/hypotrail/cli.py`).
+const QUOTE_PAIRS = ["\"\"", "''", "\u201c\u201d", "\u2018\u2019", "\u00ab\u00bb"];
+const SPACES = " \t\r\n\u00a0";
+
+function stripSpaces(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && SPACES.includes(text[start])) start += 1;
+  while (end > start && SPACES.includes(text[end - 1])) end -= 1;
+  return text.slice(start, end);
+}
 
 function restatedMoment(message: string): string {
-  let moment = message.trim();
-  while (moment.length >= 2 && QUOTES.includes(moment[0]) && QUOTES.includes(moment[moment.length - 1])) {
-    moment = moment.slice(1, -1).trim();
-  }
-  return moment;
+  const moment = stripSpaces(message);
+  const pair = QUOTE_PAIRS.find((quotes) => moment.length >= 2 && moment[0] === quotes[0] && moment[moment.length - 1] === quotes[1]);
+  const inner = moment.slice(1, -1);
+  return pair !== undefined && !inner.includes(pair[0]) && !inner.includes(pair[1]) ? stripSpaces(inner) : moment;
 }
+
 const finalTestUnconfirmed = { code: "FINAL_TEST_NOT_CONFIRMED", message: "The final test was not confirmed." };
 
 function validWords(words: unknown): words is string[] | undefined {
@@ -131,7 +146,7 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   if (!nonempty(pause_id) || !nonempty(option_id) || (value_id !== undefined && !nonempty(value_id))
       || (restatement !== undefined && (typeof restatement !== "string" || restatement.replace(/[\s\x1c-\x1f\x85]/g, "") === ""
         || [...restatement].length > RESTATEMENT_LIMIT))
-      || (moment_message !== undefined && (typeof moment_message !== "string" || moment_message.trim() === ""))
+      || (moment_message !== undefined && (typeof moment_message !== "string" || stripSpaces(moment_message) === ""))
       || !validWords(words) || typeof read_sequence !== "number" || !Number.isSafeInteger(read_sequence) || read_sequence < 0) {
     return badArgument;
   }
@@ -161,6 +176,10 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   const moment = moment_message !== undefined;
   if (moment && (guided || pause.id !== "prediction_time" || restatement === undefined
       || restatedMoment(moment_message as string) !== restatement)) return momentNotTheirs;
+  // The adoption answers the closed question asked after the moment was shown back: it is another message.
+  if (moment && (words ?? []).some((message) => restatedMoment(message) === restatedMoment(moment_message as string))) {
+    return adoptionRepeatsMoment;
+  }
   if (guided && restatement === undefined) return restatementRequired;
   if (!guided && !moment && restatement !== undefined) return restatementNotAccepted;
   const steps = records(object(current.object.steps)?.list);

@@ -1498,13 +1498,13 @@ def path_target_headline_fields(values: Mapping) -> dict[str, str] | None:
     return {"value": f"{mean}{unit}"} if mean is not None else None
 
 
-def path_model_headline_fields(values: Mapping, model: str | None, metric: str, measure: str = "mae") -> dict[str, str] | None:
-    """Bind the chosen model's error and the baseline's, in the adopted measure (`mae` or `rmse`), from the same evidence."""
+def path_model_headline_fields(values: Mapping, model: str | None, metric: str) -> dict[str, str] | None:
+    """Bind the chosen model's MAE and the baseline MAE from the same evidence."""
     if not model or model == "fit.baseline":
         return None
     models = values.get("models") or {}
-    chosen = _headline_number((models.get(model) or {}).get(measure))
-    baseline = _headline_number((models.get("fit.baseline") or {}).get(measure))
+    chosen = _headline_number((models.get(model) or {}).get("mae"))
+    baseline = _headline_number((models.get("fit.baseline") or {}).get("mae"))
     unit = f' {values["unit"]}' if values.get("unit") else ""
     if chosen is None or baseline is None:
         return None

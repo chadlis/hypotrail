@@ -1279,14 +1279,19 @@ _PICKED_STEPS = (*_CHOICE_STEPS, "model_variant")
 _RESTATEMENT_LIMIT = 2000
 
 
-_QUOTES = "\"'\u201c\u201d\u2018\u2019\u00ab\u00bb"
+# The quote pairs a restated moment may be wrapped in, opening then closing, and the whitespace around it; the chat tool
+# (`clients/vscode/src/journey-tools.ts`) trims with the same sets.
+_QUOTE_PAIRS = ('""', "''", "\u201c\u201d", "\u2018\u2019", "\u00ab\u00bb")
+_SPACES = " \t\r\n\u00a0"
 
 
 def _restated_moment(message: str) -> str:
-    """The moment a person restated: their whole message, without the whitespace and quotes around it."""
-    moment = message.strip()
-    while len(moment) >= 2 and moment[0] in _QUOTES and moment[-1] in _QUOTES:
-        moment = moment[1:-1].strip()
+    """The moment a person restated: their whole message, without the whitespace around it and at most one matched pair
+    of quotes that wraps all of it (a quote of that pair inside the message keeps it whole)."""
+    moment = message.strip(_SPACES)
+    pair = next((pair for pair in _QUOTE_PAIRS if len(moment) >= 2 and moment[0] == pair[0] and moment[-1] == pair[1]), None)
+    if pair is not None and not set(pair) & set(moment[1:-1]):
+        moment = moment[1:-1].strip(_SPACES)
     return moment
 
 
@@ -1330,6 +1335,15 @@ def _journey_answer(args) -> int:
         raise InvalidInputError(
             "RESTATEMENT_NOT_ACCEPTED",
             "A restated moment is the person's whole message, as they typed it: give it, and the same moment as restatement.",
+            stage="journey",
+        )
+    if args.moment_message is not None and any(
+        _restated_moment(text) == _restated_moment(args.moment_message) for text in args.words
+    ):
+        # The adoption answers the closed question asked after the moment was shown back: it is another message.
+        raise InvalidInputError(
+            "RESTATEMENT_NOT_ACCEPTED",
+            "A typed adoption is the person's answer to the closed question, not their moment message again.",
             stage="journey",
         )
 

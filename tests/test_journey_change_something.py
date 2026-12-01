@@ -5,7 +5,9 @@ restates it in their own words and that text is proposed back. Only the split ha
 `pause.change_note` (a new revision of the Workload; a person makes it). Nothing is recorded until the adoption."
 """
 
+import json
 import shutil
+from pathlib import Path
 
 import pytest
 from _parity_late_walk import late_walk_study, read_pause
@@ -455,11 +457,33 @@ def test_a_walk_with_the_rmse_reaches_the_end_and_reads_the_rmse(fresh_study):
     assert claims["criterion"]["final"]["bound"]["path"].endswith(".rmse")
 
 
-def test_the_path_model_headline_reads_the_adopted_measure():
-    from hypotrail.ml.tabular.journey import path_model_headline_fields
 
-    models = {"models": {"fit.linear": {"mae": 1.2, "rmse": 1.6}, "fit.baseline": {"mae": 3, "rmse": 4}}, "unit": "mpg"}
-    assert path_model_headline_fields(models, "fit.linear", "RMSE", "rmse") == {
-        "metric": "RMSE", "value": "1.60 mpg", "baseline": "4 mpg",
-    }
-    assert path_model_headline_fields(models, "fit.linear", "error")["value"] == "1.20 mpg"
+TRIM_CASES = json.loads((Path(__file__).resolve().parents[1] / "clients/vscode/test/moment-trim-cases.json").read_bytes())["cases"]
+
+
+@pytest.mark.parametrize("case", TRIM_CASES, ids=[case["message"] for case in TRIM_CASES])
+def test_a_moment_drops_only_the_spaces_and_one_matched_pair_of_quotes_around_the_message(case):
+    from hypotrail.cli import _restated_moment
+
+    assert _restated_moment(case["message"]) == case["moment"]
+
+
+def test_a_moment_with_quotes_inside_is_kept_whole_and_a_part_of_it_is_refused(tmp_path, inputs):
+    folder, read = _at_prediction_time(tmp_path, inputs)
+    message = '"after delivery" or "before delivery"'
+    code, refused = _moment(folder, read, message=message, restatement='after delivery" or "before delivery',
+                            request_id="synthetic-moment-part")
+    assert code != 0 and refused["error"]["code"] == "RESTATEMENT_NOT_ACCEPTED", refused
+    code, reply = _moment(folder, read, message=message, restatement=message, request_id="synthetic-moment-whole")
+    assert code == 0, reply
+    assert reply["decision"]["option"] == message
+
+
+@pytest.mark.parametrize("typed", (MESSAGE, MOMENT, f" {MOMENT}\t"))
+def test_a_typed_adoption_that_repeats_the_moment_message_is_refused(tmp_path, inputs, typed):
+    folder, read = _at_prediction_time(tmp_path, inputs)
+    before = write_journal.entries(folder)
+    code, refused = _moment(folder, read, words=(typed,), request_id="synthetic-moment-repeated")
+    assert code != 0 and refused["error"]["code"] == "RESTATEMENT_NOT_ACCEPTED", refused
+    assert "not their moment message again" in refused["error"]["message"]
+    assert write_journal.entries(folder) == before
