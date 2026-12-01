@@ -1,0 +1,154 @@
+"""The branch walk of the guided chat (layer 1) on the real CLI, and what its tests share.
+
+`branch` starts `clients/vscode/test/parity-branches-e2e.ts` on a synthetic Auto MPG Study of `_parity_late_walk`: a scripted
+guide reaches each pause through the guide's tools only (read, answer, advance, number check), reads it at `current` and with
+the step named, reads every offered value both ways, tries "Explain first", "Change something" and the refusals it is given,
+assembles the picker's message of spec v2 §4.1, then answers with the person's reply. A walk may stop at a pause, so that
+the Study can be copied there and each copy walked on another branch (`fork`). No model is called.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+from _parity_late_walk import late_walk_study
+from _parity_late_walk import walk as late_walk
+from test_run_tool_end_to_end import CLIENT, LIVE_KEY
+
+from hypotrail.core import decisions
+
+HARNESS = CLIENT / "out" / "test" / "parity-branches-e2e.js"
+TWIN = Path(__file__).resolve().parent / "fixtures" / "parity" / "reference-en"
+GUIDE_SOURCE = "Restatement written by the guide in the chat, shown to the person, who confirmed it."
+CLOSED = "Do you adopt this decision?"
+# Spec v2 §4.1: the parts of one pause message, in order.
+PART_ORDER = ("panel_line", "position", "digest", "evidence", "recommended", "block", "question")
+
+
+class _Stop(Exception):
+    pass
+
+
+def fresh_study(root: Path, monkeypatch) -> Path:
+    return Path(os.path.realpath(late_walk_study(root, monkeypatch)))
+
+
+def prefix(study: Path, state: str) -> None:
+    """Walk `study` through the CLI (no chat tool) to the kept state `state` of `_parity_late_walk`, and stop before its reply."""
+    def stop(at, read):
+        if at == state:
+            raise _Stop
+
+    try:
+        for _ in late_walk(study, stop):
+            pass
+    except _Stop:
+        return
+    raise AssertionError(f"the walk never reached {state}")
+
+
+def fork(study: Path, name: str) -> Path:
+    """A copy of the Study beside it, in the same workspace folder, to walk on another branch."""
+    copy = study.parent / name
+    shutil.copytree(study, copy)
+    return copy
+
+
+def branch(study: Path, moves: dict, *, stop: str | None = None, first: bool = True, modal: str | None = "Open the final test") -> dict:
+    """What the scripted guide met on one branch: an event per pause, the end or the pause it stopped at, and every tool call."""
+    node = shutil.which("node")
+    assert node is not None and HARNESS.is_file(), f"the branch walk needs Node and the compiled client: run `npm ci && npm run compile` in {CLIENT}"
+    env = {key: value for key, value in os.environ.items() if key != LIVE_KEY}
+    request = {"folder": str(study.parent), "study": str(study), "moves": moves, "stop": stop, "first": first, "modal": modal}
+    done = subprocess.run(
+        [node, str(HARNESS)], input=json.dumps(request), cwd=CLIENT, env=env, capture_output=True, text=True, timeout=1800,
+    )
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+def events(walked: dict) -> dict:
+    """The walk's events by step id (a step met twice keeps its last event)."""
+    return {event["step"]: event for event in walked["events"]}
+
+
+def recorded(study: Path, step: str) -> dict:
+    """The one applicable Decision of a journey step."""
+    rows = [row for row in decisions.history(study, question_id=f"journey:{step}") if row["applies"]]
+    assert len(rows) == 1, (step, rows)
+    return rows[0]
+
+
+def refusal_code(text: str) -> str | None:
+    """The code of a tool's refusal, whatever tool gave it: `Refused (CODE): …`, a CLI error object, or a JSON refusal."""
+    if found := re.match(r"Refused \(([A-Z_]+)\)", text):
+        return found[1]
+    for line in reversed(text.split("\n")):
+        try:
+            value = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(value, dict):
+            error = value.get("error") if isinstance(value.get("error"), dict) else value
+            if isinstance(error.get("code"), str):
+                return error["code"]
+    return None
+
+
+# --- What the tools served, and the twin's own texts ---------------------------------------------------------------------------
+
+
+def masked(text: str) -> str:
+    """A text with each figure replaced: the synthetic Study's figures differ from the reference's (spec v2 §1.2, item 4)."""
+    return re.sub(r"-?\d+(?:[.,]\d+)*", "N", text)
+
+
+def unserialized(text: str) -> str:
+    """The twin's Python list of cited segments read as its joined texts (D-517), as `parity-chat.ts` reads it."""
+    def joined(match):
+        return "".join(a or b for a, b in re.findall(r"'text': (?:\"([^\"]*)\"|'([^']*)')", match[0]))
+
+    return re.sub(r"\[\{'text': .*?\}\](?=$|\n)", joined, text, flags=re.S)
+
+
+def _strings(value, out):
+    if isinstance(value, str):
+        out.append(value)
+    elif isinstance(value, dict):
+        for item in value.values():
+            _strings(item, out)
+    elif isinstance(value, list):
+        if value and all(isinstance(item, dict) and isinstance(item.get("text"), str) for item in value):
+            out.append("".join(item["text"] for item in value))  # a text served as cited segments
+        for item in value:
+            _strings(item, out)
+
+
+def served_texts(calls) -> list[str]:
+    """Every text the tools gave the guide: each line of an answer, and each string of the JSON it holds, segments joined."""
+    texts = []
+    for call in calls:
+        for line in call["text"].split("\n"):
+            texts.append(line)
+            try:
+                _strings(json.loads(line), texts)
+            except ValueError:
+                pass
+    return texts
+
+
+def served(twin_text: str, texts, *, data_line=lambda line: False) -> bool:
+    """Whether the tools served the twin's own text: each of its lines, figures masked, inside one served text.
+
+    A line that holds the reference Study's rows (`data_line`) cannot equal a synthetic Study's and is not looked for.
+    """
+    bodies = [masked(text) for text in texts]
+    lines = [line.strip() for line in unserialized(twin_text).split("\n") if line.strip() and not data_line(line.strip())]
+    return bool(lines) and all(any(masked(line) in body for body in bodies) for line in lines)
+
+
+def twin_chat(screen: str) -> list:
+    return json.loads((TWIN / f"{screen}.chat.json").read_bytes())
