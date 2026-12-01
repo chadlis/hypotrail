@@ -37,7 +37,7 @@ uv run python -m hypotrail status --study runs/bike --json                 # the
 
 `assess` takes two ids that the commands before it print: `OBSERVATION_SET_ID` is the Observation set ID that `run ml`, `import ml`, `run agent` and `import agent` print at the end of their line, after `Observation set`, and under `observation_set_id` with `--json`; `REFERENCES_ID` is the References ID that, for Bike and Chinook, `init` and `init --new-revision` print at the end of theirs, after `references_id`, and under `references_id` with `--json`.
 
-The same `compare` command compares two tabular Assessments on development folds. [Tabular regression Track](docs/handbook/handbook.html#tabular-regression-track)
+The same `compare` command compares two tabular Assessments on development folds. A tabular Study's final test opens once, after a human Decision `journey:final_test`: then `run ml`, `assess` and `compare` take `public_check` for the chosen Configuration and the reference, from a separate pinned export (`HYPOTRAIL_TABULAR_FINAL_FILE`). [Tabular regression Track](docs/handbook/handbook.html#tabular-regression-track)
 
 Every command that writes to an existing Study takes `--read-sequence N`, the write sequence its author read (`write_sequence` of `status --json`). A new write made on an older sequence is refused with `STUDY_CHANGED`. `decide`, `review import` and `explore` require the flag. `init` that creates a Study takes none. `report` compares it when its page records an Exposure or the evaluator reads a protected ranking Study. `status --study runs/bike --since N --json` gives the same object as `status --json` plus `writes_since`, the write-journal entries after write sequence N. A value above the Study's is refused with `WRITE_SEQUENCE_AHEAD`. The contract between a client and the CLI is [ADR 0004](docs/adr/0004-panel-cli-contract.md).
 
@@ -47,11 +47,11 @@ Use `uv run python -m hypotrail review import --study DIR --receipt FILE --read-
 
 A Comparison carries an interval on its delta, resampled over the unit its Workload declares: Cases for Chinook, days in circular blocks of 7 for Bike, whole groups of paraphrased Cases for `chinook_prose` ("over N groups"); a Study made before that declaration gets none until `init --new-revision`. An agent Comparison of Imports also lists each setting the two sides declare as `equal`, `different` or `unknown`, without changing its comparability.
 
-An [Auto MPG Study](docs/handbook/handbook.html#tabular-regression-track) starts with a private memberships file outside Git. Keep the Study outside Git as well. Read its first journey pause with `python -m hypotrail journey --study DIR --part=pause --json`. Use `journey answer` to record a reply using the pause's ID, option and Write sequence. Use `journey advance` to run the Study's planned work between pauses. Run `explore --study DIR --analysis split --request-id ID --read-sequence N` with the pinned development export to record the development fold counts and year ranges.
+An [Auto MPG Study](docs/handbook/handbook.html#tabular-regression-track) starts with a private memberships file outside Git. Keep the Study outside Git as well. Read its first journey pause with `python -m hypotrail journey --study DIR --part=pause --json`. Review choice proposals with `--part=pause --step ID` as described in the handbook. Use `journey answer` to record the data-card reply using the current pause's ID, option and Write sequence. The next read shows the prediction moment. Use `journey advance` to run the Study's planned work between pauses. After the split Decision, it can record the fold counts and year ranges from the pinned development export. After the success criterion it runs the quality check and horsepower distribution. After adopting Preparation, it runs or resumes the Development exploration and stops for reading before Models. After that Continue, it runs the models, the adopted variants, their comparison with the reference and, once a human Decision opens it, the final test; the journey then stops at the conclusion and reads finished once it is recorded.
 
 In the protected development proof, `run ml` records out-of-fold predictions for the mean baseline and linear Configurations. `assess` reports MAE, RMSE and mean residual in the target unit.
 
-`explore --analysis target_summary` records a look at the development target. `journey --json` reports the recorded look count.
+`explore --analysis target_summary` records a look at the development target. `journey --json` reports the recorded look count and the ledger line, lists what is to handle (an Attempt whose writer is gone, a Decision that came back), and with `--since N` the changes after that write ([contract](docs/contracts/journey-todo.md)).
 
 The ranking Track compares two development Assessments of the same Items. A declared evaluator job can also assess and compare the held-out Partition and export its aggregate report. Both paths use the same recall difference, paired entity interval, and counts of usable draws and date omissions.
 
@@ -79,10 +79,14 @@ The VS Code client shows a Study on one page: a band with the Write sequence and
 
 Then open the checkout, or a Study's folder, and run the command "Hypotrail: Open the Study panel". The command opens the journey panel for Tracks that serve a journey and the legacy panel for other Tracks. See the handbook's client chapter.
 
-The extension also gives Copilot chat in VS Code four tools: `hypotrail_read_study` reads the Study with its Track cards and pack lessons, or the stations of a selected Track before a Study exists, and `hypotrail_decide` records a Decision through `decide` once you confirm it in VS Code (unless you chose "Always Allow" for the tool). Given your own messages as `words`, it records them whole on the Decision as relayed by Copilot (`chat_relayed`), and its confirmation shows them.
+The extension also gives Copilot chat in VS Code six tools: `hypotrail_read_study` reads one part of the Study, starting with the journey pause, or lists the stations of a selected Track before a Study exists, and `hypotrail_decide` records a Decision through `decide` once you confirm it in VS Code (unless you chose "Always Allow" for the tool). Given your own messages as `words`, it records them whole on the Decision as relayed by Copilot (`chat_relayed`), and its confirmation shows them.
 `hypotrail_run` can run `run`, `assess`, `compare`, `profile`, `report` and `explore` on the Study once you confirm it. It refuses other commands, the paid Mode `llm_live` and reads of `public_check` Items. The CLI checks the Partition again under the Study's lock before opening the payloads of a guarded Assessment, Comparison or report. See `clients/vscode/run-tool.contract.md` for the command and refusal lists.
 
+`hypotrail_advance` confirms the journey’s planned work and relays its progress up to the next pause.
+
 `hypotrail_check_text` checks a draft for figures the Study or the person's words do not support. It needs no confirmation.
+
+`hypotrail_answer` records your answer to the current accompanied journey pause through `journey answer`. The extension asks for separate confirmation before opening the final test.
 
 ## Give Claude Code the Study at every prompt
 
@@ -94,7 +98,7 @@ The extension also gives Copilot chat in VS Code four tools: `hypotrail_read_stu
 
 To load method lessons, set `HYPOTRAIL_LESSON_PACKS` to the installed pack directories, separated by your platform's path separator, before starting VS Code. In a Study, open **Stations and lessons** after the Track cards. Before creating a Study, use **Hypotrail: Show stations** and pick a Track. Find packs in [hypotrail-lessons](https://github.com/chadlis/hypotrail-lessons).
 
-For guided use, copy [the Hypotrail Guide agent](clients/vscode/hypotrail-guide.agent.md) into the workspace's `.github/agents/` and select **Hypotrail Guide** in Copilot Chat. It uses the Study's lesson cards and directs you to Record in the panel for your Decision.
+For guided use, copy [the Hypotrail Guide agent](clients/vscode/hypotrail-guide.agent.md) into the workspace's `.github/agents/` and select **Hypotrail Guide** in Copilot Chat. On a journey it relays each pause, offers its answers in a picker and records the one you pick or type with `hypotrail_answer`; on other Studies it uses the lesson cards and leaves your Decision to Record in the panel.
 
 ## Where to look
 

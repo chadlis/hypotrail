@@ -128,6 +128,40 @@ A regression result, a classification probability and a cluster assignment do no
 
 Exit evidence is a completed engineer's walk with the new Workload, its effort to configure, its unsupported conditions and regressions checked on Bike and Chinook. Additional generality is justified by those concrete requirements.
 
+### First L3 step: a new case, its seal and other models
+
+*Amended 2026-12-01*, by [D-638](https://github.com/chadlis/hypotrail/issues/75#issuecomment-7304505653) (owner instruction, 2026-12-01: « ok consigne dans la roadmap »). It records direction and order from the proposal [« Proposition : explorer un cas neuf et brancher d'autres modèles dans Hypotrail »](https://github.com/chadlis/hypotrail-learning/blob/eee2a96ccea8c44702da790db9536caefd1c020b/notes/vision/proposition-modeles-declares.md), version 5, on chadlis/hypotrail-learning. It takes none of the owner decisions listed below.
+
+**Placement.** After Parity v1, the proposal's base is the first step of L3. It is the "onboard a second Workload in an existing Track" above, for the non-temporal tabular regression Track. It implements L2's requirement "A new Study must retain links to the earlier work and relevant exposure disclosures."
+
+**The base, one line per brick.**
+- ADR and V: an ADR, and a path for reviewed texts that are not the old tool's, with its CI check and the owner's signature.
+- G: generalise the tabular Track and journey beyond Auto MPG, with a second reference Workload as the oracle of a new case's texts.
+- A: `seal` draws the private assignment and writes the development and final exports with their digests, with `random`, `quantile` and `group` strategies.
+- B: a declared prior exploration, shown wherever the result is, marked as not verifiable.
+- E: tabular `import ml` of out-of-fold predictions, and a final test for an imported model by commitment to a digest.
+- F: a trial budget over the Study, counting Configurations by digest and the trials an import declares.
+- L: linked Studies, a new Study inheriting the Exposures of the one it follows.
+
+**Order.**
+1. The base above.
+2. C+D: a closed model registry, 3 to 5 entries added on a real case's demand.
+3. The L3 Track closest to the owner's real project, likely C, a second agent Workload.
+4. The decision pilot, before L3 widens further.
+5. A′ (a guided seal in the chat) and T (forward-only folds for time), only on real need.
+
+**Estimates.** In agent-hours, uncertain by a factor of 2, calibrated on Parity PR durations rather than measured agent hours.
+
+| Work | Agent-hours |
+|---|---|
+| Rest of Parity v1 | ~130–310 |
+| The base | 145–270 |
+| C+D | 25–50 more |
+| Each other L3 Track | 100–250, not estimated in detail |
+| A′ and T | 55–110 |
+
+**Open owner decisions.** The proposal's §6 leaves nine decisions to the owner: closed registry or open loading of models; reviewed texts for a registry model; a model added during a Study; the budget; the final test of an import; the seal; the time split; the order; signing new texts.
+
 ## Legacy reuse
 
 Use hypotrail/hypotrail as a source of behaviour and selected implementation. Own any reused code in the new repository and retain relevant provenance and notices. Do not import the old package or migrate its Study state by default.

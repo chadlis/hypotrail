@@ -1789,6 +1789,55 @@ def test_criterion_option_and_summary_keep_the_pinned_regression_format():
     assert copy["business_bar"].format_map(criterion_bar_fields(3.75)) == ", and at most 3.8 (business bar)"
 
 
+
+def test_criterion_proposal_templates_reproduce_the_approved_english_pauses():
+    root = SCRIPT.parents[2]
+    port = runpy.run_path(str(SCRIPT))["read_criterion_proposal_copy"]()
+    catalog = json.loads((root / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())["data"]["python"]["criterion"]
+    assert {key: catalog[key] for key in port} == port
+    references = root / "tests/fixtures/parity/reference-en"
+    for key, minimum, suffix in (("default", 10, ""), ("alternate", 20, ".20-percent")):
+        capture = json.loads((references / f"06-success_criterion-pause{suffix}.json").read_bytes())
+        expected = capture["summary"]["next_action"]["pause"]["proposal_text"]
+        business = port[f"{key}_proposal_business"].format(business_bar="4.5", unit="mpg")
+        assert port[f"{key}_proposal"].format(
+            metric="mean absolute error", minimum_percent=minimum, business=business,
+        ) == expected
+        assert port[f"{key}_proposal"].format(
+            metric="mean absolute error", minimum_percent=minimum, business="",
+        ) == expected.removesuffix(business + ".") + "."
+
+
+@pytest.mark.parametrize(("words", "basis"), (
+    ("I adopt this.", "endorsed"),
+    ("I adopt this; contingent.", "restated"),
+    ("I adopt this; target looks before.", "restated"),
+    ("I adopt this; seven.", "restated"),
+    ("I adopt this; eight.", "endorsed"),
+))
+def test_recorded_preparation_matches_the_normalized_old_proposal(tmp_path, monkeypatch, words, basis):
+    from hypotrail.core import write_journal
+    from hypotrail.ml.tabular import journey
+
+    def look(position):
+        identifier = f"exploration-{position:064x}"
+        return {
+            "command": "explore", "outcome": "completed", "written": [
+                {"kind": "exploration", "id": identifier}, {"kind": "target_look", "id": identifier},
+            ],
+        }
+
+    reference = SCRIPT.parents[2] / "tests/fixtures/parity/reference-en/08-preprocessing-pause.change.json"
+    restatement = json.loads(reference.read_bytes())["pause"]["proposal_text"]
+    monkeypatch.setattr(write_journal, "entries", lambda study: [look(i) for i in range(1, 9)])
+    record = {
+        "question_id": "journey:preprocessing", "option_id": "default", "write_sequence": 8,
+        "question": restatement + "\n\nAdopt this preparation?",
+        "words": {"texts": [words], "channel": "chat_relayed"},
+    }
+    assert f" · {basis} · " in journey.recorded_proposal(tmp_path, "Preparation", record)
+
+
 def test_preparation_cap_copy_binds_the_quantiles_from_the_effective_rule():
     from hypotrail.ml.tabular.journey import draft_range_cap_fields, draft_tail_cap_fields
 
@@ -2782,3 +2831,16 @@ def test_automatic_review_preserves_recorded_availability_wording():
     assert wording["separator"].join(wording[key].format_map(fields) for key in ("kept", "excluded")) == (
         "keep Alpha and Beta; exclude Late (known only after the prediction moment) and Other (new_status)"
     )
+
+
+def test_preparation_and_variant_proposals_reproduce_the_approved_english_pauses():
+    root = SCRIPT.parents[2]
+    catalog = json.loads((root / "src/hypotrail/ml/tabular/journey/texts.json").read_bytes())["data"]["python"]
+    references = root / "tests/fixtures/parity/reference-en"
+    for group, template, filename, slots in (
+        ("preparation", "signed_log_proposal", "08-preprocessing-pause.json", {"feature": "horsepower"}),
+        ("trials", "tuned_ebm_proposal", "12-model_variant-pause.json", {"features": "horsepower and weight"}),
+    ):
+        capture = json.loads((references / filename).read_bytes())
+        expected = capture["summary"]["next_action"]["pause"]["proposal_text"]
+        assert catalog[group][template].format_map(slots) == expected

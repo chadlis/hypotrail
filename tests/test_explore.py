@@ -7,7 +7,7 @@ import pytest
 from _study_helpers import EXAMPLES, run_json
 from test_tabular_init import initialize
 
-from hypotrail.core import artifacts, attempts, canonical, study as layout, study_write, write_journal
+from hypotrail.core import artifacts, attempts, canonical, explorations, revisions, study as layout, study_write, write_journal
 
 
 DECLARATION = {
@@ -97,6 +97,40 @@ def test_quality_counts_non_target_duplicates_missing_patterns_and_quantiles():
     assert mass["skewness"] is None
     origin = next(column for column in values["cardinality"] if column["column"] == "origin")
     assert origin["rare"] == [{"value": "b", "n_rows": 1}, {"value": "a", "n_rows": 2}]
+
+
+@pytest.mark.parametrize(("power", "declared", "bound", "outside"), [
+    ((2, 3, 9), {"min": 3, "max": 8}, 26.64, 2),
+    ((2, 3, 9), {"max": 9}, 26.64, 0),
+    ((2, 3, 9), None, 26.64, None),
+    ((-3, -2, 0), None, None, None),
+    ((0, 0, 0), None, None, None),
+    ((None, None, None), {"min": 1}, None, 0),
+])
+def test_quality_records_citable_preparation_numbers(power, declared, bound, outside):
+    from hypotrail.ml.tabular.explore import compute
+
+    columns = {name: {**column} for name, column in DECLARATION["columns"].items()}
+    if declared is not None:
+        columns["power"]["range"] = declared
+    rows = {
+        f"L{index}": dict(power=value, mass=1, origin="rare" if index == 1 else "usual", group="usual", period=1)
+        for index, value in enumerate(power, 1)
+    }
+    source, calls = projected(rows)
+    result = compute("quality", {**DECLARATION, "columns": columns}, source)
+
+    assert calls == [(tuple(rows), ("power", "mass", "origin", "group", "period"))]
+    assert result["reads_target"] is False
+    quality = result["values"]
+    assert quality["preparation_rules"] == {
+        "missing_min_share": 0.05, "skew_log_min": 1, "extreme_tail_ratio": 3, "extreme_tail_quantile": 0.99,
+    }
+    power_range, = (item for item in quality["ranges"] if item["column"] == "power")
+    assert power_range["extreme_tail_bound"] == (None if bound is None else pytest.approx(bound))
+    assert power_range["n_outside"] == outside
+    origin, = (item for item in quality["cardinality"] if item["column"] == "origin")
+    assert origin["n_rare"] == len(origin["rare"]) == 2
 
 
 def test_distribution_ports_numeric_bins_and_skew_bins_without_reading_the_target():
@@ -277,6 +311,11 @@ def test_cli_records_steps_one_four_and_seven_from_projected_development_cells(e
     assert sample["rows"]["items"][0]["values"]["car_name"] == 'café, "synthetic"\ncar'
     assert split == {"n_rows": 10, "folds": 2, "fold_rows": [{"fold": 1, "n_rows": 5}, {"fold": 2, "n_rows": 5}], "public_check_rows": 1}
     assert quality["n_rows"] == 10 and quality["target_read"] is False
+    assert quality["preparation_rules"]["extreme_tail_quantile"] == 0.99
+    horsepower, = (item for item in quality["ranges"] if item["column"] == "horsepower")
+    assert horsepower["extreme_tail_bound"] == 3 * horsepower["quantiles"]["0.99"]
+    for group in quality["cardinality"]:
+        assert group["n_rare"] == len(group["rare"])
     assert distribution["column"] == "horsepower" and distribution["n_groups"] == 9
     assert distribution["special_values"] == [{"value": "?", "meaning": "Missing value.", "n_rows": 1, "share": 0.1}]
     assert correlation["n_flagged"] >= 1 and "mpg" not in correlation["order"]
@@ -416,20 +455,46 @@ def test_cli_step_nine_counts_each_look_and_replay_counts_once(target_analysis_s
             def disallow_data(*args, **kwargs):
                 pytest.fail("The journey ledger opened a data file")
 
-            resolve = artifacts.resolve
+            original_open = type(study).open
 
-            def resolve_journal_only(folder, relative):
-                if str(relative).startswith("explorations/"):
+            def metadata_only(file, *args, **kwargs):
+                # The ledger and "Since" may read an exploration's bounded metadata (T19d), never its values.
+                handle = original_open(file, *args, **kwargs)
+                if file.parent.name != "explorations":
+                    return handle
+                if kwargs.get("buffering") != 0:
+                    handle.close()
                     disallow_data()
-                return resolve(folder, relative)
+                with original_open(file, "rb") as whole:  # the test's own read, to know where the values start
+                    values = whole.read().index(b',"values":') + len(b',"values":')
+
+                class Header:
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *exc):
+                        handle.close()
+
+                    def read(self, size):
+                        if handle.tell() + size > values:
+                            disallow_data()
+                        return handle.read(size)
+
+                return Header()
 
             scope.setattr(development, "project", disallow_data)
             scope.setattr(development, "assignments", disallow_data)
-            scope.setattr(artifacts, "resolve", resolve_journal_only)
+            scope.setattr(type(study), "open", metadata_only)
+            scope.setattr(explorations, "verify_body", disallow_data)
             code, journey, err = run_json("journey", "--study", study, "--part", "path", "--since", sequence)
         assert code == 0, (journey, err)
-        assert journey["write_sequence"] == sequence + 2 and len(journey["since"]) == 2
+        assert journey["write_sequence"] == sequence + 2 and len(journey["since"]) == 1  # one change per ended write (T19d)
         assert journey["ledger"]["target_looks"] == min(index + 2, 8)
+        # T19d: each change names its analysis, read from the record's bounded metadata, and the data card's look is the sample.
+        change, = journey["since"]
+        assert (change["kind"], change["activity"], change["column"]) == ("result_added", f"eda.{analysis}", column)
+        looks = next(line for line in journey["ledger"]["lines"] if line["id"] == "target_looks")
+        assert looks == {"id": "target_looks", "eda": min(index + 1, 7), "sample": 1, "total": min(index + 2, 8)}
         assert study_bytes(study) == before
 
     target, specials, *rest = [canonical.loads(artifacts.read_verified(study, receipt["artifact"]))["values"] for receipt in receipts]
@@ -446,6 +511,137 @@ def test_cli_step_nine_counts_each_look_and_replay_counts_once(target_analysis_s
     assert journey["ledger"]["target_looks"] == 8 and study_bytes(study) == before
     _, status, _ = run_json("status", "--study", study)
     assert status["exposures"]["recorded_in_this_study"] == 0 and not status["attempts"]
+
+
+@pytest.mark.parametrize(("ineligible", "differs"), (
+    ("pin", ["development_sha256"]), ("revision", ["study_revision"]),
+    ("analysis", ["analysis", "column"]), ("column", ["column"]), ("structural", ["analysis", "column"]),
+    ("partition", None), ("header access", None), ("journal access", None), ("missing mark", None), ("orphaned end", None),
+    ("reverse", ["analysis", "column"]), ("reverse wrong mark", None), ("reverse missing mark", None),
+    ("extra written item", None), ("reordered written items", None),
+))
+def test_target_replay_refuses_ineligible_evidence_before_reading_its_body(target_analysis_study, monkeypatch, ineligible, differs):
+    study, export = target_analysis_study
+    recorded_analysis, recorded_column = ("quality", None) if ineligible == "structural" else ("mean_by", "horsepower")
+    code, first, err = explore_cli(study, recorded_analysis, column=recorded_column, sequence=2, request_id="replay")
+    assert code == 0, (first, err)
+    record = study / first["exploration"]["artifact"]["path"]
+    export.unlink()
+    analysis, column = "mean_by", "horsepower"
+    if ineligible == "pin":
+        monkeypatch.setenv("HYPOTRAIL_TABULAR_DEV_SHA256", "0" * 64)
+    elif ineligible == "revision":
+        earlier = study / revisions.revision_path(1)
+        earlier.parent.mkdir(parents=True)
+        spec = layout.read_spec(study)
+        earlier.write_bytes(canonical.dumps(spec))
+        (study / layout.STUDY_FILE).write_bytes(canonical.dumps({**spec, "revision_number": 2, "revision": "0" * 64}))
+    elif ineligible == "analysis":
+        analysis, column = "target_summary", None
+    elif ineligible == "column":
+        column = "weight"
+    elif ineligible.startswith("reverse"):
+        analysis, column = "quality", None
+    elif ineligible in ("partition", "header access"):
+        previous, invalid = (b'"partition":"dev"', b'"partition":"public_check"') if ineligible == "partition" else (
+            b'"reads_target":true', b'"reads_target":false',
+        )
+        raw = record.read_bytes()
+        assert previous in raw
+        record.write_bytes(raw.replace(previous, invalid, 1))
+
+    before = study_bytes(study)
+    with monkeypatch.context() as scope:
+        if ineligible == "orphaned end":
+            journal = write_journal.entries(study)
+            journal[-2] = {**journal[-2], "request_id": "another-request"}
+            scope.setattr(write_journal, "entries", lambda _study: journal)
+        elif ineligible in ("journal access", "missing mark", "reverse wrong mark", "reverse missing mark"):
+            journal = write_journal.entries(study)
+            marker = journal[-1]["written"].pop()
+            assert marker["kind"] == study_write.TARGET_LOOK
+            if ineligible in ("journal access", "reverse wrong mark"):
+                journal[-1]["written"].append({**marker, "kind": study_write.EXPLORATION_WITHOUT_TARGET})
+            scope.setattr(write_journal, "entries", lambda _study: journal)
+        elif ineligible in ("extra written item", "reordered written items"):
+            journal = write_journal.entries(study)
+            if ineligible == "extra written item":
+                journal[-1]["written"].append({"kind": "revision", "id": "synthetic-unrelated"})
+            else:
+                journal[-1]["written"].reverse()
+            scope.setattr(write_journal, "entries", lambda _study: journal)
+        read_bytes = type(record).read_bytes
+
+        def guard(path):
+            assert path != record, "An ineligible target exploration reached a full body read."
+            return read_bytes(path)
+
+        scope.setattr(type(record), "read_bytes", guard)
+        code, refusal, err = explore_cli(study, analysis, column=column, sequence=2, request_id="replay")
+    assert code != 0, (refusal, err)
+    if differs is None:
+        assert refusal["error"]["code"] == "ARTIFACT_INTEGRITY"
+    else:
+        assert refusal["error"]["code"] == "REQUEST_CONFLICT"
+        assert refusal["error"]["details"]["differs"] == differs
+    assert study_bytes(study) == before
+
+
+@pytest.mark.parametrize("keep_pin", (False, True))
+def test_target_replay_authenticates_a_matching_body_without_the_export(target_analysis_study, monkeypatch, keep_pin):
+    study, export = target_analysis_study
+    code, first, err = explore_cli(study, "target_summary", sequence=2)
+    assert code == 0, (first, err)
+    record = study / first["exploration"]["artifact"]["path"]
+    export.unlink()
+    if not keep_pin:
+        monkeypatch.delenv("HYPOTRAIL_TABULAR_DEV_SHA256")
+    before = study_bytes(study)
+    code, replay, err = explore_cli(study, "target_summary", sequence=2)
+    assert code == 0 and replay["replayed"] and replay["exploration"] == first["exploration"], (replay, err)
+    assert study_bytes(study) == before
+    record.write_bytes(record.read_bytes() + b" ")
+    code, refusal, err = explore_cli(study, "target_summary", sequence=2)
+    assert code != 0 and refusal["error"]["code"] == "ARTIFACT_INTEGRITY", (refusal, err)
+    assert write_journal.write_sequence(study) == 4
+
+
+@pytest.mark.parametrize("analysis", ("data_card", "quality"))
+def test_legacy_unmarked_exploration_receipts_still_replay(target_analysis_study, monkeypatch, analysis):
+    from hypotrail.ml.tabular import explore
+
+    study, export = target_analysis_study
+    wrote = study_write.Write.wrote
+    compute = explore.compute
+
+    def compute_legacy(*args, **kwargs):
+        result = compute(*args, **kwargs)
+        values = result["values"]
+        values.pop("preparation_rules")
+        for column in values["ranges"]:
+            del column["extreme_tail_bound"], column["n_outside"]
+        for column in values["cardinality"]:
+            del column["n_rare"]
+        return result
+
+    with monkeypatch.context() as scope:
+        def write_without_access_marker(write, kind, identifier):
+            if kind == study_write.EXPLORATION:
+                wrote(write, kind, identifier)
+
+        scope.setattr(study_write.Write, "wrote", write_without_access_marker)
+        if analysis == "quality":
+            scope.setattr(explore, "compute", compute_legacy)
+        code, first, err = explore_cli(study, analysis, sequence=2)
+    assert code == 0, (first, err)
+    if analysis == "quality":
+        record = canonical.loads(artifacts.read_verified(study, first["exploration"]["artifact"]))
+        assert "preparation_rules" not in record["values"]
+    export.unlink()
+    before = study_bytes(study)
+    code, replay, err = explore_cli(study, analysis, sequence=2)
+    assert code == 0 and replay["replayed"] and replay["exploration"] == first["exploration"], (replay, err)
+    assert study_bytes(study) == before
 
 
 def test_journey_counts_legacy_explorations_from_a_bounded_header(exploration_study, monkeypatch):
@@ -503,7 +699,7 @@ def test_journey_bounds_looks_to_the_captured_write_sequence(exploration_study, 
     monkeypatch.setattr(layout, "record_names", snapshot)
     code, journey, err = run_json("journey", "--study", study, "--part", "path", "--since", 2)
     assert code == 0 and journey["write_sequence"] == 4 and journey["ledger"]["target_looks"] == 1, (journey, err)
-    assert [entry["request_id"] for entry in journey["since"]] == ["first-sample", "first-sample"]
+    assert [(entry["write_sequence"], entry["request_id"]) for entry in journey["since"]] == [(4, "first-sample")]
     code, journey, err = run_json("journey", "--study", study, "--part", "path")
     assert code == 0 and journey["write_sequence"] == 6 and journey["ledger"]["target_looks"] == 2, (journey, err)
 

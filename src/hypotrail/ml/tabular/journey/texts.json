@@ -1064,7 +1064,8 @@
           "shortlist.no_diagnostics": "The diagnostics of the linear model are not computed yet: the shortlist waits for them.",
           "shortlist.old_diagnostics": "The diagnostics of the linear model were computed before the engine checked for shapes, interactions and calibration: run them again to draft the shortlist.",
           "excluded.interpretability": "excluded: the case requires an interpretable model, and gradient boosting is a black box"
-        }
+        },
+        "tuned_ebm_proposal": "You compare two variants with the linear model under the same evaluation: the ridge penalty chosen by nested cross-validation, and the Explainable Boosting Machine (EBM), because the diagnostics flag the shape of {features}."
       },
       "adoption": {
         "confirm": "Adopting rests on the final test: it measures the chosen configuration once, on rows nobody has looked at. Open the final test first, then conclude; you can also keep the baseline or conclude inconclusive now.",
@@ -1198,7 +1199,10 @@
           "ebm": "an Explainable Boosting Machine (EBM), a readable model with one curve per variable",
           "hgb": "tree boosting (the same family as XGBoost and LightGBM)"
         },
-        "family_summary": "Boosting here is tree boosting, the same family as XGBoost and LightGBM. A random forest is not offered: a random forest usually does less well than a tuned boosting on tabular data, and a variant of the same kind would spend a trial for little new information."
+        "family_summary": "Boosting here is tree boosting, the same family as XGBoost and LightGBM. A random forest is not offered: a random forest usually does less well than a tuned boosting on tabular data, and a variant of the same kind would spend a trial for little new information.",
+        "comparison_option": "Comparison option · {label}: {why}",
+        "quality_fold_title": "What the quality check found, column by column",
+        "signed_log_proposal": "You apply a signed log to {feature} because its distribution is very skewed; you change nothing else: no missing-value indicator, no rare-category grouping, no cap."
       },
       "companion": {
         "title": "Hypotrail study",
@@ -1323,7 +1327,13 @@
             "time_and_entity": "The data have no time column or entity identifier, so the study cannot check drift over time or repeated entities across partitions.",
             "time": "The data have no time column and no declared order, so the study cannot check drift over time.",
             "entity": "The data have no entity identifier, so the study cannot check whether the same entity appears in several partitions."
-          }
+          },
+          "workbench_not_tracked": "Experiments in the notebook workbench are not recorded and are not decisions.",
+          "partition": {
+            "validation_is_not_independent": "Validation rows are used to compare the models and to choose one, so validation errors are not independent evidence of future error.",
+            "grouped_split_unsupported": "Rows that share a value of {column} can fall in both partitions: this version has no grouped split, so a split reports how many group values its partitions share instead of preventing it. Validation rows of a shared group are not independent of the training rows."
+          },
+          "final_test_sealed": "The final test is still sealed: every figure so far is development evidence, measured on rows used to explore, fit, and choose."
         }
       },
       "headlines": {
@@ -1336,11 +1346,132 @@
         "quoted_decision": "“{value}”",
         "model_changed_after_validation": "This model is proposed after you saw how the earlier one did on the validation rows: a change guided by those figures makes them slightly optimistic. It is recorded, not refused."
       },
+      "prediction_time_pause": {
+        "restatement": "You predict when the technical characteristics are fixed, before fuel efficiency is measured.",
+        "digest": "Proposal on the prediction moment: \"You predict when the technical characteristics are fixed, before fuel efficiency is measured.\" If it suits you, say that you adopt it; otherwise say what you change."
+      },
+      "split_pause": {
+        "restatement": "You evaluate with a five-fold cross-validation on the development rows, in contiguous blocks ordered by model year; the final test stays sealed.",
+        "digest": "Proposal on the split: \"You evaluate with a five-fold cross-validation on the development rows, in contiguous blocks ordered by model year; the final test stays sealed.\" If it suits you, say that you adopt it; otherwise say what you change.",
+        "change_note": "A changed split needs a new revision of the Workload; a person makes it."
+      },
+      "split_work": {
+        "progress": "Next: the split, run without asking you. How is the development set divided into folds for k-fold cross-validation, before any exploration of the target? Each fold is in turn the validation fold, predicted by a model fitted on the other folds, the training folds.",
+        "panel": "> 🧭 **Panel** · the path, Split → the split"
+      },
+      "structural_work": {
+        "quality": "Next: the data quality check, run without asking you. Which columns have missing cells, rare categories, or values outside their possible range? This check reads the development rows without the target, so the preparation decided from it comes before any look at the target.",
+        "distribution": "Next: the distribution of a column (horsepower), run without asking you. Before the preparation is proposed, the distribution of horsepower is read: a column whose values span a wide range may need a log transform. Only that column is read, never the target.",
+        "panel": "> 🧭 **Panel** · the path, Quality → Distribution · horsepower"
+      },
+      "training_work": {
+        "progress": [
+          "Next: the target summary, run without asking you. What do the development rows show about the distribution of the target and the special values? Each of these analyses is a look at the target: it reads the variable to predict, and every look is counted. The preparation is already decided, before these looks.",
+          "Next: the special-value check, run without asking you. What do the development rows show about the distribution of the target and the special values? Each of these analyses is a look at the target: it reads the variable to predict, and every look is counted. The preparation is already decided, before these looks.",
+          "Next: a target mean by group (cylinders), run without asking you. The exploration continues with a target mean by group (cylinders). It reads the target of the development rows: one more look, counted.",
+          "Next: a target mean by group (displacement), run without asking you. The exploration continues with a target mean by group (displacement). It reads the target of the development rows: one more look, counted.",
+          "Next: a target mean by group (horsepower), run without asking you. The exploration continues with a target mean by group (horsepower). It reads the target of the development rows: one more look, counted.",
+          "Next: a target mean by group (weight), run without asking you. The exploration continues with a target mean by group (weight). It reads the target of the development rows: one more look, counted.",
+          "Next: a target mean by group (origin), run without asking you. The exploration continues with a target mean by group (origin). It reads the target of the development rows: one more look, counted.",
+          "Next: an analysis, run without asking you. The exploration continues with an analysis. It reads no target.",
+          "Next: the distribution of a column (cylinders), run without asking you. The exploration continues with the distribution of a column (cylinders). It reads no target.",
+          "Next: the distribution of a column (displacement), run without asking you. The exploration continues with the distribution of a column (displacement). It reads no target.",
+          "Next: the distribution of a column (weight), run without asking you. The exploration continues with the distribution of a column (weight). It reads no target.",
+          "Next: the distribution of a column (origin), run without asking you. The exploration continues with the distribution of a column (origin). It reads no target."
+        ],
+        "panel": "> 🧭 **Panel** · the path, Quality → Distribution · origin",
+        "run_question": "What do the development rows show about the distribution of the target and the special values? Each of these analyses is a look at the target: it reads the variable to predict, and every look is counted. The preparation is already decided, before these looks.",
+        "read_question": "The exploration's charts are shown. Shall we move on to the models?",
+        "read_digest": "The exploration's charts are shown and no model is fitted yet. Read them, then say whether we move on to the models.",
+        "target_fact": "mpg: city-cycle fuel efficiency in miles per gallon according to the source",
+        "interpretation": "On the development rows the target has a mean of  {{slot:eda.target_summary:mean|f2}}  and a standard deviation of  {{slot:eda.target_summary:sd|f2}} , in the unit of the target. The mean baseline predicts the mean of the rows it is fitted on; a model has to do better to be useful."
+      },
+      "comparison_work": {
+        "models": {
+          "progress": [
+            "Next: the linear model, run without asking you. It answers this question: Which predictions do the mean baseline and a linear model give for each development row, predicted out of fold?",
+            "Next: the development diagnostics, run without asking you. It answers this question: Which predictions do the mean baseline and a linear model give for each development row, predicted out of fold?"
+          ],
+          "panel": "> 🧭 **Panel** · the path, Models → the diagnostics"
+        },
+        "variants": {
+          "progress": [
+            "Next: the variant model, run without asking you. Once it is done, you decide: Which variants of the candidate model, at most three and each with the question it answers, should be compared with it under the same evaluation: the penalty chosen by nested cross-validation, a stronger or weaker regularisation, the model without one group of variables, or another model family when the diagnostics show a pattern the linear model cannot follow?",
+            "Next: the second variant model, run without asking you. Once it is done, you decide: Which variants of the candidate model, at most three and each with the question it answers, should be compared with it under the same evaluation: the penalty chosen by nested cross-validation, a stronger or weaker regularisation, the model without one group of variables, or another model family when the diagnostics show a pattern the linear model cannot follow?"
+          ],
+          "panel": "> 🧭 **Panel** · the path, Variants → the variants",
+          "signal": "the shape of {features}"
+        },
+        "model_choice": {
+          "progress": [
+            "Next: the model comparison, run without asking you. Once it is done, you decide: Does the linear model reduce the out-of-fold error of the mean baseline, in the target unit, by enough to adopt it, given the paired intervals and the residuals?",
+            "Next: the development diagnostics, run without asking you. Once it is done, you decide: Does the linear model reduce the out-of-fold error of the mean baseline, in the target unit, by enough to adopt it, given the paired intervals and the residuals?"
+          ],
+          "restatements": {
+            "linear": "You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows.",
+            "ebm": "Choose the Explainable Boosting Machine.",
+            "mean_baseline": "Choose the mean baseline."
+          },
+          "intended_use": "Exercise: estimate a future model fuel efficiency from technical characteristics",
+          "interpretation": "The linear model's MAE minus the baseline's is  {{slot:evaluate.regression:deltas.[fit.linear].mae.point|f2}}  out of fold, between  {{slot:evaluate.regression:deltas.[fit.linear].mae.low|f2}}  and  {{slot:evaluate.regression:deltas.[fit.linear].mae.high|f2}}  on resamples of those rows. Its mean residual (bias) is  {{slot:evaluate.regression:models.[fit.linear].mean_residual|f2}} . These rows were used for the choice, so the figures are optimistic and are not a forecast."
+        }
+      },
+      "conclusion_work": {
+        "final_test": {
+          "restatement": "You open the final test once, for the linear model and the criterion fixed in advance; its figures are the result, even a disappointing one, and any later change is labelled \"after the final test\".",
+          "progress": "Next: an analysis, run without asking you. Now that the model is chosen, do you open the sealed final test, once, to measure it on rows nothing has seen? After this, any change is made after the final test.",
+          "panel": "> 🧭 **Panel** · the path, Final test → the diagnostics"
+        },
+        "conclusion": {
+          "restatements": {
+            "adopt_model": "You adopt the linear model: on the final test it is off by {final_mae} mpg on average and the criterion fixed in advance is met, with its limits.",
+            "keep_baseline": "Keep the reference (predict the mean).",
+            "inconclusive": "Do not conclude (inconclusive)."
+          },
+          "text": "On the {sealed_rows} rows of the final test, set aside before any look, the linear model is off by {final_mae} mpg on average. The criterion fixed in advance is met. The study says nothing about cars more recent than these data, nor about why: weight is associated with fuel efficiency, nothing more."
+        }
+      },
       "guidance": {
         "adopt": "I adopt this decision",
         "change": "Change something",
         "explain": "Explain first",
         "continue": "Let's continue"
+      },
+      "recorded_decision": {
+        "card": "Recorded · {step_name} · {restatement} · your words: \"{words}\" · {basis} · guided · {mode} in the chat, relayed, not authenticated",
+        "picked": "picked",
+        "typed": "typed",
+        "endorsed": "endorsed",
+        "restated": "restated",
+        "evidence_values": {
+          "feature_availability": {
+            "cylinders": "available_at_prediction",
+            "displacement": "available_at_prediction",
+            "horsepower": "available_at_prediction",
+            "weight": "available_at_prediction",
+            "acceleration": "uncertain_excluded",
+            "origin": "available_at_prediction"
+          },
+          "preprocessing": {
+            "missing": "none",
+            "caps": {},
+            "log_transform": [],
+            "motivated_by": []
+          },
+          "model_variant": {
+            "variants": [
+              {
+                "kind": "tuned",
+                "question": "Does a ridge penalty chosen by nested cross-validation predict with a smaller error than the unpenalised linear model?"
+              },
+              {
+                "kind": "family",
+                "family": "ebm",
+                "question": "Does a readable non-linear model predict with a smaller error by following what the linear model misses: the shape of ?"
+              }
+            ]
+          }
+        }
       },
       "availability": {
         "unknown": "availability at the prediction moment not documented",
@@ -1443,7 +1574,16 @@
         "out_of_fold_metric_error": "out-of-fold error ({metric})",
         "business_bar": ", and at most {business_bar} (business bar)",
         "candidate": "{minimum_percent}% less error: if the mean baseline errs by E{unit_suffix} on average, the model must err by at most {maximum_ratio} E{unit_suffix}.",
-        "lead": "The criterion is a share of the mean baseline's mean absolute error, in {unit}; the baseline's error is known once the models are fitted."
+        "lead": "The criterion is a share of the mean baseline's mean absolute error, in {unit}; the baseline's error is known once the models are fitted.",
+        "default_proposal": "You call the model useful if its out-of-fold {metric} is at least {minimum_percent}% below that of the mean baseline{business}.",
+        "default_proposal_business": ", with the business bar of the brief, an error of at most {business_bar} {unit}",
+        "alternate_proposal": "Require at least a {minimum_percent}% reduction in {metric}{business}.",
+        "alternate_proposal_business": " and at most {business_bar} {unit}"
+      },
+      "feature_and_measure_proposals": {
+        "feature_availability": "You keep cylinders, displacement, horsepower, weight and origin, known when the technical characteristics are fixed; you exclude acceleration because its availability at the prediction moment is not documented.",
+        "feature_observation_unit": "A vehicle model for a model year",
+        "error_metric": "You measure the error with the {measure}, in {unit}, the unit of the target."
       }
     },
     "panel": {
