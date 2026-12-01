@@ -5493,7 +5493,8 @@ def test_the_client_budget_table_equals_the_constants_of_the_counting_test_both_
     for attrs in client_rows(page, "client-budget"):
         items.setdefault(attrs["data-item"], []).append(attrs["data-value"])
     assert items == {
-        "budget": [str(counting.BUDGET)],
+        "source-budget": [str(counting.SRC_BUDGET)],
+        "media-budget": [str(counting.MEDIA_BUDGET)],
         "counted": list(counting.COUNTED_KINDS),
         "tests": [counting.TEST_FOLDER],
         "refused": list(counting.REFUSED_KINDS),

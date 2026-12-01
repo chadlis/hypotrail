@@ -5,7 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import contract from "../contract.json";
 import { activate } from "../src/extension";
-import { cspProblems } from "./panel-harness";
+import { cspProblems, legacyStudy } from "./panel-harness";
 import * as stub from "./vscode-stub";
 
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "package.json"), "utf8"));
@@ -23,7 +23,7 @@ function workspace(t: { after(fn: () => void): void }, studies: string[]): strin
 
 function activated(): void {
   stub.reset();
-  activate({ subscriptions: [], extensionPath: "/home/owner/hypotrail/clients/vscode" } as never);
+  activate({ subscriptions: [], extensionPath: "/home/owner/hypotrail/clients/vscode" } as never, legacyStudy);
 }
 
 function closeAll(): void {

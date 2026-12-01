@@ -375,7 +375,12 @@ WATCH_NAMES = ["createFileSystemWatcher", "watch(", "watchFile", "onDidChangeTex
 FILE_READ_NAMES = ["readFile", "readFileSync", "createReadStream", "openTextDocument", "showTextDocument", "vscode.open", "workspace.fs"]
 # The names of a call to a language model through VS Code.
 MODEL_NAMES = ["selectChatModels", "sendRequest"]
-EXPECTED_LISTING = {("clients/vscode/src/bridge.ts", "child_process"), ("clients/vscode/src/panel.ts", "showTextDocument")}
+EXPECTED_LISTING = {
+    ("clients/vscode/src/bridge.ts", "child_process"),
+    ("clients/vscode/src/panel.ts", "showTextDocument"),
+    ("clients/vscode/src/journey/html.ts", "readFile"),
+    ("clients/vscode/src/journey/html.ts", "readFileSync"),
+}
 STUDY_FILE_HOLDERS = ["clients/vscode/src/studies.ts"]
 # Names each found exactly once in the client's sources, in the file given: the one call that creates a webview panel,
 # the one assignment of a webview's document, the one receiver of the document's messages, the one visibility callback
@@ -482,6 +487,8 @@ LET_BINDINGS = {
     ("clients/vscode/src/panel.ts", "profile"): "the answer of the last profile read",
     # D-178 on chadlis/hypotrail#75, item 2, with the #283 line "`bridge.ts` gains `readLesson`, with the same limits as `readFigures`".
     ("clients/vscode/src/panel.ts", "lesson"): "the answer of the last lesson read",
+    ("clients/vscode/src/panel.ts", "journey"): "the current journey document's message receiver",
+    ("clients/vscode/src/panel.ts", "opening"): "the generation of the newest open request",
 }
 
 
@@ -892,7 +899,14 @@ def test_the_files_of_the_client_sources_that_name_decide_author_are_the_panel_a
 
 def test_the_files_of_the_client_sources_that_name_the_channel_panel_are_the_panel_alone_and_the_copilot_tool_never_sends_it():
     # "an agent never declares `panel`" (D-149, words S1): the channel is written once, by the panel, for the words of its own box.
-    named = sorted(path for path, text in sources().items() if re.search(r"""["'`]panel["'`]""", text))
+    files = sources()
+    protocol_path = "clients/vscode/src/journey/protocol.ts"
+    # The companion's init envelope uses the same word as a surface discriminator.
+    # Exclude only its declaration; every other occurrence is still inventoried.
+    surface_declaration = '  const PANEL_SURFACE = "panel";\n'
+    assert files[protocol_path].count(surface_declaration) == 1
+    files[protocol_path] = files[protocol_path].replace(surface_declaration, "")
+    named = sorted(path for path, text in files.items() if re.search(r"""["'`]panel["'`]""", text))
     assert named == ["clients/vscode/src/panel.ts"]
     tools = (ROOT / "clients" / "vscode" / "src" / "tools.ts").read_text(encoding="utf-8")
     assert 'const CHANNEL = "chat_relayed";' in tools

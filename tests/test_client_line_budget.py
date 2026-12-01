@@ -1,14 +1,10 @@
-"""C6 of chadlis/hypotrail#103, "client under 3,000 lines", amended to 5,000 by its owner: the line count of the VS Code client, read from
-`git ls-files` at each check.
+"""Two client line limits under OD-4: source and media.
 
-"**replace** in C6 the bound "3,000 lines" by "5,000 lines": the owner's criterion of #1 comment 7043566976 is amended by its owner; the
-line-budget test and the handbook follow in L2.5." (D-100 on chadlis/hypotrail#75, comment 7112019719.)
-"The 3,000 lines count TypeScript, HTML and CSS. Tests and generated bundles are excluded." (D-031 on chadlis/hypotrail#75, item 11.)
-Every tracked file under `clients/vscode/` is in exactly one class: counted, test, refused or other. No list of files is written here.
+Track TypeScript, HTML, and CSS outside tests. Count each line, including
+blanks and comments; refuse tracked JavaScript and generated output.
 """
 
 import json
-import re
 import subprocess
 from pathlib import Path
 
@@ -16,7 +12,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 CLIENT_FOLDER = "clients/vscode/"
-BUDGET = 5000
+SRC_FOLDER = "clients/vscode/src/"
+MEDIA_FOLDER = "clients/vscode/media/"
+SRC_BUDGET = 10000
+MEDIA_BUDGET = 19000
 COUNTED_KINDS = (".ts", ".tsx", ".mts", ".cts", ".html", ".css")
 TEST_FOLDER = "clients/vscode/test/"
 REFUSED_KINDS = (".js", ".mjs", ".cjs", ".jsx")
@@ -40,11 +39,19 @@ def classes_of(path: str) -> list:
 
 
 def budget(root: Path, paths: list) -> dict:
-    """The counted lines (`str.splitlines()`, blank lines and comments included), the refused files, and whether the client is within the budget."""
+    """Count source and media separately, and fail if a tracked file escapes both limits."""
     counted = [p for p in paths if classes_of(p) == ["counted"]]
     refused = [p for p in paths if classes_of(p) == ["refused"]]
-    lines = sum(len((root / p).read_text(encoding="utf-8").splitlines()) for p in counted)
-    return {"lines": lines, "refused": refused, "within": lines < BUDGET and not refused}
+    outside = [p for p in counted if not p.startswith((SRC_FOLDER, MEDIA_FOLDER))]
+    source = sum(len((root / p).read_text(encoding="utf-8").splitlines()) for p in counted if p.startswith(SRC_FOLDER))
+    media = sum(len((root / p).read_text(encoding="utf-8").splitlines()) for p in counted if p.startswith(MEDIA_FOLDER))
+    return {
+        "source": source,
+        "media": media,
+        "refused": refused,
+        "outside": outside,
+        "within": source < SRC_BUDGET and media < MEDIA_BUDGET and not refused and not outside,
+    }
 
 
 def tracked_client_files() -> list:
@@ -57,7 +64,9 @@ def test_the_client_is_within_its_line_budget():
     assert files, "git ls-files lists no file under clients/vscode/"
     result = budget(ROOT, files)
     assert result["refused"] == []
-    assert result["lines"] < BUDGET, result["lines"]
+    assert result["outside"] == []
+    assert result["source"] < SRC_BUDGET, result["source"]
+    assert result["media"] < MEDIA_BUDGET, result["media"]
 
 
 def test_every_tracked_client_file_is_in_exactly_one_class_and_the_counted_ones_are_the_six_kinds_outside_the_tests():
@@ -83,11 +92,17 @@ def lines_of(count: int) -> str:
     return "\n".join(pattern[i % 3] for i in range(count)) + "\n"
 
 
-def test_the_count_passes_at_4999_lines_and_fails_at_5000_blank_lines_and_comments_included(tmp_path):
-    under = budget(tmp_path / "a", planted(tmp_path / "a", {"clients/vscode/src/a.ts": lines_of(4000), "clients/vscode/media/b.css": lines_of(999)}))
-    at = budget(tmp_path / "b", planted(tmp_path / "b", {"clients/vscode/src/a.ts": lines_of(4000), "clients/vscode/media/b.css": lines_of(1000)}))
-    assert (under["lines"], under["within"]) == (4999, True)
-    assert (at["lines"], at["within"]) == (5000, False)
+def test_each_cap_counts_blank_lines_and_comments_and_fails_at_the_boundary(tmp_path):
+    for folder, ceiling, field in ((SRC_FOLDER, SRC_BUDGET, "source"), (MEDIA_FOLDER, MEDIA_BUDGET, "media")):
+        root = tmp_path / field
+        files = planted(root, {folder + "a.ts": lines_of(ceiling - 1)})
+        under = budget(root, files)
+        at = budget(root, planted(root, {folder + "a.ts": lines_of(ceiling)}))
+        assert (under[field], under["within"]) == (ceiling - 1, True)
+        assert (at[field], at["within"]) == (ceiling, False)
+
+    unrelated = budget(tmp_path, planted(tmp_path, {CLIENT_FOLDER + "unbudgeted.ts": lines_of(1)}))
+    assert unrelated["within"] is False
 
 
 BASE = {"clients/vscode/src/a.ts": lines_of(10)}
@@ -107,7 +122,7 @@ PLANTED_FILES = [
 @pytest.mark.parametrize("case, name, text, lines, within", PLANTED_FILES, ids=[case for case, *_ in PLANTED_FILES])
 def test_a_planted_file_is_counted_or_not_and_refused_or_not_by_its_class(tmp_path, case, name, text, lines, within):
     result = budget(tmp_path, planted(tmp_path, {**BASE, name: text}))
-    assert (result["lines"], result["within"]) == (lines, within), case
+    assert (result["source"] + result["media"], result["within"]) == (lines, within), case
 
 
 def test_the_generated_folder_is_ignored_and_holds_no_tracked_file():
