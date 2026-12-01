@@ -100,7 +100,8 @@ export async function openStudyRoute(next: Target): Promise<void> {
   let changedWhileOpening = false;
   let refresh = () => { changedWhileOpening = true; };
   // Subscribe before the first Journey read can miss a newly published journal entry.
-  const watch = status.outcome === "success" ? watchStudy(next.study, () => refresh()) : undefined;
+  const openWatch = () => watchStudy(next.study, () => refresh());
+  const watch = status.outcome === "success" ? openWatch() : undefined;
   try {
     const result = await readPause(status);
     if (request !== opening) return;
@@ -119,7 +120,7 @@ export async function openStudyRoute(next: Target): Promise<void> {
       if (panel === opened && journey === receiver) void receiver.refresh();
     };
     setDocument(renderHtml());
-    watching = watch;
+    watching = watch ?? openWatch();
     if (changedWhileOpening) refresh();
   } finally {
     if (watch !== watching) watch?.dispose();

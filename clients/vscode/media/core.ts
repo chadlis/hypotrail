@@ -707,7 +707,6 @@
       case "load_error":
         if (m.view === null) {
           state.loadError = { message: m.message, detail: m.detail };
-          restoring = false;
         }
         else state.errors[m.view] = { message: m.message, detail: m.detail };
         break;
