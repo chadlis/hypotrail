@@ -8,16 +8,16 @@
 // T27 places the sticky region: the header's pills and the progress line; T28 "To handle" and "Since your last visit".
 // Later tickets add the other blocks of the page.
 //
-// The shapes of `todo` and `since` are T19d's to fix; the panel reads them as follows, and ignores anything else:
+// The panel reads these fields from the T19d contract and the companion's legacy item shapes:
 //   todo:  {kind: "execution", runs: [{execution_id, activity, state: "interrupted" | "suspected" | "late"}]}
 //          {kind: "sources" | "integrity", limit: {id, text}}
 //          {kind: "deliverables", artifacts: [{name: "report" | "notebook", status: "stale" | "failed", write_sequence, message}]}
 //   since: [{write_sequence, kind, text, from_panel?}], the changes after the panel's previous read, the core's texts.
-// "A decision that came back" (spec 5.1 item 2) has no item of its own in the companion either; it waits for T19d's shape.
+//   todo reopened: {kind: "reopened", decisions: [{step, n, name, text}]}
 export function pageModelFactory() {
   const STAGES = ["v0", "v1", "v2", "v3"];
   const arr = (value: unknown): any[] => (Array.isArray(value) ? value : []);
-  const TODO_KINDS = ["execution", "sources", "integrity", "deliverables"];
+  const TODO_KINDS = ["execution", "sources", "integrity", "deliverables", "reopened"];
   // FALLBACK ONLY, for the title of an interrupted run (which has no result yet): the companion's approximate table of its
   // plan activities.
   const FALLBACK_STEP_OF_ACTIVITY: Record<string, string> = {
@@ -107,7 +107,7 @@ export function pageModelFactory() {
   // --- To handle -------------------------------------------------------------------------------------
 
   // "To handle" (C-2): only what blocks, each item of the read's `todo` by its kind, in the companion's order: an interrupted
-  // or late run, the changed sources, a result that failed its integrity check, deliverables out of date. An item of a kind
+  // or late run, changed sources, a result that failed its integrity check, stale deliverables, then reopened Decisions. An item of a kind
   // the panel does not know is not drawn.
   function todoOf(read: Record<string, any>) {
     const items: Record<string, any>[] = [];
@@ -129,6 +129,11 @@ export function pageModelFactory() {
       // "Regenerate" is a wave-5 control (spec 5.7): in wave 4 the item says "Ask for it in the chat.".
       items.push({ kind: "deliverables", anchor: "todo:deliverables", artifacts, status: artifacts.some((artifact) => artifact.status === "failed") ? "failed" : "stale", regenerate: false });
     }
+    const reopened = todo.find((item) => item.kind === "reopened");
+    const decisions = arr(reopened?.decisions).map(obj).filter((decision) =>
+      typeof decision.step === "string" && Number.isSafeInteger(decision.n) &&
+      typeof decision.name === "string" && typeof decision.text === "string" && decision.text.length > 0);
+    if (decisions.length) items.push({ kind: "reopened", anchor: "todo:reopened", decisions });
     return items;
   }
 

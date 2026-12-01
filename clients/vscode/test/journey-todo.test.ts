@@ -40,6 +40,26 @@ test("the page model files each item of the read's todo by its kind, and nothing
   assert.equal(pageModel.stepOf("split", ["split"]), "split");
 });
 
+const reconfirmation = "Your answer on the variant to compare must be confirmed again: something it depends on changed after you confirmed it.";
+const reopenedDecision = { step: "model_variant", n: 11, name: "Variants", text: reconfirmation };
+const reopened = { kind: "reopened", anchor: "todo:reopened", decisions: [reopenedDecision] };
+
+test("the page model carries a reopened Decision's text and position from T19d", () => {
+  const page = pageModel.toPageModel({ todo: [reopened] }, { stage: "v3" });
+  assert.deepEqual(page.todo, [reopened]);
+  assert.deepEqual(pageModel.toPageModel({ todo: [{ ...reopened, decisions: [] }] }, { stage: "v3" }).todo, []);
+});
+
+test("To handle shows a reopened Decision in the core's words", async (t) => {
+  if (!hasChrome(t, "The reopened Decision check")) return;
+  const address = await startChrome(t);
+  assert.ok(address);
+  const state = { ...syntheticState("04-split-pause"), todo: [reopened] };
+  const rendered = cut(await renderState(t, address, state), BLOCKS.todo);
+  assert.deepEqual(texts(rendered), ["To handle (1)", "the decision to confirm again", reconfirmation]);
+  assert.equal(rendered.find((record) => record.tag === "li")?.values["data-anchor"], "todo:reopened");
+});
+
 test("the three blocking states draw the companion's items under To handle, before Since and Now", async (t) => {
   if (!hasChrome(t, "The To handle check")) return;
   const address = await startChrome(t);

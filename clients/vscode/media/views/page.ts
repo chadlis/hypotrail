@@ -332,6 +332,11 @@
           el('b', { text: c[item.kind] }), el('br'), engine(words),
           item.limit.text && item.limit.text !== words.text ? el('details', { className: 'ht-details' }, [
             el('summary', { text: c.details }), el('p', { className: 'muted', text: item.limit.text })]) : null]));
+      } else if (item.kind === 'reopened') {
+        lis.push(el('li', { 'data-anchor': item.anchor, 'data-todo': item.kind }, [
+          el('b', { text: c.contents.reopened }),
+          ...item.decisions.map((decision: any) => el('p', { text: decision.text })),
+        ]));
       } else if (item.kind === 'checks') {
         lis.push(el('li', { 'data-anchor': item.anchor, 'data-todo': 'checks' }, [
           el('b', { text: c.checks }), PARTS('overview').findings ? PARTS('overview').findings(ctx, item.findings) : null]));
