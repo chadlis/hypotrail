@@ -31,7 +31,8 @@ export type Move = {
 // A call that must change nothing. Its input is completed with the Study, the pause and the Write sequence of the read.
 export type Probe = { name: string; tool: "answer" | "read" | "advance"; input: Json };
 
-export type Request = { study: string; moves: Record<string, Move>; stop?: string; first?: boolean };
+// `single`: answer one pause and return, or return at once when work waits: the caller runs the work through the CLI.
+export type Request = { study: string; moves: Record<string, Move>; stop?: string; first?: boolean; single?: boolean };
 
 export type Outcome = { ok: boolean; text: string; pause?: Json; sequence?: number };
 export type ValueLook = { value: string; current: Outcome; named: Outcome; same: boolean };
@@ -171,6 +172,10 @@ export async function walkBranch(call: Call, request: Request): Promise<Branch> 
       if (!current.ok) throw new Error(`The read gave no pause: ${current.text}`);
       const pause = current.pause!;
       if (pause === null) {
+        if (request.single === true) {
+          branch.stopped = "work";
+          return branch;
+        }
         await runToPause(current.sequence!, event);
         current = await read();
         continue;
@@ -215,13 +220,17 @@ export async function walkBranch(call: Call, request: Request): Promise<Branch> 
         if (options.includes("explain")) event.explain = await use(ANSWER, { ...base, option_id: "explain" });
         if (options.includes("change")) event.change = await use(ANSWER, { ...base, option_id: "change" });
       }
+      const tried: { name: string; text: string }[] = [];
       for (const probe of move.probes ?? []) {
         const tool = { answer: ANSWER, read: READ, advance: ADVANCE }[probe.tool];
         const defaults = probe.tool === "answer" ? { pause_id: pause.id, read_sequence: current.sequence }
           : probe.tool === "advance" ? { read_sequence: current.sequence } : { part: "pause" };
-        const text = await use(tool, { ...defaults, ...probe.input });
-        const after = await read();
-        event.probes.push({ name: probe.name, text, before: current.sequence!, after: after.sequence ?? -1 });
+        tried.push({ name: probe.name, text: await use(tool, { ...defaults, ...probe.input }) });
+      }
+      if (tried.length > 0) {
+        // One read after the probes: a Write sequence that did not move shows that none of them wrote.
+        const after = (await read()).sequence ?? -1;
+        event.probes.push(...tried.map((probe) => ({ ...probe, before: current.sequence!, after })));
       }
 
       if (move.halt === true) {
@@ -266,6 +275,7 @@ export async function walkBranch(call: Call, request: Request): Promise<Branch> 
       const answered = parsed(text);
       if (answered === undefined) throw new Error(`The answer at ${pause.id} was not recorded: ${text}`);
       event.recorded = answered.recorded;
+      if (request.single === true) return branch;
       if (answered.pause === null) await runToPause(answered.write_sequence, event);
       current = await read();
     }

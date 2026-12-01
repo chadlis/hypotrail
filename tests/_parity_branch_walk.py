@@ -14,7 +14,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from _parity_late_walk import late_walk_study
+from _parity_late_walk import STATES, WORDS, advance, late_walk_study, read_pause
+from _parity_late_walk import answer as late_answer
 from _parity_late_walk import walk as late_walk
 from test_run_tool_end_to_end import CLIENT, LIVE_KEY
 
@@ -57,17 +58,71 @@ def fork(study: Path, name: str) -> Path:
     return copy
 
 
-def branch(study: Path, moves: dict, *, stop: str | None = None, first: bool = True, modal: str | None = "Open the final test") -> dict:
+def branch(
+    study: Path, moves: dict, *, stop: str | None = None, first: bool = True, modal: str | None = "Open the final test",
+    single: bool = False,
+) -> dict:
     """What the scripted guide met on one branch: an event per pause, the end or the pause it stopped at, and every tool call."""
     node = shutil.which("node")
     assert node is not None and HARNESS.is_file(), f"the branch walk needs Node and the compiled client: run `npm ci && npm run compile` in {CLIENT}"
     env = {key: value for key, value in os.environ.items() if key != LIVE_KEY}
-    request = {"folder": str(study.parent), "study": str(study), "moves": moves, "stop": stop, "first": first, "modal": modal}
+    request = {
+        "folder": str(study.parent), "study": str(study), "moves": moves, "stop": stop, "first": first, "modal": modal, "single": single,
+    }
     done = subprocess.run(
         [node, str(HARNESS)], input=json.dumps(request), cwd=CLIENT, env=env, capture_output=True, text=True, timeout=1800,
     )
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)
+
+
+def answered_walk(study: Path, moves: dict, *, stop: str | None = None, first: bool = True, modal: str | None = "Open the final test") -> dict:
+    """A branch whose pauses the scripted guide answers through the tools, one pause per walk, and whose planned work between
+    two pauses runs through the CLI: the fits cost no chat tool call. Its events and calls are those of every walk, in order."""
+    walked = {"events": [], "calls": [], "modals": []}
+    for _ in range(40):
+        one = branch(study, moves, stop=stop, first=first, modal=modal, single=True)
+        walked["events"] += one["events"]
+        walked["calls"] += one["calls"]
+        walked["modals"] += one["modals"]
+        first = first and not one["events"]
+        for key in ("error", "end"):
+            if one.get(key) is not None:
+                walked[key] = one[key]
+                return walked
+        if one.get("stopped") == "work":
+            work(study)
+        elif one.get("stopped") is not None:
+            walked["stopped"] = one["stopped"]
+            return walked
+    raise AssertionError("the walk did not finish within 40 pauses")
+
+
+def work(study: Path) -> None:
+    """Run the planned work through the CLI (`journey advance`) until a pause waits."""
+    while (read := read_pause(study))["pause"] is None:
+        code, reply = advance(study, read["write_sequence"], f"synthetic-branch-work-{read['write_sequence']}")
+        assert code == 0, reply
+
+
+def resume(study: Path, start: str, state: str) -> None:
+    """Walk on through the CLI from the kept state `start` of `_parity_late_walk`, where the Study is, to `state`."""
+    names = [name for name, _ in STATES]
+    for number, (name, action) in enumerate(STATES[names.index(start):names.index(state)], names.index(start) + 1):
+        read = read_pause(study)
+        if action == "advance":
+            code, reply = advance(study, read["write_sequence"], f"synthetic-branch-{number}")
+        elif action is not None:
+            value = None if action in ("continue", "adopt", "adopt+advance") else action
+            code, reply = late_answer(
+                study, read, option="continue" if action == "continue" else "adopt", value=value,
+                words=(WORDS[name],) if name in WORDS else (), request_id=f"synthetic-branch-{number}",
+            )
+            if code == 0 and action == "adopt+advance":
+                code, reply = advance(study, reply["write_sequence"], f"synthetic-branch-{number}-work")
+        else:
+            continue
+        assert code == 0, (name, reply)
 
 
 def events(walked: dict) -> dict:

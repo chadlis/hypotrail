@@ -4,14 +4,15 @@ One synthetic Study takes, at each pause, the alternative "Change something" or 
 person's own prediction moment, acceleration kept, the RMSE, a 20 % criterion, the default preparation, a set of three
 variants composed by the person, another model than the linear one, the final test opened for it, and its adoption concluded
 in the guide's words. Each value without a fixed old text is restated by the guide and recorded as decision A says (D-636 on chadlis/hypotrail#75).
-Steps 1 to 6 are looked at closely by `test_parity_branch_gate_a.py`; this walk looks at the pauses from the Preparation on.
+Steps 1 to 6 are looked at closely by `test_parity_branch_gate_a.py`, the final test and the conclusion by the trunk; this walk
+looks at the pauses from the Preparation to the Model choice. The planned work between two pauses runs through the CLI.
 """
 
 import pytest
 from _parity_branch_walk import (
+    answered_walk,
     CLOSED,
     GUIDE_SOURCE,
-    branch,
     fresh_study,
     message_findings,
     recorded,
@@ -37,8 +38,8 @@ MOVES = {
     "preprocessing": {"pick": "default", "restatement": SENTENCES["preprocessing"]},
     "model_variant": {"pick": THREE, "restatement": SENTENCES["model_variant"]},
     "model_choice": {"pick": "hgb", "restatement": SENTENCES["model_choice"]},
-    "final_test": {"restatement": SENTENCES["final_test"]},
-    "conclusion": {"pick": "adopt_model", "restatement": SENTENCES["conclusion"]},
+    "final_test": {"look": False, "restatement": SENTENCES["final_test"]},
+    "conclusion": {"look": False, "pick": "adopt_model", "restatement": SENTENCES["conclusion"]},
 }
 
 
@@ -46,7 +47,7 @@ MOVES = {
 def walked(tmp_path_factory):
     with pytest.MonkeyPatch.context() as patch:
         study = fresh_study(tmp_path_factory.mktemp("alternatives"), patch)
-        yield study, branch(study, MOVES)
+        yield study, answered_walk(study, MOVES)
 
 
 def test_the_alternatives_reach_the_end_with_the_guide_tools_only(walked):

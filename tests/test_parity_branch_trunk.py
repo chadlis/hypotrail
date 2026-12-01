@@ -1,25 +1,25 @@
-"""The branch walk of the guided chat past Gate A (layer 1): the default path from the Preparation to the end, and every
-branch that leaves it at the Variants, the Model choice and the Conclusion, through the guide's tools on the real CLI.
+"""The branch walk of the guided chat past Gate A (layer 1): the default path from the Preparation to the end, the refusals on
+the way, and the branches that leave it at the Conclusion, through the guide's tools on the real CLI.
 
-The synthetic Study reaches the Preparation pause through the CLI (`_parity_late_walk`), then the scripted guide walks on with
-the read, answer, advance and number-check tools only. At the Variants it tries the sets the tools must refuse, one of them on
-a copy where a variant was already run; at the Model choice the Study is copied once per model, and each copy is walked to the
-end with that model adopted; at the Conclusion it is copied once per other conclusion. The final test is tried before its
-Decision, through a closed modal, and again once it is open.
+The synthetic Study moves between pauses through the CLI (`_parity_late_walk`, `journey advance`), so that the fits cost no chat
+tool call; at each pause the scripted guide reads, tries and answers with the read, answer, advance and number-check tools only.
+At the Variants it tries the sets the tools must refuse, one of them on a copy where a variant was already run; at the Conclusion
+the Study is copied once per other conclusion. The final test is tried before its Decision, through a closed modal, and again
+once it is open. Each other model of the Model choice is walked to the end by `test_parity_branch_models.py`.
 """
 
 import json
 
 import pytest
 from _parity_branch_walk import (
-    CLOSED,
-    GUIDE_SOURCE,
+    answered_walk,
     branch,
     fork,
     fresh_study,
     masked,
     message_findings,
     prefix,
+    resume,
     recorded,
     refusal_code,
     served,
@@ -29,19 +29,12 @@ from _parity_branch_walk import (
 )
 from test_tabular_run import execute
 
-from hypotrail.core import write_journal
 
 MODEL_WORDS = "Yes, I adopt the linear model, because it is the simplest within one standard error of the best."
 OPEN_WORDS = "Yes, I open the final test now, because my choices are fixed."
 CONCLUSION_WORDS = "Yes, I adopt the linear model, because the criterion fixed in advance is met on the final test, with its limits."
 DRAFT_VARIANTS = 'variants:["ridge_nested_cv","ebm"]'
 THREE = 'variants:["ridge_stronger","ridge_weaker","hgb"]'
-OTHER_MODELS = {
-    "ridge_nested_cv": "You choose the ridge model whose penalty is chosen by nested cross-validation.",
-    "ebm": "You choose the Explainable Boosting Machine.",
-    "mean_baseline": "You keep the reference, which predicts the mean.",
-}
-OPEN_SENTENCE = "You open the final test once, for the model you chose and the criterion fixed in advance."
 ADOPT_SENTENCE = "You adopt the model you chose, with the limits the final test shows."
 
 VARIANT_PROBES = [
@@ -64,29 +57,29 @@ def walks(tmp_path_factory):
     with pytest.MonkeyPatch.context() as patch:
         study = fresh_study(tmp_path_factory.mktemp("trunk"), patch)
         prefix(study, "08-preprocessing-pause")
-        first = branch(study, {
-            "preprocessing": {"probes": [
-                {"name": "the default preparation without the guide's restatement", "tool": "answer", "input": {
-                    "option_id": "adopt", "value_id": "default",
-                }},
-                {"name": "a restatement of the drafted preparation", "tool": "answer", "input": {
-                    "option_id": "adopt", "restatement": "You apply a signed log to horsepower.",
-                }},
-            ]},
-            "model_variant": {"values": [THREE, DRAFT_VARIANTS], "probes": VARIANT_PROBES, "halt": True},
-        })
+        first = answered_walk(study, {"preprocessing": {"halt": True, "probes": [
+            {"name": "the default preparation without the guide's restatement", "tool": "answer", "input": {
+                "option_id": "adopt", "value_id": "default",
+            }},
+            {"name": "a restatement of the drafted preparation", "tool": "answer", "input": {
+                "option_id": "adopt", "restatement": "You apply a signed log to horsepower.",
+            }},
+        ]}})
+        resume(study, "08-preprocessing-pause", "10-train_eda-read")
+        second = answered_walk(study, {"train_eda": {"halt": True}}, first=False)
+        resume(study, "10-train_eda-read", "12-model_variant-pause")
+        third = answered_walk(study, {"model_variant": {"values": [THREE, DRAFT_VARIANTS], "probes": VARIANT_PROBES, "halt": True}}, first=False)
         # One kind already run in this revision leaves two slots: a set of three new kinds is over them.
         slots = fork(study, "slots")
-        code, result, error = execute(slots, "ridge_weaker", sequence=json.loads(first["calls"][-1]["text"].split("\n", 1)[1])["write_sequence"])
+        code, result, error = execute(slots, "ridge_weaker", sequence=third["events"][-1]["probes"][-1]["after"])
         assert code == 0, (result, error)
         walked["slots"] = branch(slots, {"model_variant": {"look": False, "halt": True, "probes": [
             {"name": "a set over the variant slots left", "tool": "answer", "input": {
                 "option_id": "adopt", "value_id": 'variants:["ridge_nested_cv","ridge_stronger","hgb"]', "restatement": "You compare three variants.",
             }},
         ]}}, first=False)
-        second = branch(study, {"model_variant": {"look": False}}, stop="model_choice", first=False)
-        models = {model: fork(study, f"model-{model}") for model in OTHER_MODELS}
-        third = branch(study, {
+        resume(study, "12-model_variant-pause", "14-model_choice-pause")
+        fourth = answered_walk(study, {
             "model_choice": {"pick": "linear", "words": [MODEL_WORDS], "values": ["hgb"], "probes": [
                 {"name": "a model the comparison does not offer", "tool": "answer", "input": {"option_id": "adopt", "value_id": "hgb"}},
             ]},
@@ -98,25 +91,17 @@ def walks(tmp_path_factory):
         closed = branch(study, {"final_test": {"look": False, "halt": True, "probes": [
             {"name": "the final test with its modal closed", "tool": "answer", "input": {"option_id": "adopt", "words": [OPEN_WORDS]}},
         ]}}, first=False, modal=None)
-        fourth = branch(study, {"final_test": {"look": False, "words": [OPEN_WORDS]}}, stop="conclusion", first=False)
+        fifth = answered_walk(study, {"final_test": {"look": False, "words": [OPEN_WORDS]}}, stop="conclusion", first=False)
         conclusions = {value: fork(study, f"conclusion-{value}") for value in ("keep_baseline", "inconclusive")}
-        last = branch(study, {"conclusion": {"pick": "adopt_model", "words": [CONCLUSION_WORDS], "probes": [
+        last = answered_walk(study, {"conclusion": {"pick": "adopt_model", "words": [CONCLUSION_WORDS], "probes": [
             {"name": "a second opening of the final test", "tool": "answer", "input": {
                 "pause_id": "final_test", "option_id": "adopt", "words": [OPEN_WORDS],
             }},
             {"name": "an advance at the conclusion", "tool": "advance", "input": {}},
         ]}}, first=False)
-        walked["trunk"] = (study, [first, second, third, closed, fourth, last])
-        walked["models"] = {
-            model: (copy, branch(copy, {
-                "model_choice": {"look": False, "pick": model, "restatement": sentence},
-                "final_test": {"look": False, "restatement": OPEN_SENTENCE},
-                "conclusion": {"look": False, "pick": "keep_baseline" if model == "mean_baseline" else "adopt_model", "restatement": ADOPT_SENTENCE},
-            }, first=False))
-            for (model, copy), sentence in zip(models.items(), OTHER_MODELS.values())
-        }
+        walked["trunk"] = (study, [first, second, third, fourth, closed, fifth, last])
         walked["conclusions"] = {
-            value: (copy, branch(copy, {"conclusion": {"look": False, "pick": value, "restatement": ADOPT_SENTENCE}}, first=False))
+            value: (copy, answered_walk(copy, {"conclusion": {"look": False, "pick": value, "restatement": ADOPT_SENTENCE}}, first=False))
             for value, copy in conclusions.items()
         }
         yield walked
@@ -139,17 +124,17 @@ def _calls(walks):
     return [call for walked in walks["trunk"][1] for call in walked["calls"]]
 
 
-STEPS = ("preprocessing", "train_eda", "model_variant", "model_choice", "final_test", "conclusion")
+# The steps the trunk answers through the chat tools; the CLI answers the others on the way, as T25's walk does through the tools.
+STEPS = ("model_choice", "final_test", "conclusion")
 
 
 def test_the_trunk_and_each_branch_reach_the_end_with_the_guide_tools_only(walks):
     _, walked = walks["trunk"]
     assert [each.get("error") for each in walked] == [None] * len(walked)
     assert walked[-1]["end"] is not None
-    for family in ("models", "conclusions"):
-        for name, (_, each) in walks[family].items():
-            assert each.get("error") is None, (family, name, each.get("error"))
-            assert each["end"] is not None, (family, name)
+    for name, (_, each) in walks["conclusions"].items():
+        assert each.get("error") is None, (name, each.get("error"))
+        assert each["end"] is not None, name
     assert walks["slots"].get("error") is None
     tools = {call["tool"] for call in _calls(walks)}
     assert tools <= {"hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_check_text"}
@@ -229,9 +214,6 @@ def _row(study, step):
 def test_the_trunk_records_the_persons_picks_and_typed_words(walks):
     study, _ = walks["trunk"]
     assert {step: _row(study, step) for step in STEPS} == {
-        "preprocessing": ("draft", ["I adopt this decision"], "chat_choice", None, "human", False),
-        "train_eda": ("continue", ["Let's continue"], "chat_choice", None, "human", False),
-        "model_variant": (DRAFT_VARIANTS, ["I adopt this decision"], "chat_choice", None, "human", False),
         "model_choice": ("linear", [MODEL_WORDS], "chat_relayed", None, "human", False),
         "final_test": ("open", [OPEN_WORDS], "chat_relayed", None, "human", False),
         "conclusion": ("adopt_model", [CONCLUSION_WORDS], "chat_relayed", None, "human", False),
@@ -243,26 +225,6 @@ def test_the_trunk_records_the_persons_picks_and_typed_words(walks):
     # The final test opened through the extension's own modal, once, when the person kept its button.
     modals = [each["modals"] for each in walks["trunk"][1] if each["modals"]]
     assert modals == [[["Open the final test once, for linear?", {"modal": True}, "Open the final test"]]] * 2
-
-
-def test_each_other_model_leads_to_the_end_with_the_guides_restatement(walks):
-    """D-636 on chadlis/hypotrail#75: "every model of step 12 leads to the end, and choosing the reference leaves the final test sealed"."""
-    found = {}
-    for model, (copy, walked) in walks["models"].items():
-        choice = recorded(copy, "model_choice")
-        steps = [event["step"] for event in walked["events"]]
-        found[model] = (choice["option_id"], choice["source"], choice["question"], steps, recorded(copy, "conclusion")["option_id"])
-    # The ridge model has no fixed old text: the guide restates it. The EBM and the reference keep the old engine's sentence.
-    assert {model: (row[0], row[1], row[3], row[4]) for model, row in found.items()} == {
-        "ridge_nested_cv": ("ridge_nested_cv", GUIDE_SOURCE, ["model_choice", "final_test", "conclusion"], "adopt_model"),
-        "ebm": ("ebm", None, ["model_choice", "final_test", "conclusion"], "adopt_model"),
-        "mean_baseline": ("mean_baseline", None, ["model_choice", "conclusion"], "keep_baseline"),
-    }
-    assert found["ridge_nested_cv"][2] == f"{OTHER_MODELS['ridge_nested_cv']}\n\n{CLOSED}"
-    assert found["ebm"][2] == f"Choose the Explainable Boosting Machine.\n\n{CLOSED}"
-    # Choosing the reference leaves the final test sealed: no Decision opens it.
-    copy, _ = walks["models"]["mean_baseline"]
-    assert [row for row in write_journal.entries(copy) if "final_test" in json.dumps(row)] == []
 
 
 def test_keeping_the_reference_or_not_concluding_is_recorded_as_the_persons_conclusion(walks):
@@ -317,14 +279,10 @@ def test_each_pause_message_is_assembled_from_the_read_at_current_in_the_order_o
         if "pick" in event:
             assert event["pick"]["used"] == "current", (step, event["pick"]["current"]["text"][-200:])
             messages.append((f"{step} = {event['pick']['value']}", event["pick"]["message"], "decision"))
-    for family in ("models", "conclusions"):
-        for name, (_, walked) in walks[family].items():
-            for event in walked["events"]:
-                if "pick" in event:
-                    assert event["pick"]["used"] == "current", (name, event["step"])
-                    messages.append((f"{name}: {event['step']} = {event['pick']['value']}", event["pick"]["message"], "decision"))
-                else:
-                    messages.append((f"{name}: {event['step']}", event["message"], event["kind"]))
+    for name, (_, walked) in walks["conclusions"].items():
+        for event in walked["events"]:
+            assert event["pick"]["used"] == "current", (name, event["step"])
+            messages.append((f"{name}: {event['step']} = {event['pick']['value']}", event["pick"]["message"], "decision"))
     assert message_findings(messages) == LISTED
 
 
