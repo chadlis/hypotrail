@@ -61,7 +61,6 @@ LIMIT_SEVERITY = {
 }
 # `panel_digest.CHECKLIST_IDS`, in order.
 POINTS = ("framing_in_your_words", "model_chosen_by_you", "final_test_opened_once", "conclusion_written", "no_stale_figure")
-_METRIC = "mae"  # the old end table reads the MAE of a regression study (`devFinal`, `metricId`)
 _BASELINE = "mean_baseline"
 
 
@@ -158,45 +157,45 @@ def _number(value: float, signed: bool = False) -> str:
     return f'{"+" if signed and value > 0 else ""}{fmt_number(value, "f2")}'
 
 
-def _cell(record: Mapping, side: str) -> dict:
+def _cell(record: Mapping, side: str, metric: str) -> dict:
     """One error with its interval: `point [low ; high]`, cited to its Comparison."""
     model = record["tabular"]["models"][side]
-    value, interval = model[_METRIC], model["intervals"][_METRIC]
+    value, interval = model[metric], model["intervals"][metric]
     return {
         "text": f'{_number(value)} [{_number(interval["low"])} ; {_number(interval["high"])}]',
         "value": value, "low": interval["low"], "high": interval["high"],
-        "path": f"tabular.models.{side}.{_METRIC}", "record_id": record["comparison_id"], "format": "f2",
+        "path": f"tabular.models.{side}.{metric}", "record_id": record["comparison_id"], "format": "f2",
     }
 
 
-def _difference(record: Mapping) -> dict:
+def _difference(record: Mapping, metric: str) -> dict:
     """The candidate's error minus the reference's, with its paired interval."""
-    delta = record["tabular"]["differences"][_METRIC]
+    delta = record["tabular"]["differences"][metric]
     return {
         "text": f'{_number(delta["point"], True)} [{_number(delta["low"], True)} ; {_number(delta["high"], True)}]',
         "value": delta["point"], "low": delta["low"], "high": delta["high"],
-        "path": f"tabular.differences.{_METRIC}.point", "record_id": record["comparison_id"], "format": "f2",
+        "path": f"tabular.differences.{metric}.point", "record_id": record["comparison_id"], "format": "f2",
     }
 
 
-def _criterion(criterion: Mapping | None, record: Mapping, configuration: str) -> dict:
+def _criterion(criterion: Mapping | None, record: Mapping, configuration: str, metric: str) -> dict:
     """The criterion on one side: its status and its bound, the reference's error less the minimum share."""
     from .journey import criterion_assessment
 
     status = criterion_assessment(criterion, record, configuration=configuration)["status"]
-    reference = record["tabular"]["models"]["control"][_METRIC]
+    reference = record["tabular"]["models"]["control"][metric]
     minimum = criterion["min_share"] if criterion is not None else None
     bound = None if minimum is None else reference * (1 - minimum)
     return {"status": status, "bound": None if bound is None else {
         "text": _number(bound), "value": bound, "reference": reference, "minimum": minimum,
-        "path": f"tabular.models.control.{_METRIC}", "record_id": record["comparison_id"], "format": "f2",
+        "path": f"tabular.models.control.{metric}", "record_id": record["comparison_id"], "format": "f2",
     }}
 
 
 def claims(study: Path, steps: Mapping, declaration: Mapping, comparison: Mapping | None) -> dict | None:
     """"What the study can claim" once the conclusion's Decision applies, else null."""
     from ...core import study as layout
-    from .journey import applied_criterion
+    from .journey import applied_criterion, error_measure
 
     rows = {row["step"]: row for row in steps["list"]}
     concluded = rows.get("conclusion", {}).get("decision")
@@ -212,6 +211,8 @@ def claims(study: Path, steps: Mapping, declaration: Mapping, comparison: Mappin
     compared = comparison["choice"]["by_candidate"]
     development = {name: records[compared[name]] for name in ("linear", *comparison["choice"]["variants"])}
     criterion = applied_criterion(declaration, steps)
+    # The old end table reads the error measure of the study (`devFinal`, `metricId`): the adopted one, MAE by default.
+    metric = error_measure(declaration, (rows.get("error_metric", {}).get("decision") or {}).get("option_id"))
     conclusion = {
         "decision_id": decision["decision_id"], "verdict": decision["option_id"], "text": decision["option"],
         "channel": decision["words"]["channel"],
@@ -219,34 +220,34 @@ def claims(study: Path, steps: Mapping, declaration: Mapping, comparison: Mappin
     if comparison["conclusion"]["comparison"] is None:
         # The reference was chosen and the final test stays sealed: development errors only, no difference to claim.
         configurations = [
-            {"configuration": name, "chosen": False, "development": _cell(record, "candidate"), "final": None}
+            {"configuration": name, "chosen": False, "development": _cell(record, "candidate", metric), "final": None}
             for name, record in development.items()
         ]
         configurations.append({
-            "configuration": _BASELINE, "chosen": True, "development": _cell(development["linear"], "control"), "final": None,
+            "configuration": _BASELINE, "chosen": True, "development": _cell(development["linear"], "control", metric), "final": None,
         })
         return {
-            "conclusion": conclusion, "metric": _METRIC, "unit": declaration["target_unit"],
+            "conclusion": conclusion, "metric": metric, "unit": declaration["target_unit"],
             "configurations": configurations, "difference": None, "criterion": None,
         }
     final = records[comparison["conclusion"]["comparison"]]
     configurations = [
-        {"configuration": name, "chosen": name == chosen, "development": _cell(record, "candidate"),
-         "final": _cell(final, "candidate") if name == chosen else None}
+        {"configuration": name, "chosen": name == chosen, "development": _cell(record, "candidate", metric),
+         "final": _cell(final, "candidate", metric) if name == chosen else None}
         for name, record in development.items()
     ]
     configurations.append({
-        "configuration": _BASELINE, "chosen": False, "development": _cell(development[chosen], "control"),
-        "final": _cell(final, "control"),
+        "configuration": _BASELINE, "chosen": False, "development": _cell(development[chosen], "control", metric),
+        "final": _cell(final, "control", metric),
     })
     return {
         "conclusion": conclusion,
-        "metric": _METRIC,
+        "metric": metric,
         "unit": declaration["target_unit"],
         "configurations": configurations,
-        "difference": {"configuration": chosen, "development": _difference(development[chosen]), "final": _difference(final)},
+        "difference": {"configuration": chosen, "development": _difference(development[chosen], metric), "final": _difference(final, metric)},
         "criterion": {
-            "development": _criterion(criterion, development[chosen], chosen),
-            "final": _criterion(criterion, final, chosen),
+            "development": _criterion(criterion, development[chosen], chosen, metric),
+            "final": _criterion(criterion, final, chosen, metric),
         },
     }

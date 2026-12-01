@@ -259,32 +259,39 @@ test("without choice_max a pause takes one offered alternative only", async (t) 
   assert.equal(calls.length, 1);
 });
 
-// "Change something" at the prediction moment: the person's own moment, proposed back verbatim, is the person's restatement.
+// "Change something" at the prediction moment: the person's change message, whole, is proposed back and is the restatement.
 const moment = "when the dealer orders the car, before it is built";
+const message = `  \u201c${moment}\u201d\n`;
 const predictionTime = read({ id: "prediction_time", position: { step_id: "prediction_time", n: 2, total: 14 } });
 
-test("a restated prediction moment is confirmed as the person's words, without the guide's provenance", async (t) => {
-  const { studies: [study] } = workspace(t, ["study"]);
-  const calls = recorder(t, predictionTime, predictionTime, success);
-  const typed = [`I would say ${moment}.`];
-  const args = { study, ...input, pause_id: "prediction_time", restatement: moment, words: typed };
-  const prepared = await toolOf(TOOL).prepareInvocation!({ input: args }, {}) as { confirmationMessages: { message: string } };
-  assert.deepEqual(prepared.confirmationMessages.message.split("\n"), [
-    "Current step", moment, ...typed, "Recorded as: your decision, typed in the chat and relayed by the guide · not authenticated",
-  ]);
-  assert.deepEqual(JSON.parse(await invokeAlone(TOOL, args)), answered);
-  assert.ok(calls[2].args.includes(`--restatement=${moment}`) && calls[2].args.includes(`--words=${typed[0]}`));
-});
+for (const [name, words] of [["picked", undefined], ["typed", ["Yes, that is the moment."]]] as const) {
+  test(`a restated prediction moment with a ${name} adoption is confirmed as the person's, without the guide's provenance`, async (t) => {
+    const { studies: [study] } = workspace(t, ["study"]);
+    const calls = recorder(t, predictionTime, predictionTime, success);
+    const args = { study, ...input, pause_id: "prediction_time", restatement: moment, moment_message: message, words };
+    const prepared = await toolOf(TOOL).prepareInvocation!({ input: args }, {}) as { confirmationMessages: { message: string } };
+    assert.deepEqual(prepared.confirmationMessages.message.split("\n"), [
+      "Current step", moment, ...(words ?? ["I adopt this decision"]),
+      `Recorded as: your decision, ${name} in the chat and relayed by the guide · not authenticated`,
+    ]);
+    assert.deepEqual(JSON.parse(await invokeAlone(TOOL, args)), answered);
+    const argv = calls[2].args;
+    assert.ok(argv.includes(`--restatement=${moment}`) && argv.includes(`--moment-message=${message}`));
+    assert.ok(argv.includes(`--channel=${words === undefined ? "chat_choice" : "chat_relayed"}`));
+  });
+}
 
 for (const [name, overrides, reply] of [
-  ["without the person's typed words", { pause_id: "prediction_time", restatement: moment }, predictionTime],
-  ["when the typed words do not hold it", { pause_id: "prediction_time", restatement: moment, words: ["Yes."] }, predictionTime],
-  ["at any other step", { restatement: moment, words: [`I would say ${moment}.`] }, read()],
+  ["for a fragment of the person's message", { restatement: moment, moment_message: `not ${moment}` }, predictionTime],
+  ["for a sentence that holds it", { restatement: moment, moment_message: `I would say ${moment}.` }, predictionTime],
+  ["without the person's message", { restatement: moment }, predictionTime],
+  ["without the restatement", { moment_message: message }, predictionTime],
+  ["at any other step", { pause_id: "split", restatement: moment, moment_message: message }, read()],
 ] as const) {
   test(`a restated moment is refused ${name} before a writer starts`, async (t) => {
     const { studies: [study] } = workspace(t, ["study"]);
     const calls = recorder(t, reply);
-    assert.match(await invokeAlone(TOOL, { study, ...input, ...overrides }), /RESTATEMENT_NOT_ACCEPTED/);
+    assert.match(await invokeAlone(TOOL, { study, ...input, pause_id: "prediction_time", ...overrides }), /RESTATEMENT_NOT_ACCEPTED/);
     assert.equal(calls.length, 1);
   });
 }

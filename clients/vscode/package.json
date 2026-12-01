@@ -256,7 +256,7 @@
         "toolReferenceName": "hypotrailAnswer",
         "displayName": "Answer a Hypotrail journey pause",
         "userDescription": "Records your answer to the current journey pause through the CLI. The final test always requires its own confirmation.",
-        "modelDescription": "Relays the person's answer to the current journey pause through the CLI. Give the pause and option IDs, the value ID if one was selected, and the Write sequence of the read. Use adopt or continue only for a choice the person made. For a picked label omit words; for a typed answer give the person's messages whole and unchanged. When the pause's restatement_by is guide, give the restatement you showed the person. At the prediction moment, a moment the person restated in their own words is given as restatement, verbatim from their typed words. For several alternatives picked together, give value_id variants:[...] with the picked IDs in the offered order. The final test always requires separate confirmation.",
+        "modelDescription": "Relays the person's answer to the current journey pause through the CLI. Give the pause and option IDs, the value ID if one was selected, and the Write sequence of the read. Use adopt or continue only for a choice the person made. For a picked label omit words; for a typed answer give the person's messages whole and unchanged. When the pause's restatement_by is guide, give the restatement you showed the person. At the prediction moment, a moment the person restated is given as restatement, with their change message, whole and unchanged, as moment_message; words are their adoption only. For several alternatives picked together, give value_id variants:[...] with the picked IDs in the offered order. The final test always requires separate confirmation.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
@@ -286,7 +286,11 @@
             },
             "restatement": {
               "type": "string",
-              "description": "When the pause's restatement_by is guide: your restatement of the value, exactly as you showed it to the person. At the prediction moment: the moment the person restated, verbatim from their words. Omit otherwise."
+              "description": "When the pause's restatement_by is guide: your restatement of the value, exactly as you showed it to the person. At the prediction moment: the moment the person restated, their change message without the whitespace and quotes around it. Omit otherwise."
+            },
+            "moment_message": {
+              "type": "string",
+              "description": "Only at the prediction moment, with restatement: the person's message that restates the moment, whole and unchanged."
             },
             "read_sequence": {
               "type": "integer",

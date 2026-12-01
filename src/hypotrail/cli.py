@@ -396,6 +396,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--restatement", nargs="?", const="", metavar="TEXT",
         help="the guide's restatement, shown to the person, for a value the read marks restatement_by guide",
     )
+    journey_answer.add_argument(
+        "--moment-message", nargs="?", const="", metavar="TEXT",
+        help="at the prediction moment: the person's message that restates the moment, as they typed it",
+    )
     journey_answer.add_argument("--read-sequence", nargs="?", metavar="N")
     journey_answer.add_argument("--request-id", nargs="?", metavar="ID")
     journey_answer.add_argument("--json", action="store_true", help="print one JSON object")
@@ -1275,6 +1279,17 @@ _PICKED_STEPS = (*_CHOICE_STEPS, "model_variant")
 _RESTATEMENT_LIMIT = 2000
 
 
+_QUOTES = "\"'\u201c\u201d\u2018\u2019\u00ab\u00bb"
+
+
+def _restated_moment(message: str) -> str:
+    """The moment a person restated: their whole message, without the whitespace and quotes around it."""
+    moment = message.strip()
+    while len(moment) >= 2 and moment[0] in _QUOTES and moment[-1] in _QUOTES:
+        moment = moment[1:-1].strip()
+    return moment
+
+
 def _journey_answer(args) -> int:
     from hypotrail.core import decisions, journey as guide, requests
     from hypotrail.core import study as layout
@@ -1307,6 +1322,16 @@ def _journey_answer(args) -> int:
         raise invalid from None
     if read_sequence < 0:
         raise invalid
+
+    if args.moment_message is not None and (
+        args.pause != "prediction_time" or args.restatement is None
+        or _restated_moment(args.moment_message) != args.restatement
+    ):
+        raise InvalidInputError(
+            "RESTATEMENT_NOT_ACCEPTED",
+            "A restated moment is the person's whole message, as they typed it: give it, and the same moment as restatement.",
+            stage="journey",
+        )
 
     def read_pause(*, step="current", value=None, **proof):
         current = layout.read_spec(args.study)
@@ -1344,15 +1369,10 @@ def _journey_answer(args) -> int:
             # The prediction moment changes no computation: the person's own moment, proposed back verbatim, is recorded
             # as the option text (spec v2 §4.2: "At the prediction moment after "Change something": the person's restated
             # moment").
-            moment = selection is not None and not guided and args.pause == "prediction_time" and args.restatement is not None
+            moment = selection is not None and not guided and args.moment_message is not None
             if guided and args.restatement is None:
                 raise InvalidInputError(
                     "RESTATEMENT_REQUIRED", "This value has no fixed restatement: give the guide's, as shown to the person.",
-                    stage="journey",
-                )
-            if moment and not any(args.restatement in text for text in args.words):
-                raise InvalidInputError(
-                    "RESTATEMENT_NOT_ACCEPTED", "A restated moment is the person's own: give it as it is in their typed words.",
                     stage="journey",
                 )
             if not guided and not moment and args.restatement is not None:

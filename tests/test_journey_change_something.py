@@ -30,7 +30,9 @@ ADOPT = "Do you adopt this decision?"
 
 
 MOMENT = "when the dealer orders the car, before it is built"
-TYPED = f"I would say {MOMENT}."
+# The person's change message, typed before the moment is proposed back: whitespace and quotes around it are dropped.
+MESSAGE = f"  \u201c{MOMENT}\u201d \n"
+CONFIRMED = "Yes, that is the moment."
 
 
 def _at_prediction_time(tmp_path, inputs):
@@ -41,19 +43,39 @@ def _at_prediction_time(tmp_path, inputs):
     return folder, read
 
 
-def test_a_restated_prediction_moment_is_recorded_as_the_persons_words_and_option(tmp_path, inputs):
+def _moment(study, read, *, message=MESSAGE, restatement=MOMENT, words=(), request_id="synthetic-moment", pause_id=None):
+    arguments = [
+        "journey", "answer", "--study", study, "--pause", pause_id or read["pause"]["id"], "--option", "adopt",
+        "--channel", "chat_relayed" if words else "chat_choice", "--read-sequence", read["write_sequence"],
+        "--request-id", request_id,
+    ]
+    if message is not None:
+        arguments += ["--moment-message", message]
+    if restatement is not None:
+        arguments += ["--restatement", restatement]
+    for text in words:
+        arguments += ["--words", text]
+    code, reply, err = run_json(*arguments)
+    assert code != 0 or err == "", err
+    return code, reply
+
+
+@pytest.mark.parametrize(("words", "channel"), (((), "chat_choice"), ((CONFIRMED,), "chat_relayed")))
+def test_a_restated_moment_is_the_option_and_its_adoption_is_recorded_as_at_every_step(tmp_path, inputs, words, channel):
     folder, read = _at_prediction_time(tmp_path, inputs)
-    code, reply = _answer(folder, read, restatement=MOMENT, words=(TYPED,), request_id="synthetic-moment")
+    code, reply = _moment(folder, read, words=words)
     assert code == 0, reply
     decision = reply["decision"]
     assert decision["question_id"] == "journey:prediction_time" and decision["option_id"] == "declared"
+    # The option keeps the person's change message, whole, without the whitespace and quotes around it.
     assert decision["option"] == MOMENT
     assert decision["question"] == f"{MOMENT}\n\n{ADOPT}"
-    assert decision["words"]["texts"] == [TYPED] and decision["words"]["channel"] == "chat_relayed"
+    # The adoption is its own act: a picked label, or the typed confirmation, never the earlier change message.
+    assert decision["words"]["texts"] == list(words or ["I adopt this decision"]) and decision["words"]["channel"] == channel
     # It is the person's restatement, not the guide's.
     assert decision["source"] is None and decision["author"] == "human"
-    assert MOMENT in reply["recorded"] and "typed in the chat" in reply["recorded"]
-    code, again = _answer(folder, read, restatement=MOMENT, words=(TYPED,), request_id="synthetic-moment")
+    assert MOMENT in reply["recorded"]
+    code, again = _moment(folder, read, words=words)
     assert code == 0 and again["replayed"] and again["decision"] == decision
 
 
@@ -61,7 +83,7 @@ def test_a_restated_prediction_moment_changes_no_computation(tmp_path, inputs):
     folder, read = _at_prediction_time(tmp_path, inputs)
     declared = tmp_path / "declared"
     shutil.copytree(folder, declared)
-    code, reply = _answer(folder, read, restatement=MOMENT, words=(TYPED,), request_id="synthetic-moment")
+    code, reply = _moment(folder, read)
     assert code == 0, reply
     code, reply = _answer(declared, read, request_id="synthetic-moment")
     assert code == 0, reply
@@ -77,18 +99,26 @@ def test_a_restated_prediction_moment_changes_no_computation(tmp_path, inputs):
         assert (kept["decision"] or {}).get("option_id") == (adopted["decision"] or {}).get("option_id")
 
 
-def test_a_restated_moment_needs_the_persons_typed_words_and_is_refused_at_any_other_step(tmp_path, inputs):
+@pytest.mark.parametrize(("message", "restatement"), (
+    (f"not {MOMENT}", MOMENT),  # a fragment the guide would extract from the message
+    (f"I would say {MOMENT}.", MOMENT),
+    (None, MOMENT),  # a restatement with no change message of the person's
+    (MESSAGE, None),  # a change message proposed back by no restatement
+))
+def test_a_restated_moment_is_the_persons_whole_message_and_nothing_else(tmp_path, inputs, message, restatement):
     folder, read = _at_prediction_time(tmp_path, inputs)
     before = write_journal.entries(folder)
-    for words in ((), ("Yes, that one.",)):
-        code, refused = _answer(folder, read, restatement=MOMENT, words=words, request_id="synthetic-moment-refused")
-        assert code != 0 and refused["error"]["code"] == "RESTATEMENT_NOT_ACCEPTED", refused
+    code, refused = _moment(folder, read, message=message, restatement=restatement, request_id="synthetic-moment-refused")
+    assert code != 0 and refused["error"]["code"] == "RESTATEMENT_NOT_ACCEPTED", refused
     assert write_journal.entries(folder) == before
+
+
+def test_a_restated_moment_is_refused_at_any_other_step(tmp_path):
     study, _ = _reach_split(tmp_path / "split")
     split = _read(study)
     assert split["pause"]["id"] == "split"
     before = write_journal.entries(study)
-    code, refused = _answer(study, split, restatement=MOMENT, words=(TYPED,), request_id="synthetic-split-moment")
+    code, refused = _moment(study, split, request_id="synthetic-split-moment")
     assert code != 0 and refused["error"]["code"] == "RESTATEMENT_NOT_ACCEPTED", refused
     assert write_journal.entries(study) == before
 
@@ -97,7 +127,7 @@ def test_the_path_quotes_a_restated_moment_and_the_declared_one_otherwise(tmp_pa
     folder, read = _at_prediction_time(tmp_path, inputs)
     declared = tmp_path / "declared"
     shutil.copytree(folder, declared)
-    code, reply = _answer(folder, read, restatement=MOMENT, words=(TYPED,), request_id="synthetic-moment")
+    code, reply = _moment(folder, read)
     assert code == 0, reply
     code, reply = _answer(declared, read, request_id="synthetic-moment")
     assert code == 0, reply
@@ -305,3 +335,131 @@ def test_change_something_at_the_preparation_offers_the_default_restated_by_the_
     path = _read(study, "path")["steps"]["list"]
     preparation = next(row for row in path if row["step"] == "preprocessing")
     assert preparation["state"] == "done" and preparation["decision"]["option_id"] == "default"
+
+
+# Steps 12 to 14 after each alternative: every walk reaches the end, through the final test and the conclusion.
+
+
+SENTENCE_BY_GUIDE = "You adopt the value picked, as the guide restates it here."
+
+
+def _respond(study, read, value=None, *, request_id):
+    """Adopt the pause of `read`, with a picked `value`, giving the guide's restatement where the read asks for one."""
+    pause = read["pause"]
+    picked = read_pause(study, "--step", pause["id"], "--value", value)["pause"] if value is not None else pause
+    arguments = [
+        "journey", "answer", "--study", study, "--pause", pause["id"], "--option", "adopt", "--channel", "chat_choice",
+        "--read-sequence", read["write_sequence"], "--request-id", request_id,
+        *(("--value", value) if value is not None else ()),
+        *(("--restatement", SENTENCE_BY_GUIDE) if picked.get("restatement_by") == "guide" else ()),
+    ]
+    code, reply, err = run_json(*arguments)
+    assert code == 0 and err == "", (pause["id"], reply)
+
+
+def _drive(study, picks):
+    """Answer every pause with `picks[step]`, the default otherwise, and run the work between pauses, up to the end.
+
+    Returns the work texts the read announced before each run, by step.
+    """
+    from _parity_late_walk import advance
+
+    announced = {}
+    for number in range(100):
+        read = read_pause(study)
+        pause = read["pause"]
+        request_id = f"synthetic-drive-{number}"
+        if pause is None:
+            current = read["steps"]["current"]
+            announced.setdefault(current["step"], "".join(segment["text"] for segment in current["work"]["text"]))
+            code, reply = advance(study, read["write_sequence"], request_id)
+            assert code == 0, (current["step"], reply)
+        elif pause["kind"] == "complete":
+            return announced
+        elif pause["kind"] == "action":
+            code, reply, err = run_json(
+                "journey", "answer", "--study", study, "--pause", pause["id"], "--option", "continue",
+                "--channel", "chat_choice", "--read-sequence", read["write_sequence"], "--request-id", request_id,
+            )
+            assert code == 0 and err == "", reply
+        elif pause["kind"] == "choice":
+            offered = [choice["id"] for choice in pause["choice_options"]]
+            value = picks.get(pause["id"])
+            if value is None:
+                value = next((choice["id"] for choice in pause["choice_options"] if choice.get("recommended")), offered[0])
+            assert value in offered, (pause["id"], value, offered)
+            _respond(study, read, value, request_id=request_id)
+        else:
+            assert pause["kind"] == "decision", (pause["id"], pause["kind"])
+            _respond(study, read, picks.get(pause["id"]), request_id=request_id)
+    pytest.fail("The walk did not reach the end")
+
+
+def _words(value):
+    return value if isinstance(value, str) else "".join(segment["text"] for segment in value)
+
+
+def _ended(study):
+    path = _read(study, "path")
+    assert path["steps"]["current"] is None
+    return path, {row["step"]: row for row in path["steps"]["list"]}
+
+
+THREE = 'variants:["ridge_stronger","drop_group:Engine","hgb"]'
+
+
+def test_a_walk_with_three_composed_variants_reaches_the_end(preparation_study, tmp_path):
+    origin, _ = preparation_study
+    study = tmp_path / "study"
+    shutil.copytree(origin, study)
+    announced = _drive(study, {"model_variant": THREE, "model_choice": "hgb", "conclusion": "adopt_model"})
+    # The third variant's fit is announced in the old engine's words, as the first two are.
+    assert "Next: the third variant model, run without asking you." in announced["model_variant"]
+    path, rows = _ended(study)
+    assert rows["model_variant"]["decision"]["option_id"] == THREE
+    assert rows["model_choice"]["decision"]["option_id"] == "hgb"
+    assert rows["final_test"]["state"] == "done" and rows["conclusion"]["decision"]["option_id"] == "adopt_model"
+    assert [row["configuration"] for row in path["claims"]["configurations"]] == [
+        "linear", "ridge_stronger", "drop_group:Engine", "hgb", "mean_baseline",
+    ]
+
+
+def test_a_walk_with_the_default_preparation_reaches_the_end(preparation_study, tmp_path):
+    origin, _ = preparation_study
+    study = tmp_path / "study"
+    shutil.copytree(origin, study)
+    _drive(study, {"preprocessing": "default", "conclusion": "adopt_model"})
+    _, rows = _ended(study)
+    assert rows["preprocessing"]["decision"]["option_id"] == "default"
+    # The path says what was adopted, in the old engine's words for the default, not the draft's log transform.
+    assert _words(rows["preprocessing"]["value_words"]) == "Default preparation: nothing added, grouped, capped, or transformed."
+    assert rows["final_test"]["state"] == "done" and rows["conclusion"]["state"] == "done"
+
+
+@pytest.fixture
+def fresh_study(tmp_path, monkeypatch):
+    return late_walk_study(tmp_path, monkeypatch)
+
+
+def test_a_walk_with_the_rmse_reaches_the_end_and_reads_the_rmse(fresh_study):
+    _drive(fresh_study, {"error_metric": "rmse", "conclusion": "adopt_model"})
+    path, rows = _ended(fresh_study)
+    assert rows["error_metric"]["decision"]["option_id"] == "rmse"
+    assert rows["success_criterion"]["decision"]["option_id"].startswith("rmse_reduction:")
+    claims = path["claims"]
+    assert claims["metric"] == "rmse"
+    # No line of the path names the mean absolute error once the RMSE is adopted.
+    assert not [_words(row["value_words"]) for row in path["steps"]["list"] if "absolute" in _words(row["value_words"] or "")]
+    chosen = next(row for row in claims["configurations"] if row["chosen"])
+    assert chosen["final"]["path"].endswith(".rmse") and claims["difference"]["final"]["path"].endswith(".rmse.point")
+    assert claims["criterion"]["final"]["bound"]["path"].endswith(".rmse")
+
+
+def test_the_path_model_headline_reads_the_adopted_measure():
+    from hypotrail.ml.tabular.journey import path_model_headline_fields
+
+    models = {"models": {"fit.linear": {"mae": 1.2, "rmse": 1.6}, "fit.baseline": {"mae": 3, "rmse": 4}}, "unit": "mpg"}
+    assert path_model_headline_fields(models, "fit.linear", "RMSE", "rmse") == {
+        "metric": "RMSE", "value": "1.60 mpg", "baseline": "4 mpg",
+    }
+    assert path_model_headline_fields(models, "fit.linear", "error")["value"] == "1.20 mpg"

@@ -179,6 +179,7 @@ type JourneyAnswer = {
   valueId?: string;
   words?: string[];
   restatement?: string;
+  momentMessage?: string;
   requestId: string;
   readSequence: number;
 };
@@ -189,6 +190,7 @@ export async function answerJourney(root: string, study: string, answer: Journey
     ...(answer.valueId === undefined ? [] : [`--value=${answer.valueId}`]),
     ...(answer.words ?? []).map((message) => `--words=${message}`),
     ...(answer.restatement === undefined ? [] : [`--restatement=${answer.restatement}`]),
+    ...(answer.momentMessage === undefined ? [] : [`--moment-message=${answer.momentMessage}`]),
     `--channel=${answer.words === undefined ? "chat_choice" : "chat_relayed"}`,
     `--request-id=${answer.requestId}`, `--read-sequence=${answer.readSequence}`, "--json",
   ], contract.write_timeout_ms);

@@ -1214,6 +1214,9 @@ def path_words(x: Evidence) -> None:
                     "rows": _record(identifier, "values.n_rows", values["n_rows"], "int"),
                     "duplicates": _record(identifier, "values.duplicates.n_rows", values["duplicates"]["n_rows"], "int"),
                 })])
+        elif step == "preprocessing" and decision and decision["option_id"] == "default":
+            # The old engine's words for the default preparation, adopted instead of the draft.
+            words = line([report["preparation_default"]])
         elif step == "preprocessing" and decision:
             draft = quality_verdicts(x) or {"columns": []}
             logs = [column["column"] for column in draft["columns"] if "log_transform" in column["parameters"]]

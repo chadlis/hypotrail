@@ -280,9 +280,12 @@ def test_the_word_bound_applies_to_the_guide_s_own_words_and_never_to_the_engine
 def test_change_something_proposes_the_persons_moment_back_and_composes_a_set_of_picked_alternatives():
     instructions = guide()
     for rule in (
-        "At the prediction moment, the person restates the moment in their own words: show their moment, verbatim as they typed it, as the "
-        "quoted block above the closed question, with no option recommended.",
-        "When they adopt it, call `hypotrail_answer` with that moment, unchanged, as `restatement`, and their typed messages as `words`.",
+        "At the prediction moment, the person restates the moment in their own words: show their whole message, as they typed it, without "
+        "the spaces and quotes around it, as the quoted block above the closed question, with no option recommended.",
+        "Never shorten it or pick a part of it.",
+        "Their adoption is a new answer to that question, recorded as at every other pause: when they adopt it, call `hypotrail_answer` "
+        "with that moment as `restatement` and their earlier message, whole and unchanged, as `moment_message`; give `words` only for a "
+        "typed adoption.",
         "It is recorded as the person's own restatement, not yours.",
         'At any other pause with neither, this version cannot record a value other than the one proposed: say that a changed value is '
         '"not supported in this version", that nothing is recorded, and ask the closed question again.',

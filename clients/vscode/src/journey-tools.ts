@@ -11,6 +11,7 @@ type AnswerInput = {
   value_id?: unknown;
   words?: unknown;
   restatement?: unknown;
+  moment_message?: unknown;
   read_sequence?: unknown;
 };
 
@@ -63,8 +64,21 @@ const restatementRequired = { code: "RESTATEMENT_REQUIRED", message: "This value
 const restatementNotAccepted = { code: "RESTATEMENT_NOT_ACCEPTED", message: "This answer records the engine's own restatement: give none." };
 const GUIDE_PROVENANCE = "Restatement written by the guide in the chat, shown to you";
 const RESTATEMENT_LIMIT = 2000;
-// At the prediction moment the person's own moment is proposed back verbatim: it must be in their typed words.
-const momentNotTyped = { code: "RESTATEMENT_NOT_ACCEPTED", message: "A restated moment is the person's own: give it as it is in their typed words." };
+// At the prediction moment the person's change message, whole, is proposed back: it is the restatement once the
+// whitespace and quotes around it are dropped, as the CLI checks it again.
+const momentNotTheirs = {
+  code: "RESTATEMENT_NOT_ACCEPTED",
+  message: "A restated moment is the person's whole message, as they typed it: give it, and the same moment as restatement.",
+};
+const QUOTES = "\"'\u201c\u201d\u2018\u2019\u00ab\u00bb";
+
+function restatedMoment(message: string): string {
+  let moment = message.trim();
+  while (moment.length >= 2 && QUOTES.includes(moment[0]) && QUOTES.includes(moment[moment.length - 1])) {
+    moment = moment.slice(1, -1).trim();
+  }
+  return moment;
+}
 const finalTestUnconfirmed = { code: "FINAL_TEST_NOT_CONFIRMED", message: "The final test was not confirmed." };
 
 function validWords(words: unknown): words is string[] | undefined {
@@ -99,6 +113,7 @@ type Ready = {
   valueId?: string;
   words?: string[];
   restatement?: string;
+  momentMessage?: string;
   guided: boolean;
   readSequence: number;
 };
@@ -112,10 +127,11 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   }
   const current = await readJourney(ROOT, study, "pause", "current");
   if (current.outcome !== "success") return fromCli(current, false);
-  const { pause_id, option_id, value_id, words, restatement, read_sequence } = input;
+  const { pause_id, option_id, value_id, words, restatement, moment_message, read_sequence } = input;
   if (!nonempty(pause_id) || !nonempty(option_id) || (value_id !== undefined && !nonempty(value_id))
       || (restatement !== undefined && (typeof restatement !== "string" || restatement.replace(/[\s\x1c-\x1f\x85]/g, "") === ""
         || [...restatement].length > RESTATEMENT_LIMIT))
+      || (moment_message !== undefined && (typeof moment_message !== "string" || moment_message.trim() === ""))
       || !validWords(words) || typeof read_sequence !== "number" || !Number.isSafeInteger(read_sequence) || read_sequence < 0) {
     return badArgument;
   }
@@ -142,14 +158,16 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
     return unoffered;
   }
   const guided = pause.restatement_by === "guide";
-  const moment = !guided && pause.id === "prediction_time" && restatement !== undefined;
+  const moment = moment_message !== undefined;
+  if (moment && (guided || pause.id !== "prediction_time" || restatement === undefined
+      || restatedMoment(moment_message as string) !== restatement)) return momentNotTheirs;
   if (guided && restatement === undefined) return restatementRequired;
-  if (moment && !(words ?? []).some((message) => message.includes(restatement as string))) return momentNotTyped;
   if (!guided && !moment && restatement !== undefined) return restatementNotAccepted;
   const steps = records(object(current.object.steps)?.list);
   return {
     study, pause, steps, label: option.label, pauseId: pause_id, optionId: option_id, valueId: value_id, words,
-    restatement: restatement as string | undefined, guided, readSequence: read_sequence,
+    restatement: restatement as string | undefined, momentMessage: moment ? moment_message as string : undefined,
+    guided, readSequence: read_sequence,
   };
 }
 
@@ -190,6 +208,7 @@ export const answerTool: vscode.LanguageModelTool<AnswerInput> = {
     }
     const outcome = await answerJourney(ROOT, ready.study, {
       pauseId: ready.pauseId, optionId: ready.optionId, valueId: ready.valueId, words: ready.words, restatement: ready.restatement,
+      momentMessage: ready.momentMessage,
       requestId: newRequestId(), readSequence: ready.readSequence,
     });
     if (outcome.outcome === "no_answer") {

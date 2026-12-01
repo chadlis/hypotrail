@@ -1060,10 +1060,10 @@ def _comparison_steps(study, spec, declaration, journal, continued, measure, cop
         return found
     found["decisions"].append(adopted)
     after_variants = late.written_after(journal, adopted["write_sequence"])
-    lines = work["variants"]["progress"]
+    lines = _variant_progress(copy, len(selected))
     variants = late.fit_progress(
         study, spec, selected, after_variants, measure,
-        {name: ("", lines[index] if index < len(lines) else "") for index, name in enumerate(selected)},
+        {name: ("", lines[index]) for index, name in enumerate(selected)},
     )
     variant_results = [variants.fitted[name].assessment_id for name in selected if name in variants.fitted and variants.fitted[name].assessment_id]
     found["completion"][_MODEL_VARIANT] = {"complete": variants.complete, "results": variant_results}
@@ -1141,6 +1141,16 @@ def _comparison_steps(study, spec, declaration, journal, continued, measure, cop
     return found
 
 
+def _variant_progress(copy: Mapping, count: int) -> list[str]:
+    """The progress line of each variant's fit. The twin has the first two; a third is the second's line with the old
+    engine's words for the third variant model (`audience.activity_words`)."""
+    lines = list(copy["comparison_work"]["variants"]["progress"])
+    ordinals = copy["audience"]["activity_variants"]
+    while len(lines) < count:
+        lines.append(lines[1].replace(ordinals["2"], ordinals[str(len(lines) + 1)], 1))
+    return lines[:max(count, len(lines))]
+
+
 def _variant_templates(context, offer, copy) -> dict:
     """The Variants digest, proposal and the fits the adoption starts, for the drafted pair (state 12 of the approved twin)."""
     from . import comparison_steps as late
@@ -1150,7 +1160,7 @@ def _variant_templates(context, offer, copy) -> dict:
     signal = copy["comparison_work"]["variants"]["signal"].format(features=context.pop("_signal", ""))
     draft = context.pop("_draft", ())
     reason = preparation["ebm_recommendation"].format(signal=signal)
-    lines = offer["lines"]
+    lines = _variant_progress(copy, len(draft))
     scoring = [f"--scorer={late.scorer_id(offer['measure'])}", f"--references={late.assess.REFERENCES_ID}"]
     commands, shown = [], []
     for index, name in enumerate(draft):
@@ -1158,7 +1168,7 @@ def _variant_templates(context, offer, copy) -> dict:
             {"command": "run", "arguments": ["ml", f"--config={name}", f"--partition={DEV}"]},
             {"command": "assess", "arguments": list(scoring)},
         ]
-        shown += ["", lines[index] if index < len(lines) else ""]
+        shown += ["", lines[index]]
     return {
         "digest": [
             guide_copy["decision_summary"][_MODEL_VARIANT], guide_copy["recommendation"].format(reason=reason),
@@ -1488,13 +1498,13 @@ def path_target_headline_fields(values: Mapping) -> dict[str, str] | None:
     return {"value": f"{mean}{unit}"} if mean is not None else None
 
 
-def path_model_headline_fields(values: Mapping, model: str | None, metric: str) -> dict[str, str] | None:
-    """Bind the chosen model's MAE and the baseline MAE from the same evidence."""
+def path_model_headline_fields(values: Mapping, model: str | None, metric: str, measure: str = "mae") -> dict[str, str] | None:
+    """Bind the chosen model's error and the baseline's, in the adopted measure (`mae` or `rmse`), from the same evidence."""
     if not model or model == "fit.baseline":
         return None
     models = values.get("models") or {}
-    chosen = _headline_number((models.get(model) or {}).get("mae"))
-    baseline = _headline_number((models.get("fit.baseline") or {}).get("mae"))
+    chosen = _headline_number((models.get(model) or {}).get(measure))
+    baseline = _headline_number((models.get("fit.baseline") or {}).get(measure))
     unit = f' {values["unit"]}' if values.get("unit") else ""
     if chosen is None or baseline is None:
         return None
