@@ -3347,10 +3347,15 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                     "02-prediction_time-pause.json",
                     "4580d2d6d5b4365e9683aa56a1c1bb1b0fd78ecacf65b35a068a399306c64e7a",
                 ),
-                "split_pause": _approved_pause_copy(
-                    "04-split-pause.json",
-                    "7bcaf6752ee32f881a6eb69195fd87e3b3cf5fb276695e9824bbc97ad5ae7075",
-                ),
+                "split_pause": {
+                    **_approved_pause_copy(
+                        "04-split-pause.json",
+                        "7bcaf6752ee32f881a6eb69195fd87e3b3cf5fb276695e9824bbc97ad5ae7075",
+                    ),
+                    # Neither the twin nor the old engine has this text. Spec v2 §4.1: "Only the split has no alternative
+                    # in the chat: the guide relays `pause.change_note` (a new revision of the Workload; a person makes it)."
+                    "change_note": "A changed split needs a new revision of the Workload; a person makes it.",
+                },
                 "split_work": _approved_split_work(),
                 "structural_work": _approved_structural_work(),
                 "training_work": _approved_training_work(),
