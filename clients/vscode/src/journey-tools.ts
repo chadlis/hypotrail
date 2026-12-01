@@ -11,6 +11,7 @@ type AnswerInput = {
   value_id?: unknown;
   words?: unknown;
   restatement?: unknown;
+  moment_message?: unknown;
   read_sequence?: unknown;
 };
 
@@ -63,12 +64,58 @@ const restatementRequired = { code: "RESTATEMENT_REQUIRED", message: "This value
 const restatementNotAccepted = { code: "RESTATEMENT_NOT_ACCEPTED", message: "This answer records the engine's own restatement: give none." };
 const GUIDE_PROVENANCE = "Restatement written by the guide in the chat, shown to you";
 const RESTATEMENT_LIMIT = 2000;
+// At the prediction moment the person's change message, whole, is proposed back: it is the restatement once the
+// whitespace and quotes around it are dropped, as the CLI checks it again.
+const momentNotTheirs = {
+  code: "RESTATEMENT_NOT_ACCEPTED",
+  message: "A restated moment is the person's whole message, as they typed it: give it, and the same moment as restatement.",
+};
+const adoptionRepeatsMoment = {
+  code: "RESTATEMENT_NOT_ACCEPTED",
+  message: "A typed adoption is the person's answer to the closed question, not their moment message again.",
+};
+// The quote pairs a restated moment may be wrapped in and the whitespace around it, as the CLI trims them
+// (`_restated_moment` in `src/hypotrail/cli.py`).
+const QUOTE_PAIRS = ["\"\"", "''", "\u201c\u201d", "\u2018\u2019", "\u00ab\u00bb"];
+const SPACES = " \t\r\n\u00a0";
+
+function stripSpaces(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && SPACES.includes(text[start])) start += 1;
+  while (end > start && SPACES.includes(text[end - 1])) end -= 1;
+  return text.slice(start, end);
+}
+
+function restatedMoment(message: string): string {
+  const moment = stripSpaces(message);
+  const pair = QUOTE_PAIRS.find((quotes) => moment.length >= 2 && moment[0] === quotes[0] && moment[moment.length - 1] === quotes[1]);
+  const inner = moment.slice(1, -1);
+  return pair !== undefined && !inner.includes(pair[0]) && !inner.includes(pair[1]) ? stripSpaces(inner) : moment;
+}
+
 const finalTestUnconfirmed = { code: "FINAL_TEST_NOT_CONFIRMED", message: "The final test was not confirmed." };
 
 function validWords(words: unknown): words is string[] | undefined {
   return words === undefined
     || (Array.isArray(words) && words.length > 0 && words.every(nonempty)
       && words.reduce((count, message) => count + [...message].length, 0) <= contract.words_limit_characters);
+}
+
+// A value composed of several picked alternatives (the variant kinds): distinct, in the offered order, at most `choice_max`.
+function composed(pause: RecordValue, valueId: string): boolean {
+  const offered = records(pause.choice_options).map((choice) => choice.id);
+  const limit = pause.choice_max;
+  if (typeof limit !== "number" || !valueId.startsWith("variants:")) return false;
+  let picked: unknown;
+  try {
+    picked = JSON.parse(valueId.slice("variants:".length));
+  } catch {
+    return false;
+  }
+  if (!Array.isArray(picked) || picked.length < 1 || picked.length > limit) return false;
+  const positions = picked.map((kind) => offered.indexOf(kind));
+  return positions.every((position, index) => position >= 0 && (index === 0 || position > positions[index - 1]));
 }
 
 type Ready = {
@@ -81,6 +128,8 @@ type Ready = {
   valueId?: string;
   words?: string[];
   restatement?: string;
+  momentMessage?: string;
+  guided: boolean;
   readSequence: number;
 };
 
@@ -93,10 +142,11 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   }
   const current = await readJourney(ROOT, study, "pause", "current");
   if (current.outcome !== "success") return fromCli(current, false);
-  const { pause_id, option_id, value_id, words, restatement, read_sequence } = input;
+  const { pause_id, option_id, value_id, words, restatement, moment_message, read_sequence } = input;
   if (!nonempty(pause_id) || !nonempty(option_id) || (value_id !== undefined && !nonempty(value_id))
       || (restatement !== undefined && (typeof restatement !== "string" || restatement.replace(/[\s\x1c-\x1f\x85]/g, "") === ""
         || [...restatement].length > RESTATEMENT_LIMIT))
+      || (moment_message !== undefined && (typeof moment_message !== "string" || stripSpaces(moment_message) === ""))
       || !validWords(words) || typeof read_sequence !== "number" || !Number.isSafeInteger(read_sequence) || read_sequence < 0) {
     return badArgument;
   }
@@ -108,7 +158,7 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   // A picked choice is read again with its value: the core may name the selected decision value by its own id.
   let selected = false;
   if (value_id !== undefined && value_id !== object(pause.value)?.id) {
-    if (!records(pause.choice_options).some((choice) => choice.id === value_id)) return unoffered;
+    if (!records(pause.choice_options).some((choice) => choice.id === value_id) && !composed(pause, value_id)) return unoffered;
     const reread = await readJourney(ROOT, study, "pause", pause_id, value_id);
     if (reread.outcome !== "success") return fromCli(reread, false);
     pause = object(reread.object.pause);
@@ -123,12 +173,20 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
     return unoffered;
   }
   const guided = pause.restatement_by === "guide";
+  const moment = moment_message !== undefined;
+  if (moment && (guided || pause.id !== "prediction_time" || restatement === undefined
+      || restatedMoment(moment_message as string) !== restatement)) return momentNotTheirs;
+  // The adoption answers the closed question asked after the moment was shown back: it is another message.
+  if (moment && (words ?? []).some((message) => restatedMoment(message) === restatedMoment(moment_message as string))) {
+    return adoptionRepeatsMoment;
+  }
   if (guided && restatement === undefined) return restatementRequired;
-  if (!guided && restatement !== undefined) return restatementNotAccepted;
+  if (!guided && !moment && restatement !== undefined) return restatementNotAccepted;
   const steps = records(object(current.object.steps)?.list);
   return {
     study, pause, steps, label: option.label, pauseId: pause_id, optionId: option_id, valueId: value_id, words,
-    restatement: restatement as string | undefined, readSequence: read_sequence,
+    restatement: restatement as string | undefined, momentMessage: moment ? moment_message as string : undefined,
+    guided, readSequence: read_sequence,
   };
 }
 
@@ -138,7 +196,7 @@ function confirmation(ready: Ready): string {
   const where = position && nonempty(name) ? `Step ${position.n}/${position.total} · ${name}` : "Current step";
   const statement = ready.restatement ?? (text(object(ready.pause.value)?.words) || text(ready.pause.question));
   const mode = ready.words === undefined ? "picked" : "typed";
-  return [where, statement, ...(ready.restatement === undefined ? [] : [GUIDE_PROVENANCE]), ...(ready.words ?? [ready.label]),
+  return [where, statement, ...(ready.guided ? [GUIDE_PROVENANCE] : []), ...(ready.words ?? [ready.label]),
     `Recorded as: your decision, ${mode} in the chat and relayed by the guide · not authenticated`].join("\n");
 }
 
@@ -169,6 +227,7 @@ export const answerTool: vscode.LanguageModelTool<AnswerInput> = {
     }
     const outcome = await answerJourney(ROOT, ready.study, {
       pauseId: ready.pauseId, optionId: ready.optionId, valueId: ready.valueId, words: ready.words, restatement: ready.restatement,
+      momentMessage: ready.momentMessage,
       requestId: newRequestId(), readSequence: ready.readSequence,
     });
     if (outcome.outcome === "no_answer") {

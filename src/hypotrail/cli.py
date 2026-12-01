@@ -396,6 +396,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--restatement", nargs="?", const="", metavar="TEXT",
         help="the guide's restatement, shown to the person, for a value the read marks restatement_by guide",
     )
+    journey_answer.add_argument(
+        "--moment-message", nargs="?", const="", metavar="TEXT",
+        help="at the prediction moment: the person's message that restates the moment, as they typed it",
+    )
     journey_answer.add_argument("--read-sequence", nargs="?", metavar="N")
     journey_answer.add_argument("--request-id", nargs="?", metavar="ID")
     journey_answer.add_argument("--json", action="store_true", help="print one JSON object")
@@ -1255,15 +1259,40 @@ _TYPED_PROPOSALS = {
     "feature_availability": ('keep:[]', 'keep:["acceleration"]'),
     "split": ("declared",),
     "error_metric": ("mae", "rmse"),
-    "preprocessing": ("draft",),
+    "preprocessing": ("draft", "default"),
     "model_variant": ('variants:["ridge_nested_cv","ebm"]', 'variants:["ridge_nested_cv"]'),
     "final_test": ("open",),
 }
+
+
+def _typed_proposal(step: str, option_id: str | None) -> bool:
+    """Whether an adopted value id is one the step's Decision pause may record; the read checks a composed variant set."""
+    if step == "model_variant" and isinstance(option_id, str) and option_id.startswith("variants:"):
+        return True
+    return option_id in _TYPED_PROPOSALS.get(step, ())
+
+
 # Steps whose pause is a free choice: the person picks a value, then adopts its proposal (`--value`).
 _CHOICE_STEPS = ("success_criterion", "model_choice", "conclusion")
 # The Variants picker is a choice when only the tuned ridge is drafted (D-620, lifted by owner decision "A").
 _PICKED_STEPS = (*_CHOICE_STEPS, "model_variant")
 _RESTATEMENT_LIMIT = 2000
+
+
+# The quote pairs a restated moment may be wrapped in, opening then closing, and the whitespace around it; the chat tool
+# (`clients/vscode/src/journey-tools.ts`) trims with the same sets.
+_QUOTE_PAIRS = ('""', "''", "\u201c\u201d", "\u2018\u2019", "\u00ab\u00bb")
+_SPACES = " \t\r\n\u00a0"
+
+
+def _restated_moment(message: str) -> str:
+    """The moment a person restated: their whole message, without the whitespace around it and at most one matched pair
+    of quotes that wraps all of it (a quote of that pair inside the message keeps it whole)."""
+    moment = message.strip(_SPACES)
+    pair = next((pair for pair in _QUOTE_PAIRS if len(moment) >= 2 and moment[0] == pair[0] and moment[-1] == pair[1]), None)
+    if pair is not None and not set(pair) & set(moment[1:-1]):
+        moment = moment[1:-1].strip(_SPACES)
+    return moment
 
 
 def _journey_answer(args) -> int:
@@ -1299,6 +1328,25 @@ def _journey_answer(args) -> int:
     if read_sequence < 0:
         raise invalid
 
+    if args.moment_message is not None and (
+        args.pause != "prediction_time" or args.restatement is None
+        or _restated_moment(args.moment_message) != args.restatement
+    ):
+        raise InvalidInputError(
+            "RESTATEMENT_NOT_ACCEPTED",
+            "A restated moment is the person's whole message, as they typed it: give it, and the same moment as restatement.",
+            stage="journey",
+        )
+    if args.moment_message is not None and any(
+        _restated_moment(text) == _restated_moment(args.moment_message) for text in args.words
+    ):
+        # The adoption answers the closed question asked after the moment was shown back: it is another message.
+        raise InvalidInputError(
+            "RESTATEMENT_NOT_ACCEPTED",
+            "A typed adoption is the person's answer to the closed question, not their moment message again.",
+            stage="journey",
+        )
+
     def read_pause(*, step="current", value=None, **proof):
         current = layout.read_spec(args.study)
         evaluator.refuse_protected(current, stage="journey")
@@ -1332,15 +1380,22 @@ def _journey_answer(args) -> int:
                 option_id = selection["option_id"]
                 label = selection.get("label", option)
             guided = selection is not None and selection.get("restatement_by") == "guide"
+            # The prediction moment changes no computation: the person's own moment, proposed back verbatim, is recorded
+            # as the option text (spec v2 §4.2: "At the prediction moment after "Change something": the person's restated
+            # moment").
+            moment = selection is not None and not guided and args.moment_message is not None
             if guided and args.restatement is None:
                 raise InvalidInputError(
                     "RESTATEMENT_REQUIRED", "This value has no fixed restatement: give the guide's, as shown to the person.",
                     stage="journey",
                 )
-            if not guided and args.restatement is not None:
+            if not guided and not moment and args.restatement is not None:
                 raise InvalidInputError(
                     "RESTATEMENT_NOT_ACCEPTED", "This answer records the engine's own restatement: give none.", stage="journey",
                 )
+            if moment:
+                question = f"{args.restatement}\n\n{question.rsplit(chr(10) * 2, 1)[-1]}"
+                option = args.restatement
             if guided:
                 # Owner decision "A" (chadlis/hypotrail#75, comment 7282959254): the guide's sentence, verbatim.
                 question = f"{args.restatement}\n\n{question}"
@@ -1354,9 +1409,9 @@ def _journey_answer(args) -> int:
             label = guide.adoption_label() if args.option == "adopt" else option
             if args.restatement is not None:
                 question = f'{args.restatement}\n\n{question.rsplit(chr(10) * 2, 1)[-1]}'
-                if args.pause == "conclusion":
+                if args.pause in ("conclusion", "prediction_time"):
                     option = args.restatement
-            guided = args.restatement is not None
+            guided = args.restatement is not None and args.pause != "prediction_time"
         return {
             "question": question, "option": option, "author": "human",
             "source": decisions.GUIDE_RESTATEMENT_SOURCE if guided else None, "cited_ids": sorted(set(citations)),
@@ -1863,7 +1918,7 @@ def _replayed_journey_option(args, recorded):
     if args.option == "adopt" and args.pause in _TYPED_PROPOSALS:
         if recorded.get("question_id") != f"journey:{args.pause}" or args.value not in (None, option_id):
             return None
-        return option_id if option_id in _TYPED_PROPOSALS[args.pause] else None
+        return option_id if _typed_proposal(args.pause, option_id) else None
     if args.value is None:
         return args.option
     if args.pause in ("model_choice", "conclusion") and args.option == "adopt":
@@ -1876,15 +1931,15 @@ def _replayed_journey_option(args, recorded):
 
 def _verified_journey_proposal(pause, option_id, read_pause):
     step = pause["id"]
-    if pause["kind"] != "decision" or option_id not in _TYPED_PROPOSALS.get(step, ()):
+    if pause["kind"] != "decision" or not _typed_proposal(step, option_id):
         return None
     if step in ("prediction_time", "split", "final_test"):
         from hypotrail.ml.tabular import journey
 
         return journey.declared_choice(pause, option_id)
     active = (pause.get("value") or {}).get("id")
-    alternate = step in ("error_metric", "feature_availability")
-    if active not in _TYPED_PROPOSALS[step] or (active != option_id and not alternate):
+    alternate = step in ("error_metric", "feature_availability", "model_variant", "preprocessing")
+    if not _typed_proposal(step, active) or (active != option_id and not alternate):
         return None
     selectable = step in ("error_metric", "preprocessing")
     proof = {"marked_preparation": True} if step == "preprocessing" else {}

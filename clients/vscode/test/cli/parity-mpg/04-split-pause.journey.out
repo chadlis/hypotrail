@@ -1167,7 +1167,11 @@
  },
  "ok": true,
  "pause": {
-  "change_note": null,
+  "change_note": [
+   {
+    "text": "A changed split needs a new revision of the Workload; a person makes it."
+   }
+  ],
   "choice_options": [],
   "cited_ids": [
    "SHA256"

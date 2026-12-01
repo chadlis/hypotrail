@@ -1,6 +1,6 @@
 """Named text bindings for the tabular Study journey."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 import json
 from math import isfinite
 import os
@@ -137,7 +137,7 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
         return None
     if step == _ERROR_METRIC and part == "pause" and value in (None, "mae", "rmse"):
         return None
-    if step == _PREPARATION and part == "pause" and value in (None, "draft"):
+    if step == _PREPARATION and part == "pause" and value in (None, "draft", "default"):
         return None
     if step == _MODEL_VARIANT and part == "pause":
         return None
@@ -316,14 +316,20 @@ def _applied_preparation(study, spec, declaration, evidence, steps, sequence):
         study, f"journey:{_PREPARATION}", verify_explorations=current_ids.intersection,
     )
     if (
-        adopted is None or adopted is not latest or adopted["option_id"] != "draft"
+        adopted is None or adopted is not latest or adopted["option_id"] not in ("draft", "default")
         or adopted["write_sequence"] > sequence
     ):
         return None
     context, _ = _preparation_pause(study, spec, declaration, evidence, adopted["option_id"])
     offered = guide.pause(steps, spec["revision"], context)
+    question = adopted["question"]
+    if offered.get("restatement_by") == "guide":
+        # The guide's restatement precedes the closed question the guided pause asks.
+        if adopted["source"] != decisions.GUIDE_RESTATEMENT_SOURCE:
+            return None
+        question = question.rsplit("\n\n", 1)[-1]
     if (
-        offered["kind"] == "decision" and adopted["question"] == offered["question"]
+        offered["kind"] == "decision" and question == offered["question"]
         and adopted["option"] == offered["options"][0]["label"] and set(adopted["cited_ids"]) == set(offered["cited_ids"])
     ):
         return {**adopted, "applies": True, "level": decisions.level(adopted)}
@@ -618,6 +624,8 @@ def read(
                 ],
                 "value": {"id": "declared", "words": restatement},
                 "proposal": _guided_proposal(_SPLIT, restatement, copy),
+                # Spec v2 §4.1: "Only the split has no alternative in the chat: the guide relays `pause.change_note`".
+                "change_note": copy["split_pause"]["change_note"],
                 "explain": [
                     f'**{term["term"]}**: {term["definition"]}',
                     *(explanation[key] for key in ("context", "method", "consequence")),
@@ -839,7 +847,12 @@ def _measure_review(workload, selected) -> tuple[guide.PauseContext, guide.Pause
     proposal = copy["feature_and_measure_proposals"][_ERROR_METRIC].format(
         measure=term[0].lower() + term[1:], unit=workload["target_unit"],
     )
-    return {"restatement": proposal}, {"value": {"id": measure, "words": proposal}}
+    # The other declared measures, labelled with the old panel's value words: what "Change something" offers.
+    words = _catalog("texts")["panel"]["junior"]["value"]["measure"]
+    alternatives = [
+        {"id": other, "label": words[other], "value": other} for other in workload["error_metrics"] if other != measure
+    ]
+    return {"restatement": proposal, "alternatives": alternatives}, {"value": {"id": measure, "words": proposal}}
 
 
 def _preparation_review(
@@ -908,6 +921,11 @@ def _preparation_pause(
     else:
         return {"availability": "blocked"}, {}
     cited_ids = [quality[0], *(identifier for identifier, _ in distributions.values())]
+    if selected == "default":
+        # The old engine has no restatement that adopts the default (its comparison option): the guide restates it.
+        return _guide_restated("default", cited_ids)
+    if selected not in (None, decision_id):
+        raise study_write.invalid_arguments("That value is unavailable for the preparation.", study_write.JOURNEY)
     templates: guide.PauseTemplates = {"value": {"id": decision_id, "words": proposal}}
     if include_digest and decision_id == "draft":
         alternative, = draft["alternatives"]
@@ -920,11 +938,14 @@ def _preparation_pause(
             copy["guide"]["recommendation"].format(**guide_recommendation_fields(draft)),
             copy["preparation"]["pipeline"].format(inactive=0, active=1),
         ]
-    return {"restatement": proposal, "cited_ids": cited_ids}, templates
+    # The default, without transformation, is what "Change something" offers instead (OD-1, option A′).
+    alternative, = draft["alternatives"]
+    choice = {"id": "default", "label": alternative["label"], "value": "default"}
+    return {"restatement": proposal, "cited_ids": cited_ids, "alternatives": [choice]}, templates
 
 
 def _variant_review(study, spec, workload, value: str | None = None) -> tuple[guide.PauseContext, guide.PauseTemplates]:
-    from .variants import read_selection, variant_choice_id
+    from .variants import MAX_VARIANTS, read_selection, variant_choice_id
 
     read = read_selection(study, spec, workload)
     draft = read["draft"]
@@ -934,13 +955,23 @@ def _variant_review(study, spec, workload, value: str | None = None) -> tuple[gu
     identifier = variant_choice_id(workload, draft)
     features = read["nonlinear_features"]
     cited_ids = list(read["cited_ids"])
-    if value is not None and (draft != ("ridge_nested_cv",) or value != identifier):
+    composed = draft == ("ridge_nested_cv", "ebm") and features
+    if value is not None and (draft != ("ridge_nested_cv",) or value != identifier) and not composed:
         raise study_write.invalid_arguments("That value is unavailable for the variants.", study_write.JOURNEY)
-    if draft == ("ridge_nested_cv", "ebm") and features:
+    if composed:
+        if value is not None and value != identifier:
+            _composed_variants(workload, _used_variants(study, spec), value)
+            # A set other than the draft has no fixed old text: the guide restates it.
+            return _guide_restated(value, cited_ids)
         last = copy["trials"]["last_separator"]
         names = last.join((", ".join(features[:-1]), features[-1])) if len(features) > 1 else features[0]
         proposal = copy["trials"]["tuned_ebm_proposal"].format(features=names)
-        return {"restatement": proposal, "cited_ids": cited_ids}, {
+        # The declared kinds, from which the person composes another set of at most three (OD-1, option A′).
+        alternatives = [
+            {"id": kind, "label": variant_change(kind, copy), "value": kind}
+            for kind in workload["variant_kinds"] if variant_change(kind, copy) is not None
+        ]
+        return {"restatement": proposal, "cited_ids": cited_ids, "alternatives": alternatives, "choice_max": MAX_VARIANTS}, {
             "value": {"id": identifier, "words": proposal}, "_draft": tuple(draft), "_signal": names,
         }
     if draft != ("ridge_nested_cv",):
@@ -950,6 +981,34 @@ def _variant_review(study, spec, workload, value: str | None = None) -> tuple[gu
         return _guide_restated(identifier, cited_ids)
     option = {"id": identifier, "label": copy["trials"]["tuned"], "value": draft, "recommended": True}
     return {"question": copy["pickers"]["questions"][_MODEL_VARIANT], "choice_options": [option], "cited_ids": cited_ids}, {}
+
+
+def _used_variants(study, spec) -> frozenset[str]:
+    from ...core import study as layout
+    from .variants import used_variants
+
+    return used_variants(spec, (layout.read_manifest(study, identifier) for identifier in layout.attempt_ids(study)))
+
+
+def _composed_variants(workload: Mapping, used: Collection[str], value: str) -> tuple[str, ...]:
+    """The variant set a value names: one to three distinct declared kinds, in the declared order, within this revision's slots."""
+    from .variants import MAX_VARIANTS, variant_choice_id
+
+    unavailable = study_write.invalid_arguments("That set is not one of the declared variants.", study_write.JOURNEY)
+    try:
+        selection = json.loads(value.removeprefix("variants:")) if value.startswith("variants:") else None
+        if not isinstance(selection, list) or variant_choice_id(workload, selection) != value:
+            raise unavailable
+    except ValueError:
+        raise unavailable from None
+    declared = list(workload["variant_kinds"])
+    if [declared.index(kind) for kind in selection] != sorted(declared.index(kind) for kind in selection):
+        raise study_write.invalid_arguments("Give the variants in the declared order.", study_write.JOURNEY)
+    if len(set(used) | set(selection)) > MAX_VARIANTS:
+        raise study_write.invalid_arguments(
+            "That set is over the variant limit for this revision: choose fewer new variants.", study_write.JOURNEY,
+        )
+    return tuple(selection)
 
 
 def _late_decision(study, step: str, after: int, cited: Sequence[str]) -> dict | None:
@@ -1001,10 +1060,10 @@ def _comparison_steps(study, spec, declaration, journal, continued, measure, cop
         return found
     found["decisions"].append(adopted)
     after_variants = late.written_after(journal, adopted["write_sequence"])
-    lines = work["variants"]["progress"]
+    lines = _variant_progress(copy, len(selected))
     variants = late.fit_progress(
         study, spec, selected, after_variants, measure,
-        {name: ("", lines[index] if index < len(lines) else "") for index, name in enumerate(selected)},
+        {name: ("", lines[index]) for index, name in enumerate(selected)},
     )
     variant_results = [variants.fitted[name].assessment_id for name in selected if name in variants.fitted and variants.fitted[name].assessment_id]
     found["completion"][_MODEL_VARIANT] = {"complete": variants.complete, "results": variant_results}
@@ -1082,6 +1141,16 @@ def _comparison_steps(study, spec, declaration, journal, continued, measure, cop
     return found
 
 
+def _variant_progress(copy: Mapping, count: int) -> list[str]:
+    """The progress line of each variant's fit. The twin has the first two; a third is the second's line with the old
+    engine's words for the third variant model (`audience.activity_words`)."""
+    lines = list(copy["comparison_work"]["variants"]["progress"])
+    ordinals = copy["audience"]["activity_variants"]
+    while len(lines) < count:
+        lines.append(lines[1].replace(ordinals["2"], ordinals[str(len(lines) + 1)], 1))
+    return lines[:max(count, len(lines))]
+
+
 def _variant_templates(context, offer, copy) -> dict:
     """The Variants digest, proposal and the fits the adoption starts, for the drafted pair (state 12 of the approved twin)."""
     from . import comparison_steps as late
@@ -1091,7 +1160,7 @@ def _variant_templates(context, offer, copy) -> dict:
     signal = copy["comparison_work"]["variants"]["signal"].format(features=context.pop("_signal", ""))
     draft = context.pop("_draft", ())
     reason = preparation["ebm_recommendation"].format(signal=signal)
-    lines = offer["lines"]
+    lines = _variant_progress(copy, len(draft))
     scoring = [f"--scorer={late.scorer_id(offer['measure'])}", f"--references={late.assess.REFERENCES_ID}"]
     commands, shown = [], []
     for index, name in enumerate(draft):
@@ -1099,7 +1168,7 @@ def _variant_templates(context, offer, copy) -> dict:
             {"command": "run", "arguments": ["ml", f"--config={name}", f"--partition={DEV}"]},
             {"command": "assess", "arguments": list(scoring)},
         ]
-        shown += ["", lines[index] if index < len(lines) else ""]
+        shown += ["", lines[index]]
     return {
         "digest": [
             guide_copy["decision_summary"][_MODEL_VARIANT], guide_copy["recommendation"].format(reason=reason),
@@ -1269,6 +1338,12 @@ def choice_label(name: str, selected: Sequence[str], copy: Mapping) -> str:
     pickers = copy["pickers"]["model_variant"]
     index = selected.index(name)
     head = pickers["ordered"][index] if len(selected) > 1 else pickers["single"]
+    change = variant_change(name, copy)
+    return pickers["detail"].format(label=head, change=change) if change else head
+
+
+def variant_change(name: str, copy: Mapping) -> str | None:
+    """What a variant kind changes, in the old engine's words, or None for a kind it has no words for."""
     trials = copy["trials"]
     kind = name.split(":", 1)[0]
     change = {
@@ -1277,7 +1352,7 @@ def choice_label(name: str, selected: Sequence[str], copy: Mapping) -> str:
     }.get(kind) or trials["family"].get(kind)
     if change is None and kind == "drop_group":
         change = trials["drop_group"].format(group=name.split(":", 1)[1])
-    return pickers["detail"].format(label=head, change=change) if change else head
+    return change
 
 
 # The old engine's slots of the step 12 explanation, bound to the development Comparison of the linear model.
@@ -2381,7 +2456,9 @@ def proposal_value(study: Path, record: Mapping, copy: Mapping) -> object:
     step = record["question_id"].removeprefix("journey:")
     if step == _SUCCESS_CRITERION:
         return _criterion_value(study, record)
-    guided = record.get("source") == decisions.GUIDE_RESTATEMENT_SOURCE and step in (_FEATURE_AVAILABILITY, _MODEL_VARIANT)
+    guided = record.get("source") == decisions.GUIDE_RESTATEMENT_SOURCE and step in (
+        _FEATURE_AVAILABILITY, _MODEL_VARIANT, _PREPARATION,
+    )
     if step == _PREDICTION_TIME or guided:
         # A guide-restated alternative has no evidence value: its restatement is what the words are read against.
         value = record["question"].rsplit("\n\n", 1)[0]
@@ -2397,7 +2474,7 @@ def proposal_value(study: Path, record: Mapping, copy: Mapping) -> object:
         value = {"text": record["option"], "verdict": record["option_id"]}
     else:
         value = copy["evidence_values"][step]
-    if step == _PREPARATION and record["words"]["channel"] != "chat_choice":
+    if step == _PREPARATION and record["words"]["channel"] != "chat_choice" and not guided:
         prior_writes = write_journal.entries(study)[:record["write_sequence"] - 1]
         looks_before = target_looks(study, prior_writes)
         value = {
