@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Outcome } from "../bridge";
 import { protocol, type PanelMessage } from "./protocol";
 
@@ -6,13 +7,23 @@ export function servesLegacyPanel(result: Outcome): boolean {
   return "code" in result.error && result.error.code === "UNSUPPORTED_CAPABILITY";
 }
 
+// The key of a Study in the panel's kept state: the first 16 hexadecimal characters of the SHA-256 of its absolute path.
+export function studyKey(study: string): string {
+  return createHash("sha256").update(study).digest("hex").slice(0, 16);
+}
+
+// The receiver of the document's messages; `refresh()` reads again, as the watch of the write journal asks.
+export type JourneyReceiver = ((message: unknown) => void) & { refresh(): Promise<void> };
+
 export function journeyReceiver(
   first: Outcome,
   read: () => Promise<Outcome>,
   post: (message: PanelMessage) => void,
-): (message: unknown) => void {
+  study?: string,
+): JourneyReceiver {
   let result = first;
-  let reading = false;
+  let reading: Promise<void> | null = null;
+  let again = false;
 
   function send(type: string, fields: Record<string, unknown>): void {
     const message = protocol.validateOutgoing(protocol.envelope(type, fields));
@@ -21,32 +32,47 @@ export function journeyReceiver(
 
   function snapshot(): void {
     if (result.outcome === "success" && result.object.schema_version === "journey/1") {
-      // The journey object supplies its Write sequence. The old message's numeric revision
-      // is zero until the reader exposes a revision number.
-      send("snapshot", { revision: 0, model: result.object });
+      // The old message's revision is the counter the person saw; in this Study it is the Write sequence (G-2).
+      const sequence = result.object.write_sequence;
+      send("snapshot", { revision: Number.isSafeInteger(sequence) && (sequence as number) >= 0 ? sequence : 0, model: result.object });
     } else {
       send("load_error", { view: null, message: "The panel could not read the study.", detail: "" });
     }
   }
 
-  async function refresh(): Promise<void> {
-    if (reading) return;
-    reading = true;
-    try {
-      result = await read();
-      snapshot();
-    } finally {
-      reading = false;
+  // A read from the CLI; a refresh asked while one runs is coalesced into one more read (the companion's controller).
+  function refresh(): Promise<void> {
+    if (reading) {
+      again = true;
+      return reading;
     }
+    reading = (async () => {
+      try {
+        do {
+          again = false;
+          try {
+            result = await read();
+          } catch {
+            result = { outcome: "no_answer", cause: "not_started", exit_code: null };
+          }
+          snapshot();
+        } while (again);
+      } finally {
+        reading = null;
+      }
+    })();
+    return reading;
   }
 
-  return (value) => {
+  const receive = (value: unknown): void => {
     const message = protocol.validateIncoming(value);
     if (message?.type === "ready") {
-      send("init", { stage: "v3", reviewer: false, learningLayer: true, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE });
+      // The journey is the companion's last stage (spec 8: "v1 is the old v3").
+      send("init", { stage: "v3", reviewer: false, learningLayer: true, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE, study });
       snapshot();
     } else if (message?.type === "refresh") {
       void refresh();
     }
   };
+  return Object.assign(receive, { refresh });
 }
