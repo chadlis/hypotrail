@@ -61,7 +61,7 @@ def test_each_assembled_turn_equals_the_twins_chat_turn(walked):
     comparison = result["comparison"]
     assert comparison["differences"] == []
     # Only texts that hold the synthetic Study's own figures match with their figures masked (the replay test lists them).
-    assert comparison["exact"] > 150 and len(comparison["masked"]) == MASKED_TEXTS and comparison["repeated"] == 1
+    assert comparison["exact"] > 150 and len(comparison["masked"]) == MASKED_TEXTS and comparison["repeated"] == 0
     assert not any(text.startswith(("Current step:", "The plan, in order:")) for text in comparison["masked"])
     # The named gaps: texts of the twin no chat tool serves on this head (the pull request's Debt), each still absent.
     assert result["gaps_served"] == []

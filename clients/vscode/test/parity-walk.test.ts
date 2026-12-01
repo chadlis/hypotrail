@@ -14,7 +14,7 @@ import { FIRST, invoke, workspace } from "./tools-harness";
 import * as stub from "./vscode-stub";
 import {
   AGAIN, collapsed, END_HANDOFF, END_PRESENT, END_QUESTION, GAPS, GUIDE_TOOLS, compare, gapsServed, masked, personReplies, twinChats, twinStream,
-  unserialized, walkChat, type Item,
+  sentences, unserialized, walkChat, type Item,
 } from "./parity-chat";
 
 type Kept = { args: string[]; exit: number; stdout: string };
@@ -44,8 +44,8 @@ test("the scripted guide's chat equals the English twin's through the fourteen s
   const twin = twinStream();
   const comparison = compare(walk.stream, twin.stream);
   assert.deepEqual(comparison.differences, []);
-  // The guide says "Recommended: …" as §4 part 4 asks; at step 6 the digest already holds that sentence, which the twin says once.
-  assert.equal(comparison.repeated, 1);
+  // The guide says "Recommended: …" as §4 part 4 asks, once: at step 6 the digest already holds that sentence, as the twin's does.
+  assert.equal(comparison.repeated, 0);
   assert.ok(comparison.items > 100 && comparison.exact > 150, JSON.stringify(comparison));
   // Only the Study's own figures differ: never a position, a share of the criterion or a step count.
   assert.deepEqual(comparison.masked.map((text) => text.slice(0, 48)), MASKED);
@@ -54,7 +54,7 @@ test("the scripted guide's chat equals the English twin's through the fourteen s
   // Each gap drops a bounded number of the twin's items: two "No pause" lines, four step 9 panel lines, and one item for each other gap.
   assert.equal(twin.gaps.length, GAPS.length + 1 + 3);
   // Every pause ends with its picker; the end offers the guide's two options, none recommended.
-  const { message: end, ...last } = walk.stream.at(-1) as Extract<Item, { kind: "picker" }>;
+  const { message: end, ownWords: _, ...last } = walk.stream.at(-1) as Extract<Item, { kind: "picker" }>;
   assert.deepEqual(last, {
     kind: "picker", question: END_QUESTION,
     options: [{ label: END_PRESENT, recommended: false }, { label: END_HANDOFF, recommended: false }],
@@ -87,6 +87,10 @@ test("each picker's question is the whole pause message of spec v2 §4.1, its qu
       assert.match(message, /^(?:.+\n\n)?(?:Current step: .+ \(\d+ of 14\)\.|Here is the decision again\.)\n\n/s);
     }
   }
+  // The guide's own words are at most 150 in each message; the engine's texts it relays are never shortened (guide §4). No sentence
+  // is said twice in one message.
+  assert.deepEqual(pickers.filter((picker) => picker.ownWords! > 150 || picker.ownWords! < 0).map((picker) => picker.message), []);
+  assert.deepEqual(pickers.map((picker) => sentences(picker.message!)).filter((said) => new Set(said).size !== said.length), []);
   // The first message gives the plan recap and the step-0 digest above the data card's question.
   assert.match(pickers[0].message!, /^The plan, in order: .+\n\nStep 0, discover the data\. .+\n\nThe data card is shown\. Shall we move on/s);
 });
