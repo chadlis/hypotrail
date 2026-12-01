@@ -158,7 +158,9 @@ def message_findings(messages) -> dict:
     """Check each `(label, message, kind)` against spec v2 §4.1 and say which are over 150 words or have no position.
 
     The parts come in the order of the table, the message ends with its question, and a decision's quoted block, not empty, sits
-    directly above the closed question. A message whose read gives no row for its step cannot say "Current step: …".
+    directly above the closed question. The guide's own words are at most 150 (its file: "Your own words in it are at most 150
+    words; the engine's texts you relay are never shortened"); a whole message over 150 words is listed. A message whose read
+    gives no row for its step cannot say "Current step: …".
     """
     found = {"over_150_words": set(), "no_position": set()}
     for label, message, kind in messages:
@@ -167,6 +169,7 @@ def message_findings(messages) -> dict:
         if kind == "decision":
             assert names[-2:] == ["block", "question"] and message["parts"][-1]["text"] == CLOSED, (label, names)
             assert message["parts"][-2]["text"].strip() != ">", label
+        assert message["ownWords"] <= 150, (label, message["ownWords"])
         if "position" not in names:
             found["no_position"].add(label)
         if message["words"] > 150:

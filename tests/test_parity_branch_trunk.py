@@ -246,7 +246,7 @@ def test_the_trunk_records_the_persons_picks_and_typed_words(walks):
 
 
 def test_each_other_model_leads_to_the_end_with_the_guides_restatement(walks):
-    """D-636: "every model of step 12 leads to the end, and choosing the reference leaves the final test sealed"."""
+    """D-636 on chadlis/hypotrail#75: "every model of step 12 leads to the end, and choosing the reference leaves the final test sealed"."""
     found = {}
     for model, (copy, walked) in walks["models"].items():
         choice = recorded(copy, "model_choice")

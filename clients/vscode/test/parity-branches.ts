@@ -6,7 +6,7 @@
 // offered value both ways; it tries "Explain first" and "Change something"; it assembles the picker's question as the
 // message of spec v2 §4.1 from the read at `current`; it tries the refusals the caller lists; then it answers with the
 // person's reply the caller gives (a pick, a restatement, typed words) and runs the planned work to the next pause.
-// No model is called: what a model would write in its own words is not verified here (D-235).
+// No model is called: what a model would write in its own words is not verified here (D-235 on chadlis/hypotrail#75).
 import { isDeepStrictEqual } from "node:util";
 import { ADVANCE, ANSWER, READ, joined, type Call } from "./parity-chat";
 
@@ -35,7 +35,7 @@ export type Request = { study: string; moves: Record<string, Move>; stop?: strin
 
 export type Outcome = { ok: boolean; text: string; pause?: Json; sequence?: number };
 export type ValueLook = { value: string; current: Outcome; named: Outcome; same: boolean };
-export type Message = { text: string; words: number; parts: { name: string; text: string }[]; error?: string };
+export type Message = { text: string; words: number; ownWords: number; parts: { name: string; text: string; own: boolean }[] };
 export type Event = {
   step: string;
   kind: string;
@@ -73,27 +73,33 @@ export function words(text: string): number {
 // the panel line, the position, the digest and the places to look, "Recommended: …", the quoted restatement and the closed
 // question; an action or a choice ends with its question. "With GitHub Copilot the whole message is the question of the
 // picker call that ends the turn."
-export function message(read: Json, first: boolean, restatement?: string): Message {
+export function message(read: Json, first: boolean, restatement?: string, own = false): Message {
   const pause = read.pause;
-  const parts: { name: string; text: string }[] = [];
-  const add = (name: string, text: string): void => {
-    if (text !== "") parts.push({ name, text });
+  const parts: { name: string; text: string; own: boolean }[] = [];
+  // `own`: the guide's own words, bounded by its file ("Your own words in it are at most 150 words; the engine's texts you relay
+  // are never shortened"); every other part relays a text the tools gave.
+  const add = (name: string, text: string, mine = false): void => {
+    if (text !== "") parts.push({ name, text, own: mine });
   };
   add("panel_line", joined(pause.panel_line));
-  add("position", position(read, pause, first));
-  add("digest", joined(pause.digest));
+  add("position", position(read, pause, first), !first);
+  const digest = joined(pause.digest);
+  add("digest", digest);
   for (const place of pause.evidence ?? []) add("evidence", String(place.label ?? ""));
   const why = joined(pause.recommended?.why);
-  if (why !== "") add("recommended", `Recommended: ${why}`);
+  // A digest that already says the recommendation (step 6) is not followed by it again.
+  if (why !== "" && !digest.includes(why)) add("recommended", `Recommended: ${why}`);
   if (pause.kind === "decision") {
     const block = restatement ?? joined(pause.value?.words);
-    add("block", block.split("\n").map((line) => `> ${line}`).join("\n"));
+    add("block", block.split("\n").map((line) => `> ${line}`).join("\n"), own && restatement !== undefined);
     add("question", String(pause.question ?? "").split("\n").at(-1) ?? "");
   } else {
     add("question", String(pause.question ?? ""));
   }
   const text = parts.map((part) => part.text).join("\n\n");
-  return { text, words: words(text), parts };
+  const mine = parts.filter((part) => part.own).map((part) => part.text).join(" ")
+    + (parts.some((part) => part.name === "recommended") ? " Recommended:" : "");
+  return { text, words: words(text), ownWords: words(mine), parts };
 }
 
 function parsed(text: string): Json | undefined {
@@ -172,7 +178,7 @@ export async function walkBranch(call: Call, request: Request): Promise<Branch> 
       if (pause.kind === "complete") {
         const digest = joined(pause.digest);
         const text = [digest, "What do you want to do with this result?"].filter((part) => part !== "").join("\n\n");
-        branch.end = { digest, message: { text, words: words(text), parts: [] } };
+        branch.end = { digest, message: { text, words: words(text), ownWords: 0, parts: [] } };
         return branch;
       }
       if (request.stop === pause.id) {
@@ -187,7 +193,7 @@ export async function walkBranch(call: Call, request: Request): Promise<Branch> 
       const choices = (pause.choice_options ?? []).map((option: Json) => option.id);
       event = {
         step: pause.id, kind: pause.kind, sequence: current.sequence!, pause, options, choices, values: [],
-        message: message(readObject(current), first, own), probes: [], advances: [],
+        message: message(readObject(current), first, own, true), probes: [], advances: [],
       };
       branch.events.push(event);
       first = false;
@@ -246,7 +252,7 @@ export async function walkBranch(call: Call, request: Request): Promise<Branch> 
       if (move.moment !== undefined) restatement = restatedMoment(move.moment);
       if (event.pick !== undefined || move.moment !== undefined) {
         event.pick ??= { value: "", current: target, used: "current" };
-        event.pick.message = message(readObject(target), false, restatement);
+        event.pick.message = message(readObject(target), false, restatement, move.moment === undefined);
       }
       const action = adoption.kind === "action";
       const text = await use(ANSWER, {

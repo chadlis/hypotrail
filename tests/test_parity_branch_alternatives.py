@@ -3,7 +3,7 @@
 One synthetic Study takes, at each pause, the alternative "Change something" or a choice offers instead of the proposal: the
 person's own prediction moment, acceleration kept, the RMSE, a 20 % criterion, the default preparation, a set of three
 variants composed by the person, another model than the linear one, the final test opened for it, and its adoption concluded
-in the guide's words. Each value without a fixed old text is restated by the guide and recorded as decision A says (D-636).
+in the guide's words. Each value without a fixed old text is restated by the guide and recorded as decision A says (D-636 on chadlis/hypotrail#75).
 Steps 1 to 6 are looked at closely by `test_parity_branch_gate_a.py`; this walk looks at the pauses from the Preparation on.
 """
 

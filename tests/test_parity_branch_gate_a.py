@@ -86,7 +86,7 @@ def walks(tmp_path_factory):
         walked = {"default": (default, branch(default, DEFAULTS, stop="preprocessing"))}
         other = fresh_study(tmp_path_factory.mktemp("gate-a-alternatives"), patch)
         halted = branch(other, ALTERNATIVES)
-        # `decide` cannot say who wrote a restatement: a value the guide restates is refused there (owner decision "A", D-636).
+        # `decide` cannot say who wrote a restatement: a value the guide restates is refused there (owner decision "A", D-636 on chadlis/hypotrail#75).
         read = json.loads(halted["calls"][-1]["text"].split("\n", 1)[1])
         before = write_journal.entries(other)
         denied = run_json(
@@ -236,7 +236,7 @@ def test_the_alternatives_walk_records_the_persons_moment_and_the_guides_restate
     assert (moment["texts"], moment["channel"]) == ([MOMENT_ADOPTED], "chat_relayed")
     assert moment["question"] == f"{RESTATED_MOMENT}\n\n{CLOSED}"
     kept = _decision(study, "feature_availability")
-    # Decision A (D-636): the guide's sentence is the restatement, its source says so, and the person's words stay theirs.
+    # Decision A (D-636 on chadlis/hypotrail#75): the guide's sentence is the restatement, its source says so, and the person's words stay theirs.
     assert (kept["option_id"], kept["source"], kept["texts"], kept["channel"]) == (
         KEEP_ACCELERATION, GUIDE_SOURCE, ["I adopt this decision"], "chat_choice",
     )
@@ -326,7 +326,11 @@ def _data_line(line):
 
 
 # The twin's items of steps 1 to 6 that a chat tool does not serve on this head, each with why (none may be left out silently).
-GATE_A_LEFT_OUT = {}
+GATE_A_LEFT_OUT = {
+    # #478 Debt: no chat tool returns the engine's data card, which the twin's fold quotes whole; the guide's summary of it in
+    # 150 words is a model's own wording, which no walk without a model checks (D-235 on chadlis/hypotrail#75).
+    ("01-discover_data", "fold: The data card as returned by the engine (the agent sum"): "no chat tool returns the engine's data card",
+}
 
 
 def test_every_text_the_twin_shows_at_steps_1_to_6_is_served_by_a_chat_tool(walks):
@@ -348,4 +352,5 @@ def test_every_text_the_twin_shows_at_steps_1_to_6_is_served_by_a_chat_tool(walk
                     text, label = text.removeprefix("Recommended: "), text
                 if not served(text, texts, data_line=_data_line):
                     missing[(screen, label[:60])] = True
+    # A listed item that a tool serves leaves the list; any other item missing fails as left out silently.
     assert {key: GATE_A_LEFT_OUT.get(key, "silently left out") for key in missing} == GATE_A_LEFT_OUT
