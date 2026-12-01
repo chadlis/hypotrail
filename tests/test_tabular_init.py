@@ -1,6 +1,8 @@
 import hashlib
 import json
 import re
+import shutil
+from pathlib import Path
 
 import pytest
 from _study_helpers import EXAMPLES, run_cli, run_json
@@ -87,6 +89,51 @@ def test_init_freezes_the_workload_and_assignment_and_status_has_only_the_initia
     assert begin["command"] == end["command"] == "init"
     assert end["written"] == [{"kind": "revision", "id": spec["revision"]}]
     assert "synthetic-private-key" not in json.dumps(status)
+
+
+def test_the_journey_panel_reads_a_synthetic_study_through_the_real_cli(tmp_path, inputs):
+    from test_run_tool_end_to_end import the_tool
+
+    study = tmp_path / "study"
+    initialize(inputs, study)
+
+    reply = the_tool(tmp_path, {}, panel_read=True)
+
+    assert reply == {
+        "text": "journey/1",
+        "calls": [["status", f"--study={study}", "--since=0", "--json"], ["journey", f"--study={study}", "--part=pause", "--json"]],
+    }
+
+
+def test_a_bike_study_uses_the_same_legacy_document_through_the_real_bridge(tmp_path, monkeypatch):
+    from test_journey_advance import synthetic_workload
+    from test_run_tool_end_to_end import the_tool
+
+    from hypotrail import cli
+
+    # The child processes resolve their default Workloads beside this isolated
+    # package. Give them a Bike declaration with only invented train and dev rows.
+    source = tmp_path / "src"
+    shutil.copytree(Path(cli.__file__).parent, source / "hypotrail", ignore=shutil.ignore_patterns("__pycache__", "examples"))
+    monkeypatch.setenv("PYTHONPATH", str(source))
+    examples = tmp_path / "examples"
+    synthetic_workload(examples)
+    (examples / "synthetic").rename(examples / "bike_day")
+
+    study = tmp_path / "bike"
+    code, initialized, err = run_json("init", "--workload", "bike_day", "--examples-dir", examples, "--study", study)
+    assert code == 0 and initialized["study"]["workload"] == "bike_day", (initialized, err)
+
+    reply = the_tool(tmp_path, {}, panel_read="legacy_fallback")
+
+    legacy_reads = [
+        ["status", f"--study={study}", "--since=0", "--json"],
+        *[[command, f"--study={study}", "--json"] for command in ("figures", "profile", "lesson")],
+    ]
+    assert reply == {
+        "text": "LEGACY_DOCUMENT_MATCH",
+        "calls": [legacy_reads[0], ["journey", f"--study={study}", "--part=pause", "--json"], *legacy_reads[1:], *legacy_reads],
+    }
 
 
 def test_init_refuses_a_feature_count_alias_before_writing(tmp_path, inputs):

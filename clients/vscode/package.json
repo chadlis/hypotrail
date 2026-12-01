@@ -309,8 +309,8 @@
     ]
   },
   "scripts": {
-    "compile": "tsc -p .",
-    "test": "tsc -p . && node --require ./out/test/vscode-stub-hook.js --test \"out/test/**/*.test.js\""
+    "compile": "tsc -p . && tsc -p tsconfig.media.json",
+    "test": "npm run compile && node --require ./out/test/vscode-stub-hook.js --test \"out/test/**/*.test.js\""
   },
   "devDependencies": {
     "@types/node": "^22",

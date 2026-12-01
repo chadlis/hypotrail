@@ -6,10 +6,13 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { TestContext } from "node:test";
 import contract from "../contract.json";
+import { openPanel } from "../src/panel";
 import { activate } from "../src/extension";
 import { kept } from "./kept";
 import { NO_PROFILE, exit, heldRecorder, profile, recorder, type Answer, type RecordedCall } from "./recorder";
 import * as stub from "./vscode-stub";
+
+export { openPanel as legacyStudy };
 
 // The root of every workspace holds a digit, a space and markup, so that each document shows such a path in its heading.
 export function workspace(t: TestContext, names: string[]): string[] {
@@ -18,7 +21,7 @@ export function workspace(t: TestContext, names: string[]): string[] {
   for (const panel of stub.state.panels) if (!panel.disposed) panel.dispose();
   stub.reset();
   stub.state.folders = [root];
-  activate({ subscriptions: [], extensionPath: "/home/owner/hypotrail/clients/vscode" } as never);
+  activate({ subscriptions: [], extensionPath: "/home/owner/hypotrail/clients/vscode" } as never, openPanel);
   t.after(() => {
     for (const panel of stub.state.panels) if (!panel.disposed) panel.dispose();
   });
@@ -270,7 +273,9 @@ export function cspProblems(document: string): string[] {
 
 // The texts of the client's sources and of contract.json, where an attribute value of a document is looked for.
 export const LITERALS = [
-  ...fs.readdirSync(path.join(__dirname, "..", "..", "src")).map((name) => fs.readFileSync(path.join(__dirname, "..", "..", "src", name), "utf8")),
+  ...fs.readdirSync(path.join(__dirname, "..", "..", "src"), { recursive: true, encoding: "utf8" })
+    .filter((name) => name.endsWith(".ts"))
+    .map((name) => fs.readFileSync(path.join(__dirname, "..", "..", "src", name), "utf8")),
   fs.readFileSync(path.join(__dirname, "..", "..", "contract.json"), "utf8"),
 ].join("\n");
 
