@@ -47,13 +47,15 @@ def _chart(question: dict) -> str:
     elif kind == "histogram":
         return _boxplot(data, question["text"])
     elif kind == "trend_by_bins":
-        rows = [(f"Group {chr(ord('A') + index)}", group["mean"]) for index, group in enumerate(data.get("groups", ()))]
+        rows = [(f"Group {chr(ord('A') + index)}", group.get("mean")) for index, group in enumerate(data.get("groups", ()))]
     elif kind == "correlation":
         return _correlations(data)
     elif kind == "distribution_before_after":
-        return _distribution(data, question["text"])
+        original = _distribution(data.get("bins") or [], "Before preparation", "before")
+        transformed = _distribution(data.get("log_bins") or [], "After preparation", "after")
+        return original + transformed
     elif kind in ("variables_board", "moment_timeline", "verdicts_table"):
-        return _board(data, question["text"])
+        return _board(data, question["text"], unchanged=question.get("id") == "prep.unchanged")
     elif kind == "metric_bars":
         rows = [(chr(ord("A") + index), value) for index, value in enumerate(data.get("errors", ()))]
     elif kind == "criterion_example":
@@ -84,12 +86,16 @@ def _drawing(title: str, width: int, height: int, marks: str) -> str:
     return f'<svg viewBox="0 0 {width} {height}" role="img"><title>{escape(title)}</title>{marks}</svg>'
 
 
-def _board(data: dict, title: str) -> str:
+def _board(data: dict, title: str, *, unchanged: bool) -> str:
     columns = data.get("columns", ())
     rows = []
     for column in columns:
+        if unchanged and (not column.get("kept") or column.get("changed")):
+            continue
         name = escape(column.get("name") or column["column"])
-        verdict = column.get("state") or ("changed" if column.get("changed") else "kept")
+        verdict = column.get("state")
+        if not verdict:
+            verdict = "changed" if column.get("changed") else "kept" if column.get("kept") else "excluded"
         rows.append((name, escape(verdict.replace("_", " "))))
     if not rows:
         return ""
@@ -130,8 +136,7 @@ def _boxplot(data: dict, title: str) -> str:
     return _drawing(title, 480, 60, marks)
 
 
-def _distribution(data: dict, title: str) -> str:
-    bins = data.get("bins") or []
+def _distribution(bins: list[dict], title: str, series: str) -> str:
     if not bins:
         return ""
     lo, hi = bins[0]["low"], bins[-1]["high"]
@@ -145,7 +150,7 @@ def _distribution(data: dict, title: str) -> str:
         f'width="{max(0, x(bucket["high"]) - x(bucket["low"]) - 1):.2f}" height="{112 * bucket["n_rows"] / maximum:.2f}"/>'
         for bucket in bins
     )
-    return _drawing(title, 480, 126, marks)
+    return f'<div data-series="{series}"><p>{escape(title)}</p>{_drawing(title, 480, 126, marks)}</div>'
 
 
 def _correlations(data: dict) -> str:
