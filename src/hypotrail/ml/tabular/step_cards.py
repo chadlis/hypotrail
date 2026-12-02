@@ -858,7 +858,8 @@ def f_variants_shape(x: Evidence) -> Fill:
         "low": _record(source, f"{base}.{low[0]}.mean_residual", low[1]["mean_residual"], "f1"),
         "high": _record(source, f"{base}.{high[0]}.mean_residual", high[1]["mean_residual"], "f1"),
         "bound": _engine(x, "RESIDUAL_SHAPE_MIN", RESIDUAL_SHAPE_MIN),
-    }, words={"column": _column(feature.get("column") or ""), "unit": x.unit}, other_charts=others)
+    }, words={"column": _column(feature.get("column") or ""), "unit": x.unit}, other_charts=others,
+                 chart_data={"column": feature["column"]} if x.panel_display else None)
 
 
 def f_variants_period(x: Evidence) -> Fill:

@@ -152,8 +152,13 @@ test("model dots use the fold points and measure on the current Journey card", a
   const chartState = state("10-models");
   const question = chartState.card.questions.find((q: any) => q.id === "models.beat");
   question.chartData = { measure: "rmse", folds: [{ linear: 1, reference: 2 }, { linear: 2, reference: 3 }] };
-  const drawn = await section(evaluate, chartState, "models.beat");
-  assert.deepEqual(texts(drawn).filter((value) => /^\d+\.\d\d$/.test(value)), ["2.50", "1.50"]);
+  const means = await evaluate(`(() => {
+    const state = ${JSON.stringify(chartState)};
+    const question = state.card.questions.find((q) => q.id === "models.beat");
+    const [plot] = Hypotrail.components.stepChart(ChartHarness.context(state), question, state.card);
+    return [...plot.querySelectorAll('circle[data-mark="mean"]')].map((mark) => mark.nextElementSibling.textContent);
+  })()`);
+  assert.deepEqual(means, ["2.50", "1.50"]);
 });
 
 test("each residual fold uses its own feature from the grouped Evidence", async (t) => {
