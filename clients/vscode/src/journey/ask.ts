@@ -10,6 +10,9 @@ export const COPIED = "Copied. Paste it into the chat with your assistant.";
 export const FAILED = "The question could not be copied. Nothing was sent.";
 const MAX_QUESTION = 2000;
 const RESULT_ID = /^[0-9a-f]{8,64}$/;
+const EXECUTION_LABELS = new Map([
+  ["interrupted", "interrupted"], ["suspected", "outcome unknown"], ["late", "late"], ["active", "running"],
+]);
 
 export type About = { kind: string; id: string };
 
@@ -23,6 +26,11 @@ export function labelOf(about: About, read: unknown): string {
   if (about.kind === "step" || about.kind === "decision") {
     const step = steps.find((each: any) => isPlain(each) && each.step === about.id);
     return step ? `${oneLine(step.title)}, ${String(step.state).replace(/_/g, " ")}` : "";
+  }
+  if (about.kind === "execution" && isPlain(read) && Array.isArray(read.todo)) {
+    const runs = read.todo.filter((item) => item?.kind === "execution" && Array.isArray(item.runs)).flatMap((item) => item.runs);
+    const run = runs.find((item) => item?.execution_id === about.id);
+    return EXECUTION_LABELS.get(run?.state) ?? "";
   }
   return "";
 }
