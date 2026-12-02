@@ -765,7 +765,7 @@ def read(
     handoff = next((entry for entry in deliverables if entry["name"] == "handoff"), None)
     delivery_empty = (
         {"deliverables_empty": evidence.copy["panel"]["page"]["notGeneratedYet"]}
-        if path_read and not deliverables else {}
+        if (part == "path" or opening_history) and not deliverables else {}
     )
     cards = {"schema_version": step_cards.SCHEMA, "current": None, "total": steps["total"], "steps": []}
     if part in ("cards", "all"):
@@ -794,7 +794,7 @@ def read(
         "ledger": {"target_looks": look_count, "lines": handle.ledger_lines(
             study, journal, steps, final_pill, look_count, bool(declaration["memberships"].get(PUBLIC_CHECK)),
         ) if part in ("path", "all") else [], **({"variants": step_cards.variants(evidence)} if part in ("path", "all") else {})},
-        "deliverables": deliverables,
+        "deliverables": deliverables if path_read else [],
         **delivery_empty,
         "pills": {
             # The chat's read (`--part pause`) keeps its bound: the limits and points come with the path's parts.
