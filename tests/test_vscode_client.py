@@ -10,6 +10,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from _ci_jobs import BRANCH_WALK, in_branch_walk
+from _ci_jobs import BRANCH_WALK, in_branch_walk
 from _study_helpers import init_study, run_cli
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -73,7 +75,8 @@ def test_the_manifest_contributes_no_setting():
 # --- CI --------------------------------------------------------------------------------------------------------------------------
 
 # The job `pytest` as it stood at `main` 62b8c8d, its pytest step since run across workers by pytest-xdist, and since chadlis/hypotrail#285
-# with Node 22, pinned as the client job pins it, and the compiled client, which the run tool's end-to-end test drives.
+# with Node 22, pinned as the client job pins it, and the compiled client, which the run tool's end-to-end test drives. Since
+# chadlis/hypotrail#492 it leaves the branch walk to the job `branch-walk` (`tests/_ci_jobs.py`).
 EXACT_SOURCE_CHECKOUT = """\
       - uses: actions/checkout@v4
         with:
@@ -101,7 +104,8 @@ PYTEST_JOB_AT_THE_BASE = """\
         working-directory: clients/vscode
       # Offline: the suite blocks outbound network in every test. No secret is
       # passed, so no live model call can run here (AGENTS.md).
-      - run: uv run --locked --all-extras pytest -n auto --dist loadfile
+      # The branch walk runs in the job branch-walk, beside this one (tests/_ci_jobs.py).
+      - run: uv run --locked --all-extras pytest -n auto --dist loadfile -m "not branch_walk"
 """
 
 
@@ -115,7 +119,7 @@ def workflow_jobs(text: str) -> dict:
 def test_the_workflow_has_a_second_job_that_sets_up_node_22_and_runs_npm_ci_and_npm_test_in_the_client_and_passes_no_secret():
     text = WORKFLOW.read_text(encoding="utf-8")
     jobs = workflow_jobs(text)
-    assert len(jobs) == 2, sorted(jobs)
+    assert list(jobs) == ["pytest", "client", "branch-walk"], list(jobs)
     assert list(jobs)[0] == "pytest"
     assert jobs["pytest"].rstrip("\n") + "\n" == PYTEST_JOB_AT_THE_BASE
     second = list(jobs.values())[1]
@@ -124,6 +128,46 @@ def test_the_workflow_has_a_second_job_that_sets_up_node_22_and_runs_npm_ci_and_
     for needle in ('node-version: "22"', "npm ci", "npm test", "clients/vscode"):
         assert needle in second, needle
     assert "secrets." not in text
+
+
+def _pytest_marks(job: str) -> list:
+    """The `-m` expression of each pytest step of a job ("" for a step that selects every test)."""
+    steps = re.findall(r"^\s+- run: uv run --locked --all-extras (pytest .*)$", job, re.M)
+    return [re.search(r'-m (?:"([^"]+)"|(\S+))', step).group(1, 2) if " -m " in step else ("", None) for step in steps]
+
+
+def jobs_running(path: str, text: str) -> list:
+    """The jobs of the workflow `text` that run the test file `path`, by each pytest step's `-m` and the mark `conftest.py` gives."""
+    marked = in_branch_walk(path)
+    running = []
+    for name, job in workflow_jobs(text).items():
+        for quoted, bare in _pytest_marks(job):
+            expression = quoted or bare or ""
+            if expression == "" or (expression == BRANCH_WALK and marked) or (expression == f"not {BRANCH_WALK}" and not marked):
+                running.append(name)
+            elif expression not in (BRANCH_WALK, f"not {BRANCH_WALK}"):
+                running.append(f"{name} (unread -m {expression!r})")
+    return running
+
+
+def test_every_test_file_runs_in_exactly_one_ci_job():
+    """The branch walk runs in its own job beside `pytest`: no test file may run in neither, nor in both."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    files = [name for name in tracked("tests") if re.fullmatch(r"tests/test_[^/]*\.py", name)]
+    assert len(files) > 200 and any(in_branch_walk(name) for name in files)
+    assert {name: jobs_running(name, text) for name in files if len(jobs_running(name, text)) != 1} == {}
+    walk = next(name for name in files if in_branch_walk(name))
+    assert jobs_running(walk, text) == ["branch-walk"] and jobs_running("tests/test_repo_rules.py", text) == ["pytest"]
+
+
+@pytest.mark.parametrize("change, file, jobs", [
+    # Without the job branch-walk the walk runs nowhere; without the deselection it runs twice.
+    (lambda text: text.split("\n  branch-walk:\n")[0], "tests/test_parity_branch_trunk.py", []),
+    (lambda text: text.replace(' -m "not branch_walk"', ""), "tests/test_parity_branch_trunk.py", ["pytest", "branch-walk"]),
+    (lambda text: text.replace("-m branch_walk", '-m "not branch_walk"'), "tests/test_repo_rules.py", ["pytest", "branch-walk"]),
+])
+def test_a_planted_workflow_runs_a_test_file_in_no_job_or_in_two(change, file, jobs):
+    assert jobs_running(file, change(WORKFLOW.read_text(encoding="utf-8"))) == jobs
 
 
 # --- the CLI output the client tests keep -----------------------------------------------------------------------------------------

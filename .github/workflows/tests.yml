@@ -33,7 +33,8 @@ jobs:
         working-directory: clients/vscode
       # Offline: the suite blocks outbound network in every test. No secret is
       # passed, so no live model call can run here (AGENTS.md).
-      - run: uv run --locked --all-extras pytest -n auto --dist loadfile
+      # The branch walk runs in the job branch-walk, beside this one (tests/_ci_jobs.py).
+      - run: uv run --locked --all-extras pytest -n auto --dist loadfile -m "not branch_walk"
 
   client:
     runs-on: ubuntu-latest
@@ -53,3 +54,25 @@ jobs:
       # The VS Code client's tests, with `vscode` stubbed: no VS Code runs here.
       - run: npm ci
       - run: npm test
+
+  branch-walk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EXPECTED_SHA }}
+          persist-credentials: false
+      - name: Verify exact source commit
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync --locked --all-extras
+      # The branch walk drives the compiled VS Code client with Node, on the real CLI.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci && npm run compile
+        working-directory: clients/vscode
+      # Offline, as the job pytest: no secret is passed, so no live model call can run here (AGENTS.md).
+      - run: uv run --locked --all-extras pytest -n auto --dist loadfile -m branch_walk

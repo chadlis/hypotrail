@@ -13,6 +13,7 @@ import socket
 from pathlib import Path
 
 import pytest
+from _ci_jobs import BRANCH_WALK, in_branch_walk
 
 
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
@@ -156,3 +157,13 @@ def guard(monkeypatch):
         monkeypatch.setattr(sqlite3, "connect", guarded(sqlite3.connect))
 
     return arm
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", f"{BRANCH_WALK}: a test of the branch walk, run by its own CI job (`tests/_ci_jobs.py`)")
+
+
+def pytest_collection_modifyitems(items):
+    for item in items:
+        if in_branch_walk(item.path):
+            item.add_marker(BRANCH_WALK)
