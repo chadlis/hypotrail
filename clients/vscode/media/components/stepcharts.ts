@@ -649,7 +649,7 @@ type StepchartsNamespace = {
 
   /** A value cited to its result and path (hover), as the other figures cite. */
   function cite(ctx: any, text: any, resultId: any, path: any, value: any) {
-    const record = evidence(ctx)?.values?.byId?.[resultId];
+    const record = typeof path === "string" && !path.startsWith("values.") ? evidence(ctx)?.values?.byId?.[resultId] : null;
     const pathValue = (item: any) => path.split('.').reduce((parent: any, key: string) => parent?.[key], item);
     const registeredPath = record?.analysis && pathValue(record) === undefined && pathValue(record.values) !== undefined
       ? `values.${path}` : path;
@@ -739,7 +739,7 @@ type StepchartsNamespace = {
   function trendByBins(ctx: any, q: any, slot: any = null) {
     const c = C().trend;
     const s = slot || q.source.slot;
-    const v = valuesOf(ctx, slot ? null : q.resultId, s);
+    const v = valuesOf(ctx, q.resultId, s);
     if (!v) return [unavailable('reading')];
     const g = arr(v.groups).map((group, sourceIndex) => ({ ...group, sourceIndex })).filter((x: any) =>
       ok(x.mean) && (v.partition !== 'dev' || (x.n_rows >= 30 && !x.small_cell)));

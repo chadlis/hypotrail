@@ -16,8 +16,11 @@ test("the live charts request the current aggregate Evidence and bind its regist
   const id = "exploration-target-summary";
   summary.result_id = id;
   const reply = { ok: true, schema_version: "journey/1", write_sequence: state.write_sequence, values: {
-    byId: { [id]: { analysis: "target_summary", values: { min: 4, q25: 8, median: 10, q75: 12, max: 20, n: 6, unit: "mpg" } } },
-    bySlot: { "eda.target_summary": id },
+    byId: {
+      [id]: { analysis: "target_summary", partition: "dev", values: { min: 4, q25: 8, median: 10, q75: 12, max: 20, n: 6, unit: "mpg" } },
+      "unrelated-comparison": { metadata: "do-not-forward-the-unrelated-comparison" },
+    },
+    bySlot: { "eda.target_summary": id, "final_test.evaluation": "unrelated-comparison" },
   } };
   const calls = recorder(t, success(keptObject("status-success")), success(state), success(reply));
   await runCommand();
@@ -27,5 +30,6 @@ test("the live charts request the current aggregate Evidence and bind its regist
   const page = await livePage(t, address, panel, panel.documents[0], 500, 900);
   await until(page.evaluate, `document.querySelector('[data-target-summary="${id}"]')`);
   assert.equal(calls.filter(({args}) => args.includes(`--study=${study}`) && args.includes("--part=evidence")).length, 1);
+  assert.equal(JSON.stringify(panel.updates).includes("do-not-forward-the-unrelated-comparison"), false);
   assert.match(await page.evaluate(`document.querySelector('[data-target-summary="${id}"]').textContent`), /10/);
 });
