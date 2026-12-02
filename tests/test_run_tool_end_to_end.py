@@ -204,7 +204,11 @@ def test_t23_corpus_on_the_synthetic_tabular_study(development_study, case):
     elif case["input"]["command"] == "report":
         assert payload["details_line"] is None
         assert payload["report"]["exposure"]["recorded"] is False
-        assert 'id="ch1"' in Path(payload["report"]["out"]).read_text()
+        output = Path(payload["report"]["out"])
+        if "--handoff" in case["input"]["arguments"]:
+            assert {file.name for file in output.iterdir()} == {"handoff.md", "handoff.json"}
+        else:
+            assert 'id="ch1"' in output.read_text()
     else:
         assert payload["details_line"] is None
         receipt = payload["exploration"]

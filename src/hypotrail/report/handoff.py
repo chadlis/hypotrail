@@ -4,18 +4,42 @@ from collections.abc import Iterator
 import re
 
 from hypotrail.core import canonical
-from hypotrail.core.cite import parse_path
+from hypotrail.core.cite import fmt_number, parse_path
 
 
 def _figures(value) -> Iterator[dict]:
     if isinstance(value, dict):
-        if {"record_id", "path", "text", "value"} <= value.keys() and type(value["value"]) in (int, float):
-            yield value
+        identifier = value.get("record_id") or value.get("result_id")
+        if identifier and {"path", "text", "value"} <= value.keys() and type(value["value"]) in (int, float):
+            yield {**value, "record_id": identifier}
         for item in value.values():
             yield from _figures(item)
-    elif isinstance(value, list):
+    elif isinstance(value, (list, tuple)):
         for item in value:
             yield from _figures(item)
+
+
+def _sources(figure: dict) -> Iterator[dict]:
+    path = figure["path"]
+    if not isinstance(path, str):
+        return
+    if {"reference", "minimum"} <= figure.keys() and path.startswith("tabular.models.control."):
+        yield {**figure, "path": "derived.criterion_bound"}
+        return
+    parts = path.split(".")
+    interval = None
+    if len(parts) == 4 and parts[:2] == ["tabular", "models"]:
+        interval = f"tabular.models.{parts[2]}.intervals.{parts[3]}"
+    elif parts[:2] == ["tabular", "differences"] and len(parts) == 4 and parts[-1] == "point":
+        interval = ".".join(parts[:-1])
+    if not interval or not {"low", "high"} <= figure.keys():
+        yield figure
+        return
+    yield {**figure, "text": figure["text"].partition(" [")[0]}
+    for end in ("low", "high"):
+        value = figure[end]
+        if type(value) in (int, float):
+            yield {**figure, "value": value, "text": fmt_number(value, "f2"), "path": f"{interval}.{end}"}
 
 
 def _registered(records: dict, figure: dict) -> bool:
@@ -53,12 +77,13 @@ def render(reads: dict) -> tuple[dict[str, bytes], set[str]]:
     citations = {}
     relevant_steps = [step["value_words"] for step in journey["steps"]["list"]]
     relevant_cards = [
-        question.get("reading") for card in journey["cards"]["steps"] for question in card["questions"]
+        (question.get("reading"), question.get("cites")) for card in journey["cards"]["steps"] for question in card["questions"]
     ]
-    for figure in _figures([relevant_steps, relevant_cards, journey.get("claims")]):
-        identifier, path = figure["record_id"], figure["path"]
-        if _registered(records, figure):
-            citations[(identifier, path)] = {key: figure[key] for key in ("record_id", "path", "text", "value")}
+    for offered in _figures([relevant_steps, relevant_cards, journey.get("claims")]):
+        for figure in _sources(offered):
+            if _registered(records, figure):
+                key = (figure["record_id"], figure["path"])
+                citations[key] = {field: figure[field] for field in ("record_id", "path", "text", "value")}
     limits = [
         item["text"] for item in journey["pills"]["defensible"].get("items", ()) if item.get("text")
     ]
@@ -68,6 +93,9 @@ def render(reads: dict) -> tuple[dict[str, bytes], set[str]]:
     chapters = ["# Handoff pack", "## Decisions"]
     for row in decisions:
         chapters.append(f'### {row["question_id"]}\n\n{row["level"] or "—"} · {row["decision_id"]}')
+        option = [value for value in dict.fromkeys((row["option"], row["option_id"])) if value]
+        if option:
+            chapters.append(_code_block("\n".join(option)))
         if row["source"]:
             chapters.append(_code_block(row["source"]))
         for text in (row["words"] or {}).get("texts", ()):
