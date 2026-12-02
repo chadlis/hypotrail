@@ -357,6 +357,46 @@ _AUTO_MPG_DISPLAY = (
 )
 
 
+# Verbatim variable definitions from the pinned Auto MPG Case.
+_AUTO_MPG_DICTIONARY = {
+    'mpg': (
+        'Miles per gallon: higher values mean lower fuel consumption.',
+        'Miles par gallon : une valeur plus élevée signifie une consommation de carburant plus faible.',
+    ),
+    'cylinders': (
+        'Number of cylinders.',
+        'Nombre de cylindres.',
+    ),
+    'displacement': (
+        'Engine displacement.',
+        'Cylindrée du moteur.',
+    ),
+    'horsepower': (
+        'Engine horsepower.',
+        'Puissance du moteur.',
+    ),
+    'weight': (
+        'Vehicle weight.',
+        'Poids du véhicule.',
+    ),
+    'acceleration': (
+        'Acceleration time; not used by models in this exercise.',
+        "Temps d'accélération ; non utilisé par les modèles dans cet exercice.",
+    ),
+    'model_year': (
+        'Model year, coded 70 to 82 (read as 1970 to 1982).',
+        'Année du modèle, codée de 70 à 82 (lue comme 1970 à 1982).',
+    ),
+    'origin': (
+        'Origin code 1, 2, or 3.',
+        "Code d'origine 1, 2 ou 3.",
+    ),
+    'car_name': (
+        'Car model name. The documentation states that it is unique for each instance, but some names occur in several rows.',
+        "Nom du modèle de voiture. La documentation indique qu'il est unique pour chaque ligne, mais certains noms apparaissent sur plusieurs lignes.",
+    ),
+}
+
 def _auto_mpg_display(x: Evidence) -> bool:
     from .journey import AUTO_MPG_DATA_SOURCE
 
@@ -1649,24 +1689,46 @@ def _large(group: Mapping) -> dict:
 def data(x: Evidence) -> dict:
     """The old `data` view (#306 item 7), within the access boundary: the counted sample's rows only once a write has
     recorded that look (`explore --analysis data_card`), and the declared column dictionary."""
+    from .journey import AUTO_MPG_DATA_SOURCE
+
     columns = x.declaration["columns"]
-    dictionary = [{"name": name, "role": column["role"], "type": column["type"], "group": column.get("group"),
-                   "unit": column.get("unit")} for name, column in columns.items()]
-    sample = None
+    definitions = _AUTO_MPG_DICTIONARY if x.declaration["data_source"] == AUTO_MPG_DATA_SOURCE else {}
+    sample = quality = None
     specs = {x.spec["revision"]: x.spec}
-    for write in explorations.completed_writes(x.journal, require_exact_marks=True):
-        header = explorations.read_header(x.study, write, specs, expected_target=True)
-        if header is None or header.metadata["analysis"] != "data_card":
-            continue
-        body = explorations.verify_body(header)
-        if body is None:
-            continue
-        try:
-            rows = canonical.loads(body.data)["values"]["rows"]
-            if not isinstance(rows, dict):
-                continue
-        except (InvalidInputError, TypeError, KeyError):
-            continue
-        sample = {**rows, "result_id": write.identifier}
+    writes = list(explorations.completed_writes(x.journal, require_exact_marks=True))
+    for write in reversed(writes):
+        if quality is None and write.reads_target is not True:
+            header = explorations.read_header(x.study, write, specs, expected_target=False)
+            if header and header.metadata["analysis"] == "quality":
+                body = explorations.verify_body(header)
+                if body:
+                    quality = explorations.structural_record(body)
+        if sample is None and write.reads_target is not False:
+            header = explorations.read_header(x.study, write, specs, expected_target=True)
+            if header and header.metadata["analysis"] == "data_card":
+                body = explorations.verify_body(header)
+                if body:
+                    try:
+                        rows = canonical.loads(body.data)["values"]["rows"]
+                    except (InvalidInputError, TypeError, KeyError):
+                        continue
+                    if isinstance(rows, dict):
+                        sample = {**rows, "result_id": write.identifier}
+        if sample is not None and quality is not None:
+            break
+
+    counts = {}
+    if quality:
+        missing = quality["values"].get("missing")
+        if isinstance(missing, list):
+            counts = {item["column"]: item["n_missing"] for item in missing if isinstance(item, dict)
+                      and isinstance(item.get("column"), str) and type(item.get("n_missing")) is int
+                      and 0 <= item["n_missing"] <= x.dev}
+    dictionary = [
+        {"name": name, "role": column["role"], "type": column["type"], "group": column.get("group"),
+         "unit": column.get("unit"), "description": definitions.get(name, (None, None))[0],
+         "description_fr": definitions.get(name, (None, None))[1], "n_missing": counts.get(name)}
+        for name, column in columns.items()
+    ]
     return {"target": {"column": x.target, "unit": x.unit}, "development": {"rows": x.dev}, "columns": dictionary,
             "sample": sample}

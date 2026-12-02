@@ -558,7 +558,7 @@ type StepchartsNamespace = {
     const l = lang(ctx);
     const out: Node[] = [];
     const vars: StepchartsData[] = Array.isArray(m.columns) ? m.columns.map((column: StepchartsData) => ({
-      name: column.name, description: column.description ?? "", nMissing: column.n_missing ?? null,
+      name: column.name, description: column.description ?? "", descriptionFr: column.description_fr, nMissing: column.n_missing ?? null,
     })) : arr(m.groups).flatMap((g) => arr(g.variables));
     if (vars.length) {
       out.push(fold(`${idBase}-dict`, c.dictionary(ctx.format.number(vars.length, "int")), () => el("div", { className: "sc-scrollx", "data-scroll-ok": true }, [el("table", { className: "sc-mini" }, [
