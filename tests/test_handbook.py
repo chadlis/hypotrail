@@ -4235,6 +4235,7 @@ RECORD_TABLES = {  # each record definition of the contract schema: where the ha
     "FreezeRecord": ("field", "freeze-fields", "freeze"),
     "ExposureEntry": ("field", "entry-fields", None),
     "WriteJournalBegin": ("record", "write-journal-fields"),
+    "WriteJournalFinalTestOpening": ("record", "write-journal-fields"),
     "WriteJournalEnd": ("record", "write-journal-fields"),
     "DecisionRecord": ("record", "decision-fields"),
     "DecisionRecordV2": ("record", "decision-fields"),

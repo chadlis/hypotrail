@@ -101,7 +101,7 @@ def test_the_journey_panel_reads_a_synthetic_study_through_the_real_cli(tmp_path
 
     assert reply == {
         "text": "journey/1",
-        "calls": [["status", f"--study={study}", "--since=0", "--json"], ["journey", f"--study={study}", "--part=pause", "--json"]],
+        "calls": [["status", f"--study={study}", "--since=0", "--json"], ["journey", f"--study={study}", "--part=all", "--opening-history", "--json"]],
     }
 
 
@@ -132,7 +132,7 @@ def test_a_bike_study_uses_the_same_legacy_document_through_the_real_bridge(tmp_
     ]
     assert reply == {
         "text": "LEGACY_DOCUMENT_MATCH",
-        "calls": [legacy_reads[0], ["journey", f"--study={study}", "--part=pause", "--json"], *legacy_reads[1:], *legacy_reads],
+        "calls": [legacy_reads[0], ["journey", f"--study={study}", "--part=all", "--opening-history", "--json"], *legacy_reads[1:], *legacy_reads],
     }
 
 

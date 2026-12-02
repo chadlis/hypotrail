@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import contract from "../../contract.json";
+import { pageModelFactory } from "./models/page";
 import { protocolFactory } from "./protocol";
 
 const EXTENSION_FOLDER = path.resolve(__dirname, "..", "..", "..");
@@ -52,7 +53,7 @@ export function renderHtml(nonce = randomBytes(18).toString("hex")): string {
     "</head>",
     "<body>",
     '<div id="app"></div>',
-    `<script nonce="${nonce}">\n"use strict";\nconst journeyPanelProtocol = (${protocolFactory.toString()})();\n${scripts}\nHypotrail.start();\n</script>`,
+    `<script nonce="${nonce}">\n"use strict";\nconst journeyPanelProtocol = (${protocolFactory.toString()})();\nconst journeyPageModel = (${pageModelFactory.toString()})();\n${scripts}\nHypotrail.start();\n</script>`,
     "</body>",
     "</html>",
   ].join("\n");
