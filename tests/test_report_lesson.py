@@ -45,3 +45,44 @@ def test_a_lesson_after_the_opening_records_one_exposure_without_final_values(tm
     assert published["report"]["exposure"] == {"recorded": True, "entry_id": entries[0]["entry_id"]}
     assert entries[0]["comparison_ids"] == []
     assert output.is_file()
+
+
+def test_the_four_kept_walk_stages_publish_guided_figures_without_accessing_rows(tmp_path, monkeypatch):
+    import json
+    from pathlib import Path
+    import re
+
+    from hypotrail.ml.tabular import final_test, journey
+
+    study, _ = _development_study(tmp_path, monkeypatch)
+    snapshots = Path(__file__).parents[1] / "clients" / "vscode" / "test" / "cli" / "parity-mpg"
+    stages = (
+        ("01-discover_data", None),
+        ("07-structural_eda-run", "partition_strata"),
+        ("14-model_choice-pause", "model_dots"),
+        ("18-done", "dev_vs_final"),
+    )
+    for state, chart in stages:
+        snapshot = json.loads((snapshots / f"{state}.journey.out").read_bytes())
+        opened = state == "18-done"
+        before = sequence(study)
+        snapshot["write_sequence"] = before
+        final_slot = {"final_test.evaluation": "fixture-final-comparison"} if opened else {}
+
+        def read(*args, part, **kwargs):
+            if part == "all":
+                return snapshot.copy()
+            assert part == "evidence"
+            return {"write_sequence": before, "values": {"bySlot": final_slot}}
+
+        monkeypatch.setattr(journey, "read", read)
+        monkeypatch.setattr(final_test, "has_opened_before", lambda _: opened)
+        output = tmp_path / f"{state}.html"
+        command("report", "--study", study, "--lesson", "--out", output, "--read-sequence", str(before))
+        page = output.read_text()
+        assert len(re.findall(r'<section id="ch\d">', page)) == 9
+        assert len(exposure.entries(study)) == int(opened)
+        if chart:
+            figure = re.search(f'<figure data-chart="{chart}">(.*?)</figure>', page)
+            assert figure and "<svg" in figure[1] and 'data-result-id="' in figure[1]
+            assert all(label in figure[1] for label in ("Why this chart", "How to read it", "What we conclude", "Watch out"))
