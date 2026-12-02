@@ -19,20 +19,27 @@ def _record(study, step, option, request_id, citation):
     )[0]
 
 
-@pytest.fixture(params=["event", "legacy"])
+@pytest.fixture(params=["event", "legacy", "interrupted"])
 def opened_study(tmp_path, monkeypatch, request):
     study, _ = _development_study(tmp_path, monkeypatch)
     attempt = develop(study)["linear"]
+    if request.param != "event":
+        with pytest.raises(RuntimeError, match="before there is an Attempt"):
+            with study_write.locked(study, study_write.RUN_ML, "legacy-final-metadata", has_attempt=True) as write:
+                write.begin()
+                raise RuntimeError("before there is an Attempt")
     _record(study, "error_metric", "mae", "criterion-metric", attempt)
     _record(study, "success_criterion", "mae_reduction:0.1", "criterion-before", attempt)
     opening, _ = open_final_test(study, [attempt])
     opened_at = "2026-02-01T10:12:34+00:00"
-    if request.param == "legacy":
+    if request.param != "event":
         code, result, _ = fit(study, "linear", request_id="legacy-final-metadata")
         assert code == 0
         # The real journal contains the run's begin/end positions. Substitute just its manifest's partition.
         recorded = layout.read_manifest(study, result["attempt"]["attempt_id"])
         recorded["effective_config"]["partition"] = "public_check"
+        if request.param == "interrupted":
+            recorded["technical_status"] = "interrupted"
         monkeypatch.setattr(final_test, "_manifests", lambda _: [recorded])
         opened_at = None
     else:
