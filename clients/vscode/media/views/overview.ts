@@ -12,6 +12,17 @@
     return ctx.components.cited(figure.text, { resultId: figure.record_id, path: figure.path, value: figure.value });
   }
 
+  function criterionCell(ctx: any, criterion: any) {
+    if (!criterion) return '—';
+    const status = text(criterion.status).replaceAll('_', ' ');
+    const bound = criterion.bound;
+    if (!bound?.record_id || !bound.path || !Number.isFinite(bound.reference)) return status;
+    const source = ctx.components.cited(ctx.format.number(bound.reference, 'f2'), {
+      resultId: bound.record_id, path: bound.path, value: bound.reference,
+    });
+    return [status, ` · ${bound.text} (`, source, ' less ', ctx.format.number(bound.minimum * 100, 'f2'), '%)'];
+  }
+
   function block(ctx: any) {
     const c = C();
     const claim = ctx.snapshot.claims;
@@ -19,8 +30,8 @@
     const conclusion = claim?.conclusion;
     const status = conclusion?.status ?? revision?.status;
     const comparison = items(claim?.configurations).map((model) =>
-      el('tr', { 'data-configuration': model.configuration }, [
-        el('th', { scope: 'row', text: model.configuration }),
+      el('tr', { 'data-configuration': model.configuration, 'data-chosen-configuration': model.chosen || null }, [
+        el('th', { scope: 'row' }, [model.configuration, model.chosen ? ' · Chosen' : null]),
         el('td', {}, [cell(ctx, model.development)]), el('td', {}, [cell(ctx, model.final)]),
       ]));
     if (claim?.difference) {
@@ -34,10 +45,16 @@
       el('h2', { text: c.claim }),
       conclusion?.text ? el('p', { 'data-conclusion-words': true, text: conclusion.text }) : null,
       status ? el('p', { 'data-claim-status': true, text: status }) : null,
-      comparison.length || revision ? el('table', {}, [
+      comparison.length || revision || claim?.criterion ? el('table', {}, [
+        claim?.metric ? el('caption', { text: claim.unit ? `${claim.metric.toUpperCase()} (${claim.unit})` : claim.metric.toUpperCase() }) : null,
         el('thead', {}, [el('tr', {}, ['Configuration', c.devColumn, c.finalColumn].map((heading) => el('th', { scope: 'col', text: heading })))]),
         el('tbody', {}, [
           ...comparison,
+          claim?.criterion ? el('tr', { 'data-claim-criterion': true }, [
+            el('th', { scope: 'row', text: 'Success criterion' }),
+            el('td', {}, [criterionCell(ctx, claim.criterion.development)]),
+            el('td', {}, [criterionCell(ctx, claim.criterion.final)]),
+          ]) : null,
           revision ? el('tr', {}, [el('td', { colspan: 3, text: revision.note })]) : null,
           revision?.criterion ? el('tr', {}, [el('td', { colspan: 3, text: revision.criterion })]) : null,
         ]),
