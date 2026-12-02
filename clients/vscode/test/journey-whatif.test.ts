@@ -30,6 +30,7 @@ test("the What if drawer reads once and changing models redraws saved prediction
       }, by_feature: [{column: "weight", groups: [{value: "1800", n: 2, mean_residual: 0, mae: 0}]}] },
     ],
   } }]);
+  await until(page.evaluate, `${drawer}?.querySelector('[data-paired-mae]')`);
   assert.match(await page.evaluate(`${drawer}.querySelector('[data-paired-mae]').textContent`), /Paired difference of MAE/);
   assert.match(await page.evaluate(`${drawer}.querySelector('[data-grouped-residuals]').textContent`), /weight.*1800/);
   assert.equal(await page.evaluate(`${drawer}.textContent.includes("Ask the agent to propose this model")`), true);

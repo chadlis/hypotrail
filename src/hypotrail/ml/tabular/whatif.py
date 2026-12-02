@@ -17,7 +17,7 @@ def _refuse_exposed(study: Path, field: str, identifiers) -> None:
         exposure.refuse_public_check(PUBLIC_CHECK, PUBLIC_CHECK)
 
 
-def from_comparisons(study: Path, candidates: Mapping[str, str], journal: Sequence[Mapping]) -> dict[str, str]:
+def from_comparisons(study: Path, candidates: Mapping[str, str], journal: Sequence[Mapping]) -> dict[str, dict]:
     """Bind the candidate Assessments to Comparisons completed in the captured journal."""
     _refuse_exposed(study, "comparison_ids", candidates.values())
     written = {
@@ -34,8 +34,18 @@ def from_comparisons(study: Path, candidates: Mapping[str, str], journal: Sequen
         exposure.refuse_public_check(PUBLIC_CHECK, record["partition"])
         if record["partition"] != DEV or record.get("check_informed"):
             raise InvalidInputError("OBSERVATIONS_INVALID", "What if needs Comparisons on development rows.", stage=_STAGE)
-        result[name] = record["roles"]["candidate_assessment_id"]
+        result[name] = record
     return result
+
+
+def comparison_summary(record: Mapping, *, reference: bool = False) -> dict:
+    tabular = record["tabular"]
+    model = tabular["models"]["control" if reference else "candidate"]
+    return {
+        "id": record["comparison_id"], "level": tabular["level"],
+        "mae": {"point": model["mae"], **model["intervals"]["mae"]},
+        "difference": None if reference else tabular["differences"]["mae"],
+    }
 
 
 def read(study: Path, assessments: Mapping[str, str], *, unit: str) -> dict | None:

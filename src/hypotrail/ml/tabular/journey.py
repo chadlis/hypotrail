@@ -745,12 +745,27 @@ def read(
         models = evidence.models_assessments() or {}
         assessed = {name: model["id"] for name, model in models.items()}
         choice = (comparison or {}).get("choice") or {}
-        if assessed and choice.get("by_candidate"):
-            assessed.update(whatif.from_comparisons(study, choice["by_candidate"], journal))
-        return {
-            "schema_version": "journey/1", "language": language, "write_sequence": sequence,
-            "whatif": whatif.read(study, assessed, unit=declaration["target_unit"]),
-        }
+        compared = whatif.from_comparisons(study, choice["by_candidate"], journal) if assessed and choice.get("by_candidate") else {}
+        assessed.update((name, record["roles"]["candidate_assessment_id"]) for name, record in compared.items())
+        replay = whatif.read(study, assessed, unit=declaration["target_unit"])
+        if replay:
+            from ...core.errors import IntegrityError
+
+            try:
+                diagnostics = evidence.diagnostics()
+            except IntegrityError as error:
+                if error.code != "DATA_MISSING":
+                    raise
+                diagnostics = None
+            for fit in replay["models"]:
+                name = fit["configuration"]
+                if name in compared:
+                    fit["comparison"] = whatif.comparison_summary(compared[name])
+                elif name == "mean_baseline" and compared:
+                    fit["comparison"] = whatif.comparison_summary(next(iter(compared.values())), reference=True)
+                if name == "linear" and diagnostics:
+                    fit["by_feature"] = diagnostics["by_feature"]
+        return {"schema_version": "journey/1", "language": language, "write_sequence": sequence, "whatif": replay}
     if part in ("path", "cards", "glossary", "data", "evidence", "all"):
         # The panel's path lines (D-627 item 2); the chat's pause read keeps the recorded option, within its byte bound.
         step_cards.path_words(evidence)
