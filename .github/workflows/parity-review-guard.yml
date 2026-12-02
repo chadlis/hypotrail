@@ -1,10 +1,11 @@
 name: parity-review-guard
 
 # Fails a pull request that modifies, renames or deletes a protected parity review file that exists at its merge base
-# (docs/parity/review-kit.md). Adding or removing a label runs it again, since the label review-layer lets such a change pass.
+# (docs/parity/review-kit.md). Adding or removing a label runs it again, since the label review-layer lets such a change pass, and so
+# does an edit of the pull request, which may change its base.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
   push:
     branches: [main]
 
@@ -27,15 +28,18 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         # The guard that runs is the merge base's copy, so that a pull request cannot weaken the check that judges it. A merge base
-        # that has no guard yet runs this pull request's copy.
+        # that has no guard yet runs this pull request's copy; a branch that has none either runs the copy on origin/main.
         run: |
           merge_base=$(git merge-base "$BASE_SHA" HEAD)
-          guard=scripts/parity/review_guard.py
+          guard="$RUNNER_TEMP/review_guard.py"
           if git cat-file -e "$merge_base:scripts/parity/review_guard.py" 2>/dev/null; then
-            guard="$RUNNER_TEMP/review_guard.py"
             git show "$merge_base:scripts/parity/review_guard.py" > "$guard"
-          else
+          elif git cat-file -e "HEAD:scripts/parity/review_guard.py" 2>/dev/null; then
             echo "The merge base $merge_base has no guard yet: running this pull request's copy."
+            git show "HEAD:scripts/parity/review_guard.py" > "$guard"
+          else
+            echo "Neither the merge base $merge_base nor this pull request has the guard: running the copy on origin/main."
+            git show origin/main:scripts/parity/review_guard.py > "$guard"
           fi
           python3 -I "$guard" --repo . --base "$BASE_SHA" --head HEAD --labels-json "$LABELS_JSON"
       - name: Push to main

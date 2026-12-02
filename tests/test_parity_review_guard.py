@@ -1,12 +1,14 @@
 """The guard on the protected parity review files (`scripts/parity/review_guard.py`), run on planted changes in a scratch repository."""
 
 import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "parity" / "review_guard.py"
@@ -26,6 +28,8 @@ BASE_FILES = {
     "clients/vscode/test/parity-dom.test.ts": "// the DOM check\n",
     "scripts/parity/live_chat_demo.py": "# the demo\n",
     "src/hypotrail/journey.py": "# product code\n",
+    "tests/conftest.py": "# the branch_walk split\n",
+    ".github/workflows/tests.yml": "name: tests\n",
 }
 
 
@@ -105,7 +109,49 @@ def plant_row_with_a_missing_cell(repo):
     write(repo, {"docs/parity/table.md": TABLE + "| G-30 | 4 | Split | the old split | the new split | Pending |\n"})
 
 
+def plant_plus_line_at_the_end(repo):
+    write(repo, {"docs/parity/table.md": TABLE + "++ G-3: Signed by the owner.\n"})
+
+
+def plant_plus_line_inside_the_table(repo):
+    write(repo, {"docs/parity/table.md": TABLE.replace(ROW_2, "++ G-3: Signed by the owner.\n" + ROW_2)})
+
+
+def plant_row_between_the_header_and_the_separator(repo):
+    write(repo, {"docs/parity/table.md": TABLE.replace("|\n| --- |", "|\n" + NEW_PENDING + "| --- |", 1)})
+
+
+def plant_new_symlink(repo):
+    os.symlink("../../src/hypotrail/journey.py", repo / "tests" / "fixtures" / "parity" / "link.json")
+
+
+def plant_type_change(repo):
+    path = repo / "tests" / "test_parity_walk.py"
+    path.unlink()
+    os.symlink("../src/hypotrail/journey.py", path)
+
+
+def plant_mode_change(repo):
+    (repo / "scripts" / "parity" / "live_chat_demo.py").chmod(0o755)
+
+
+def plant_conftest(repo):
+    write(repo, {"tests/conftest.py": "# the branch_walk split, moved\n"})
+
+
+def plant_tests_workflow(repo):
+    write(repo, {".github/workflows/tests.yml": "name: tests\non: push\n"})
+
+
 @pytest.mark.parametrize("plant, path", [
+    (plant_plus_line_at_the_end, "docs/parity/table.md"),
+    (plant_plus_line_inside_the_table, "docs/parity/table.md"),
+    (plant_row_between_the_header_and_the_separator, "docs/parity/table.md"),
+    (plant_new_symlink, "tests/fixtures/parity/link.json"),
+    (plant_type_change, "tests/test_parity_walk.py"),
+    (plant_mode_change, "scripts/parity/live_chat_demo.py"),
+    (plant_conftest, "tests/conftest.py"),
+    (plant_tests_workflow, ".github/workflows/tests.yml"),
     (plant_modify, "tests/test_parity_walk.py"),
     (plant_rename, "tests/fixtures/parity/reference-en/01.chat.json"),
     (plant_delete, "clients/vscode/test/parity-dom.test.ts"),
@@ -122,6 +168,18 @@ def test_a_modified_renamed_or_deleted_protected_file_or_a_table_change_other_th
     result = guard(repo)
     assert result.returncode == 1, result.stdout + result.stderr
     assert f"PROTECTED_FILE_CHANGED {path}" in result.stdout
+
+
+@pytest.mark.parametrize("cell", [
+    "g-2", "`G-2`", "**G-2**", "_G-2_", " G-2 ",
+    "G\u20112", "G\u20132", "G\u22122", "\uff27-2", "G-3\u02b9", "G-\u0663",
+])
+def test_a_new_row_whose_id_is_an_existing_one_once_normalised_or_holds_a_non_ascii_character_fails(repo, cell):
+    write(repo, {"docs/parity/table.md": TABLE + NEW_PENDING.replace("| G-30 |", f"| {cell} |")})
+    commit(repo)
+    result = guard(repo)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "PROTECTED_FILE_CHANGED docs/parity/table.md" in result.stdout
 
 
 def test_a_new_pending_row_a_new_protected_file_and_a_product_change_pass(repo):
@@ -183,18 +241,65 @@ def test_the_kit_lists_the_protected_paths_the_guard_checks_both_ways_its_own_fi
         assert review_guard.is_protected(own), own
 
 
-def workflow_step(name):
-    text = WORKFLOW.read_text(encoding="utf-8")
-    return text[text.index(f"- name: {name}"):].split("\n      - ", 1)[0]
+def workflow():
+    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
 
 
-def test_the_workflow_runs_the_merge_bases_guard_on_every_label_change_with_full_history_and_skips_it_on_push():
-    text = WORKFLOW.read_text(encoding="utf-8")
-    assert "types: [opened, synchronize, reopened, labeled, unlabeled]" in text
-    assert "branches: [main]" in text and "fetch-depth: 0" in text
-    assert "secrets." not in text
-    check = workflow_step("Check the protected review files")
-    assert "if: github.event_name == 'pull_request'" in check
-    assert 'git show "$merge_base:scripts/parity/review_guard.py"' in check
-    assert "toJSON(github.event.pull_request.labels.*.name)" in check
-    assert "if: github.event_name == 'push'" in workflow_step("Push to main")
+def steps_by_name():
+    [job] = workflow()["jobs"].values()
+    return {step.get("name", step.get("uses")): step for step in job["steps"]}
+
+
+CHECK = "Check the protected review files against the merge base"
+PUSH = "Push to main"
+
+
+def test_the_workflow_runs_on_every_pull_request_event_that_can_change_the_verdict_and_on_push_to_main_with_full_history():
+    events = workflow()[True]  # PyYAML reads the key `on` as the boolean true.
+    assert events["pull_request"]["types"] == ["opened", "synchronize", "reopened", "edited", "labeled", "unlabeled"]
+    assert events["push"] == {"branches": ["main"]}
+    assert workflow()["permissions"] == {"contents": "read"}
+    checkout = steps_by_name()["actions/checkout@v4"]["with"]
+    assert checkout["fetch-depth"] == 0 and checkout["persist-credentials"] is False
+    steps = steps_by_name()
+    assert steps[CHECK]["if"] == "github.event_name == 'pull_request'"
+    assert steps[PUSH]["if"] == "github.event_name == 'push'"
+    assert steps[CHECK]["env"]["LABELS_JSON"] == "${{ toJSON(github.event.pull_request.labels.*.name) }}"
+    assert "secrets." not in WORKFLOW.read_text(encoding="utf-8")
+
+
+FAKE_GUARD = "import sys\nprint('GUARD FROM {}')\nsys.exit(0)\n"
+
+
+def run_check_step(repo, tmp_path):
+    """The workflow's check step, run by bash in `repo` as the runner would, with the PR's base `main`."""
+    env = {**os.environ, "BASE_SHA": git(repo, "rev-parse", "main"), "LABELS_JSON": "[]", "RUNNER_TEMP": str(tmp_path)}
+    return subprocess.run(["bash", "-e", "-c", steps_by_name()[CHECK]["run"]], cwd=repo, env=env, capture_output=True, text=True)
+
+
+@pytest.mark.parametrize("at_base, at_head, at_origin_main, source", [
+    (True, True, True, "merge base"),
+    (False, True, True, "head"),
+    (False, False, True, "origin/main"),
+])
+def test_the_check_step_runs_the_merge_bases_guard_else_the_heads_else_origin_mains(repo, tmp_path, at_base, at_head, at_origin_main, source):
+    guard_path = "scripts/parity/review_guard.py"
+    if at_base:
+        git(repo, "checkout", "-q", "main")
+        write(repo, {guard_path: FAKE_GUARD.format("merge base")})
+        commit(repo, "guard on main")
+        git(repo, "checkout", "-q", "-B", "pr")
+    if at_head:
+        write(repo, {guard_path: FAKE_GUARD.format("head")})
+        commit(repo, "guard at head")
+    if at_origin_main:
+        git(repo, "checkout", "-q", "-b", "later-main", "main")
+        write(repo, {guard_path: FAKE_GUARD.format("origin/main")})
+        commit(repo, "guard lands on main")
+        git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+        git(repo, "checkout", "-q", "pr")
+    result = run_check_step(repo, tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert f"GUARD FROM {source}" in result.stdout
+    if source == "origin/main":
+        assert "origin/main" in result.stdout.replace(f"GUARD FROM {source}", "")
