@@ -492,6 +492,68 @@
   }
 
 
+  // --- the path (§6.6) -------------------------------------------------------------------------------
+
+  function ledgerBlock(ctx: any, page: any) {
+    const c = C().ledger;
+    const ledger = page.path.ledger;
+    const final = ledger?.finalTest;
+    const looks = ledger?.targetLooks;
+    const configurations = ledger?.configurations;
+    const line = [el('b', { text: c.label }),
+      final ? c.finalTest(num(ctx, final.openings), num(ctx, final.max)) : c.noFinalTest, ' · ',
+      looks ? c.looks(looks.total, num(ctx, looks.total)) : c.absent,
+      looks?.sample > 0 ? c.preview : '',
+      configurations?.tried > 0 ? c.tried(num(ctx, configurations.tried)) : '',
+      configurations?.tried > 0 && configurations.reference ? c.reference : ''];
+    return ctx.fold('ledger', { summary: line, className: 'ht-ledger ht-p',
+      attrs: { 'data-anchor': 'path', 'data-ledger': true }, summaryAttrs: { 'data-ledger-line': true } },
+    () => el('p', { className: 'ht-faint', text: c.split }));
+  }
+
+  function pathValue(ctx: any, value: any) {
+    if (!Array.isArray(value)) return typeof value === 'string' ? engine({ text: value }) : null;
+    return value.map(({ text, record_id, path, value: number }: any) => record_id && path
+      ? ctx.components.cited(text, { resultId: record_id, path, value: number }) : text);
+  }
+
+  function decisionLabel(line: any) {
+    const decision = line.decision;
+    const basis = decision?.basis;
+    return [basis && C().basis[basis] ? el('span', { 'data-basis': basis, text: C().basis[basis] }) : null,
+      decision?.level ? el('span', { className: 'ht-faint', 'data-decision-level': decision.level,
+        text: decision.level }) : null];
+  }
+
+  function pathReview(ctx: any, line: any) {
+    const c = C();
+    return [
+      line.decision ? el('div', { 'data-recorded-decision': line.id }, [
+        ...decisionLabel(line),
+        line.decision.words ? el('p', {}, [c.yourWords, el('q', { 'data-user-words': line.id, text: line.decision.words })]) : null,
+      ]) : null,
+      line.results.length ? el('ul', { className: 'ht-results' }, line.results.map((result: any, index: number) =>
+        el('li', { className: 'ht-res' }, [
+          result.configuration ? el('p', { className: 'ht-res-title', text: result.configuration }) : null,
+          ctx.fold(`path-${line.id}-result-${index}`, { summary: result.configuration ? c.whereFrom : c.resultLine,
+            className: 'ht-f', attrs: { 'data-result': result.id } }, () =>
+            el('div', {}, [result.request ? el('p', { text: result.request, 'data-result-request': true }) : null,
+              el('code', { text: result.id })])),
+        ]))) : null,
+    ];
+  }
+
+  function pathBlock(ctx: any, page: any) {
+    if (!page.path.phases.length) return null;
+    const sc = PARTS('stepcard');
+    return sc.path ? sc.path(ctx, page, {
+      stepValue: (line: any) => pathValue(ctx, line.value),
+      stepBadge: (line: any) => decisionLabel(line),
+      stepExtras: (line: any) => pathReview(ctx, line),
+      ledger: () => ledgerBlock(ctx, page),
+    }) : null;
+  }
+
   // --- tools (§6.7) -----------------------------------------------------------------------------------
 
   function drawer(ctx: any, id: any, summary: any, content: any, stage: any) {
@@ -551,7 +613,7 @@
   }
 
   // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
-  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, nowBlock, toolsBlock];
+  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, nowBlock, pathBlock, toolsBlock];
 
   HT.register('page', { stage: 'v0', render });
 })(Hypotrail);

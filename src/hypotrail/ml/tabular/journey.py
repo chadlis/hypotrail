@@ -774,6 +774,7 @@ def read(
         "language": language,
         "write_sequence": sequence,
         "steps": steps,
+        **({"path_records": step_cards.path_records(evidence)} if opening_history else {}),
         "pause": pause,
         **({"structural_completed": structural_completed} if training_execution and structural_completed else {}),
         **({"training_preparation": training_preparation} if training_execution and training_preparation else {}),
