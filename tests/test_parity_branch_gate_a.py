@@ -143,8 +143,8 @@ def test_every_offered_value_read_at_current_gives_its_adoption_pause(walks):
 # --- the pause, read both ways, and every answer it offers ---------------------------------------------------------------------
 
 
-# What the read with the step named gives instead of the pause at `current`, on this head (a defect this walk found): the
-# named read leaves out the pause's texts, counts the completed steps from one, or refuses a step that waits.
+# #504 item 1, pinned: what the read with the step named gives instead of the pause at `current`. The named read leaves out
+# the pause's texts, counts the completed steps from one, or refuses a step that waits. The fix of #504 item 1 empties it.
 NAMED_READ_DIFFERS = {
     "discover_data": ["position"],
     "prediction_time": "refused",
@@ -285,7 +285,10 @@ def test_decide_refuses_a_value_the_guide_restates(walks):
 # --- the picker's message ------------------------------------------------------------------------------------------------------
 
 
-# The pause messages over spec v2 §4.3's "at most 150 words", and those whose read gives no position (both reported, not fixed).
+# The pause messages whose read gives no position line: #504 item 1, pinned (a pick is read through the read with the step
+# named). And the whole messages over spec v2 §4.3's "at most 150 words", which are not a defect: by the reading recorded on
+# chadlis/hypotrail#75 (comment 7326443261, D-643), the bound covers the guide's own words, which `message_findings` keeps
+# within 150, and the engine's texts it relays are not shortened.
 LISTED = {
     "over_150_words": {"default: success_criterion", "alternatives: success_criterion"},
     "no_position": {'alternatives: feature_availability = keep:["acceleration"]', "alternatives: error_metric = rmse"},

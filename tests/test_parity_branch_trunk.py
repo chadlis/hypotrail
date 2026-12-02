@@ -157,7 +157,7 @@ def test_every_offered_value_read_at_current_gives_its_adoption_pause(walks):
     assert len(verdicts) >= 15 and {key: verdict for key, verdict in verdicts.items() if verdict != "adoption"} == {}
 
 
-# What the read with the step named gives instead of the pause at `current` (a defect this walk found; see the gate A walk).
+# #504 item 1, pinned: what the read with the step named gives instead of the pause at `current` (see the Gate A walk).
 NAMED_READ_DIFFERS = {
     "preprocessing": ["comparison_option", "digest", "explain", "position", "proposal", "quality_fold"],
     "train_eda": ["digest", "evidence", "explain", "panel_line"],
@@ -268,7 +268,10 @@ def test_a_variant_set_over_the_slots_left_is_refused(walks):
 # --- the picker's message ------------------------------------------------------------------------------------------------------
 
 
-# The pause messages over spec v2 §4.3's "at most 150 words", and those whose read gives no position (both reported, not fixed).
+# The pause messages whose read gives no position line: #504 item 1, pinned (a pick is read through the read with the step
+# named). And the whole messages over spec v2 §4.3's "at most 150 words", which are not a defect: by the reading recorded on
+# chadlis/hypotrail#75 (comment 7326443261, D-643), the bound covers the guide's own words, which `message_findings` keeps
+# within 150, and the engine's texts it relays are not shortened.
 LISTED = {"over_150_words": {"preprocessing", "model_variant"}, "no_position": set()}
 
 

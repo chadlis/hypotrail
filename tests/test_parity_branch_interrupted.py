@@ -59,13 +59,15 @@ def test_the_chats_read_gives_the_guide_only_the_count_to_handle(killed):
     assert set(read) == {"write_sequence", "steps", "pause"}
     # The pause still names the planned work, which waits on nothing the guide can see but the count.
     assert read["pause"] is None and read["steps"]["current"]["work"]["commands"]
-    # Debt (Gate A checklist, I2): the item's activity and its sentence are not in the chat's read. A guard: it turns red the day
-    # the read gives them, and the guide's rule 10 can then be walked here with the item's own words.
+    # Gate A checklist I2 / #504 item 4, pinned: the item's activity and its sentence are not in the chat's read. A guard: it
+    # turns red the day the read gives them, and the guide's rule 10 can then be walked here with the item's own words.
     assert STOPPED not in chat and "fit.baseline" not in chat
     assert unchanged
 
 
 def test_the_status_read_names_the_attempt_to_handle_by_its_id_only(killed):
+    """Gate A checklist I2 / #504 item 4, pinned: the status read gives the Attempt's id and not its sentence. A guard: it turns
+    red the day the status read gives the sentence guide §10 needs."""
     _, cli, _, status, _ = killed
     assert status.startswith("Study status fields.\n")
     next_step = json.loads(status.split("\n", 1)[1])["next_step"]
