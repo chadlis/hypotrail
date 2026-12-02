@@ -22,7 +22,7 @@ export type ThemeStore = { get(key: string): unknown; update(key: string, value:
 // `learningLayer` is the setting `hypotrail.learningLayer` (spec 5.5), told to the document in `init`; with it off, the glossary
 // hovers, the concept cards and the predictions are absent. `store` is the learning layer's local store of this Study
 // (src/journey/localstore.ts), the only place a `learn_set` goes: never the CLI, the chat or the Study (spec 5.6).
-export type JourneyOptions = { study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void>; learningLayer?: boolean; store?: Store; readWhatif?: () => Promise<Outcome> };
+export type JourneyOptions = { study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void>; learningLayer?: boolean; store?: Store; readView?: (view: "whatif" | "data") => Promise<Outcome> };
 const THEMES = ["auto", "dark", "light"];
 
 export type JourneyReceiver = ((message: unknown) => void) & { refresh(): Promise<void> };
@@ -33,7 +33,7 @@ export function journeyReceiver(
   first: Outcome,
   read: (since?: number) => Promise<Outcome>,
   post: (message: PanelMessage) => void,
-  { study, themes, clipboard, learningLayer: layer, store: learnStore, readWhatif }: JourneyOptions = {},
+  { study, themes, clipboard, learningLayer: layer, store: learnStore, readView }: JourneyOptions = {},
 ): JourneyReceiver {
   const learningLayer = layer !== false;
   let result = first;
@@ -137,15 +137,15 @@ export function journeyReceiver(
     learnState(await store.setPrediction(id, value as string));
   }
 
-  async function loadWhatif(): Promise<void> {
+  async function loadView(view: "whatif" | "data"): Promise<void> {
     const revision = sequenceOf(result);
-    if (revision === undefined || !readWhatif) return;
-    const answer = await readWhatif();
+    if (revision === undefined || !readView) return;
+    const answer = await readView(view);
     if (revision !== sequenceOf(result)) return;
     if (answer.outcome === "success" && answer.object.write_sequence === revision) {
-      send("view_data", { view: "whatif", revision, model: answer.object.whatif ?? {} });
+      send("view_data", { view, revision, model: view === "whatif" ? answer.object.whatif ?? {} : answer.object });
     } else {
-      send("load_error", { view: "whatif", message: "The What if? data could not be read.", detail: "" });
+      send("load_error", { view, message: "The requested view could not be read.", detail: "" });
     }
   }
 
@@ -160,8 +160,8 @@ export function journeyReceiver(
     } else if (message?.type === "learn_set") {
       // The store refuses what its schema or its limits do not take: nothing is stored, and the person is told so.
       learnSet(message).catch(() => send("notice", { politeness: "polite", text: LEARNING_UNKNOWN }));
-    } else if (message?.type === "load" && message.view === "whatif") {
-      void loadWhatif();
+    } else if (message?.type === "load" && (message.view === "whatif" || message.view === "data")) {
+      void loadView(message.view);
     } else if (message?.type === "refresh") {
       void refresh();
     } else if (message?.type === "ask_agent" && message.mode === "copy") {
