@@ -42,7 +42,7 @@ def killed(tmp_path_factory):
         yield study, cli, chat, status, before == write_journal.entries(study)
 
 
-def test_the_cli_lists_the_killed_run_to_handle_with_the_old_sentence(killed):
+def test_the_cli_lists_the_killed_fit_to_handle_with_the_old_sentence(killed):
     _, cli, _, _, _ = killed
     item, = cli["todo"]
     run, = item["runs"]

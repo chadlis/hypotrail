@@ -11,7 +11,6 @@ from pathlib import Path
 
 import pytest
 from conftest import BRANCH_WALK, in_branch_walk
-from conftest import BRANCH_WALK, in_branch_walk
 from _study_helpers import init_study, run_cli
 
 ROOT = Path(__file__).resolve().parent.parent
