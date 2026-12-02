@@ -131,7 +131,7 @@ export async function openStudyRoute(next: Target): Promise<void> {
     const receiver = journeyReceiver(result, async (since) => readPanel(await readStatus(), since), (message) => {
       if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
     }, { study: next.study, themes, clipboard: (text) => vscode.env.clipboard.writeText(text), learningLayer,
-      store: createStore(learnMemento, next.study) });
+      store: createStore(learnMemento, next.study), readWhatif: () => readJourney(ROOT, next.study, "whatif") });
     journey = receiver;
     refresh = () => {
       if (panel === opened && journey === receiver) void receiver.refresh();

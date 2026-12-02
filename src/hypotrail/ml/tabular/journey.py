@@ -739,6 +739,25 @@ def read(
         study, spec, declaration, workload_id, steps, journal, comparison, criterion_measure, applied, looks,
         _panel_catalogs(),
     )
+    if part == "whatif":
+        from . import whatif
+
+        models = evidence.models_assessments() or {}
+        assessed = {name: model["id"] for name, model in models.items()}
+        choice = (comparison or {}).get("choice") or {}
+        compared = whatif.from_comparisons(study, choice["by_candidate"], journal) if assessed and choice.get("by_candidate") else {}
+        assessed.update((name, record["roles"]["candidate_assessment_id"]) for name, record in compared.items())
+        replay = whatif.read(study, assessed, unit=declaration["target_unit"])
+        if replay:
+            for fit in replay["models"]:
+                name = fit["configuration"]
+                if name in compared:
+                    fit["comparison"] = whatif.comparison_summary(compared[name])
+                elif name == "mean_baseline" and "linear" in compared:
+                    fit["comparison"] = whatif.comparison_summary(compared["linear"], reference=True)
+                if "linear" in compared:
+                    fit["draft"] = whatif.draft(compared["linear"], name, declaration["target_unit"])
+        return {"schema_version": "journey/1", "language": language, "write_sequence": sequence, "whatif": replay}
     if part in ("path", "cards", "glossary", "data", "evidence", "all"):
         # The panel's path lines (D-627 item 2); the chat's pause read keeps the recorded option, within its byte bound.
         step_cards.path_words(evidence)
