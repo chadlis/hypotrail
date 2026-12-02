@@ -10,13 +10,14 @@ from pathlib import Path
 
 import numpy as np
 
-from hypotrail.core import artifacts, canonical, requests, study_write
+from hypotrail.core import artifacts, canonical, explorations, requests, revisions, study_write, write_journal
 from hypotrail.core import study as layout
 from hypotrail.core.errors import IntegrityError, InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 from hypotrail.ml.profile import LEVEL, associate, clustering_order
 from hypotrail.ml.tabular import development, target_exploration
 from hypotrail.ml.tabular.exploration_records import record_path
+from hypotrail.ml.tabular.preparation_rules import EXTREME_TAIL_QUANTILE, EXTREME_TAIL_RATIO, MISSING_MIN_SHARE, SKEW_LOG_MIN
 from hypotrail.ml.tabular.study import SAMPLING_ROLE, split_order_column
 
 
@@ -119,16 +120,24 @@ def _quality(columns: Mapping, names: tuple[str, ...], rows: Sequence[tuple]) ->
         missing.append({"column": name, "n_missing": count, "share": _share(count, total)})
         if kind in NUMERIC_TYPES:
             array = np.array(ordinary, dtype=float)
-            quantiles = {str(q): float(np.quantile(array, q)) if ordinary else None for q in (0.01, 0.5, 0.99)}
+            quantiles = {
+                str(q): float(np.quantile(array, q)) if ordinary else None
+                for q in (0.01, 0.5, EXTREME_TAIL_QUANTILE)
+            }
+            tail_quantile = quantiles[str(EXTREME_TAIL_QUANTILE)]
+            tail_bound = EXTREME_TAIL_RATIO * tail_quantile if tail_quantile is not None and tail_quantile > 0 else None
             declared = column.get("range")
             low, high = (declared.get("min"), declared.get("max")) if declared else (None, None)
+            below = int(np.count_nonzero(array < low)) if low is not None else None
+            above = int(np.count_nonzero(array > high)) if high is not None else None
             ranges.append({
                 "column": name, "type": kind, "min": _plain(min(ordinary)) if ordinary else None,
                 "max": _plain(max(ordinary)) if ordinary else None,
                 "n_special": count if "special_missing" in column else 0, "declared": declared,
-                "n_below": int(np.count_nonzero(array < low)) if low is not None else None,
-                "n_above": int(np.count_nonzero(array > high)) if high is not None else None,
+                "n_below": below, "n_above": above,
+                "n_outside": (below or 0) + (above or 0) if declared is not None else None,
                 "quantiles": quantiles, "skewness": _skewness(array),
+                "extreme_tail_bound": tail_bound,
             })
         else:
             counts = Counter(map(str, ordinary))
@@ -136,7 +145,7 @@ def _quality(columns: Mapping, names: tuple[str, ...], rows: Sequence[tuple]) ->
             cardinality.append({
                 "column": name, "type": kind, "n_distinct": len(counts),
                 "rare": [{"value": value, "n_rows": count} for value, count in rare],
-                "rare_rows": MIN_GROUP_ROWS,
+                "rare_rows": MIN_GROUP_ROWS, "n_rare": len(rare),
             })
     return {
         "partition": DEV, "n_rows": total, "n_columns": len(names), "target_read": False,
@@ -148,6 +157,12 @@ def _quality(columns: Mapping, names: tuple[str, ...], rows: Sequence[tuple]) ->
             "definition": "rows identical on every column except the target",
         },
         "cardinality": cardinality, "ranges": ranges,
+        "preparation_rules": {
+            "missing_min_share": MISSING_MIN_SHARE,
+            "skew_log_min": SKEW_LOG_MIN,
+            "extreme_tail_ratio": EXTREME_TAIL_RATIO,
+            "extreme_tail_quantile": EXTREME_TAIL_QUANTILE,
+        },
         "question": "Are there missing cells, repeated rows, rare categories, or values outside their possible range in the development rows?",
         "note": "Structural reading of the development rows: the target is not read, and nothing here is a rate or an association. "
                 "A range is checked only against a range the case declares.",
@@ -399,19 +414,45 @@ def _receipt(identifier: str, record: dict, ref: dict) -> dict:
 
 
 def _replay(study: Path, identifier: str, request_id: str, identity: dict) -> dict:
-    path = record_path(identifier)
-    if not artifacts.resolve(study, path).is_file():
-        raise IntegrityError("ARTIFACT_INTEGRITY", "The recorded exploration is missing.", stage="artifact")
-    ref = artifacts.ref_of_existing(study, path, media_type=MEDIA_TYPE, role=study_write.EXPLORATION)
-    if identifier != f"exploration-{ref['sha256']}":
-        raise IntegrityError("ARTIFACT_INTEGRITY", "The recorded exploration does not match its ID.", stage="artifact")
-    record = canonical.loads(artifacts.read_verified(study, ref))
-    requested_pin = os.environ.get(development.PIN_ENV) if record["development_sha256"] is not None else None
-    differs = [key for key, value in identity.items() if record[key] != value]
-    if requested_pin and record["development_sha256"] != requested_pin:
+    problem = IntegrityError("ARTIFACT_INTEGRITY", "The recorded exploration could not be verified.", stage="artifact")
+    entries = write_journal.entries(study)
+    matches = [write for write in explorations.completed_writes(entries, require_exact_marks=True) if write.request == request_id]
+    if len(matches) != 1 or matches[0].identifier != identifier:
+        raise problem
+    write, = matches
+    if write.reads_target is not None:
+        completed = sum(
+            1 for entry in entries
+            if entry["command"] == study_write.EXPLORE and entry["request_id"] == request_id
+            and entry.get("outcome") == write_journal.COMPLETED
+        )
+        if completed != 1:
+            raise problem
+    specs = {spec["revision"]: spec for spec in revisions.revision_specs(study)}
+    header = explorations.read_header(study, write, specs, expected_target=write.reads_target is True)
+    if header is None and write.reads_target is None:
+        header = explorations.read_header(study, write, specs, expected_target=True)
+    if header is None:
+        raise problem
+
+    metadata = header.metadata
+    requested_pin = os.environ.get(development.PIN_ENV) if metadata["development_sha256"] is not None else None
+    differs = [key for key, value in identity.items() if metadata[key] != value]
+    if requested_pin and metadata["development_sha256"] != requested_pin:
         differs.append("development_sha256")
     if differs:
         raise requests.conflict_with_an_exploration(request_id, identifier, differs)
+
+    reads_target = identity["analysis"] in ("data_card", *TARGET_ANALYSES)
+    if metadata["reads_target"] != reads_target or (evidence := explorations.verify_body(header)) is None:
+        raise problem
+    try:
+        record = canonical.loads(evidence.data)
+    except InvalidInputError:
+        raise problem from None
+    if not isinstance(record.get("values"), dict) or canonical.dumps(record) != evidence.data:
+        raise problem
+    ref = artifacts.ref_of_bytes(record_path(identifier), evidence.data, media_type=MEDIA_TYPE, role=study_write.EXPLORATION)
     return _receipt(identifier, record, ref)
 
 

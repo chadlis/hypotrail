@@ -48,39 +48,22 @@
   }
 
   /** An engine text in its language (marked when foreign), never retouched (NOW-1). */
-  function et(ctx, text, tag = 'span', attrs = {}) {
+  function et(ctx: any, text: string, tag = 'span', attrs = {}) {
     if (!text) return null;
     const c = cards(ctx);
     return HT.components.engineText(text, { tag, lang: c ? c.lang : null, attrs });
   }
 
-  /**
-   * A reading sentence with its cited numbers (ST-3): each `cites[].text` found in the
-   * sentence becomes a hoverable value naming its result and path. The sentence is the
-   * engine's; the panel only wraps the numbers it cites.
-   */
-  function cited(ctx, text, cites, attrs = {}) {
-    if (!text) return null;
-    const list = arr(cites).filter((c: any) => c && c.text).sort((a: any, b: any) => b.text.length - a.text.length);
-    const parts = [] as any[];
-    let rest = String(text);
-    while (rest) {
-      let best: any = null;
-      for (const c of list) {
-        const i = rest.indexOf(c.text);
-        if (i >= 0 && (best === null || i < best.i)) best = { i, c };
-      }
-      if (!best) { parts.push(rest); break; }
-      if (best.i) parts.push(rest.slice(0, best.i));
-      const c = best.c;
-      parts.push(el('b', {}, [c.resultId || c.path ? ctx.components.cited(c.text, { resultId: c.resultId || '', path: c.path, value: c.value })
-        : c.text]));
-      rest = rest.slice(best.i + c.text.length);
-    }
-    const all = cards(ctx);
-    const lang = all ? all.lang : null;
+  /** The core's words and cited segments, with provenance on the numeric segment itself. */
+  function cited(ctx: any, value: string | Record<string, any>[]) {
+    if (!value) return null;
+    const parts = typeof value === 'string' ? [value] : value.map((segment) => {
+      const { text, record_id, path, value: number } = segment;
+      return record_id && path ? el('b', {}, [ctx.components.cited(text, { resultId: record_id, path, value: number })]) : text;
+    });
+    const lang = cards(ctx)?.lang;
     const foreign = Boolean(lang) && lang !== ctx.language();
-    return el('span', { ...attrs, lang: foreign ? lang : null, 'data-verbatim': '' }, [...parts,
+    return el('span', { lang: foreign ? lang : null, 'data-verbatim': '' }, [...parts,
       foreign ? el('span', { className: 'ht-en-marker', [`data-${lang}-marker`]: true, text: `(${lang})` }) : null]);
   }
 
@@ -107,16 +90,16 @@
   }
 
   /** ST-3: the three labelled parts; while learning a stale result keeps only "What we see" (ST-11). */
-  function reading(ctx, q, { review = false } = {}) {
+  function reading(ctx: any, q: any, { review = false } = {}) {
     const r = q.reading;
     if (!r) return null;
     const c = C();
     const onlySee = q.status === 'stale' && !review;
     const illustrative = q.frame && q.frame.evidence === 'illustration';
     return el('div', { className: 'sc-readx', 'data-reading': q.id }, [
-      r.see ? el('p', { className: 'sc-r1', 'data-part': 'see' }, [el('span', { className: 'sc-rl', text: c.see }), cited(ctx, r.see, q.cites), chip(q.verdict)]) : null,
-      !onlySee && r.conclude ? el('p', { className: 'sc-r2', 'data-part': 'conclude' }, [el('span', { className: 'sc-rl', text: c.conclude }), cited(ctx, r.conclude, q.cites)]) : null,
-      !onlySee && r.cannot ? el('p', { className: 'sc-r3', 'data-part': 'cannot' }, [el('span', { className: 'sc-rl', text: c.cannot }), cited(ctx, r.cannot, q.cites)]) : null,
+      r.see ? el('p', { className: 'sc-r1', 'data-part': 'see' }, [el('span', { className: 'sc-rl', text: c.see }), cited(ctx, r.see), chip(q.verdict)]) : null,
+      !onlySee && r.conclude ? el('p', { className: 'sc-r2', 'data-part': 'conclude' }, [el('span', { className: 'sc-rl', text: c.conclude }), cited(ctx, r.conclude)]) : null,
+      !onlySee && r.cannot ? el('p', { className: 'sc-r3', 'data-part': 'cannot' }, [el('span', { className: 'sc-rl', text: c.cannot }), cited(ctx, r.cannot)]) : null,
       el('p', { className: 'sc-src', 'data-cited-revision': q.resultRevision === null ? '' : String(q.resultRevision),
         text: illustrative || q.resultRevision === null ? c.citedNone : c.cited(ctx.format.number(q.resultRevision, 'int')) }),
     ]);
@@ -143,7 +126,7 @@
   }
 
   /** One question's section: the chart open with its frame, the three parts, the folds (ST-1 block 3). */
-  function section(ctx, card, q, multi, { idBase, page, review = false }: any = {}) {
+  function section(ctx: any, card: any, q: any, multi: boolean, { idBase, page, review = false }: any = {}) {
     const c = C();
     const id = `${idBase}-${q.id}`;
     const head = el('div', { className: 'sc-lab' }, [qBadge(q, multi), et(ctx, q.text, 'h4')]);
@@ -310,7 +293,7 @@
       qs.length ? el('ul', { className: 'sc-recap' }, qs.map((q: any) => el('li', { 'data-question-id': q.id, 'data-question-status': q.status }, [
         el('div', { className: 'sc-rq' }, [qBadge(q, multi), et(ctx, q.text)]),
         q.status === 'no_chart' ? el('div', { className: 'sc-ra' }, [c.noChart, ' ', et(ctx, card.noChart)])
-          : q.reading && q.reading.see ? el('div', { className: 'sc-ra', 'data-answer': q.id }, [cited(ctx, q.reading.see, q.cites), chip(q.verdict)])
+          : q.reading && q.reading.see ? el('div', { className: 'sc-ra', 'data-answer': q.id }, [cited(ctx, q.reading.see), chip(q.verdict)])
             : statusLine(ctx, q, null),
         q.status !== 'no_chart' && q.status !== 'pending' ? ctx.fold(`sc-rv-${card.step}-${q.id}`, { summary: c.showChart, className: 'sc-show',
           attrs: { 'data-show-chart': q.id } }, () => {
@@ -346,7 +329,8 @@
             el('span', { className: 'sc-mk sc-mk-l', 'aria-hidden': 'true', text: '○' }), el('span', { className: 'sr-only', text: `${c.marks.later} ` }),
             el('span', { className: 'sc-tv' }, [el('span', { className: 'sc-t', text: name })])])]));
         } else {
-          const mark = { done: '✓', auto: '◇', computed: '◇', again: '↺', stale: '!', held: '‖', delegated: '◇' }[line.state] || '✓';
+          const marks: Record<string, string> = { done: '✓', auto: '◇', computed: '◇', again: '↺', stale: '!', held: '‖', delegated: '◇' };
+          const mark = marks[line.state] || '✓';
           items.push(el('li', { className: 'sc-st', ...attrs }, [ctx.fold(`st-${line.id}`, { summary: [
             el('span', { className: `sc-mk sc-mk-d ht-mk-${line.state}`, 'aria-hidden': 'true', text: mark }),
             el('span', { className: 'sr-only', text: `${c.marks.done} ` }),

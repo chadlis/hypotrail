@@ -10,16 +10,16 @@
 // Now and the step cards, in the form the companion's lib/models/summary.js gave them (camelCase keys). Later tickets add the
 // other blocks of the page.
 //
-// The shapes of `todo` and `since` are T19d's to fix; the panel reads them as follows, and ignores anything else:
+// The panel reads these fields from the T19d contract and the companion's legacy item shapes:
 //   todo:  {kind: "execution", runs: [{execution_id, activity, state: "interrupted" | "suspected" | "late"}]}
 //          {kind: "sources" | "integrity", limit: {id, text}}
 //          {kind: "deliverables", artifacts: [{name: "report" | "notebook", status: "stale" | "failed", write_sequence, message}]}
 //   since: [{write_sequence, kind, text, from_panel?}], the changes after the panel's previous read, the core's texts.
-// "A decision that came back" (spec 5.1 item 2) has no item of its own in the companion either; it waits for T19d's shape.
+//   todo reopened: {kind: "reopened", decisions: [{step, n, name, text}]}
 export function pageModelFactory() {
   const STAGES = ["v0", "v1", "v2", "v3"];
   const arr = (value: unknown): any[] => (Array.isArray(value) ? value : []);
-  const TODO_KINDS = ["execution", "sources", "integrity", "deliverables"];
+  const TODO_KINDS = ["execution", "sources", "integrity", "deliverables", "reopened"];
   // FALLBACK ONLY, for the title of an interrupted run (which has no result yet): the companion's approximate table of its
   // plan activities.
   const FALLBACK_STEP_OF_ACTIVITY: Record<string, string> = {
@@ -65,7 +65,8 @@ export function pageModelFactory() {
   function readingOf(raw: unknown) {
     const r = plain(raw);
     if (!r) return null;
-    const out = { see: text(r.see), conclude: text(r.conclude), cannot: text(r.cannot) };
+    const words = (value: unknown) => typeof value === "string" ? text(value) : Array.isArray(value) ? value : null;
+    const out = { see: words(r.see), conclude: words(r.conclude), cannot: words(r.cannot) };
     return out.see || out.conclude || out.cannot ? out : null;
   }
 
@@ -80,7 +81,7 @@ export function pageModelFactory() {
       otherCharts: arr(q.other_charts).filter((o) => o && typeof o === "object").map((o) => ({
         slot: strOrNull(o.slot), chart: strOrNull(o.chart), resultId: strOrNull(o.result_id), resultRevision: int(o.result_revision), status: strOrNull(o.status),
       })),
-      frame: { evidence: EVIDENCE_FRAMES.includes(frame.evidence) ? frame.evidence : "none", rows: text(frame.rows) },
+      frame: { evidence: EVIDENCE_FRAMES.includes(frame.evidence) ? frame.evidence : "none", rows: joined(frame.rows) },
       status: QUESTION_STATUSES.includes(q.status) ? q.status : "pending",
       resultId: strOrNull(q.result_id), resultRevision: int(q.result_revision),
       reading: readingOf(q.reading),
@@ -99,7 +100,7 @@ export function pageModelFactory() {
     return {
       step: str(c.step), n: int(c.n), name: text(c.name) || str(c.step), short: text(c.short) || text(c.name) || str(c.step),
       moment: text(c.moment), state: CARD_STATES.includes(c.state) ? c.state : "upcoming",
-      picture: plain(c.picture) ? { kind: strOrNull(pic.kind), caption: text(pic.caption), more: text(pic.more), illustrative: pic.illustrative === true, data: plain(pic.data) ? json(pic.data) : null } : null,
+      picture: plain(c.picture) ? { kind: strOrNull(pic.kind), caption: joined(pic.caption), more: joined(pic.more), illustrative: pic.illustrative === true, data: plain(pic.data) ? json(pic.data) : null } : null,
       prepares: text(c.prepares),
       questions: arr(c.questions).filter((q) => q && typeof q === "object" && typeof q.id === "string").map(questionOf),
       noChart: text(c.no_chart), limit: text(c.limit), next: text(c.next),
@@ -125,11 +126,33 @@ export function pageModelFactory() {
   const joined = (value: unknown): string | null => (typeof value === "string" ? value
     : Array.isArray(value) ? value.map((segment) => (typeof segment === "string" ? segment : str(obj(segment).text))).join("") : null);
 
+  function briefOf(value: unknown) {
+    const brief = plain(value);
+    if (!brief) return null;
+    const source = obj(brief.source);
+    const notes = (block: unknown) => Object.values(obj(block)).map(joined).filter(Boolean).join("\n\n");
+    const links = obj(brief.links);
+    return { en: {
+      source: { text: joined(source.text), fictitious: source.fictitious === true },
+      problem: joined(brief.problem), decision: joined(brief.decision),
+      objective: joined(brief.objective), production: joined(brief.production),
+      currentMethodError: plain(brief.current_method_error), targetError: plain(brief.target_error),
+      data_provenance: notes(brief.data_provenance),
+      users_and_cost_of_error: notes(brief.users_and_cost_of_error),
+      out_of_scope_and_risks: notes(brief.out_of_scope_and_risks),
+      links: [joined(links.conclusion), joined(links.error_measure), joined(links.prediction_moment)].filter(Boolean),
+    } };
+  }
+
   function nowOf(read: Record<string, any>, current: string | null) {
     const pause = obj(read.pause);
-    const plan = arr(obj(read.steps).list);
+    const steps = obj(read.steps);
+    const plan = arr(steps.list);
     const step = current ?? (typeof obj(pause.position).step_id === "string" ? pause.position.step_id : null);
-    const kind = pause.kind === "action" ? (step === "discover_data" ? "data_card" : "question") : NOW_KINDS[pause.kind] ?? (step ? "question" : "done");
+    const work = obj(obj(steps.current).work);
+    const kind = arr(work.commands).length ? "run"
+      : pause.kind === "action" ? (step === "discover_data" ? "data_card" : "question")
+        : NOW_KINDS[pause.kind] ?? (step ? "question" : "done");
     const stepRow = plan.find((each) => each.step === step) || null;
     const asked = kind === "run" || kind === "blocked" || kind === "done" ? null : joined(pause.question);
     // A decision pause asks its closed question after the restatement (spec 4.1): "The chat waits for" shows that question,
@@ -210,13 +233,14 @@ export function pageModelFactory() {
   // --- To handle -------------------------------------------------------------------------------------
 
   // "To handle" (C-2): only what blocks, each item of the read's `todo` by its kind, in the companion's order: an interrupted
-  // or late run, the changed sources, a result that failed its integrity check, deliverables out of date. An item of a kind
+  // or late run, changed sources, a result that failed its integrity check, stale deliverables, then reopened Decisions. An item of a kind
   // the panel does not know is not drawn.
   function todoOf(read: Record<string, any>) {
     const items: Record<string, any>[] = [];
     const todo = arr(read.todo).filter((item) => TODO_KINDS.includes(obj(item).kind));
     const runs = todo.filter((item) => item.kind === "execution").flatMap((item) => arr(item.runs).length ? arr(item.runs) : [item]).map((run) => ({
       executionId: String(run.execution_id ?? run.executionId ?? ""), activity: String(run.activity ?? ""),
+      step: typeof run.step === "string" ? run.step : null, text: typeof run.text === "string" ? run.text : null,
       state: run.state === "late" ? "late" : run.state === "suspected" ? "suspected" : "interrupted",
     }));
     if (runs.length) items.push({ kind: "execution", anchor: "todo:execution", runs });
@@ -232,6 +256,11 @@ export function pageModelFactory() {
       // "Regenerate" is a wave-5 control (spec 5.7): in wave 4 the item says "Ask for it in the chat.".
       items.push({ kind: "deliverables", anchor: "todo:deliverables", artifacts, status: artifacts.some((artifact) => artifact.status === "failed") ? "failed" : "stale", regenerate: false });
     }
+    const reopened = todo.find((item) => item.kind === "reopened");
+    const decisions = arr(reopened?.decisions).map(obj).filter((decision) =>
+      typeof decision.step === "string" && Number.isSafeInteger(decision.n) &&
+      typeof decision.name === "string" && typeof decision.text === "string" && decision.text.length > 0);
+    if (decisions.length) items.push({ kind: "reopened", anchor: "todo:reopened", decisions });
     return items;
   }
 
@@ -249,16 +278,18 @@ export function pageModelFactory() {
     };
     const moments = momentsOf(s);
     const current = currentStepId(s);
+    // While Models runs without a pause, the core keeps the visible card on Train EDA.
+    const shown = arr(obj(s.steps).list).find((step) => step.n === obj(s.cards).current)?.step;
+    const progressStep = current === null ? null : shown ?? current;
     return {
       stage: opts.stage, lang: opts.lang, reviewer: opts.reviewer,
       header: { study: typeof s.study === "string" ? s.study : "", seal: sealOf(s), defensibility: defensibilityOf(s), automation: null, reviewer: opts.reviewer, skew: null },
-      progress: progressOf(s, moments, current),
+      progress: progressOf(s, moments, progressStep),
       current,
       todo: todoOf(s),
-      now: nowOf(s, current),
+      now: nowOf(s, progressStep),
       stepCards: stepCardsOf(s),
-      // The use-case brief of block 0 (R66) comes with the Workload's brief (T11); the read gives none yet.
-      caseBrief: null,
+      caseBrief: briefOf(s.brief),
       // The variant budget (copy/stepcard.js `budget`): the read's ledger, when it counts the variants.
       variants: plain(obj(s.ledger).variants) && Number.isSafeInteger(s.ledger.variants.used) && Number.isSafeInteger(s.ledger.variants.max)
         ? { used: s.ledger.variants.used, max: s.ledger.variants.max } : null,

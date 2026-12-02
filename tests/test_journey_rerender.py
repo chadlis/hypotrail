@@ -45,4 +45,6 @@ def test_a_cli_write_rerenders_the_journey_panel_in_place_within_two_seconds(tmp
     assert measured["documents"] == 1
     first, shown = measured["sequence"]
     assert shown > first
+    assert shown == measured["answered_sequence"]
+    assert measured["step"] == ["discover_data", "prediction_time"]
     assert measured["shown_after_write_ms"] <= 2000, measured

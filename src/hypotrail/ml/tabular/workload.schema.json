@@ -38,6 +38,17 @@
     "target_column": {"$ref": "#/$defs/text"},
     "target_unit": {"$ref": "#/$defs/text"},
     "prediction_moment": {"$ref": "#/$defs/text"},
+    "tutorial_decision": {
+      "description": "The decision stated by the teaching Case, distinct from the Workload's product brief.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "status", "source"],
+      "properties": {
+        "value": {"$ref": "#/$defs/text"},
+        "status": {"const": "scenario_assumption"},
+        "source": {"$ref": "#/$defs/text"}
+      }
+    },
     "split_order_column": {"$ref": "#/$defs/text", "description": "The declared numeric time column for an ordered fold chart."},
     "preparation": {
       "type": "object",

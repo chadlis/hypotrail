@@ -44,6 +44,9 @@ class PauseContext(TypedDict, total=False):
     value_unchanged: bool
     reconfirm_question: str
     review: bool
+    restatement_by: Literal["guide"]
+    alternatives: list[Choice]
+    choice_max: int
 
 
 class Command(TypedDict):
@@ -61,6 +64,7 @@ class PauseTemplates(TypedDict, total=False):
     recommended: dict[str, str]
     value: dict[str, str]
     proposal: str
+    comparison_option: str
     explain: list[str]
     change_note: str
     then: ThenTemplate
@@ -77,6 +81,11 @@ _OPTION_LABELS = {
 }
 _ADOPTION_QUESTION = "Do you adopt this decision?"
 _MAX_DIGEST_WORDS = 200
+
+
+def adoption_label() -> str:
+    """The label of the adoption option, which a pick records as the person's words."""
+    return _OPTION_LABELS["adopt"]
 
 
 def answer_option(pause: Mapping, pause_id: str, option_id: str, value_id: str | None) -> str:
@@ -103,7 +112,31 @@ def recorded_action(step_name: str, record: Mapping) -> str:
     return f'Recorded · {step_name} · your words: "{text}" · endorsed · guided · {mode} in the chat, relayed, not authenticated'
 
 
-def _step_decisions(history: Sequence[dict]) -> tuple[dict, dict]:
+def recorded_decision(step_name: str, record: Mapping, value: Mapping | str, copy: Mapping[str, str]) -> str:
+    """Render the guided receipt from the recorded words and proposal."""
+    words = record["words"]
+    messages = "\n".join(words["texts"])
+    restatement = record["question"].rsplit("\n\n", 1)[0]
+    picked = words["channel"] == "chat_choice"
+    basis = decision_basis(record, value)
+    return copy["card"].format(
+        step_name=step_name, restatement=restatement, words=messages,
+        basis=copy[basis], mode=copy["picked" if picked else "typed"],
+    )
+
+
+def decision_basis(record: Mapping, value: Mapping | str) -> str:
+    """The old basis of a recorded answer: "restated" when the typed words repeat the value, "endorsed" otherwise
+    (OLD commands.py:1666-1683)."""
+    from hypotrail.core.journey_words import restates
+
+    words = record["words"]
+    if words["channel"] == "chat_choice":
+        return "endorsed"
+    return "restated" if restates("\n".join(words["texts"]), record["question"].rsplit("\n\n", 1)[0], value) else "endorsed"
+
+
+def step_decisions(history: Sequence[dict]) -> tuple[dict, dict]:
     """Index the latest recorded and the latest applicable Decision separately."""
     journey_decisions = [
         row for row in history if (row.get("question_id") or "").startswith("journey:")
@@ -155,7 +188,7 @@ def steps(
     current result IDs, for every step. The core derives each Decision and the
     position without changing any input.
     """
-    recorded, applicable = _step_decisions(status["decisions"])
+    recorded, applicable = step_decisions(status["decisions"])
     rows = []
     current = None
     moment_steps: dict[str, list[str]] = {moment["id"]: [] for moment in moments}
@@ -220,9 +253,8 @@ def pause(step_view: Mapping, revision: str, context: PauseContext) -> dict:
         kind = availability
     elif "restatement" in context:
         kind = "decision"
-        reopened = step_view["list"][current["n"] - 1]["reopened"]
         closed = _ADOPTION_QUESTION
-        if reopened and context.get("value_unchanged"):
+        if context.get("value_unchanged") and step_view["list"][current["n"] - 1]["reopened"]:
             closed = context["reconfirm_question"]
         restatement = context["restatement"]
         suffix = f"\n\n{closed}"
@@ -232,6 +264,14 @@ def pause(step_view: Mapping, revision: str, context: PauseContext) -> dict:
             question = [*restatement, {"text": suffix}]
         options = _options(("adopt", "change", "explain"), None if context.get("review") else "adopt")
         options[0]["description"] = restatement
+        # The values "Change something" offers instead (spec v2 §4.1, OD-1 A′); a pick records nothing.
+        choices = [dict(choice) for choice in context.get("alternatives", ())]
+    elif context.get("restatement_by") == "guide":
+        # A value with no fixed old text: the guide writes its restatement in the chat (owner decision "A",
+        # chadlis/hypotrail#75 comment 7282959254). The question is the closed question alone, and no answer is recommended.
+        kind = "decision"
+        question = _ADOPTION_QUESTION
+        options = _options(("adopt", "change", "explain"), None)
     elif context.get("choice_options"):
         kind = "choice"
         question = context.get("question")
@@ -254,6 +294,9 @@ def pause(step_view: Mapping, revision: str, context: PauseContext) -> dict:
         "choice_options": choices,
         "cited_ids": list(dict.fromkeys([revision, *context.get("cited_ids", [])])) if current else [],
         "delegable": False,
+        # Several alternatives may be picked together, up to this many, to compose one value (the variant kinds).
+        **({"choice_max": context["choice_max"]} if kind == "decision" and "choice_max" in context else {}),
+        **({"restatement_by": "guide"} if kind == "decision" and context.get("restatement_by") == "guide" else {}),
     }
 
 
@@ -323,12 +366,14 @@ def enrich(
     recommended = templates.get("recommended")
     value = templates.get("value")
     then = templates.get("then")
+    comparison_option = templates.get("comparison_option")
     return {
         **frame,
         "digest": _fit_digest([segments(part) for part in templates.get("digest", [])]),
         "recommended": {"value_id": recommended["value_id"], "why": segments(recommended["why"])} if recommended else None,
         "value": {"id": value["id"], "words": segments(value["words"])} if value else None,
         "proposal": optional_segments(templates.get("proposal")),
+        **({"comparison_option": segments(comparison_option)} if comparison_option is not None else {}),
         "explain": _join_parts([segments(part) for part in templates.get("explain", [])], "\n\n"),
         "change_note": optional_segments(templates.get("change_note")),
         "then": {

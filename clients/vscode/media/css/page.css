@@ -61,7 +61,14 @@ button.ht-pill:hover { filter: none; text-decoration: none; }
 .ht-rg button[aria-checked="true"] { background: var(--yellow); color: var(--board); font-weight: 600; }
 button.ht-plain { display: block; width: 100%; margin: 0; padding: 7px 0; min-height: 32px; background: transparent; border: 0;
   border-top: 1px solid var(--line); border-radius: 0; color: var(--chalk2); text-align: left; font-weight: 500; }
-button.ht-plain:hover { color: var(--yellow); filter: none; }
+button.ht-plain:hover { color: var(--ht-menu-hover, var(--yellow)); filter: none; }
+body.vscode-light:not([data-theme="dark"]) .ht-pop,
+body[data-theme="light"]:not(.vscode-high-contrast):not(.vscode-high-contrast-light) .ht-pop { --ht-menu-hover: var(--ochre-ink); }
+@media (prefers-color-scheme: light) {
+  body:not(.vscode-dark):not(.vscode-high-contrast):not(.vscode-high-contrast-light):not([data-theme="dark"]) .ht-pop {
+    --ht-menu-hover: var(--ochre-ink);
+  }
+}
 /* A disabled item of the "more" menu is not only fainter: a dashed border, muted text. */
 button.ht-plain:disabled { border: 1px dashed var(--ht-line-strong); padding: 6px 8px; color: var(--ht-muted); }
 .ht-stageline { font-size: var(--t-meta); padding-top: 6px; border-top: 1px solid var(--line); margin: 0; }
@@ -225,9 +232,16 @@ button.ht-term[aria-expanded="true"] { color: var(--yellow); }
 }
 
 /* High Contrast and forced colours (THEME-4): the editor's colours and the contrast border. */
+body:is(.vscode-high-contrast, .vscode-high-contrast-light) .ht-studyname { color: var(--vscode-editor-foreground, var(--chalk)); }
 body.vscode-high-contrast .ht-pill, body.vscode-high-contrast-light .ht-pill,
 body.vscode-high-contrast .ht-todo, body.vscode-high-contrast-light .ht-todo { border-color: var(--vscode-contrastBorder, currentColor); }
+body:is(.vscode-high-contrast, .vscode-high-contrast-light) .ht-ph i.ht-seg-current {
+  box-shadow: none;
+  outline: 1px solid var(--vscode-contrastBorder, currentColor);
+  outline-offset: 1px;
+}
 @media (forced-colors: active) {
+  .ht-ph i.ht-seg-current { box-shadow: none; outline: 1px solid CanvasText; outline-offset: 1px; }
   .ht-ph i, .ht-ph i.ht-seg-done, .ht-ph i.ht-seg-current { background: CanvasText; forced-color-adjust: none; }
   .ht-pill, .ht-todo, button.ht-copy, button.ht-ib { border: 1px solid CanvasText; }
   :focus-visible { outline-color: Highlight; }
