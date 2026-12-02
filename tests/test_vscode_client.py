@@ -6,6 +6,7 @@ with no Node. Nothing here calls a model, and the CLI is run in process, offline
 
 import json
 import re
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -129,10 +130,35 @@ def test_the_workflow_has_a_second_job_that_sets_up_node_22_and_runs_npm_ci_and_
     assert "secrets." not in text
 
 
+# The pytest options a CI step may give: each takes one value, and none of them leaves a test file out.
+PYTEST_OPTIONS = ("-n", "--dist", "-m")
+
+
 def _pytest_marks(job: str) -> list:
-    """The `-m` expression of each pytest step of a job ("" for a step that selects every test)."""
-    steps = re.findall(r"^\s+- run: uv run --locked --all-extras (pytest .*)$", job, re.M)
-    return [re.search(r'-m (?:"([^"]+)"|(\S+))', step).group(1, 2) if " -m " in step else ("", None) for step in steps]
+    """The `-m` expression of each pytest step of a job ("" for a step that selects every test), read from its whole command.
+
+    A line of the job that names pytest outside a comment and is not a plain `uv run` pytest step, or a step with any argument
+    but the options above (`--ignore`, `--deselect`, `-k`, a path...), gives `None`: the job then cannot be said to run a file.
+    """
+    marks = []
+    for line in job.splitlines()[1:]:
+        if not re.search(r"\bpytest\b", line) or line.strip().startswith("#"):
+            continue
+        step = re.fullmatch(r"\s+- run: uv run --locked --all-extras pytest((?: .*)?)", line)
+        if step is None:
+            marks.append(None)
+            continue
+        words, expression = shlex.split(step[1]), ""
+        while words:
+            option = words.pop(0)
+            if option not in PYTEST_OPTIONS or not words:
+                expression = None
+                break
+            value = words.pop(0)
+            if option == "-m":
+                expression = value
+        marks.append(expression)
+    return marks
 
 
 def jobs_running(path: str, text: str) -> list:
@@ -140,21 +166,32 @@ def jobs_running(path: str, text: str) -> list:
     marked = in_branch_walk(path)
     running = []
     for name, job in workflow_jobs(text).items():
-        for quoted, bare in _pytest_marks(job):
-            expression = quoted or bare or ""
+        for expression in _pytest_marks(job):
             if expression == "" or (expression == BRANCH_WALK and marked) or (expression == f"not {BRANCH_WALK}" and not marked):
                 running.append(name)
             elif expression not in (BRANCH_WALK, f"not {BRANCH_WALK}"):
-                running.append(f"{name} (unread -m {expression!r})")
+                running.append(f"{name} (unread pytest step)")
     return running
+
+
+def suite_files() -> list:
+    return [name for name in tracked("tests") if re.fullmatch(r"tests/test_[^/]*\.py", name)]
+
+
+def not_in_one_job(text: str) -> dict:
+    """{test file: the jobs that run it} of the workflow `text`, for each file that runs in no job, in more than one, or in a
+    pytest step this check cannot read."""
+    jobs = set(workflow_jobs(text))
+    running = {name: jobs_running(name, text) for name in suite_files()}
+    return {name: found for name, found in running.items() if len(found) != 1 or found[0] not in jobs}
 
 
 def test_every_test_file_runs_in_exactly_one_ci_job():
     """The branch walk runs in its own job beside `pytest`: no test file may run in neither, nor in both."""
     text = WORKFLOW.read_text(encoding="utf-8")
-    files = [name for name in tracked("tests") if re.fullmatch(r"tests/test_[^/]*\.py", name)]
+    files = suite_files()
     assert len(files) > 200 and any(in_branch_walk(name) for name in files)
-    assert {name: jobs_running(name, text) for name in files if len(jobs_running(name, text)) != 1} == {}
+    assert not_in_one_job(text) == {}
     walk = next(name for name in files if in_branch_walk(name))
     assert jobs_running(walk, text) == ["branch-walk"] and jobs_running("tests/test_repo_rules.py", text) == ["pytest"]
 
@@ -167,6 +204,20 @@ def test_every_test_file_runs_in_exactly_one_ci_job():
 ])
 def test_a_planted_workflow_runs_a_test_file_in_no_job_or_in_two(change, file, jobs):
     assert jobs_running(file, change(WORKFLOW.read_text(encoding="utf-8"))) == jobs
+
+
+@pytest.mark.parametrize("planted", [
+    "--ignore=tests/test_parity_branch_trunk.py",
+    "--ignore tests/test_parity_branch_trunk.py",
+    "--ignore-glob='*trunk*'",
+    "--deselect tests/test_parity_branch_trunk.py::test_each_refusal_names_its_code_and_writes_nothing",
+    "-k 'not trunk'",
+    "-knot_trunk",
+])
+def test_a_branch_walk_command_that_leaves_a_test_out_fails_the_one_job_check(planted):
+    text = WORKFLOW.read_text(encoding="utf-8").replace("-m branch_walk", f"-m branch_walk {planted}")
+    assert f"-m branch_walk {planted}" in text
+    assert "tests/test_parity_branch_trunk.py" in not_in_one_job(text)
 
 
 # --- the CLI output the client tests keep -----------------------------------------------------------------------------------------
