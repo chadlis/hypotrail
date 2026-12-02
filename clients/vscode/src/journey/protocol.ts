@@ -14,7 +14,7 @@ export type PanelMessage = Record<string, unknown> & { v: 2; type: string };
 export function protocolFactory() {
   const VERSION = 2;
   const PANEL_SURFACE = "panel";
-  const ANCHOR = /^(now|todo:(execution|deliverables|checks|sources|integrity)|path|path:[a-z][a-z0-9_]*(\/[^\u0000-\u001f\u007f]+)?|tools:(data|whatif|notions|deliverables|how))$/;
+  const ANCHOR = /^(now|todo:(execution|deliverables|checks|sources|integrity|reopened)|path|path:[a-z][a-z0-9_]*(\/[^\u0000-\u001f\u007f]+)?|tools:(data|whatif|notions|deliverables|how))$/;
   const VIEWS = ["summary", "decisions", "eda", "evidence", "whatif", "explain", "check", "session_report", "data", "scenario", "trials", "azureml"];
   const WRITE_OPS = ["W4", "W5", "W7", "W8"];
   const NAV_KINDS = ["result", "decision", "proposal", "step", "limit", "execution", "term"];

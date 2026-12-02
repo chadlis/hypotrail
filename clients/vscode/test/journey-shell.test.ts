@@ -4,6 +4,7 @@ import contract from "../contract.json";
 import { activate } from "../src/extension";
 import { openPanel } from "../src/panel";
 import { protocol } from "../src/journey/protocol";
+import { journeyReceiver } from "../src/journey/controller";
 import { cspProblems, keptObject, panelOf, runCommand, settle, success, workspace } from "./panel-harness";
 import { exit, recorder } from "./recorder";
 
@@ -132,4 +133,17 @@ test("refresh checks status before reading a journey after the Study changes", a
   assert.deepEqual(calls.map(commandOf), ["status", "journey", "status", "journey", "status", "status"]);
   assert.deepEqual(panel.updates.map((message) => (message as { type: string }).type), ["snapshot", "load_error", "load_error"]);
   assert.equal(panel.documents.length, 1);
+});
+
+test("a Journey anchor waits for the document and follows its current snapshot", async () => {
+  const messages: {type: string; anchor?: unknown}[] = [];
+  const first = { outcome: "success" as const, object: snapshot };
+  const receiver = journeyReceiver(first, async () => first, (message) => messages.push(message));
+  receiver.navigate("path:prediction_time");
+  receiver.navigate("todo:reopened");
+  await receiver.refresh();
+  assert.ok(messages.every((message) => message.type !== "navigate"));
+  receiver({ v: 2, type: "ready" });
+  assert.deepEqual(messages.slice(-2).map((message) => message.type), ["snapshot", "navigate"]);
+  assert.equal(messages.at(-1)?.anchor, "todo:reopened");
 });

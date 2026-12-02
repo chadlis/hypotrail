@@ -37,7 +37,8 @@
   ],
   "link_forms": [
     "vscode://hypotrail-local.hypotrail/study?study={path}",
-    "vscode://hypotrail-local.hypotrail/decision/{uuid}?study={path}"
+    "vscode://hypotrail-local.hypotrail/decision/{uuid}?study={path}",
+    "vscode://hypotrail-local.hypotrail/study?study={path}#{anchor}"
   ],
   "link_decision_id": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
   "link_max_path": 4096,
