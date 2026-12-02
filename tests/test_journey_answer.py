@@ -59,11 +59,13 @@ def test_answer_records_the_persons_words_and_returns_the_next_pause(first_pause
     assert reply["recorded"].startswith("Recorded · Data · ")
     assert all(word in reply["recorded"] for word in expected_words)
     assert reply["recorded"].endswith(f"guided · {mode} in the chat, relayed, not authenticated")
-    assert reply["then"] == offered["then"]
     assert reply["panel_line"] is None
     code, after, err = run_json("journey", "--study", folder, "--part", "pause")
     assert code == 0 and err == ""
+    assert after["steps"]["current"] == {"step": "prediction_time", "n": 2}
     assert reply["pause"] == after["pause"]
+    assert reply["then"] == after["pause"]["then"] == reply["pause"]["then"]
+    assert reply["then"]["text"] != offered["then"]["text"]
     assert [entry["command"] for entry in write_journal.entries(folder)[-2:]] == ["decide", "decide"]
 
     before_replay = snapshot(folder)

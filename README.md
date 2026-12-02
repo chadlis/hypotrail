@@ -16,7 +16,7 @@ The supported install is a checkout with `uv sync`: the commands below find the 
 
 ```
 uv sync --locked --all-extras                 # the core (Python plus jsonschema) needs no extra: uv sync --locked
-uv run --locked --all-extras pytest           # offline: no network, no model call
+uv run --locked --all-extras pytest           # offline: no network, no model call; CI's exact commands: .github/workflows/tests.yml
 uv run python -m hypotrail data verify        # check the default datasets
 uv run python -m hypotrail data fetch --lock examples/bike_day/data-sources.lock.json --dest examples/bike_day    # acquire a missing data file from the lock's URL, checked against the lock
 uv run python -m hypotrail init --workload bike_day --study runs/bike
@@ -37,7 +37,7 @@ uv run python -m hypotrail status --study runs/bike --json                 # the
 
 `assess` takes two ids that the commands before it print: `OBSERVATION_SET_ID` is the Observation set ID that `run ml`, `import ml`, `run agent` and `import agent` print at the end of their line, after `Observation set`, and under `observation_set_id` with `--json`; `REFERENCES_ID` is the References ID that, for Bike and Chinook, `init` and `init --new-revision` print at the end of theirs, after `references_id`, and under `references_id` with `--json`.
 
-The same `compare` command compares two tabular Assessments on development folds. [Tabular regression Track](docs/handbook/handbook.html#tabular-regression-track)
+The same `compare` command compares two tabular Assessments on development folds. A tabular Study's final test opens once, after a human Decision `journey:final_test`: then `run ml`, `assess` and `compare` take `public_check` for the chosen Configuration and the reference, from a separate pinned export (`HYPOTRAIL_TABULAR_FINAL_FILE`). [Tabular regression Track](docs/handbook/handbook.html#tabular-regression-track)
 
 Every command that writes to an existing Study takes `--read-sequence N`, the write sequence its author read (`write_sequence` of `status --json`). A new write made on an older sequence is refused with `STUDY_CHANGED`. `decide`, `review import` and `explore` require the flag. `init` that creates a Study takes none. `report` compares it when its page records an Exposure or the evaluator reads a protected ranking Study. `status --study runs/bike --since N --json` gives the same object as `status --json` plus `writes_since`, the write-journal entries after write sequence N. A value above the Study's is refused with `WRITE_SEQUENCE_AHEAD`. The contract between a client and the CLI is [ADR 0004](docs/adr/0004-panel-cli-contract.md).
 
@@ -47,11 +47,11 @@ Use `uv run python -m hypotrail review import --study DIR --receipt FILE --read-
 
 A Comparison carries an interval on its delta, resampled over the unit its Workload declares: Cases for Chinook, days in circular blocks of 7 for Bike, whole groups of paraphrased Cases for `chinook_prose` ("over N groups"); a Study made before that declaration gets none until `init --new-revision`. An agent Comparison of Imports also lists each setting the two sides declare as `equal`, `different` or `unknown`, without changing its comparability.
 
-An [Auto MPG Study](docs/handbook/handbook.html#tabular-regression-track) starts with a private memberships file outside Git. Keep the Study outside Git as well. Read its first journey pause with `python -m hypotrail journey --study DIR --part=pause --json`. Use `journey answer` to record a reply using the pause's ID, option and Write sequence. Use `journey advance` to run the Study's planned work between pauses. Run `explore --study DIR --analysis split --request-id ID --read-sequence N` with the pinned development export to record the development fold counts and year ranges.
+An [Auto MPG Study](docs/handbook/handbook.html#tabular-regression-track) starts with a private memberships file outside Git. Keep the Study outside Git as well. Read its first journey pause with `python -m hypotrail journey --study DIR --part=pause --json`. Review choice proposals with `--part=pause --step ID` as described in the handbook. Use `journey answer` to record the data-card reply using the current pause's ID, option and Write sequence. The next read shows the prediction moment. Use `journey advance` to run the Study's planned work between pauses. After the split Decision, it can record the fold counts and year ranges from the pinned development export. After the success criterion it runs the quality check and horsepower distribution. After adopting Preparation, it runs or resumes the Development exploration and stops for reading before Models. After that Continue, it runs the models, the adopted variants, their comparison with the reference and, once a human Decision opens it, the final test; the journey then stops at the conclusion and reads finished once it is recorded.
 
 In the protected development proof, `run ml` records out-of-fold predictions for the mean baseline and linear Configurations. `assess` reports MAE, RMSE and mean residual in the target unit.
 
-`explore --analysis target_summary` records a look at the development target. `journey --json` reports the recorded look count.
+`explore --analysis target_summary` records a look at the development target. `journey --json` reports the recorded look count and the ledger line, lists what is to handle (an Attempt whose writer is gone, a Decision that came back), and with `--since N` the changes after that write ([contract](docs/contracts/journey-todo.md)).
 
 The ranking Track compares two development Assessments of the same Items. A declared evaluator job can also assess and compare the held-out Partition and export its aggregate report. Both paths use the same recall difference, paired entity interval, and counts of usable draws and date omissions.
 
@@ -71,18 +71,22 @@ The Chinook Workload holds 100 `dev` Cases, the 8 of the kit and 92 whose Refere
 
 ## Use the VS Code panel
 
-The VS Code client shows a Study on one page: a band with the Write sequence and the number of writes since its last read, then "Now", which says what waits, from the core's `next_step`: the first pending decision, whole, with its evidence, including figures of its Comparison's paired deltas, and each other pending decision under "Waiting", folded to its question. "The Study so far" follows, in moments ("Frame", "Produce", "Assess and compare", "Decide and follow") with one line per step, which folds open to its review form, then its chart, then its limitation; on a Bike Study its first step is "Data profile", the `profile` read of the `train` data drawn as figures; then "Tools". Between "Waiting" and "The Study so far" stand the lesson cards the Study's Track serves (`lesson --json`), each a closed fold that explains a kind of step shown and, while open, outlines where the panel shows the values it speaks of. It records a Decision through the CLI. A control beside each output path it shows, and beside the path of each record's own file, opens that file in the editor, read-only. From a checkout:
+The legacy panel shows a Study on one page: a band with the Write sequence and the number of writes since its last read, then "Now", which says what waits, from the core's `next_step`: the first pending decision, whole, with its evidence, including figures of its Comparison's paired deltas, and each other pending decision under "Waiting", folded to its question. "The Study so far" follows, in moments ("Frame", "Produce", "Assess and compare", "Decide and follow") with one line per step, which folds open to its review form, then its chart, then its limitation; on a Bike Study its first step is "Data profile", the `profile` read of the `train` data drawn as figures; then "Tools". Between "Waiting" and "The Study so far" stand the lesson cards the Study's Track serves (`lesson --json`), each a closed fold that explains a kind of step shown and, while open, outlines where the panel shows the values it speaks of. It records a Decision through the CLI. A control beside each output path it shows, and beside the path of each record's own file, opens that file in the editor, read-only. From a checkout:
 
 1. `uv sync --locked --all-extras` at the checkout root.
 2. `npm ci && npm run compile` in `clients/vscode/`.
 3. In VS Code, `Developer: Install Extension from Location...` and pick `clients/vscode/`.
 
-Then open the checkout, or a Study's folder, and run the command "Hypotrail: Open the Study panel". The command opens the journey panel for Tracks that serve a journey and the legacy panel for other Tracks. See the handbook's client chapter.
+Then open the checkout, or a Study's folder, and run the command "Hypotrail: Open the Study panel". The command opens the journey panel for Tracks that serve a journey and the legacy panel for other Tracks. The journey header shows progress, the final-test status and defensibility. The final-test hover shows the recorded first opening time and later Study changes when the opening event exists. The page shows "To handle" for items the Study needs you to address and "Since your last visit" for changes since an earlier panel read. See the handbook's client chapter.
 
-The extension also gives Copilot chat in VS Code four tools: `hypotrail_read_study` reads the Study with its Track cards and pack lessons, or the stations of a selected Track before a Study exists, and `hypotrail_decide` records a Decision through `decide` once you confirm it in VS Code (unless you chose "Always Allow" for the tool). Given your own messages as `words`, it records them whole on the Decision as relayed by Copilot (`chat_relayed`), and its confirmation shows them.
+The extension also gives Copilot chat in VS Code six tools: `hypotrail_read_study` reads one part of the Study, starting with the journey pause, or lists the stations of a selected Track before a Study exists, and `hypotrail_decide` records a Decision through `decide` once you confirm it in VS Code (unless you chose "Always Allow" for the tool). Given your own messages as `words`, it records them whole on the Decision as relayed by Copilot (`chat_relayed`), and its confirmation shows them.
 `hypotrail_run` can run `run`, `assess`, `compare`, `profile`, `report` and `explore` on the Study once you confirm it. It refuses other commands, the paid Mode `llm_live` and reads of `public_check` Items. The CLI checks the Partition again under the Study's lock before opening the payloads of a guarded Assessment, Comparison or report. See `clients/vscode/run-tool.contract.md` for the command and refusal lists.
 
+`hypotrail_advance` confirms the journey’s planned work and relays its progress up to the next pause.
+
 `hypotrail_check_text` checks a draft for figures the Study or the person's words do not support. It needs no confirmation.
+
+`hypotrail_answer` records your answer to the current accompanied journey pause through `journey answer`. The extension asks for separate confirmation before opening the final test.
 
 ## Give Claude Code the Study at every prompt
 
@@ -94,7 +98,7 @@ The extension also gives Copilot chat in VS Code four tools: `hypotrail_read_stu
 
 To load method lessons, set `HYPOTRAIL_LESSON_PACKS` to the installed pack directories, separated by your platform's path separator, before starting VS Code. In a Study, open **Stations and lessons** after the Track cards. Before creating a Study, use **Hypotrail: Show stations** and pick a Track. Find packs in [hypotrail-lessons](https://github.com/chadlis/hypotrail-lessons).
 
-For guided use, copy [the Hypotrail Guide agent](clients/vscode/hypotrail-guide.agent.md) into the workspace's `.github/agents/` and select **Hypotrail Guide** in Copilot Chat. It uses the Study's lesson cards and directs you to Record in the panel for your Decision.
+For guided use, copy [the Hypotrail Guide agent](clients/vscode/hypotrail-guide.agent.md) into the workspace's `.github/agents/` and select **Hypotrail Guide** in Copilot Chat. On a journey it relays each pause, offers its answers in a picker and records the one you pick or type with `hypotrail_answer`; on other Studies it uses the lesson cards and leaves your Decision to Record in the panel.
 
 ## Where to look
 
@@ -103,6 +107,9 @@ For guided use, copy [the Hypotrail Guide agent](clients/vscode/hypotrail-guide.
 - [`docs/handbook/walk-t24.html`](docs/handbook/walk-t24.html): the record of the clean-install walk of the README's path (T24).
 - [`docs/product/l2-acceptance.md`](docs/product/l2-acceptance.md): the L2 acceptance grid: each criterion with its tests, its owner checks and its engineer checks.
 - [`docs/demo/demonstration.py`](docs/demo/demonstration.py): the frozen demonstration, a first Bike Study, a second on a Workload copy that records, outdates and refuses Decisions, then Chinook, then a copy of the kept Chinook Campaign, with no live model call and no network: `uv run python docs/demo/demonstration.py --work DIR`, DIR a new folder outside the checkout; the end-to-end tests run its steps (the handbook's chapter on the demonstration).
+- [`scripts/parity/live_chat_demo.py`](scripts/parity/live_chat_demo.py): the guided chat end to end with live models, opt-in and paid, never in CI: a guide on the agent file and the extension's tools, a simulated person and a judge, within a budget in USD (`--live --budget-usd 20 --spec SPEC --out DIR`, the key in `HYPOTRAIL_ANTHROPIC_API_KEY`, Node and the compiled client).
+- [`scripts/parity/fresh_review.py`](scripts/parity/fresh_review.py): layer 3 of the parity review, a fresh-context review of a pull request at a given head by two live models, opt-in and paid, never in CI: a spec axis (the spec and the parity table) and a standards axis (`AGENTS.md` and `docs/agents/domain.md`), each with a read-only tool on the head tree that refuses the held-out files, and the rules read at the merge base; its report lists findings for the owner and is never an approval; run it with `python -I` from a fresh clone of `main` kept for reviews, where no pull request's branch was ever checked out, synced or installed, as its docstring and the review kit give the steps (`uv run python -I scripts/parity/fresh_review.py --live --budget-usd 20 --pr PR --head SHA --spec SPEC --out DIR`, DIR outside the clone, the key in `HYPOTRAIL_ANTHROPIC_API_KEY`).
+- [`docs/parity/review-kit.md`](docs/parity/review-kit.md): how each parity review layer is run and passed, and the protected review files a product pull request may not change.
 - [`docs/demo/edit_copy.py`](docs/demo/edit_copy.py): the script that makes each edit of task 6 of the L2 demonstration in a Workload copy and rewrites the copy's lock (the handbook's chapter on the L2 demonstration).
 - `src/hypotrail/` (`core/`, `agentic/`, `ml/`, `report/`) and `examples/` (declarative Workloads and their data, such as `examples/bike_day`, and `examples/external/`, programs that stand in for someone else's and never import `hypotrail`); `tests/`.
 - [`clients/vscode/`](clients/vscode/): the VS Code client (the extension, its CLI bridge, the Study panel and the Copilot tools).

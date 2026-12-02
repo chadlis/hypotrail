@@ -1588,6 +1588,26 @@
       ],
       "additionalProperties": false
     },
+    "WriteJournalFinalTestOpening": {
+      "type": "object",
+      "description": "The begin entry of the first authorized tabular final-test source access.",
+      "properties": {
+        "phase": {"const": "begin"},
+        "command": {"const": "run ml"},
+        "request_id": {"type": "string", "minLength": 1},
+        "final_test_opening": {
+          "type": "object",
+          "properties": {
+            "decision_id": {"type": "string", "minLength": 1},
+            "opened_at": {"type": "string", "format": "date-time"}
+          },
+          "required": ["decision_id", "opened_at"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["phase", "command", "request_id", "final_test_opening"],
+      "additionalProperties": false
+    },
     "WriteJournalEnd": {
       "type": "object",
       "description": "The entry a command appends to the write journal after its last write. `outcome` may gain values: a reader does not treat `completed`, `refused` and `failed` as closed.",
@@ -2049,6 +2069,9 @@
     },
     {
       "$ref": "#/$defs/WriteJournalBegin"
+    },
+    {
+      "$ref": "#/$defs/WriteJournalFinalTestOpening"
     },
     {
       "$ref": "#/$defs/WriteJournalEnd"

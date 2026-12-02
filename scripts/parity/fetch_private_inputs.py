@@ -15,6 +15,8 @@ INPUT_PROFILES = {
     "all": ROLES,
     "references": ("french_reference", "english_twin"),
     "development": ("t11_assignment", "t13_development"),
+    # T18: the public UCI source file, pinned by the lock's SHA-256, staged for the final replay only.
+    "final": ("t11_assignment", "t13_development", "t18_source"),
 }
 INDEX_LIMIT = 16 * 1024
 FILE_LIMIT = 32 * 1024 * 1024
@@ -74,11 +76,15 @@ def validate_entry(entry):
     require(matches(entry["sha256"], r"[0-9a-f]{64}"))
 
 
-def stage(token, index_path, index_ref, index_sha256, destination, fetch=contents, *, profile="all", development=None):
+def stage(token, index_path, index_ref, index_sha256, destination, fetch=contents, *, profile="all", development=None, source=None):
     require(profile in INPUT_PROFILES)
     require(matches(token, r"[!-~]+"))
-    if profile == "development":
+    # Only the final profile takes the source pin, and it takes it always.
+    require((source is not None) == (profile == "final"))
+    if profile in ("development", "final"):
         validate_entry(development)
+    if profile == "final":
+        validate_entry(source)
     validate_path(index_path)
     # The trusted workflow selects this discovery branch and independently pins its index bytes.
     require(matches(index_ref, r"[A-Za-z][A-Za-z0-9_-]{0,62}") and index_ref != "HEAD")
@@ -95,8 +101,10 @@ def stage(token, index_path, index_ref, index_sha256, destination, fetch=content
     except (ValueError, RecursionError):
         raise Invalid("Private input verification failed") from None
     require(isinstance(entries, dict) and set(entries) == set(ROLES))
-    if profile == "development":
+    if profile in ("development", "final"):
         entries["t13_development"] = development
+    if profile == "final":
+        entries["t18_source"] = source
     paths = {index_path}
     for entry in entries.values():
         validate_entry(entry)
@@ -122,16 +130,20 @@ def main():
     try:
         profile = os.environ.get("PARITY_INPUT_PROFILE", "all")
         token = os.environ.pop("PARITY_LEARNING_READ_TOKEN", "")
-        development = None
-        if profile == "development":
+        development = source = None
+        if profile in ("development", "final"):
             raw_pin = os.environ["PARITY_DEVELOPMENT_PIN"]
             require(len(raw_pin) <= INDEX_LIMIT)
             development = json.loads(raw_pin, object_pairs_hook=unique_keys)
+        if profile == "final":
+            raw_pin = os.environ["PARITY_FINAL_SOURCE_PIN"]
+            require(len(raw_pin) <= INDEX_LIMIT)
+            source = json.loads(raw_pin, object_pairs_hook=unique_keys)
         stage(
             token,
             os.environ["PARITY_INDEX_PATH"], os.environ["PARITY_INDEX_REF"],
             os.environ["PARITY_INDEX_SHA256"], Path(os.environ["RUNNER_TEMP"]) / "parity-inputs",
-            profile=profile, development=development,
+            profile=profile, development=development, **({"source": source} if profile == "final" else {}),
         )
     except Exception:
         print("Private input verification failed", file=sys.stderr)

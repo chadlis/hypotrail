@@ -7,7 +7,8 @@ rewritten. `status --json` shows the value as the top-level key `write_sequence`
 
 Every command that writes appends two entries (D-033 on chadlis/hypotrail#75, amended by D-034 on chadlis/hypotrail#75):
 
-- a `begin` entry just before its first write: `phase`, `command` and `request_id` (null for a command without one);
+- a `begin` entry just before its first write: `phase`, `command` and `request_id` (null for a command without one). The first authorized
+  tabular final-test source access is itself a write and records `final_test_opening` on its `begin` entry;
 - an `end` entry after its last write: `phase`, `command`, `request_id`, `outcome` and `written`, the ids written as
   `[{"kind", "id"}]`. `outcome` is `completed` (the command wrote what it set out to write), `refused` (a coded refusal stopped
   it after its first write) or `failed` (D-035 on chadlis/hypotrail#75, amended by D-036 on chadlis/hypotrail#75 and D-037 on chadlis/hypotrail#75). A reader does not treat that list as closed.
@@ -122,6 +123,17 @@ def since(study, read_sequence: int, *, include_previous: bool = False) -> tuple
     return len(names), [layout.read_record(study, f"{JOURNAL_DIR}/{name}") for name in names[start:]]
 
 
+def study_changed(read_sequence: int, current: int, writes_since: list) -> HypotrailError:
+    """Report a stale sequence and the journal entries after it from the same snapshot."""
+    return HypotrailError(
+        "STUDY_CHANGED",
+        f"the Study was written to after the write sequence read ({read_sequence}): it is at {current}; nothing was written (read it again)",
+        stage=SEQUENCE_STAGE,
+        details={"read_sequence": read_sequence, "write_sequence": current, "writes_since": writes_since},
+        exit_code=EXIT_LOCK_OR_CONFLICT,
+    )
+
+
 def require_current(study, read_sequence) -> None:
     """Refuse a write made on a write sequence that is not the Study's: the caller holds the writer lock. `None` (not given) is never refused."""
     if read_sequence is None:
@@ -130,13 +142,7 @@ def require_current(study, read_sequence) -> None:
     if read_sequence > current:
         raise _ahead(read_sequence, current)
     if read_sequence < current:
-        raise HypotrailError(
-            "STUDY_CHANGED",
-            f"the Study was written to after the write sequence read ({read_sequence}): it is at {current}; nothing was written (read it again)",
-            stage=SEQUENCE_STAGE,
-            details={"read_sequence": read_sequence, "write_sequence": current, "writes_since": entries(study)[read_sequence:]},
-            exit_code=EXIT_LOCK_OR_CONFLICT,
-        )
+        raise study_changed(read_sequence, current, entries(study)[read_sequence:])
 
 
 def _append(study, entry: dict) -> None:
@@ -154,10 +160,13 @@ class _Session:
         self.written: list = []
         self.attempt_id = None
 
-    def begin(self) -> None:
+    def begin(self, *, final_test_opening: dict | None = None) -> None:
         """Append the `begin` entry, once: call it just before the command's first write."""
         if not self.begun:
-            _append(self.study, {"phase": BEGIN, "command": self.command, "request_id": self.request_id})
+            entry = {"phase": BEGIN, "command": self.command, "request_id": self.request_id}
+            if final_test_opening is not None:
+                entry["final_test_opening"] = final_test_opening
+            _append(self.study, entry)
             self.begun = True
 
     def wrote(self, kind: str, identifier: str) -> None:

@@ -35,6 +35,7 @@ export const state = {
   folders: [] as string[],
   pick: (items: readonly string[]): string | undefined => items[0],
   informationChoice: undefined as string | undefined,
+  warningChoice: undefined as string | undefined,
   commands: new Map<string, (...args: unknown[]) => unknown>(),
   uriHandlers: [] as { handleUri(uri: unknown): unknown }[],
   panels: [] as StubPanel[],
@@ -48,6 +49,7 @@ export function reset(): void {
   state.folders = [];
   state.pick = (items) => items[0];
   state.informationChoice = undefined;
+  state.warningChoice = undefined;
   state.commands.clear();
   state.uriHandlers.length = 0;
   state.panels.length = 0;
@@ -144,7 +146,7 @@ export const window = {
   },
   showWarningMessage(...args: unknown[]) {
     record("showWarningMessage", args);
-    return Promise.resolve(undefined);
+    return Promise.resolve(state.warningChoice);
   },
   showErrorMessage(...args: unknown[]) {
     record("showErrorMessage", args);
@@ -213,7 +215,6 @@ export class LanguageModelToolResult {
 }
 
 // Marks this module, so that a test can tell the stub from any other module named `vscode`.
-// The clipboard of `env`, as the journey panel's copy buttons write it.
 export const env = {
   clipboard: {
     writeText(text: string) {

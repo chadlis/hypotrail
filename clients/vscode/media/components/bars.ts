@@ -32,7 +32,7 @@
    * smallest (rows too small to be read alone apart), the groups outside the grey band, the
    * dashed line. Texts are the panel's copy; figures are the chart's own value texts.
    */
-  function conclusion(items, { point, rule }) {
+  function conclusion(items: any[], { point, rule }: { point: boolean; rule: { label?: string } | null }) {
     const R = HT.copy.lesson && HT.copy.lesson.concl;
     if (!R) return null;
     const q = (i: any) => HT.components.quote(i.valueText, i.cited);
@@ -55,7 +55,7 @@
     return out.length ? out : null;
   }
 
-  function bars(container, { items, max, rule = null, title, unit = '', ticks = null, point = false, showTitle = true, guide = null }: any = {}) {
+  function bars(container: Element | null, { items, max, rule = null, title, unit = '', ticks = null, point = false, showTitle = true, guide = null }: any = {}) {
     const top = max > 0 ? max : Math.max(0, ...items.map((i: any) => Math.max(Number(i.value) || 0,
       i.interval && ok(i.interval.high) ? i.interval.high : 0))) || 1;
     const small = HT.copy.core.small;
