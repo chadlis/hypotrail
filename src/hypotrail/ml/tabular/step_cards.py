@@ -337,6 +337,58 @@ def _availability(x: Evidence) -> tuple[list[str], list[str], list[str]]:
     return [name for name in features if name in keep], excluded, not_features
 
 
+# Auto MPG display definitions from use-cases/auto-mpg/{case,case-display}.yaml at 4ef4925.
+_AUTO_MPG_MILESTONES = {
+    "design": "Engine designed", "body": "Body and weight fixed", "tests": "Performance tests",
+    "measured": "Fuel use measured",
+}
+_AUTO_MPG_DISPLAY = (
+    ("mpg", "Outcome", "measured", "the target, measured after the moment"),
+    ("cylinders", "Engine", "design", None),
+    ("displacement", "Engine", "design", None),
+    ("horsepower", "Engine", "design", None),
+    ("weight", "Body and performance", "body", None),
+    ("acceleration", "Body and performance", None, "availability at the prediction moment not documented"),
+    ("model_year", "Model", None, "orders the split, not a variable"),
+    ("origin", "Model", "design", None),
+    ("car_name", "Model", None, "an identifier: a name does not carry over to another row"),
+)
+
+
+def _auto_mpg_display(x: Evidence) -> bool:
+    from .journey import AUTO_MPG_DATA_SOURCE
+
+    return x.declaration.get("data_source") == AUTO_MPG_DATA_SOURCE
+
+
+def _auto_mpg_timeline(x: Evidence, *, slider: bool) -> dict | None:
+    if not _auto_mpg_display(x) or set(x.declaration["columns"]) != {row[0] for row in _AUTO_MPG_DISPLAY}:
+        return None
+    kept, excluded, _ = _availability(x)
+    columns = [
+        {"column": name, "name": _column(name), "group": group, "known_at": milestone, "reason": reason,
+         "state": "kept" if name in kept else "excluded" if name in excluded else "not_feature",
+         "uncertain": name in excluded and milestone is None}
+        for name, group, milestone, reason in _AUTO_MPG_DISPLAY
+    ]
+    stops = list(_AUTO_MPG_MILESTONES)
+    positions = []
+    features = [col for col in columns if col["state"] != "not_feature"]
+    for index, stop in enumerate(stops[:-1], 1):
+        earlier = stops[:index]
+        positions.append({
+            "after": stop,
+            "kept": [col["column"] for col in features if col["known_at"] in earlier],
+            "dropped": [col["column"] for col in features if col["known_at"] and col["known_at"] not in earlier],
+            "uncertain": [col["column"] for col in features if col["known_at"] is None],
+        })
+    return {
+        "status": "scenario_assumption", "slider": slider, "moment_after": "body", "columns": columns,
+        "milestones": [{"id": name, "label": label} for name, label in _AUTO_MPG_MILESTONES.items()],
+        "positions": positions, "decided": bool(x.rows.get("feature_availability", {}).get("decision")),
+    }
+
+
 def f_moment(x: Evidence) -> Fill:
     kept, excluded, _ = _availability(x)
     uncertain = [
@@ -344,12 +396,12 @@ def f_moment(x: Evidence) -> Fill:
         if column["role"] == "feature" and column["availability"]["value"] in ("unknown", "uncertain")
     ]
     known = [name for name in kept if name not in uncertain]
-    # The Workload declares no timeline of milestones (the old case display): the reading is the case's availability.
-    return _fill(variant="no_timeline", values={
+    timeline = _auto_mpg_timeline(x, slider=True)
+    return _fill(variant="timeline" if timeline else "no_timeline", values={
         "n_kept": _derived(x, x.workload_id, "known_columns", len(known), "int"),
         "n_uncertain": _derived(x, x.workload_id, "uncertain_columns", len(uncertain), "int"),
-    }, chart_data={"columns": [
-        {"name": name, "state": "uncertain" if name in uncertain else "kept" if name in kept else "excluded"}
+    }, chart_data=timeline or {"columns": [
+        {"column": name, "name": name, "state": "uncertain" if name in uncertain else "kept" if name in kept else "excluded"}
         for name in [*kept, *excluded]
     ]})
 
@@ -362,9 +414,9 @@ def f_variables(x: Evidence) -> Fill:
         "n_kept": _derived(x, source, "kept_columns", len(kept), "int"),
         "n_excluded": _derived(x, source, "excluded_columns", len(excluded), "int"),
         "n_not_feature": _derived(x, x.workload_id, "not_feature_columns", len(not_features), "int"),
-    }, chart_data={"columns": [
-        *({"name": name, "state": "kept"} for name in kept), *({"name": name, "state": "excluded"} for name in excluded),
-        *({"name": name, "state": "not_feature"} for name in not_features),
+    }, chart_data=_auto_mpg_timeline(x, slider=False) or {"columns": [
+        {"column": name, "name": name, "state": state}
+        for state, columns in (("kept", kept), ("excluded", excluded), ("not_feature", not_features)) for name in columns
     ]})
 
 
@@ -428,8 +480,9 @@ def f_metric(x: Evidence) -> Fill:
         sum=_engine(x, f"{name}:sum", sum(errors), "int"), big_square=_engine(x, f"{name}:max_square", max(squares), "int"),
         sum_square=_engine(x, f"{name}:sum_square", sum(squares), "int"),
     )
+    unit_note = "25 mpg ≈ 9.4 L/100 km" if x.unit == "mpg" and _auto_mpg_display(x) else None
     data = {"illustrative": True, "errors": errors, "squares": squares, "mae": mae, "mean_square": mean_square,
-            "rmse": rmse, "unit": x.unit, "unit_note": None}
+            "rmse": rmse, "unit": x.unit, "unit_note": unit_note}
     return _fill(values=values, words={"unit": x.unit}, chart_data=data)
 
 
