@@ -32,8 +32,12 @@ test("the Journey panel renders the real T19d producer's items", async (t) => {
     await until(page.evaluate, fold);
     assert.equal(await page.evaluate(`${fold}.textContent`), "Since your last visit1 change");
     await page.evaluate(`${fold}.click()`);
-    await until(page.evaluate, `document.querySelector('[data-digest] li')`);
-    assert.equal(await page.evaluate(`document.querySelector('[data-digest] li').textContent`), expected.text);
+    const line = `document.querySelector('[data-digest] li')`;
+    await until(page.evaluate, line);
+    assert.equal(await page.evaluate(`${line}.getAttribute('data-group')`), expected.group);
+    assert.equal(await page.evaluate(`${line}.querySelector('[data-chip]').textContent`), expected.chip);
+    assert.equal(await page.evaluate(`${line}.querySelector('[data-digest-text]').textContent`), expected.text);
+    assert.equal(await page.evaluate(`${line}.textContent`), `${expected.chip} ${expected.text}`);
     assert.ok(calls.at(-1)?.args.includes(`--since=${before.write_sequence}`));
   } else if (expected.kind === "execution") {
     const attempt = `document.querySelector('[data-anchor="todo:execution"]')`;

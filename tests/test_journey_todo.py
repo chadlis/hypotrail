@@ -129,7 +129,10 @@ def test_after_a_write_since_lists_each_change_in_the_old_engines_sentence(walke
     # The twin's digest says the same of the same Decision, to the person.
     twin = next(item for item in _twin_items("03-feature_availability-pause") if item["kind"] == "confirmed")
     assert twin["junior_text"] == read["since"][0]["text"]
-    _panel_probe(read, {"kind": "since", "text": twin["junior_text"]}, before=_kept("02-prediction_time-pause"))
+    _panel_probe(
+        read, {"kind": "since", "group": "resolved", "chip": "resolved", "text": twin["junior_text"]},
+        before=_kept("02-prediction_time-pause"),
+    )
 
 
 def test_after_the_exploration_since_names_each_analysis_as_the_old_digest_did(walked):
@@ -240,16 +243,17 @@ def test_an_attempt_killed_mid_way_is_to_handle_until_its_configuration_is_fitte
     read = _journey(study, "--part", "pause")  # the chat's read lists it too: the guide's rule 10 stops on it
     assert not (study / "writer.lock").exists()
     attempt = next(each for each in run_json("status", "--study", study)[1]["attempts"] if each["technical_status"] == "running")
+    interruption = GUIDE["outcome_unknown"].format(activity="the baseline model")
     assert read["todo"] == [{
         "kind": "execution", "anchor": "todo:execution",
         "runs": [{
             "execution_id": attempt["attempt_id"], "activity": "fit.baseline", "step": "models", "state": "suspected",
             "recoverable": True,
-            "text": GUIDE["outcome_unknown"].format(activity="the baseline model"),
+            "text": interruption,
         }],
     }]
 
-    _panel_probe(read, {"kind": "execution", "text": "A run of the baseline model stopped before it finished, and its outcome is unknown. It is not in progress and does not restart by itself; you will be asked before it is recorded as interrupted."})
+    _panel_probe(read, {"kind": "execution", "text": interruption})
 
     before = read["write_sequence"]
     code, _, err = run_json("recover", "--study", study, "--attempt", attempt["attempt_id"], "--read-sequence", str(before))
