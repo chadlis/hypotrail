@@ -118,7 +118,7 @@ def publish_delivery(study, out, *, read_sequence, kind, read, render_delivery, 
         write.require_current()
         spec = layout.read_spec(study)
         if run_tool:
-            gather._verify_report_scope(study)
+            gather.verify_report_scope(study)
         reads = read(spec)
         if any(part["write_sequence"] != read_sequence for part in reads.values()):
             raise _refuse("STUDY_CHANGED", "The report reads must match the requested Write sequence.")

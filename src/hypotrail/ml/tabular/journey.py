@@ -770,7 +770,7 @@ def read(
     handoff = next((entry for entry in deliverables if entry["name"] == "handoff"), None)
     delivery_empty = (
         {"deliverables_empty": evidence.copy["panel"]["page"]["notGeneratedYet"]}
-        if (part == "path" or opening_history) and not deliverables else {}
+        if opening_history and not deliverables else {}
     )
     cards = {"schema_version": step_cards.SCHEMA, "current": None, "total": steps["total"], "steps": []}
     if part in ("cards", "all"):
