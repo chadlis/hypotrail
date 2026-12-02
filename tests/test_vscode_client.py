@@ -424,6 +424,8 @@ EXPECTED_LISTING = {
     ("clients/vscode/src/panel.ts", "showTextDocument"),
     ("clients/vscode/src/journey/html.ts", "readFile"),
     ("clients/vscode/src/journey/html.ts", "readFileSync"),
+    # Spec 5.3 (T26b): "one debounced file watch, no polling" of the Study's write journal.
+    ("clients/vscode/src/journey/watch.ts", "watch("),
 }
 STUDY_FILE_HOLDERS = ["clients/vscode/src/studies.ts"]
 # Names each found exactly once in the client's sources, in the file given: the one call that creates a webview panel,
@@ -533,6 +535,7 @@ LET_BINDINGS = {
     ("clients/vscode/src/panel.ts", "lesson"): "the answer of the last lesson read",
     ("clients/vscode/src/panel.ts", "journey"): "the current journey document's message receiver",
     ("clients/vscode/src/panel.ts", "opening"): "the generation of the newest open request",
+    ("clients/vscode/src/panel.ts", "watching"): "the watch of the journey Study's write journal (spec 5.3)",
 }
 
 
