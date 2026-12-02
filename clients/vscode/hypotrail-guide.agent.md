@@ -48,6 +48,8 @@ The quoted block sits directly above the question every time. Never ask without 
 
 When `pause.kind` is `choice`, offer `choice_options`, none recommended unless the read marks one. A pick records nothing: read the pause again with that `value`, then ask the adoption question about it.
 
+When the pause has `data_card_fold` or `quality_fold`, read each fold with `hypotrail_read_study`, `part` "fold", its `write_sequence` as `at_sequence`, and `fold` "data_card", or "quality_first" then "quality_second". Show its text word for word in a fold under its `title`, after the digest. It is not part of the picker's question.
+
 When the pause has `choice_max`, its `choice_options` are parts the person picks together to compose one value: offer them in one multi-select picker, none recommended, at most `choice_max` picks. Read the pause again with the value "variants:" followed by the JSON list of the picked ids in the offered order, for example `variants:["ridge_stronger","hgb"]`, then ask the adoption question about it. A refusal of that read says why the set cannot be offered: say it in one sentence and offer the picker again.
 
 ## 5. Recording the answer

@@ -1142,7 +1142,8 @@
         "statistics": "    missing {missing}, distinct {distinct}, examples {examples}",
         "row_separator": " | ",
         "identical_features": "{rows} development rows are identical to another row on every column that describes them (their target may differ): split apart, a row is predicted from its twin.",
-        "declared_group": "{column}: {groups} distinct values; {rows} rows share their value with another row, so the folds can put a group on both sides."
+        "declared_group": "{column}: {groups} distinct values; {rows} rows share their value with another row, so the folds can put a group on both sides.",
+        "fold_title": "The data card as returned by the engine (the agent summarized it in at most 150 words)"
       },
       "preparation": {
         "no_change": "no change",
