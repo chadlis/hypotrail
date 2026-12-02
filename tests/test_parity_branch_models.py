@@ -82,3 +82,14 @@ def test_each_pause_message_is_assembled_from_the_read_at_current_in_the_order_o
                 assert event["pick"]["used"] == "current", (model, event["step"])
                 messages.append((f"{model}: {event['step']} = {event['pick']['value']}", event["pick"]["message"], "decision"))
     assert message_findings(messages) == LISTED
+
+
+def test_the_final_test_of_a_model_other_than_the_linear_one_has_no_recommendation_and_asks_the_guides_restatement(walks):
+    """#504 item 3, pinned: for a non-linear model (the EBM), and for the ridge model too, the final test's digest has no
+    "Recommended:" sentence and the guide restates the opening, where the linear model's final test says "Recommended: This is the configuration you chose".
+    A guard: it turns red the day the digest says it, and the walk then checks the sentence instead."""
+    found = {}
+    for model in ("ridge_nested_cv", "ebm"):
+        pause = next(event["pause"] for event in walks[model][1]["events"] if event["step"] == "final_test")
+        found[model] = ("Recommended:" in "".join(segment["text"] for segment in pause["digest"]), pause.get("restatement_by"))
+    assert found == {"ridge_nested_cv": (False, "guide"), "ebm": (False, "guide")}

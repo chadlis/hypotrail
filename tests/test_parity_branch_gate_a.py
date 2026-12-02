@@ -396,3 +396,18 @@ def test_every_text_the_twin_shows_at_steps_1_to_6_is_served_by_a_chat_tool(walk
                 if lines := unserved(text, texts):
                     missing[(screen, label[:60])] = tuple(lines)
     assert missing == {key: entry["lines"] for key, entry in GATE_A_LEFT_OUT.items()}
+
+
+# --- a pinned defect of the success criterion -----------------------------------------------------------------------------------
+
+
+def test_under_the_rmse_only_the_ten_percent_criterion_reads_the_full_sentence(walks):
+    """#504 item 2, pinned: under the RMSE, the 5 % and 20 % choices of step 6 read a short sentence where 10 % reads the full
+    one. A guard: it turns red the day each share gets the full sentence, and this test then checks that sentence instead."""
+    event = next(event for event in walks["alternatives"][1]["events"] if event["step"] == "success_criterion")
+    words = {look["value"]: "".join(segment["text"] for segment in look["current"]["pause"]["value"]["words"]) for look in event["values"]}
+    assert words == {
+        "0.05": "Require at least a 5% reduction in root mean squared error.",
+        "0.1": "You call the model useful if its out-of-fold root mean squared error is at least 10% below that of the mean baseline.",
+        "0.2": "Require at least a 20% reduction in root mean squared error.",
+    }
