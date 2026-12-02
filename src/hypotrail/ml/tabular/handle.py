@@ -62,6 +62,10 @@ def exploration_headers(study: Path, journal: Sequence[Mapping]) -> dict[str, tu
 # the Models' fits and again for the model choice (`governance.ledger` counts each of them as one look).
 _DIAGNOSTIC_STEPS = ("models", "model_choice")
 _MODEL_STEPS = {_BASELINE: "models", _LINEAR: "models"}
+_AFTER_OPENING_DECISIONS = (
+    "prediction_time", "feature_availability", "split", "success_criterion",
+    "preprocessing", "model_variant", "policy", "model_choice",
+)
 
 
 def _join(words: Sequence[str]) -> str:
@@ -208,6 +212,27 @@ def _stopped_attempts(study: Path, copy: Mapping) -> list[dict]:
 
 def _ended(journal: Sequence[Mapping]) -> list[tuple[int, Mapping]]:
     return [(position, entry) for position, entry in enumerate(journal, 1) if entry["phase"] == write_journal.END]
+
+
+def changes_after_opening(study: Path, journal: Sequence[Mapping], steps: Mapping, opening: int,
+                          fit_slots: Mapping[str, str]) -> list[str]:
+    """Port the twin's later Decisions and current development result slots from Study metadata."""
+    completed = {
+        item["id"] for position, entry in _ended(journal)
+        if position > opening and entry.get("outcome") == write_journal.COMPLETED for item in entry["written"]
+    }
+    recorded = {row["question_id"]: row for row in decisions.history(study) if row["write_sequence"] <= len(journal)}
+    by_step = {step["step"]: step for step in steps["list"]}
+    changes = []
+    for step in _AFTER_OPENING_DECISIONS:
+        decision = recorded.get(f"journey:{step}")
+        if decision and (by_step.get(step, {}).get("reopened") or not decision["applies"] or decision["decision_id"] in completed):
+            changes.append(step)
+    slots = {name for name, result in fit_slots.items() if result in completed}
+    for step, slot in (("split", "split"), ("model_choice", "evaluate.regression")):
+        if completed.intersection(by_step.get(step, {}).get("results", ())):
+            slots.add(slot)
+    return changes + sorted(slots)
 
 
 def since(study: Path, journal: Sequence[Mapping], read_sequence: int | None, steps: Mapping, order: Sequence[Mapping],
@@ -400,4 +425,4 @@ def _openings(study: Path, journal: Sequence[Mapping]) -> int:
         end = marks[index + 1] if index + 1 < len(marks) else float("inf")
         if any(mark < run < end for run in final_runs):
             opened.append(mark)
-    return len(opened)
+    return max(len(opened), int(final_test.recorded_opening(journal) is not None))

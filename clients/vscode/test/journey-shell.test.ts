@@ -25,7 +25,7 @@ test("the panel command routes a journey-capable Study to one guarded document",
 
   assert.deepEqual(calls.map((call) => call.args.slice(contract.first_arguments.length)), [
     ["status", `--study=${study}`, "--since=0", "--json"],
-    ["journey", `--study=${study}`, "--part=pause", "--json"],
+    ["journey", `--study=${study}`, "--part=all", "--opening-history", "--json"],
   ]);
   assert.equal(panel.documents.length, 1);
   assert.equal("title" in panel && panel.title, "Hypotrail · auto_mpg");
@@ -47,7 +47,8 @@ test("the panel command routes a journey-capable Study to one guarded document",
   assert.deepEqual(panel.updates.map((message) => (message as { type: string }).type), ["init", "snapshot"]);
   assert.equal((panel.updates[0] as { stage: string }).stage, "v3");
   assert.equal((panel.updates[0] as { surface: unknown }).surface, "panel");
-  assert.deepEqual((panel.updates[1] as { model: unknown }).model, snapshot);
+  // The host adds the Study's folder to the read, which heads the panel (T27).
+  assert.deepEqual((panel.updates[1] as { model: unknown }).model, { ...snapshot, study });
   assert.equal(panel.documents.length, 1);
 });
 

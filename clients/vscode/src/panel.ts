@@ -13,7 +13,7 @@ import contract from "../contract.json";
 import { checkoutRoot, isLessonTrack, newRequestId, readFigures, readJourney, readLesson, readProfile, readStudy, readTrackLesson, recordDecision, type DecisionInput, type LessonTrack, type Outcome } from "./bridge";
 import { bodyOf, cardsOf, packStationsOf, pendingLessonPart, usableFigures, usableLesson, type View } from "./content";
 
-import { journeyReceiver, servesLegacyPanel, studyKey, type JourneyReceiver } from "./journey/controller";
+import { journeyReceiver, servesLegacyPanel, type JourneyReceiver, type ThemeStore } from "./journey/controller";
 import { renderHtml } from "./journey/html";
 import { watchStudy, type StudyWatch } from "./journey/watch";
 
@@ -37,7 +37,13 @@ let profile: Outcome | undefined;
 let lesson: Record<string, unknown> | undefined;
 let journey: JourneyReceiver | undefined;
 let watching: StudyWatch | undefined;
+let themes: ThemeStore | undefined;
 let opening = 0;
+
+// The store of the Journey panel's theme (spec 5.4) is the extension's global state.
+export function useThemeStore(store: ThemeStore | undefined): void {
+  themes = store;
+}
 
 function stopWatching(): void {
   watching?.dispose();
@@ -96,14 +102,14 @@ export async function openStudyRoute(next: Target): Promise<void> {
   const readStatus = () => readStudy(ROOT, next.study, 0);
   const status = await readStatus();
   if (request !== opening) return;
-  const readPause = (current: Outcome) => current.outcome === "success" ? readJourney(ROOT, next.study, "pause") : current;
+  const readPanel = (current: Outcome) => current.outcome === "success" ? readJourney(ROOT, next.study, "all") : current;
   let changedWhileOpening = false;
   let refresh = () => { changedWhileOpening = true; };
   // Subscribe before the first Journey read can miss a newly published journal entry.
   const openWatch = () => watchStudy(next.study, () => refresh());
   const watch = status.outcome === "success" ? openWatch() : undefined;
   try {
-    const result = await readPause(status);
+    const result = await readPanel(status);
     if (request !== opening) return;
     if (status.outcome === "success" && servesLegacyPanel(result)) {
       openPanel(next, status);
@@ -112,9 +118,9 @@ export async function openStudyRoute(next: Target): Promise<void> {
     if (!panelFor(next)) return;
     const opened = panel!;
     opened.title = `Hypotrail · ${path.basename(next.study)}`;
-    const receiver = journeyReceiver(result, async () => readPause(await readStatus()), (message) => {
+    const receiver = journeyReceiver(result, async () => readPanel(await readStatus()), (message) => {
       if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
-    }, studyKey(next.study));
+    }, { study: next.study, themes });
     journey = receiver;
     refresh = () => {
       if (panel === opened && journey === receiver) void receiver.refresh();

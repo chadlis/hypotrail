@@ -233,8 +233,10 @@ test("a failed refresh leaves the shell's load-error message visible", async (t)
   assert.ok(address);
   const page = await livePage(t, address, panel, panel.documents[0], 420, 700);
   panel.send({ v: 2, type: "refresh" });
-  await until(page.evaluate, "document.querySelector('[role=status]')", 2_000);
-  assert.equal(await page.evaluate("document.querySelector('[role=status]').textContent"), "The panel could not read the study.");
+  const alert = `document.querySelector('main [role="alert"][data-load-error]')`;
+  await until(page.evaluate, `${alert}?.querySelector(".title").checkVisibility()`, 2_000);
+  assert.equal(await page.evaluate(`${alert}.querySelector(".title").textContent`), "The panel could not read the study.");
+  assert.equal(await page.evaluate(`${alert}.querySelector('button[data-retry]').textContent`), "Retry");
   assert.equal(panel.documents.length, 1);
 });
 

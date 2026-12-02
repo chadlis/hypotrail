@@ -42,6 +42,7 @@
   let ageNode: Element | null = null;
   let rendering = false;
   // After a reload, the kept scroll and focus are put back once the first read is drawn.
+  let initialized = false;
   let restoring = false;
   let scrollTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -125,9 +126,11 @@
   function applyTheme(): void {
     if (document.body) document.body.setAttribute("data-theme", theme());
   }
+  // The host keeps the choice across reloads.
   function setTheme(value: string): void {
     if (!THEMES.includes(value)) return;
     uiState.set("theme", value === "auto" ? undefined : value);
+    send({ type: "set_theme", theme: value });
     applyTheme();
     render();
   }
@@ -524,7 +527,7 @@
     return {
       init: { ...state.init }, stage: state.init.stage, reviewer: state.init.reviewer, task: state.init.task,
       learningLayer: state.init.learningLayer, chatInsert: state.init.chatInsert,
-      snapshot: state.snapshot, page: null,
+      snapshot: state.snapshot, writeSequence: state.revision, page: null,
       data: (name: string) => state.data[name] || null,
       error: (name: string) => state.errors[name] || null,
       busy: Boolean(state.busy), busyOp: state.busy ? state.busy.op : null, busyTarget: state.busy ? state.busy.target : null,
@@ -602,7 +605,7 @@
       const scroll = window.scrollY;
       const page = pageModel();
       const out: JourneyChild[] = [];
-      for (const view of views) {
+      for (const view of initialized ? views : []) {
         if (typeof view.render !== "function" || !atLeast(view.stage)) continue;
         const ctx = context(view);
         ctx.page = page;
@@ -685,7 +688,9 @@
     let redraw = true;
     switch (m.type) {
       case "init":
+        initialized = true;
         bindStudy(m.study);
+        if (THEMES.includes(m.theme)) uiState.set("theme", m.theme === "auto" ? undefined : m.theme);
         state.init = {
           stage: m.stage, reviewer: m.reviewer, learningLayer: m.learningLayer, chatInsert: m.chatInsert, task: m.task,
           marimo: m.marimo || null, language: m.language || "auto",
