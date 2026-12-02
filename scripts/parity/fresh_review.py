@@ -1,8 +1,10 @@
 """Review a pull request in a fresh context with live models, along two axes, within a budget in USD.
 
-    .claude/skills/drive/capture.sh CAPTURES fresh-review uv run python scripts/parity/fresh_review.py --live --budget-usd 20 --pr PR --head SHA --spec SPEC --out OUT
+    .claude/skills/drive/capture.sh CAPTURES fresh-review uv run python -I scripts/parity/fresh_review.py --live --budget-usd 20 --pr PR --head SHA --spec SPEC --out OUT
 
-Run it from a clean checkout of `origin/main`: it fetches `origin main`, then refuses to start (`NOT_MAIN_COPY`) unless the checkout has
+Run it with `python -I`, as above: without isolated mode, Python puts the script's folder first on the import path, so a file there
+named after a standard module would run, with the key, in its place. The script refuses (`NOT_ISOLATED`) before it imports anything but
+`sys` when it is not run in isolated mode. Run it from a clean checkout of `origin/main`: it fetches `origin main`, then refuses to start (`NOT_MAIN_COPY`) unless the checkout has
 no uncommitted or untracked change and its HEAD is `origin/main`. The check uses the standard library and git only, and runs before the
 review imports any module of the checkout, so a checkout that is not `main`'s runs none of its code. It reviews only a pull request based on `main` (`BASE_NOT_MAIN`).
 
@@ -39,12 +41,21 @@ Outputs, in `--out` (a new or empty folder outside the repository): `report.json
 key; 2 when an input is refused; 5 without a key.
 """
 
+import sys
+
+# The first statement: until isolated mode is known, no module may be imported, since the script's folder may come first on the path.
+if __name__ == "__main__" and not sys.flags.isolated:
+    sys.stdout.write(
+        '{"ok": false, "error": {"code": "NOT_ISOLATED", "message": "run the review with python -I, so that no file beside it '
+        'can stand in for a standard module"}}\n'
+    )
+    raise SystemExit(2)
+
 import argparse
 import json
 import os
 import re
 import subprocess
-import sys
 import unicodedata
 from pathlib import Path
 
@@ -359,18 +370,26 @@ def git_quoted(path: str) -> str:
 
 
 def split_diff(diff: str, files: list, walled) -> tuple:
-    """The diff with each section whose old or new path is `walled`, and each section whose header names no changed file, withheld; and
-    what was."""
-    headers = {}
+    """The diff with each section whose old or new path is `walled`, each section whose header names no changed file, and each section
+    whose header more than one changed file gives, withheld; and what was."""
+    headers, shared = {}, set()
     for each in files:
         new, old = each["filename"], each.get("previous_filename") or each["filename"]
-        headers[f"diff --git {git_quoted('a/' + old)} {git_quoted('b/' + new)}"] = (old, new)
+        header = f"diff --git {git_quoted('a/' + old)} {git_quoted('b/' + new)}"
+        if header in headers:
+            shared.add(header)
+        headers[header] = (old, new)
     kept, withheld = [], []
     for section in re.split(r"(?m)^(?=diff --git )", diff):
         if not section:
             continue
-        paths = headers.get(section.split("\n", 1)[0])
-        if paths is None:
+        header = section.split("\n", 1)[0]
+        paths = headers.get(header)
+        if header in shared:
+            # Two changed files give this header, so its sections cannot be told apart: none is shown.
+            withheld.append({"path": None, "reason": "ambiguous header"})
+            kept.append("withheld: a header that more than one changed path gives\n")
+        elif paths is None:
             withheld.append({"path": None, "reason": "unparsed header"})
             kept.append("withheld: unparsed header\n")
         elif walled(*paths):
@@ -400,13 +419,17 @@ def pull_files(number: int, fetch) -> list:
 
 
 def incomplete_reasons(number: int, compared: list, pulled: list, withheld: list) -> list:
-    """Why the review may not have seen every changed file: each list at its endpoint's most, and each diff section no path matches."""
+    """Why the review may not have seen every changed file: each list at its endpoint's most, each diff section no path matches, and
+    each section whose header several paths give."""
     reasons = []
     if len(compared) >= COMPARE_FILES_LIMIT:
         reasons.append(f"the compare lists {len(compared)} files, its most: the diff may hold files it does not list")
     unparsed = len([each for each in withheld if each["reason"] == "unparsed header"])
     if unparsed:
         reasons.append(f"{unparsed} section{'s' if unparsed > 1 else ''} of the diff {'match' if unparsed > 1 else 'matches'} no changed path and {'were' if unparsed > 1 else 'was'} withheld")
+    ambiguous = len([each for each in withheld if each["reason"] == "ambiguous header"])
+    if ambiguous:
+        reasons.append(f"{ambiguous} section{'s' if ambiguous > 1 else ''} of the diff share a header that more than one changed path gives, and {'were' if ambiguous > 1 else 'was'} withheld")
     if len(pulled) >= PULL_FILES_LIMIT:
         reasons.append(f"pulls/{number}/files lists {len(pulled)} files, its most: the pull request may change more")
     return reasons
@@ -614,7 +637,8 @@ def report_markdown(report: dict) -> str:
     if report.get("flags"):
         lines += ["## Changed paths under the protected globs", "", flag_lines(report["flags"])]
     if report.get("withheld_from_diff"):
-        withheld = [f"`{each['path']}` (held out)" if each["path"] else "a section with an unparsed header" for each in report["withheld_from_diff"]]
+        described = {"unparsed header": "a section with an unparsed header", "ambiguous header": "a section whose header several changed paths give"}
+        withheld = [f"`{each['path']}` (held out)" if each["path"] else described[each["reason"]] for each in report["withheld_from_diff"]]
         lines += ["Withheld from the diff: " + ", ".join(withheld) + ".", ""]
     for axis, found in report["axes"].items():
         stopped = (found.get("stopped") or {}).get("kind", "not reached")

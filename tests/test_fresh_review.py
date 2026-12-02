@@ -280,9 +280,9 @@ def documented_line(module):
 def documented_command(module, tmp_path, spec, priced):
     """The argv of the live command the docstring gives, from the script's name on, with its placeholders filled in."""
     words = shlex.split(documented_line(module))
-    assert words[0] == ".claude/skills/drive/capture.sh" and words[3:6] == ["uv", "run", "python"]
+    assert words[0] == ".claude/skills/drive/capture.sh" and words[3:7] == ["uv", "run", "python", "-I"]
     filled = {"PR": str(NUMBER), "SHA": HEAD, "SPEC": str(spec), "OUT": str(tmp_path / "out")}
-    return [filled.get(word, word) for word in words[7:]] + ["--price-list", str(priced)]
+    return [filled.get(word, word) for word in words[8:]] + ["--price-list", str(priced)]
 
 
 def unasked(module):
@@ -552,6 +552,7 @@ def test_the_no_live_key_hook_keeps_the_key_for_the_documented_command(module):
         return subprocess.run(["bash", str(HOOK)], input=payload, capture_output=True, text=True, cwd=ROOT)
 
     line = documented_line(module)
+    assert " uv run python -I scripts/parity/fresh_review.py " in line
     kept = hooked(line)
     # The hook lets the capture through untouched: no rewritten input, so no unset of the key.
     assert (kept.returncode, kept.stdout) == (0, "")
@@ -630,7 +631,7 @@ def test_a_declared_finding_without_its_row_and_status_is_kept_apart_as_malforme
 
 
 def test_the_launcher_help_starts_and_calls_no_model():
-    done = subprocess.run([sys.executable, str(SCRIPT), "--help"], capture_output=True, text=True, cwd=ROOT)
+    done = subprocess.run([sys.executable, "-I", str(SCRIPT), "--help"], capture_output=True, text=True, cwd=ROOT)
     assert done.returncode == 0 and "--budget-usd" in done.stdout
 
 
@@ -736,3 +737,54 @@ def test_a_refused_checkout_imports_no_module_of_the_checkout(tmp_path):
     result = json.loads(done.stdout)
     assert result["code"] == 2 and json.loads(result["printed"][0])["error"]["code"] == "NOT_MAIN_COPY"
     assert result["loaded"] == []
+
+
+# A module planted beside a copy of the script, under the name of a standard module the script imports: it writes MARKER when imported.
+PLANTED_JSON = """
+import os, pathlib
+pathlib.Path(__file__).with_name("MARKER").write_text(os.environ.get("HYPOTRAIL_ANTHROPIC_API_KEY", ""))
+"""
+
+
+def planted_copy(tmp_path):
+    folder = tmp_path / "scripts" / "parity"
+    folder.mkdir(parents=True)
+    copy = folder / "fresh_review.py"
+    copy.write_bytes(SCRIPT.read_bytes())
+    (folder / "json.py").write_text(PLANTED_JSON, encoding="utf-8")
+    return copy, folder / "MARKER"
+
+
+def run_copy(copy, *flags):
+    arguments = ["--live", "--pr", "1", "--head", "a" * 40, "--spec", "spec.md", "--out", str(copy.parents[3] / "out")]
+    environment = {"PATH": "/usr/bin:/bin", "HOME": str(copy.parents[2]), "HYPOTRAIL_ANTHROPIC_API_KEY": KEY}
+    return subprocess.run([sys.executable, *flags, str(copy), *arguments], capture_output=True, text=True, cwd=copy.parents[2], env=environment)
+
+
+def test_under_isolated_mode_a_json_module_planted_beside_the_script_is_never_imported(tmp_path):
+    copy, marker = planted_copy(tmp_path)
+    done = run_copy(copy, "-I")
+    assert not marker.exists()
+    assert done.returncode == 2 and json.loads(done.stdout)["error"]["code"] == "NOT_MAIN_COPY", done.stderr
+
+
+def test_without_isolated_mode_the_script_refuses_before_a_json_module_planted_beside_it_loads(tmp_path):
+    copy, marker = planted_copy(tmp_path)
+    done = run_copy(copy)
+    assert not marker.exists()
+    assert done.returncode == 2 and json.loads(done.stdout)["error"]["code"] == "NOT_ISOLATED", done.stderr
+
+
+def test_two_changed_files_with_one_diff_header_are_both_withheld_and_make_the_review_incomplete(module):
+    # `u b/v` added, and `u` renamed to `v b/u b/v`: both sections open with `diff --git a/u b/v b/u b/v`.
+    files = [{"filename": "u b/v", "status": "added"}, {"filename": "v b/u b/v", "previous_filename": "u", "status": "renamed"}]
+    diff = (
+        "diff --git a/u b/v b/u b/v\nnew file mode 100644\n--- /dev/null\n+++ b/u b/v\n@@ -0,0 +1 @@\n+ADDED-TEXT\n"
+        "diff --git a/u b/v b/u b/v\nsimilarity index 90%\nrename from u\nrename to v b/u b/v\n@@ -1 +1 @@\n-old\n+RENAMED-TEXT\n"
+        "diff --git a/kept.py b/kept.py\n@@ -1 +1 @@\n-a\n+KEPT-TEXT\n"
+    )
+    text, withheld = module.split_diff(diff, files + [{"filename": "kept.py", "status": "modified"}], lambda old, new: False)
+    assert "ADDED-TEXT" not in text and "RENAMED-TEXT" not in text and "KEPT-TEXT" in text
+    assert withheld == [{"path": None, "reason": "ambiguous header"}] * 2
+    reasons = module.incomplete_reasons(NUMBER, files, files, withheld)
+    assert reasons == ["2 sections of the diff share a header that more than one changed path gives, and were withheld"]
