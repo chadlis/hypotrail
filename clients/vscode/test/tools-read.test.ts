@@ -132,7 +132,10 @@ test("the pause projects interrupted run details within its UTF-8 byte limit", a
   const bounded = await invoke(READ_TOOL, {});
   assert.match(bounded, /Write sequence 12\. 2 to handle\./);
   assert.equal(jsonOfSecondLine(bounded).pause.question, journeyRead.pause.question);
-  assert.equal(jsonOfSecondLine(bounded).todo, undefined);
+  assert.deepEqual(jsonOfSecondLine(bounded).todo, [{
+    kind: "execution", details_truncated: true, total_runs: 1,
+    runs: [{ execution_id: run.execution_id, activity: run.activity, state: run.state, recoverable: run.recoverable }],
+  }]);
   assert.ok(Buffer.byteLength(bounded) <= 8000);
   assert.equal(calls.length, 2);
 });
