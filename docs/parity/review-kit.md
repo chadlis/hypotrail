@@ -147,9 +147,12 @@ still runs it.
 
 These changes fail the guard without the owner's label `review-layer`:
 
+- modifying, renaming or deleting an existing protected file, `.github/workflows/tests.yml` included, or changing its type or mode;
 - any change to a `conftest.py`, at any depth, an added one included;
 - any change to the pytest tables of `pyproject.toml`;
 - adding a pytest configuration file, such as `setup.cfg` or `tox.ini`;
+- a symlink or a gitlink under a protected path;
+- a new row of `docs/parity/table.md` that breaks its rules above, or any other line added to it;
 - fixing a duplicate ID in `docs/parity/table.md`, which changes an existing line.
 
 ## Limits
@@ -162,8 +165,12 @@ These changes fail the guard without the owner's label `review-layer`:
 - The guard and the required-tests check stop accidental or naive weakening, not deliberate subversion by code the pull request
   adds. That code runs in CI and can forge results: for example a plugin installed some other way, or a process that rewrites the
   JUnit report after pytest exits. Layer 3 (pending, #507) and the owner's review cover that. Routes that need code in the pull
-  request and that the guard does not see: `pytest_plugins` in a test module, a `src/sitecustomize.py`, and a plugin dependency
-  with a `pytest11` entry point, a local path package included.
+  request and that the guard does not see: `pytest_plugins` in a test module and a `src/sitecustomize.py`.
+- A declarative route stays open, for the owner to decide. pytest autoloads every installed `pytest11` entry point, and
+  `.github/workflows/tests.yml` does not set `PYTEST_DISABLE_PLUGIN_AUTOLOAD`. So the guard passes a plugin dependency added in
+  `pyproject.toml` and `uv.lock`, a local path package included, and a swap of pytest itself through `[tool.uv.sources]`,
+  `override-dependencies` or a `uv.toml`. The likely fix is `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1` with an explicit `-p` for each
+  plugin the suite uses, and freezing `[tool.uv]` and `uv.toml`.
 - The random name of each JUnit report under `$RUNNER_TEMP` stops only a forgery at a fixed path: the name is in pytest's argv.
 - `main` has no branch protection: the check takes effect only once the owner makes `protected-files` a required check.
 
