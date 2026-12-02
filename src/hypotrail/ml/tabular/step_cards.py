@@ -1136,13 +1136,13 @@ def _frame(x: Evidence, evidence: str) -> dict:
     return {"evidence": evidence, "rows": _filled(template, dict(dev=x.dev_value(), sealed=x.sealed_value(), looks=looks))}
 
 
-def _question(x: Evidence, spec: Mapping, n: int) -> dict:
+def _question(x: Evidence, spec: Mapping, n: int, *, panel_display: bool = False) -> dict:
     content = x.copy["step_cards"]["questions"][spec["id"]]
     filled = spec["fill"](x)
     reading, cites = _reading(x, spec["id"], filled)
     slot = filled.get("slot")
     chart_data = filled.get("chart_data")
-    if x.panel_display and spec["chart"] == "verdicts_table" and chart_data:
+    if panel_display and spec["chart"] == "verdicts_table" and chart_data:
         chart_data = deepcopy(chart_data)
         for column in chart_data["columns"]:
             for check in column["checks"]:
@@ -1215,7 +1215,7 @@ def card(x: Evidence, row: Mapping, now: str | None, data_card: Mapping | None =
     questions = []
     if state != "upcoming":
         specs = [spec for spec in QUESTIONS if spec["step"] == step]
-        questions = [_question(x, spec, index + 1) for index, spec in enumerate(specs)]
+        questions = [_question(x, spec, index + 1, panel_display=x.panel_display) for index, spec in enumerate(specs)]
     mapping = _step_mapping(x, step)
     data = None
     if kind in ("partition_strip", "sealed_once"):
