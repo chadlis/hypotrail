@@ -2,6 +2,9 @@
 
 import csv
 import json
+import os
+from contextlib import contextmanager
+from types import SimpleNamespace
 
 import pytest
 from _study_helpers import EXAMPLES, run_json
@@ -39,13 +42,12 @@ def _authorize(monkeypatch, export, *, final=False):
     monkeypatch.setenv(f"HYPOTRAIL_TABULAR_{kind}_SHA256", canonical.sha256_hex(export.read_bytes()))
 
 
-@pytest.fixture
-def opened_walk(tmp_path, monkeypatch, request):
+def _development_study(tmp_path, monkeypatch, *, opens=True):
     examples = tmp_path / "examples"
     directory = examples / "auto_mpg"
     directory.mkdir(parents=True)
     declaration = json.loads((EXAMPLES / "auto_mpg" / "workload.json").read_bytes())
-    declaration["final_test"] = {"opened_in_walk": getattr(request, "param", True)}
+    declaration["final_test"] = {"opened_in_walk": opens}
     memberships = ("row_id,partition,fold\n" + "".join(
         f"dev-{item},dev,{(item - 1) // 3 + 1}\n" for item in range(1, 7)
     ) + "final-7,public_check,\nfinal-8,public_check,\n").encode()
@@ -57,9 +59,15 @@ def opened_walk(tmp_path, monkeypatch, request):
     initialize((examples, directory / "workload.json", assignment), study)
     development = tmp_path / "development.csv"
     _write_export(development, [_row(f"dev-{item}", (item - 1) // 3 + 1, item, 2 * item + 1) for item in range(6, 0, -1)])
+    _authorize(monkeypatch, development)
+    return study, development
+
+
+@pytest.fixture
+def opened_walk(tmp_path, monkeypatch, request):
+    study, development = _development_study(tmp_path, monkeypatch, opens=getattr(request, "param", True))
     final = tmp_path / "final.csv"
     _write_export(final, [_row(f"final-{item}", "", item, mpg) for item, mpg in FINAL_TARGETS.items()])
-    _authorize(monkeypatch, development)
     _authorize(monkeypatch, final, final=True)
     return study, development, final
 
@@ -124,6 +132,93 @@ def refused(result):
 def printed_values(payload):
     text = json.dumps(payload)
     return [value for value in FINAL_TARGETS.values() if repr(value) in text]
+
+
+def test_the_first_row_access_records_the_opening_and_later_study_changes(tmp_path, monkeypatch):
+    from _parity_late_walk import answer, read_pause
+    from hypotrail.core import attempts, write_journal
+    from hypotrail.ml.tabular import development
+
+    study, _ = _development_study(tmp_path, monkeypatch)
+    development_attempt = develop(study)["linear"]
+    opening, _ = open_final_test(study, [development_attempt])
+    assert "opened_at" not in command("journey", "--study", study, "--part", "all")["pills"]["final_test"]
+    before_opening = sequence(study)
+    instant = "2026-02-01T10:12:34+00:00"
+    monkeypatch.setattr(attempts, "now", lambda: instant)
+    empty = tmp_path / "opening-probe"
+    empty.touch()
+    _authorize(monkeypatch, empty, final=True)
+    probe_inode = empty.stat().st_ino
+    fdopen = os.fdopen
+    events_at_access = []
+
+    class Probe:
+        def __init__(self, stream):
+            self.fileno = stream.fileno
+
+        def read(self):
+            events_at_access.append([
+                entry["final_test_opening"] for entry in write_journal.entries(study)
+                if "final_test_opening" in entry
+            ])
+            raise OSError("Stop at the row access boundary")
+
+    @contextmanager
+    def stop_before_rows(fd, *args):
+        with fdopen(fd, *args) as stream:
+            yield Probe(stream) if os.fstat(fd).st_ino == probe_inode else stream
+
+    # Only the tabular source reader uses this proxy. Journal and lock writes use the real os module.
+    proxy = SimpleNamespace(**{**vars(os), "fdopen": stop_before_rows})
+    monkeypatch.setattr(development, "os", proxy)
+
+    code, stale, _ = run_json(
+        "run", "ml", "--study", study, "--config", "linear", "--partition", "public_check",
+        "--request-id", "stale-opening", "--read-sequence", before_opening - 1,
+    )
+    assert code != 0 and stale["error"]["code"] == "STUDY_CHANGED"
+    assert events_at_access == [] and sequence(study) == before_opening
+
+    code, refused_access, _ = fit(study, "linear", "public_check")
+    assert code != 0 and refused_access["error"]["code"] == "DATA_MISSING", refused_access
+    event = {"decision_id": opening["decision_id"], "opened_at": instant}
+    assert events_at_access == [[event]]
+    assert write_journal.entries(study)[before_opening]["final_test_opening"] == event
+    ordinary = command("journey", "--study", study, "--part", "all")["pills"]["final_test"]
+    assert ordinary.keys() == {"state", "rows", "exposures"}
+    opened = command("journey", "--study", study, "--part", "all", "--opening-history")["pills"]["final_test"]
+    assert opened == {"state": "opened", "rows": 2, "exposures": 0, "opened_at": instant, "changed_after": []}
+
+    monkeypatch.setattr(attempts, "now", lambda: "2026-02-02T10:12:34+00:00")
+    assert fit(study, "linear", "public_check")[0] != 0
+    assert events_at_access == [[event], [event]]
+    observation = attempts.read_observation_set(study, layout.read_manifest(study, development_attempt))
+    assert assess(study, observation["observation_set_id"])[0] == 0
+    assert command("journey", "--study", study, "--part", "all", "--opening-history")["pills"]["final_test"] == opened
+
+    assert answer(study, read_pause(study), option="continue", request_id="later-continue")[0] == 0
+    assert answer(study, read_pause(study), option="adopt", request_id="later-prediction")[0] == 0
+    changed = command("journey", "--study", study, "--part", "all", "--opening-history")["pills"]["final_test"]
+    assert changed == {**opened, "state": "changed", "changed_after": ["prediction_time"]}
+
+
+def test_later_results_are_the_current_result_slots_and_keep_variant_ordinals(tmp_path, monkeypatch):
+    from hypotrail.ml.tabular import handle
+
+    monkeypatch.setattr(decisions, "history", lambda study: [])
+    journal = [
+        {"phase": "begin"},
+        {"phase": "end", "outcome": "completed", "written": [
+            {"id": "stale-split"}, {"id": "current-comparison"}, {"id": "current-second-variant"},
+        ]},
+    ]
+    steps = {"list": [
+        {"step": "split", "results": ["previous-split"]},
+        {"step": "model_choice", "results": ["current-comparison"]},
+    ]}
+    fit_slots = {"fit.variant": "previous-first-variant", "fit.variant:2": "current-second-variant"}
+    assert handle.changes_after_opening(tmp_path, journal, steps, 1, fit_slots) == ["evaluate.regression", "fit.variant:2"]
 
 
 def test_the_final_test_is_refused_before_the_opening_decision(opened_walk, monkeypatch):

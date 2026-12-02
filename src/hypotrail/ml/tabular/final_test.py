@@ -15,11 +15,11 @@ opening Decision is the opening; a later one opens nothing more (G-7). The Decis
 citing the one development `run ml` Attempt of that Configuration, other than `mean_baseline`.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from hypotrail.core import canonical, decisions, evaluator, exposure, study_write
+from hypotrail.core import canonical, decisions, evaluator, exposure, study_write, write_journal
 from hypotrail.core import study as layout
 from hypotrail.core.errors import InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
@@ -92,6 +92,19 @@ def opening(study: Path, spec: dict, declaration: Mapping) -> Opening | None:
     if len(named) != 1:
         return None
     return Opening(first["decision_id"], named.pop(), first["write_sequence"])
+
+
+def recorded_opening(journal: Sequence[Mapping]) -> tuple[int, Mapping] | None:
+    """The first final-test access event and its one-based journal position."""
+    return next(
+        ((position, entry["final_test_opening"]) for position, entry in enumerate(journal, 1)
+         if "final_test_opening" in entry), None,
+    )
+
+
+def has_opened_before(study: Path) -> bool:
+    """Legacy final Attempts establish prior access without supplying a time for it."""
+    return recorded_opening(write_journal.entries(study)) is not None or opened_rows(_manifests(study)) > 0
 
 
 def require_open(study: Path, spec: dict, declaration: Mapping) -> Opening:
