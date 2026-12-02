@@ -1,0 +1,43 @@
+name: parity-review-guard
+
+# Fails a pull request that modifies, renames or deletes a protected parity review file that exists at its merge base
+# (docs/parity/review-kit.md). Adding or removing a label runs it again, since the label review-layer lets such a change pass.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  protected-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # The whole history, so that the merge base with the base branch is found.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the protected review files against the merge base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        # The guard that runs is the merge base's copy, so that a pull request cannot weaken the check that judges it. A merge base
+        # that has no guard yet runs this pull request's copy.
+        run: |
+          merge_base=$(git merge-base "$BASE_SHA" HEAD)
+          guard=scripts/parity/review_guard.py
+          if git cat-file -e "$merge_base:scripts/parity/review_guard.py" 2>/dev/null; then
+            guard="$RUNNER_TEMP/review_guard.py"
+            git show "$merge_base:scripts/parity/review_guard.py" > "$guard"
+          else
+            echo "The merge base $merge_base has no guard yet: running this pull request's copy."
+          fi
+          python3 -I "$guard" --repo . --base "$BASE_SHA" --head HEAD --labels-json "$LABELS_JSON"
+      - name: Push to main
+        if: github.event_name == 'push'
+        run: echo "A push to main has no pull request to compare, so the check passes."
