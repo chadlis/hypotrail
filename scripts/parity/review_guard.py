@@ -44,13 +44,18 @@ PROTECTED = (
     ".pytest.ini",
     "tox.ini",
     "setup.cfg",
+    "uv.toml",
+    ".python-version",
 )
 # The files through which pytest's configuration or plugins change what a run reports: any change to them fails, an addition
 # included. They are conftest.py and every configuration file the pinned pytest reads by name (`CONFIG_LOADERS_BY_NAME` in
-# `_pytest/config/findpaths.py`, which a test compares) except pyproject.toml, whose pytest tables are compared instead.
-NO_CHANGE = ("**/conftest.py", "pytest.toml", ".pytest.toml", "pytest.ini", ".pytest.ini", "tox.ini", "setup.cfg")
+# `_pytest/config/findpaths.py`, which a test compares) except pyproject.toml, whose pytest tables are compared instead. uv.toml
+# and .python-version are uv's own: through them uv installs another pytest, another plugin or another Python.
+NO_CHANGE = ("**/conftest.py", "pytest.toml", ".pytest.toml", "pytest.ini", ".pytest.ini", "tox.ini", "setup.cfg", "uv.toml", ".python-version")
 PYPROJECT = "pyproject.toml"
-PYPROJECT_TABLES = (("tool", "pytest"), ("project", "entry-points", "pytest11"))
+# The tables of pyproject.toml compared parsed: pytest's, its plugin entry points, and uv's, whose sources and overrides can swap
+# pytest or a plugin without a change to the dependencies.
+PYPROJECT_TABLES = (("tool", "pytest"), ("project", "entry-points", "pytest11"), ("tool", "uv"))
 TABLE = "docs/parity/table.md"
 OVERRIDE_LABEL = "review-layer"
 PENDING = "Pending"
@@ -172,7 +177,7 @@ def table_problems(repo, merge_base, head):
     return problems
 
 
-def pytest_tables(repo, rev):
+def frozen_tables(repo, rev):
     """{the dotted name of each table of PYPROJECT_TABLES: its value} in pyproject.toml at `rev`, None for a missing table."""
     try:
         text = git(repo, "show", f"{rev}:{PYPROJECT}")
@@ -196,9 +201,9 @@ def findings(repo, merge_base, head):
     for status, old_mode, new_mode, old, new in changes(repo, merge_base, head):
         for path in sorted({old, new}):
             if is_protected(path, NO_CHANGE):
-                found.append(f"PROTECTED_FILE_CHANGED {path}: a pytest configuration file, where any change fails ({status})")
+                found.append(f"PROTECTED_FILE_CHANGED {path}: a pytest or uv configuration file, where any change fails ({status})")
         if PYPROJECT in (old, new):
-            before, after = pytest_tables(repo, merge_base), pytest_tables(repo, head)
+            before, after = frozen_tables(repo, merge_base), frozen_tables(repo, head)
             for name in sorted(set(before) | set(after)):
                 if before.get(name) != after.get(name):
                     found.append(f"PROTECTED_FILE_CHANGED {PYPROJECT}: the table {name} changes")
