@@ -82,7 +82,76 @@ def test_the_four_kept_walk_stages_publish_guided_figures_without_accessing_rows
         page = output.read_text()
         assert len(re.findall(r'<section id="ch\d">', page)) == 9
         assert len(exposure.entries(study)) == int(opened)
+        if opened:
+            for kind in ("folds", "bars", "histogram", "trend_by_bins", "correlation", "distribution_before_after"):
+                assert f'<figure data-chart="{kind}">' in page
         if chart:
             figure = re.search(f'<figure data-chart="{chart}">(.*?)</figure>', page)
             assert figure and "<svg" in figure[1] and 'data-result-id="' in figure[1]
             assert all(label in figure[1] for label in ("Why this chart", "How to read it", "What we conclude", "Watch out"))
+
+
+def test_lesson_publication_at_four_live_development_stages(tmp_path, monkeypatch):
+    import csv
+    import json
+
+    from _parity_late_walk import FOLDS, _rows, walk
+    from _study_helpers import EXAMPLES
+    from test_tabular_init import initialize
+    from test_tabular_run import authorize_export
+
+    rows = _rows()
+    directory = tmp_path / "examples" / "auto_mpg"
+    directory.mkdir(parents=True)
+    workload = directory / "workload.json"
+    declaration = json.loads((EXAMPLES / "auto_mpg" / "workload.json").read_bytes())
+    assignment = tmp_path / "assignments.csv"
+    roster = ("row_id,partition,fold\n" + "".join(f"{row['row_id']},dev,{row['fold']}\n" for row in rows)
+              + "sealed-a,public_check,\nsealed-b,public_check,\n").encode()
+    assignment.write_bytes(roster)
+    declaration["memberships"] = {"sha256": canonical.sha256_hex(roster), "dev": len(rows), "public_check": 2, "folds": FOLDS}
+    workload.write_bytes(canonical.dumps(declaration))
+    study = tmp_path / "study"
+    initialize((directory.parent, workload, assignment), study)
+    export = tmp_path / "development.csv"
+    with export.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, ["row_id", "fold", *declaration["columns"]], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    authorize_export(monkeypatch, export)
+    monkeypatch.delenv("HYPOTRAIL_TABULAR_FINAL_FILE", raising=False)
+    monkeypatch.delenv("HYPOTRAIL_TABULAR_FINAL_SHA256", raising=False)
+
+    def publish(name, *, expects=None):
+        output = tmp_path / f"{name}.html"
+        receipt = command("report", "--study", study, "--lesson", "--out", output, "--read-sequence", str(sequence(study)))
+        html = output.read_text()
+        assert receipt["report"]["exposure"]["recorded"] is False
+        if expects:
+            assert expects in html
+        assert "The question and the data" in html
+
+    class ModelChoiceReached(Exception):
+        pass
+
+    def stop_before_choice(state, _):
+        if state == "14-model_choice-pause":
+            raise ModelChoiceReached
+
+    publish("beginning")
+    try:
+        for state, _, _ in walk(study, stop_before_choice):
+            if state == "06-success_criterion-pause":
+                publish("framing", expects='data-chart="folds"')
+            if state == "12-model_variant-pause":
+                publish("models", expects='data-chart="model_dots"')
+    except ModelChoiceReached:
+        pass
+    current = read_pause(study)
+    assert current["pause"]["id"] == "model_choice"
+    assert answer(study, current, option="adopt", value="mean_baseline", request_id="keep-reference")[0] == 0
+    current = read_pause(study)
+    assert current["pause"]["id"] == "conclusion"
+    assert answer(study, current, option="adopt", value="inconclusive", request_id="record-limit")[0] == 0
+    publish("closing", expects="The conclusion")
+    assert exposure.entries(study) == []

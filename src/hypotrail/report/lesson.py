@@ -40,6 +40,20 @@ def _chart(question: dict) -> str:
     kind = question["chart"]
     if kind == "partition_strata":
         rows = [("Development", data.get("development")), ("Final test", data.get("sealed"))]
+    elif kind == "folds":
+        return _folds(data)
+    elif kind == "bars":
+        rows = [(bar["label"], bar["value"]) for bar in data.get("bars", ())]
+    elif kind == "histogram":
+        return _boxplot(data, question["text"])
+    elif kind == "trend_by_bins":
+        rows = [(f"Group {chr(ord('A') + index)}", group["mean"]) for index, group in enumerate(data.get("groups", ()))]
+    elif kind == "correlation":
+        return _correlations(data)
+    elif kind == "distribution_before_after":
+        return _distribution(data, question["text"])
+    elif kind in ("variables_board", "moment_timeline", "verdicts_table"):
+        return _board(data, question["text"])
     elif kind == "metric_bars":
         rows = [(chr(ord("A") + index), value) for index, value in enumerate(data.get("errors", ()))]
     elif kind == "criterion_example":
@@ -64,6 +78,91 @@ def _chart(question: dict) -> str:
     )
     return (f'<svg viewBox="0 0 480 {26 * len(rows)}" role="img"><title>{escape(question["text"])}</title>'
             f'{bars}</svg>')
+
+
+def _drawing(title: str, width: int, height: int, marks: str) -> str:
+    return f'<svg viewBox="0 0 {width} {height}" role="img"><title>{escape(title)}</title>{marks}</svg>'
+
+
+def _board(data: dict, title: str) -> str:
+    columns = data.get("columns", ())
+    rows = []
+    for column in columns:
+        name = escape(column.get("name") or column["column"])
+        verdict = column.get("state") or ("changed" if column.get("changed") else "kept")
+        rows.append((name, escape(verdict.replace("_", " "))))
+    if not rows:
+        return ""
+    marks = "".join(
+        f'<text x="8" y="{index * 23 + 17}">{name}</text>'
+        f'<text x="218" y="{index * 23 + 17}">{verdict}</text>'
+        for index, (name, verdict) in enumerate(rows)
+    )
+    return _drawing(title, 480, 23 * len(rows), marks)
+
+
+def _folds(data: dict) -> str:
+    count = data.get("k")
+    if type(count) is not int or not 1 < count <= 20:
+        return ""
+    width = 360 / count
+    marks = "".join(
+        f'<rect class="{"validation" if row == column else "training"}" x="{16 + width * column:.2f}" '
+        f'y="{38 + row * 20}" width="{width - 3:.2f}" height="16"/>'
+        for row in range(count) for column in range(count)
+    )
+    legend = '<text x="16" y="17">Held out within Development</text><text x="225" y="17">Training</text>'
+    return _drawing("Cross-validation folds", 400, 42 + count * 20, legend + marks)
+
+
+def _boxplot(data: dict, title: str) -> str:
+    values = [data.get(key) for key in ("min", "q25", "median", "q75", "max")]
+    if not all(type(value) in (int, float) and isfinite(value) for value in values):
+        return ""
+    lo, q25, median, q75, hi = values
+
+    def x(value):
+        return 12 + 456 * (value - lo) / (hi - lo or 1)
+
+    marks = (f'<line x1="{x(lo):.2f}" x2="{x(hi):.2f}" y1="30" y2="30"/>'
+             f'<rect x="{x(q25):.2f}" y="18" width="{x(q75)-x(q25):.2f}" height="24"/>'
+             f'<line x1="{x(median):.2f}" x2="{x(median):.2f}" y1="12" y2="48"/>')
+    return _drawing(title, 480, 60, marks)
+
+
+def _distribution(data: dict, title: str) -> str:
+    bins = data.get("bins") or []
+    if not bins:
+        return ""
+    lo, hi = bins[0]["low"], bins[-1]["high"]
+    maximum = max(bucket["n_rows"] for bucket in bins) or 1
+
+    def x(value):
+        return 10 + 460 * (value - lo) / (hi - lo or 1)
+
+    marks = "".join(
+        f'<rect x="{x(bucket["low"]):.2f}" y="{122 - 112 * bucket["n_rows"] / maximum:.2f}" '
+        f'width="{max(0, x(bucket["high"]) - x(bucket["low"]) - 1):.2f}" height="{112 * bucket["n_rows"] / maximum:.2f}"/>'
+        for bucket in bins
+    )
+    return _drawing(title, 480, 126, marks)
+
+
+def _correlations(data: dict) -> str:
+    names = data.get("order") or []
+    if len(names) < 2:
+        return ""
+    pairs = {(item["a"], item["b"]): item["value"] for item in data.get("pairs", ())}
+    cells = []
+    for row, left in enumerate(names):
+        cells.append(f'<text x="2" y="{row * 31 + 19}">{escape(left)}</text>')
+        for column, right in enumerate(names):
+            value = pairs.get((left, right), pairs.get((right, left)))
+            if type(value) in (float, int) and isfinite(value):
+                colour = "reference-error" if value < 0 else "model-error"
+                cells.append(f'<rect class="{colour}" x="{145 + column * 31}" y="{row * 31}" width="28" height="28" '
+                             f'opacity="{min(1, 0.15 + abs(value) * 0.85):.3f}"><title>{escape(left)} and {escape(right)}</title></rect>')
+    return _drawing("Correlation between columns", 151 + len(names) * 31, len(names) * 31, "".join(cells))
 
 
 def _fold_chart(folds: list[dict]) -> str:
@@ -140,7 +239,7 @@ def render(journey: dict, copy: dict) -> tuple[bytes, set[str]]:
         f'<title>{title}</title><style>body{{font:1rem/1.5 system-ui;max-width:48rem;margin:auto;padding:2rem}}'
         'dt{font-weight:bold}dd{margin:0 0 1rem}section{margin:1rem 0}'
         'figure{margin:1.5rem 0}svg{width:100%;height:auto;max-height:24rem}svg rect,.model-error{fill:#31766f}'
-        '.reference-error{fill:#f2a65a;stroke:#583015}svg text{font-size:.85rem}'
+        '.reference-error{fill:#f2a65a;stroke:#583015}.validation{fill:#b48631}.training{fill:#9ca5a6}svg line{stroke:currentColor}svg text{font-size:.85rem}'
         'table{border-collapse:collapse}th,td{border-bottom:1px solid;padding:.25rem .75rem;text-align:left}</style>'
         f'<main><h1>{title}</h1>{content}<p>{text}</p></main></html>'
     )
