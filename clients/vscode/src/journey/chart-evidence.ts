@@ -15,7 +15,8 @@ export function chartEvidence(read: Fields, snapshot: Fields): Fields {
   const result = modelEvidence(read);
   const cards = snapshot.cards?.steps;
   const choosing = Array.isArray(cards) && cards.find((card) => card?.step === "model_choice");
-  const choice = Array.isArray(choosing?.questions) && choosing.questions.find((question) => question?.id === "choice.best");
+  const choices = choosing && choosing.questions;
+  const choice = Array.isArray(choices) && choices.find((question) => question?.id === "choice.best");
   const choiceMetric = choice?.chart_data?.measure;
   const linearId = slots["evaluate.regression:linear"];
   const selection = object(byId[linearId]).selection;
@@ -53,15 +54,18 @@ export function chartEvidence(read: Fields, snapshot: Fields): Fields {
   const final = chart && object(chart.final);
   const measure = chart && chart.measure;
   const tabular = object(object(byId[finalId]).tabular);
+  const models = object(tabular.models);
+  const points = final && [["control", final.reference], ["candidate", final.model]];
   const interval = final && typeof finalId === "string" && finalId === question.result_id && finalId === final.result_id
     && Number.isSafeInteger(opening.rows) && opening.rows >= 30 && ["opened", "changed"].includes(opening.state)
-    && ["mae", "rmse"].includes(measure);
+    && ["mae", "rmse"].includes(measure)
+    && points.every(([role, point]: [string, unknown]) => finite(point) && object(models[role])[measure] === point);
   const intervals: Fields = {};
   if (interval) {
-    for (const [role, point] of [["control", final.reference], ["candidate", final.model]]) {
-      const model = object(object(tabular.models)[role]);
+    for (const role of ["control", "candidate"]) {
+      const model = object(models[role]);
       const bounds = object(object(model.intervals)[measure]);
-      if (finite(point) && model[measure] === point && finite(bounds.low) && finite(bounds.high) && bounds.low <= bounds.high) {
+      if (finite(bounds.low) && finite(bounds.high) && bounds.low <= bounds.high) {
         intervals[role] = { low: bounds.low, high: bounds.high };
       }
     }

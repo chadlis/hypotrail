@@ -23,5 +23,5 @@ test("the panel only receives intervals of the exact disclosed final Comparison 
   assert.deepEqual(chartEvidence(read, snapshot), { values: { byId: {}, bySlot: {} } });
   question.result_id = id;
   points.model = 4.1;
-  assert.deepEqual(chartEvidence(read, snapshot).finalIntervals, { resultId: id, measure: "rmse", control: { low: 5, high: 7 } });
+  assert.deepEqual(chartEvidence(read, snapshot), { values: { byId: {}, bySlot: {} } });
 });
