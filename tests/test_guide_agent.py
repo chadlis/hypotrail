@@ -299,6 +299,131 @@ def test_a_decision_uses_one_quoted_restatement_and_only_the_closed_question():
     ) in instructions
 
 
+def test_a_typed_continue_at_an_action_pause_preserves_the_persons_words():
+    instructions = guide()
+    assert (
+        "At an `action` pause, pass a typed Continue reply as `words`, the person's whole message unchanged. "
+        "Leave `words` out for a picker selection."
+    ) in instructions
+
+
+def test_a_closed_picker_or_cancelled_confirmation_reopens_the_same_picker():
+    instructions = guide()
+    assert (
+        'If the picker closes with no answer or the VS Code confirmation for `hypotrail_answer` is cancelled, '
+        'say "Nothing is recorded yet: here is the decision again." once, then reopen the same picker.'
+    ) in instructions
+    assert "Do not ask for a typed answer in either case." in instructions
+
+
+def test_planned_work_without_a_pause_does_not_ask_for_another_reply():
+    instructions = guide()
+    assert (
+        "Call `hypotrail_advance` without waiting for another chat reply. "
+        "Follow the returned plan until the next pause."
+    ) in instructions
+    assert "Keep tool-state notes about a null pause out of the chat." in instructions
+
+
+def test_the_guide_checks_for_work_in_each_successful_tool_response():
+    instructions = guide()
+    assert "Use `then.commands` after an answer and `steps.current.work.commands` after a read." in instructions
+    assert "If advance succeeds and returns a null `pause`, read the Study again to find its current work." in instructions
+    assert "Advance only when the plan has commands." in instructions
+
+
+def test_an_interrupted_write_stops_automatic_advance_even_when_the_plan_has_commands():
+    instructions = guide()
+    assert (
+        'If the read reports items under "To handle" without naming their kind, read with `part` set '
+        'to "status" and `fields` set to `["next_step"]` before advancing.'
+    ) in instructions
+    assert (
+        "If `next_step.to_handle` lists a recoverable Attempt or the Study explicitly names a stopped run, "
+        "follow the interrupted-run rule even when the plan has commands. Do not call `hypotrail_advance` in that state."
+    ) in instructions
+    assert "A count alone does not identify an interrupted execution." in instructions
+
+
+def test_a_cancelled_advance_does_not_reopen_the_recorded_decision():
+    instructions = guide()
+    assert (
+        "If the VS Code confirmation for `hypotrail_advance` is cancelled, say in one sentence that the "
+        "planned work did not start. Do not retry it without the person asking to continue."
+    ) in instructions
+    assert "Keep any Decision already recorded and do not reopen its picker." in instructions
+
+
+@pytest.mark.parametrize("name", ["07-structural_eda", "10-models"])
+def test_the_guide_keeps_the_twins_progress_sentence_for_work_without_a_pause(name):
+    turns = json.loads((TWIN / f"{name}.chat.json").read_text(encoding="utf-8"))
+    [sentence] = [
+        part["text"]
+        for turn in turns if turn["t"] == "agent"
+        for part in turn["parts"]
+        if part.get("text", "").startswith("No pause at this step:")
+    ]
+    assert f'"{sentence}"' in guide()
+
+
+def test_a_pause_relays_the_entire_digest_in_order():
+    assert "Relay every line of `digest` word for word, in order, through its last sentence." in guide()
+
+
+def test_a_pause_omits_a_recommendation_line_when_none_is_supplied_or_the_digest_already_has_one():
+    instructions = guide()
+    assert "If `recommended` is null, omit the recommendation line without explaining its absence." in instructions
+    assert 'If `digest` already contains "Recommended:" text, keep it in place and do not add another recommendation.' in instructions
+
+
+def test_a_decision_picker_keeps_the_cores_recommendation_on_the_option_it_marks():
+    assert (
+        "Set the picker recommendation from each option's `recommended` field, including the adoption option "
+        "after a model is picked. A missing pause-level recommendation does not remove an option's mark."
+    ) in guide()
+
+
+def test_reopening_the_variants_picker_restates_the_position():
+    assert 'On every retry of the variants picker, include the same "Current step" line.' in guide()
+
+
+def test_the_data_card_preserves_a_counted_look_at_the_target():
+    assert (
+        "When the data card describes its sample as a counted look at the target, say that it reads the target "
+        'and that the look is counted. Never describe that sample as "without the target".'
+    ) in guide()
+
+
+def test_the_recorded_card_is_relayed_separately_from_the_next_pause():
+    assert (
+        'Relay the complete "Recorded" card as the result of the completed step. Keep it separate from the '
+        "next pause, whose first line is still the panel line when present. Do not substitute a summary of the card."
+    ) in guide()
+
+
+def test_change_something_relays_the_note_and_keeps_the_offered_acceleration_choice():
+    instructions = guide()
+    assert "Copy `change_note` without paraphrasing it." in instructions
+    assert (
+        "If the read offers keeping acceleration, offer that choice with its exact label and read its value back at the current pause. "
+        "Record it only after the person adopts the new restatement, passing the selected `value_id` and the confirmed `restatement`."
+    ) in instructions
+
+
+def test_preparation_relays_the_quality_fold_and_comparison_option_in_order():
+    assert (
+        "At Preparation, relay `comparison_option` word for word after the quality fold and before "
+        "the proposal, when the read supplies it."
+    ) in guide()
+
+
+def test_a_picked_alternative_is_read_against_the_current_pause_before_adoption():
+    assert (
+        "For a picked alternative, read with `step` set to \"current\" and `value` set to the picked "
+        "ID or composed set. Pass that selected ID or set as `value_id` only when the person adopts it."
+    ) in guide()
+
+
 def test_change_something_proposes_the_persons_moment_back_and_composes_a_set_of_picked_alternatives():
     instructions = guide()
     for rule in (
