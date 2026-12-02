@@ -8,12 +8,12 @@ import * as path from "node:path";
 import { activate } from "../src/extension";
 import { THEME_KEY } from "../src/journey/controller";
 import { pageModel } from "../src/journey/models/page";
-import { hasChrome, startChrome } from "./chrome";
+import { hasChrome, openDocument, startChrome, type Evaluate } from "./chrome";
 import { livePage, until } from "./journey-live";
 import { keptState } from "./parity-harness";
 import { keptObject, panelOf, runCommand, success, workspace } from "./panel-harness";
 import { exit, recorder } from "./recorder";
-import { THEMES, themed } from "./themes";
+import { BELOW_AA, THEMES, themed } from "./themes";
 
 
 test("the page model places the pills and the progress of a read", () => {
@@ -76,6 +76,38 @@ test("the theme choice is kept by the extension and survives a reload", async (t
   assert.equal(THEME_KEY in store.values, false);
 });
 
+
+test("hovered More actions keep AA text contrast on the whiteboard", async (t) => {
+  if (!hasChrome(t, "The More hover contrast check")) return;
+  workspace(t, ["study-mpg"]);
+  activate({ subscriptions: [] } as never);
+  recorder(t, success(keptObject("status-success")), success(keptState("04-split-pause")));
+  await runCommand();
+  const panel = panelOf();
+  const address = await startChrome(t);
+  assert.ok(address);
+  const page = await openDocument(t, address, panel.documents[0], 420, 700);
+  const evaluate: Evaluate = async (expression) => {
+    const result = await page.send("Runtime.evaluate", { expression, returnByValue: true });
+    assert.equal(result.exceptionDetails, undefined, expression);
+    return result.result.value;
+  };
+  panel.send({ v: 2, type: "ready" });
+  await evaluate(themed("light"));
+  await evaluate(`(${JSON.stringify(panel.updates)}).forEach((data) => dispatchEvent(new MessageEvent("message", { data })))`);
+  const menu = `document.querySelector('[data-popover="more"]')`;
+  await evaluate(`document.querySelector('[data-popover-opener="more"]').click()`);
+  await until(evaluate, menu);
+  for (const [action, label] of [["refresh", "Refresh"], ["how", "How this panel works"]]) {
+    const button = `${menu}.querySelector('[data-${action}]')`;
+    const { x, y } = await evaluate(`(() => { const r = ${button}.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    await until(evaluate, `${button}.matches(':hover')`);
+    const below: string[] = await evaluate(BELOW_AA);
+    assert.deepEqual(below.filter((entry) => entry.startsWith(`${label} `)), []);
+  }
+});
+
 // The colours of the charter, from the blackboard and whiteboard blocks of tokens.css, as the browser computes them.
 function charterColours(): string[] {
   const tokens = fs.readFileSync(path.join(__dirname, "..", "..", "media", "css", "tokens.css"), "utf8");
@@ -126,6 +158,8 @@ for (const name of ["hc", "hcl"] as const) {
       await page.evaluate(themed(name));
       await until(page.evaluate, `document.querySelector('[data-block="progress"]') && document.body.getAttribute("data-theme") === "${theme}"`);
       assert.deepEqual(await page.evaluate(CHARTER_LEAKS(charterColours())), [], `${theme}, popovers closed`);
+      const nameInk = await page.evaluate(`getComputedStyle(document.querySelector('.ht-studyname')).color`);
+      assert.equal(nameInk, name === "hcl" ? "rgb(41, 41, 41)" : "rgb(255, 255, 255)");
       for (const opener of ["more", "def"]) {
         await page.evaluate(`document.querySelector('[data-popover-opener="${opener}"]').click()`);
         await until(page.evaluate, `document.querySelector('[data-popover="${opener}"]')`);

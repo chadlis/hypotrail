@@ -3219,7 +3219,8 @@ uv run python -m hypotrail figures --study runs/bike --json</pre>
 
 <p class="sub2">The journey panel</p>
 <div class="prose">
-<p>The Study panel command reads <code>journey --part=pause</code> through the bridge. A Track that serves a journey opens the journey panel, and an unsupported Track opens the legacy panel. The journey document brings its styles and classic scripts together under a single per-load nonce. The styles come from the pinned companion's <code>media/css/tokens.css</code> and <code>media/css/core.css</code>. The document receives the Study's read through validated messages after it is ready. It is built once: the panel watches the Study's write journal (<code>write_journal/</code>), without polling, reads again after each burst of writes, and redraws the page in place, with its open folds, its scroll position and its focus kept; the webview's state keeps them across a reload.</p>
+<p>The Study panel command reads <code>status</code> through the bridge. On success it reads <code>journey --part=all</code>, which gives the header its progress, final-test status and defensibility details. A Track that serves a journey opens the journey panel, and an unsupported Track opens the legacy panel. The chat continues to read <code>journey --part=pause</code> by default.</p>
+<p>The journey document brings its styles and classic scripts together under a single per-load nonce. It loads <code>media/css/tokens.css</code> and <code>media/css/core.css</code> first, then the other styles, including the header in <code>media/css/page.css</code>. The document receives the Study's read through validated messages after it is ready. The panel watches the Study's write journal (<code>write_journal/</code>) without polling. It reads again after each burst of writes and redraws the page in place. The panel keeps open folds, scroll position and focus in the webview state across reloads.</p>
 </div>
 
 <p class="sub2">The line budget</p>
