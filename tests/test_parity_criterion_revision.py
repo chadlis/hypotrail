@@ -1,10 +1,11 @@
 """A late success criterion is an exploratory Decision, on journal metadata alone."""
 
 import pytest
-from test_final_test_gate import _development_study, command, develop, open_final_test, sequence
+from test_final_test_gate import _development_study, command, develop, fit, open_final_test, sequence
 
 from hypotrail.core import decisions, study_write
-from hypotrail.ml.tabular import claims
+from hypotrail.core import study as layout
+from hypotrail.ml.tabular import claims, final_test
 
 
 def _record(study, step, option, request_id, citation):
@@ -18,16 +19,25 @@ def _record(study, step, option, request_id, citation):
     )[0]
 
 
-@pytest.fixture
-def opened_study(tmp_path, monkeypatch):
+@pytest.fixture(params=["event", "legacy"])
+def opened_study(tmp_path, monkeypatch, request):
     study, _ = _development_study(tmp_path, monkeypatch)
     attempt = develop(study)["linear"]
     _record(study, "error_metric", "mae", "criterion-metric", attempt)
     _record(study, "success_criterion", "mae_reduction:0.1", "criterion-before", attempt)
     opening, _ = open_final_test(study, [attempt])
     opened_at = "2026-02-01T10:12:34+00:00"
-    with study_write.locked(study, study_write.RUN_ML, "opening-probe", has_attempt=True) as write:
-        write.begin(final_test_opening={"decision_id": opening["decision_id"], "opened_at": opened_at})
+    if request.param == "legacy":
+        code, result, _ = fit(study, "linear", request_id="legacy-final-metadata")
+        assert code == 0
+        # The real journal contains the run's begin/end positions. Substitute just its manifest's partition.
+        recorded = layout.read_manifest(study, result["attempt"]["attempt_id"])
+        recorded["effective_config"]["partition"] = "public_check"
+        monkeypatch.setattr(final_test, "_manifests", lambda _: [recorded])
+        opened_at = None
+    else:
+        with study_write.locked(study, study_write.RUN_ML, "opening-probe", has_attempt=True) as write:
+            write.begin(final_test_opening={"decision_id": opening["decision_id"], "opened_at": opened_at})
     return study, opened_at, attempt
 
 
@@ -46,8 +56,9 @@ def test_the_person_can_adopt_a_different_threshold_after_opening(opened_study):
     assert latest["option_id"] == "mae_reduction:0.2"
     assert latest["words"]["texts"] == ["I want a twenty percent reduction."]
     seal = command("journey", "--study", study, "--part", "all", "--opening-history")["pills"]["final_test"]
-    assert seal["opened_at"] == opened_at
-    assert seal["changed_after"] == ["success_criterion"]
+    assert seal.get("opened_at") == opened_at
+    if opened_at is not None:
+        assert seal["changed_after"] == ["success_criterion"]
 
 
 def test_late_criterion_marks_the_claim_and_labels_the_recorded_conclusion(opened_study, monkeypatch):
