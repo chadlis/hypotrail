@@ -332,6 +332,19 @@ def test_the_guide_checks_for_work_in_each_successful_tool_response():
     assert "Advance only when the plan has commands." in instructions
 
 
+def test_an_interrupted_write_stops_automatic_advance_even_when_the_plan_has_commands():
+    instructions = guide()
+    assert (
+        'If the read reports items under "To handle" without naming their kind, read with `part` set '
+        'to "status" and `fields` set to `["next_step"]` before advancing.'
+    ) in instructions
+    assert (
+        "If `next_step.to_handle` lists a recoverable Attempt or the Study explicitly names a stopped run, "
+        "follow the interrupted-run rule even when the plan has commands. Do not call `hypotrail_advance` in that state."
+    ) in instructions
+    assert "A count alone does not identify an interrupted execution." in instructions
+
+
 def test_a_cancelled_advance_does_not_reopen_the_recorded_decision():
     instructions = guide()
     assert (

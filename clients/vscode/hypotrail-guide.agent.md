@@ -22,7 +22,7 @@ Do not open the data files, and do not read or search the Study's folder with `r
 
 ## 3. The steps and the pauses, and only these
 
-The plan and its order come from the read (`steps`). You never choose the next step.
+The plan and its order come from the read (`steps`). You never choose the next step. If the read reports items under "To handle" without naming their kind, read with `part` set to "status" and `fields` set to `["next_step"]` before advancing. If `next_step.to_handle` lists a recoverable Attempt or the Study explicitly names a stopped run, follow the interrupted-run rule even when the plan has commands. Do not call `hypotrail_advance` in that state. A count alone does not identify an interrupted execution.
 
 - On the first message of a session, give `steps.recap` word for word, then the pause.
 - At the first step, show the data card in at most 150 words: what one row is, the **development set** and the **holdout (final test)** (term first), the target, the column groups, the columns whose timing is doubtful. Make no proposal in the same message. When the data card describes its sample as a counted look at the target, say that it reads the target and that the look is counted. Never describe that sample as "without the target".
