@@ -40,6 +40,19 @@ def test_data_preview_only_uses_the_authenticated_development_look(tmp_path, mon
     def data():
         return command("journey", "--study", study, "--part", "data")["sample"]
 
+    dictionary = command("journey", "--study", study, "--part", "data")["columns"]
+    target = next(column for column in dictionary if column["name"] == "mpg")
+    assert target["description"] == "Miles per gallon: higher values mean lower fuel consumption."
+    displacement = next(column for column in dictionary if column["name"] == "displacement")
+    assert displacement["n_missing"] is None
+
+    command("explore", "--study", study, "--analysis", "quality",
+            "--read-sequence", str(sequence(study)), "--request-id", "quality-preview")
+    dictionary = command("journey", "--study", study, "--part", "data")["columns"]
+    displacement = next(column for column in dictionary if column["name"] == "displacement")
+    assert displacement["n_missing"] == 0
+    assert next(column for column in dictionary if column["name"] == "mpg")["n_missing"] is None
+
     assert data() is None
     recorded = command("explore", "--study", study, "--analysis", "data_card",
                        "--read-sequence", str(sequence(study)), "--request-id", "data-preview")
