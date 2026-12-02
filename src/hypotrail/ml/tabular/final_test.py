@@ -102,6 +102,38 @@ def recorded_opening(journal: Sequence[Mapping]) -> tuple[int, Mapping] | None:
     )
 
 
+def legacy_opening_position(study: Path, journal: Sequence[Mapping]) -> int | None:
+    """Locate a legacy final Attempt by its own journal entries, with no opening time."""
+    final_runs = {
+        row["attempt_id"]: row["request_id"] for row in _manifests(study)
+        if row["operation"] == "execute"
+        and row["effective_config"].get("command") == study_write.RUN_ML
+        and row["effective_config"].get("partition") == PUBLIC_CHECK
+    }
+    if not final_runs:
+        return None
+    begins = {}
+    finished = set()
+    opened = []
+    for position, row in enumerate(journal, 1):
+        if row["command"] != study_write.RUN_ML:
+            continue
+        request = row["request_id"]
+        if row["phase"] == write_journal.BEGIN:
+            begins[request] = position
+            continue
+        start = begins.pop(request, None)
+        if start is not None and any(
+            item["kind"] == study_write.ATTEMPT and item["id"] in final_runs and final_runs[item["id"]] == request
+            for item in row["written"]
+        ):
+            finished.add(request)
+            opened.append(start)
+    # A legacy Attempt only starts after source access. A killed writer may have left only its begin entry.
+    opened.extend(begins[request] for request in set(final_runs.values()) - finished if request in begins)
+    return min(opened, default=None)
+
+
 def has_opened_before(study: Path) -> bool:
     """Legacy final Attempts establish prior access without supplying a time for it."""
     return recorded_opening(write_journal.entries(study)) is not None or opened_rows(_manifests(study)) > 0

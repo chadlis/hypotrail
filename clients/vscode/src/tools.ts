@@ -358,11 +358,11 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
       return readRefusal(outcome);
     }
 
-    const { write_sequence, steps, pause, cards, glossary, ledger } = outcome.object;
+    const { write_sequence, steps, pause, cards, glossary, ledger, revisable_criterion, criterion_revision } = outcome.object;
     switch (part) {
-      case "pause": return readResult(summaryOf(outcome.object), { write_sequence, steps, pause });
+      case "pause": return readResult(summaryOf(outcome.object), { write_sequence, steps, pause, revisable_criterion });
       case "cards": return readResult("Study cards.", { write_sequence, cards: chatCards(cards) });
-      case "path": return readResult("Study path.", { write_sequence, steps, ledger });
+      case "path": return readResult("Study path.", { write_sequence, steps, ledger, criterion_revision });
       case "glossary": return readResult("Study glossary.", { write_sequence, glossary });
     }
   },

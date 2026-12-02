@@ -256,3 +256,23 @@ test("the initial panel read keeps the defensibility checklist and the core's li
   assert.equal(await page.evaluate(`${limit}.textContent`), "Associations in observational data do not show that acting on a variable would change the outcome.");
   assert.deepEqual(calls[1].args.slice(-5), ["journey", `--study=${study}`, "--part=all", "--opening-history", "--json"]);
 });
+
+test("the claim table labels the recorded conclusion after a criterion revision", async (t) => {
+  if (!hasChrome(t, "The claim table")) return;
+  workspace(t, ["study-mpg"]);
+  activate({ subscriptions: [] } as never);
+  const study = keptState("18-done");
+  study.criterion_revision = { note: "criterion revised after the final test was opened", status: "exploratory" };
+  study.claims.conclusion = { ...study.claims.conclusion, status: "exploratory" };
+  recorder(t, success(keptObject("status-success")), success(study));
+  await runCommand();
+  const panel = panelOf();
+  const address = await startChrome(t);
+  assert.ok(address);
+  const page = await livePage(t, address, panel, panel.documents[0], 420, 700);
+  await until(page.evaluate, `document.querySelector('[data-block="progress"]')`);
+  assert.equal(await page.evaluate(`document.querySelector('table[data-block="criterion-revision"] caption')?.textContent`), "What the study can claim");
+  assert.deepEqual(await page.evaluate(`Array.from(document.querySelectorAll('table[data-block="criterion-revision"] td'), cell => cell.textContent)`),
+    ["exploratory", "criterion revised after the final test was opened"]);
+  page.stop();
+});
