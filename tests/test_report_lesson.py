@@ -155,3 +155,31 @@ def test_lesson_publication_at_four_live_development_stages(tmp_path, monkeypatc
     assert answer(study, current, option="adopt", value="inconclusive", request_id="record-limit")[0] == 0
     publish("closing", expects="The conclusion")
     assert exposure.entries(study) == []
+
+
+def test_lesson_keeps_suppressed_groups_hidden_and_distinguishes_preparation_series():
+    from hypotrail.report.lesson import _chart
+
+    groups = {"chart": "trend_by_bins", "text": "Trend", "chart_data": {
+        "groups": [{"mean": 12}, {"n_rows": 3}, {"mean": 22}],
+    }}
+    assert "<svg" in _chart(groups)
+    assert "Group B" not in _chart(groups)
+
+    bins = [{"low": 0, "high": 5, "n_rows": 40}]
+    transformed = [{"low": 0, "high": 2, "n_rows": 40}]
+    question = {"chart": "distribution_before_after", "text": "Preparation", "chart_data": {"bins": bins}}
+    before = _chart(question)
+    question["chart_data"] = {"bins": bins, "log_bins": transformed}
+    both = _chart(question)
+    assert 'data-series="before"' in before
+    assert 'data-series="after"' in both
+    assert "After preparation" in both
+
+    verdicts = {"chart": "verdicts_table", "text": "Checks", "chart_data": {"columns": [
+        {"column": "acceleration", "kept": False, "changed": False},
+        {"column": "weight", "kept": True, "changed": False},
+    ]}}
+    assert "excluded" in _chart(verdicts)
+    verdicts["id"] = "prep.unchanged"
+    assert "acceleration" not in _chart(verdicts) and "weight" in _chart(verdicts)
