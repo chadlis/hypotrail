@@ -621,7 +621,7 @@ type StepchartsNamespace = {
   function evidence(ctx: any) {
     if (ctx.want) ctx.want('evidence');
     const d = ctx.data('evidence');
-    return d && d.model ? d.model : null;
+    return d && (!ctx.fresh || ctx.fresh(d)) && d.model ? d.model : null;
   }
 
   /** The registered values of a result by its id, else by its slot; null when not read yet. */
@@ -629,9 +629,9 @@ type StepchartsNamespace = {
     const ev = evidence(ctx);
     const v = ev && ev.values ? ev.values : null;
     if (!v) return null;
-    if (resultId && v.byId[resultId]) return v.byId[resultId];
-    const id = slot ? v.bySlot[slot] : null;
-    return id && v.byId[id] ? v.byId[id] : null;
+    const id = resultId || (slot ? v.bySlot[slot] : null);
+    const record = id ? v.byId[id] : null;
+    return record?.analysis ? { ...record.values, partition: record.partition } : record;
   }
   const idOf = (ctx: any, slot: any) => {
     const ev = evidence(ctx);
@@ -640,13 +640,17 @@ type StepchartsNamespace = {
 
   /** A value cited to its result and path (hover), as the other figures cite. */
   function cite(ctx: any, text: any, resultId: any, path: any, value: any) {
-    return resultId ? ctx.components.cited(text, { resultId, path, value }) : text;
+    const record = evidence(ctx)?.values?.byId?.[resultId];
+    const pathValue = (item: any) => path.split('.').reduce((parent: any, key: string) => parent?.[key], item);
+    const registeredPath = record?.analysis && pathValue(record) === undefined && pathValue(record.values) !== undefined
+      ? `values.${path}` : path;
+    return resultId ? ctx.components.cited(text, { resultId, path: registeredPath, value }) : text;
   }
 
   function missingBars(ctx: any, q: any) {
     const c = C().bars;
     const v = valuesOf(ctx, q.resultId, q.source.slot || 'eda.quality');
-    if (!v) return [unavailable('reading')];
+    if (!v) return q.chartData && arr(q.chartData.bars).length ? barsFromData(ctx, q.chartData) : [unavailable('reading')];
     const rows = arr(v.missing).filter((m: any) => ok(m.share)).sort((a: any, b: any) => b.share - a.share).slice(0, 8);
     const max = Math.max(...rows.map((r: any) => r.share), 0.01) * 1.25;
     const X = (s: any) => 84 + (s / max) * 170;
@@ -728,7 +732,8 @@ type StepchartsNamespace = {
     const s = slot || q.source.slot;
     const v = valuesOf(ctx, slot ? null : q.resultId, s);
     if (!v) return [unavailable('reading')];
-    const g = arr(v.groups).filter((x: any) => ok(x.mean));
+    const g = arr(v.groups).map((group, sourceIndex) => ({ ...group, sourceIndex })).filter((x: any) =>
+      ok(x.mean) && (v.partition !== 'dev' || (x.n_rows >= 30 && !x.small_cell)));
     if (!g.length) return [unavailable()];
     const lows = g.map((x: any) => (x.interval && ok(x.interval.low) ? x.interval.low : x.mean));
     const highs = g.map((x: any) => (x.interval && ok(x.interval.high) ? x.interval.high : x.mean));
@@ -752,7 +757,7 @@ type StepchartsNamespace = {
     kids.push(T(166, 158, c.axis(colName(ctx, v.column || ''), v.binned ? ctx.format.number(g.length, 'int') : ''), { a: 'middle' }));
     const out: Node[] = [box(300, 162, c.aria(colName(ctx, v.column || '')), kids, { 'data-trend': s })];
     out.push(el('ol', { className: 'sc-binlist' }, g.map((x: any, i: any) => el('li', {}, [`${i + 1} · ${x.value} · `,
-      cite(ctx, ctx.format.number(x.mean, 'f2'), q.resultId || idOf(ctx, s), `groups.${i}.mean`, x.mean)]))));
+      cite(ctx, ctx.format.number(x.mean, 'f2'), q.resultId || idOf(ctx, s), `groups.${x.sourceIndex}.mean`, x.mean)]))));
     return out;
   }
 
@@ -807,7 +812,7 @@ type StepchartsNamespace = {
     // panel's, the values the engine's.
     criterion_example: (ctx, q) => (q.chartData ? criterionExample(ctx, q.chartData) || [unavailable()] : [unavailable()]),
     // Steps 7 to 9.
-    bars: (ctx: any, q: any) => (q.chartData && arr(q.chartData.bars).length ? barsFromData(ctx, q.chartData) : missingBars(ctx, q)),
+    bars: missingBars,
     verdicts_table: (ctx: any, q: any) => verdictsTable(ctx, q, q.id === 'prep.unchanged' ? 'unchanged' : 'all'),
     distribution_before_after: distributionBeforeAfter,
     histogram: targetSummary,
