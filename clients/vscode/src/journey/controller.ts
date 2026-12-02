@@ -1,7 +1,7 @@
-import { createHash } from "node:crypto";
-import type { Outcome } from "../bridge";
 import * as path from "node:path";
-import { deliver, labelOf, template, type About } from "./ask";
+import { createHash } from "node:crypto";
+import { COPIED, deliver, labelOf, template, type About } from "./ask";
+import type { Outcome } from "../bridge";
 import { protocol, type PanelMessage } from "./protocol";
 
 export function servesLegacyPanel(result: Outcome): boolean {
@@ -25,11 +25,12 @@ export type JourneyReceiver = ((message: unknown) => void) & { refresh(): Promis
 
 export function journeyReceiver(
   first: Outcome,
-  read: () => Promise<Outcome>,
+  read: (since?: number) => Promise<Outcome>,
   post: (message: PanelMessage) => void,
   { study, themes, clipboard }: JourneyOptions = {},
 ): JourneyReceiver {
   let result = first;
+  let previousSequence = sequenceOf(first);
   let reading: Promise<void> | null = null;
   let again = false;
 
@@ -43,13 +44,19 @@ export function journeyReceiver(
     if (message) post(message);
   }
 
+  function sequenceOf(outcome: Outcome): number | undefined {
+    if (outcome.outcome !== "success" || outcome.object.schema_version !== "journey/1") return undefined;
+    const sequence = outcome.object.write_sequence;
+    return typeof sequence === "number" && Number.isSafeInteger(sequence) && sequence >= 0 ? sequence : undefined;
+  }
+
   function snapshot(): void {
     if (result.outcome === "success" && result.object.schema_version === "journey/1") {
       // The old message's revision is the counter the person saw; in this Study it is the Write sequence (G-2).
-      const sequence = result.object.write_sequence;
+      const sequence = sequenceOf(result) ?? 0;
       // The page names the Study by its folder, as the companion's snapshot did (`study`, its absolute path).
       const model = study === undefined ? result.object : { ...result.object, study };
-      send("snapshot", { revision: Number.isSafeInteger(sequence) && (sequence as number) >= 0 ? sequence : 0, model });
+      send("snapshot", { revision: sequence, model });
     } else {
       send("load_error", { view: null, message: "The panel could not read the study.", detail: "" });
     }
@@ -66,7 +73,8 @@ export function journeyReceiver(
         do {
           again = false;
           try {
-            result = await read();
+            result = await read(previousSequence);
+            previousSequence = sequenceOf(result) ?? previousSequence;
           } catch {
             result = { outcome: "no_answer", cause: "not_started", exit_code: null };
           }
@@ -88,12 +96,16 @@ export function journeyReceiver(
       snapshot();
     } else if (message?.type === "refresh") {
       void refresh();
-    } else if (message?.type === "ask_agent") {
-      // A copy button or "Ask the agent about this": the clipboard only, never a CLI process (spec 5.1 block 2).
+    } else if (message?.type === "ask_agent" && message.mode === "copy") {
       const read = result.outcome === "success" ? result.object : {};
       const about = message.about as About;
-      const text = template({ folder: path.basename(study ?? ""), sequence: read.write_sequence, about, label: labelOf(about, read), question: String(message.question ?? "") });
-      void deliver(text, clipboard).then((notice) => send("notice", { text: notice, politeness: "polite" }));
+      const sequence = sequenceOf(result);
+      const text = template({ folder: path.basename(study ?? ""), sequence, about, label: labelOf(about, read), question: String(message.question ?? "") });
+      void deliver(text, clipboard).then((notice) => {
+        if (sequence === sequenceOf(result)) send("notice", {
+          text: notice, politeness: "polite", copied: notice === COPIED ? `${about.kind}:${about.id}` : undefined,
+        });
+      });
     } else if (message?.type === "set_theme") {
       void themes?.update(THEME_KEY, message.theme === "auto" ? undefined : message.theme);
     }

@@ -45,12 +45,14 @@ def test_pause_matches_the_first_kept_english_state_without_a_lock_or_a_write(st
     assert result["language"] == "en"
     assert result["write_sequence"] == 2
     assert result["steps"]["current"] == {"step": "discover_data", "n": 1}
-    assert result["steps"]["total"] == 1
+    assert result["steps"]["total"] == 14
     assert result["ledger"]["target_looks"] == 0
-    old_pause = json.loads(REFERENCE.read_bytes())["summary"]["next_action"]["pause"]
+    next_action = json.loads(REFERENCE.read_bytes())["summary"]["next_action"]
+    old_pause = next_action["pause"]
+    assert result["steps"]["recap"] == next_action["plan_recap"]
     pause = result["pause"]
     assert pause["schema_version"] == "journey-pause/1"
-    assert pause["position"] == {"step_id": old_pause["position"]["step_id"], "n": 1, "total": 1, "completed": 0}
+    assert pause["position"] == {**old_pause["position"], "n": 1}
     assert (pause["kind"], pause["question"]) == (old_pause["kind"], old_pause["question"])
     assert pause["options"] == [
         {"id": option, "label": old_pause["option_labels"][option], "recommended": option == old_pause["recommended_option"]}
@@ -71,11 +73,15 @@ def test_card_and_path_use_the_frozen_declaration_without_opening_memberships(st
     assert card["picture"]["caption"]
     assert "mpg" in card["picture"]["data"]["columns"]
     assert result["glossary"]
-    assert [entry["phase"] for entry in result["since"]] == ["begin", "end"]
+    assert [(item["write_sequence"], item["text"]) for item in result["since"]] == [(2, "The study was created.")]
     for part in ("cards", "path", "glossary", "whatif"):
         code, result, err = run_json("journey", "--study", study, "--part", part)
         assert code == 0 and err == ""
         assert part in result or part == "path" and "steps" in result
+        if part == "path":
+            steps = result["steps"]
+            assert len(steps["list"]) == steps["total"] == 14
+            assert [item["state"] for item in steps["list"]] == ["current", *["upcoming"] * 13]
 
 
 def test_pause_stays_bounded_with_a_long_write_journal(study):
@@ -89,7 +95,9 @@ def test_pause_stays_bounded_with_a_long_write_journal(study):
     assert pause["write_sequence"] == 38 and pause["since"] == []
     code, path, err = run_json("journey", "--study", study, "--part", "path", "--since", 0)
     assert code == 0 and err == ""
-    assert path["write_sequence"] == 38 and len(path["since"]) == 38
+    # One change per ended write (T19d): `init`, then the eighteen reports, each "The study changed." in the old digest's words.
+    assert path["write_sequence"] == 38 and len(path["since"]) == 19
+    assert [item["kind"] for item in path["since"]] == ["other"] * 19
 
 
 def test_explain_first_serves_the_old_development_glossary_and_step_copy(study):
@@ -100,8 +108,10 @@ def test_explain_first_serves_the_old_development_glossary_and_step_copy(study):
     parts = "".join(segment["text"] for segment in data["pause"]["explain"])
     assert glossary["term"] in parts
     assert glossary["definition"] in parts
-    assert step["context"].replace("{{fact:observation_unit|not stated by the case}}", "not stated by the case") in parts
     assert step["method"] in parts and step["interpretation"] in parts
+    # The English twin's step 1 explanation, word for word: the term in bold, and the Auto MPG observation unit (T25).
+    twin = json.loads(REFERENCE.with_name("01-discover_data.chat.json").read_bytes())[2]["explain"]
+    assert parts == "\n\n".join(part["text"] for part in twin if part["k"] == "eng")
 
 
 @pytest.mark.parametrize(("domain", "workload"), [("regression", "bike_day"), ("agentic", "chinook")])

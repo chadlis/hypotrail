@@ -35,7 +35,7 @@ from hypotrail.core.errors import HypotrailError, InvalidInputError
 from hypotrail.ml.configuration import checked_configuration
 from hypotrail.ml.declaration import RidgeConfiguration, SeasonalConfiguration, load_declaration, plain
 from hypotrail.ml.metrics import declared_partition
-from hypotrail.ml.partitions import TRAIN
+from hypotrail.ml.partitions import PUBLIC_CHECK, TRAIN
 from hypotrail.ml.predictions import PARAMETERS_NAME, PREDICTIONS_NAME
 from hypotrail.ml.study import DOMAIN, MODE, PROTOCOL_CHANGED_MESSAGE, protocol_content
 
@@ -71,13 +71,18 @@ def run_ml(
     retry_of: str | None = None,
     examples_dir: Path | None = None,
     read_sequence: int | None = None,
+    run_tool: bool = False,
 ) -> tuple[dict, bool]:
-    """Run (or replay) one request under the Study's writer lock; a second writer is refused at once."""
+    """Run (or replay) one request under the Study's writer lock; a second writer is refused at once.
+
+    From the run tool (`run_tool`), a `public_check` run is refused under the lock, unless it is one of the two
+    fits of a tabular Study's opened final test, which the tabular writer checks (Parity v1 T18).
+    """
     study = Path(study)
     study_write.check_arguments(COMMAND, read_sequence, request_id)
     layout.read_spec(study)  # a folder that is no Study is refused before a lock file is created in it
     with study_write.locked(study, COMMAND, request_id, read_sequence=read_sequence, has_attempt=True) as write:
-        return _run_locked(study, write, config_id, partition, request_id, retry_of=retry_of, examples_dir=examples_dir)
+        return _run_locked(study, write, config_id, partition, request_id, retry_of=retry_of, examples_dir=examples_dir, run_tool=run_tool)
 
 
 def _run_locked(
@@ -89,6 +94,7 @@ def _run_locked(
     *,
     retry_of: str | None = None,
     examples_dir: Path | None = None,
+    run_tool: bool = False,
 ) -> tuple[dict, bool]:
     """Run (or replay) one request; return the Attempt manifest and whether it was recorded already."""
     spec = layout.read_spec(study)
@@ -96,6 +102,8 @@ def _run_locked(
         from hypotrail.ml.tabular.run import run_locked as run_tabular
 
         return run_tabular(study, write, spec, workload_ref, config_id, partition, request_id, retry_of=retry_of)
+    if run_tool:
+        exposure.refuse_public_check(PUBLIC_CHECK, partition)
     layout.require_domain(spec, DOMAIN, COMMAND)
     examples = data.resolve_examples_dir(examples_dir)
     workload = spec["workload"]

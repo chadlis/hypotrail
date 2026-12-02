@@ -20,6 +20,8 @@ _LEGACY_FIXED_COPY = {
     ("python", "legacy_zero_copy", "discover_prefix"):
         "Step 0, discover the data. The development set is the rows the study may explore and use to choose",
     ("python", "legacy_zero_copy", "uncertain"): "uncertain (its confidence interval includes 0)",
+    # The replay's translated fold title (docs/parity/translated.md), ported from the approved twin capture.
+    ("python", "data_card_text", "fold_title"): "The data card as returned by the engine (the agent summarized it in at most 150 words)",
 }
 _OPEN_CARD_OPTIONS = re.compile(r"\b(?:MAE|RMSE|EBM|ridge|Explainable Boosting)\b", re.IGNORECASE)
 _MODEL_CHOICE_OPTIONS = re.compile(

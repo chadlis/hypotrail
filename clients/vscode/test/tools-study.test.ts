@@ -39,8 +39,8 @@ for (const [tool, how, call] of CALLS) {
       const input = { ...(tool === WRITE_TOOL ? WRITE_INPUT : {}), ...(each.given ? { study: each.given(root) } : {}) };
       const text = await call(tool, input);
       if (takes !== undefined) {
-        // The read tool starts the lesson read on the same Study after its status read.
-        assert.equal(calls.length, tool === READ_TOOL ? 2 : 1);
+        assert.equal(calls.length, 1);
+        if (tool === READ_TOOL) assert.equal(calls[0].args.includes("journey"), true);
         for (const each of calls) assert.deepEqual(each.args.filter((argument) => argument.startsWith("--study=")), [`--study=${studies[takes]}`]);
       } else {
         assert.equal(calls.length, 0);

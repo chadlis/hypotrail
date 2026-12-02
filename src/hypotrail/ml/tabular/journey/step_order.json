@@ -1,0 +1,115 @@
+[
+  {
+    "step": "discover_data",
+    "moment": "frame",
+    "decision": true,
+    "depends_on": []
+  },
+  {
+    "step": "prediction_time",
+    "moment": "frame",
+    "decision": true,
+    "depends_on": []
+  },
+  {
+    "step": "feature_availability",
+    "moment": "frame",
+    "decision": true,
+    "depends_on": [
+      "prediction_time"
+    ]
+  },
+  {
+    "step": "split",
+    "moment": "frame",
+    "decision": true,
+    "depends_on": []
+  },
+  {
+    "step": "error_metric",
+    "moment": "frame",
+    "decision": true,
+    "depends_on": []
+  },
+  {
+    "step": "success_criterion",
+    "moment": "frame",
+    "decision": true,
+    "depends_on": [
+      "error_metric"
+    ]
+  },
+  {
+    "step": "structural_eda",
+    "moment": "evidence",
+    "decision": false,
+    "depends_on": []
+  },
+  {
+    "step": "preprocessing",
+    "moment": "evidence",
+    "decision": true,
+    "depends_on": []
+  },
+  {
+    "step": "train_eda",
+    "moment": "evidence",
+    "decision": true,
+    "depends_on": []
+  },
+  {
+    "step": "models",
+    "moment": "compare",
+    "decision": false,
+    "depends_on": []
+  },
+  {
+    "step": "model_variant",
+    "moment": "compare",
+    "decision": true,
+    "depends_on": []
+  },
+  {
+    "step": "model_choice",
+    "moment": "compare",
+    "decision": true,
+    "depends_on": [
+      "prediction_time",
+      "feature_availability",
+      "split",
+      "success_criterion",
+      "preprocessing",
+      "model_variant"
+    ]
+  },
+  {
+    "step": "final_test",
+    "moment": "conclude",
+    "decision": true,
+    "depends_on": [
+      "error_metric",
+      "prediction_time",
+      "feature_availability",
+      "split",
+      "preprocessing",
+      "model_variant",
+      "model_choice"
+    ]
+  },
+  {
+    "step": "conclusion",
+    "moment": "conclude",
+    "decision": true,
+    "depends_on": [
+      "error_metric",
+      "prediction_time",
+      "feature_availability",
+      "split",
+      "success_criterion",
+      "preprocessing",
+      "model_variant",
+      "model_choice",
+      "final_test"
+    ]
+  }
+]

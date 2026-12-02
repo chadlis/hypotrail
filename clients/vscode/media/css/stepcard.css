@@ -1,10 +1,10 @@
-/* The step card (lot 2026-10-28; approved mockup docs/plans/mockups/panel-all-steps-fr.html,
+/* The step card (lot 2026-10-28; mockup docs/plans/mockups/panel-all-steps-fr.html,
    owner validation §9: no grey fill on the step picture, outlined Q badges, the mustard accent
-   #866600 on the light board and on paper). Board tokens outside the cards, paper tokens on
+   on the light board and on paper). Board tokens outside the cards, paper tokens on
    the evidence cards (.card); SVG colours are the sc-f-<role> / sc-s-<role> classes below. */
 
 body { --sc-now: var(--yellow); --sc-warn: var(--coral); --sc-acc: var(--yellow); }
-.card { --sc-now: #866600; --sc-warn: var(--red); --sc-acc: #866600; }
+.card { --sc-now: var(--ht-step-paper-accent); --sc-warn: var(--red); --sc-acc: var(--ht-step-paper-accent); }
 body.vscode-high-contrast .card, body.vscode-high-contrast-light .card { --sc-now: var(--ochre-ink); --sc-acc: var(--ochre-ink); }
 
 /* --- Now: heading and the four blocks ------------------------------------------------------ */
@@ -14,6 +14,12 @@ body.vscode-high-contrast .card, body.vscode-high-contrast-light .card { --sc-no
 .sc-blk:first-of-type { margin-top: 6px; }
 .sc-bk { display: flex; gap: 8px; align-items: baseline; font: 600 0.7rem var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ht-faint); margin-bottom: 6px; }
 .sc-bk .sc-n { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--ht-faint); font-size: 0.66rem; letter-spacing: 0; flex: none; }
+
+body:is(.vscode-high-contrast, .vscode-high-contrast-light) .sc-now {
+  --sc-now: var(--vscode-editor-foreground, var(--ht-fg));
+}
+body:is(.vscode-high-contrast, .vscode-high-contrast-light) .sc-now > h2.sc-nowh .sc-full { color: var(--sc-now); }
+body:is(.vscode-high-contrast, .vscode-high-contrast-light) .sc-now .sc-idea { border-left-color: var(--ht-line-strong); }
 
 /* Block 1: no fill on the picture (owner, §9). */
 .sc-idea { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: center; background: transparent;
@@ -112,7 +118,7 @@ dl.sc-bkey dd { margin: 0; color: var(--ht-fg); }
 .sc-mini.sc-sample th:first-child, .sc-mini.sc-sample td:first-child { position: sticky; left: 0; background: var(--card); z-index: 1; }
 .sc-mini.sc-sample td.sc-key { color: var(--ht-muted); font-family: var(--mono); font-size: 0.7rem; }
 .sc-mini.sc-sample td.sc-q { color: var(--sc-warn); font-weight: 700; }
-.sc-mini.sc-sample .sc-tgt { background: color-mix(in srgb, #866600 9%, transparent); font-weight: 600; }
+.sc-mini.sc-sample .sc-tgt { background: color-mix(in srgb, var(--ht-step-paper-accent) 9%, transparent); font-weight: 600; }
 
 /* The timeline (PA-6) and the variables board (PA-7). */
 .sc-tl input[type=range] { width: 100%; accent-color: var(--sc-acc); margin-top: 2px; }
@@ -129,7 +135,7 @@ dl.sc-bkey dd { margin: 0; color: var(--ht-fg); }
 .sc-vchip { display: inline-flex; flex-direction: column; border: 1px solid var(--ht-line); border-radius: 4px; padding: 1px 7px; font-size: 0.82rem; max-width: 100%; }
 .sc-vchip-kept { border-color: var(--leaf); color: var(--leaf); }
 .sc-vchip-excluded { border-color: var(--sc-acc); color: var(--sc-acc); border-style: dashed;
-  background: repeating-linear-gradient(135deg, color-mix(in srgb, #866600 7%, transparent) 0 5px, transparent 5px 10px); }
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ht-step-paper-accent) 7%, transparent) 0 5px, transparent 5px 10px); }
 .sc-vchip-not_feature { color: var(--ht-muted); background: var(--ht-sunken); }
 .sc-vchip small { font-size: 0.7rem; color: var(--ht-muted); line-height: 1.3; }
 
@@ -182,24 +188,24 @@ details[open] > summary .sc-chev { transform: rotate(90deg); }
 .sc-f-ok { fill: var(--ht-ok); } .sc-s-ok { stroke: var(--ht-ok); }
 .sc-f-seal { fill: var(--ht-seal); } .sc-s-seal { stroke: var(--ht-seal); }
 .sc-f-cseal { fill: var(--plum); } .sc-s-cseal { stroke: var(--plum); }
-.sc-f-onseal { fill: #FFFFFF; }
+.sc-f-onseal { fill: var(--ht-step-figure-white); }
 .sc-f-board { fill: var(--board); }
 .sc-f-card { fill: var(--card); }
-.sc-f-white { fill: #FFFFFF; }
+.sc-f-white { fill: var(--ht-step-figure-white); }
 .sc-f-pen { fill: var(--pen); } .sc-s-pen { stroke: var(--pen); }
 .sc-f-orange { fill: var(--orange); } .sc-s-orange { stroke: var(--orange); }
 .sc-f-leaf { fill: var(--leaf); } .sc-s-leaf { stroke: var(--leaf); }
-.sc-f-ochre { fill: #D39B2A; } .sc-s-ochre { stroke: #D39B2A; }
-.sc-f-grey { fill: #B9BDB4; } .sc-s-grey { stroke: #B9BDB4; }
+.sc-f-ochre { fill: var(--ht-step-figure-ochre); } .sc-s-ochre { stroke: var(--ht-step-figure-ochre); }
+.sc-f-grey { fill: var(--ht-step-figure-grey); } .sc-s-grey { stroke: var(--ht-step-figure-grey); }
 .sc-f-line { fill: var(--ht-line-strong); } .sc-s-line { stroke: var(--ht-line-strong); }
 .sc-f-grid { fill: var(--ht-c-grid); } .sc-s-grid { stroke: var(--ht-c-grid); }
 .sc-f-nowtint { fill: color-mix(in srgb, var(--sc-now) 20%, transparent); }
 .sc-f-pentint { fill: color-mix(in srgb, var(--pen) 18%, transparent); }
-.sc-f-ochretint { fill: color-mix(in srgb, #D39B2A 22%, transparent); }
+.sc-f-ochretint { fill: color-mix(in srgb, var(--ht-step-figure-ochre) 22%, transparent); }
 .sc-f-sealtint { fill: color-mix(in srgb, var(--plum) 12%, transparent); }
 .sc-f-shade { fill: color-mix(in srgb, var(--ht-fg) 7%, transparent); }
-.sc-f-plot { fill: color-mix(in srgb, #FFFFFF 35%, transparent); }
-.sc-f-hatchbg { fill: color-mix(in srgb, #866600 6%, transparent); }
+.sc-f-plot { fill: color-mix(in srgb, var(--ht-step-figure-white) 35%, transparent); }
+.sc-f-hatchbg { fill: color-mix(in srgb, var(--ht-step-paper-accent) 6%, transparent); }
 .sc-f-hatch { fill: url(#ht-sc-hatch); }
 body.vscode-high-contrast .sc-f-ochre, body.vscode-high-contrast-light .sc-f-ochre { fill: var(--ochre); }
 body.vscode-high-contrast .sc-f-grey, body.vscode-high-contrast-light .sc-f-grey { fill: var(--refgrey); }
