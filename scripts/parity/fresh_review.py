@@ -3,8 +3,8 @@
     .claude/skills/drive/capture.sh CAPTURES fresh-review uv run python scripts/parity/fresh_review.py --live --budget-usd 20 --pr PR --head SHA --spec SPEC --out OUT
 
 Run it from a clean checkout of `origin/main`: it fetches `origin main`, then refuses to start (`NOT_MAIN_COPY`) unless the checkout has
-no uncommitted or untracked change and its HEAD is `origin/main`, so that the review that runs, and every module it imports from the
-checkout, is `main`'s. It reviews only a pull request based on `main` (`BASE_NOT_MAIN`).
+no uncommitted or untracked change and its HEAD is `origin/main`. The check uses the standard library and git only, and runs before the
+review imports any module of the checkout, so a checkout that is not `main`'s runs none of its code. It reviews only a pull request based on `main` (`BASE_NOT_MAIN`).
 
 The review reads the pull request at the head it is given, through `gh api` only: its body, the compare of its base and that head (the
 merge base, the changed files and the diff), the head's tree, and the merge base's tree. The merge base is the one of `main` and the head (`compare/main...{head}`). Two reviewers, each a fresh model with its own
@@ -50,14 +50,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-# These modules are imported before `checked` runs the checkout check, so a dirty checkout's copies of them do run. The check then refuses
-# that checkout before anything is fetched or sent, so a review that goes on ran `origin/main`'s copies, whatever order these paths take.
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(ROOT / "tests"))
-import live_chat_demo as demo  # noqa: E402
-from test_hosted_tabular_final import FINAL_MARKERS  # noqa: E402
+# Until the checkout check passes, this module imports nothing from the checkout: `load_checkout_modules` sets these two.
+demo = None
+FOLDED_MARKERS = ()
 
-KEY_VARIABLE = demo.KEY_VARIABLE
+KEY_VARIABLE = "HYPOTRAIL_ANTHROPIC_API_KEY"
+PROVIDER_VARIABLES = (KEY_VARIABLE, "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+PRICES = HERE / "live_chat_demo_prices.json"
 REPOSITORY = "chadlis/hypotrail"
 DIFF_MEDIA_TYPE = "application/vnd.github.diff"
 RAW_MEDIA_TYPE = "application/vnd.github.raw+json"
@@ -140,19 +139,35 @@ SYSTEMS = {
 }
 
 
-class Refused(demo.Refused):
+class Refused(Exception):
     """An input the review refuses before any model is built: exit 2, or the exit code given."""
+
+    def __init__(self, code, message, exit_code=2):
+        super().__init__(message)
+        self.code, self.message, self.exit_code = code, message, exit_code
+
+
+def load_checkout_modules() -> None:
+    """Import the live chat demo and the D-459 guard's markers from the checkout, once the checkout check has passed."""
+    global demo, FOLDED_MARKERS
+    # The checkout is then `origin/main`'s clean tree, so whatever module these paths resolve to is main's, in whatever order they come.
+    for folder in (str(HERE), str(ROOT / "tests")):
+        if folder not in sys.path:
+            sys.path.insert(0, folder)
+    import live_chat_demo
+    from test_hosted_tabular_final import FINAL_MARKERS
+
+    demo, FOLDED_MARKERS = live_chat_demo, tuple(folded(marker) for marker in FINAL_MARKERS)
 
 
 def folded(text: str) -> str:
     return unicodedata.normalize("NFKC", text).casefold()
 
 
-FOLDED_MARKERS = tuple(folded(marker) for marker in FINAL_MARKERS)
-
-
 def held_out(path: str) -> bool:
     """Whether `path` is behind the held-out wall: once NFKC-normalised and case-folded, it holds one of the D-459 guard's markers."""
+    if not FOLDED_MARKERS:
+        raise RuntimeError("the held-out markers are not loaded: call load_checkout_modules first")
     return any(marker in folded(path) for marker in FOLDED_MARKERS)
 
 
@@ -187,7 +202,8 @@ def checkout_problem(root: Path) -> str | None:
     """Why `root` is not `origin/main`'s clean tree once `origin main` is fetched, or None when it is."""
 
     def git(*args):
-        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, env=demo.child_environment())
+        environment = {name: value for name, value in os.environ.items() if name not in PROVIDER_VARIABLES}
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, env=environment)
 
     if git("fetch", "--quiet", "origin", "main").returncode != 0:
         return "`git fetch origin main` failed"
@@ -208,7 +224,7 @@ def parser():
     made.add_argument("--head", required=True, help="the 40-hex head the review reads; refused if the pull request's head differs")
     made.add_argument("--spec", required=True, help="the spec the spec axis checks the change against")
     made.add_argument("--out", required=True, help="a new or empty folder outside the repository for the outputs")
-    made.add_argument("--price-list", default=str(demo.PRICES), help="the price list of the models (default: the live chat demo's)")
+    made.add_argument("--price-list", default=str(PRICES), help="the price list of the models (default: the live chat demo's)")
     for axis in AXES:
         made.add_argument(f"--{axis}-model", default=DEFAULT_MODEL, help=f"the {axis} axis's model (default {DEFAULT_MODEL})")
     return made
@@ -258,9 +274,6 @@ def checked(args) -> dict:
     from hypotrail.core import live
     from hypotrail.core.errors import HypotrailError
 
-    problem = checkout_problem(ROOT)
-    if problem is not None:
-        raise Refused("NOT_MAIN_COPY", f"run the review from a clean checkout of origin/main: {problem}")
     if not args.live:
         raise Refused("LIVE_REQUIRED", "this review calls paid models: give --live to run it")
     if not re.fullmatch(r"[0-9a-f]{40}", args.head):
@@ -692,11 +705,19 @@ def main(argv=None, out=None) -> int:
         else:
             out.append(text)
 
+    def refusals():
+        return (Refused,) if demo is None else (Refused, demo.Refused)
+
     args = parser().parse_args(argv)
     try:
+        # Before any import from the checkout: a checkout that is not `origin/main`'s clean tree runs none of its code.
+        problem = checkout_problem(ROOT)
+        if problem is not None:
+            raise Refused("NOT_MAIN_COPY", f"run the review from a clean checkout of origin/main: {problem}")
+        load_checkout_modules()
         given = checked(args)
         return run(args, given, say)
-    except demo.Refused as refused:
+    except refusals() as refused:
         say({"ok": False, "error": {"code": refused.code, "message": refused.message}})
         return refused.exit_code
 
