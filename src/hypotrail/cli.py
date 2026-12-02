@@ -1196,21 +1196,24 @@ def _journey(args) -> int:
     elif args.quality_part is not None or args.at_sequence is not None:
         args.journey_parser.error("Select --part preparation-quality or data-card to read a fold.")
     picked = None
-    if args.part == "pause" and args.step == "current" and args.value is not None and journey.argument_error(
-        args.step, args.value, part=args.part,
-    ):
-        # The journey itself names the pause that waits: a value it offers is read at that step, and any other is refused there.
+    if args.part == "pause" and args.step == "current" and args.value is not None:
+        named = journey.argument_error(args.step, args.value, part=args.part) is not None
+        # The waiting pause supplies the offer. An invalid selection never enters the selected-value read.
         waiting = journey.read(
             args.study, spec, workload, part="pause", since=None, language=args.lang, step="current", value=None,
             quality_part=None, at_sequence=None,
         )["pause"] or {}
         offered = [option["id"] for option in waiting.get("choice_options") or ()]
-        if not offered or waiting.get("kind") not in ("choice", "decision"):
-            args.journey_parser.error("This pause has no choice value")
-        # A pause with `choice_max` offers parts that compose one value; its own step checks the composed set.
-        if args.value not in offered and not (waiting.get("choice_max") and args.value.startswith("variants:")):
-            args.journey_parser.error("That value is not offered at this pause")
-        picked = args.step = waiting["id"]
+        if not named:
+            if waiting.get("id") != "success_criterion" or args.value not in offered:
+                args.journey_parser.error("This pause has no choice value")
+        else:
+            if not offered or waiting.get("kind") not in ("choice", "decision"):
+                args.journey_parser.error("This pause has no choice value")
+            # A pause with `choice_max` offers parts that compose one value; its own step checks the composed set.
+            if args.value not in offered and not (waiting.get("choice_max") and args.value.startswith("variants:")):
+                args.journey_parser.error("That value is not offered at this pause")
+            picked = args.step = waiting["id"]
     if error := journey.argument_error(args.step, args.value, part=args.part):
         args.journey_parser.error(error)
     if args.part in ("data", "evidence") and not args.json:
