@@ -270,6 +270,33 @@ export function pageModelFactory() {
     return typeof current.step === "string" ? current.step : null;
   }
 
+  function pathOf(read: Record<string, any>, moments: { id: string; title: string; steps: string[] }[]) {
+    const rows = new Map(arr(obj(read.steps).list).map((row) => [row.step, row]));
+    const lines = arr(obj(read.ledger).lines);
+    const records = obj(read.path_records);
+    return {
+      phases: moments.map((moment) => ({
+        moment: moment.id, title: moment.title,
+        steps: moment.steps.map((id) => {
+          const row = rows.get(id);
+          const decision = row.decision;
+          return {
+            id, title: row.title ?? row.name,
+            state: row.reopened ? "again" : row.state === "upcoming" ? "later" : row.state,
+            value: row.value_words,
+            decision: decision ? { ...obj(obj(records.decisions)[decision.decision_id]), level: decision.level } : null,
+            results: arr(row.results).map((id) => ({ id, ...obj(obj(records.results)[id]) })),
+          };
+        }),
+      })),
+      ledger: lines.length ? {
+        finalTest: lines.find((line) => line.id === "final_test"),
+        targetLooks: lines.find((line) => line.id === "target_looks"),
+        configurations: lines.find((line) => line.id === "configurations"),
+      } : null,
+    };
+  }
+
   function toPageModel(read: unknown, options: { stage?: string; reviewer?: boolean; lang?: string; learningLayer?: boolean } = {}) {
     const s = obj(read);
     const opts = {
@@ -285,7 +312,7 @@ export function pageModelFactory() {
       stage: opts.stage, lang: opts.lang, reviewer: opts.reviewer,
       header: { study: typeof s.study === "string" ? s.study : "", seal: sealOf(s), defensibility: defensibilityOf(s), automation: null, reviewer: opts.reviewer, skew: null },
       progress: progressOf(s, moments, progressStep),
-      current,
+      current, path: pathOf(s, moments),
       todo: todoOf(s),
       now: nowOf(s, progressStep),
       stepCards: stepCardsOf(s),

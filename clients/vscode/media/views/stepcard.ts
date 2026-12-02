@@ -319,11 +319,11 @@
         const name = card ? `${ctx.format.number(card.n, 'int')} · ${card.name}` : line.title;
         const attrs = { 'data-step': line.id, 'data-step-state': line.state, 'data-anchor': `path:${line.id}`,
           'aria-current': line.state === 'current' ? 'step' : null, title: card ? card.short : null };
-        if (line.state === 'current' || (card && card.state === 'current')) {
+        if (line.state === 'current' || (line.state !== 'again' && card?.state === 'current')) {
           items.push(el('li', { className: 'sc-st', ...attrs }, [el('div', { className: 'sc-row' }, [
             el('span', { className: 'sc-mk sc-mk-c', 'aria-hidden': 'true', text: '●' }), el('span', { className: 'sr-only', text: `${c.marks.current} ` }),
             el('span', { className: 'sc-tv' }, [el('span', { className: 'sc-t', text: name }), el('span', { className: 'sc-v', text: c.inProgress })]),
-            el('span', { className: 'sc-b', text: c.waitsYou })])]));
+            el('span', { className: 'sc-b', text: c.waitsYou }), h.stepBadge(line)])]));
         } else if (line.state === 'later' || !card || card.state === 'upcoming') {
           items.push(el('li', { className: 'sc-st sc-later', ...attrs }, [el('div', { className: 'sc-row' }, [
             el('span', { className: 'sc-mk sc-mk-l', 'aria-hidden': 'true', text: '○' }), el('span', { className: 'sr-only', text: `${c.marks.later} ` }),
