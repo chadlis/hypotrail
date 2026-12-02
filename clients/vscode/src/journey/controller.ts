@@ -2,7 +2,7 @@ import * as path from "node:path";
 import { createHash } from "node:crypto";
 import { COPIED, deliver, labelOf, template, type About } from "./ask";
 import type { Outcome } from "../bridge";
-import { explorationEvidence } from "./exploration-evidence";
+import { modelEvidence } from "./model-evidence";
 import { protocol, type PanelMessage } from "./protocol";
 
 export function servesLegacyPanel(result: Outcome): boolean {
@@ -100,7 +100,7 @@ export function journeyReceiver(
     }
     if (revision !== sequenceOf(result)) return;
     if (answer?.outcome === "success" && sequenceOf(answer) === revision) {
-      send("view_data", { view, revision, model: view === "evidence" ? explorationEvidence(answer.object) : answer.object });
+      send("view_data", { view, revision, model: view === "evidence" ? modelEvidence(answer.object) : answer.object });
     } else {
       send("load_error", { view, message: view === "data" ? "The Data preview could not be read." : "The Evidence could not be read.", detail: "" });
     }
