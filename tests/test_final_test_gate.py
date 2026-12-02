@@ -201,6 +201,24 @@ def test_the_first_row_access_records_the_opening_and_later_study_changes(tmp_pa
     assert changed == {**opened, "state": "changed", "changed_after": ["prediction_time"]}
 
 
+def test_later_results_are_the_current_result_slots_and_keep_variant_ordinals(tmp_path, monkeypatch):
+    from hypotrail.ml.tabular import handle
+
+    monkeypatch.setattr(decisions, "history", lambda study: [])
+    journal = [
+        {"phase": "begin"},
+        {"phase": "end", "outcome": "completed", "written": [
+            {"id": "stale-split"}, {"id": "current-comparison"}, {"id": "current-second-variant"},
+        ]},
+    ]
+    steps = {"list": [
+        {"step": "split", "results": ["previous-split"]},
+        {"step": "model_choice", "results": ["current-comparison"]},
+    ]}
+    fit_slots = {"fit.variant": "previous-first-variant", "fit.variant:2": "current-second-variant"}
+    assert handle.changes_after_opening(tmp_path, journal, steps, 1, fit_slots) == ["evaluate.regression", "fit.variant:2"]
+
+
 def test_the_final_test_is_refused_before_the_opening_decision(opened_walk, monkeypatch):
     study, _, final = opened_walk
     develop(study)

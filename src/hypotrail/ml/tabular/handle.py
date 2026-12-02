@@ -66,7 +66,6 @@ _AFTER_OPENING_DECISIONS = (
     "prediction_time", "feature_availability", "split", "success_criterion",
     "preprocessing", "model_variant", "policy", "model_choice",
 )
-_AFTER_OPENING_SLOTS = ("split", "fit.", "policy.", "evaluate.")
 
 
 def _join(words: Sequence[str]) -> str:
@@ -215,23 +214,24 @@ def _ended(journal: Sequence[Mapping]) -> list[tuple[int, Mapping]]:
     return [(position, entry) for position, entry in enumerate(journal, 1) if entry["phase"] == write_journal.END]
 
 
-def changes_after_opening(study: Path, journal: Sequence[Mapping], steps: Mapping, opening: int) -> list[str]:
-    """Port the twin's later Decision and result-slot list from Study metadata."""
-    completed = [entry for position, entry in _ended(journal)
-                 if position > opening and entry.get("outcome") == write_journal.COMPLETED]
-    decision_ids = {item["id"] for entry in completed for item in entry["written"] if item["kind"] == study_write.DECISION}
-    reopened = {step["step"] for step in steps["list"] if step["reopened"]}
-    later = {row["question_id"].removeprefix("journey:") for row in decisions.records(study)
-             if row["decision_id"] in decision_ids and (row.get("question_id") or "").startswith("journey:")}
-    changes = [step for step in _AFTER_OPENING_DECISIONS if step in later or step in reopened]
-    headers = exploration_headers(study, journal) if any(entry["command"] == study_write.EXPLORE for entry in completed) else {}
-    assessments = {row["assessment_id"]: row for row in layout.assessment_records(study)}
-    comparisons = {row["comparison_id"]: row for row in layout.comparison_records(study)}
-    slots = set()
-    for entry in completed:
-        activity = _activity_of_write(study, entry["command"], entry["written"], assessments, comparisons, headers)
-        if activity and activity[0] and activity[0].startswith(_AFTER_OPENING_SLOTS):
-            slots.add(activity[0])
+def changes_after_opening(study: Path, journal: Sequence[Mapping], steps: Mapping, opening: int,
+                          fit_slots: Mapping[str, str]) -> list[str]:
+    """Port the twin's later Decisions and current development result slots from Study metadata."""
+    completed = {
+        item["id"] for position, entry in _ended(journal)
+        if position > opening and entry.get("outcome") == write_journal.COMPLETED for item in entry["written"]
+    }
+    recorded = {row["question_id"]: row for row in decisions.history(study) if row["write_sequence"] <= len(journal)}
+    by_step = {step["step"]: step for step in steps["list"]}
+    changes = []
+    for step in _AFTER_OPENING_DECISIONS:
+        decision = recorded.get(f"journey:{step}")
+        if decision and (by_step.get(step, {}).get("reopened") or not decision["applies"] or decision["decision_id"] in completed):
+            changes.append(step)
+    slots = {name for name, result in fit_slots.items() if result in completed}
+    for step, slot in (("split", "split"), ("model_choice", "evaluate.regression")):
+        if completed.intersection(by_step.get(step, {}).get("results", ())):
+            slots.add(slot)
     return changes + sorted(slots)
 
 

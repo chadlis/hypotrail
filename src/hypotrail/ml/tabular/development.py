@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from hypotrail.core import artifacts, canonical
-from hypotrail.core.errors import IntegrityError
+from hypotrail.core.errors import IntegrityError, coded_error
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 
 
@@ -73,7 +73,10 @@ def _read_file(*, expected_digest: str | None = None, final: bool = False,
             if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
                 raise OSError
             if before_access is not None:
-                before_access()
+                try:
+                    before_access()
+                except (OSError, ValueError, RuntimeError) as error:
+                    raise coded_error(error) from error
             raw = source.read()
     except (OSError, ValueError, RuntimeError):
         raise IntegrityError("DATA_MISSING", f"The private {what} export is unreadable.", stage="integrity") from None
