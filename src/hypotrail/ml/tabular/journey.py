@@ -838,7 +838,7 @@ def read(
         "write_sequence": sequence,
         "steps": steps,
         "pause": pause,
-        **({"revisable_criterion": current_criterion} if part == "pause" and current_criterion else {}),
+        **({"revisable_criterion": current_criterion} if part == "pause" and step == _SUCCESS_CRITERION and current_criterion else {}),
         **revision,
         **({"structural_completed": structural_completed} if training_execution and structural_completed else {}),
         **({"training_preparation": training_preparation} if training_execution and training_preparation else {}),

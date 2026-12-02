@@ -150,14 +150,15 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
       || !validWords(words) || typeof read_sequence !== "number" || !Number.isSafeInteger(read_sequence) || read_sequence < 0) {
     return badArgument;
   }
-  const criterion = current.object.revisable_criterion;
-  const revising = pause_id === "success_criterion" && option_id === "adopt"
-    && value_id !== undefined && typeof criterion === "string";
   let pause = object(current.object.pause);
-  if (revising) {
+  let revisedFrom: string | undefined;
+  if (pause?.id !== pause_id && pause_id === "success_criterion" && option_id === "adopt" && value_id !== undefined) {
     const named = await readJourney(ROOT, study, "pause", pause_id);
     if (named.outcome !== "success") return fromCli(named, false);
-    pause = object(named.object.pause);
+    if (typeof named.object.revisable_criterion === "string") {
+      revisedFrom = named.object.revisable_criterion;
+      pause = object(named.object.pause);
+    }
   }
   if (!pause || pause.id !== pause_id || !["action", "decision", "choice"].includes(String(pause.kind))) return stalePause;
   if (option_id === "change") return { code: "OPTION_RECORDS_NOTHING", message: "What do you want to change?" };
@@ -171,7 +172,7 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
     if (reread.outcome !== "success") return fromCli(reread, false);
     pause = object(reread.object.pause);
     if (!pause || pause.id !== pause_id || pause.kind !== "decision") return stalePause;
-    if (revising && object(pause.value)?.id === criterion) return unoffered;
+    if (revisedFrom !== undefined && object(pause.value)?.id === revisedFrom) return unoffered;
     selected = true;
   }
 

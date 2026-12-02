@@ -114,7 +114,7 @@ test("the guide can read the post-opening revision option and claim", async (t) 
   const path = { ...journeyRead, steps: { ...journeyRead.steps, current: null }, ledger: [], criterion_revision };
   recorder(t, exit(0, JSON.stringify({ ...journeyRead, revisable_criterion: "mae_reduction:0.1" })),
     exit(0, JSON.stringify(path)));
-  const pause = jsonOfSecondLine(await invoke(READ_TOOL, {}));
+  const pause = jsonOfSecondLine(await invoke(READ_TOOL, { part: "pause", step: "success_criterion" }));
   assert.equal(pause.revisable_criterion, "mae_reduction:0.1");
   const read = jsonOfSecondLine(await invoke(READ_TOOL, { part: "path" }));
   assert.deepEqual(read.criterion_revision, criterion_revision);

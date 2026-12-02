@@ -1371,12 +1371,16 @@ def _journey_answer(args) -> int:
         question_id = f"journey:{args.pause}"
         option_id = args.option
         if recorded is None:
-            current = read_pause()
-            pause = current["pause"]
-            criterion = current.get("revisable_criterion")
-            revising = criterion is not None and args.pause == "success_criterion" and args.option == "adopt" and args.value is not None
-            if revising:
-                pause = read_pause(step="success_criterion")["pause"]
+            pause = read_pause()["pause"]
+            criterion = None
+            if (
+                args.pause == "success_criterion" and args.option == "adopt" and args.value is not None
+                and (pause is None or pause["id"] != args.pause)
+            ):
+                named = read_pause(step=args.pause)
+                criterion = named.get("revisable_criterion")
+                if criterion is not None:
+                    pause = named["pause"]
             if pause is None:
                 raise InvalidInputError("PAUSE_NOT_WAITING", "This pause is no longer waiting. Read the Study again.", stage="journey")
             selection = None
@@ -1388,7 +1392,7 @@ def _journey_answer(args) -> int:
                         selection = _verified_journey_proposal(pause, selected, read_pause)
                 elif args.value is not None:
                     selection = _criterion_reply(pause, args.value, read_pause)
-            if revising and (selection is None or selection["option_id"] == criterion):
+            if criterion is not None and (selection is None or selection["option_id"] == criterion):
                 raise InvalidInputError(
                     "PAUSE_NOT_WAITING", "Choose a different offered success criterion to revise it.", stage="journey",
                 )
