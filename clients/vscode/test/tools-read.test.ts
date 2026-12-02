@@ -108,6 +108,35 @@ test("the default read gives the pause and its position from one journey call", 
   assert.doesNotMatch(text, /key_paths|comparisons\[\]\.delta\.value|hidden_in_default/);
 });
 
+test("the pause projects interrupted run details within its UTF-8 byte limit", async (t) => {
+  workspace(t, ["auto-mpg"]);
+  const run = {
+    execution_id: "synthetic-baseline",
+    activity: "fit.baseline",
+    state: "suspected",
+    recoverable: true,
+    text: "The mean baseline stopped before it finished, and its outcome is unknown.",
+  };
+  const withTodo = (runs: unknown[]) => exit(0, JSON.stringify({
+    ...journeyRead,
+    todo: [{ kind: "execution", runs }, { kind: "reopened", decisions: ["Omitted content"] }],
+  }));
+  const calls = recorder(t,
+    withTodo([null, { ...run, private_metadata: "Omitted metadata" }]),
+    withTodo([{ ...run, text: "☃".repeat(2800) }]),
+  );
+  const detailed = await invoke(READ_TOOL, {});
+  assert.deepEqual(jsonOfSecondLine(detailed).todo, [{ kind: "execution", runs: [run] }]);
+  assert.doesNotMatch(detailed, /Omitted/);
+
+  const bounded = await invoke(READ_TOOL, {});
+  assert.match(bounded, /Write sequence 12\. 2 to handle\./);
+  assert.equal(jsonOfSecondLine(bounded).pause.question, journeyRead.pause.question);
+  assert.equal(jsonOfSecondLine(bounded).todo, undefined);
+  assert.ok(Buffer.byteLength(bounded) <= 8000);
+  assert.equal(calls.length, 2);
+});
+
 test("an explicit status read without fields gives sizes and never gives a value", async (t) => {
   workspace(t, ["bike"]);
   const status = { ok: true, study: { name: "Synthetic instruction" }, write_sequence: 12, attempts: ["Hidden content"] };
