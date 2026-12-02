@@ -19,9 +19,9 @@ from _parity_branch_walk import (
     message_findings,
     recorded,
     refusal_code,
-    served,
     served_texts,
     twin_chat,
+    unserved,
 )
 from _study_helpers import run_json
 
@@ -320,16 +320,59 @@ def test_the_first_message_holds_the_twins_plan_and_step_zero_digest_above_the_d
 # --- no twin item of steps 1 to 6 left out --------------------------------------------------------------------------
 
 
-def _data_line(line):
-    """A line of the twin's data card that holds the reference Study's own rows, which a synthetic Study cannot show."""
-    return line.startswith(("L", "row |", "8 development rows", "car_name:", "No two", "missing ")) or "examples" in line
-
-
-# The twin's items of steps 1 to 6 that a chat tool does not serve on this head, each with why (none may be left out silently).
+# The twin's items of steps 1 to 6 that a chat tool does not serve whole on this head: why, and each line left out, by its exact text.
+# A line that is not listed here and that no tool serves fails the test, and so does a listed line that a tool serves.
 GATE_A_LEFT_OUT = {
-    # #478 Debt: no chat tool returns the engine's data card, which the twin's fold quotes whole; the guide's summary of it in
-    # 150 words is a model's own wording, which no walk without a model checks (D-235 on chadlis/hypotrail#75).
-    ("01-discover_data", "fold: The data card as returned by the engine (the agent sum"): "no chat tool returns the engine's data card",
+    ("01-discover_data", "fold: The data card as returned by the engine (the agent sum"): {
+        # #503 serves the card from the frozen Workload alone; what it lacks against the twin is the Pending row G-18 of
+        # docs/parity/table.md: the descriptions and `fr:` lines, the counts, examples and sample, the "Outcome" group and the note.
+        "why": "the card lacks what docs/parity/table.md G-18 (Pending) lists",
+        "lines": (
+            'No two development rows are identical.',
+            'car_name: 254 distinct values; 107 rows share their value with another row, so the folds can put a group on both sides.',
+            'Target: mpg (in mpg): Miles per gallon: higher values mean lower fuel consumption.',
+            '## Outcome',
+            '- mpg (numeric, mpg, target): Miles per gallon: higher values mean lower fuel consumption.',
+            'fr: Miles par gallon : une valeur plus élevée signifie une consommation de carburant plus faible.',
+            'missing 0, distinct 117, examples 18, 15, 16',
+            '- cylinders (integer, cylinders, feature): Number of cylinders.',
+            'fr: Nombre de cylindres.',
+            'missing 0, distinct 5, examples 8, 6, 4',
+            '- displacement (numeric, cubic inches (assumed), feature): Engine displacement.',
+            'fr: Cylindrée du moteur.',
+            'missing 0, distinct 78, examples 307, 350, 318',
+            '- horsepower (numeric, horsepower (assumed), feature): Engine horsepower.',
+            'fr: Puissance du moteur.',
+            "special value '?': Missing value. (6 rows)",
+            'missing 6, distinct 84, examples 130, 165, 150',
+            '- weight (numeric, pounds (assumed), feature): Vehicle weight.',
+            'fr: Poids du véhicule.',
+            'missing 0, distinct 290, examples 3504, 3693, 3436',
+            '- acceleration (numeric, seconds (assumed), feature): Acceleration time; not used by models in this exercise.',
+            "fr: Temps d'accélération ; non utilisé par les modèles dans cet exercice.",
+            'missing 0, distinct 90, examples 12, 11.5, 11',
+            '- model_year (integer, year (19xx), time): Model year, coded 70 to 82 (read as 1970 to 1982).',
+            'fr: Année du modèle, codée de 70 à 82 (lue comme 1970 à 1982).',
+            'missing 0, distinct 13, examples 70, 71, 72',
+            '- origin (category, feature): Origin code 1, 2, or 3.',
+            "fr: Code d'origine 1, 2 ou 3.",
+            'missing 0, distinct 3, examples 1, 2, 3',
+            '- car_name (string, group_id): Car model name. The documentation states that it is unique for each instance, but some names occur in several rows.',
+            "fr: Nom du modèle de voiture. La documentation indique qu'il est unique pour chaque ligne, mais certains noms apparaissent sur plusieurs lignes.",
+            "missing 0, distinct 254, examples 'chevrolet chevelle malibu', 'buick skylark 320', 'plymouth satellite'",
+            '8 development rows drawn at random, target included (a counted look at the target), seed 4d71c351a5cda578:',
+            'row | mpg | cylinders | displacement | horsepower | weight | acceleration | model_year | origin | car_name',
+            'L3 | 18 | 8 | 318 | 150 | 3436 | 11 | 70 | 1 | plymouth satellite',
+            'L86 | 13 | 8 | 350 | 175 | 4100 | 13 | 73 | 1 | buick century 350',
+            'L127 | 21 | 6 | 200 | None | 2875 | 17 | 74 | 1 | ford maverick',
+            'L144 | 26 | 4 | 97 | 78 | 2300 | 14.5 | 74 | 2 | opel manta',
+            'L147 | 28 | 4 | 90 | 75 | 2125 | 14.5 | 74 | 1 | dodge colt',
+            'L187 | 27 | 4 | 101 | 83 | 2202 | 15.3 | 76 | 2 | renault 12tl',
+            'L244 | 21.5 | 3 | 80 | 110 | 2720 | 13.5 | 77 | 3 | mazda rx-4',
+            'L347 | 32.3 | 4 | 97 | 67 | 2065 | 17.8 | 81 | 3 | subaru',
+            'These are development rows only; the final test stays sealed. The card shows what the columns mean and a few rows, never how often the outcome occurs: that is explored after the split, on the rows it leaves for exploration. The test is reserved by the protocol; the local source file remains accessible. Confirmations are agent-reported, not independently authenticated. Cross-study history is not enforced.',
+        ),
+    },
 }
 
 
@@ -350,7 +393,6 @@ def test_every_text_the_twin_shows_at_steps_1_to_6_is_served_by_a_chat_tool(walk
                     if text.startswith("Current step: ") or text.startswith("The plan, in order: "):
                         continue
                     text, label = text.removeprefix("Recommended: "), text
-                if not served(text, texts, data_line=_data_line):
-                    missing[(screen, label[:60])] = True
-    # A listed item that a tool serves leaves the list; any other item missing fails as left out silently.
-    assert {key: GATE_A_LEFT_OUT.get(key, "silently left out") for key in missing} == GATE_A_LEFT_OUT
+                if lines := unserved(text, texts):
+                    missing[(screen, label[:60])] = tuple(lines)
+    assert missing == {key: entry["lines"] for key, entry in GATE_A_LEFT_OUT.items()}

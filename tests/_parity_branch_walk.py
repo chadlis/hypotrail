@@ -195,14 +195,20 @@ def served_texts(calls) -> list[str]:
     return texts
 
 
-def served(twin_text: str, texts, *, data_line=lambda line: False) -> bool:
-    """Whether the tools served the twin's own text: each of its lines, figures masked, inside one served text.
+def twin_lines(twin_text: str) -> list[str]:
+    """The twin text's lines, stripped, as its reader sees them (cited segments joined), empty lines left out."""
+    return [line.strip() for line in unserialized(twin_text).split("\n") if line.strip()]
 
-    A line that holds the reference Study's rows (`data_line`) cannot equal a synthetic Study's and is not looked for.
-    """
+
+def unserved(twin_text: str, texts) -> list[str]:
+    """The twin text's lines that no served text holds, figures masked, each by its exact text."""
     bodies = [masked(text) for text in texts]
-    lines = [line.strip() for line in unserialized(twin_text).split("\n") if line.strip() and not data_line(line.strip())]
-    return bool(lines) and all(any(masked(line) in body for body in bodies) for line in lines)
+    return [line for line in twin_lines(twin_text) if not any(masked(line) in body for body in bodies)]
+
+
+def served(twin_text: str, texts) -> bool:
+    """Whether the tools served the twin's own text: each of its lines, figures masked, inside one served text."""
+    return bool(twin_lines(twin_text)) and unserved(twin_text, texts) == []
 
 
 def twin_chat(screen: str) -> list:

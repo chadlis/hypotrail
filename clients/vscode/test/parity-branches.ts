@@ -201,6 +201,10 @@ export async function walkBranch(call: Call, request: Request): Promise<Branch> 
         message: message(readObject(current), first, own, true), probes: [], advances: [],
       };
       branch.events.push(event);
+      // A fold the pause offers is read with its own part, at the pause's sequence, as the guide reads it (guide §4).
+      if (pause.data_card_fold != null) {
+        await use(READ, { part: "fold", fold: "data_card", at_sequence: pause.data_card_fold.write_sequence });
+      }
       first = false;
       if (move.look !== false) {
         const named = await read({ step: pause.id });
