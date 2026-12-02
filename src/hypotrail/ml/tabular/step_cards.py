@@ -24,6 +24,7 @@ import statistics
 from ...core import artifacts, canonical, explorations
 from ...core import study as layout
 from ...core.cite import CitedValue, NamedValue, Segment, Unavailable, fill, fmt_number, parse_path
+from ...core.errors import InvalidInputError
 from ...core.journey import adoption_label
 from ..partitions import DEV, PUBLIC_CHECK
 
@@ -367,9 +368,9 @@ def _auto_mpg_timeline(x: Evidence, *, slider: bool) -> dict | None:
         return None
     kept, excluded, _ = _availability(x)
     columns = [
-        {"column": name, "name": _column(name), "group": group, "known_at": milestone, "reason": reason,
+        {"column": name, "name": _column(name), "group": group, "known_at": milestone, "reason": None if name in kept else reason,
          "state": "kept" if name in kept else "excluded" if name in excluded else "not_feature",
-         "uncertain": name in excluded and milestone is None}
+         "uncertain": (name in kept or name in excluded) and milestone is None}
         for name, group, milestone, reason in _AUTO_MPG_DISPLAY
     ]
     stops = list(_AUTO_MPG_MILESTONES)
@@ -383,10 +384,11 @@ def _auto_mpg_timeline(x: Evidence, *, slider: bool) -> dict | None:
             "dropped": [col["column"] for col in features if col["known_at"] and col["known_at"] not in earlier],
             "uncertain": [col["column"] for col in features if col["known_at"] is None],
         })
+    decision_step = "prediction_time" if slider else "feature_availability"
     return {
         "status": "scenario_assumption", "slider": slider, "moment_after": "body", "columns": columns,
         "milestones": [{"id": name, "label": label} for name, label in _AUTO_MPG_MILESTONES.items()],
-        "positions": positions, "decided": bool(x.rows.get("feature_availability", {}).get("decision")),
+        "positions": positions, "decided": bool(x.rows.get(decision_step, {}).get("decision")),
     }
 
 
@@ -1651,15 +1653,20 @@ def data(x: Evidence) -> dict:
     dictionary = [{"name": name, "role": column["role"], "type": column["type"], "group": column.get("group"),
                    "unit": column.get("unit")} for name, column in columns.items()]
     sample = None
-    # Only a completed `explore` write records the look, as `exploration_records.target_looks` counts it; the record must
-    # be of the Study's current revision and its frozen memberships, on the development rows.
-    for write in explorations.completed_writes(x.journal):
-        record = x.exploration(write.identifier) if write.identifier else None
-        if (
-            record and record["analysis"] == "data_card" and record["partition"] == DEV
-            and record["study_revision"] == x.spec["revision"]
-            and record["membership_sha256"] == x.declaration["memberships"]["sha256"]
-        ):
-            sample = {"result_id": write.identifier, **record["values"]["rows"]}
+    specs = {x.spec["revision"]: x.spec}
+    for write in explorations.completed_writes(x.journal, require_exact_marks=True):
+        header = explorations.read_header(x.study, write, specs, expected_target=True)
+        if header is None or header.metadata["analysis"] != "data_card":
+            continue
+        body = explorations.verify_body(header)
+        if body is None:
+            continue
+        try:
+            rows = canonical.loads(body.data)["values"]["rows"]
+            if not isinstance(rows, dict):
+                continue
+        except (InvalidInputError, TypeError, KeyError):
+            continue
+        sample = {**rows, "result_id": write.identifier}
     return {"target": {"column": x.target, "unit": x.unit}, "development": {"rows": x.dev}, "columns": dictionary,
             "sample": sample}
