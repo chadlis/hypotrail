@@ -35,7 +35,7 @@ def opened_study(tmp_path, monkeypatch, request):
     if request.param != "event":
         code, result, _ = fit(study, "linear", request_id="legacy-final-metadata")
         assert code == 0
-        # The real journal contains the run's begin/end positions. Substitute just its manifest's partition.
+        # The real journal contains the Attempt's begin/end positions. Substitute just its manifest's partition.
         recorded = layout.read_manifest(study, result["attempt"]["attempt_id"])
         recorded["effective_config"]["partition"] = "public_check"
         if request.param == "interrupted":
@@ -50,6 +50,10 @@ def opened_study(tmp_path, monkeypatch, request):
 
 def test_the_person_can_adopt_a_different_threshold_after_opening(opened_study):
     study, opened_at, _ = opened_study
+    current = command("journey", "--study", study, "--part", "pause", "--step", "current")
+    assert "revisable_criterion" not in current
+    named = command("journey", "--study", study, "--part", "pause", "--step", "success_criterion")
+    assert named["revisable_criterion"] == "mae_reduction:0.1"
     arguments = (
         "journey", "answer", "--study", study, "--pause", "success_criterion", "--option", "adopt",
         "--value", "0.2", "--channel", "chat_relayed", "--words", "I want a twenty percent reduction.",
