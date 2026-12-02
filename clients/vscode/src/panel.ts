@@ -120,9 +120,10 @@ export async function openStudyRoute(next: Target): Promise<void> {
     if (!panelFor(next)) return;
     const opened = panel!;
     opened.title = `Hypotrail · ${path.basename(next.study)}`;
+    const learningLayer = vscode.workspace.getConfiguration("hypotrail").get<boolean>("learningLayer", true) !== false;
     const receiver = journeyReceiver(result, async (since) => readPanel(await readStatus(), since), (message) => {
       if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
-    }, { study: next.study, themes, clipboard: (text) => vscode.env.clipboard.writeText(text) });
+    }, { study: next.study, themes, clipboard: (text) => vscode.env.clipboard.writeText(text), learningLayer });
     journey = receiver;
     refresh = () => {
       if (panel === opened && journey === receiver) void receiver.refresh();
@@ -133,6 +134,7 @@ export async function openStudyRoute(next: Target): Promise<void> {
   } finally {
     if (watch !== watching) watch?.dispose();
   }
+
 }
 
 export function openStationsPanel(): void {

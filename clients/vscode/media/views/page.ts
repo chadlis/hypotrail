@@ -492,6 +492,25 @@
   }
 
 
+  // --- tools (§6.7) -----------------------------------------------------------------------------------
+
+  function drawer(ctx: any, id: any, summary: any, content: any, stage: any) {
+    return ctx.fold(`t-${id}`, { summary, className: 'ht-drawer ht-p',
+      attrs: { 'data-drawer': id, 'data-anchor': `tools:${id}`, 'data-stage': stage === 'v0' ? null : stage } }, content);
+  }
+
+  // T35 draws the notions drawer and the "How this panel works" fold; the data, What if? and deliverables drawers come with
+  // later tickets. The companion's page model lists the notions drawer from v3 with the learning layer on (lib/models/page.js).
+  function toolsBlock(ctx?: any, page?: any) {
+    const c = C();
+    const drawers = ctx.atLeast('v3') && ctx.learningLayer !== false
+      ? [drawer(ctx, 'notions', c.drawers.notions, () => (PARTS('learn').notions ? PARTS('learn').notions(ctx, page) : null), 'v3')] : [];
+    const how = ctx.fold('t-how', { summary: c.howItWorks, className: 'ht-drawer ht-p', attrs: { 'data-anchor': 'tools:how', 'data-how-panel': true } },
+      () => el('div', { className: 'ht-drawer-body' }, c.howIntro('v1', 'v2', 'v3').map((t: any) => el('p', { text: t }))));
+    return el('section', { className: 'ht-tools', 'data-block': 'tools', 'aria-labelledby': 'ht-tools-h' }, [
+      el('h2', { id: 'ht-tools-h', text: c.tools }), ...drawers, how]);
+  }
+
   // --- the page ----------------------------------------------------------------------------------------
 
   function loadingMain() {
@@ -532,7 +551,7 @@
   }
 
   // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
-  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, nowBlock];
+  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, nowBlock, toolsBlock];
 
   HT.register('page', { stage: 'v0', render });
 })(Hypotrail);
