@@ -14,6 +14,10 @@ env:
 jobs:
   pytest:
     runs-on: ubuntu-latest
+    # pytest loads no installed plugin of its own accord: each one the suite uses is named with -p in the pytest step
+    # (docs/parity/review-kit.md, Limits).
+    env:
+      PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,7 +41,7 @@ jobs:
       # The report goes to a random name under the runner's temporary folder. It stops only a forgery at a fixed path: the name is in pytest's argv.
       - id: junit
         run: echo "path=$RUNNER_TEMP/junit-$(openssl rand -hex 16).xml" >> "$GITHUB_OUTPUT"
-      - run: uv run --locked --all-extras pytest -n auto --dist loadfile -m "not branch_walk" --junitxml "${{ steps.junit.outputs.path }}"
+      - run: uv run --locked --all-extras pytest -p xdist -n auto --dist loadfile -m "not branch_walk" --junitxml "${{ steps.junit.outputs.path }}"
       # Every protected parity test of this job's share passed: none missing, skipped or xfailed (docs/parity/review-kit.md).
       - run: python3 -I scripts/parity/required_tests.py check --share "not branch_walk" --junit "${{ steps.junit.outputs.path }}"
 
@@ -62,6 +66,10 @@ jobs:
 
   branch-walk:
     runs-on: ubuntu-latest
+    # pytest loads no installed plugin of its own accord: each one the suite uses is named with -p in the pytest step
+    # (docs/parity/review-kit.md, Limits).
+    env:
+      PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -83,6 +91,6 @@ jobs:
       # The report goes to a random name under the runner's temporary folder. It stops only a forgery at a fixed path: the name is in pytest's argv.
       - id: junit
         run: echo "path=$RUNNER_TEMP/junit-$(openssl rand -hex 16).xml" >> "$GITHUB_OUTPUT"
-      - run: uv run --locked --all-extras pytest -n auto --dist loadfile -m branch_walk --junitxml "${{ steps.junit.outputs.path }}"
+      - run: uv run --locked --all-extras pytest -p xdist -n auto --dist loadfile -m branch_walk --junitxml "${{ steps.junit.outputs.path }}"
       # Every protected parity test of this job's share passed: none missing, skipped or xfailed (docs/parity/review-kit.md).
       - run: python3 -I scripts/parity/required_tests.py check --share branch_walk --junit "${{ steps.junit.outputs.path }}"

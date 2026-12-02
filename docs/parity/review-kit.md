@@ -13,7 +13,7 @@ with the guide's tools only. It calls no model. CI runs it in the job `branch-wa
 ```sh
 uv sync --locked --all-extras
 (cd clients/vscode && npm ci && npm run compile)
-uv run --locked --all-extras pytest -n auto --dist loadfile -m branch_walk
+PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --locked --all-extras pytest -p xdist -n auto --dist loadfile -m branch_walk
 ```
 
 The walk's tests are `tests/test_parity_branch_*.py`; `tests/conftest.py` marks them `branch_walk`, and the job `pytest` leaves them out.
@@ -81,7 +81,9 @@ also holds no `[`, `]`, backquote, `!`, and no control or format character (Unic
 `conftest.py` at any depth and the configuration files pytest 9.2 reads by name (`pytest.toml`, `.pytest.toml`, `pytest.ini`,
 `.pytest.ini`, `tox.ini`, `setup.cfg`) change how pytest runs and reports, so any change to them fails, an addition included. In `pyproject.toml`, the tables `[tool.pytest]` (with `[tool.pytest.ini_options]`) and
 `[project.entry-points.pytest11]` are compared, parsed, at the merge base and the head: a change to them fails, and other changes to
-`pyproject.toml`, such as dependencies, pass. On a push to `main`, the check fails when two rows of `docs/parity/table.md` hold the
+`pyproject.toml`, such as dependencies, pass. uv installs the environment the suite runs in, so its own configuration is frozen the
+same way: any change to `uv.toml` or `.python-version` fails, an addition included, and the table `[tool.uv]` of `pyproject.toml`
+(with `[tool.uv.sources]`) is compared, parsed, like the pytest tables. On a push to `main`, the check fails when two rows of `docs/parity/table.md` hold the
 same ID, as two pull requests can each add one.
 
 - `tests/fixtures/parity/**`
@@ -105,6 +107,8 @@ same ID, as two pull requests can each add one.
 - `.pytest.ini`
 - `tox.ini`
 - `setup.cfg`
+- `uv.toml`
+- `.python-version`
 
 `scripts/parity/**` covers the layer scripts, the live demo and the guard included. `docs/parity/**` covers this kit and the
 parity README, which names the approved reference. `tests/conftest.py` decides which tests the
@@ -132,7 +136,7 @@ sees the list.
 ## Required tests
 
 `tests/fixtures/parity/required-tests.txt` lists the node ID of every test in the protected test files, as collected when the
-guard landed. It was written by `uv run --locked --all-extras python -I scripts/parity/required_tests.py write`. A new
+guard landed and again when the plugin autoload route closed. It was written by `uv run --locked --all-extras python -I scripts/parity/required_tests.py write`. A new
 `conftest.py`, a pyproject option or a marker could leave a protected test out without touching a protected file, so each CI job
 checks the outcome instead: `pytest` and `branch-walk` each write their JUnit report to a random name under `$RUNNER_TEMP`, outside
 the checkout, and their last step runs `python3 -I scripts/parity/required_tests.py check --share "not branch_walk"` or
@@ -140,7 +144,7 @@ the checkout, and their last step runs `python3 -I scripts/parity/required_tests
 its share is missing from its report, skipped, xfailed, failed or in error. The share follows the rule of `tests/conftest.py`
 (`test_parity_branch_*.py` runs in `branch-walk`), and a test checks that both give the same split.
 
-The manifest is protected, so it does not grow. A parity test added later in a new file is not required by this check; its own job
+The manifest is protected, so it grows only in a pull request that carries the label `review-layer`. A parity test added later in a new file is not required by this check; its own job
 still runs it.
 
 ## Changes that need the label `review-layer`
@@ -151,6 +155,8 @@ These changes fail the guard without the owner's label `review-layer`:
 - any change to a `conftest.py`, at any depth, an added one included;
 - any change to the pytest tables of `pyproject.toml`;
 - adding a pytest configuration file, such as `setup.cfg` or `tox.ini`;
+- any change to `uv.toml` or `.python-version`, an added one included;
+- any change to the table `[tool.uv]` of `pyproject.toml`, `[tool.uv.sources]` and `override-dependencies` included;
 - a symlink or a gitlink under a protected path;
 - a new row of `docs/parity/table.md` that breaks its rules above, or any other line added to it;
 - fixing a duplicate ID in `docs/parity/table.md`, which changes an existing line.
@@ -166,11 +172,15 @@ These changes fail the guard without the owner's label `review-layer`:
   adds. That code runs in CI and can forge results: for example a plugin installed some other way, or a process that rewrites the
   JUnit report after pytest exits. Layer 3 (pending, #507) and the owner's review cover that. Routes that need code in the pull
   request and that the guard does not see: `pytest_plugins` in a test module and a `src/sitecustomize.py`.
-- A declarative route stays open, for the owner to decide. pytest autoloads every installed `pytest11` entry point, and
-  `.github/workflows/tests.yml` does not set `PYTEST_DISABLE_PLUGIN_AUTOLOAD`. So the guard passes a plugin dependency added in
-  `pyproject.toml` and `uv.lock`, a local path package included, and a swap of pytest itself through `[tool.uv.sources]`,
-  `override-dependencies` or a `uv.toml`. The likely fix is `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1` with an explicit `-p` for each
-  plugin the suite uses, and freezing `[tool.uv]` and `uv.toml`.
+- The declarative plugin route is closed ([comment 7342887425 on chadlis/hypotrail#75](https://github.com/chadlis/hypotrail/issues/75#issuecomment-7342887425),
+  item 3). The jobs `pytest` and `branch-walk` set `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, so pytest loads no installed `pytest11`
+  entry point of its own accord, and their pytest step names each plugin the suite uses with `-p`: `-p xdist` only.
+  `tests/test_parity_plugin_autoload.py` runs each job's pytest command beside a planted `pytest11` plugin and checks that it is
+  not loaded. The guard freezes `[tool.uv]`, `uv.toml` and `.python-version`, through which uv could swap pytest itself.
+- What stays possible: a plugin named with `-p` is trusted by name. pytest loads `-p xdist` from any installed `pytest11` entry
+  point named `xdist`, so a dependency that replaces `pytest-xdist`, or a new one that declares an entry point of that name, is
+  still a route, as is a dependency change that installs another pytest. A dependency change in `pyproject.toml` and `uv.lock`
+  passes the guard, so no guard covers it: layer 3 (pending, #507) and the owner's review read the `uv.lock` diff.
 - The random name of each JUnit report under `$RUNNER_TEMP` stops only a forgery at a fixed path: the name is in pytest's argv.
 - `main` has no branch protection: the check takes effect only once the owner makes `protected-files` a required check.
 

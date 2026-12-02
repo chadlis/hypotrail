@@ -90,6 +90,10 @@ EXACT_SOURCE_CHECKOUT = """\
 PYTEST_JOB_AT_THE_BASE = """\
   pytest:
     runs-on: ubuntu-latest
+    # pytest loads no installed plugin of its own accord: each one the suite uses is named with -p in the pytest step
+    # (docs/parity/review-kit.md, Limits).
+    env:
+      PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
     steps:
 """ + EXACT_SOURCE_CHECKOUT + """\
       - uses: astral-sh/setup-uv@v6
@@ -108,7 +112,7 @@ PYTEST_JOB_AT_THE_BASE = """\
       # The report goes to a random name under the runner's temporary folder. It stops only a forgery at a fixed path: the name is in pytest's argv.
       - id: junit
         run: echo "path=$RUNNER_TEMP/junit-$(openssl rand -hex 16).xml" >> "$GITHUB_OUTPUT"
-      - run: uv run --locked --all-extras pytest -n auto --dist loadfile -m "not branch_walk" --junitxml "${{ steps.junit.outputs.path }}"
+      - run: uv run --locked --all-extras pytest -p xdist -n auto --dist loadfile -m "not branch_walk" --junitxml "${{ steps.junit.outputs.path }}"
       # Every protected parity test of this job's share passed: none missing, skipped or xfailed (docs/parity/review-kit.md).
       - run: python3 -I scripts/parity/required_tests.py check --share "not branch_walk" --junit "${{ steps.junit.outputs.path }}"
 """
@@ -136,14 +140,17 @@ def test_the_workflow_has_a_second_job_that_sets_up_node_22_and_runs_npm_ci_and_
 
 
 # The pytest options a CI step may give: each takes one value, and none of them leaves a test file out.
-PYTEST_OPTIONS = ("-n", "--dist", "-m", "--junitxml")
+PYTEST_OPTIONS = ("-p", "-n", "--dist", "-m", "--junitxml")
+# The plugins a CI step may name with `-p`: another plugin could leave a test file out.
+PYTEST_PLUGINS = ("xdist",)
 
 
 def _pytest_marks(job: str) -> list:
     """The `-m` expression of each pytest step of a job ("" for a step that selects every test), read from its whole command.
 
     A line of the job that names pytest outside a comment and is not a plain `uv run` pytest step, or a step with any argument
-    but the options above (`--ignore`, `--deselect`, `-k`, a path...), gives `None`: the job then cannot be said to run a file.
+    but the options above (`--ignore`, `--deselect`, `-k`, a path, `-p` with another plugin...), gives `None`: the job then
+    cannot be said to run a file.
     """
     marks = []
     for line in job.splitlines()[1:]:
@@ -160,6 +167,9 @@ def _pytest_marks(job: str) -> list:
                 expression = None
                 break
             value = words.pop(0)
+            if option == "-p" and value not in PYTEST_PLUGINS:
+                expression = None
+                break
             if option == "-m":
                 expression = value
         marks.append(expression)
@@ -218,6 +228,7 @@ def test_a_planted_workflow_runs_a_test_file_in_no_job_or_in_two(change, file, j
     "--deselect tests/test_parity_branch_trunk.py::test_each_refusal_names_its_code_and_writes_nothing",
     "-k 'not trunk'",
     "-knot_trunk",
+    "-p forge",
 ])
 def test_a_branch_walk_command_that_leaves_a_test_out_fails_the_one_job_check(planted):
     text = WORKFLOW.read_text(encoding="utf-8").replace("-m branch_walk", f"-m branch_walk {planted}")
