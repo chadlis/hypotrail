@@ -17,6 +17,7 @@ MAIN_NODES = [
     "tests/test_parity_walk.py::test_one",
     "tests/test_parity_walk.py::test_two[G\\u20112-x]",
     "tests/test_parity_walk.py::TestKept::test_three",
+    "tests/test_parity_walk.py::test_four[tests/x.py::Kept::y-<skipped type=\"pytest.skip\">-z]",
 ]
 WALK_NODES = ["tests/test_parity_branch_trunk.py::test_walk"]
 PASSED = ""
@@ -26,10 +27,13 @@ FAILED = '<failure message="assert 0 == 1">assert 0 == 1</failure>'
 
 
 def junit(path, outcomes):
-    """A JUnit report as pytest writes it, one testcase per {node ID: the child element of its outcome}."""
+    """A JUnit report as pytest writes it, one testcase per {node ID: the child element of its outcome}. A parametrize ID, after the
+    first "[", may hold "::" of its own."""
     cases = []
     for node, child in outcomes.items():
-        file, *rest = node.split("::")
+        path_part, bracket, params = node.partition("[")
+        file, *rest = path_part.split("::")
+        rest[-1] += bracket + params
         classname = ".".join([file[: -len(".py")].replace("/", "."), *rest[:-1]])
         cases.append(f"<testcase classname={quoteattr(classname)} name={quoteattr(rest[-1])} time=\"0.1\">{child}</testcase>")
     path.write_text(
@@ -53,7 +57,7 @@ def check(tmp_path, share, outcomes, nodes=MAIN_NODES + WALK_NODES):
 def test_each_job_passes_when_every_node_of_its_share_passed_and_ignores_the_other_share(tmp_path):
     main = check(tmp_path, "not branch_walk", {node: PASSED for node in MAIN_NODES})
     assert main.returncode == 0, main.stdout + main.stderr
-    assert "REQUIRED_TESTS_PASSED 3" in main.stdout
+    assert "REQUIRED_TESTS_PASSED 4" in main.stdout
     walk = check(tmp_path, "branch_walk", {node: PASSED for node in WALK_NODES} | {"tests/test_other.py::test_x": SKIPPED})
     assert walk.returncode == 0, walk.stdout + walk.stderr
     assert "REQUIRED_TESTS_PASSED 1" in walk.stdout

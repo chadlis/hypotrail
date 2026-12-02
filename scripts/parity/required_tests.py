@@ -34,9 +34,10 @@ def read_manifest(path):
 
 
 def junit_key(node):
-    """(classname, name) of a node ID as pytest's JUnit report writes them."""
-    file, *rest = node.split("::")
-    return ".".join([file[: -len(".py")].replace("/", "."), *rest[:-1]]), rest[-1]
+    """(classname, name) of a node ID as pytest's JUnit report writes them. A parametrize ID, after the first "[", may hold "::"."""
+    path_part, bracket, params = node.partition("[")
+    file, *rest = path_part.split("::")
+    return ".".join([file[: -len(".py")].replace("/", "."), *rest[:-1]]), rest[-1] + bracket + params
 
 
 def outcomes(report):
