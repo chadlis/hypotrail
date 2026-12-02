@@ -7,6 +7,7 @@ Attempt, a write read with `--since`, and a reopening (a development Assessment 
 """
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -34,6 +35,21 @@ def _journey(study, *more):
     code, read, err = run_json("journey", "--study", study, *more)
     assert code == 0 and err == "", read
     return read
+
+
+def _panel_probe(read, expected, *, before=None):
+    client = ROOT / "clients" / "vscode"
+    hook = client / "out" / "test" / "vscode-stub-hook.js"
+    harness = client / "out" / "test" / "journey-todo-e2e.js"
+    node = shutil.which("node")
+    assert node and hook.is_file() and harness.is_file(), "Compile the VS Code client before running the panel test."
+    env = {key: os.environ[key] for key in ("PATH", "HOME", "TMPDIR", "HYPOTRAIL_CHROME") if key in os.environ}
+    result = subprocess.run(
+        [node, "--require", str(hook), str(harness)], cwd=client, env=env,
+        input=json.dumps({"read": read, "before": before, "expected": expected}),
+        capture_output=True, text=True, timeout=120,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 @pytest.fixture(scope="module")
@@ -113,6 +129,7 @@ def test_after_a_write_since_lists_each_change_in_the_old_engines_sentence(walke
     # The twin's digest says the same of the same Decision, to the person.
     twin = next(item for item in _twin_items("03-feature_availability-pause") if item["kind"] == "confirmed")
     assert twin["junior_text"] == read["since"][0]["text"]
+    _panel_probe(read, {"kind": "since", "text": twin["junior_text"]}, before=_kept("02-prediction_time-pause"))
 
 
 def test_after_the_exploration_since_names_each_analysis_as_the_old_digest_did(walked):
@@ -232,6 +249,8 @@ def test_an_attempt_killed_mid_way_is_to_handle_until_its_configuration_is_fitte
         }],
     }]
 
+    _panel_probe(read, {"kind": "execution", "text": "A run of the baseline model stopped before it finished, and its outcome is unknown. It is not in progress and does not restart by itself; you will be asked before it is recorded as interrupted."})
+
     before = read["write_sequence"]
     code, _, err = run_json("recover", "--study", study, "--attempt", attempt["attempt_id"], "--read-sequence", str(before))
     assert code == 0 and err == ""
@@ -290,6 +309,10 @@ def test_a_decision_that_came_back_is_to_handle_with_the_old_reconfirmation_sent
     assert item["decisions"][1]["text"] == (
         "Your answer on the model choice must be confirmed again: something it depends on changed after you confirmed it."
     )
+    _panel_probe(read, {"kind": "reopened", "text": [
+        "Your answer on the variant to compare must be confirmed again: something it depends on changed after you confirmed it.",
+        "Your answer on the model choice must be confirmed again: something it depends on changed after you confirmed it.",
+    ]})
     change, = read["since"]
     assert (change["kind"], change["activity"]) == ("result_replaced", "evaluate.regression")
     assert change["text"] == "The model evaluation was replaced. " + DIGEST["effects"]["reconfirm_many"].format(
