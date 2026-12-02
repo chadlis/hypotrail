@@ -567,6 +567,9 @@
     const c = C();
     const drawers = ctx.atLeast('v3') && ctx.learningLayer !== false
       ? [drawer(ctx, 'notions', c.drawers.notions, () => (PARTS('learn').notions ? PARTS('learn').notions(ctx, page) : null), 'v3')] : [];
+    if (ctx.atLeast('v2') && PARTS('whatif').available?.(ctx.snapshot)) {
+      drawers.unshift(drawer(ctx, 'whatif', c.drawers.whatif, () => PARTS('whatif').body(ctx), 'v2'));
+    }
     const how = ctx.fold('t-how', { summary: c.howItWorks, className: 'ht-drawer ht-p', attrs: { 'data-anchor': 'tools:how', 'data-how-panel': true } },
       () => el('div', { className: 'ht-drawer-body' }, c.howIntro('v1', 'v2', 'v3').map((t: any) => el('p', { text: t }))));
     return el('section', { className: 'ht-tools', 'data-block': 'tools', 'aria-labelledby': 'ht-tools-h' }, [

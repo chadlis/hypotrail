@@ -1213,14 +1213,14 @@ def _journey(args) -> int:
         picked = args.step = waiting["id"]
     if error := journey.argument_error(args.step, args.value, part=args.part):
         args.journey_parser.error(error)
-    if args.part in ("data", "evidence") and not args.json:
-        args.journey_parser.error("The data and evidence parts are read with --json.")
+    if args.part in ("data", "evidence", "whatif") and not args.json:
+        args.journey_parser.error("The data, evidence and whatif parts are read with --json.")
     read = journey.read(
         args.study, spec, workload, part=args.part, since=args.since, language=args.lang,
         step=args.step, value=args.value, quality_part=args.quality_part, at_sequence=args.at_sequence,
         opening_history=args.opening_history,
     )
-    if args.part in ("data", "evidence"):
+    if args.part in ("data", "evidence", "whatif"):
         # The panel's views of the registered values (#306): a JSON object, never a chat answer.
         print(json.dumps({"ok": True, **read}, ensure_ascii=False, separators=(",", ":")))
         return EXIT_OK
