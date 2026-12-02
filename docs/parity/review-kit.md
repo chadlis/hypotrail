@@ -12,8 +12,8 @@ with the guide's tools only. It calls no model. CI runs it in the job `branch-wa
 
 ```sh
 uv sync --locked --all-extras
-(cd clients/vscode && npm ci && npm run compile)
-PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --locked --all-extras pytest -p xdist -n auto --dist loadfile -m branch_walk
+(cd clients/vscode && npm ci --ignore-scripts && npm run compile)
+unset PYTEST_PLUGINS PYTEST_ADDOPTS; PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --locked --all-extras pytest -p xdist -n auto --dist loadfile -m branch_walk
 ```
 
 The walk's tests are `tests/test_parity_branch_*.py`; `tests/conftest.py` marks them `branch_walk`, and the job `pytest` leaves them out.
@@ -180,7 +180,20 @@ These changes fail the guard without the owner's label `review-layer`:
 - What stays possible: a plugin named with `-p` is trusted by name. pytest loads `-p xdist` from any installed `pytest11` entry
   point named `xdist`, so a dependency that replaces `pytest-xdist`, or a new one that declares an entry point of that name, is
   still a route, as is a dependency change that installs another pytest. A dependency change in `pyproject.toml` and `uv.lock`
-  passes the guard, so no guard covers it: layer 3 (pending, #507) and the owner's review read the `uv.lock` diff.
+  passes the guard, so no guard covers it: layer 3 (pending, #507) and the owner's review read the diffs of `pyproject.toml`
+  and `uv.lock` both, as the next two items say why.
+- Any Python dependency can ship a `.pth` file, whose import lines run at every start of the interpreter, pytest's included. Such
+  a dependency runs code before pytest without being a plugin, and autoload being disabled does not stop it.
+- `[build-system] requires` in `pyproject.toml` is not in `uv.lock`: `uv sync` builds the project with it. A change there shows
+  only in the `pyproject.toml` diff, so a reviewer reads that diff as well as the `uv.lock` one.
+- The npm route is closed. `npm ci` ran the install scripts of every client dependency before pytest, and one could append
+  `PYTEST_PLUGINS` or `PYTEST_ADDOPTS` to `$GITHUB_ENV`: either loads a plugin by name even with autoload disabled. The jobs
+  `pytest` and `branch-walk` now run `npm ci --ignore-scripts`, and their pytest and required-tests steps start with
+  `unset PYTEST_PLUGINS PYTEST_ADDOPTS`. `tests/test_parity_plugin_autoload.py` runs each pytest step's script with both
+  variables naming a planted plugin and checks that it is not loaded. What stays possible: `npm run compile` still runs code from
+  the client's dependencies (`tsc`) and the scripts of `clients/vscode/package.json`, and that code can write any other variable
+  to `$GITHUB_ENV` or a folder to `$GITHUB_PATH`. A change to `clients/vscode/package.json` or `package-lock.json` passes the
+  guard: layer 3 and the owner's review read it.
 - The random name of each JUnit report under `$RUNNER_TEMP` stops only a forgery at a fixed path: the name is in pytest's argv.
 - `main` has no branch protection: the check takes effect only once the owner makes `protected-files` a required check.
 

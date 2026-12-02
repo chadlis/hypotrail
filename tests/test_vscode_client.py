@@ -100,21 +100,24 @@ PYTEST_JOB_AT_THE_BASE = """\
         with:
           python-version: "3.13"
       - run: uv sync --locked --all-extras
-      # The run tool's end-to-end test drives the compiled VS Code client with Node.
+      # The run tool's end-to-end test drives the compiled VS Code client with Node. No install script runs: one could write
+      # to $GITHUB_ENV before pytest (docs/parity/review-kit.md, Limits).
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: npm ci && npm run compile
+      - run: npm ci --ignore-scripts && npm run compile
         working-directory: clients/vscode
       # Offline: the suite blocks outbound network in every test. No secret is
       # passed, so no live model call can run here (AGENTS.md).
       # The branch walk runs in the job branch-walk, beside this one (tests/conftest.py).
       # The report goes to a random name under the runner's temporary folder. It stops only a forgery at a fixed path: the name is in pytest's argv.
+      # An earlier step can append PYTEST_PLUGINS or PYTEST_ADDOPTS to $GITHUB_ENV, and either loads a plugin by name, so the
+      # pytest and required-tests steps clear them (docs/parity/review-kit.md, Limits).
       - id: junit
         run: echo "path=$RUNNER_TEMP/junit-$(openssl rand -hex 16).xml" >> "$GITHUB_OUTPUT"
-      - run: uv run --locked --all-extras pytest -p xdist -n auto --dist loadfile -m "not branch_walk" --junitxml "${{ steps.junit.outputs.path }}"
+      - run: unset PYTEST_PLUGINS PYTEST_ADDOPTS && uv run --locked --all-extras pytest -p xdist -n auto --dist loadfile -m "not branch_walk" --junitxml "${{ steps.junit.outputs.path }}"
       # Every protected parity test of this job's share passed: none missing, skipped or xfailed (docs/parity/review-kit.md).
-      - run: python3 -I scripts/parity/required_tests.py check --share "not branch_walk" --junit "${{ steps.junit.outputs.path }}"
+      - run: unset PYTEST_PLUGINS PYTEST_ADDOPTS && python3 -I scripts/parity/required_tests.py check --share "not branch_walk" --junit "${{ steps.junit.outputs.path }}"
 """
 
 
@@ -156,7 +159,7 @@ def _pytest_marks(job: str) -> list:
     for line in job.splitlines()[1:]:
         if not re.search(r"\bpytest\b", line) or line.strip().startswith("#"):
             continue
-        step = re.fullmatch(r"\s+- run: uv run --locked --all-extras pytest((?: .*)?)", line)
+        step = re.fullmatch(r"\s+- run: (?:unset PYTEST_PLUGINS PYTEST_ADDOPTS && )?uv run --locked --all-extras pytest((?: .*)?)", line)
         if step is None:
             marks.append(None)
             continue
