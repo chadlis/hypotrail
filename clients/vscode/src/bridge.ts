@@ -33,7 +33,7 @@ export function readStudy(root: string, study: string, since?: number): Promise<
   return start(root, args, contract.read_timeout_ms);
 }
 
-export type JourneyPart = "pause" | "cards" | "path" | "glossary" | "all";
+export type JourneyPart = "pause" | "cards" | "path" | "glossary" | "all" | "data";
 
 export function readJourney(root: string, study: string, part: JourneyPart, step?: string, value?: string, since?: number): Promise<Outcome> {
   const args = ["journey", `--study=${study}`, `--part=${part}`];
