@@ -116,7 +116,7 @@ test("the panel pictures use the declared counts in the kept Split and Final tes
   ];
   for (const { state, development } of cases) {
     const records = await renderState(t, address, keptState(state));
-    const text = region(records, PICTURE).filter((record) => record.tag === "text").map((record) => record.text.join(""));
+    const text = region(records, PICTURE).filter((record) => record.tag === "text").map((record) => record.text);
     assert.ok(text.includes(development), `${state} shows the declared development count`);
     assert.ok(text.includes("40"), `${state} shows the declared sealed count`);
   }
