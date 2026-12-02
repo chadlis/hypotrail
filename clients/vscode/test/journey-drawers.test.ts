@@ -11,7 +11,12 @@ test("the end uses the recorded conclusion and cited aggregate cells, with read-
   const study = structuredClone(keptState("18-done"));
   study.claims = {
     conclusion: { text: "The study supports a limited use.", status: "exploratory" },
-    unit: "mpg",
+    metric: "mae", unit: "mpg",
+    criterion: {
+      development: { status: "met", bound: { text: "4.00", value: 4, minimum: 0.2, reference: 5,
+        path: "tabular.models.control.mae", record_id: "development-cmp" } },
+      final: { status: "not_met", bound: null },
+    },
     configurations: [{
       configuration: "linear", chosen: true,
       development: { text: "3.69 [2.78 ; 4.12]", record_id: "development-cmp", path: "tabular.models.candidate.mae", value: 3.69 },
@@ -29,6 +34,9 @@ test("the end uses the recorded conclusion and cited aggregate cells, with read-
   assert.equal(await page.evaluate(`document.querySelector('[data-claim-status]').textContent`), "exploratory");
   assert.match(await page.evaluate(`document.querySelector('[data-block="now"] table').textContent`), /criterion revised after the final test was opened/);
   assert.ok(await page.evaluate(`document.querySelector('[data-result-id="development-cmp"]')`));
+  assert.match(await page.evaluate(`document.querySelector('[data-block="now"] table caption').textContent`), /MAE.*mpg/);
+  assert.match(await page.evaluate(`document.querySelector('[data-chosen-configuration] th').textContent`), /linear.*[Cc]hosen/);
+  assert.match(await page.evaluate(`document.querySelector('[data-claim-criterion]').textContent`), /met.*4\.00.*not met/i);
   assert.doesNotMatch(await page.evaluate(`document.querySelector('[data-block="now"]').textContent`), /Azure ML/);
   const drawer = `document.querySelector('[data-drawer="deliverables"]')`;
   await page.evaluate(`${drawer}.querySelector('summary').click()`);
