@@ -5,9 +5,11 @@ with no Node. Nothing here calls a model, and the CLI is run in process, offline
 """
 
 import json
+import os
 import re
 import shlex
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -196,12 +198,31 @@ def suite_files() -> list:
     return [name for name in tracked("tests") if re.fullmatch(r"tests/test_[^/]*\.py", name)]
 
 
-def not_in_one_job(text: str) -> dict:
-    """{test file: the jobs that run it} of the workflow `text`, for each file that runs in no job, in more than one, or in a
-    pytest step this check cannot read."""
+def not_in_one_job(text: str, *, collected: dict[str, set[str]] | None = None) -> dict:
+    """Report jobs for each file with an invalid workflow assignment or a different observed assignment."""
     jobs = set(workflow_jobs(text))
     running = {name: jobs_running(name, text) for name in suite_files()}
-    return {name: found for name, found in running.items() if len(found) != 1 or found[0] not in jobs}
+    faults = {name: found for name, found in running.items() if len(found) != 1 or found[0] not in jobs}
+    if collected is not None:
+        for name, planned in running.items():
+            observed = [job for job, files in collected.items() if name in files]
+            if name not in faults and observed != planned:
+                faults[name] = observed
+    return faults
+
+
+def collect_test_files(marker: str) -> set[str]:
+    """Read the selected file paths from a pytest collection without running the tests."""
+    env = os.environ.copy()
+    env.pop("PYTEST_PLUGINS", None)
+    env.pop("PYTEST_ADDOPTS", None)
+    env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-q", "--color=no", "-p", "xdist", "-m", marker, "tests"],
+        cwd=ROOT, env=env, capture_output=True, text=True, timeout=180,
+    )
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
+    return {line.split("::", 1)[0] for line in result.stdout.splitlines() if "::" in line}
 
 
 def test_every_test_file_runs_in_exactly_one_ci_job():
@@ -210,6 +231,8 @@ def test_every_test_file_runs_in_exactly_one_ci_job():
     files = suite_files()
     assert len(files) > 200 and any(in_branch_walk(name) for name in files)
     assert not_in_one_job(text) == {}
+    collected = {"pytest": collect_test_files(f"not {BRANCH_WALK}"), "branch-walk": collect_test_files(BRANCH_WALK)}
+    assert not_in_one_job(text, collected=collected) == {}
     walk = next(name for name in files if in_branch_walk(name))
     assert jobs_running(walk, text) == ["branch-walk"] and jobs_running("tests/test_repo_rules.py", text) == ["pytest"]
 
