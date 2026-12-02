@@ -214,6 +214,22 @@ def test_every_test_file_runs_in_exactly_one_ci_job():
     assert jobs_running(walk, text) == ["branch-walk"] and jobs_running("tests/test_repo_rules.py", text) == ["pytest"]
 
 
+def test_the_one_job_check_detects_files_collected_in_the_wrong_job():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    files = suite_files()
+    ordinary = {name for name in files if not in_branch_walk(name)}
+    walk = set(files) - ordinary
+    missing = "tests/test_repo_rules.py"
+    moved = "tests/test_vscode_client.py"
+    shared = "tests/test_handbook.py"
+    collected = {"pytest": ordinary - {missing, moved}, "branch-walk": walk | {moved, shared}}
+    assert not_in_one_job(text, collected=collected) == {
+        shared: ["pytest", "branch-walk"],
+        missing: [],
+        moved: ["branch-walk"],
+    }
+
+
 @pytest.mark.parametrize("change, file, jobs", [
     # Without the job branch-walk the walk runs nowhere; without the deselection it runs twice.
     (lambda text: text.split("\n  branch-walk:\n")[0], "tests/test_parity_branch_trunk.py", []),
