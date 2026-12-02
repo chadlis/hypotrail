@@ -349,6 +349,8 @@ def read(
     if quality_read:
         if journal and journal[-1]["phase"] == write_journal.BEGIN:
             raise _quality_unavailable()
+    if card_read and journal and journal[-1]["phase"] == write_journal.BEGIN:
+        raise _data_card_unavailable()
     declaration = canonical.loads(artifacts.read_verified(study, workload))
     content = _catalog("steps")
     copy = _catalog("texts")["python"]
@@ -483,7 +485,7 @@ def read(
     current = steps["current"]
     if card_read:
         if current is None or current["step"] != _DISCOVER_DATA:
-            raise InvalidInputError("NO_DATA_CARD", "The current pause has no data card fold.", stage="journey")
+            raise _data_card_unavailable()
         facts = {"observation_unit": copy["feature_and_measure_proposals"]["feature_observation_unit"]} if (
             declaration["data_source"] == AUTO_MPG_DATA_SOURCE
         ) else None
@@ -851,7 +853,8 @@ def _discover_digest(declaration, copy) -> list[str]:
 
 
 def _data_card_fold(spec, workload, declaration, copy, facts) -> dict:
-    """Step 1's data card, as the old `data --format text` laid it out, from the frozen Workload alone.
+    """Step 1's data card, as the old `data --format text` laid it out: the frozen Workload's counts and columns, and the
+    ported "One row" sentence of the Auto MPG data source.
 
     No record holds the development rows' per-column counts, repeated groups or sample before the step's Continue, and
     the Workload declares no column description: the card leaves out those lines and the descriptions after each name.
@@ -956,6 +959,10 @@ def _preparation_draft(study, spec, workload, evidence):
     kept_uncertain = applied_uncertain_features(workload, feature_history)
     draft = preprocessing_draft(workload, quality, distributions, kept_uncertain=kept_uncertain, column_order=order)
     return draft, kept_uncertain
+
+
+def _data_card_unavailable() -> InvalidInputError:
+    return InvalidInputError("NO_DATA_CARD", "The current pause has no data card fold.", stage="journey")
 
 
 def _quality_unavailable() -> InvalidInputError:

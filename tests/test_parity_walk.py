@@ -1139,6 +1139,50 @@ def test_the_data_card_fold_is_read_at_its_sequence_from_the_frozen_workload_onl
     assert tool.startswith("Study fold:") and json.loads(tool.split("\n", 1)[1])["segments"] == card["segments"]
 
 
+def _card_read(study, sequence):
+    return run_cli("journey", "--study", study, "--part", "data-card", "--at-sequence", sequence, "--json")
+
+
+def test_each_citation_of_the_data_card_resolves_in_the_evidence_part(tmp_path, monkeypatch):
+    """Every figure the card shows is served at its cited record and path, as the panel resolves a citation."""
+    study = late_walk_study(tmp_path, monkeypatch)
+    sequence = read_pause(study)["pause"]["data_card_fold"]["write_sequence"]
+    code, raw, err = _card_read(study, sequence)
+    assert (code, err) == (0, ""), raw
+    cited = [segment for segment in json.loads(raw)["segments"] if "record_id" in segment]
+    code, served, err = run_json("journey", "--study", study, "--part", "evidence", "--json")
+    assert (code, err) == (0, ""), served
+    by_id = served["values"]["byId"]
+    unresolved = []
+    for segment in cited:
+        node = by_id.get(segment["record_id"], {})
+        for key in segment["path"].split("."):
+            node = node.get(key) if isinstance(node, dict) else None
+        if node != segment["value"]:
+            unresolved.append((segment["record_id"], segment["path"], segment["value"], node))
+    assert len(cited) == 3 and unresolved == []
+
+
+def test_the_data_card_is_refused_while_a_write_is_in_progress_and_once_the_study_moved_on(tmp_path, monkeypatch):
+    study = late_walk_study(tmp_path, monkeypatch)
+    read = read_pause(study)
+    sequence = read["pause"]["data_card_fold"]["write_sequence"]
+    since = write_journal.since
+
+    def begun(*args, **kwargs):
+        current, journal = since(*args, **kwargs)
+        return current, [*journal, {"phase": write_journal.BEGIN, "command": "explore", "request_id": "synthetic-in-progress"}]
+
+    with monkeypatch.context() as patch:
+        patch.setattr(write_journal, "since", begun)
+        code, raw, _ = _card_read(study, sequence)
+    assert code != 0 and json.loads(raw)["error"]["code"] == "NO_DATA_CARD", raw
+    code, _ = late_answer(study, read, option="continue", request_id="synthetic-card-continue")
+    assert code == 0
+    code, raw, _ = _card_read(study, sequence)
+    assert code != 0 and json.loads(raw)["error"]["code"] == "STUDY_CHANGED", raw
+
+
 def test_the_quality_fold_parts_are_read_by_the_guides_tool(comparison_walk):
     _, reads, _, _ = comparison_walk
     for text, cli in zip(reads["08-quality-tool"], reads["08-quality-cli"], strict=True):
