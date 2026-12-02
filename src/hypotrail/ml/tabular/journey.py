@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
-from ...core import artifacts, canonical, decisions, explorations, journey as guide, study_write, write_journal
+from ...core import artifacts, canonical, decisions, deliverables as delivery, explorations, journey as guide, study_write, write_journal
 from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fill, fmt_number, parse_path
 from ...core.errors import IntegrityError, InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
@@ -760,7 +760,13 @@ def read(
             if not pending_opening["attempts"] and not final_pill["exposures"]:
                 final_pill["state"] = "sealed"
     look_count = looks
-    deliverables: list[dict] = []  # T19e records them
+    deliverables = delivery.states(study, journal)
+    path_read = part in ("path", "all")
+    handoff = next((entry for entry in deliverables if entry["name"] == "handoff"), None)
+    delivery_empty = (
+        {"deliverables_empty": evidence.copy["panel"]["page"]["notGeneratedYet"]}
+        if path_read and not deliverables else {}
+    )
     cards = {"schema_version": step_cards.SCHEMA, "current": None, "total": steps["total"], "steps": []}
     if part in ("cards", "all"):
         row_card = {"columns": declaration["columns"], "target": declaration["target_column"]}
@@ -789,6 +795,7 @@ def read(
             study, journal, steps, final_pill, look_count, bool(declaration["memberships"].get(PUBLIC_CHECK)),
         ) if part in ("path", "all") else [], **({"variants": step_cards.variants(evidence)} if part in ("path", "all") else {})},
         "deliverables": deliverables,
+        **delivery_empty,
         "pills": {
             # The chat's read (`--part pause`) keeps its bound: the limits and points come with the path's parts.
             "defensible": claims.defensible(steps, declaration, final_pill, copy, detailed=part in ("path", "all")),
@@ -799,7 +806,7 @@ def read(
         "predictions": step_cards.predictions(evidence) if part == "all" else [],
         **({"brief": step_cards.brief(evidence) if step_cards.now_step(steps) == _DISCOVER_DATA else None} if part == "all" else {}),
         "whatif": None,
-        "after": None,
+        "after": {"text": copy["after_study"]["handoff"], "handoff": handoff} if path_read and handoff else None,
         "claims": claims.claims(study, steps, declaration, comparison) if part in ("path", "all") else None,
     }
 
