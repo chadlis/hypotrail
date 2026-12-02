@@ -325,6 +325,57 @@ def test_planned_work_without_a_pause_does_not_ask_for_another_reply():
     assert "Keep tool-state notes about a null pause out of the chat." in instructions
 
 
+def test_a_pause_relays_the_entire_digest_in_order():
+    assert "Relay every line of `digest` word for word, in order, through its last sentence." in guide()
+
+
+def test_a_pause_omits_a_recommendation_line_when_none_is_supplied_or_the_digest_already_has_one():
+    instructions = guide()
+    assert "If `recommended` is null, omit the recommendation line without explaining its absence." in instructions
+    assert 'If `digest` already contains a "Recommended:" line, keep it in place and do not add another.' in instructions
+
+
+def test_a_decision_picker_keeps_the_cores_recommendation_on_the_option_it_marks():
+    assert (
+        "Set the picker recommendation from each option's `recommended` field, including the adoption option "
+        "after a model is picked. A missing pause-level recommendation does not remove an option's mark."
+    ) in guide()
+
+
+def test_reopening_the_variants_picker_restates_the_position():
+    assert 'On every retry of the variants picker, include the same "Current step" line.' in guide()
+
+
+def test_the_data_card_preserves_a_counted_look_at_the_target():
+    assert (
+        "When the data card describes its sample as a counted look at the target, say that it reads the target "
+        'and that the look is counted. Never describe that sample as "without the target".'
+    ) in guide()
+
+
+def test_the_recorded_card_is_relayed_separately_from_the_next_pause():
+    assert (
+        'Relay the complete "Recorded" card as the result of the completed step. Keep it separate from the '
+        "next pause, whose first line is still the panel line when present. Do not substitute a summary of the card."
+    ) in guide()
+
+
+def test_change_something_relays_the_note_and_keeps_the_offered_acceleration_choice():
+    instructions = guide()
+    assert "Copy `change_note` without paraphrasing it." in instructions
+    assert (
+        "If the read offers keeping acceleration, offer that choice with its exact label and read its value back. "
+        "Record it only after the person adopts the new restatement."
+    ) in instructions
+
+
+def test_preparation_relays_the_quality_fold_and_comparison_option_in_order():
+    assert (
+        "At Preparation, relay `comparison_option` word for word after the quality fold and before "
+        "the proposal, when the read supplies it."
+    ) in guide()
+
+
 def test_change_something_proposes_the_persons_moment_back_and_composes_a_set_of_picked_alternatives():
     instructions = guide()
     for rule in (
