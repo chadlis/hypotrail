@@ -25,7 +25,7 @@ test("the panel command routes a journey-capable Study to one guarded document",
 
   assert.deepEqual(calls.map((call) => call.args.slice(contract.first_arguments.length)), [
     ["status", `--study=${study}`, "--since=0", "--json"],
-    ["journey", `--study=${study}`, "--part=all", "--json"],
+    ["journey", `--study=${study}`, "--part=all", "--opening-history", "--json"],
   ]);
   assert.equal(panel.documents.length, 1);
   assert.equal("title" in panel && panel.title, "Hypotrail · auto_mpg");

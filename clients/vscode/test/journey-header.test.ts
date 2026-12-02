@@ -254,5 +254,5 @@ test("the initial panel read keeps the defensibility checklist and the core's li
   assert.equal(await page.evaluate(`document.querySelector('[data-def-limits-lead]').textContent`), "The study is defensible, with these limits:");
   const limit = `document.querySelector('[data-item="no_causality"] > span:first-child')`;
   assert.equal(await page.evaluate(`${limit}.textContent`), "Associations in observational data do not show that acting on a variable would change the outcome.");
-  assert.deepEqual(calls[1].args.slice(-4), ["journey", `--study=${study}`, "--part=all", "--json"]);
+  assert.deepEqual(calls[1].args.slice(-5), ["journey", `--study=${study}`, "--part=all", "--opening-history", "--json"]);
 });

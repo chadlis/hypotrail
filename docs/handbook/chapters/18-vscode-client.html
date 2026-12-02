@@ -28,7 +28,7 @@
 
 <p class="sub2">The journey panel</p>
 <div class="prose">
-<p>The Study panel command uses the first <a href="#client-read">bridge read</a> to check the Study. When that check succeeds, the panel reads <code>journey --part=all</code> for the header's progress, final-test seal and defensibility details. The seal's hover gives the recorded first opening time and any later Study changes when the Study has an opening event. A Track that serves a journey opens the journey panel, and an unsupported Track opens the legacy panel. The chat's default remains <code>journey --part=pause</code>.</p>
+<p>The Study panel command uses the first <a href="#client-read">bridge read</a> to check the Study. When that check succeeds, the panel reads <code>journey --part=all --opening-history</code> for the header's progress, final-test seal and defensibility details. The seal's hover gives the recorded first opening time and any later Study changes when the Study has an opening event. A Track that serves a journey opens the journey panel, and an unsupported Track opens the legacy panel. The chat's default remains <code>journey --part=pause</code>.</p>
 <p>The journey document brings its styles and classic scripts together under a single per-load nonce. It loads <code>media/css/tokens.css</code> and <code>media/css/core.css</code> first, then the other styles, including the header in <code>media/css/page.css</code>. The document receives the Study's read through validated messages after it is ready. The panel watches the Study's write journal (<code>write_journal/</code>) without polling. It reads again after each burst of writes and redraws the page in place. The panel keeps open folds, scroll position and focus in the webview state across reloads.</p>
 </div>
 

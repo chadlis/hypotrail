@@ -329,7 +329,7 @@ def _applied_preparation(study, spec, declaration, evidence, steps, sequence):
 def read(
     study: Path, spec: Mapping, workload: Mapping, *, part: str, since: int | None, language: str,
     step: str = "current", value: str | None = None, marked_preparation: bool = False, training_execution: bool = False,
-    quality_part: str | None = None, at_sequence: int | None = None,
+    quality_part: str | None = None, at_sequence: int | None = None, opening_history: bool = False,
 ) -> dict:
     """Read the framing pause from the frozen declaration and the Study's Write journal."""
     card_step = None
@@ -747,7 +747,7 @@ def read(
     if part == "evidence":
         return {"schema_version": "journey/1", "language": language, "write_sequence": sequence, **step_cards.evidence(evidence)}
     final_pill = _final_test_pill(study, declaration, comparison)
-    if part in ("path", "all"):
+    if opening_history:
         if (event := final_test.recorded_opening(journal)) is not None:
             position, opening = event
             changes = handle.changes_after_opening(study, journal, steps, position, (comparison or {}).get("fit_slots", {}))
