@@ -44,6 +44,8 @@ body {
   --gridmm: rgba(38, 72, 124, 0.045); --ruleline: rgba(34, 48, 43, 0.045);
   --red: #B8322A; --pen: #1E4E9E; --orange: #C2571A; --leaf: #1F7A44; --plum: #6B46C1;
   --ochre: #B07418; --ochre-ink: #855810; --slate: #2E5446; --refgrey: #80878C;
+  --ht-step-paper-accent: #866600; --ht-step-figure-white: #FFFFFF;
+  --ht-step-figure-ochre: #D39B2A; --ht-step-figure-grey: #B9BDB4;
   --onboard-red: var(--pink);
   --shadow: 0 14px 26px -16px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(0, 0, 0, 0.2);
   --glow: radial-gradient(ellipse at 20% 0%, rgba(255, 255, 255, 0.05), transparent 55%),

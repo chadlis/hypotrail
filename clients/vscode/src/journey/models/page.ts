@@ -3,10 +3,12 @@
 // the same compiled factory (src/journey/html.ts injects it, as it injects the protocol), so the webview reads
 // `Hypotrail.pageModel`. It decides placement only; every fact is the read's, every word the panel's copy or the core's text.
 //
-//   toPageModel(read, {stage, reviewer, lang, learningLayer}) -> { header, progress, current, todo, since }
+//   toPageModel(read, {stage, reviewer, lang, learningLayer}) -> { header, progress, current, todo, since, now, stepCards,
+//     caseBrief, variants }
 //
-// T27 places the sticky region: the header's pills and the progress line; T28 "To handle" and "Since your last visit".
-// Later tickets add the other blocks of the page.
+// T27 places the sticky region: the header's pills and the progress line; T28 "To handle" and "Since your last visit"; T29
+// Now and the step cards, in the form the companion's lib/models/summary.js gave them (camelCase keys). Later tickets add the
+// other blocks of the page.
 //
 // The panel reads these fields from the T19d contract and the companion's legacy item shapes:
 //   todo:  {kind: "execution", runs: [{execution_id, activity, state: "interrupted" | "suspected" | "late"}]}
@@ -43,6 +45,130 @@ export function pageModelFactory() {
     if ((activity.startsWith("fit.") || activity.startsWith("diag.")) && has("models")) return "models";
     if (activity === "evaluate.regression" && has("models")) return "models";
     return null;
+  }
+
+  // --- the step cards (the companion's lib/models/summary.js, `cardOf` and `questionOf`) ---------------------------------
+
+  const CARD_STATES = ["upcoming", "current", "done"];
+  const QUESTION_STATUSES = ["answered", "stale", "pending", "no_chart", "integrity_failed"];
+  const EVIDENCE_FRAMES = ["none", "structure", "development", "final", "illustration"];
+  const WHO = ["you", "automatic", "delegated"];
+  const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value : null);
+  const str = (value: unknown): string => (typeof value === "string" ? value : "");
+  const strOrNull = (value: unknown): string | null => (typeof value === "string" ? value : null);
+  const int = (value: unknown): number | null => (Number.isSafeInteger(value) ? value as number : null);
+  const num = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
+  const plain = (value: unknown): Record<string, any> | null => (value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, any> : null);
+  // Chart data and picture data are the core's objects, drawn as they are: copied as JSON, so a value reaches the drawing as data only.
+  const json = (value: unknown): any => (value === null || value === undefined ? null : JSON.parse(JSON.stringify(value)));
+
+  function readingOf(raw: unknown) {
+    const r = plain(raw);
+    if (!r) return null;
+    const words = (value: unknown) => typeof value === "string" ? text(value) : Array.isArray(value) ? value : null;
+    const out = { see: words(r.see), conclude: words(r.conclude), cannot: words(r.cannot) };
+    return out.see || out.conclude || out.cannot ? out : null;
+  }
+
+  function questionOf(q: Record<string, any>, i: number) {
+    const src = obj(q.source);
+    const frame = obj(q.frame);
+    const v = plain(q.verdict);
+    return {
+      id: str(q.id), n: int(q.n) || i + 1, text: text(q.text) || "",
+      source: { kind: strOrNull(src.kind), slot: strOrNull(src.slot), key: strOrNull(src.key) },
+      chart: strOrNull(q.chart), chartData: plain(q.chart_data) ? json(q.chart_data) : null,
+      otherCharts: arr(q.other_charts).filter((o) => o && typeof o === "object").map((o) => ({
+        slot: strOrNull(o.slot), chart: strOrNull(o.chart), resultId: strOrNull(o.result_id), resultRevision: int(o.result_revision), status: strOrNull(o.status),
+      })),
+      frame: { evidence: EVIDENCE_FRAMES.includes(frame.evidence) ? frame.evidence : "none", rows: joined(frame.rows) },
+      status: QUESTION_STATUSES.includes(q.status) ? q.status : "pending",
+      resultId: strOrNull(q.result_id), resultRevision: int(q.result_revision),
+      reading: readingOf(q.reading),
+      cites: arr(q.cites).filter((c) => c && typeof c === "object").map((c) => ({
+        name: str(c.name), resultId: strOrNull(c.result_id), path: str(c.path),
+        value: typeof c.value === "number" || typeof c.value === "string" ? c.value : null, text: str(c.text),
+      })),
+      verdict: v ? { label: text(v.label) || "", met: v.met === true, value: num(v.value), bound: num(v.bound), resultId: strOrNull(v.result_id), path: str(v.path) } : null,
+      folds: { how: text(obj(q.folds).how), trap: text(obj(q.folds).trap) },
+    };
+  }
+
+  function cardOf(c: Record<string, any>) {
+    const pic = obj(c.picture);
+    const d = plain(c.decision);
+    return {
+      step: str(c.step), n: int(c.n), name: text(c.name) || str(c.step), short: text(c.short) || text(c.name) || str(c.step),
+      moment: text(c.moment), state: CARD_STATES.includes(c.state) ? c.state : "upcoming",
+      picture: plain(c.picture) ? { kind: strOrNull(pic.kind), caption: joined(pic.caption), more: joined(pic.more), illustrative: pic.illustrative === true, data: plain(pic.data) ? json(pic.data) : null } : null,
+      prepares: text(c.prepares),
+      questions: arr(c.questions).filter((q) => q && typeof q === "object" && typeof q.id === "string").map(questionOf),
+      noChart: text(c.no_chart), limit: text(c.limit), next: text(c.next),
+      decision: d ? { decisionId: strOrNull(d.decision_id), words: text(d.words), basis: strOrNull(d.basis), who: WHO.includes(d.who) ? d.who : null } : null,
+    };
+  }
+
+  // The read's step cards (`cards`, step-cards/1) in the companion's form, keyed by language; null without cards.
+  function stepCardsOf(read: Record<string, any>) {
+    const cards = plain(read.cards);
+    if (!cards || !Array.isArray(cards.steps)) return null;
+    const steps = cards.steps.filter((c: any) => c && typeof c === "object" && typeof c.step === "string").map(cardOf);
+    const current = steps.find((c: any) => c.n === cards.current) || null;
+    return { en: { current: current ? current.step : null, total: int(cards.total) || steps.length, steps } };
+  }
+
+  // --- Now ------------------------------------------------------------------------------------------
+
+  // The kind of Now, in the companion's words (lib/models/page.js `nowKind`), from the read's pause.
+  const NOW_KINDS: Record<string, string> = { decision: "proposal", choice: "choice", running: "run", blocked: "blocked", complete: "done" };
+
+  // A text of the read for the person: a string, or cited segments joined.
+  const joined = (value: unknown): string | null => (typeof value === "string" ? value
+    : Array.isArray(value) ? value.map((segment) => (typeof segment === "string" ? segment : str(obj(segment).text))).join("") : null);
+
+  function briefOf(value: unknown) {
+    const brief = plain(value);
+    if (!brief) return null;
+    const source = obj(brief.source);
+    const notes = (block: unknown) => Object.values(obj(block)).map(joined).filter(Boolean).join("\n\n");
+    const links = obj(brief.links);
+    return { en: {
+      source: { text: joined(source.text), fictitious: source.fictitious === true },
+      problem: joined(brief.problem), decision: joined(brief.decision),
+      objective: joined(brief.objective), production: joined(brief.production),
+      currentMethodError: plain(brief.current_method_error), targetError: plain(brief.target_error),
+      data_provenance: notes(brief.data_provenance),
+      users_and_cost_of_error: notes(brief.users_and_cost_of_error),
+      out_of_scope_and_risks: notes(brief.out_of_scope_and_risks),
+      links: [joined(links.conclusion), joined(links.error_measure), joined(links.prediction_moment)].filter(Boolean),
+    } };
+  }
+
+  function nowOf(read: Record<string, any>, current: string | null) {
+    const pause = obj(read.pause);
+    const steps = obj(read.steps);
+    const plan = arr(steps.list);
+    const step = current ?? (typeof obj(pause.position).step_id === "string" ? pause.position.step_id : null);
+    const work = obj(obj(steps.current).work);
+    const kind = arr(work.commands).length ? "run"
+      : pause.kind === "action" ? (step === "discover_data" ? "data_card" : "question")
+        : NOW_KINDS[pause.kind] ?? (step ? "question" : "done");
+    const stepRow = plan.find((each) => each.step === step) || null;
+    const asked = kind === "run" || kind === "blocked" || kind === "done" ? null : joined(pause.question);
+    // A decision pause asks its closed question after the restatement (spec 4.1): "The chat waits for" shows that question,
+    // the last paragraph of the pause's question, as the companion showed `next_action.question`.
+    const question = asked === null ? null : kind === "proposal" ? asked.split(/\n\n/).pop() ?? asked : asked;
+    const offered = arr(pause.options).length ? arr(pause.options) : arr(pause.choice_options);
+    const options = question === null ? [] : offered.filter((o) => o && typeof o.label === "string").map((o) => ({ id: str(o.id), label: o.label }));
+    return {
+      kind, step, title: stepRow ? stepRow.title : null, first: false,
+      question: question === null ? null : { text: question, lang: "en" }, options, optionsLang: "en", optionsNote: null,
+      // The exploration's pause note (copy/stepcard.js `pause`): the companion's `next_action.kind` "read_exploration".
+      readExploration: step === "train_eda" && pause.kind === "action",
+      // "What your answer will change" (NOW-9): a proposal's effects, read when the fold opens.
+      effects: kind === "proposal" ? { proposalId: str(pause.id), decisionId: step } : null,
+      limit: null, next: null, finalTest: step === "final_test",
+    };
   }
 
   // --- the header -------------------------------------------------------------------------------
@@ -161,6 +287,12 @@ export function pageModelFactory() {
       progress: progressOf(s, moments, progressStep),
       current,
       todo: todoOf(s),
+      now: nowOf(s, progressStep),
+      stepCards: stepCardsOf(s),
+      caseBrief: briefOf(s.brief),
+      // The variant budget (copy/stepcard.js `budget`): the read's ledger, when it counts the variants.
+      variants: plain(obj(s.ledger).variants) && Number.isSafeInteger(s.ledger.variants.used) && Number.isSafeInteger(s.ledger.variants.max)
+        ? { used: s.ledger.variants.used, max: s.ledger.variants.max } : null,
       // "Since your last visit" (C-2) only when the read lists a write since the panel's previous read.
       since: STAGES.indexOf(opts.stage) >= 1 && arr(s.since).length > 0,
     };
