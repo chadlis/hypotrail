@@ -181,6 +181,11 @@ test("Since your last visit groups recorded changes like the pinned companion", 
   const more = `document.querySelector('[data-digest-more]')`;
   assert.equal(await page.evaluate(`${more}?.open`), false);
   assert.equal(await page.evaluate(`${more}.querySelector('summary').textContent`), "Show all 5 changes");
+  assert.deepEqual(await page.evaluate(`(() => {
+    const list = getComputedStyle(document.querySelector('[data-digest]'));
+    const disclosure = getComputedStyle(${more}.querySelector('summary'));
+    return [list.listStyleType, list.display, list.flexDirection, disclosure.cursor];
+  })()`), ["none", "flex", "column", "pointer"]);
   await page.evaluate(`${more}.querySelector('summary').click()`);
   await until(page.evaluate, `${more}.open`);
   assert.deepEqual(await page.evaluate(`[...document.querySelectorAll('[data-digest] > li, [data-digest-more] li')].map((row) => [
