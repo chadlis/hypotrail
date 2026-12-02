@@ -15,6 +15,12 @@ body.vscode-high-contrast .card, body.vscode-high-contrast-light .card { --sc-no
 .sc-bk { display: flex; gap: 8px; align-items: baseline; font: 600 0.7rem var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ht-faint); margin-bottom: 6px; }
 .sc-bk .sc-n { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--ht-faint); font-size: 0.66rem; letter-spacing: 0; flex: none; }
 
+body:is(.vscode-high-contrast, .vscode-high-contrast-light) .sc-now {
+  --sc-now: var(--vscode-editor-foreground, var(--ht-fg));
+}
+body:is(.vscode-high-contrast, .vscode-high-contrast-light) .sc-now > h2.sc-nowh .sc-full { color: var(--sc-now); }
+body:is(.vscode-high-contrast, .vscode-high-contrast-light) .sc-now .sc-idea { border-left-color: var(--ht-line-strong); }
+
 /* Block 1: no fill on the picture (owner, §9). */
 .sc-idea { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: center; background: transparent;
   border: 1px solid var(--ht-line); border-left: 3px solid var(--sc-now); border-radius: 4px; padding: 10px 12px; }

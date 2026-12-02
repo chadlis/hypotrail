@@ -10,10 +10,11 @@ import { pageModel } from "../src/journey/models/page";
 import * as stub from "./vscode-stub";
 import { hasChrome, startChrome } from "./chrome";
 import { livePage, until } from "./journey-live";
-import { BRIEF, nowWithoutCharts, writeSequence } from "./journey-states";
-import { SCREENS, compare, renderScreen, keptState, region, twin } from "./parity-harness";
+import { BRIEF, PICTURE, nowWithoutCharts, withoutNoPicture, writeSequence } from "./journey-states";
+import { CHARTS, SCREENS, compare, excluding, renderScreen, keptState, region, twin } from "./parity-harness";
 import { keptObject, panelOf, runCommand, success, workspace } from "./panel-harness";
 import { recorder } from "./recorder";
+import { themed } from "./themes";
 
 test("the page model gives Now the pause's kind, its question and its options as the companion placed them", () => {
   const split = pageModel.toPageModel(keptState("04-split-pause"), { stage: "v3" });
@@ -69,6 +70,24 @@ test("on every screen of the twin, Now equals the reference's outside the charts
   assert.deepEqual(found, {});
 });
 
+// Draft #458 (cd25f9b) checked the whole document before the path. Use the kept Journey reads for the same comparison.
+test("the whole document matches the twin up to the path outside the charts", async (t) => {
+  assert.ok(hasChrome(t, "The document order check"));
+  const chrome = await startChrome(t);
+  assert.ok(chrome);
+  const early: Record<string, unknown> = {};
+  for (const screen of SCREENS) {
+    const reference = writeSequence(excluding(twin(screen.id).current, [CHARTS, PICTURE]));
+    const build = withoutNoPicture(excluding(await renderScreen(t, chrome, screen, "current", keptState), [CHARTS, PICTURE]));
+    const path = reference.findIndex((record) => record.values["data-block"] === "path");
+    assert.ok(path >= 0, screen.id);
+    const first = compare(build, reference)[0];
+    const later = ["01-discover_data", "12-model_choice", "15-done"].includes(screen.id);
+    if (!later && (first === undefined || first.index < path)) early[screen.id] = first;
+  }
+  assert.deepEqual(early, {});
+});
+
 test("the copy button writes the clipboard and starts no CLI process", async (t) => {
   if (!hasChrome(t, "The copy button")) return;
   const [study] = workspace(t, ["study-mpg"]);
@@ -107,3 +126,32 @@ test("step 1 shows the Workload brief word for word", async (t) => {
   assert.ok(expected.length > 20);
   assert.deepEqual(compare(region(actual, BRIEF), expected), []);
 });
+
+for (const [theme, ink, border] of [
+  ["hc", "rgb(255, 255, 255)", "rgb(111, 195, 223)"],
+  ["hcl", "rgb(41, 41, 41)", "rgb(15, 74, 133)"],
+]) {
+  test(`Now uses the editor ink and contrast border in ${theme}`, async (t) => {
+    assert.ok(hasChrome(t, "The Now contrast check"));
+    workspace(t, ["study-mpg"]);
+    activate({ subscriptions: [] } as never);
+    recorder(t, success(keptObject("status-success")), success(keptState("01-discover_data")));
+    await runCommand();
+    const panel = panelOf();
+    const chrome = await startChrome(t);
+    assert.ok(chrome);
+    const page = await livePage(t, chrome, panel, panel.documents[0], 420, 700);
+    await page.evaluate(themed(theme));
+    await until(page.evaluate, `document.querySelector('.sc-now .sc-idea')`);
+    const colours = await page.evaluate(`(() => {
+      const now = document.querySelector('.sc-now');
+      return {
+        heading: getComputedStyle(now.querySelector('.sc-nowh')).color,
+        title: getComputedStyle(now.querySelector('.sc-nowh .sc-full')).color,
+        brief: getComputedStyle(now.querySelector('.sc-bkey dt')).color,
+        pictureOutline: getComputedStyle(now.querySelector('.sc-idea')).borderLeftColor,
+      };
+    })()`);
+    assert.deepEqual(colours, { heading: ink, title: ink, brief: ink, pictureOutline: border });
+  });
+}
