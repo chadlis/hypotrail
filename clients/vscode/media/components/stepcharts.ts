@@ -965,6 +965,28 @@ type StepchartsNamespace = {
 
   function selectionOf(ctx: any, q: any) {
     const v = valuesOf(ctx, q.resultId, q.source.slot || 'evaluate.regression');
+    const metric = q.chartData?.measure;
+    if (metric) {
+      const ev = evidence(ctx)?.values;
+      const selected = v?.selection;
+      if (!ev || !q.resultId || ev.bySlot["evaluate.regression:linear"] !== q.resultId || !selected?.one_se
+          || !['mae', 'rmse'].includes(metric)) return null;
+      const labels = obj(q.chartData.labels);
+      const configurations = Object.entries(obj(selected.configurations))
+        .flatMap(([name, value]) => {
+          const stored = ev.byId[ev.bySlot[`evaluate.regression:${name}`]];
+          const candidate = stored?.tabular?.models?.candidate;
+          const folds = arr(value);
+          if (candidate?.configuration !== name || !ok(candidate[metric])
+              || folds.length < 2 || folds.some((fold) => fold.n_rows < 30 || fold.small_cell || !ok(fold[metric]))) return [];
+          const delta = selected.differences?.[name];
+          const difference = delta && delta.against === 'linear' && [delta.mean, delta.low, delta.high].every(ok) && delta.low <= delta.high
+            ? { ...delta, againstLabel: labels[delta.against] } : null;
+          return [{ slot: name, label: labels[name], mean: candidate[metric], per_fold: folds.map((fold) => fold[metric]), difference }];
+        });
+      if (!configurations.length || configurations.length !== Object.keys(obj(selected.configurations)).length) return null;
+      return { s: { configurations, one_se: selected.one_se }, rid: q.resultId };
+    }
     const s = v && v.model_selection;
     return s && s.available ? { s, rid: q.resultId || idOf(ctx, 'evaluate.regression') } : null;
   }
@@ -987,7 +1009,7 @@ type StepchartsNamespace = {
     rows.forEach((x: any, i: any) => {
       const y = 46 + i * H;
       // The pair's name on its own line above its interval: long names never cross the scale.
-      const name = `${mname(ctx, x.slot)} − ${mname(ctx, x.difference.against)}`;
+      const name = `${x.label || mname(ctx, x.slot)} − ${x.difference.againstLabel || mname(ctx, x.difference.against)}`;
       kids.push(T(12, y - 14, name, { fs: 10.5, c: 'ink', w: 600 }), Ln(X(x.difference.low), y, X(x.difference.high), y, 'muted', 2.2),
         Ln(X(x.difference.low), y - 5, X(x.difference.low), y + 5, 'muted', 2), Ln(X(x.difference.high), y - 5, X(x.difference.high), y + 5, 'muted', 2),
         Ci(X(x.difference.mean), y, 4.5, 'ink'),
@@ -1012,7 +1034,7 @@ type StepchartsNamespace = {
     ticks(lo, hi, 5).list.forEach((t: any) => kids.push(Ln(X(t), 10, X(t), 16 + rows.length * 30, 'grid'), T(X(t), 28 + rows.length * 30, ctx.format.number(t, 'auto'), { a: 'middle' })));
     rows.forEach((x: any, i: any) => {
       const y = 24 + i * 30;
-      kids.push(T(12, y - 9, mname(ctx, x.slot), { fs: 10, c: 'ink', w: 600 }));
+      kids.push(T(12, y - 9, x.label || mname(ctx, x.slot), { fs: 10, c: 'ink', w: 600 }));
       x.per_fold.forEach((v: any) => kids.push(Ci(X(v), y, 3, 'none', { s: 'muted', sw: 1.3 })));
       if (ok(x.mean)) kids.push(Ci(X(x.mean), y, 4.5, 'ink'));
     });
@@ -1043,7 +1065,7 @@ type StepchartsNamespace = {
     rows.forEach((x: any, i: any) => {
       const y = 36 + i * 30;
       const picked = x.slot === one.pick;
-      kids.push(T(0, y + 1, mname(ctx, x.slot), { fs: 11.5, c: 'ink', w: picked ? 600 : undefined }),
+      kids.push(T(0, y + 1, x.label || mname(ctx, x.slot), { fs: 11.5, c: 'ink', w: picked ? 600 : undefined }),
         T(0, y + 13, picked ? c.picked : x.slot === (one.best || s.best) ? c.best : '', { fs: 9.5, c: picked ? 'acc' : 'muted', w: picked ? 600 : undefined }),
         Ci(X(x.mean), y, 4.5, 'ink', { mark: picked ? 'picked' : 'config' }),
         T(X(x.mean), y - 8, ctx.format.number(x.mean, 'f2'), { fs: 10.5, a: 'middle', c: 'ink' }));
@@ -1051,26 +1073,52 @@ type StepchartsNamespace = {
     return [box(300, 64 + rows.length * 30, c.aria, kids, { 'data-one-se': one.pick || '' })];
   }
 
-  /** Development and final evidence on one scale, the criterion's final bound as a line. */
-  function devVsFinal(ctx: any, q: any) {
-    const c = C().devFinal;
+  function comparisonPoints(ctx: any, q: any) {
+    const card = q.chartData;
+    if (!card?.final) return null;
+    const reference = card.final.reference;
+    const predicted = card.final.model;
+    const development = card.development;
+    if (!q.resultId || card.final.result_id !== q.resultId || typeof development?.result_id !== 'string'
+        || !['mae', 'rmse'].includes(card.measure)
+        || ![reference, predicted, development.model, development.reference].every(ok)) return null;
+    const opening = ctx.snapshot?.pills?.final_test;
+    const eligible = opening?.rows >= 30 && ['opened', 'changed'].includes(opening.state);
+    const intervals = eligible ? evidence(ctx)?.finalIntervals : null;
+    const verified = intervals?.resultId === q.resultId && intervals.measure === card.measure;
+    const rows = [
+      { slot: 'fit.baseline', label: null, d: development.reference, f: reference,
+        fl: verified ? intervals.control?.low : null, fh: verified ? intervals.control?.high : null },
+      { slot: 'fit.linear', label: card.configuration_label, d: development.model, f: predicted,
+        fl: verified ? intervals.candidate?.low : null, fh: verified ? intervals.candidate?.high : null },
+    ];
+    return { rows, bound: ok(card.final_bound) ? card.final_bound : null };
+  }
+
+  function legacyComparisonPoints(ctx: any) {
     const metric = metricOf(ctx);
     const ft = valuesOf(ctx, null, 'final_test.evaluation');
     const sel = valuesOf(ctx, null, 'evaluate.regression');
-    if (!ft) return [unavailable('reading')];
-    const ms = sel && sel.model_selection ? arr(sel.model_selection.configurations) : [];
-    const fits = Object.keys(obj(ft.models));
-    const rows = fits.map((slot: any) => {
-      const m = ft.models[slot];
-      const iv = obj(obj(ft.intervals)[slot])[metric] || {};
-      const dev = ms.find((x: any) => x.slot === slot);
-      const base = slot === 'fit.baseline' ? valuesOf(ctx, null, 'fit.baseline') : null;
-      const devMean = dev && ok(dev.mean) ? dev.mean : base && base.cross_validation && base.cross_validation.spread
-        ? obj(base.cross_validation.spread[metric]).mean : null;
-      return { slot, f: m[metric], fl: iv.low, fh: iv.high, d: ok(devMean) ? devMean : null };
+    if (!ft) return null;
+    const models = sel && sel.model_selection ? arr(sel.model_selection.configurations) : [];
+    const rows = Object.keys(obj(ft.models)).map((slot) => {
+      const model = ft.models[slot];
+      const interval = obj(obj(ft.intervals)[slot])[metric] || {};
+      const compared = models.find((item) => item.slot === slot);
+      const baseline = slot === 'fit.baseline' ? valuesOf(ctx, null, 'fit.baseline') : null;
+      const mean = compared && ok(compared.mean) ? compared.mean : baseline?.cross_validation?.spread?.[metric]?.mean;
+      return { slot, label: null, f: model[metric], fl: interval.low, fh: interval.high, d: ok(mean) ? mean : null };
     });
-    const cc = ctx.snapshot && ctx.snapshot.criterionConfigurations;
-    const bound = cc && cc.finalTest && cc.finalTest.bound && ok(cc.finalTest.bound.value) ? cc.finalTest.bound.value : null;
+    const bound = ctx.snapshot?.criterionConfigurations?.finalTest?.bound?.value;
+    return { rows, bound: ok(bound) ? bound : null };
+  }
+
+  /** Development and final evidence on one scale, the criterion's final bound as a line. */
+  function devVsFinal(ctx: any, q: any) {
+    const c = C().devFinal;
+    const selected = q.chartData ? comparisonPoints(ctx, q) : legacyComparisonPoints(ctx);
+    if (!selected?.rows.length) return [unavailable('reading')];
+    const { rows, bound } = selected;
     const vals = rows.flatMap((r: any) => [r.f, r.fl, r.fh, r.d]).filter(ok).concat(bound === null ? [] : [bound]);
     const lo = Math.floor(Math.min(...vals));
     const hi = Math.ceil(Math.max(...vals));
@@ -1080,7 +1128,7 @@ type StepchartsNamespace = {
     if (bound !== null) kids.push(Ln(X(bound), 16, X(bound), 26 + rows.length * 40, 'leaf', 1.8), T(X(bound) - 3, 14, c.bound(ctx.format.number(bound, 'f2')), { fs: 10.5, a: 'end', c: 'leaf' }));
     rows.forEach((r: any, i: any) => {
       const y = 40 + i * 40;
-      kids.push(T(12, y - 10, mname(ctx, r.slot), { fs: 10.5, c: 'ink', w: 600 }));
+      kids.push(T(12, y - 10, r.label || mname(ctx, r.slot), { fs: 10.5, c: 'ink', w: 600 }));
       if (r.d !== null) kids.push(Ci(X(r.d), y, 4.5, 'card', { s: 'ink', sw: 1.8, mark: 'development' }));
       if (ok(r.fl) && ok(r.fh)) kids.push(Ln(X(r.fl), y + 15, X(r.fh), y + 15, 'pen', 2));
       if (ok(r.f)) kids.push(Ci(X(r.f), y + 15, 4.5, 'pen', { mark: 'final' }));
@@ -1093,8 +1141,8 @@ type StepchartsNamespace = {
   /** The criterion on the final test: the reduction, its interval and the minimum (verdict chip outside). */
   function criterionGauge(ctx: any, q: any) {
     const c = C().gauge;
-    const ft = valuesOf(ctx, null, 'final_test.evaluation');
-    const k = ft && ft.criterion;
+    const card = q.chartData;
+    const k = card ? card.result_id === q.resultId && card : valuesOf(ctx, null, 'final_test.evaluation')?.criterion;
     if (!k || !ok(k.gain)) return [unavailable('reading')];
     const X = (v: any) => 16 + v * 268;
     const pct = (v: any) => ctx.format.number(v, 'pct1');

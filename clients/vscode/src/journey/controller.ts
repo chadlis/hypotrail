@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { COPIED, deliver, labelOf, template, type About } from "./ask";
 import type { Outcome } from "../bridge";
 import { protocol, type PanelMessage } from "./protocol";
+import { chartEvidence } from "./chart-evidence";
 
 export function servesLegacyPanel(result: Outcome): boolean {
   if (result.outcome !== "refusal" || typeof result.error !== "object" || result.error === null) return false;
@@ -99,7 +100,8 @@ export function journeyReceiver(
     }
     if (revision !== sequenceOf(result)) return;
     if (answer?.outcome === "success" && sequenceOf(answer) === revision) {
-      send("view_data", { view, revision, model: answer.object });
+      const model = view === "evidence" && result.outcome === "success" ? chartEvidence(answer.object, result.object) : answer.object;
+      send("view_data", { view, revision, model });
     } else {
       send("load_error", { view, message: view === "data" ? "The Data preview could not be read." : "The Evidence could not be read.", detail: "" });
     }

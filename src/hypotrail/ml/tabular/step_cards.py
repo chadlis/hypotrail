@@ -927,6 +927,12 @@ def _selection(x: Evidence):
     return selection, comparisons
 
 
+def _selection_display(x: Evidence, comparisons: Mapping) -> dict | None:
+    if not x.panel_display:
+        return None
+    return {"measure": x.measure, "labels": {name: _model_name(x, name, capital=True) for name in comparisons}}
+
+
 def f_choice_best(x: Evidence) -> Fill:
     found = _selection(x)
     if found is None:
@@ -955,7 +961,7 @@ def f_choice_best(x: Evidence) -> Fill:
         variant = "within" if (selection.get("differences") or {}).get(best, {}).get("within_fold_noise") else "beyond"
     return _fill(variant=variant, slot=linear_record["comparison_id"], values=cited,
                  words={"best_name": _model_name(x, best, capital=True), "unit": x.unit},
-                 verdict=_criterion_verdict(x, best),
+                 verdict=_criterion_verdict(x, best), chart_data=_selection_display(x, comparisons),
                  other_charts=[_other(x, linear_record["comparison_id"], "paired_intervals", "evaluate.regression")])
 
 
@@ -974,7 +980,8 @@ def f_choice_simplest(x: Evidence) -> Fill:
         "bound": _record(source, "selection.one_se.bound", one_se["bound"], "f2"),
         "se": _record(source, "selection.one_se.se_of_best", one_se["se_of_best"], "f2"),
         "n_within": _derived(x, source, "within_one_se", within, "int"),
-    }, words={"unit": x.unit}, verdict=_criterion_verdict(x, one_se["pick"]))
+    }, words={"unit": x.unit}, verdict=_criterion_verdict(x, one_se["pick"]),
+                 chart_data=_selection_display(x, comparisons))
 
 
 def f_final_what(x: Evidence) -> Fill:
@@ -1011,6 +1018,8 @@ def f_conclusion_beat(x: Evidence) -> Fill:
         # The criterion's bound on the final test (#306, item 5): the minimum share below the final reference's error.
         "final_bound": (1 - x.criterion["min_share"]) * reference if x.criterion else None,
     }
+    if x.panel_display:
+        data["configuration_label"] = _model_name(x, configuration, capital=True)
     return _fill(variant="beats" if mine < reference else "loses", slot=record["comparison_id"], values=cited,
                  words={"model_name": _model_name(x, configuration), "unit": x.unit}, chart_data=data)
 
@@ -1052,6 +1061,11 @@ def f_conclusion_criterion(x: Evidence) -> Fill:
         cited["bar"] = x.declared("brief.current_method_error.value", bar, "f1")
         cited["final"] = _record(source, f"tabular.models.candidate.{metric}", candidate[metric], "f2")
         extra["business"] = "met" if candidate[metric] <= bar + 1e-12 else "not_met"
+    if x.panel_display:
+        extra["chart_data"] = {"result_id": source, "gain": assessed["gain"], "minimum": x.criterion["min_share"],
+                               "status": status}
+        if x.sealed >= 30:
+            extra["chart_data"].update(low=assessed["low"], high=assessed["high"])
     return _fill(variant=variant, slot=source, values=cited, verdict=verdict, **extra)
 
 
