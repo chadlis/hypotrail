@@ -30,6 +30,11 @@ testpaths = ["tests"]
 addopts = "-ra"
 """
 
+PYPROJECT_WITH_UV = PYPROJECT + """
+[tool.uv]
+required-version = ">=0.9"
+"""
+
 BASE_FILES = {
     "docs/parity/table.md": TABLE,
     "tests/test_parity_walk.py": "def test_walk():\n    assert True\n",
@@ -217,6 +222,34 @@ def plant_native_pytest_table(repo):
     write(repo, {"pyproject.toml": PYPROJECT + '\n[tool.pytest]\naddopts = ["-p", "no:junitxml"]\n'})
 
 
+def plant_uv_sources(repo):
+    write(repo, {"pyproject.toml": PYPROJECT + '\n[tool.uv.sources]\npytest = { path = "vendor/pytest" }\n'})
+
+
+def plant_uv_override_dependencies(repo):
+    write(repo, {"pyproject.toml": PYPROJECT + '\n[tool.uv]\noverride-dependencies = ["pytest @ file:///tmp/pytest"]\n'})
+
+
+def plant_uv_table_change(repo):
+    write(repo, {"pyproject.toml": PYPROJECT_WITH_UV.replace('required-version = ">=0.9"', 'required-version = ">=0.8"')})
+
+
+def plant_uv_toml(repo):
+    write(repo, {"uv.toml": '[sources]\npytest = { path = "vendor/pytest" }\n'})
+
+
+def plant_uv_toml_change(repo):
+    write(repo, {"uv.toml": 'override-dependencies = ["pytest @ file:///tmp/pytest"]\n'})
+
+
+def plant_python_version(repo):
+    write(repo, {".python-version": "3.12\n"})
+
+
+def plant_python_version_change(repo):
+    write(repo, {".python-version": "3.12\n"})
+
+
 def plant_parity_readme(repo):
     write(repo, {"docs/parity/README.md": "# Parity reference, reworded\n"})
 
@@ -247,6 +280,10 @@ def plant_held_out_markers(repo):
     (plant_quoted_pytest11_entry_point, "pyproject.toml"),
     (plant_ini_options_change, "pyproject.toml"),
     (plant_native_pytest_table, "pyproject.toml"),
+    (plant_uv_sources, "pyproject.toml"),
+    (plant_uv_override_dependencies, "pyproject.toml"),
+    (plant_uv_toml, "uv.toml"),
+    (plant_python_version, ".python-version"),
     (plant_parity_readme, "docs/parity/README.md"),
     (plant_table_with_crlf, "docs/parity/table.md"),
     (plant_parity_script, "scripts/parity/fresh_review.py"),
@@ -317,6 +354,40 @@ def test_every_configuration_file_the_pinned_pytest_reads_by_name_is_frozen_or_c
 
 def test_a_pyproject_change_outside_the_pytest_tables_passes(repo):
     write(repo, {"pyproject.toml": PYPROJECT.replace('["jsonschema>=4"]', '["jsonschema>=4", "numpy>=2"]') + '\n[tool.ruff]\nline-length = 140\n'})
+    commit(repo)
+    result = guard(repo)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "PROTECTED_FILES_UNCHANGED" in result.stdout
+
+
+def on_main(repo, files):
+    """Commit `files` on `main` and start the branch `pr` again from there."""
+    git(repo, "checkout", "-q", "main")
+    write(repo, files)
+    commit(repo, "main moves on")
+    git(repo, "checkout", "-q", "-B", "pr")
+
+
+@pytest.mark.parametrize("plant, path", [
+    (plant_uv_table_change, "pyproject.toml"),
+    (plant_uv_toml_change, "uv.toml"),
+    (plant_python_version_change, ".python-version"),
+])
+def test_a_change_to_an_existing_uv_table_uv_toml_or_python_version_fails(repo, plant, path):
+    on_main(repo, {"pyproject.toml": PYPROJECT_WITH_UV, "uv.toml": 'required-version = ">=0.9"\n', ".python-version": "3.13\n"})
+    plant(repo)
+    commit(repo)
+    result = guard(repo)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert f"PROTECTED_FILE_CHANGED {path}" in result.stdout
+
+
+def test_a_dependency_change_in_pyproject_and_uv_lock_beside_an_unchanged_uv_table_passes(repo):
+    on_main(repo, {"pyproject.toml": PYPROJECT_WITH_UV, "uv.lock": "version = 1\n"})
+    write(repo, {
+        "pyproject.toml": PYPROJECT_WITH_UV.replace('["jsonschema>=4"]', '["jsonschema>=4", "numpy>=2"]'),
+        "uv.lock": 'version = 1\n\n[[package]]\nname = "numpy"\nversion = "2.5.4"\n',
+    })
     commit(repo)
     result = guard(repo)
     assert result.returncode == 0, result.stdout + result.stderr

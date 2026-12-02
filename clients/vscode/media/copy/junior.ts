@@ -549,6 +549,7 @@
   function changedName(id: any, task: any) {
     const key = str(id);
     if (SLOTS[key]) return regression(task) && key === 'policy.evaluation' ? 'an evaluation' : SLOTS[key];
+    if (VARIANT_SLOTS.includes(key)) return MODEL_NAMES[key];
     return decisionName(key, task);
   }
   /** `sealed`, `opened`, `changed` (opened, then something changed), `interrupted`, `absent`, or null. */

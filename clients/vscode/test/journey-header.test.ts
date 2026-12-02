@@ -188,6 +188,29 @@ test("the opened final-test pill's hover adds the Exposures of the write journal
   assert.equal(hover, 'Opened once; every figure computed after it is marked "after the final test". 3 Exposures recorded (write journal)');
 });
 
+test("the changed final-test pill shows both the first opening time and the later changes (G-19)", async (t) => {
+  assert.ok(hasChrome(t, "The final-test opening history"));
+  workspace(t, ["study-mpg"]);
+  activate({ subscriptions: [] } as never);
+  const kept = keptState("18-done");
+  const openedAt = "2026-02-01T10:12:34+00:00";
+  recorder(t, success(keptObject("status-success")), success({
+    ...kept, pills: { ...kept.pills, final_test: {
+      state: "changed", rows: 80, exposures: 3, opened_at: openedAt, changed_after: ["fit.linear", "fit.variant:2"],
+    } },
+  }));
+  await runCommand();
+  const panel = panelOf();
+  const address = await startChrome(t);
+  assert.ok(address);
+  const page = await livePage(t, address, panel, panel.documents[0], 420, 700);
+  await until(page.evaluate, `document.querySelector('[data-seal="changed"]')`);
+  const [hover, when] = await page.evaluate(`[
+    document.querySelector('[data-seal]').title, new Date(${JSON.stringify(openedAt)}).toLocaleString()
+  ]`);
+  assert.equal(hover, `Opened once, ${when}; every figure computed after it is marked "after the final test".\nOpened once; changed after the opening: the linear model, the second variant. 3 Exposures recorded (write journal)`);
+});
+
 test("the More menu and a failed refresh use the last read's Write sequence (G-2)", async (t) => {
   assert.ok(hasChrome(t, "The Write sequence check"));
   workspace(t, ["study-mpg"]);
@@ -231,5 +254,5 @@ test("the initial panel read keeps the defensibility checklist and the core's li
   assert.equal(await page.evaluate(`document.querySelector('[data-def-limits-lead]').textContent`), "The study is defensible, with these limits:");
   const limit = `document.querySelector('[data-item="no_causality"] > span:first-child')`;
   assert.equal(await page.evaluate(`${limit}.textContent`), "Associations in observational data do not show that acting on a variable would change the outcome.");
-  assert.deepEqual(calls[1].args.slice(-4), ["journey", `--study=${study}`, "--part=all", "--json"]);
+  assert.deepEqual(calls[1].args.slice(-5), ["journey", `--study=${study}`, "--part=all", "--opening-history", "--json"]);
 });
