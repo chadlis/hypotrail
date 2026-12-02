@@ -110,10 +110,11 @@ def _filled(template: str, values: Mapping[str, NamedValue]) -> str | list[Segme
 class Evidence:
     """What the cards read, gathered once per journey read from the records the steps cite."""
 
-    def __init__(self, study, spec, declaration, workload_id, steps, journal, comparison, measure, criterion, looks, copy):
+    def __init__(self, study, spec, declaration, workload_id, steps, journal, comparison, measure, criterion, looks, copy, *, panel_display=False):
         self.study, self.spec, self.declaration, self.workload_id = study, spec, declaration, workload_id
         self.steps, self.journal, self.comparison = steps, journal, comparison or {}
         self.measure, self.criterion, self.looks, self.copy = measure, criterion, looks, copy
+        self.panel_display = panel_display
         self.rows = {row["step"]: row for row in steps["list"]}
         self.unit = declaration["target_unit"]
         self.target = declaration["target_column"]
@@ -358,7 +359,7 @@ _AUTO_MPG_DISPLAY = (
 def _auto_mpg_display(x: Evidence) -> bool:
     from .journey import AUTO_MPG_DATA_SOURCE
 
-    return x.declaration.get("data_source") == AUTO_MPG_DATA_SOURCE
+    return x.panel_display and x.declaration.get("data_source") == AUTO_MPG_DATA_SOURCE
 
 
 def _auto_mpg_timeline(x: Evidence, *, slider: bool) -> dict | None:
@@ -401,7 +402,7 @@ def f_moment(x: Evidence) -> Fill:
         "n_kept": _derived(x, x.workload_id, "known_columns", len(known), "int"),
         "n_uncertain": _derived(x, x.workload_id, "uncertain_columns", len(uncertain), "int"),
     }, chart_data=timeline or {"columns": [
-        {"column": name, "name": name, "state": "uncertain" if name in uncertain else "kept" if name in kept else "excluded"}
+        {"name": name, "state": "uncertain" if name in uncertain else "kept" if name in kept else "excluded"}
         for name in [*kept, *excluded]
     ]})
 
@@ -415,8 +416,8 @@ def f_variables(x: Evidence) -> Fill:
         "n_excluded": _derived(x, source, "excluded_columns", len(excluded), "int"),
         "n_not_feature": _derived(x, x.workload_id, "not_feature_columns", len(not_features), "int"),
     }, chart_data=_auto_mpg_timeline(x, slider=False) or {"columns": [
-        {"column": name, "name": name, "state": state}
-        for state, columns in (("kept", kept), ("excluded", excluded), ("not_feature", not_features)) for name in columns
+        *({"name": name, "state": "kept"} for name in kept), *({"name": name, "state": "excluded"} for name in excluded),
+        *({"name": name, "state": "not_feature"} for name in not_features),
     ]})
 
 
