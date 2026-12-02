@@ -299,6 +299,32 @@ def test_a_decision_uses_one_quoted_restatement_and_only_the_closed_question():
     ) in instructions
 
 
+def test_a_typed_continue_at_an_action_pause_preserves_the_persons_words():
+    instructions = guide()
+    assert (
+        "At an `action` pause, pass a typed Continue reply as `words`, the person's whole message unchanged. "
+        "Leave `words` out for a picker selection."
+    ) in instructions
+
+
+def test_a_closed_picker_or_cancelled_confirmation_reopens_the_same_picker():
+    instructions = guide()
+    assert (
+        'If the picker closes with no answer or the VS Code confirmation is cancelled, say "Nothing is '
+        'recorded yet: here is the decision again." once, then reopen the same picker.'
+    ) in instructions
+    assert "Do not ask for a typed answer in either case." in instructions
+
+
+def test_planned_work_without_a_pause_does_not_ask_for_another_reply():
+    instructions = guide()
+    assert (
+        "When `pause` is null and `then` is present, call `hypotrail_advance` without waiting for another reply. "
+        "Follow the returned plan until the next pause."
+    ) in instructions
+    assert "Keep tool-state notes about a null pause out of the chat." in instructions
+
+
 def test_change_something_proposes_the_persons_moment_back_and_composes_a_set_of_picked_alternatives():
     instructions = guide()
     for rule in (
