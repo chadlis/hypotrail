@@ -737,7 +737,7 @@ def read(
     looks = target_looks(study, journal) if look_count is None else look_count
     evidence = step_cards.Evidence(
         study, spec, declaration, workload_id, steps, journal, comparison, criterion_measure, applied, looks,
-        _panel_catalogs(),
+        _panel_catalogs(), panel_display=opening_history,
     )
     if part == "whatif":
         from . import whatif
