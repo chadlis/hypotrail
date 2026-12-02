@@ -1,0 +1,53 @@
+{
+ "description": "Each change message a person may type at the prediction moment, and the moment it restates: the CLI and the chat tool trim them alike.",
+ "cases": [
+  {
+   "message": "  “when the car is ordered” \n",
+   "moment": "when the car is ordered"
+  },
+  {
+   "message": "\"when the car is ordered\"",
+   "moment": "when the car is ordered"
+  },
+  {
+   "message": "'when the car is ordered'",
+   "moment": "when the car is ordered"
+  },
+  {
+   "message": "‘when the car is ordered’",
+   "moment": "when the car is ordered"
+  },
+  {
+   "message": "«when the car is ordered»",
+   "moment": "when the car is ordered"
+  },
+  {
+   "message": " \t“ when the car is ordered ”\r\n",
+   "moment": "when the car is ordered"
+  },
+  {
+   "message": "\"after delivery\" or \"before delivery\"",
+   "moment": "\"after delivery\" or \"before delivery\""
+  },
+  {
+   "message": "\"x'",
+   "moment": "\"x'"
+  },
+  {
+   "message": "“x\"",
+   "moment": "“x\""
+  },
+  {
+   "message": "\"\"x\"\"",
+   "moment": "\"\"x\"\""
+  },
+  {
+   "message": " when the car is ordered",
+   "moment": " when the car is ordered"
+  },
+  {
+   "message": "when the car is ordered",
+   "moment": "when the car is ordered"
+  }
+ ]
+}

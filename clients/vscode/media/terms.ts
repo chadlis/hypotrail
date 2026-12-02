@@ -143,7 +143,7 @@
    * decision card. Only {about, question, mode} is sent; the extension copies the text.
    * `question` is sent when the field stays empty (What if?: "Could you evaluate ...").
    */
-  async function askAgent(ctx, about, shown, { question: fallback = '' } = {}) {
+  async function askAgent(ctx: any, about: { kind: string; id: string }, shown: string, { question: fallback = '' } = {}) {
     const L = HT.copy.learn;
     const area = HT.wordsArea({ kind: 'askDraft', id: 'ht-ask-question', 'aria-describedby': 'ht-ask-hint', maxlength: '2000' });
     const body = HT.el('div', { 'data-ask-modal': true }, [
@@ -173,7 +173,7 @@
       question: String(question || '').slice(0, 2000), mode: 'copy' });
   }
 
-  function askButton(ctx, about, shown, { label = null, attrs = {}, question = '', stage = 'v2', direct = false } = {}) {
+  function askButton(ctx: any, about: { kind: string; id: string }, shown: string, { label = null, attrs = {}, question = '', stage = 'v2', direct = false } = {}) {
     if (!ctx.atLeast(stage)) return null;
     return HT.el('button', { type: 'button', className: 'secondary', 'data-ask': `${about.kind}:${about.id}`, ...attrs,
       // A v0 control is gated by nothing: it carries no data-stage (a later-stage marker).

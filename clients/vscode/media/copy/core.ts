@@ -64,7 +64,7 @@
     loadErrorDetail: 'Details from the CLI',
     loadErrorNext: 'Nothing shown before is current until the study can be read again. Press Retry. If it fails again, ask the assistant in the chat to run the study status and read the message below.',
     retry: 'Retry',
-    lastRead: (n: any) => `Last read at revision ${n}; the study could not be read now.`,
+    lastRead: (n: any) => `Last read at write ${n} (Write sequence); the study could not be read now.`,
     viewError: 'This part of the panel could not be read.',
     notAvailable: 'Not available in this stage.',
     recapTitle: 'Where the study stands',

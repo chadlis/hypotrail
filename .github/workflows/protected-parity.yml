@@ -45,7 +45,9 @@ jobs:
       (needs.admit.outputs.pull_request == '383' || needs.admit.outputs.pull_request == '379' ||
        needs.admit.outputs.pull_request == '393' || needs.admit.outputs.pull_request == '405' ||
        needs.admit.outputs.pull_request == '420' || needs.admit.outputs.pull_request == '418' ||
-       needs.admit.outputs.pull_request == '421' || needs.admit.outputs.pull_request == '435')
+       needs.admit.outputs.pull_request == '421' || needs.admit.outputs.pull_request == '461' ||
+       needs.admit.outputs.pull_request == '463' ||
+       needs.admit.outputs.pull_request == '468')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -149,10 +151,14 @@ jobs:
       - name: Verify that an absent credential blocks retrieval
         env:
           PARITY_LEARNING_READ_TOKEN: ""
-          PARITY_INPUT_PROFILE: ${{ startsWith(steps.component.outputs.profile, 'tabular-') && 'development' || (steps.component.outputs.profile == 'cli-discover' && 'references' || 'all') }}
+          PARITY_INPUT_PROFILE: ${{ steps.component.outputs.profile == 'tabular-final' && 'final' || (startsWith(steps.component.outputs.profile, 'tabular-') && 'development' || (steps.component.outputs.profile == 'cli-discover' && 'references' || 'all')) }}
         run: |
-          if [[ "$PARITY_INPUT_PROFILE" = development ]]; then
+          if [[ "$PARITY_INPUT_PROFILE" = development || "$PARITY_INPUT_PROFILE" = final ]]; then
             export PARITY_DEVELOPMENT_PIN="$(<trusted/scripts/parity/t13_development_pin.json)"
+          fi
+          if [[ "$PARITY_INPUT_PROFILE" = final ]]; then
+            # tabular-final only: the public UCI source, pinned by the lock's SHA-256 (T18, D-459).
+            export PARITY_FINAL_SOURCE_PIN="$(<trusted/scripts/parity/t18_final_source_pin.json)"
           fi
           if diagnostic=$(python -I trusted/scripts/parity/fetch_private_inputs.py 2>&1); then
             exit 1
@@ -163,10 +169,14 @@ jobs:
       - name: Retrieve and verify only the approved private inputs
         env:
           PARITY_LEARNING_READ_TOKEN: ${{ secrets.PARITY_LEARNING_READ_TOKEN }}
-          PARITY_INPUT_PROFILE: ${{ startsWith(steps.component.outputs.profile, 'tabular-') && 'development' || (steps.component.outputs.profile == 'cli-discover' && 'references' || 'all') }}
+          PARITY_INPUT_PROFILE: ${{ steps.component.outputs.profile == 'tabular-final' && 'final' || (startsWith(steps.component.outputs.profile, 'tabular-') && 'development' || (steps.component.outputs.profile == 'cli-discover' && 'references' || 'all')) }}
         run: |
-          if [[ "$PARITY_INPUT_PROFILE" = development ]]; then
+          if [[ "$PARITY_INPUT_PROFILE" = development || "$PARITY_INPUT_PROFILE" = final ]]; then
             export PARITY_DEVELOPMENT_PIN="$(<trusted/scripts/parity/t13_development_pin.json)"
+          fi
+          if [[ "$PARITY_INPUT_PROFILE" = final ]]; then
+            # tabular-final only: the public UCI source, pinned by the lock's SHA-256 (T18, D-459).
+            export PARITY_FINAL_SOURCE_PIN="$(<trusted/scripts/parity/t18_final_source_pin.json)"
           fi
           python -I trusted/scripts/parity/fetch_private_inputs.py
       - name: Retrieve the pinned historical development aggregate
@@ -220,6 +230,16 @@ jobs:
               oracle_mount=(--mount "type=bind,source=$scratch/preview_oracle,target=/inputs/preview-oracle.json,readonly")
               expected=T17_PREVIEWS_PASS
               ;;
+            tabular-final)
+              # T18: the final-test rows are selected in memory inside this offline worker from the pinned
+              # public source and the private assignment; only a fixed verdict leaves it (D-459).
+              source_pin=$(python -I -c 'import json,sys; print(json.load(sys.stdin)["sha256"])' <trusted/scripts/parity/t18_final_source_pin.json)
+              [[ "$source_pin" =~ ^[0-9a-f]{64}$ ]]
+              command=(/trusted/scripts/parity/run_hosted_tabular_final.py "${fixed_args[@]}" /inputs/source.data "$source_pin"
+                2.8784740794362556 6.636933962264152 0.5662946029292296 0.43553016364879066 0.7030897888697575)
+              oracle_mount=(--mount "type=bind,source=$scratch/t18_source,target=/inputs/source.data,readonly")
+              expected=T18_FINAL_PASS
+              ;;
             tabular-framing)
               for input in "$scratch/framing_oracle" "$scratch/t11_assignment" "$scratch/t13_development" "$workload"; do
                 if [[ ! -f "$input" || -L "$input" ]]; then
@@ -251,6 +271,10 @@ jobs:
                 hypotrail-parity-worker python -I "$@"
           }
           if ! verdict=$(run_worker "${command[@]}" 2>/dev/null) || [[ "$verdict" != "$expected" ]]; then
+            # The framing worker may name only an enumerated stage and failure class, never a value.
+            if [[ "$PROFILE" = tabular-framing && "$verdict" =~ ^T19_FRAMING_FAILED\ stage=(inputs|state-(0[1-9]|10)|decide-0[1-68]|advance-(split|structural_eda|train_eda))\ cause=(mismatch|timeout|exit|output|shape|other)$ ]]; then
+              printf '%s\n' "$verdict"
+            fi
             printf '%s\n' 'TABULAR_DEVELOPMENT_REFUSED'
             exit 1
           fi
@@ -336,7 +360,9 @@ jobs:
       (needs.admit.outputs.pull_request == '383' || needs.admit.outputs.pull_request == '379' ||
        needs.admit.outputs.pull_request == '393' || needs.admit.outputs.pull_request == '405' ||
        needs.admit.outputs.pull_request == '420' || needs.admit.outputs.pull_request == '418' ||
-       needs.admit.outputs.pull_request == '421' || needs.admit.outputs.pull_request == '435')
+       needs.admit.outputs.pull_request == '421' || needs.admit.outputs.pull_request == '461' ||
+       needs.admit.outputs.pull_request == '463' ||
+       needs.admit.outputs.pull_request == '468')
     runs-on: ubuntu-latest
     permissions:
       statuses: write
@@ -357,7 +383,9 @@ jobs:
             420) context='parity / hosted EBM' ;;
             418) context='parity / hosted diagnostics' ;;
             421) context='parity / hosted comparisons' ;;
-            435) context='parity / hosted previews' ;;
+            461) context='parity / hosted previews' ;;
+            463) context='parity / hosted final test' ;;
+            468) context='parity / hosted framing' ;;
             *) exit 1 ;;
           esac
           state=failure

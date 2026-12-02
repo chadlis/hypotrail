@@ -52,7 +52,7 @@
       sealed: 'Final test sealed',
       sealedHover: (rows: any) => `${rows} rows set aside at creation; no chart or computation reads them.`,
       opened: 'Final test opened · once',
-      openedHover: (when: any) => `Opened once, ${when}; every figure computed after it is marked "after the final test".`,
+      openedHover: (when: any) => `Opened once${when ? `, ${when}` : ''}; every figure computed after it is marked "after the final test".`,
       changed: 'Final test opened · changed after',
       changedHover: (what: any) => `Opened once; changed after the opening: ${what}.`,
       absent: 'No final test',
@@ -62,8 +62,17 @@
       exposuresHover: (n: any) => `${n} Exposures recorded (write journal)`,
     },
     defensible: {
-      meaning: 'Defensible means the study can stand behind its conclusion before a reviewer: every decision taken in your words, the model chosen by you, the final test opened once, the conclusion written, and no stale number.',
-      notAlarm: 'Not an alarm: the list of what the study must gather by the end. It turns coral only when something is wrong (a decision to confirm again, a stale number, an automatic decision to review).',
+      // The English defensibility note from the twin's `digest.texts.en`.
+      meaning: "Defensible means the study can support its conclusion before a reviewer: every decision taken in your words, the model chosen by you, the final test opened once, the conclusion written, and no stale figure.",
+      notAlarm: "This is not an alarm: it is the list of what the study must gather by the end. It turns to a warning only when something is wrong (a decision to confirm again, a stale figure, an automatic decision to review).",
+      limitsLead: "The study is defensible, with these limits:",
+      checklist: {
+        "framing_in_your_words": "The framing decisions, taken in your words",
+        "model_chosen_by_you": "The model, chosen by you",
+        "final_test_opened_once": "The final test, opened once",
+        "conclusion_written": "The conclusion, written",
+        "no_stale_figure": "No stale figure"
+      },
       doneWord: 'done: ',
       todoWord: 'to do: ',
       pending: (n: any) => `Defensible at the end · ${n} points`,
@@ -129,6 +138,8 @@
 
     // --- Since your last visit (§6.4) ----------------------------------------------------------
     since: 'Since your last visit',
+    sinceEngineRecord: "Details: the engine's record of these changes",
+    sinceShowAll: (n: number) => `Show all ${n} changes`,
     sinceCount: (n: any, shown: any) => (n === 1 ? `${shown} change` : `${shown} changes`),
     fromPanel: 'requested from this panel',
 

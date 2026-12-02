@@ -1,4 +1,10 @@
+import json
+from pathlib import Path
+
 import pytest
+from _study_helpers import run_json
+from test_tabular_diagnostics import assessed_study
+from test_tabular_run import development_study, execute
 
 
 CURRENT = {"revision": "2" * 64, "revision_number": 2, "protocol_digest": "f" * 64}
@@ -93,3 +99,174 @@ def test_third_variant_is_admitted_with_two_distinct_predecessors():
         manifest("ridge_stronger", status="interrupted"),
     ]
     require_variant_slot(CURRENT, iter(attempts), "ridge_weaker")
+
+
+def test_verified_native_diagnostics_draft_the_reference_pair_without_a_write(assessed_study):
+    from hypotrail.core import artifacts, canonical, study as layout
+    from hypotrail.ml.tabular import diagnostics, variants
+
+    study, _, _, assessments = assessed_study
+    spec = layout.read_spec(study)
+    workload = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
+    before = run_json("status", "--study", study)
+    observed = diagnostics.read_development(
+        study, linear_assessment_id=assessments["linear"]["assessment_id"],
+        baseline_assessment_id=assessments["mean_baseline"]["assessment_id"],
+    )
+    assert [(flag["check"], flag["feature"]) for flag in observed["linear_checks"]["flags"]] == [
+        ("nonlinearity", "horsepower"), ("nonlinearity", "weight"),
+    ]
+    attempts = [layout.read_manifest(study, identifier) for identifier in layout.attempt_ids(study)]
+    assert variants.draft_variants(workload, spec, attempts, observed) == ("ridge_nested_cv", "ebm")
+    assert run_json("status", "--study", study) == before
+
+
+def test_native_variant_selection_reads_only_the_verified_development_pair(assessed_study):
+    from hypotrail.core import artifacts, canonical, study as layout
+    from hypotrail.ml.tabular import variants
+
+    study, _, _, assessments = assessed_study
+    spec = layout.read_spec(study)
+    declaration = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
+    before = run_json("status", "--study", study)
+    assert variants.read_selection(study, spec, declaration) == {
+        "draft": ("ridge_nested_cv", "ebm"), "adopted": (), "nonlinear_features": ("horsepower", "weight"),
+        "cited_ids": tuple(assessments[name]["assessment_id"] for name in ("mean_baseline", "linear")),
+    }
+    approved = Path(__file__).parent / "fixtures" / "parity" / "reference-en" / "12-model_variant-pause.json"
+    expected = json.loads(approved.read_bytes())["summary"]["next_action"]["pause"]
+    code, response, err = run_json("journey", "--study", study, "--part", "pause", "--step", "model_variant")
+    assert code == 0, err
+    pause = response["pause"]
+    assert pause["kind"] == expected["kind"] and pause["question"] == expected["question"]
+    assert pause["value"]["id"] == variants.variant_choice_id(declaration, ("ridge_nested_cv", "ebm"))
+    assert pause["cited_ids"] == [
+        spec["revision"], *(assessments[name]["assessment_id"] for name in ("mean_baseline", "linear")),
+    ]
+    assert run_json("status", "--study", study) == before
+
+
+def test_variant_selection_waits_for_the_development_pair(development_study, monkeypatch):
+    from hypotrail.core import artifacts, canonical, study as layout
+    from hypotrail.ml.tabular import diagnostics, variants
+
+    study, _ = development_study
+    spec = layout.read_spec(study)
+    declaration = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
+
+    def unexpected_diagnostics(*args, **kwargs):
+        pytest.fail("Do not read development points without both current Assessments")
+
+    monkeypatch.setattr(diagnostics, "read_development", unexpected_diagnostics)
+    assert variants.read_selection(study, spec, declaration) == {"draft": (), "adopted": (), "cited_ids": (), "nonlinear_features": ()}
+
+
+@pytest.mark.parametrize("diagnostics", [None, {}, {"linear_checks": {"flags": []}}])
+def test_tuned_draft_stays_when_diagnostics_do_not_motivate_a_family(diagnostics):
+    from hypotrail.ml.tabular.variants import draft_variants
+
+    assert draft_variants(DECLARATION, CURRENT, (), diagnostics) == ("ridge_nested_cv",)
+
+
+NONLINEAR = {"linear_checks": {"flags": [{"check": "nonlinearity", "feature": "weight"}]}}
+
+
+def test_family_draft_counts_only_distinct_attempted_variants_of_this_revision():
+    from hypotrail.ml.tabular.variants import draft_variants
+
+    attempts = [
+        manifest("ridge_stronger", status="failed"),
+        manifest("ridge_stronger", status="interrupted", retry_of="stronger-first"),
+        manifest("ridge_weaker", spec=EARLIER),
+    ]
+    assert draft_variants(DECLARATION, CURRENT, attempts, NONLINEAR) == ("ridge_nested_cv", "ebm")
+    attempts.append(manifest("drop_group:Body and performance", status="running"))
+    assert draft_variants(DECLARATION, CURRENT, attempts, NONLINEAR) == ("ridge_nested_cv",)
+
+
+def test_draft_never_substitutes_an_undeclared_variant_or_hgb():
+    from hypotrail.ml.tabular.variants import draft_variants
+
+    assert draft_variants({"variant_kinds": ["ridge_nested_cv", "hgb"]}, CURRENT, (), NONLINEAR) == ("ridge_nested_cv",)
+    assert draft_variants({"variant_kinds": ["ebm", "hgb"]}, CURRENT, (), NONLINEAR) == ()
+
+
+def test_new_native_attempts_reduce_the_recommended_draft_to_tuned_alone(development_study):
+    from hypotrail.core import artifacts, canonical, study as layout
+    from hypotrail.ml.tabular.variants import draft_variants
+
+    study, _ = development_study
+    spec = layout.read_spec(study)
+    workload = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
+    for sequence, identifier in ((2, "ridge_stronger"), (4, "ridge_weaker")):
+        code, result, stderr = execute(study, identifier, sequence=sequence)
+        assert code == 0, (result, stderr)
+    attempts = [layout.read_manifest(study, identifier) for identifier in layout.attempt_ids(study)]
+    assert draft_variants(workload, spec, attempts, NONLINEAR) == ("ridge_nested_cv",)
+
+
+def test_draft_does_not_offer_an_untried_variant_after_the_budget_is_spent(development_study):
+    from hypotrail.core import artifacts, canonical, study as layout
+    from hypotrail.ml.tabular.variants import draft_variants
+
+    study, _ = development_study
+    spec = layout.read_spec(study)
+    workload = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
+    attempts = [manifest(identifier, spec=spec) for identifier in ("ridge_stronger", "ridge_weaker", "hgb")]
+    assert draft_variants(workload, spec, attempts, NONLINEAR) == ()
+    attempts[0] = manifest("ridge_nested_cv", spec=spec)
+    assert draft_variants(workload, spec, attempts, NONLINEAR) == ("ridge_nested_cv",)
+
+
+def test_latest_applicable_variant_decision_supplies_the_ordered_selection(development_study):
+    from hypotrail.core import artifacts, canonical, decisions, study as layout
+    from hypotrail.ml.tabular.variants import applied_variants, variant_choice_id
+
+    study, _ = development_study
+    spec = layout.read_spec(study)
+    workload = canonical.loads(artifacts.read_verified(study, layout.tabular_workload_ref(spec)))
+    assert applied_variants(workload, decisions.history(study)) == ()
+    selections = [("ridge_nested_cv", "ebm"), ("hgb", "ridge_weaker")]
+    for sequence, selection in zip((2, 4), selections, strict=True):
+        # Supply a typed fixture answer without changing the pauses the CLI serves.
+        record, replayed = decisions.decide(
+            study, author="proxy", request_id=f"synthetic-variants-{sequence}", read_sequence=sequence,
+            prepare_answer=lambda _: {
+                "question": "Which synthetic variants will be compared?", "option": "Synthetic variant selection",
+                "author": "proxy", "source": "Synthetic test fixture", "cited_ids": [spec["revision"]],
+                "question_id": "journey:model_variant", "option_id": variant_choice_id(workload, selection),
+                "words": None,
+            },
+        )
+        assert not replayed
+        assert record["option_id"] == variant_choice_id(workload, selection)
+    history = decisions.history(study)
+    assert applied_variants(workload, history) == selections[-1]
+    stale = {**history[-1], "applies": False, "write_sequence": 99, "option_id": 'variants:["ebm"]'}
+    assert applied_variants(workload, [stale, *history]) == selections[-1]
+
+
+@pytest.mark.parametrize("option_id", [
+    None, "adopt", "variants:null", "variants:[]", "variants:[1]",
+    'variants:["ebm","ebm"]', 'variants:["hgb"]', 'variants:["ebm", "ridge_nested_cv"]',
+    'variants:["ridge_nested_cv","ridge_weaker","ridge_stronger","ebm"]',
+])
+def test_applied_variant_selection_refuses_noncanonical_or_out_of_scope_values(option_id):
+    from hypotrail.ml.tabular.variants import applied_variants
+
+    decision = {
+        "question_id": "journey:model_variant", "option_id": option_id,
+        "applies": True, "write_sequence": 4,
+    }
+    with pytest.raises(ValueError, match="declared variants"):
+        applied_variants(DECLARATION, [decision])
+
+
+@pytest.mark.parametrize("selection", [
+    {"ridge_nested_cv", "ebm"}, {"ridge_nested_cv": True, "ebm": True}, None, "ebm",
+], ids=["set", "mapping", "none", "string"])
+def test_variant_choice_id_requires_an_ordered_sequence(selection):
+    from hypotrail.ml.tabular.variants import variant_choice_id
+
+    with pytest.raises(ValueError, match="ordered selection"):
+        variant_choice_id(DECLARATION, selection)
