@@ -71,7 +71,8 @@ def test_late_criterion_marks_the_claim_and_labels_the_recorded_conclusion(opene
 
     _record(study, "success_criterion", "mae_reduction:0.2", "criterion-revised", attempt)
     after = command("journey", "--study", study, "--part", "path")
-    assert after["criterion_revision"] == {
-        "note": "criterion revised after the final test was opened", "status": "exploratory",
-    }
+    revision = after["criterion_revision"]
+    assert revision["note"] == "criterion revised after the final test was opened"
+    assert revision["status"] == "exploratory"
+    assert revision["criterion"].startswith("20% less error:")
     assert after["claims"]["conclusion"] == {**original["conclusion"], "status": "exploratory"}

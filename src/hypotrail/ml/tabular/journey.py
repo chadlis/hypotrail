@@ -278,10 +278,12 @@ def _completed_training_decision(study, spec, journal, request, question):
     return None
 
 
-def _criterion_after_opening(study: Path, declaration: Mapping, sequence: int, opening: int):
+def _criterion_after_opening(
+    study: Path, declaration: Mapping, sequence: int, opening: int,
+) -> tuple[str | None, str | None]:
     """Find the criterion in force at first access and any applicable change to it."""
     if not _approved_error_metric(declaration):
-        return None, False
+        return None, None
     history = [
         row for step in (_ERROR_METRIC, _SUCCESS_CRITERION)
         for row in decisions.history(study, question_id=f"journey:{step}") if row["write_sequence"] <= sequence
@@ -294,27 +296,31 @@ def _criterion_after_opening(study: Path, declaration: Mapping, sequence: int, o
         or original is None or original is not recorded[_SUCCESS_CRITERION]
         or original["write_sequence"] <= metric["write_sequence"]
     ):
-        return None, False
-    offered = {criterion_id(choice["value"]) for choice in criterion_choices(declaration, metric["option_id"])}
+        return None, None
+    offered = {
+        criterion_id(choice["value"]): choice["label"] for choice in criterion_choices(declaration, metric["option_id"])
+    }
     if original["option_id"] not in offered:
-        return None, False
-    changed = any(
-        row["write_sequence"] > opening and row["question_id"] == f"journey:{_SUCCESS_CRITERION}"
+        return None, None
+    changes = [
+        row for row in history if row["write_sequence"] > opening and row["question_id"] == f"journey:{_SUCCESS_CRITERION}"
         and row["author"] == "human" and row["applies"] and row["option_id"] in offered
         and row["option_id"] != original["option_id"]
-        for row in history
-    )
+    ]
     latest, applied = guide.step_decisions(history)
     current = applied.get(_SUCCESS_CRITERION)
+    revised = offered[changes[-1]["option_id"]] if changes else None
     if (
         latest.get(_ERROR_METRIC) is not metric or current is None or current is not latest[_SUCCESS_CRITERION]
         or current["option_id"] not in offered
     ):
-        return None, changed
-    return current["option_id"], changed
+        return None, revised
+    return current["option_id"], offered[current["option_id"]] if changes else None
 
 
-def _native_criterion_history(study: Path, declaration: Mapping, sequence: int) -> tuple[list[dict], str | None, tuple[str, ...]]:
+def _native_criterion_history(
+    study: Path, declaration: Mapping, sequence: int, *, criterion_sequence: int,
+) -> tuple[list[dict], str | None, tuple[str, ...]]:
     if not _approved_error_metric(declaration):
         return [], None, ()
     measured = [row for row in decisions.history(study, question_id=f"journey:{_ERROR_METRIC}") if row["write_sequence"] <= sequence]
@@ -322,7 +328,7 @@ def _native_criterion_history(study: Path, declaration: Mapping, sequence: int) 
     measure = applicable.get(_ERROR_METRIC)
     if measure is None or measure is not latest[_ERROR_METRIC] or measure["option_id"] not in declaration["error_metrics"]:
         return measured, None, ()
-    criteria = [row for row in decisions.history(study, question_id=f"journey:{_SUCCESS_CRITERION}") if row["write_sequence"] <= sequence]
+    criteria = [row for row in decisions.history(study, question_id=f"journey:{_SUCCESS_CRITERION}") if row["write_sequence"] <= criterion_sequence]
     latest, applicable = guide.step_decisions(criteria)
     criterion = applicable.get(_SUCCESS_CRITERION)
     offered = {criterion_id(choice["value"]) for choice in criterion_choices(declaration, measure["option_id"])}
@@ -389,8 +395,11 @@ def read(
         raise _data_card_unavailable()
     declaration = canonical.loads(artifacts.read_verified(study, workload))
     event = final_test.recorded_opening(journal)
-    current_criterion, criterion_revised = (
-        _criterion_after_opening(study, declaration, sequence, event[0]) if event is not None else (None, False)
+    opening_position = event[0] if event else (
+        final_test.legacy_opening_position(study, journal) if final_test.declared(declaration) else None
+    )
+    current_criterion, revised_criterion = (
+        _criterion_after_opening(study, declaration, sequence, opening_position) if opening_position is not None else (None, None)
     )
     content = _catalog("steps")
     copy = _catalog("texts")["python"]
@@ -440,9 +449,9 @@ def read(
                     # of the pinned Development export: refuse rather than show the split as pending again.
                     raise IntegrityError("DATA_MISSING", "The pinned development export was not supplied.", stage="integrity")
                 # Keep the criterion in force when the final test opened as the basis of its existing results.
-                criterion_sequence = event[0] - 1 if criterion_revised and event is not None else sequence
+                criterion_sequence = opening_position - 1 if revised_criterion is not None else sequence
                 criterion_history, observed_measure, preparation_columns = _native_criterion_history(
-                    study, declaration, criterion_sequence,
+                    study, declaration, sequence, criterion_sequence=criterion_sequence,
                 )
                 framing = journal
                 if not quality_read and pin and preparation_columns:
@@ -816,9 +825,10 @@ def read(
     path_read = part in ("path", "all")
     claim = claims.claims(study, steps, declaration, comparison) if path_read else None
     revision = {}
-    if path_read and criterion_revised:
+    if path_read and revised_criterion is not None:
         revision["criterion_revision"] = {
             "note": "criterion revised after the final test was opened", "status": "exploratory",
+            "criterion": revised_criterion,
         }
         if claim is not None:
             claim = {**claim, "conclusion": {**claim["conclusion"], "status": "exploratory"}}

@@ -308,6 +308,7 @@
       el('tbody', {}, [
         el('tr', {}, [el('th', { scope: 'row', text: 'Conclusion' }), el('td', { text: revision.status })]),
         el('tr', {}, [el('td', { colSpan: 2, text: revision.note })]),
+        typeof revision.criterion === 'string' ? el('tr', {}, [el('td', { colSpan: 2, text: revision.criterion })]) : null,
       ]),
     ]);
   }

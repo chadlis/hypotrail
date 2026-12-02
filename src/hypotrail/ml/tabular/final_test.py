@@ -102,6 +102,21 @@ def recorded_opening(journal: Sequence[Mapping]) -> tuple[int, Mapping] | None:
     )
 
 
+def legacy_opening_position(study: Path, journal: Sequence[Mapping]) -> int | None:
+    """Locate a completed legacy final Attempt by its journal entries, with no opening time."""
+    final_ids = {manifest["attempt_id"] for manifest in _manifests(study) if _completed_run(manifest, PUBLIC_CHECK)}
+    requests = {
+        row["request_id"] for row in journal if row["phase"] == write_journal.END
+        and row["command"] == study_write.RUN_ML and row["outcome"] == write_journal.COMPLETED
+        and any(item["kind"] == study_write.ATTEMPT and item["id"] in final_ids for item in row["written"])
+    }
+    return next(
+        (position for position, row in enumerate(journal, 1) if row["phase"] == write_journal.BEGIN
+         and row["command"] == study_write.RUN_ML and row["request_id"] in requests),
+        None,
+    )
+
+
 def has_opened_before(study: Path) -> bool:
     """Legacy final Attempts establish prior access without supplying a time for it."""
     return recorded_opening(write_journal.entries(study)) is not None or opened_rows(_manifests(study)) > 0
