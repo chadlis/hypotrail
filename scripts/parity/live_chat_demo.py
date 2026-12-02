@@ -17,8 +17,10 @@ one-hour rate, and the whole demo runs under the budget as Inspect's cost limit.
 client, and Inspect does not start a sample again after an error: a request that fails ends the demo, so at most one request goes
 unmetered, and the reserve of the call it takes the place of covers it.
 
-The Study is always a synthetic Auto MPG Study, built as the chat walk of T25 builds it (`tests/_parity_late_walk.py`). The tool server
-and the CLI are given its development inputs and no other input of the Track: the final test's inputs stay with this process.
+The Study is always a synthetic Auto MPG Study, built as the chat walk of T25 builds it (`tests/_parity_late_walk.py`). The helper also
+writes an invented final-test file (`work/final.csv`) and names it in this process's environment: the demo removes every variable of
+the Track but the two development ones before any other process starts, so neither this process nor the tool server nor the CLI holds
+a final-test input, and the walk stops at the final test's pause.
 
 Outputs, in `--out` (a new or empty folder): `transcript.json` and `transcript.md`, `findings.json` and `findings.md`, `summary.json`
 (models, budget, limits, spend per role, why the walk stopped) and the Inspect log under `inspect/`. Exit 0 when the demo ran to an
@@ -151,10 +153,34 @@ class FinalTestReached(Exception):
 
 
 def at_final_test(tool: str, arguments: dict, result: str) -> bool:
-    """Whether the answer of `tool` shows the final test's pause as the current one: a line of it is a JSON object whose `pause` has the
-    final test's id. A read of a named step other than the current one shows a pause that does not wait yet."""
-    if tool == "hypotrail_read_study" and arguments.get("step", "current") != "current":
-        return False
+    """Whether the answer of `tool` shows the final test as the Study's current step. A line of it is a JSON object that holds, at any
+    depth, the step view's `current` naming the final test, or a row of that step whose state is current; or, for any answer but a read of
+    a named step (which shows a pause that may not wait yet), a `pause` with the final test's id."""
+    named = tool == "hypotrail_read_study" and arguments.get("step", "current") != "current"
+
+    def shows(value) -> bool:
+        if isinstance(value, list):
+            return any(shows(each) for each in value)
+        if not isinstance(value, dict):
+            return False
+        current = value.get("current")
+        if isinstance(current, dict) and current.get("step") == FINAL_TEST_STEP:
+            return True
+        if value.get("step") == FINAL_TEST_STEP and value.get("state") == "current":
+            return True
+        pause = value.get("pause")
+        if not named and isinstance(pause, dict) and pause.get("id") == FINAL_TEST_STEP:
+            return True
+        return any(shows(each) for each in value.values())
+
+    for line in result.splitlines():
+        try:
+            found = json.loads(line)
+        except ValueError:
+            continue
+        if shows(found):
+            return True
+    return False
     for line in result.splitlines():
         try:
             found = json.loads(line)
@@ -308,6 +334,10 @@ def first_object(text: str):
     return found if isinstance(found, dict) else None
 
 
+class PersonFailed(Exception):
+    """A model call of the person failed: an exception Inspect does not turn into a tool's error, so it ends the sample."""
+
+
 class Person:
     """The person's own conversation: what it was shown and what it answered, in a context the guide never sees."""
 
@@ -320,12 +350,20 @@ class Person:
 
     async def answer(self, kind: str, shown: str) -> dict:
         from inspect_ai.model import ChatMessageUser, GenerateConfig
+        from inspect_ai.util import LimitExceededError
 
         allowed = PERSON_ACTIONS[kind]
         self.answers += 1
         self.messages.append(ChatMessageUser(content=shown))
         for attempt in range(2):
-            output = await self.model.generate(self.messages, config=GenerateConfig(max_tokens=MAX_TOKENS["person"]))
+            try:
+                output = await self.model.generate(self.messages, config=GenerateConfig(max_tokens=MAX_TOKENS["person"]))
+            except LimitExceededError:
+                raise
+            except Exception as error:
+                # Inside a tool, Inspect would give some errors (a timeout among them) back to the guide as the tool's error, and the walk
+                # would go on after a call the provider may bill without reporting it: a failed answer ends the demo, as the guide's does.
+                raise PersonFailed(f"the person's model call failed: {type(error).__name__}") from error
             self.messages.append(output.message)
             answer = first_object(output.completion)
             if answer is not None and answer.get("action") in allowed:
@@ -575,29 +613,20 @@ def output_folder(out: Path) -> Path:
     return out
 
 
-def holding(folder: Path, needles: list) -> list:
-    """The files under `folder` that hold one of `needles`, read as bytes and, for the Inspect log, through Inspect's log API."""
-    from inspect_ai.log import read_eval_log
-
-    found = []
-    for path in sorted(p for p in folder.rglob("*") if p.is_file()):
-        data = path.read_bytes()
-        text = read_eval_log(str(path)).model_dump_json() if path.suffix == ".eval" else ""
-        if any(needle.encode() in data or needle in text for needle in needles):
-            found.append(str(path.relative_to(folder)))
-    return found
-
-
 @contextlib.contextmanager
 def the_study(work: Path):
-    """The synthetic Study, built in `work` with its invented inputs, while the variables that name them are set."""
+    """The synthetic Study, built in `work` with its invented inputs, while the variables that name its development inputs are set."""
     import pytest
 
     sys.path.insert(0, str(ROOT / "tests"))
     from _parity_late_walk import late_walk_study
 
     with pytest.MonkeyPatch.context() as patch:
-        yield Path(os.path.realpath(late_walk_study(work, patch)))
+        study = Path(os.path.realpath(late_walk_study(work, patch)))
+        # The helper also writes an invented final-test file and names it in this process's environment; no process is given its name.
+        for name in [name for name in os.environ if name.startswith(TABULAR_PREFIX) and name not in DEVELOPMENT_VARIABLES]:
+            patch.delenv(name)
+        yield study
 
 
 def checked(args) -> dict:
@@ -667,6 +696,9 @@ def run(args, given: dict, say) -> int:
     from inspect_ai.log import read_eval_log
     from inspect_ai.model import ModelCost
 
+    from hypotrail.agentic import live
+    from hypotrail.core.errors import HypotrailError
+
     out = given["out"]
     out.mkdir(parents=True, exist_ok=True)
     os.chmod(out, 0o700)
@@ -713,7 +745,11 @@ def run(args, given: dict, say) -> int:
         (out / "findings.json").write_text(json.dumps(findings, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         (out / "findings.md").write_text(findings_markdown(findings), encoding="utf-8")
     (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    leaked = holding(out, [given["key"]])
+    try:
+        leaked = live.scan_for_secret(out, given["key"])
+    except HypotrailError as error:
+        say({"ok": False, "error": {"code": error.code, "message": error.message}})
+        return 1
     if leaked:
         say({"ok": False, "error": {"code": "KEY_IN_OUTPUT", "message": f"the key is in {leaked}: do not keep or share the output"}})
         return 1

@@ -8,6 +8,7 @@ compiled client, as the chat walk does.
 
 import importlib.util
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -463,6 +464,83 @@ def test_a_key_in_an_output_is_reported_and_the_demo_fails(module, tmp_path, spe
     code, out, printed = run_demo(module, tmp_path, spec, priced)
     assert code == 1
     assert json.loads(printed)["error"]["code"] == "KEY_IN_OUTPUT" and KEY not in printed
+
+
+class Timing:
+    """A person who times out on the first confirmation dialog, inside the guide's tool call."""
+
+    def __init__(self, module):
+        self.module = module
+
+    def __call__(self, input, tools, tool_choice, config):
+        last = input[-1].text
+        if last.startswith(self.module.CONFIRMATION):
+            raise TimeoutError("the person's model timed out")
+        if last.startswith(self.module.PICKER):
+            return output(json.dumps({"action": "pick", "labels": ["Let's continue"]}))
+        if last.startswith(self.module.OPENING):
+            return output(json.dumps({"action": "type", "text": "Let's start the study."}))
+        return output(json.dumps({"action": "end", "reason": "done"}))
+
+
+def test_a_failed_person_call_inside_a_tool_ends_the_demo_as_a_failure(module, tmp_path, spec, priced, monkeypatch):
+    needs_client()
+    guide = Guide()
+    patch_models(monkeypatch, module, guide, Timing(module))
+    code, out, printed = run_demo(module, tmp_path, spec, priced)
+    assert code == 1, printed
+    # The guide made the call whose confirmation failed, and no call after it.
+    assert guide.calls == 3
+    assert json.loads((out / "summary.json").read_bytes())["stopped"]["kind"] == "error"
+
+
+class Aside:
+    """A person whose first answer carries the key in a field the transcript does not keep: only the Inspect log holds it."""
+
+    def __call__(self, input, tools, tool_choice, config):
+        if input[-1].text.startswith("You open the chat"):
+            return output(json.dumps({"action": "type", "text": "hello", "aside": KEY}))
+        return output(json.dumps({"action": "end", "reason": "done"}))
+
+
+def test_a_key_held_only_by_the_inspect_log_is_reported(module, tmp_path, spec, priced, monkeypatch):
+    needs_client()
+    patch_models(monkeypatch, module, lambda *a: output("Hello."), Aside())
+    code, out, printed = run_demo(module, tmp_path, spec, priced)
+    holders = [name for name in files_under(out) if KEY.encode() in (out / name).read_bytes()]
+    assert holders == []  # no file holds it in its bytes: the log is compressed
+    assert code == 1 and json.loads(printed)["error"]["code"] == "KEY_IN_OUTPUT"
+
+
+def test_a_log_that_cannot_be_read_back_is_reported_not_raised(module, tmp_path, spec, priced, monkeypatch):
+    needs_client()
+    patch_models(monkeypatch, module, lambda *a: output("Hello."), Person(module))
+
+    def unreadable(*args, **kwargs):
+        raise OSError("unreadable")
+
+    # The scan reads the log back through `hypotrail.agentic.live.scan_for_secret`, which names its reader there.
+    monkeypatch.setattr("hypotrail.agentic.live.read_eval_log", unreadable)
+    code, out, printed = run_demo(module, tmp_path, spec, priced)
+    assert code == 1 and json.loads(printed)["error"]["code"] == "LOG_NOT_FULLY_SCANNED"
+
+
+def test_the_studys_final_test_file_is_named_in_no_environment_once_the_study_is_built(module, tmp_path):
+    with module.the_study(tmp_path / "work"):
+        named = [name for name in os.environ if name.startswith("HYPOTRAIL_TABULAR_")]
+        assert sorted(named) == sorted(DEVELOPMENT)
+    assert (tmp_path / "work" / "final.csv").is_file()
+
+
+def test_a_path_read_whose_current_step_is_the_final_test_stops_the_walk(module):
+    steps = {"total": 14, "current": {"step": "final_test", "n": 13}, "list": []}
+    path = "Study path.\n" + json.dumps({"write_sequence": 30, "steps": steps, "ledger": []})
+    assert module.at_final_test("hypotrail_read_study", {"part": "path"}, path)
+    named = "Write sequence 30. 0 to handle.\n" + json.dumps({"write_sequence": 30, "steps": steps, "pause": {"id": "split"}})
+    assert module.at_final_test("hypotrail_read_study", {"step": "split"}, named)
+    earlier = {"total": 14, "current": {"step": "model_choice", "n": 12}, "list": []}
+    assert not module.at_final_test("hypotrail_read_study", {"step": "final_test"}, "Write sequence 30. 0 to handle.\n" + json.dumps(
+        {"write_sequence": 30, "steps": earlier, "pause": {"id": "final_test"}}))
 
 
 def test_the_launcher_help_starts_and_calls_no_model():
