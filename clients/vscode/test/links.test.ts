@@ -121,3 +121,11 @@ test.after(() => {
   fs.rmSync(root, { recursive: true, force: true });
   fs.rmSync(outside, { recursive: true, force: true });
 });
+
+test("the Journey fragment routes to the exact anchor in a found Study", async (t) => {
+  activated();
+  const routed = t.mock.method(panel, "openStudyRoute", async () => {});
+  await stub.state.uriHandlers[0].handleUri(uriOf(`${link(0, BIKE)}#path:prediction_time`));
+  assert.deepEqual(routed.mock.calls.map((call) => call.arguments), [[{ study: BIKE, anchor: "path:prediction_time" }]]);
+  assert.deepEqual(stub.callsOf("showErrorMessage"), []);
+});
