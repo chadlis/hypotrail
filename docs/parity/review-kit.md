@@ -67,7 +67,46 @@ ended it, or the budget or a turn limit stopped it. `summary.json` tells them ap
 
 ## Layer 3: the fresh-context review
 
-Pending: a separate pull request is building it.
+`scripts/parity/fresh_review.py` reviews a pull request at a given head with two fresh models, which never see each other's answer:
+a spec axis (the spec, `docs/parity/table.md` and `docs/parity/README.md`) and a standards axis (`AGENTS.md` and
+`docs/agents/domain.md`). It reads these rules at the merge base, and the pull request through the GitHub API only (`gh api`), with a
+read-only tool bounded to the head tree that refuses the held-out files. Its docstring gives the outputs and exit codes. It is opt-in
+and paid, refuses to start without `--live`, and never runs in CI (AGENTS.md). Each review spends at most 20 USD.
+
+Run it from a fresh clone of `main` kept for reviews only. No pull request's branch may ever have been checked out, synced or
+installed in it: the review reads the pull request through the GitHub API only. Prepare the clone:
+
+```sh
+git clone https://github.com/chadlis/hypotrail.git review-clone
+cd review-clone
+uv sync --frozen --extra agent
+```
+
+Then, from the clone, run the review through `.claude/skills/drive/capture.sh` as one line, with `python -I`, under the same hook
+rules as layer 2. Replace `PR` with the pull request's number, `SHA` with the full head sha under review, `SPEC` with the path of the
+Parity v1 specification, and `CAPTURES` and `OUT` with new or empty folders outside the clone:
+
+```sh
+.claude/skills/drive/capture.sh CAPTURES fresh-review uv run python -I scripts/parity/fresh_review.py --live --budget-usd 20 --pr PR --head SHA --spec SPEC --out OUT
+```
+
+The script refuses a copy that is not run in isolated mode (`NOT_ISOLATED`) or that is not `origin/main`'s clean tree
+(`NOT_MAIN_COPY`), and a head that is no longer the pull request's (`HEAD_MOVED`). It cannot detect a clone that is already
+contaminated: a `uv` build hook, a `.pth` file in `.venv`, or ignored `.pyc` files. Hence the clone kept for reviews only.
+
+**Passes when** the review on the exact head under review writes `report.json` and its render `report.md`, `report.json` records
+`incomplete: false`, and its findings are listed for the owner. The report is never an approval: it signs no parity row, and its
+findings go to the owner's final review.
+
+**Does not cover:**
+
+- a review marked incomplete: past the GitHub file lists' limits or with a withheld diff section, the review may not have seen every
+  changed file, and the list of protected changed paths may be partial;
+- held-out content copied with edits under an unmarked path: its blob differs and it names no held-out path, so only the flags and
+  the owner's review see it;
+- a contaminated review clone, as above;
+- repeatability: one review is one sample of two models;
+- the running journey: the review reads the diff and the files, it does not run the chat or the panel (layers 1 and 2 do).
 
 ## Protected files
 

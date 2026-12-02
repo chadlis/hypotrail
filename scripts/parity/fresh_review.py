@@ -1,12 +1,23 @@
 """Review a pull request in a fresh context with live models, along two axes, within a budget in USD.
 
+Run it from a fresh clone of `main` kept for reviews only. No pull request's branch may ever have been checked out, synced or
+installed in it: the review reads the pull request through the GitHub API only. Prepare the clone:
+
+    git clone https://github.com/chadlis/hypotrail.git review-clone
+    cd review-clone
+    uv sync --frozen --extra agent
+
+Then, from the clone, run the review as one line, with `python -I`:
+
     .claude/skills/drive/capture.sh CAPTURES fresh-review uv run python -I scripts/parity/fresh_review.py --live --budget-usd 20 --pr PR --head SHA --spec SPEC --out OUT
 
-Run it with `python -I`, as above: without isolated mode, Python puts the script's folder first on the import path, so a file there
-named after a standard module would run, with the key, in its place. The script refuses (`NOT_ISOLATED`) before it imports anything but
-`sys` when it is not run in isolated mode. Run it from a clean checkout of `origin/main`: it fetches `origin main`, then refuses to start (`NOT_MAIN_COPY`) unless the checkout has
-no uncommitted or untracked change and its HEAD is `origin/main`. The check uses the standard library and git only, and runs before the
-review imports any module of the checkout, so a checkout that is not `main`'s runs none of its code. It reviews only a pull request based on `main` (`BASE_NOT_MAIN`).
+Without isolated mode, Python puts the script's folder first on the import path, so a file there named after a standard module would
+run, with the key, in its place. The script refuses (`NOT_ISOLATED`) before it imports anything but `sys` when it is not run in
+isolated mode. It then fetches `origin main` and refuses to start (`NOT_MAIN_COPY`) unless the checkout has no uncommitted or untracked
+change and its HEAD is `origin/main`. The check uses the standard library and git only, and runs before the review imports any module
+of the checkout, so a checkout that is not `main`'s runs none of its code. The script refuses a modified or non-isolated copy, but it
+cannot detect a clone that is already contaminated: a `uv` build hook, a `.pth` file in `.venv`, or ignored `.pyc` files. Hence the
+clone kept for reviews only. It reviews only a pull request based on `main` (`BASE_NOT_MAIN`).
 
 The review reads the pull request at the head it is given, through `gh api` only: its body, the compare of its base and that head (the
 merge base, the changed files and the diff), the head's tree, and the merge base's tree. The merge base is the one of `main` and the head (`compare/main...{head}`). Two reviewers, each a fresh model with its own
@@ -23,7 +34,8 @@ path is compared with them after NFKC normalisation and case folding. The wall a
 path, and a head file whose blob is the blob of a held-out path of the merge base. It holds on paths and blobs, not on the markers'
 text: a file that names a marker but holds no final data stays readable. The diff is split by the paths the compare API lists; a section
 whose header names none of them is withheld. The review is marked incomplete, at the top of the report and its render, when the
-compare lists 300 files (its most), when a section of the diff matches no listed path, or when the pull request's paged file list
+compare lists 300 files (its most), when a section of the diff matches no listed path, when two changed files give one
+section header (every section with that header is then withheld), or when the pull request's paged file list
 (`pulls/{n}/files`, which gives the flags) reaches its most of 3000; the protected-path list may then be partial. `gh` is started with the environment the live chat demo gives its children: no provider
 key, and of the Track's inputs only the development ones. The private inputs live outside the head tree, so the read tool, bounded to
 that tree, cannot reach them.
@@ -429,7 +441,7 @@ def incomplete_reasons(number: int, compared: list, pulled: list, withheld: list
         reasons.append(f"{unparsed} section{'s' if unparsed > 1 else ''} of the diff {'match' if unparsed > 1 else 'matches'} no changed path and {'were' if unparsed > 1 else 'was'} withheld")
     ambiguous = len([each for each in withheld if each["reason"] == "ambiguous header"])
     if ambiguous:
-        reasons.append(f"{ambiguous} section{'s' if ambiguous > 1 else ''} of the diff share a header that more than one changed path gives, and {'were' if ambiguous > 1 else 'was'} withheld")
+        reasons.append(f"{ambiguous} section{'s' if ambiguous > 1 else ''} of the diff {'share' if ambiguous > 1 else 'shares'} a header that more than one changed path gives, and {'were' if ambiguous > 1 else 'was'} withheld")
     if len(pulled) >= PULL_FILES_LIMIT:
         reasons.append(f"pulls/{number}/files lists {len(pulled)} files, its most: the pull request may change more")
     return reasons
