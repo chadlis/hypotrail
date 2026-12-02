@@ -151,14 +151,26 @@ class Evidence:
         return self._written.get(record_id)
 
     def exploration(self, identifier: str) -> dict | None:
-        """A content-addressed exploration record, read and checked against its ID."""
+        """Check the recorded Development access before opening an exploration body."""
         if identifier not in self._explorations:
+            writes = self.cached("exploration_writes", lambda: {
+                write.identifier: write for write in explorations.completed_writes(self.journal, require_exact_marks=True)
+                if write.identifier is not None
+            })
             record = None
-            if identifier.startswith("exploration-"):
-                path = artifacts.resolve(self.study, explorations.record_path(identifier))
-                data = path.read_bytes() if path.is_file() and not path.is_symlink() else None
-                if data is not None and "exploration-" + canonical.sha256_hex(data) == identifier:
-                    record = canonical.loads(data)
+            write = writes.get(identifier)
+            if write is not None:
+                specs = {self.spec["revision"]: self.spec}
+                header = explorations.read_header(self.study, write, specs, expected_target=write.reads_target is True)
+                if header is None and write.reads_target is None:
+                    header = explorations.read_header(self.study, write, specs, expected_target=True)
+                if header is not None and (body := explorations.verify_body(header)) is not None:
+                    try:
+                        decoded = canonical.loads(body.data)
+                        if isinstance(decoded, dict) and isinstance(decoded.get("values"), dict) and canonical.dumps(decoded) == body.data:
+                            record = decoded
+                    except InvalidInputError:
+                        pass
             self._explorations[identifier] = record
         return self._explorations[identifier]
 
