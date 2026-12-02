@@ -135,11 +135,13 @@ def printed_values(payload):
 
 
 def test_the_first_row_access_records_the_opening_and_later_study_changes(tmp_path, monkeypatch):
+    from _parity_late_walk import answer, read_pause
     from hypotrail.core import attempts, write_journal
     from hypotrail.ml.tabular import development
 
     study, _ = _development_study(tmp_path, monkeypatch)
-    opening, _ = open_final_test(study, [develop(study)["linear"]])
+    development_attempt = develop(study)["linear"]
+    opening, _ = open_final_test(study, [development_attempt])
     assert "opened_at" not in command("journey", "--study", study, "--part", "all")["pills"]["final_test"]
     before_opening = sequence(study)
     instant = "2026-02-01T10:12:34+00:00"
@@ -189,9 +191,14 @@ def test_the_first_row_access_records_the_opening_and_later_study_changes(tmp_pa
     monkeypatch.setattr(attempts, "now", lambda: "2026-02-02T10:12:34+00:00")
     assert fit(study, "linear", "public_check")[0] != 0
     assert events_at_access == [[event], [event]]
-    assert fit(study, "linear", request_id="later-linear")[0] == 0
+    observation = attempts.read_observation_set(study, layout.read_manifest(study, development_attempt))
+    assert assess(study, observation["observation_set_id"])[0] == 0
+    assert command("journey", "--study", study, "--part", "all")["pills"]["final_test"] == opened
+
+    assert answer(study, read_pause(study), option="continue", request_id="later-continue")[0] == 0
+    assert answer(study, read_pause(study), option="adopt", request_id="later-prediction")[0] == 0
     changed = command("journey", "--study", study, "--part", "all")["pills"]["final_test"]
-    assert changed == {**opened, "state": "changed", "changed_after": ["fit.linear"]}
+    assert changed == {**opened, "state": "changed", "changed_after": ["prediction_time"]}
 
 
 def test_the_final_test_is_refused_before_the_opening_decision(opened_walk, monkeypatch):
