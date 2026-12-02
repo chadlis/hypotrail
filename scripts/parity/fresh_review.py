@@ -17,7 +17,9 @@ owner's final review: the report is not an approval, and it signs no parity row.
 The held-out wall: no reviewer is given a file that the D-459 guard names (D-459 on chadlis/hypotrail#75), by the read tool, the
 listing or the diff. The guard's markers are those of `tests/test_hosted_tabular_final.py` (`FINAL_MARKERS`), read from there, and a
 path is compared with them after NFKC normalisation and case folding. The diff is split by the paths the compare API lists; a section
-whose header names none of them is withheld. `gh` is started with the environment the live chat demo gives its children: no provider
+whose header names none of them is withheld. The review is marked incomplete, at the top of the report and its render, when the
+compare lists 300 files (its most), when a section of the diff matches no listed path, or when the pull request's paged file list
+(`pulls/{n}/files`, which gives the flags) reaches its most of 3000; the protected-path list may then be partial. `gh` is started with the environment the live chat demo gives its children: no provider
 key, and of the Track's inputs only the development ones. The private inputs live outside the head tree, so the read tool, bounded to
 that tree, cannot reach them.
 
@@ -68,6 +70,10 @@ SPEC_LIMIT = 1024 * 1024
 FILE_LIMIT = 1024 * 1024
 READ_LIMIT = 64 * 1024
 LISTING_LIMIT = 500
+# The most files the compare API lists, and the most the pull request's paged file list gives, 100 a page.
+COMPARE_FILES_LIMIT = 300
+PULL_FILES_PAGE = 100
+PULL_FILES_LIMIT = 3000
 SEVERITIES = ("blocker", "to_fix", "minor", "declared")
 NOTICE = (
     "Findings of a fresh-context review, for the owner's final review. This report is not an approval, and it signs no parity row: "
@@ -345,9 +351,34 @@ def tree_of(commit: str, fetch) -> Tree:
     return Tree(tree["tree"], fetch)
 
 
+def pull_files(number: int, fetch) -> list:
+    """The pull request's changed files, read a page at a time until a page is not full or the endpoint's most is reached."""
+    files = []
+    for page in range(1, PULL_FILES_LIMIT // PULL_FILES_PAGE + 1):
+        found = json.loads(fetch(f"repos/{REPOSITORY}/pulls/{number}/files?per_page={PULL_FILES_PAGE}&page={page}"))
+        files += found
+        if len(found) < PULL_FILES_PAGE:
+            break
+    return files
+
+
+def incomplete_reasons(number: int, compared: list, pulled: list, withheld: list) -> list:
+    """Why the review may not have seen every changed file: each list at its endpoint's most, and each diff section no path matches."""
+    reasons = []
+    if len(compared) >= COMPARE_FILES_LIMIT:
+        reasons.append(f"the compare lists {len(compared)} files, its most: the diff may hold files it does not list")
+    unparsed = len([each for each in withheld if each["reason"] == "unparsed header"])
+    if unparsed:
+        reasons.append(f"{unparsed} section{'s' if unparsed > 1 else ''} of the diff {'match' if unparsed > 1 else 'matches'} no changed path and {'were' if unparsed > 1 else 'was'} withheld")
+    if len(pulled) >= PULL_FILES_LIMIT:
+        reasons.append(f"pulls/{number}/files lists {len(pulled)} files, its most: the pull request may change more")
+    return reasons
+
+
 def pull_request(number: int, head: str, fetch) -> dict:
     """The pull request at `head`: its body, its base and merge base, the diff of its base and head without held-out files or
-    unreadable sections, the flags of its protected paths, its rules at the merge base, and its head tree."""
+    unreadable sections, the flags of its protected paths, why the review may be incomplete, its rules at the merge base, and its
+    head tree."""
     try:
         found = json.loads(fetch(f"repos/{REPOSITORY}/pulls/{number}"))
         if found["head"]["sha"] != head:
@@ -356,12 +387,14 @@ def pull_request(number: int, head: str, fetch) -> dict:
         compared = json.loads(fetch(f"repos/{REPOSITORY}/compare/{base}...{head}"))
         merge_base, files = compared["merge_base_commit"]["sha"], compared["files"]
         diff = fetch(f"repos/{REPOSITORY}/compare/{base}...{head}", DIFF_MEDIA_TYPE)
+        pulled = pull_files(number, fetch)
         head_tree, base_tree = tree_of(head, fetch), tree_of(merge_base, fetch)
     except (ValueError, KeyError, TypeError):
         raise Refused("GITHUB_UNREADABLE", f"GitHub's answer for #{number} is not the expected JSON") from None
     if len(diff) > DIFF_LIMIT:
         raise Refused("DIFF_TOO_LARGE", f"the diff of #{number} holds more than {DIFF_LIMIT} bytes")
     text, withheld = split_diff(diff.decode("utf-8", errors="replace"), files)
+    reasons = incomplete_reasons(number, files, pulled, withheld)
     rules = {}
     for paths in RULES.values():
         for path in paths:
@@ -371,7 +404,8 @@ def pull_request(number: int, head: str, fetch) -> dict:
                 raise Refused("RULES_NOT_READABLE", f"{path} at {merge_base}: {refused.message}") from None
     return {
         "number": number, "head": head, "base": base, "merge_base": merge_base, "body": found.get("body") or "", "diff": text,
-        "withheld": withheld, "flags": flags(files), "tree": head_tree, "rules": rules,
+        "withheld": withheld, "flags": flags(pulled), "flags_source": f"pulls/{number}/files", "incomplete_reasons": reasons,
+        "tree": head_tree, "rules": rules,
     }
 
 
@@ -390,6 +424,9 @@ def axis_prompt(axis: str, given: dict, spec: str) -> str:
         "## Its diff\n\n" + given["diff"],
         "## Changed paths under the protected globs\n\n" + flag_lines(given["flags"]),
     ]
+    if given["incomplete_reasons"]:
+        parts.insert(1, "## The review is incomplete\n\n" + "; ".join(given["incomplete_reasons"]) + ". The list of changed paths under "
+                     "the protected globs may be partial.")
     if axis == "spec":
         parts.append("## The spec\n\n" + spec)
     for path in RULES[axis]:
@@ -521,7 +558,13 @@ def axis_report(stored: dict | None) -> dict:
 
 
 def report_markdown(report: dict) -> str:
-    lines = [
+    lines = []
+    if report.get("incomplete"):
+        lines += [
+            f"**Incomplete review:** {'; '.join(report['incomplete_reasons'])}.",
+            f"**The protected-path list may be partial** (from {report['flags_source']}).", "",
+        ]
+    lines += [
         f"# Fresh-context review of #{report['pr']}", "",
         f"Head `{report['head']}`, base `{report['base']}`, merge base `{report['merge_base']}` (the rules are read there).", "",
         report["notice"], "",
@@ -577,6 +620,8 @@ def run(args, given: dict, say) -> int:
     spend["total"] = sum(spend.values())
     failed = sample is None or sample.error is not None
     report = {
+        "incomplete": bool(pull["incomplete_reasons"]),
+        "incomplete_reasons": pull["incomplete_reasons"],
         "pr": args.pr,
         "head": args.head,
         "base": pull["base"],
@@ -589,6 +634,8 @@ def run(args, given: dict, say) -> int:
         "spend_usd": spend,
         "stopped": {"kind": "error", "detail": sample.error.message if sample is not None and sample.error else "no sample"} if failed else {"kind": "ended"},
         "flags": pull["flags"],
+        "flags_source": pull["flags_source"],
+        "flags_partial": bool(pull["incomplete_reasons"]),
         "withheld_from_diff": pull["withheld"],
         "axes": {axis: axis_report(store.get(f"review:{axis}")) for axis in AXES},
         "price_list": {key: given["price_list"][key] for key in ("sha256", "url", "read_on")},

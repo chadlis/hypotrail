@@ -120,10 +120,14 @@ DIFF = "".join([
     section("a/docs/old.md b/docs/agents/new.md", "similarity index 100%\nrename from docs/old.md\nrename to docs/agents/new.md\n"),
     section("a/clients/vscode/test/cli/parity-x/a.json b/clients/vscode/test/cli/parity-x/a.json", "new file mode 100644\n@@ -0,0 +1 @@\n+{}\n"),
     section("a/tests/conftest.py b/tests/conftest.py", "@@ -1 +1 @@\n-#\n+# conftest\n"),
-    # A section whose header names no changed file: it cannot be read, so it is withheld.
-    section("a/ghost b/ghost one", f"@@ -0,0 +1 @@\n+{UNPARSED}\n"),
 ])
+# A section whose header names no changed file: it cannot be read, so it is withheld.
+GHOST = section("a/ghost b/ghost one", f"@@ -0,0 +1 @@\n+{UNPARSED}\n")
 BODY = "Change `changed` to return 1.\n\n## Debt\n\nNone.\n"
+
+
+def changed_files(changed=CHANGED):
+    return [{"filename": name, "status": status, **({"previous_filename": old} if old else {})} for status, name, old in changed]
 
 
 def blob_sha(text):
@@ -131,11 +135,15 @@ def blob_sha(text):
 
 
 class GitHub:
-    """The pull request as `gh api` serves it: its JSON, the compare of its base and head (JSON and diff), the trees of its merge base
-    and head, and each blob."""
+    """The pull request as `gh api` serves it: its JSON, its changed files a page of 100 at a time, the compare of its base and head (JSON
+    and diff), the trees of its merge base and head, and each blob. By default the compare lists every changed file and the diff holds
+    one section no listed path matches."""
 
-    def __init__(self, head=HEAD):
+    def __init__(self, head=HEAD, diff=DIFF + GHOST, compared=None, pulled=None):
         self.head = head
+        self.diff = diff
+        self.compared = changed_files() if compared is None else compared
+        self.pulled = changed_files() if pulled is None else pulled
         self.asked = []
 
     def __call__(self, path, accept=None):
@@ -144,10 +152,12 @@ class GitHub:
         if path == f"{repo}/pulls/{NUMBER}":
             return json.dumps({"number": NUMBER, "body": BODY, "head": {"sha": self.head}, "base": {"sha": BASE}}).encode()
         if path == f"{repo}/compare/{BASE}...{HEAD}" and accept == "application/vnd.github.diff":
-            return DIFF.encode()
+            return self.diff.encode()
         if path == f"{repo}/compare/{BASE}...{HEAD}" and accept is None:
-            files = [{"filename": name, "status": status, **({"previous_filename": old} if old else {})} for status, name, old in CHANGED]
-            return json.dumps({"merge_base_commit": {"sha": MERGE_BASE}, "files": files}).encode()
+            return json.dumps({"merge_base_commit": {"sha": MERGE_BASE}, "files": self.compared}).encode()
+        for page in range(1, 31):
+            if path == f"{repo}/pulls/{NUMBER}/files?per_page=100&page={page}":
+                return json.dumps(self.pulled[(page - 1) * 100 : page * 100]).encode()
         for commit, files in ((HEAD, HEAD_FILES), (MERGE_BASE, BASE_FILES)):
             if path == f"{repo}/git/trees/{commit}?recursive=1":
                 entries = [{"path": name, "type": "blob", "sha": blob_sha(text), "size": len(text.encode())} for name, text in files.items()]
@@ -365,6 +375,9 @@ def test_the_held_out_paths_are_refused_by_the_read_tool_and_withheld_from_the_d
         {"path": None, "reason": "unparsed header"},
     ]
     assert "withheld: unparsed header" in spec_reviewer.inputs[0]
+    # A section no listed path matches makes the review incomplete: the list of changed paths missed a file.
+    assert (report["incomplete"], report["incomplete_reasons"]) == (True, ["1 section of the diff matches no changed path and was withheld"])
+    assert list(report)[:2] == ["incomplete", "incomplete_reasons"] and report["flags_partial"] is True
     # A quoted, non-ASCII path that is not held out keeps its section.
     assert "+CAFE-VISIBLE" in spec_reviewer.inputs[0]
     refused = [(read["path"], read["refused"]) for read in report["axes"]["spec"]["reads"]]
@@ -561,3 +574,49 @@ def test_a_declared_finding_without_its_row_and_status_is_kept_apart_as_malforme
 def test_the_launcher_help_starts_and_calls_no_model():
     done = subprocess.run([sys.executable, str(SCRIPT), "--help"], capture_output=True, text=True, cwd=ROOT)
     assert done.returncode == 0 and "--budget-usd" in done.stdout
+
+
+def ordinary_files(count, start=0):
+    return [{"filename": f"src/many/file_{index}.py", "status": "added"} for index in range(start, count)]
+
+
+def test_a_complete_review_says_so_and_takes_its_flags_from_the_pull_requests_paged_files(module, tmp_path, spec, priced, monkeypatch):
+    patch(monkeypatch, module, Reviewer("spec"), Reviewer("standards"), GitHub(diff=DIFF))
+    code, out, printed = run_review(module, tmp_path, spec, priced)
+    assert code == 0, printed
+    report = json.loads((out / "report.json").read_bytes())
+    assert (report["incomplete"], report["incomplete_reasons"], report["flags_partial"]) == (False, [], False)
+    assert report["flags_source"] == f"pulls/{NUMBER}/files" and report["flags"] == FLAGS
+    assert (out / "report.md").read_text(encoding="utf-8").startswith("# Fresh-context review of #")
+
+
+def test_a_compare_of_300_files_makes_the_review_incomplete_and_the_paged_files_still_flag_a_protected_path_past_them(module, tmp_path, spec, priced, monkeypatch):
+    compared = ordinary_files(300)
+    # The pull request's own list holds the 300 and more, a protected path among those the compare left out.
+    pulled = [*compared, *ordinary_files(340, 300), {"filename": "tests/conftest.py", "status": "modified"}]
+    spec_reviewer, standards_reviewer = Reviewer("spec"), Reviewer("standards")
+    patch(monkeypatch, module, spec_reviewer, standards_reviewer, GitHub(diff=DIFF, compared=compared, pulled=pulled))
+    code, out, printed = run_review(module, tmp_path, spec, priced)
+    assert code == 0, printed
+    report = json.loads((out / "report.json").read_bytes())
+    assert list(report)[:2] == ["incomplete", "incomplete_reasons"] and report["incomplete"] is True
+    assert "the compare lists 300 files, its most" in report["incomplete_reasons"][0]
+    assert report["flags_source"] == f"pulls/{NUMBER}/files" and report["flags"] == [{"path": "tests/conftest.py", "status": "M"}]
+    assert report["flags_partial"] is True
+    lines = (out / "report.md").read_text(encoding="utf-8").splitlines()
+    assert lines[0].startswith("**Incomplete review:** the compare lists 300 files, its most")
+    assert lines[1] == f"**The protected-path list may be partial** (from pulls/{NUMBER}/files)."
+    for given in (spec_reviewer.inputs[0], standards_reviewer.inputs[0]):
+        assert "- M tests/conftest.py\n" in given and "The review is incomplete" in given
+
+
+def test_a_pull_request_with_3000_listed_files_is_incomplete_and_its_flags_may_be_partial(module, tmp_path, spec, priced, monkeypatch):
+    pulled = ordinary_files(3000)
+    patch(monkeypatch, module, Reviewer("spec"), Reviewer("standards"), GitHub(diff=DIFF, pulled=pulled))
+    github = module.gh_api
+    code, out, printed = run_review(module, tmp_path, spec, priced)
+    assert code == 0, printed
+    report = json.loads((out / "report.json").read_bytes())
+    assert report["incomplete"] is True and report["flags_partial"] is True
+    assert report["incomplete_reasons"] == [f"pulls/{NUMBER}/files lists 3000 files, its most: the pull request may change more"]
+    assert len([path for path in github.asked if "/files?" in path]) == 30
