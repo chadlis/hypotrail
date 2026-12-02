@@ -97,9 +97,9 @@ class Write:
     def __init__(self, study, request_id: str, read_sequence, journal):
         self.study, self.request_id, self.read_sequence, self._journal = Path(study), request_id, read_sequence, journal
 
-    def begin(self) -> None:
+    def begin(self, *, final_test_opening: dict | None = None) -> None:
         """Append the `begin` entry, once: call it just before the command's first write."""
-        self._journal.begin()
+        self._journal.begin(final_test_opening=final_test_opening)
 
     def require_current(self) -> None:
         """Refuse a write made on a write sequence that is not the Study's: the writer has no replay to run first."""

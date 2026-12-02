@@ -380,6 +380,7 @@ def build_parser() -> argparse.ArgumentParser:
     journey.add_argument("--step", default="current", metavar="ID|current")
     journey.add_argument("--value", metavar="ID")
     journey.add_argument("--since", type=_read_sequence_value, metavar="N")
+    journey.add_argument("--opening-history", action="store_true", help="include the recorded final-test opening and later Study changes with --part all")
     journey.add_argument("--lang", choices=("en",), default="en")
     journey.add_argument("--json", action="store_true", help="print one JSON object")
     journey.set_defaults(handler=_journey, journey_parser=journey)
@@ -1182,6 +1183,8 @@ def _journey(args) -> int:
             stage="study",
             details={"command": "journey", "study_domain": spec["domain"]},
         )
+    if args.opening_history and args.part != "all":
+        args.journey_parser.error("Read opening history with --part all.")
     quality_read = args.part == journey.PREPARATION_QUALITY_PART
     card_read = args.part == journey.DATA_CARD_PART
     if quality_read:
@@ -1215,6 +1218,7 @@ def _journey(args) -> int:
     read = journey.read(
         args.study, spec, workload, part=args.part, since=args.since, language=args.lang,
         step=args.step, value=args.value, quality_part=args.quality_part, at_sequence=args.at_sequence,
+        opening_history=args.opening_history,
     )
     if args.part in ("data", "evidence"):
         # The panel's views of the registered values (#306): a JSON object, never a chat answer.
