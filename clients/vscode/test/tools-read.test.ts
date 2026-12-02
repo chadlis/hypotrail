@@ -108,6 +108,18 @@ test("the default read gives the pause and its position from one journey call", 
   assert.doesNotMatch(text, /key_paths|comparisons\[\]\.delta\.value|hidden_in_default/);
 });
 
+test("the guide can read the post-opening revision option and claim", async (t) => {
+  workspace(t, ["auto-mpg"]);
+  const criterion_revision = { note: "criterion revised after the final test was opened", status: "exploratory" };
+  const path = { ...journeyRead, steps: { ...journeyRead.steps, current: null }, ledger: [], criterion_revision };
+  recorder(t, exit(0, JSON.stringify({ ...journeyRead, revisable_criterion: "mae_reduction:0.1" })),
+    exit(0, JSON.stringify(path)));
+  const pause = jsonOfSecondLine(await invoke(READ_TOOL, { part: "pause", step: "success_criterion" }));
+  assert.equal(pause.revisable_criterion, "mae_reduction:0.1");
+  const read = jsonOfSecondLine(await invoke(READ_TOOL, { part: "path" }));
+  assert.deepEqual(read.criterion_revision, criterion_revision);
+});
+
 test("an explicit status read without fields gives sizes and never gives a value", async (t) => {
   workspace(t, ["bike"]);
   const status = { ok: true, study: { name: "Synthetic instruction" }, write_sequence: 12, attempts: ["Hidden content"] };

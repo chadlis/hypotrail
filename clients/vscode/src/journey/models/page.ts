@@ -3,13 +3,47 @@
 // the same compiled factory (src/journey/html.ts injects it, as it injects the protocol), so the webview reads
 // `Hypotrail.pageModel`. It decides placement only; every fact is the read's, every word the panel's copy or the core's text.
 //
-//   toPageModel(read, {stage, reviewer, lang, learningLayer}) -> { header, progress, current }
+//   toPageModel(read, {stage, reviewer, lang, learningLayer}) -> { header, progress, current, todo, since }
 //
-// T27 places the sticky region: the header's pills and the progress line. Later tickets add the blocks of the page.
+// T27 places the sticky region: the header's pills and the progress line; T28 "To handle" and "Since your last visit".
+// Later tickets add the other blocks of the page.
+//
+// The panel reads these fields from the T19d contract and the companion's legacy item shapes:
+//   todo:  {kind: "execution", runs: [{execution_id, activity, state: "interrupted" | "suspected" | "late"}]}
+//          {kind: "sources" | "integrity", limit: {id, text}}
+//          {kind: "deliverables", artifacts: [{name: "report" | "notebook", status: "stale" | "failed", write_sequence, message}]}
+//   since: [{write_sequence, kind, text, from_panel?}], the changes after the panel's previous read, the core's texts.
+//   todo reopened: {kind: "reopened", decisions: [{step, n, name, text}]}
 export function pageModelFactory() {
   const STAGES = ["v0", "v1", "v2", "v3"];
   const arr = (value: unknown): any[] => (Array.isArray(value) ? value : []);
+  const TODO_KINDS = ["execution", "sources", "integrity", "deliverables", "reopened"];
+  // FALLBACK ONLY, for the title of an interrupted run (which has no result yet): the companion's approximate table of its
+  // plan activities.
+  const FALLBACK_STEP_OF_ACTIVITY: Record<string, string> = {
+    split: "split", "eda.quality": "structural_eda", "eda.target_rate": "train_eda", "eda.target_summary": "train_eda",
+    "eda.special_values": "train_eda", "fit.baseline": "models", "fit.logistic": "models", "fit.linear": "models",
+    "fit.variant": "model_variant", "policy.evaluation": "policy", "evaluate.regression": "model_choice",
+    "final_test.evaluation": "final_test", "diag.final_test": "final_test",
+  };
+  const FALLBACK_STRUCTURAL_EDA = ["eda.distribution", "eda.correlation"];
+  const activityOf = (slot: unknown): string => String(slot || "").split(":")[0];
   const obj = (value: unknown): Record<string, any> => (value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, any> : {});
+
+  // The approximate plan step of a slot or an activity, or null when the plan has none (FALLBACK ONLY).
+  function stepOf(slot: unknown, planIds: string[]): string | null {
+    const activity = activityOf(slot);
+    const has = (id: string) => planIds.includes(id);
+    const direct = FALLBACK_STEP_OF_ACTIVITY[activity];
+    if (direct && has(direct)) return direct;
+    if (activity.startsWith("eda.")) {
+      if (FALLBACK_STRUCTURAL_EDA.includes(activity) && has("structural_eda")) return "structural_eda";
+      if (has("train_eda")) return "train_eda";
+    }
+    if ((activity.startsWith("fit.") || activity.startsWith("diag.")) && has("models")) return "models";
+    if (activity === "evaluate.regression" && has("models")) return "models";
+    return null;
+  }
 
   // --- the header -------------------------------------------------------------------------------
 
@@ -70,6 +104,40 @@ export function pageModelFactory() {
     return { mode: "steps", groups, index, total: plan.length, moment: moment ? moment.id : null, momentTitle: moment ? moment.title : "" };
   }
 
+  // --- To handle -------------------------------------------------------------------------------------
+
+  // "To handle" (C-2): only what blocks, each item of the read's `todo` by its kind, in the companion's order: an interrupted
+  // or late run, changed sources, a result that failed its integrity check, stale deliverables, then reopened Decisions. An item of a kind
+  // the panel does not know is not drawn.
+  function todoOf(read: Record<string, any>) {
+    const items: Record<string, any>[] = [];
+    const todo = arr(read.todo).filter((item) => TODO_KINDS.includes(obj(item).kind));
+    const runs = todo.filter((item) => item.kind === "execution").flatMap((item) => arr(item.runs).length ? arr(item.runs) : [item]).map((run) => ({
+      executionId: String(run.execution_id ?? run.executionId ?? ""), activity: String(run.activity ?? ""),
+      step: typeof run.step === "string" ? run.step : null, text: typeof run.text === "string" ? run.text : null,
+      state: run.state === "late" ? "late" : run.state === "suspected" ? "suspected" : "interrupted",
+    }));
+    if (runs.length) items.push({ kind: "execution", anchor: "todo:execution", runs });
+    for (const kind of ["sources", "integrity"]) {
+      const item = todo.find((each) => each.kind === kind);
+      if (item) items.push({ kind, anchor: `todo:${kind}`, limit: { id: String(obj(item.limit).id ?? (kind === "sources" ? "sources_changed" : "result_integrity")), text: obj(item.limit).text ?? null } });
+    }
+    const deliverables = todo.filter((item) => item.kind === "deliverables");
+    const artifacts = deliverables.flatMap((item) => arr(item.artifacts)).filter((artifact) => artifact.name === "report" || artifact.name === "notebook")
+      .map((artifact) => ({ name: artifact.name, status: artifact.status === "failed" ? "failed" : "stale", revision: Number.isSafeInteger(artifact.write_sequence) ? artifact.write_sequence : null,
+        juniorMessage: typeof artifact.message === "string" ? artifact.message : "" }));
+    if (artifacts.length) {
+      // "Regenerate" is a wave-5 control (spec 5.7): in wave 4 the item says "Ask for it in the chat.".
+      items.push({ kind: "deliverables", anchor: "todo:deliverables", artifacts, status: artifacts.some((artifact) => artifact.status === "failed") ? "failed" : "stale", regenerate: false });
+    }
+    const reopened = todo.find((item) => item.kind === "reopened");
+    const decisions = arr(reopened?.decisions).map(obj).filter((decision) =>
+      typeof decision.step === "string" && Number.isSafeInteger(decision.n) &&
+      typeof decision.name === "string" && typeof decision.text === "string" && decision.text.length > 0);
+    if (decisions.length) items.push({ kind: "reopened", anchor: "todo:reopened", decisions });
+    return items;
+  }
+
   // The step that waits for the person: the read's current step, null at the end.
   function currentStepId(read: Record<string, any>): string | null {
     const current = obj(obj(read.steps).current);
@@ -92,10 +160,13 @@ export function pageModelFactory() {
       header: { study: typeof s.study === "string" ? s.study : "", seal: sealOf(s), defensibility: defensibilityOf(s), automation: null, reviewer: opts.reviewer, skew: null },
       progress: progressOf(s, moments, progressStep),
       current,
+      todo: todoOf(s),
+      // "Since your last visit" (C-2) only when the read lists a write since the panel's previous read.
+      since: STAGES.indexOf(opts.stage) >= 1 && arr(s.since).length > 0,
     };
   }
 
-  return { toPageModel, STAGES };
+  return { toPageModel, stepOf, STAGES };
 }
 
 export const pageModel = pageModelFactory();

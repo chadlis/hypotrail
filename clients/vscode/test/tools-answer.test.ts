@@ -348,3 +348,21 @@ for (const typed of [message, moment, ` ${moment}\t`]) {
     assert.equal(calls.length, 1);
   });
 }
+
+test("a late criterion answer reads the named choice before asking the writer", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const named = exit(0, JSON.stringify({
+    ok: true, write_sequence: 8, revisable_criterion: "mae_reduction:0.1",
+    pause: { ...pause, id: "success_criterion", kind: "choice", value: null,
+      choice_options: [{ id: "0.1" }, { id: "0.2" }] },
+  }));
+  const selected = read({ id: "success_criterion", value: { id: "mae_reduction:0.2", words: [{ text: restatement }] } });
+  const calls = recorder(t, read({ id: "conclusion" }), named, selected, success);
+  const answer = { study, ...input, pause_id: "success_criterion", value_id: "0.2" };
+  assert.deepEqual(JSON.parse(await invokeAlone(TOOL, answer)), answered);
+  assert.deepEqual(calls[1].args.slice(FIRST.length), [
+    "journey", `--study=${study}`, "--part=pause", "--step=success_criterion", "--json",
+  ]);
+  assert.ok(calls[2].args.includes("--value=0.2"));
+  assert.ok(calls[3].args.includes("--pause=success_criterion"));
+});
