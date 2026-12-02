@@ -1139,6 +1139,11 @@ def path_records(x: Evidence) -> dict:
     wanted = {identifier for row in x.rows.values() for identifier in row["results"]}
     if not wanted:
         return {"decisions": recorded, "results": {}}
+    explored = {
+        write.identifier: {"request": write.request}
+        for write in explorations.completed_writes(x.journal, require_exact_marks=True)
+        if write.identifier in wanted
+    }
     attempts = {}
     observations = {}
     for entry in x.journal:
@@ -1169,7 +1174,7 @@ def path_records(x: Evidence) -> dict:
         for row in layout.comparison_records(x.study) if row["roles"]["candidate_assessment_id"] in assessed
     }
     return {"decisions": recorded, "results": {
-        identifier: metadata for identifier, metadata in {**attempts, **assessed, **compared}.items() if identifier in wanted
+        identifier: metadata for identifier, metadata in {**explored, **attempts, **assessed, **compared}.items() if identifier in wanted
     }}
 
 
