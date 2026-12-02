@@ -10,8 +10,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from _ci_jobs import BRANCH_WALK, in_branch_walk
-from _ci_jobs import BRANCH_WALK, in_branch_walk
+from conftest import BRANCH_WALK, in_branch_walk
+from conftest import BRANCH_WALK, in_branch_walk
 from _study_helpers import init_study, run_cli
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -76,7 +76,7 @@ def test_the_manifest_contributes_no_setting():
 
 # The job `pytest` as it stood at `main` 62b8c8d, its pytest step since run across workers by pytest-xdist, and since chadlis/hypotrail#285
 # with Node 22, pinned as the client job pins it, and the compiled client, which the run tool's end-to-end test drives. Since
-# chadlis/hypotrail#492 it leaves the branch walk to the job `branch-walk` (`tests/_ci_jobs.py`).
+# chadlis/hypotrail#492 it leaves the branch walk to the job `branch-walk` (`tests/conftest.py`).
 EXACT_SOURCE_CHECKOUT = """\
       - uses: actions/checkout@v4
         with:
@@ -104,7 +104,7 @@ PYTEST_JOB_AT_THE_BASE = """\
         working-directory: clients/vscode
       # Offline: the suite blocks outbound network in every test. No secret is
       # passed, so no live model call can run here (AGENTS.md).
-      # The branch walk runs in the job branch-walk, beside this one (tests/_ci_jobs.py).
+      # The branch walk runs in the job branch-walk, beside this one (tests/conftest.py).
       - run: uv run --locked --all-extras pytest -n auto --dist loadfile -m "not branch_walk"
 """
 

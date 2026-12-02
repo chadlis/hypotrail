@@ -10,10 +10,10 @@ a proxy on loopback is a way out the loopback allowance would not see.
 
 import shutil
 import socket
+from fnmatch import fnmatch
 from pathlib import Path
 
 import pytest
-from _ci_jobs import BRANCH_WALK, in_branch_walk
 
 
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
@@ -159,8 +159,19 @@ def guard(monkeypatch):
     return arm
 
 
+# Which CI job of `.github/workflows/tests.yml` runs a test file, in this one place. The branch walk of the guided chat walks every
+# branch of the journey on the real CLI and takes longer than the rest of the suite on one worker, so it runs in its own job,
+# `branch-walk`, beside `pytest`: its tests are marked `branch_walk`, which `pytest` deselects and `branch-walk` selects.
+BRANCH_WALK = "branch_walk"
+BRANCH_WALK_FILES = "test_parity_branch_*.py"
+
+
+def in_branch_walk(path) -> bool:
+    return fnmatch(Path(path).name, BRANCH_WALK_FILES)
+
+
 def pytest_configure(config):
-    config.addinivalue_line("markers", f"{BRANCH_WALK}: a test of the branch walk, run by its own CI job (`tests/_ci_jobs.py`)")
+    config.addinivalue_line("markers", f"{BRANCH_WALK}: a test of the branch walk, run by its own CI job")
 
 
 def pytest_collection_modifyitems(items):
