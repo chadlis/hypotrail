@@ -219,8 +219,8 @@ These changes fail the guard without the owner's label `review-layer`:
 - What stays possible: a plugin named with `-p` is trusted by name. pytest loads `-p xdist` from any installed `pytest11` entry
   point named `xdist`, so a dependency that replaces `pytest-xdist`, or a new one that declares an entry point of that name, is
   still a route, as is a dependency change that installs another pytest. A dependency change in `pyproject.toml` and `uv.lock`
-  passes the guard, so no guard covers it: layer 3 (pending, #507) and the owner's review read the diffs of `pyproject.toml`
-  and `uv.lock` both, as the next two items say why.
+  passes the guard, so no guard covers it: layer 3 and the owner's review read the diffs of `pyproject.toml` and `uv.lock`
+  both. The next two items say why the lockfile alone is not enough.
 - Any Python dependency can ship a `.pth` file, whose import lines run at every start of the interpreter, pytest's included. Such
   a dependency runs code before pytest without being a plugin, and autoload being disabled does not stop it.
 - `[build-system] requires` in `pyproject.toml` is not in `uv.lock`: `uv sync` builds the project with it. A change there shows
