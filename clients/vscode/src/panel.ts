@@ -14,6 +14,7 @@ import { checkoutRoot, isLessonTrack, newRequestId, readFigures, readJourney, re
 import { bodyOf, cardsOf, packStationsOf, pendingLessonPart, usableFigures, usableLesson, type View } from "./content";
 
 import { journeyReceiver, servesLegacyPanel, type JourneyReceiver, type ThemeStore } from "./journey/controller";
+import { createStore, type Memento } from "./journey/localstore";
 import { renderHtml } from "./journey/html";
 import { watchStudy, type StudyWatch } from "./journey/watch";
 
@@ -43,6 +44,12 @@ let opening = 0;
 // The store of the Journey panel's theme (spec 5.4) is the extension's global state.
 export function useThemeStore(store: ThemeStore | undefined): void {
   themes = store;
+}
+let learnMemento: Memento | null = null;
+
+// The extension's own store of the learning layer (spec 5.6): its three keys only, through src/journey/localstore.ts.
+export function useLearnMemento(memento: Memento | null): void {
+  learnMemento = memento;
 }
 
 function stopWatching(): void {
@@ -123,7 +130,8 @@ export async function openStudyRoute(next: Target): Promise<void> {
     const learningLayer = vscode.workspace.getConfiguration("hypotrail").get<boolean>("learningLayer", true) !== false;
     const receiver = journeyReceiver(result, async (since) => readPanel(await readStatus(), since), (message) => {
       if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
-    }, { study: next.study, themes, clipboard: (text) => vscode.env.clipboard.writeText(text), learningLayer });
+    }, { study: next.study, themes, clipboard: (text) => vscode.env.clipboard.writeText(text), learningLayer,
+      store: createStore(learnMemento, next.study) });
     journey = receiver;
     refresh = () => {
       if (panel === opened && journey === receiver) void receiver.refresh();
@@ -134,7 +142,6 @@ export async function openStudyRoute(next: Target): Promise<void> {
   } finally {
     if (watch !== watching) watch?.dispose();
   }
-
 }
 
 export function openStationsPanel(): void {

@@ -1,6 +1,7 @@
 import * as path from "node:path";
 import { createHash } from "node:crypto";
 import { COPIED, deliver, labelOf, template, type About } from "./ask";
+import type { LearnState, Store } from "./localstore";
 import type { Outcome } from "../bridge";
 import { protocol, type PanelMessage } from "./protocol";
 
@@ -19,17 +20,20 @@ export function studyKey(study: string): string {
 export const THEME_KEY = "hypotrail.panelTheme";
 export type ThemeStore = { get(key: string): unknown; update(key: string, value: unknown): Thenable<void> | Promise<void> | void };
 // `learningLayer` is the setting `hypotrail.learningLayer` (spec 5.5), told to the document in `init`; with it off, the glossary
-// hovers, the concept cards and the predictions are absent.
-export type JourneyOptions = { study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void>; learningLayer?: boolean };
+// hovers, the concept cards and the predictions are absent. `store` is the learning layer's local store of this Study
+// (src/journey/localstore.ts), the only place a `learn_set` goes: never the CLI, the chat or the Study (spec 5.6).
+export type JourneyOptions = { study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void>; learningLayer?: boolean; store?: Store };
 const THEMES = ["auto", "dark", "light"];
 
 export type JourneyReceiver = ((message: unknown) => void) & { refresh(): Promise<void> };
+
+const LEARNING_UNKNOWN = "The learning layer does not know that item. Nothing was stored.";
 
 export function journeyReceiver(
   first: Outcome,
   read: (since?: number) => Promise<Outcome>,
   post: (message: PanelMessage) => void,
-  { study, themes, clipboard, learningLayer: layer }: JourneyOptions = {},
+  { study, themes, clipboard, learningLayer: layer, store: learnStore }: JourneyOptions = {},
 ): JourneyReceiver {
   const learningLayer = layer !== false;
   let result = first;
@@ -41,6 +45,8 @@ export function journeyReceiver(
     const kept = themes?.get(THEME_KEY);
     return typeof kept === "string" && THEMES.includes(kept) ? kept : "auto";
   }
+  // Cards counted in this panel session: a card counts once per session.
+  const counted = new Set<string>();
 
   function send(type: string, fields: Record<string, unknown>): void {
     const message = protocol.validateOutgoing(protocol.envelope(type, fields));
@@ -90,6 +96,47 @@ export function journeyReceiver(
     return reading;
   }
 
+  function learnState(state: LearnState): void {
+    send("learn_state", { prefs: state.prefs, seen: state.seen, predictions: state.predictions });
+  }
+
+  /** The journey last read, when it is one: `seen` and `prediction` must name an item of its own lists, never free text. */
+  function journey(): Record<string, any> | null {
+    return result.outcome === "success" && result.object.schema_version === "journey/1" ? result.object : null;
+  }
+
+  function known(key: string, id: string, value: unknown): boolean {
+    const read = journey();
+    if (!read) return false;
+    if (key === "seen") {
+      const parts = id.split(":");
+      if (parts.length !== 2) return false;
+      const [scope, name] = parts;
+      if (scope === "term") return Boolean(read.glossary) && Object.hasOwn(read.glossary, name);
+      return scope === "regression" && (read.steps?.list ?? []).some((step: any) => step.step === name);
+    }
+    const question = (Array.isArray(read.predictions) ? read.predictions : []).find((q: any) => q && q.id === id);
+    return Boolean(question) && (question.choices ?? []).some((choice: any) => choice && choice.id === value);
+  }
+
+  async function learnSet(message: PanelMessage): Promise<void> {
+    const store = learnStore;
+    if (!learningLayer || !store) return;
+    const { key, id, value } = message as PanelMessage & { key: string; id: string; value?: unknown };
+    if (key === "reset_predictions") return learnState(await store.resetPredictions());
+    if (key === "prefs") return learnState(await store.setPrefs(value));
+    if (!known(key, id, value)) {
+      send("notice", { politeness: "polite", text: LEARNING_UNKNOWN });
+      return;
+    }
+    if (key === "seen") {
+      if (counted.has(id)) return learnState(store.state());
+      counted.add(id);
+      return learnState(await store.markSeen(id));
+    }
+    learnState(await store.setPrediction(id, value as string));
+  }
+
   const receive = (value: unknown): void => {
     const message = protocol.validateIncoming(value);
     if (message?.type === "ready") {
@@ -97,6 +144,10 @@ export function journeyReceiver(
       send("init", { stage: "v3", reviewer: false, learningLayer, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE,
         study: study === undefined ? undefined : studyKey(study), theme: theme() });
       snapshot();
+      if (learningLayer && learnStore) learnState(learnStore.state());
+    } else if (message?.type === "learn_set") {
+      // The store refuses what its schema or its limits do not take: nothing is stored, and the person is told so.
+      learnSet(message).catch(() => send("notice", { politeness: "polite", text: LEARNING_UNKNOWN }));
     } else if (message?.type === "refresh") {
       void refresh();
     } else if (message?.type === "ask_agent" && message.mode === "copy") {

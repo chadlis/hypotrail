@@ -44,7 +44,7 @@ test("the panel command routes a journey-capable Study to one guarded document",
   assert.equal(calls.length, 2);
 
   panel.send({ v: 2, type: "ready" });
-  assert.deepEqual(panel.updates.map((message) => (message as { type: string }).type), ["init", "snapshot"]);
+  assert.deepEqual(panel.updates.map((message) => (message as { type: string }).type), ["init", "snapshot", "learn_state"]);
   assert.equal((panel.updates[0] as { stage: string }).stage, "v3");
   assert.equal((panel.updates[0] as { surface: unknown }).surface, "panel");
   // The host adds the Study's folder to the read, which heads the panel (T27).
@@ -111,7 +111,8 @@ test("a refused status stops routing before any journey or legacy follow-up read
   panel.send({ v: 2, type: "refresh" });
   await settle();
   assert.deepEqual(calls.map(commandOf), ["status", "status"]);
-  assert.deepEqual(panel.updates.map((message) => (message as { type: string }).type), ["init", "load_error", "load_error"]);
+  // The learning store answers the ready message too (T36), whatever the read.
+  assert.deepEqual(panel.updates.map((message) => (message as { type: string }).type), ["init", "load_error", "learn_state", "load_error"]);
 });
 
 test("refresh checks status before reading a journey after the Study changes", async (t) => {
