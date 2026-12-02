@@ -93,7 +93,12 @@ def plant_row_with_an_existing_id(repo):
 
 
 def plant_row_outside_the_table(repo):
-    write(repo, {"docs/parity/table.md": TABLE + "\nA note.\n" + NEW_PENDING})
+    # A whole Pending row, inserted under the heading, above the table.
+    write(repo, {"docs/parity/table.md": TABLE.replace("words\n\n", "words\n" + NEW_PENDING + "\n", 1)})
+
+
+def plant_table_row_removed(repo):
+    write(repo, {"docs/parity/table.md": TABLE.replace(ROW_2, "")})
 
 
 def plant_row_with_a_missing_cell(repo):
@@ -105,6 +110,7 @@ def plant_row_with_a_missing_cell(repo):
     (plant_rename, "tests/fixtures/parity/reference-en/01.chat.json"),
     (plant_delete, "clients/vscode/test/parity-dom.test.ts"),
     (plant_table_edit, "docs/parity/table.md"),
+    (plant_table_row_removed, "docs/parity/table.md"),
     (plant_non_pending_row, "docs/parity/table.md"),
     (plant_row_with_an_existing_id, "docs/parity/table.md"),
     (plant_row_outside_the_table, "docs/parity/table.md"),
