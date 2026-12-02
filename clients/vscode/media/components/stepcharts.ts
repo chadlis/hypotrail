@@ -21,6 +21,7 @@ type StepchartsContext = {
   snapshot?: StepchartsData | null;
   data?(view: string): StepchartsData | null | undefined;
   want?(view: string): void;
+  fresh?(view: StepchartsData): boolean;
   language?(): string;
 };
 type StepchartsQuestion = { id: string; chart?: string | null; chartData?: StepchartsData | null };
@@ -525,21 +526,33 @@ type StepchartsNamespace = {
     const c = C().sample;
     if (ctx.want) ctx.want("data");
     const d = ctx.data ? ctx.data("data") : null;
-    const m = d && d.model;
+    const m = d && (!ctx.fresh || ctx.fresh(d)) && d.model;
     if (!m) return [unavailable("reading")];
-    const cols = arr(m.rows.columns) as unknown as string[];
+    const sample = m.sample;
+    const vocabulary = new Set(arr(m.columns).map((field) => field?.name));
+    const cols = m.rows ? arr(m.rows.columns) as unknown as string[] : [
+      ...new Set<string>(arr(sample?.columns).filter((name) => typeof name === "string" && vocabulary.has(name))),
+    ];
+    const items = m.rows ? arr(m.rows.items) : typeof sample?.result_id === "string"
+      ? arr(sample.items).slice(0, 8).filter((row) => typeof row?.row_key === "string").map((row) => ({
+        rowKey: row.row_key, cells: cols.map((name) => {
+          const value = row.values?.[name];
+          return typeof value === "number" || typeof value === "string" ? value : null;
+        }),
+      })) : [];
+    if (!cols.length || !items.length) return [unavailable("reading")];
     const target = m.target.column;
     const order = [target, ...cols.filter((x) => x !== target)].filter((x) => cols.includes(x));
     const n = (v: unknown) => ctx.format.number(v, "int");
     const head = el("tr", {}, [el("th", { scope: "col", text: c.row }), ...order.map((col) => el("th", { scope: "col",
       className: col === target ? "sc-tgt" : null, text: col === target ? c.targetHead(colName(ctx, col)) : colName(ctx, col) }))]);
-    const rows = arr(m.rows.items).map((r) => el("tr", {}, [el("td", { className: "sc-key", text: r.rowKey }),
+    const rows = items.map((r) => el("tr", {}, [el("td", { className: "sc-key", text: r.rowKey }),
       ...order.map((col) => {
         const v = r.cells[cols.indexOf(col)];
         return el("td", { className: `${col === target ? "sc-tgt " : ""}${v === "?" ? "sc-q" : ""}`.trim() || null, text: v === null ? "" : v });
       })]));
     return [el("p", { className: "sc-cap sc-cap-b", "data-raw-values": true },
-      [el("b", { text: c.caption(n(arr(m.rows.items).length), n(m.development.rows)) }), ` · ${c.raw}`]),
+      [el("b", { text: c.caption(n(items.length), n(m.development.rows)) }), ` · ${c.raw}`]),
     el("div", { className: "sc-scrollx", "data-scroll-ok": true, tabindex: "0", role: "region", "aria-label": c.region }, [
       el("table", { className: "sc-mini sc-sample" }, [el("thead", {}, [head]), el("tbody", {}, rows)])]),
     note(c.scroll)];
@@ -549,11 +562,13 @@ type StepchartsNamespace = {
   function sampleFolds(ctx: StepchartsContext, fold: StepchartsFold, idBase: string): Node[] {
     const c = C().sample;
     const d = ctx.data ? ctx.data("data") : null;
-    const m = d && d.model;
+    const m = d && (!ctx.fresh || ctx.fresh(d)) && d.model;
     if (!m) return [];
     const l = lang(ctx);
     const out: Node[] = [];
-    const vars = arr(m.groups).flatMap((g) => arr(g.variables));
+    const vars: StepchartsData[] = Array.isArray(m.columns) ? m.columns.map((column: StepchartsData) => ({
+      name: column.name, description: column.description ?? "", descriptionFr: column.description_fr, nMissing: column.n_missing ?? null,
+    })) : arr(m.groups).flatMap((g) => arr(g.variables));
     if (vars.length) {
       out.push(fold(`${idBase}-dict`, c.dictionary(ctx.format.number(vars.length, "int")), () => el("div", { className: "sc-scrollx", "data-scroll-ok": true }, [el("table", { className: "sc-mini" }, [
         el("tr", {}, [el("th", { text: c.shown }), el("th", { text: c.inFile }), el("th", { text: c.meaning }), el("th", { className: "sc-n", text: c.missing })]),

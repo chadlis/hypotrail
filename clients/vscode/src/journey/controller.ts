@@ -18,7 +18,7 @@ export function studyKey(study: string): string {
 // Where the panel theme is kept: the extension's global state (spec 5.4), this panel only.
 export const THEME_KEY = "hypotrail.panelTheme";
 export type ThemeStore = { get(key: string): unknown; update(key: string, value: unknown): Thenable<void> | Promise<void> | void };
-export type JourneyOptions = { study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void> };
+export type JourneyOptions = { readData?: () => Promise<Outcome>; study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void> };
 const THEMES = ["auto", "dark", "light"];
 
 export type JourneyReceiver = ((message: unknown) => void) & { refresh(): Promise<void> };
@@ -27,7 +27,7 @@ export function journeyReceiver(
   first: Outcome,
   read: (since?: number) => Promise<Outcome>,
   post: (message: PanelMessage) => void,
-  { study, themes, clipboard }: JourneyOptions = {},
+  { study, themes, clipboard, readData }: JourneyOptions = {},
 ): JourneyReceiver {
   let result = first;
   let previousSequence = sequenceOf(first);
@@ -87,6 +87,23 @@ export function journeyReceiver(
     return reading;
   }
 
+  async function loadData(): Promise<void> {
+    const revision = sequenceOf(result);
+    if (revision === undefined || !readData) return;
+    let answer: Outcome | undefined;
+    try {
+      answer = await readData();
+    } catch {
+      // Report a read failure only if this is still the active snapshot.
+    }
+    if (revision !== sequenceOf(result)) return;
+    if (answer?.outcome === "success" && sequenceOf(answer) === revision) {
+      send("view_data", { view: "data", revision, model: answer.object });
+    } else {
+      send("load_error", { view: "data", message: "The Data preview could not be read.", detail: "" });
+    }
+  }
+
   const receive = (value: unknown): void => {
     const message = protocol.validateIncoming(value);
     if (message?.type === "ready") {
@@ -94,6 +111,8 @@ export function journeyReceiver(
       send("init", { stage: "v3", reviewer: false, learningLayer: true, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE,
         study: study === undefined ? undefined : studyKey(study), theme: theme() });
       snapshot();
+    } else if (message?.type === "load" && message.view === "data") {
+      void loadData();
     } else if (message?.type === "refresh") {
       void refresh();
     } else if (message?.type === "ask_agent" && message.mode === "copy") {
