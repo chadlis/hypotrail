@@ -33,3 +33,29 @@ def test_a_handoff_keeps_the_persons_words_and_publishes_both_files(tmp_path, mo
     code, refused, _ = run_json("report", "--study", study, "--handoff", "--out", output, "--read-sequence", str(after))
     assert code != 0 and refused["error"]["code"] == "REPORT_OUTPUT_INVALID"
     assert sequence(study) == after
+
+
+def test_handoff_includes_automatic_options_and_cites_interval_ends_and_derived_bound():
+    from hypotrail.report import handoff
+
+    record_id = "comparison-for-rendering"
+    records = {record_id: {"tabular": {"models": {"control": {"mae": 5},
+               "candidate": {"mae": 3, "intervals": {"mae": {"low": 2.5, "high": 3.5}}}}},
+               "derived": {"criterion_bound": 4}}}
+    model = {"record_id": record_id, "path": "tabular.models.candidate.mae",
+             "text": "3.00 [2.50 ; 3.50]", "value": 3, "low": 2.5, "high": 3.5}
+    bound = {"record_id": record_id, "path": "tabular.models.control.mae",
+             "text": "4.00", "value": 4, "reference": 5, "minimum": 0.2}
+    files, cited = handoff.render({
+        "journey": {"write_sequence": 30, "steps": {"list": []}, "cards": {"steps": []},
+                    "pills": {"defensible": {}}, "claims": {"configuration": model, "criterion": {"bound": bound}}},
+        "evidence": {"values": {"byId": records}},
+        "decisions": {"decisions": [{"decision_id": "decision-1", "question_id": "journey:decision",
+                                    "option": "Keep the recorded choice", "option_id": "keep", "level": "automatic"}]},
+    })
+    markdown = files["handoff.md"].decode()
+    assert "Keep the recorded choice" in markdown and "keep" in markdown
+    citations = {item["path"]: item["value"] for item in json.loads(files["handoff.json"])["citations"]}
+    assert citations == {"tabular.models.candidate.mae": 3, "tabular.models.candidate.intervals.mae.low": 2.5,
+                         "tabular.models.candidate.intervals.mae.high": 3.5, "derived.criterion_bound": 4}
+    assert cited == {record_id}
