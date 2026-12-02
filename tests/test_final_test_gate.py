@@ -171,6 +171,13 @@ def test_the_first_row_access_records_the_opening_and_later_study_changes(tmp_pa
     proxy = SimpleNamespace(**{**vars(os), "fdopen": stop_before_rows})
     monkeypatch.setattr(development, "os", proxy)
 
+    code, stale, _ = run_json(
+        "run", "ml", "--study", study, "--config", "linear", "--partition", "public_check",
+        "--request-id", "stale-opening", "--read-sequence", before_opening - 1,
+    )
+    assert code != 0 and stale["error"]["code"] == "STUDY_CHANGED"
+    assert events_at_access == [] and sequence(study) == before_opening
+
     code, refused_access, _ = fit(study, "linear", "public_check")
     assert code != 0 and refused_access["error"]["code"] == "DATA_MISSING", refused_access
     event = {"decision_id": opening["decision_id"], "opened_at": instant}

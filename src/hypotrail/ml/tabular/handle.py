@@ -62,6 +62,11 @@ def exploration_headers(study: Path, journal: Sequence[Mapping]) -> dict[str, tu
 # the Models' fits and again for the model choice (`governance.ledger` counts each of them as one look).
 _DIAGNOSTIC_STEPS = ("models", "model_choice")
 _MODEL_STEPS = {_BASELINE: "models", _LINEAR: "models"}
+_AFTER_OPENING_DECISIONS = (
+    "prediction_time", "feature_availability", "split", "success_criterion",
+    "preprocessing", "model_variant", "policy", "model_choice",
+)
+_AFTER_OPENING_SLOTS = ("split", "fit.", "policy.", "evaluate.")
 
 
 def _join(words: Sequence[str]) -> str:
@@ -208,6 +213,26 @@ def _stopped_attempts(study: Path, copy: Mapping) -> list[dict]:
 
 def _ended(journal: Sequence[Mapping]) -> list[tuple[int, Mapping]]:
     return [(position, entry) for position, entry in enumerate(journal, 1) if entry["phase"] == write_journal.END]
+
+
+def changes_after_opening(study: Path, journal: Sequence[Mapping], steps: Mapping, opening: int) -> list[str]:
+    """Port the twin's later Decision and result-slot list from Study metadata."""
+    completed = [entry for position, entry in _ended(journal)
+                 if position > opening and entry.get("outcome") == write_journal.COMPLETED]
+    decision_ids = {item["id"] for entry in completed for item in entry["written"] if item["kind"] == study_write.DECISION}
+    reopened = {step["step"] for step in steps["list"] if step["reopened"]}
+    later = {row["question_id"].removeprefix("journey:") for row in decisions.records(study)
+             if row["decision_id"] in decision_ids and (row.get("question_id") or "").startswith("journey:")}
+    changes = [step for step in _AFTER_OPENING_DECISIONS if step in later or step in reopened]
+    headers = exploration_headers(study, journal) if any(entry["command"] == study_write.EXPLORE for entry in completed) else {}
+    assessments = {row["assessment_id"]: row for row in layout.assessment_records(study)}
+    comparisons = {row["comparison_id"]: row for row in layout.comparison_records(study)}
+    slots = set()
+    for entry in completed:
+        activity = _activity_of_write(study, entry["command"], entry["written"], assessments, comparisons, headers)
+        if activity and activity[0] and activity[0].startswith(_AFTER_OPENING_SLOTS):
+            slots.add(activity[0])
+    return changes + sorted(slots)
 
 
 def since(study: Path, journal: Sequence[Mapping], read_sequence: int | None, steps: Mapping, order: Sequence[Mapping],
@@ -400,4 +425,4 @@ def _openings(study: Path, journal: Sequence[Mapping]) -> int:
         end = marks[index + 1] if index + 1 < len(marks) else float("inf")
         if any(mark < run < end for run in final_runs):
             opened.append(mark)
-    return len(opened)
+    return max(len(opened), int(final_test.recorded_opening(journal) is not None))

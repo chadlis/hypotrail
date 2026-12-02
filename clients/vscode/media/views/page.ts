@@ -95,7 +95,8 @@
     const changed = seal.changedAfter.map((x: any) => (J().changedName ? J().changedName(x, ctx.snapshot.task) : x)).join(', ');
     const labels: Record<string, string> = { sealed: `🔒 ${c.sealed}`, opened: c.opened, changed: c.changed, absent: c.absent };
     const exposures = seal.exposures !== null && (seal.kind === 'opened' || seal.kind === 'changed') ? ` ${c.exposuresHover(num(ctx, seal.exposures))}` : '';
-    const hovers: Record<string, string> = { sealed: c.sealedHover(num(ctx, seal.rows)), opened: c.openedHover(when) + exposures, changed: (changed ? c.changedHover(changed) : `${c.changed}.`) + exposures,
+    const changedHover = [when ? c.openedHover(when) : '', changed ? c.changedHover(changed) : `${c.changed}.`].filter(Boolean).join('\n');
+    const hovers: Record<string, string> = { sealed: c.sealedHover(num(ctx, seal.rows)), opened: c.openedHover(when) + exposures, changed: changedHover + exposures,
       absent: c.absentHover };
     return el('span', { className: `ht-pill ht-pill-seal ht-pill-${seal.kind}`, 'data-pill': 'seal', 'data-seal': seal.kind,
       title: hovers[seal.kind], text: `${labels[seal.kind]}${seal.demo ? c.demo : ''}` });

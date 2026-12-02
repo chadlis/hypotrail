@@ -747,6 +747,17 @@ def read(
     if part == "evidence":
         return {"schema_version": "journey/1", "language": language, "write_sequence": sequence, **step_cards.evidence(evidence)}
     final_pill = _final_test_pill(study, declaration, comparison)
+    if part in ("path", "all"):
+        if (event := final_test.recorded_opening(journal)) is not None:
+            position, opening = event
+            changes = handle.changes_after_opening(study, journal, steps, position)
+            final_pill.update(
+                state="changed" if changes or final_pill["state"] == "changed" else "opened",
+                opened_at=opening["opened_at"], changed_after=changes,
+            )
+        elif (pending_opening := (comparison or {}).get("opened")) is not None:
+            if not pending_opening["attempts"] and not final_pill["exposures"]:
+                final_pill["state"] = "sealed"
     look_count = looks
     deliverables: list[dict] = []  # T19e records them
     cards = {"schema_version": step_cards.SCHEMA, "current": None, "total": steps["total"], "steps": []}
