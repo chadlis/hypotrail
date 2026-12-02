@@ -17,6 +17,8 @@ import json
 import re
 import subprocess
 import sys
+import tomllib
+import unicodedata
 
 # The protected paths, in the order docs/parity/review-kit.md lists them. A path ending in "/**" covers every file below it; any
 # other pattern covers a file or folder whose leading path segments match it, segment by segment.
@@ -35,7 +37,16 @@ PROTECTED = (
     "tests/test_hosted_tabular_final.py",
     "scripts/parity/review_guard.py",
     ".github/workflows/parity-review-guard.yml",
+    "**/conftest.py",
+    "pytest.ini",
+    "tox.ini",
+    "setup.cfg",
 )
+# The files through which pytest's configuration or plugins change what a run reports: any change to them fails, an addition
+# included. The pytest tables of pyproject.toml are compared the same way (PYPROJECT_TABLES).
+NO_CHANGE = ("**/conftest.py", "pytest.ini", "tox.ini", "setup.cfg")
+PYPROJECT = "pyproject.toml"
+PYPROJECT_TABLES = (("tool", "pytest"), ("project", "entry-points", "pytest11"))
 TABLE = "docs/parity/table.md"
 OVERRIDE_LABEL = "review-layer"
 PENDING = "Pending"
@@ -44,26 +55,25 @@ GITLINK = "160000"
 # The format of every ID the table holds (G-1 to G-18), with no leading zero, so that one ID has one spelling.
 ROW_ID = re.compile(r"G-[1-9][0-9]*")
 # Characters through which a cell can render differently from its bytes: an escape, an entity or HTML.
-RENDERED = re.compile(r"[\\&<>]")
+RENDERED = re.compile(r"[\\&<>\[\]`!]")
 
 
 class Refused(Exception):
     pass
 
 
-def is_protected(path):
-    segments = path.split("/")
-    for pattern in PROTECTED:
-        parts = pattern.split("/")
-        if parts[-1] == "**":
-            parts = parts[:-1]
-            if len(segments) <= len(parts):
-                continue
-        elif len(segments) < len(parts):
-            continue
-        if all(fnmatch.fnmatchcase(segment, part) for segment, part in zip(segments, parts)):
-            return True
-    return False
+def matches(segments, parts):
+    """Whether a path's segments match a pattern's parts: "**" stands for any number of segments, one at least when it ends the
+    pattern; a pattern that does not end in "**" also covers every path below the file or folder it matches."""
+    if not parts:
+        return True
+    if parts[0] == "**":
+        return bool(segments) if len(parts) == 1 else any(matches(segments[at:], parts[1:]) for at in range(len(segments)))
+    return bool(segments) and fnmatch.fnmatchcase(segments[0], parts[0]) and matches(segments[1:], parts[1:])
+
+
+def is_protected(path, patterns=PROTECTED):
+    return any(matches(path.split("/"), pattern.split("/")) for pattern in patterns)
 
 
 def git(repo, *args):
@@ -148,8 +158,8 @@ def table_problems(repo, merge_base, head):
             problems.append(f"the added row {row[0]!r} is not in the block of rows under the separator line")
         if row[-1] != PENDING:
             problems.append(f"the added row {row[0]!r} is not {PENDING}: {row[-1]!r}")
-        if RENDERED.search(line):
-            problems.append(f"the added row {row[0]!r} holds a backslash, '&', '<' or '>'")
+        if RENDERED.search(line) or any(unicodedata.category(char) in ("Cc", "Cf") for char in line):
+            problems.append(f"the added row {row[0]!r} holds a character outside plain text (\\ & < > [ ] ` ! or a control or format character)")
         if not ROW_ID.fullmatch(row[0]):
             problems.append(f"the added row's ID {row[0]!r} is not in the format {ROW_ID.pattern}")
         if row[0] in ids:
@@ -158,9 +168,36 @@ def table_problems(repo, merge_base, head):
     return problems
 
 
+def pytest_tables(repo, rev):
+    """{the dotted name of each table of PYPROJECT_TABLES: its value} in pyproject.toml at `rev`, None for a missing table."""
+    try:
+        text = git(repo, "show", f"{rev}:{PYPROJECT}")
+    except Refused:
+        text = ""
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        return {"the file": f"unreadable: {error}"}
+    found = {}
+    for keys in PYPROJECT_TABLES:
+        value = data
+        for key in keys:
+            value = value.get(key) if isinstance(value, dict) else None
+        found[".".join(keys)] = value
+    return found
+
+
 def findings(repo, merge_base, head):
     found = []
     for status, old_mode, new_mode, old, new in changes(repo, merge_base, head):
+        for path in sorted({old, new}):
+            if is_protected(path, NO_CHANGE):
+                found.append(f"PROTECTED_FILE_CHANGED {path}: a pytest configuration file, where any change fails ({status})")
+        if PYPROJECT in (old, new):
+            before, after = pytest_tables(repo, merge_base), pytest_tables(repo, head)
+            for name in sorted(set(before) | set(after)):
+                if before.get(name) != after.get(name):
+                    found.append(f"PROTECTED_FILE_CHANGED {PYPROJECT}: the table {name} changes")
         if new_mode in (SYMLINK, GITLINK) and status != "D" and is_protected(new):
             kind = "a symbolic link" if new_mode == SYMLINK else "a gitlink"
             found.append(f"PROTECTED_FILE_CHANGED {new}: {kind} under a protected path")
@@ -177,9 +214,29 @@ def findings(repo, merge_base, head):
     return found
 
 
+def table_ids(repo):
+    """Print each ID that more than one row of HEAD's table holds; exit 1 when there is one, as rows Pending in two merged pull
+    requests can each pass the guard and still clash."""
+    try:
+        lines = git(repo, "show", f"HEAD:{TABLE}").split("\n")
+    except Refused as error:
+        print(f"REFUSED {error}")
+        return 2
+    rows = [cells(line) for line in lines]
+    ids = [row[0] for at, row in enumerate(rows) if row and not is_separator(row) and not (at + 1 < len(rows) and is_separator(rows[at + 1]))]
+    duplicates = sorted({name for name in ids if ids.count(name) > 1})
+    for name in duplicates:
+        print(f"DUPLICATE_ROW_ID {name}")
+    if duplicates:
+        return 1
+    print(f"ROW_IDS_UNIQUE {len(ids)}")
+    return 0
+
+
 def build_parser():
     made = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    made.add_argument("--base", required=True, help="the base branch's commit; the check compares HEAD with its merge base")
+    made.add_argument("--base", help="the base branch's commit; the check compares HEAD with its merge base")
+    made.add_argument("--table-ids", action="store_true", help="instead, check that no ID appears twice in HEAD's table")
     made.add_argument("--head", default="HEAD", help="the pull request's head commit (default HEAD)")
     made.add_argument("--labels-json", default="[]", help="the pull request's label names, as a JSON list")
     made.add_argument("--repo", default=".", help="the checkout (default the current folder)")
@@ -187,7 +244,12 @@ def build_parser():
 
 
 def main(argv=None):
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.table_ids:
+        return table_ids(args.repo)
+    if args.base is None:
+        parser.error("--base is required")
     try:
         labels = json.loads(args.labels_json)
         if not isinstance(labels, list):

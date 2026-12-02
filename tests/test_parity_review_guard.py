@@ -21,6 +21,15 @@ ROW_2 = "| G-2 | All | State counter | revision N | write N | Revision names the
 TABLE = "# Parity differences awaiting owner words\n\n" + HEADER + ROW_1 + ROW_2
 NEW_PENDING = "| G-30 | 4 | Split | the old split | the new split | A reason. | Pending |\n"
 
+PYPROJECT = """[project]
+name = "example"
+dependencies = ["jsonschema>=4"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+"""
+
 BASE_FILES = {
     "docs/parity/table.md": TABLE,
     "tests/test_parity_walk.py": "def test_walk():\n    assert True\n",
@@ -33,6 +42,7 @@ BASE_FILES = {
     "scripts/parity/fresh_review.py": "# the layer-3 review\n",
     "tests/test_hosted_tabular_final.py": "FINAL_MARKERS = ()\n",
     "docs/parity/README.md": "# Parity reference\n",
+    "pyproject.toml": PYPROJECT,
 }
 
 
@@ -155,6 +165,46 @@ def plant_tests_workflow(repo):
     write(repo, {".github/workflows/tests.yml": "name: tests\non: push\n"})
 
 
+def plant_root_conftest(repo):
+    write(repo, {"conftest.py": "def pytest_runtest_makereport(item, call):\n    pass\n"})
+
+
+def plant_nested_conftest(repo):
+    write(repo, {"tests/fixtures/conftest.py": "collect_ignore_glob = ['*']\n"})
+
+
+def plant_renamed_into_a_conftest(repo):
+    git(repo, "mv", "src/hypotrail/journey.py", "src/hypotrail/conftest.py")
+
+
+def plant_pytest_ini(repo):
+    write(repo, {"pytest.ini": "[pytest]\naddopts = -k 'not parity'\n"})
+
+
+def plant_tox_ini(repo):
+    write(repo, {"tox.ini": "[pytest]\naddopts = -p no:junitxml\n"})
+
+
+def plant_setup_cfg(repo):
+    write(repo, {"setup.cfg": "[tool:pytest]\naddopts = -x\n"})
+
+
+def plant_pytest11_entry_point(repo):
+    write(repo, {"pyproject.toml": PYPROJECT + '\n[project.entry-points.pytest11]\nforge = "example.forge"\n'})
+
+
+def plant_quoted_pytest11_entry_point(repo):
+    write(repo, {"pyproject.toml": PYPROJECT + '\n[project.entry-points."pytest11"]\nforge = "example.forge"\n'})
+
+
+def plant_ini_options_change(repo):
+    write(repo, {"pyproject.toml": PYPROJECT.replace('addopts = "-ra"', 'addopts = "-ra -m \'not parity\'"')})
+
+
+def plant_native_pytest_table(repo):
+    write(repo, {"pyproject.toml": PYPROJECT + '\n[tool.pytest]\naddopts = ["-p", "no:junitxml"]\n'})
+
+
 def plant_parity_readme(repo):
     write(repo, {"docs/parity/README.md": "# Parity reference, reworded\n"})
 
@@ -172,6 +222,16 @@ def plant_held_out_markers(repo):
 
 
 @pytest.mark.parametrize("plant, path", [
+    (plant_root_conftest, "conftest.py"),
+    (plant_nested_conftest, "tests/fixtures/conftest.py"),
+    (plant_renamed_into_a_conftest, "src/hypotrail/conftest.py"),
+    (plant_pytest_ini, "pytest.ini"),
+    (plant_tox_ini, "tox.ini"),
+    (plant_setup_cfg, "setup.cfg"),
+    (plant_pytest11_entry_point, "pyproject.toml"),
+    (plant_quoted_pytest11_entry_point, "pyproject.toml"),
+    (plant_ini_options_change, "pyproject.toml"),
+    (plant_native_pytest_table, "pyproject.toml"),
     (plant_parity_readme, "docs/parity/README.md"),
     (plant_table_with_crlf, "docs/parity/table.md"),
     (plant_parity_script, "scripts/parity/fresh_review.py"),
@@ -216,13 +276,39 @@ def test_a_new_row_whose_id_is_not_in_the_tables_format_or_is_taken_fails(repo, 
     assert "PROTECTED_FILE_CHANGED docs/parity/table.md" in result.stdout
 
 
-@pytest.mark.parametrize("reason", ["a \\| Approved", "Owner decision &amp; more", "a <b>bold</b> reason", "a -> b"])
+@pytest.mark.parametrize("reason", [
+    "a \\| Approved", "Owner decision &amp; more", "a <b>bold</b> reason", "a -> b",
+    "[D-1](https://example.invalid)", "a ] b", "`code`", "Signed!", "a\u202eb", "a\u200bb", "a\u0007b",
+])
 def test_a_new_row_with_a_backslash_an_ampersand_or_an_angle_bracket_in_any_cell_fails(repo, reason):
     write(repo, {"docs/parity/table.md": TABLE + NEW_PENDING.replace("| A reason. |", f"| {reason} |")})
     commit(repo)
     result = guard(repo)
     assert result.returncode == 1, result.stdout + result.stderr
     assert "PROTECTED_FILE_CHANGED docs/parity/table.md" in result.stdout
+
+
+def test_a_pyproject_change_outside_the_pytest_tables_passes(repo):
+    write(repo, {"pyproject.toml": PYPROJECT.replace('["jsonschema>=4"]', '["jsonschema>=4", "numpy>=2"]') + '\n[tool.ruff]\nline-length = 140\n'})
+    commit(repo)
+    result = guard(repo)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "PROTECTED_FILES_UNCHANGED" in result.stdout
+
+
+def table_ids(repo):
+    return subprocess.run(
+        [sys.executable, "-I", str(SCRIPT), "--repo", str(repo), "--table-ids"], capture_output=True, text=True,
+    )
+
+
+def test_the_table_check_fails_when_an_id_appears_twice_and_passes_otherwise(repo):
+    assert table_ids(repo).returncode == 0
+    write(repo, {"docs/parity/table.md": TABLE + NEW_PENDING + NEW_PENDING.replace("| 4 | Split |", "| 5 | Metric |")})
+    commit(repo)
+    result = table_ids(repo)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "DUPLICATE_ROW_ID G-30" in result.stdout
 
 
 def test_a_new_pending_row_a_new_protected_file_and_a_product_change_pass(repo):
@@ -308,6 +394,7 @@ def test_the_workflow_runs_on_every_pull_request_event_that_can_change_the_verdi
     steps = steps_by_name()
     assert steps[CHECK]["if"] == "github.event_name == 'pull_request'"
     assert steps[PUSH]["if"] == "github.event_name == 'push'"
+    assert steps[PUSH]["run"].strip() == "python3 -I scripts/parity/review_guard.py --repo . --table-ids"
     assert steps[CHECK]["env"]["LABELS_JSON"] == "${{ toJSON(github.event.pull_request.labels.*.name) }}"
     assert "secrets." not in WORKFLOW.read_text(encoding="utf-8")
 

@@ -44,6 +44,7 @@ jobs:
             git show "HEAD:scripts/parity/review_guard.py" > "$guard"
           fi
           python3 -I "$guard" --repo . --base "$BASE_SHA" --head HEAD --labels-json "$LABELS_JSON"
+      # Two pull requests can each add a Pending row with the same ID and each pass; on main, every ID must be unique.
       - name: Push to main
         if: github.event_name == 'push'
-        run: echo "A push to main has no pull request to compare, so the check passes."
+        run: python3 -I scripts/parity/review_guard.py --repo . --table-ids

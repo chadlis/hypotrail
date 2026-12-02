@@ -105,9 +105,12 @@ PYTEST_JOB_AT_THE_BASE = """\
       # Offline: the suite blocks outbound network in every test. No secret is
       # passed, so no live model call can run here (AGENTS.md).
       # The branch walk runs in the job branch-walk, beside this one (tests/conftest.py).
-      - run: uv run --locked --all-extras pytest -n auto --dist loadfile -m "not branch_walk" --junitxml junit.xml
+      # The report goes to a random name under the runner's temporary folder: outside the checkout and outside the tests' environment.
+      - id: junit
+        run: echo "path=$RUNNER_TEMP/junit-$(openssl rand -hex 16).xml" >> "$GITHUB_OUTPUT"
+      - run: uv run --locked --all-extras pytest -n auto --dist loadfile -m "not branch_walk" --junitxml "${{ steps.junit.outputs.path }}"
       # Every protected parity test of this job's share passed: none missing, skipped or xfailed (docs/parity/review-kit.md).
-      - run: python3 -I scripts/parity/required_tests.py check --share "not branch_walk" --junit junit.xml
+      - run: python3 -I scripts/parity/required_tests.py check --share "not branch_walk" --junit "${{ steps.junit.outputs.path }}"
 """
 
 

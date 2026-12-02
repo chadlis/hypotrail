@@ -75,7 +75,14 @@ An implementer's product pull request may not modify, rename or delete a file un
 with the base branch. It may add new files under them, but not a symbolic link or a gitlink. `docs/parity/table.md` is the one exception: it
 may gain new rows whose owner words are exactly "Pending", in the block of rows under its separator line, each with an ID in the
 table's format (`G-` and a number with no leading zero) that no other row has, and with no backslash, "&", "<" or ">" in any cell.
-None of its existing lines may change, byte for byte.
+None of its existing lines may change, byte for byte. A new row
+also holds no `[`, `]`, backquote, `!`, and no control or format character (Unicode categories Cc and Cf).
+
+`conftest.py` at any depth, `pytest.ini`, `tox.ini` and `setup.cfg` change how pytest runs and reports, so any change to them fails,
+an addition included. In `pyproject.toml`, the tables `[tool.pytest]` (with `[tool.pytest.ini_options]`) and
+`[project.entry-points.pytest11]` are compared, parsed, at the merge base and the head: a change to them fails, and other changes to
+`pyproject.toml`, such as dependencies, pass. On a push to `main`, the check fails when two rows of `docs/parity/table.md` hold the
+same ID, as two pull requests can each add one.
 
 - `tests/fixtures/parity/**`
 - `tests/test_parity_*.py`
@@ -91,6 +98,10 @@ None of its existing lines may change, byte for byte.
 - `tests/test_hosted_tabular_final.py`
 - `scripts/parity/review_guard.py`
 - `.github/workflows/parity-review-guard.yml`
+- `**/conftest.py`
+- `pytest.ini`
+- `tox.ini`
+- `setup.cfg`
 
 `scripts/parity/**` covers the layer scripts, the live demo and the guard included. `docs/parity/**` covers this kit and the
 parity README, which names the approved reference. `tests/conftest.py` decides which tests the
@@ -120,8 +131,9 @@ sees the list.
 `tests/fixtures/parity/required-tests.txt` lists the node ID of every test in the protected test files, as collected when the
 guard landed. It was written by `uv run --locked --all-extras python -I scripts/parity/required_tests.py write`. A new
 `conftest.py`, a pyproject option or a marker could leave a protected test out without touching a protected file, so each CI job
-checks the outcome instead: `pytest` and `branch-walk` each write `--junitxml junit.xml`, and their last step runs
-`python3 -I scripts/parity/required_tests.py check --share "not branch_walk"` or `--share branch_walk`. A job fails when a node of
+checks the outcome instead: `pytest` and `branch-walk` each write their JUnit report to a random name under `$RUNNER_TEMP`, outside
+the checkout, and their last step runs `python3 -I scripts/parity/required_tests.py check --share "not branch_walk"` or
+`--share branch_walk` on it. A job fails when a node of
 its share is missing from its report, skipped, xfailed, failed or in error. The share follows the rule of `tests/conftest.py`
 (`test_parity_branch_*.py` runs in `branch-walk`), and a test checks that both give the same split.
 
@@ -135,6 +147,9 @@ still runs it.
   by the owner.
 - `pull_request` runs the pull request's own copy of the workflow, so a pull request can disable the check by editing
   `.github/workflows/parity-review-guard.yml`. That edit shows in the diff, and layer 3 flags it.
+- The guard and the required-tests check stop accidental or naive weakening, not deliberate subversion by code the pull request
+  adds. That code runs in CI and can forge results: for example a plugin installed some other way, or a process that rewrites the
+  JUnit report after pytest exits. Layer 3's deterministic flags and the owner's review cover that.
 - `main` has no branch protection: the check takes effect only once the owner makes `protected-files` a required check.
 
 ## The held-out rule

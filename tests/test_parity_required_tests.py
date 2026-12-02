@@ -1,11 +1,13 @@
 """The check that each CI job passed its share of the protected parity tests (`scripts/parity/required_tests.py`), on planted JUnit reports."""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
 import pytest
+import yaml
 
 from conftest import in_branch_walk
 
@@ -119,3 +121,26 @@ def test_the_manifest_names_each_node_once_in_protected_test_files_that_exist():
     assert "tests/test_hosted_tabular_final.py" in files and "tests/test_parity_review_guard.py" in files
     assert all((ROOT / name).is_file() for name in files)
     assert len(nodes) == len(set(nodes))
+
+
+TESTS_WORKFLOW = ROOT / ".github" / "workflows" / "tests.yml"
+JUNIT = '"${{ steps.junit.outputs.path }}"'
+
+
+@pytest.mark.parametrize("job, share", [("pytest", '"not branch_walk"'), ("branch-walk", "branch_walk")])
+def test_each_job_writes_its_report_to_a_random_name_under_the_runner_temp_outside_the_tests_environment_and_checks_it_last(tmp_path, job, share):
+    steps = yaml.safe_load(TESTS_WORKFLOW.read_text(encoding="utf-8"))["jobs"][job]["steps"]
+    [naming] = [step for step in steps if step.get("id") == "junit"]
+    runs = [step["run"].strip() for step in steps if "run" in step]
+    assert runs[-2].endswith(f"--junitxml {JUNIT}") and "pytest" in runs[-2]
+    assert runs[-1] == f"python3 -I scripts/parity/required_tests.py check --share {share} --junit {JUNIT}"
+    assert all("env" not in step for step in steps)
+    paths = []
+    for attempt in range(2):
+        output = tmp_path / f"output-{attempt}"
+        env = {**os.environ, "RUNNER_TEMP": str(tmp_path), "GITHUB_OUTPUT": str(output)}
+        subprocess.run(["bash", "-e", "-c", naming["run"]], env=env, check=True)
+        [line] = output.read_text(encoding="utf-8").splitlines()
+        paths.append(line.removeprefix("path="))
+    assert all(Path(path).parent == tmp_path and len(Path(path).name) >= 32 for path in paths)
+    assert paths[0] != paths[1]
