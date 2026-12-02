@@ -23,6 +23,9 @@ def test_deliverables_report_their_source_and_age(tmp_path, monkeypatch):
     assert empty["deliverables"] == []
     assert empty["deliverables_empty"] == "Not generated yet: the study produces them later in the journey."
     assert empty["after"] is None
+    assert "deliverables_empty" not in command("journey", "--study", study, "--part", "all")
+    panel = command("journey", "--study", study, "--part", "all", "--opening-history")
+    assert panel["deliverables_empty"] == empty["deliverables_empty"]
 
     files = [{"name": "lesson.html", "sha256": canonical.sha256_hex(b"invented lesson")}]
     receipt_source = sequence(study)
