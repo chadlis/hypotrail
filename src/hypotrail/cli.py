@@ -374,7 +374,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     journey = commands.add_parser("journey", help="read the accompanied journey of a tabular Study")
     journey.add_argument("--study", type=Path, metavar="DIR", help="the Study to read")
-    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "preparation-quality", "data", "evidence", "all"), default="all")
+    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "preparation-quality", "data-card", "data", "evidence", "all"), default="all")
     journey.add_argument("--quality-part", choices=("first", "second"))
     journey.add_argument("--at-sequence", type=_read_sequence_value, metavar="N")
     journey.add_argument("--step", default="current", metavar="ID|current")
@@ -1183,11 +1183,15 @@ def _journey(args) -> int:
             details={"command": "journey", "study_domain": spec["domain"]},
         )
     quality_read = args.part == journey.PREPARATION_QUALITY_PART
+    card_read = args.part == journey.DATA_CARD_PART
     if quality_read:
         if args.quality_part is None or args.at_sequence is None or args.since is not None or args.step != "current" or args.value is not None:
             args.journey_parser.error("Read one Preparation Quality part at the pause sequence.")
+    elif card_read:
+        if args.quality_part is not None or args.at_sequence is None or args.since is not None or args.step != "current" or args.value is not None:
+            args.journey_parser.error("Read the data card at the pause sequence.")
     elif args.quality_part is not None or args.at_sequence is not None:
-        args.journey_parser.error("Select --part preparation-quality to read a Quality part.")
+        args.journey_parser.error("Select --part preparation-quality or data-card to read a fold.")
     picked = None
     if args.part == "pause" and args.step == "current" and args.value is not None and journey.argument_error(
         args.step, args.value, part=args.part,
@@ -1216,7 +1220,7 @@ def _journey(args) -> int:
         # The panel's views of the registered values (#306): a JSON object, never a chat answer.
         print(json.dumps({"ok": True, **read}, ensure_ascii=False, separators=(",", ":")))
         return EXIT_OK
-    if quality_read:
+    if quality_read or card_read:
         if args.json:
             print(json.dumps({"ok": True, **read}, ensure_ascii=False, separators=(",", ":")))
         else:

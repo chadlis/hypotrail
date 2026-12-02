@@ -3152,6 +3152,13 @@ def _approved_preparation_chat_copy(preparation: dict) -> dict[str, str]:
     }
 
 
+def _approved_data_card_fold_title() -> str:
+    """The title of step 1's data card fold, the replay's translated label (docs/parity/translated.md)."""
+    chat = _approved_capture("01-discover_data.chat.json", "0851a4de41e1ead5f6e815f72021820aa19dfa9d7f2f0716bf05954e7c7ce72d")
+    title, = (part["fold"] for turn in chat if turn["t"] == "agent" for part in turn["parts"] if part.get("fold"))
+    return title
+
+
 def _approved_structural_work() -> dict[str, str]:
     chat = _approved_capture("07-structural_eda.chat.json", "df80880ae2346b6e08305771232c2bae1289f783643abf93d1d6c520a89d84e0")
     turn, = chat
@@ -3321,7 +3328,10 @@ def static_catalogs(sources: list[Source]) -> dict[str, dict]:
                 "data_drawer": read_data_drawer_copy(
                     sources[f"{_ENGINE}/cmd_data.py"], sources[f"{_ENGINE}/assurance.py"], sources[f"{_ENGINE}/junior.py"],
                 ),
-                "data_card_text": read_data_card_text(sources[f"{_ENGINE}/cmd_data.py"], sources[f"{_ENGINE}/junior.py"]),
+                "data_card_text": {
+                    **read_data_card_text(sources[f"{_ENGINE}/cmd_data.py"], sources[f"{_ENGINE}/junior.py"]),
+                    "fold_title": _approved_data_card_fold_title(),
+                },
                 "preparation": {
                     **preparation,
                     **_approved_preparation_chat_copy(preparation),

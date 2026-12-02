@@ -66,9 +66,9 @@ def test_each_assembled_turn_equals_the_twins_chat_turn(walked):
     # The named gaps: texts of the twin no chat tool serves on this head (the pull request's Debt), each still absent.
     assert result["gaps_served"] == []
     assert sorted({gap["name"] for gap in result["gaps"]}) == sorted([
-        "\"No pause at this step\" at steps 7 and 10", "the data card's fold at step 1", "the end's \"What comes next\" text",
+        "\"No pause at this step\" at steps 7 and 10", "the end's \"What comes next\" text",
         "the conclusion's explanation at its adoption picker (step 14)", "the handoff pack's fold at the end",
-        "the panel lines between the analyses of step 9 (the advance gives only the last)", "the quality check's fold at step 8",
+        "the panel lines between the analyses of step 9 (the advance gives only the last)",
     ])
 
 
