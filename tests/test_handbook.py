@@ -4201,6 +4201,14 @@ def test_the_tabular_journey_read_explains_the_opening_history_flag(page):
     assert "does not read the final-test export" in chapter[0]
 
 
+def test_the_handbook_explains_a_success_criterion_revision_after_opening(page):
+    chapter = re.search(r'<section id="tabular-regression-track".*?</section>', page, re.S)
+    assert chapter
+    assert "criterion revised after the final test was opened" in chapter[0]
+    assert "The recorded evaluation keeps the original criterion." in chapter[0]
+    assert "labels the conclusion exploratory" in chapter[0]
+
+
 def test_the_journey_answer_table_lists_exactly_the_parser_flags_and_semantic_requirements(page):
     answer = _command_parser(["journey", "answer"])
     [row] = attrs_of(page, "journey-answer-command", "data-command").values()

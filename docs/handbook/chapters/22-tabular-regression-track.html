@@ -59,6 +59,7 @@ uv run python -m hypotrail assess --study DIR --observations ID --scorer regress
 <p>To read the first recorded final-test opening and subsequent Study changes, use the all-parts read with opening history.</p>
 <pre><code>uv run python -m hypotrail journey --study /path/to/private/study --part=all --opening-history --json</code></pre>
 <p>The human Decision authorizes the opening. The Write journal captures the time before the first authorized access. This history read does not read the final-test export. An older Study may hold a final-test Attempt without a recorded opening time.</p>
+<p>For an explicit request to revise the success criterion after the final test has opened, read <code>--part=pause --step=success_criterion</code>. The named pause offers an eligible revision for the usual adoption through <code>journey answer</code>. The recorded evaluation keeps the original criterion. The Study records “criterion revised after the final test was opened” in its claim and labels the conclusion exploratory.</p>
 <p>Bike and Chinook Studies answer <code>UNSUPPORTED_CAPABILITY</code>. Their kept walks also use the name "journey" in <code>clients/vscode/test/cli/journey/</code>, <code>tests/_journey_states.py</code> and <code>scripts/e2e_journey.py</code>.</p>
 </div>
 
