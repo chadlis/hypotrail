@@ -520,6 +520,19 @@
       skew ? el('p', { className: 'ht-faint', 'data-skew': true, text: c.skew }) : null]);
   }
 
+  function criterionRevision(ctx: any) {
+    const revision = ctx.snapshot.criterion_revision;
+    if (!revision || revision.status !== 'exploratory' || typeof revision.note !== 'string') return null;
+    return el('table', { 'data-block': 'criterion-revision' }, [
+      el('caption', { text: C().claim }),
+      el('tbody', {}, [
+        el('tr', {}, [el('th', { scope: 'row', text: 'Conclusion' }), el('td', { text: revision.status })]),
+        el('tr', {}, [el('td', { colSpan: 2, text: revision.note })]),
+        typeof revision.criterion === 'string' ? el('tr', {}, [el('td', { colSpan: 2, text: revision.criterion })]) : null,
+      ]),
+    ]);
+  }
+
   function render(snapshot: any, ctx: any) {
     const page = ctx.page;
     // Lot P (R51): the read-only What if? editor tab draws What if? only.
@@ -532,7 +545,7 @@
   }
 
   // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
-  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, nowBlock];
+  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, nowBlock, criterionRevision];
 
   HT.register('page', { stage: 'v0', render });
 })(Hypotrail);
