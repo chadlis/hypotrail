@@ -27,6 +27,7 @@ _MISSING = "(missing)"
 _OTHER = "(other values)"
 _QUANTILES = 5
 _SMALL_CELL_ROWS = 30
+SMALL_CELL_ROWS = _SMALL_CELL_ROWS  # the bound under which a group keeps its count only
 _SEGMENT_ROWS = 100
 _SCATTER_POINTS = 150
 _CHECK_ALPHA = 0.01
@@ -353,7 +354,7 @@ def _assessment_observation(study, spec, workload, configuration, assessment_id)
 def _recorded_features(study: Path, spec: dict, declaration: dict, linear_config: dict) -> dict[str, str]:
     """Check the fitted features and read their frozen display order."""
     try:
-        expected = Preparation.from_workload(declaration)
+        expected = Preparation.from_study(study, spec, declaration)
         preparation = linear_config["configuration"]["declared"]["preparation"]
         numeric, categorical = preparation["numeric"], preparation["categorical"]
         if (
@@ -361,6 +362,7 @@ def _recorded_features(study: Path, spec: dict, declaration: dict, linear_config
             or len(categorical) != len(expected.categorical) or set(categorical) != set(expected.categorical)
             or tuple(preparation["log_transform"]) != expected.log_transform
             or tuple(preparation["missing_indicators"]) != expected.missing_indicators
+            or preparation.get("fold_preparation") != expected.fold_preparation
         ):
             raise ValueError
     except (KeyError, TypeError, ValueError):

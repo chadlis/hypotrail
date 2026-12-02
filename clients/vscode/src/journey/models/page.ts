@@ -114,6 +114,7 @@ export function pageModelFactory() {
     const todo = arr(read.todo).filter((item) => TODO_KINDS.includes(obj(item).kind));
     const runs = todo.filter((item) => item.kind === "execution").flatMap((item) => arr(item.runs).length ? arr(item.runs) : [item]).map((run) => ({
       executionId: String(run.execution_id ?? run.executionId ?? ""), activity: String(run.activity ?? ""),
+      step: typeof run.step === "string" ? run.step : null, text: typeof run.text === "string" ? run.text : null,
       state: run.state === "late" ? "late" : run.state === "suspected" ? "suspected" : "interrupted",
     }));
     if (runs.length) items.push({ kind: "execution", anchor: "todo:execution", runs });
@@ -151,10 +152,13 @@ export function pageModelFactory() {
     };
     const moments = momentsOf(s);
     const current = currentStepId(s);
+    // While Models runs without a pause, the core keeps the visible card on Train EDA.
+    const shown = arr(obj(s.steps).list).find((step) => step.n === obj(s.cards).current)?.step;
+    const progressStep = current === null ? null : shown ?? current;
     return {
       stage: opts.stage, lang: opts.lang, reviewer: opts.reviewer,
       header: { study: typeof s.study === "string" ? s.study : "", seal: sealOf(s), defensibility: defensibilityOf(s), automation: null, reviewer: opts.reviewer, skew: null },
-      progress: progressOf(s, moments, current),
+      progress: progressOf(s, moments, progressStep),
       current,
       todo: todoOf(s),
       // "Since your last visit" (C-2) only when the read lists a write since the panel's previous read.

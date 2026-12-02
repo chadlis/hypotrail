@@ -1,0 +1,50 @@
+name: parity-review-guard
+
+# Fails a pull request that modifies, renames or deletes a protected parity review file that exists at its merge base, docs/parity/**
+# included, where docs/parity/table.md may only gain Pending rows (docs/parity/review-kit.md). Adding or removing a label runs it again, since the label review-layer lets such a change pass, and so
+# does an edit of the pull request, which may change its base.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  protected-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # The whole history, so that the merge base with the base branch is found.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the protected review files against the merge base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        # The guard that runs is the copy on origin/main, the newest one outside the pull request's control, so that a pull request
+        # cannot weaken the check that judges it; then the merge base's copy. Only when neither has one, before the guard lands, does
+        # the pull request's own copy run.
+        run: |
+          merge_base=$(git merge-base "$BASE_SHA" HEAD)
+          guard="$RUNNER_TEMP/review_guard.py"
+          if git cat-file -e "origin/main:scripts/parity/review_guard.py" 2>/dev/null; then
+            echo "Guard source: running the copy on origin/main."
+            git show "origin/main:scripts/parity/review_guard.py" > "$guard"
+          elif git cat-file -e "$merge_base:scripts/parity/review_guard.py" 2>/dev/null; then
+            echo "origin/main has no guard: running the merge base's copy."
+            git show "$merge_base:scripts/parity/review_guard.py" > "$guard"
+          else
+            echo "Neither the merge base $merge_base nor origin/main has the guard yet: running this pull request's copy."
+            git show "HEAD:scripts/parity/review_guard.py" > "$guard"
+          fi
+          python3 -I "$guard" --repo . --base "$BASE_SHA" --head HEAD --labels-json "$LABELS_JSON"
+      # Two pull requests can each add a Pending row with the same ID and each pass; on main, every ID must be unique.
+      - name: Push to main
+        if: github.event_name == 'push'
+        run: python3 -I scripts/parity/review_guard.py --repo . --table-ids

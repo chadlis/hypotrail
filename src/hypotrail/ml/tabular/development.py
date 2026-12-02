@@ -1,4 +1,8 @@
-"""Read the pinned development-only export supplied to the tabular Track."""
+"""Read the pinned development-only export supplied to the tabular Track, and the separate final-test export.
+
+The final-test export is read only by the opened final test (`hypotrail.ml.tabular.final_test`): its own pair of
+environment variables, its own file, and only the `public_check` rows of the Study's memberships.
+"""
 
 import csv
 import io
@@ -10,10 +14,13 @@ from pathlib import Path
 
 from hypotrail.core import artifacts, canonical
 from hypotrail.core.errors import IntegrityError
-from hypotrail.ml.partitions import DEV
+from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 
 
+FILE_ENV = "HYPOTRAIL_TABULAR_DEV_FILE"
 PIN_ENV = "HYPOTRAIL_TABULAR_DEV_SHA256"
+FINAL_FILE_ENV = "HYPOTRAIL_TABULAR_FINAL_FILE"
+FINAL_PIN_ENV = "HYPOTRAIL_TABULAR_FINAL_SHA256"
 
 
 @dataclass(frozen=True)
@@ -46,13 +53,14 @@ class ProjectedDevelopment:
             raise _invalid_export() from None
 
 
-def _read_file(*, expected_digest: str | None = None) -> tuple[bytes, str]:
-    origin = os.environ.get("HYPOTRAIL_TABULAR_DEV_FILE")
-    pin = os.environ.get(PIN_ENV)
+def _read_file(*, expected_digest: str | None = None, final: bool = False) -> tuple[bytes, str]:
+    what = "final-test" if final else "development"
+    origin = os.environ.get(FINAL_FILE_ENV if final else FILE_ENV)
+    pin = os.environ.get(FINAL_PIN_ENV if final else PIN_ENV)
     if not origin or not pin:
-        raise IntegrityError("DATA_MISSING", "The pinned development export was not supplied.", stage="integrity")
+        raise IntegrityError("DATA_MISSING", f"The pinned {what} export was not supplied.", stage="integrity")
     if expected_digest is not None and pin != expected_digest:
-        raise IntegrityError("DATA_INTEGRITY", "The development export pin differs from the recorded digest.", stage="integrity")
+        raise IntegrityError("DATA_INTEGRITY", f"The {what} export pin differs from the recorded digest.", stage="integrity")
     file = Path(origin)
     try:
         resolved = file.resolve(strict=True)
@@ -64,9 +72,9 @@ def _read_file(*, expected_digest: str | None = None) -> tuple[bytes, str]:
                 raise OSError
             raw = source.read()
     except (OSError, ValueError, RuntimeError):
-        raise IntegrityError("DATA_MISSING", "The private development export is unreadable.", stage="integrity") from None
+        raise IntegrityError("DATA_MISSING", f"The private {what} export is unreadable.", stage="integrity") from None
     if canonical.sha256_hex(raw) != pin:
-        raise IntegrityError("DATA_INTEGRITY", "The development export does not match its SHA-256.", stage="integrity")
+        raise IntegrityError("DATA_INTEGRITY", f"The {what} export does not match its SHA-256.", stage="integrity")
     return raw, pin
 
 
@@ -83,12 +91,12 @@ def _value(cell: str, kind: str, *, target: bool) -> float | str | None:
     return cell
 
 
-def assignments(study: Path, spec: dict) -> tuple[dict[str, str], dict]:
-    """Read the verified assignment and return only development IDs and fold labels."""
+def assignments(study: Path, spec: dict, *, partition: str = DEV) -> tuple[dict[str, str], dict]:
+    """Read the verified assignment and return only the IDs and fold labels of one Partition (development by default)."""
     population = next(entry["ref"] for entry in spec["artifacts"] if entry["ref"]["role"] == "memberships")
     memberships = artifacts.read_verified(study, population)
     assignments = csv.DictReader(io.StringIO(memberships.decode("utf-8"), newline=""))
-    return {row["row_id"]: row["fold"] for row in assignments if row["partition"] == DEV}, population
+    return {row["row_id"]: row["fold"] for row in assignments if row["partition"] == partition}, population
 
 
 def _utf8(carrier: str) -> str:
@@ -96,13 +104,18 @@ def _utf8(carrier: str) -> str:
 
 
 def _invalid_export() -> IntegrityError:
-    return IntegrityError("DATA_INTEGRITY", "The export does not match the declared development rows and folds.", stage="integrity")
+    return IntegrityError("DATA_INTEGRITY", "The export does not match the declared rows and folds of its Partition.", stage="integrity")
 
 
-def project(study: Path, spec: dict, declaration: dict, *, expected_digest: str | None = None) -> ProjectedDevelopment:
-    """Verify the complete file and membership before making any value available."""
-    expected, population = assignments(study, spec)
-    raw, digest = _read_file(expected_digest=expected_digest)
+def project(
+    study: Path, spec: dict, declaration: dict, *, expected_digest: str | None = None, final: bool = False,
+) -> ProjectedDevelopment:
+    """Verify the complete file and membership before making any value available.
+
+    `final` reads the final-test export instead: the `public_check` rows, which carry no fold label.
+    """
+    expected, population = assignments(study, spec, partition=PUBLIC_CHECK if final else DEV)
+    raw, digest = _read_file(expected_digest=expected_digest, final=final)
     columns = declaration["columns"]
     try:
         # CSV delimiters and quoting are ASCII. Keep every value's bytes reversible until selected.
@@ -119,10 +132,19 @@ def project(study: Path, spec: dict, declaration: dict, *, expected_digest: str 
             raise ValueError
     except (ValueError, csv.Error):
         raise _invalid_export() from None
-    return ProjectedDevelopment(tuple(packed), tuple(int(expected[key]) for key in packed), digest, population, packed, columns, declaration["target_column"])
+    folds = tuple(0 for _ in packed) if final else tuple(int(expected[key]) for key in packed)
+    return ProjectedDevelopment(tuple(packed), folds, digest, population, packed, columns, declaration["target_column"])
 
 
 def read(study: Path, spec: dict, declaration: dict, *, expected_digest: str | None = None) -> Development:
     """Read every field for fitting and Assessment of development results."""
     export = project(study, spec, declaration, expected_digest=expected_digest)
+    return Development(export.ids, export.folds, export.cells(export.ids, tuple(declaration["columns"])), export.digest, export.population)
+
+
+def read_final(study: Path, spec: dict, declaration: dict, *, expected_digest: str | None = None) -> Development:
+    """Read every field of the final-test rows. Only the opened final test calls this (`final_test`)."""
+    export = project(study, spec, declaration, expected_digest=expected_digest, final=True)
+    if not export.ids:
+        raise _invalid_export()
     return Development(export.ids, export.folds, export.cells(export.ids, tuple(declaration["columns"])), export.digest, export.population)
