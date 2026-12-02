@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 from conftest import BRANCH_WALK, in_branch_walk
 from _study_helpers import init_study, run_cli
+from test_parity_plugin_autoload import job_pytest_step, pytest_words
 
 ROOT = Path(__file__).resolve().parent.parent
 CLIENT = ROOT / "clients" / "vscode"
@@ -211,15 +212,17 @@ def not_in_one_job(text: str, *, collected: dict[str, set[str]] | None = None) -
     return faults
 
 
-def collect_test_files(marker: str) -> set[str]:
+def collect_test_files(job: str, *, root: Path = ROOT) -> set[str]:
     """Read the selected file paths from a pytest collection without running the tests."""
-    env = os.environ.copy()
+    script, workflow_env = job_pytest_step(job)
+    words = pytest_words(script)
+    marker = words[words.index("-m") + 1]
+    env = {**os.environ, **workflow_env}
     env.pop("PYTEST_PLUGINS", None)
     env.pop("PYTEST_ADDOPTS", None)
-    env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "--collect-only", "-q", "--color=no", "-p", "xdist", "-m", marker, "tests"],
-        cwd=ROOT, env=env, capture_output=True, text=True, timeout=180,
+        cwd=root, env=env, capture_output=True, text=True, timeout=180,
     )
     assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
     return {line.split("::", 1)[0] for line in result.stdout.splitlines() if "::" in line}
@@ -231,7 +234,7 @@ def test_every_test_file_runs_in_exactly_one_ci_job():
     files = suite_files()
     assert len(files) > 200 and any(in_branch_walk(name) for name in files)
     assert not_in_one_job(text) == {}
-    collected = {"pytest": collect_test_files(f"not {BRANCH_WALK}"), "branch-walk": collect_test_files(BRANCH_WALK)}
+    collected = {job: collect_test_files(job) for job in ("pytest", "branch-walk")}
     assert not_in_one_job(text, collected=collected) == {}
     walk = next(name for name in files if in_branch_walk(name))
     assert jobs_running(walk, text) == ["branch-walk"] and jobs_running("tests/test_repo_rules.py", text) == ["pytest"]
