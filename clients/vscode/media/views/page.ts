@@ -359,13 +359,22 @@
     () => (PARTS('overview').since ? PARTS('overview').since(ctx) : sinceLines(ctx)));
   }
 
-  // Until the companion's overview part is ported (T38), the fold lists the read's changes, one per line, each the core's text,
-  // with "requested from this panel" where it applies (spec 5.1 item 3).
   function sinceLines(ctx: any) {
     const c = C();
-    return el('ul', { className: 'ov-digest', 'data-digest': true }, arr(ctx.snapshot.since).map((item: any) => el('li', {
-      className: 'ov-digest-item', 'data-digest-item': str(item && item.kind),
-    }, [engine({ text: str(item && item.text), lang: 'en' }), item && item.from_panel === true ? [' · ', el('span', { 'data-from-panel': true, text: c.fromPanel })] : null])));
+    const items = arr(ctx.snapshot.since);
+    const record = items.flatMap((item: any, index: number) => {
+      const text = str(item?.engine_text);
+      return text ? [el('li', { 'data-engine-text': `digest:${index}` }, [engine({ text, lang: 'en' })])] : [];
+    });
+    return el('div', { className: 'ov-since', 'data-ov': 'since' }, [
+      el('ul', { className: 'ov-digest', 'data-digest': true }, items.map((item: any) => el('li', {
+        className: 'ov-digest-item', 'data-digest-item': str(item?.kind),
+      }, [engine({ text: str(item?.text), lang: 'en' }),
+        item?.from_panel === true ? [' · ', el('span', { 'data-from-panel': true, text: c.fromPanel })] : null]))),
+      record.length ? el('details', { className: 'ht-details', 'data-digest-details': true }, [
+        el('summary', { text: c.sinceEngineRecord }), el('ul', {}, record),
+      ]) : null,
+    ]);
   }
 
   // --- Now (§6.5) -----------------------------------------------------------------------------------

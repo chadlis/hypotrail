@@ -138,6 +138,7 @@
 
     // --- Since your last visit (§6.4) ----------------------------------------------------------
     since: 'Since your last visit',
+    sinceEngineRecord: "Details: the engine's record of these changes",
     sinceCount: (n: any, shown: any) => (n === 1 ? `${shown} change` : `${shown} changes`),
     fromPanel: 'requested from this panel',
 

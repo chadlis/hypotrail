@@ -128,8 +128,8 @@ test("opened, Since your last visit lists one line per change, with \"requested 
   if (!hasChrome(t, "The Since fold")) return;
   workspace(t, ["study-mpg"]);
   activate({ subscriptions: [] } as never);
-  recorder(t, success(keptObject("status-success")), success({ ...keptState("04-split-pause"), since: [
-    { write_sequence: 5, kind: "decided", text: "The split was adopted." },
+  const calls = recorder(t, success(keptObject("status-success")), success({ ...keptState("04-split-pause"), since: [
+    { write_sequence: 5, kind: "decided", text: "The split was adopted.", engine_text: "Decision confirmed: split." },
     { write_sequence: 6, kind: "requested", text: "A chart was computed.", from_panel: true },
   ] }));
   await runCommand();
@@ -144,6 +144,16 @@ test("opened, Since your last visit lists one line per change, with \"requested 
   assert.deepEqual(await page.evaluate(`[...document.querySelectorAll('[data-digest] li')].map((li) => li.textContent)`), [
     "The split was adopted.", "A chart was computed. · requested from this panel",
   ]);
+  const details = `document.querySelector('[data-digest-details]')`;
+  assert.equal(await page.evaluate(`${details}?.open`), false);
+  assert.equal(await page.evaluate(`${details}.querySelector('summary').textContent`), "Details: the engine's record of these changes");
+  const reads = calls.length;
+  await page.evaluate(`${details}.querySelector('summary').click()`);
+  await until(page.evaluate, `${details}.open`);
+  assert.deepEqual(await page.evaluate(`[...${details}.querySelectorAll('[data-engine-text]')].map((line) => [line.dataset.engineText, line.textContent])`), [
+    ["digest:0", "Decision confirmed: split."],
+  ]);
+  assert.equal(calls.length, reads);
 });
 
 test("refresh reads Since from the last successful Journey snapshot", async (t) => {
