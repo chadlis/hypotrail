@@ -4,7 +4,8 @@
 
 A protected file that exists at the merge base of BASE and HEAD may not be modified, renamed or deleted. A new file under a
 protected path passes, unless it is a symbolic link or a gitlink. `docs/parity/table.md` may only gain new rows whose owner words are "Pending",
-in the block of rows under its separator line, each with an ASCII ID that no other row has; none of its existing lines may change. The label `review-layer` lets the change pass: the check then prints that the override applies and lists
+in the block of rows under its separator line, each with an ID in the table's format that no other row has and no backslash, "&", "<"
+or ">" in any cell; none of its existing lines, compared byte for byte, may change. The label `review-layer` lets the change pass: the check then prints that the override applies and lists
 what it found. Exit 0 when the change passes, 1 when it touches a protected file, 2 when an input is refused.
 
 Standard library only: the workflow runs the merge base's copy of this file with the runner's Python.
@@ -16,7 +17,6 @@ import json
 import re
 import subprocess
 import sys
-import unicodedata
 
 # The protected paths, in the order docs/parity/review-kit.md lists them. A path ending in "/**" covers every file below it; any
 # other pattern covers a file or folder whose leading path segments match it, segment by segment.
@@ -28,6 +28,7 @@ PROTECTED = (
     "clients/vscode/test/cli/parity-*/**",
     "scripts/parity/live_chat_demo*",
     "scripts/parity/**",
+    "docs/parity/**",
     "docs/parity/table.md",
     "tests/conftest.py",
     ".github/workflows/tests.yml",
@@ -40,8 +41,10 @@ OVERRIDE_LABEL = "review-layer"
 PENDING = "Pending"
 SYMLINK = "120000"
 GITLINK = "160000"
-# Markdown that does not change what an ID names.
-EMPHASIS = re.compile(r"[`*_~]")
+# The format of every ID the table holds (G-1 to G-18), with no leading zero, so that one ID has one spelling.
+ROW_ID = re.compile(r"G-[1-9][0-9]*")
+# Characters through which a cell can render differently from its bytes: an escape, an entity or HTML.
+RENDERED = re.compile(r"[\\&<>]")
 
 
 class Refused(Exception):
@@ -64,9 +67,13 @@ def is_protected(path):
 
 
 def git(repo, *args):
-    done = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
+    return git_bytes(repo, *args).decode("utf-8")
+
+
+def git_bytes(repo, *args):
+    done = subprocess.run(["git", "-C", repo, *args], capture_output=True)
     if done.returncode != 0:
-        raise Refused(f"git {' '.join(args)}: {done.stderr.strip()}")
+        raise Refused(f"git {' '.join(args)}: {done.stderr.decode('utf-8', 'replace').strip()}")
     return done.stdout
 
 
@@ -96,13 +103,6 @@ def is_separator(row):
     return row is not None and all(re.fullmatch(r":?-{3,}:?", cell) for cell in row)
 
 
-def normalised_id(cell):
-    """The ID of a row as compared with the others: NFKC, without backquotes or emphasis, every dash a hyphen, casefolded."""
-    text = EMPHASIS.sub("", unicodedata.normalize("NFKC", cell))
-    text = "".join("-" if unicodedata.category(char) == "Pd" or char == "\u2212" else char for char in text)
-    return text.strip().casefold()
-
-
 def added_lines(old_lines, new_lines):
     """The indexes in `new_lines` of the lines the head adds, or None when an existing line changed or went.
 
@@ -118,13 +118,17 @@ def added_lines(old_lines, new_lines):
 
 
 def table_problems(repo, merge_base, head):
-    """Why the table's change is not only new Pending rows in its block of rows; [] when it is. Lines are split on "\\n" alone, so a
-    changed line ending is a changed line."""
-    old_lines = git(repo, "show", f"{merge_base}:{TABLE}").split("\n")
-    new_lines = git(repo, "show", f"{head}:{TABLE}").split("\n")
-    added = added_lines(old_lines, new_lines)
+    """Why the table's change is not only new Pending rows in its block of rows; [] when it is. The blobs are compared as bytes split
+    on b"\\n" alone, so a changed line ending is a changed line."""
+    old_lines = git_bytes(repo, "show", f"{merge_base}:{TABLE}").split(b"\n")
+    raw_lines = git_bytes(repo, "show", f"{head}:{TABLE}").split(b"\n")
+    added = added_lines(old_lines, raw_lines)
     if added is None:
         return ["an existing line changes or is removed"]
+    try:
+        new_lines = [line.decode("utf-8") for line in raw_lines]
+    except UnicodeDecodeError:
+        return ["the table is not UTF-8"]
     rows = [cells(line) for line in new_lines]
     header = next((i for i in range(len(rows) - 1) if rows[i] is not None and is_separator(rows[i + 1]) and i not in added), None)
     if header is None:
@@ -133,7 +137,7 @@ def table_problems(repo, merge_base, head):
     while end < len(rows) and rows[end] is not None:
         end += 1
     width = len(rows[header])
-    ids = {normalised_id(rows[i][0]) for i in range(header + 2, end) if i not in added}
+    ids = {rows[i][0] for i in range(header + 2, end) if i not in added}
     problems = []
     for index in added:
         row, line = rows[index], new_lines[index]
@@ -144,11 +148,13 @@ def table_problems(repo, merge_base, head):
             problems.append(f"the added row {row[0]!r} is not in the block of rows under the separator line")
         if row[-1] != PENDING:
             problems.append(f"the added row {row[0]!r} is not {PENDING}: {row[-1]!r}")
-        if not row[0].isascii():
-            problems.append(f"the added row's ID {row[0]!r} holds a character outside ASCII")
-        if normalised_id(row[0]) in ids:
+        if RENDERED.search(line):
+            problems.append(f"the added row {row[0]!r} holds a backslash, '&', '<' or '>'")
+        if not ROW_ID.fullmatch(row[0]):
+            problems.append(f"the added row's ID {row[0]!r} is not in the format {ROW_ID.pattern}")
+        if row[0] in ids:
             problems.append(f"the added row's ID {row[0]!r} is the ID of another row")
-        ids.add(normalised_id(row[0]))
+        ids.add(row[0])
     return problems
 
 

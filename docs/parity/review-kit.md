@@ -73,8 +73,9 @@ Pending: a separate pull request is building it.
 
 An implementer's product pull request may not modify, rename or delete a file under these paths that exists at its merge base
 with the base branch. It may add new files under them, but not a symbolic link or a gitlink. `docs/parity/table.md` is the one exception: it
-may gain new rows whose owner words are "Pending", in the block of rows under its separator line, each with an ID in ASCII that no
-other row has once backquotes, emphasis, letter case and dashes are set aside. None of its existing lines may change.
+may gain new rows whose owner words are exactly "Pending", in the block of rows under its separator line, each with an ID in the
+table's format (`G-` and a number with no leading zero) that no other row has, and with no backslash, "&", "<" or ">" in any cell.
+None of its existing lines may change, byte for byte.
 
 - `tests/fixtures/parity/**`
 - `tests/test_parity_*.py`
@@ -83,6 +84,7 @@ other row has once backquotes, emphasis, letter case and dashes are set aside. N
 - `clients/vscode/test/cli/parity-*/**`
 - `scripts/parity/live_chat_demo*`
 - `scripts/parity/**`
+- `docs/parity/**`
 - `docs/parity/table.md`
 - `tests/conftest.py`
 - `.github/workflows/tests.yml`
@@ -90,16 +92,17 @@ other row has once backquotes, emphasis, letter case and dashes are set aside. N
 - `scripts/parity/review_guard.py`
 - `.github/workflows/parity-review-guard.yml`
 
-`scripts/parity/**` covers the layer scripts, the live demo and the guard included. `tests/conftest.py` decides which tests the
+`scripts/parity/**` covers the layer scripts, the live demo and the guard included. `docs/parity/**` covers this kit and the
+parity README, which names the approved reference. `tests/conftest.py` decides which tests the
 job `branch-walk` runs, `.github/workflows/tests.yml` holds the jobs, and `tests/test_hosted_tabular_final.py` holds the held-out
 markers. The last two entries are the guard's own files; its test, `tests/test_parity_review_guard.py`, is under `tests/test_parity_*.py`. The rule
 is [D-642 on chadlis/hypotrail#75](https://github.com/chadlis/hypotrail/issues/75#issuecomment-7325666495): "no PR by the
 implementer modifies, renames or deletes them". A protected file that seems wrong is raised on chadlis/hypotrail#75, never fixed in
 the implementer's own pull request.
 
-The workflow `.github/workflows/parity-review-guard.yml` enforces it with the merge base's copy of
-`scripts/parity/review_guard.py`; a merge base without the guard runs the copy on `origin/main`, and the pull request's own copy runs
-only when `origin/main` has none either. To run it locally against `main`:
+The workflow `.github/workflows/parity-review-guard.yml` enforces it with the copy of
+`scripts/parity/review_guard.py` on `origin/main`, the newest copy outside the pull request's control; without one there, the
+merge base's copy; and the pull request's own copy only when neither has one. To run it locally against `main`:
 
 ```sh
 python3 -I scripts/parity/review_guard.py --base origin/main

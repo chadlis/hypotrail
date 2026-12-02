@@ -32,6 +32,7 @@ BASE_FILES = {
     ".github/workflows/tests.yml": "name: tests\n",
     "scripts/parity/fresh_review.py": "# the layer-3 review\n",
     "tests/test_hosted_tabular_final.py": "FINAL_MARKERS = ()\n",
+    "docs/parity/README.md": "# Parity reference\n",
 }
 
 
@@ -154,6 +155,14 @@ def plant_tests_workflow(repo):
     write(repo, {".github/workflows/tests.yml": "name: tests\non: push\n"})
 
 
+def plant_parity_readme(repo):
+    write(repo, {"docs/parity/README.md": "# Parity reference, reworded\n"})
+
+
+def plant_table_with_crlf(repo):
+    (repo / "docs" / "parity" / "table.md").write_bytes(TABLE.replace("\n", "\r\n").encode("utf-8"))
+
+
 def plant_parity_script(repo):
     write(repo, {"scripts/parity/fresh_review.py": "# the layer-3 review, weakened\n"})
 
@@ -163,6 +172,8 @@ def plant_held_out_markers(repo):
 
 
 @pytest.mark.parametrize("plant, path", [
+    (plant_parity_readme, "docs/parity/README.md"),
+    (plant_table_with_crlf, "docs/parity/table.md"),
     (plant_parity_script, "scripts/parity/fresh_review.py"),
     (plant_held_out_markers, "tests/test_hosted_tabular_final.py"),
     (plant_plus_line_at_the_end, "docs/parity/table.md"),
@@ -195,9 +206,19 @@ def test_a_modified_renamed_or_deleted_protected_file_or_a_table_change_other_th
 @pytest.mark.parametrize("cell", [
     "g-2", "`G-2`", "**G-2**", "_G-2_", " G-2 ",
     "G\u20112", "G\u20132", "G\u22122", "\uff27-2", "G-3\u02b9", "G-\u0663",
+    "G-&#49;", "G\\-1", "G-<!-- -->1", "G-030", "H-30",
 ])
-def test_a_new_row_whose_id_is_an_existing_one_once_normalised_or_holds_a_non_ascii_character_fails(repo, cell):
+def test_a_new_row_whose_id_is_not_in_the_tables_format_or_is_taken_fails(repo, cell):
     write(repo, {"docs/parity/table.md": TABLE + NEW_PENDING.replace("| G-30 |", f"| {cell} |")})
+    commit(repo)
+    result = guard(repo)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "PROTECTED_FILE_CHANGED docs/parity/table.md" in result.stdout
+
+
+@pytest.mark.parametrize("reason", ["a \\| Approved", "Owner decision &amp; more", "a <b>bold</b> reason", "a -> b"])
+def test_a_new_row_with_a_backslash_an_ampersand_or_an_angle_bracket_in_any_cell_fails(repo, reason):
+    write(repo, {"docs/parity/table.md": TABLE + NEW_PENDING.replace("| A reason. |", f"| {reason} |")})
     commit(repo)
     result = guard(repo)
     assert result.returncode == 1, result.stdout + result.stderr
@@ -322,12 +343,13 @@ def place_guard(repo, at_base=None, at_head=None, at_origin_main=None):
 
 
 @pytest.mark.parametrize("at_base, at_head, at_origin_main, source", [
-    (True, True, True, "merge base"),
+    (True, True, True, "origin/main"),
+    (True, True, False, "merge base"),
     (False, True, True, "origin/main"),
     (False, False, True, "origin/main"),
     (False, True, False, "head"),
 ])
-def test_the_check_step_runs_the_merge_bases_guard_else_origin_mains_else_the_heads(repo, tmp_path, at_base, at_head, at_origin_main, source):
+def test_the_check_step_runs_origin_mains_guard_else_the_merge_bases_else_the_heads(repo, tmp_path, at_base, at_head, at_origin_main, source):
     place_guard(
         repo,
         FAKE_GUARD.format("merge base") if at_base else None,
@@ -337,7 +359,7 @@ def test_the_check_step_runs_the_merge_bases_guard_else_origin_mains_else_the_he
     result = run_check_step(repo, tmp_path)
     assert result.returncode == 0, result.stdout + result.stderr
     assert f"GUARD FROM {source}" in result.stdout
-    said = {"merge base": "", "origin/main": "running the copy on origin/main", "head": "running this pull request's copy"}[source]
+    said = {"merge base": "running the merge base's copy", "origin/main": "running the copy on origin/main", "head": "running this pull request's copy"}[source]
     assert said in result.stdout
 
 
