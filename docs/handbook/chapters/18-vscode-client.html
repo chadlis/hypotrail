@@ -28,7 +28,7 @@
 
 <p class="sub2">The journey panel</p>
 <div class="prose">
-<p>The Study panel command reads <code>journey --part=pause</code> through the bridge. A Track that serves a journey opens the journey panel, and an unsupported Track opens the legacy panel. The journey document brings its styles and classic scripts together under a single per-load nonce. The styles come from the pinned companion's <code>media/css/tokens.css</code> and <code>media/css/core.css</code>. The document receives the Study's read through validated messages after it is ready.</p>
+<p>The Study panel command reads <code>journey --part=pause</code> through the bridge. A Track that serves a journey opens the journey panel, and an unsupported Track opens the legacy panel. The journey document brings its styles and classic scripts together under a single per-load nonce. The styles come from the pinned companion's <code>media/css/tokens.css</code> and <code>media/css/core.css</code>. The document receives the Study's read through validated messages after it is ready. It is built once: the panel watches the Study's write journal (<code>write_journal/</code>), without polling, reads again after each burst of writes, and redraws the page in place, with its open folds, its scroll position and its focus kept; the webview's state keeps them across a reload.</p>
 </div>
 
 <p class="sub2">The line budget</p>
