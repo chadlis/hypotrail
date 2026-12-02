@@ -1,0 +1,318 @@
+// The companion's media/views/page.js at 4ef4925, as a classic script; its texts are unchanged. T27 ports the sticky region
+// (the header, its popovers and the progress line) and the frame of the page; the blocks of `main` come with later tickets.
+// On the journey: the language menu lists English only (G-9), the study switch is a wave-5 control and is not drawn, and the
+// final-test pill's hover adds the count of Exposures (G-7).
+// The one page (ADR 0004 decision 13; COMPANION-ADVANCED §4, §6; approved mockup
+// docs/plans/mockups/panel-synthesis-fr.html). It draws, in this fixed order (OP-1, PG-1):
+//
+//   the sticky region   header (study, theme, more; the pills) and the progress (§6.1, §6.2)
+//   To handle           only what lies outside the current step (§6.3)
+//   Since your last visit  a fold, from v1 (§6.4)
+//   Now                 what the chat waits for, and from v2 the figure that helps answer (§6.5)
+//   Waiting             a step the reopened one keeps waiting, its figures marked stale (§6.5.3)
+//   The path            the ledger line, then the steps grouped by moment, folded (§6.6)
+//   Tools               the drawers: the data, What if?, my notions, deliverables (§6.7)
+//   the footer
+//
+// The placement is the page model's (lib/models/page.js, `ctx.page`); the figures, cards and
+// drawers' contents are the other views' parts (`Hypotrail.parts.<view>`). Nothing here
+// decides anything about the study (OP-2): every fact is the engine's, every word is the
+// panel's copy (media/copy*/page.js) or an engine text in the panel language. The engine's
+// options are plain text, never buttons; the only control next to a question copies a ready
+// question whose label shows it (OP-3, HON-10). Study text is set as text (INV-9).
+((HT: HypotrailNamespace) => {
+  const el = (...a: any) => HT.el(...a);
+  const C = () => HT.copy.page;
+  const J = () => HT.copy.junior;
+  const str = (x: any) => (typeof x === 'string' ? x : '');
+  const arr = (x: any) => (Array.isArray(x) ? x : []);
+  const parts = (x: any) => (HT.components.parts ? HT.components.parts(x) : x);
+  const PARTS = (name: any) => (HT.parts && HT.parts[name]) || {};
+  const FIG = () => HT.copy.figures;
+
+  function folderName(study: any) {
+    const p = String(study || '').split(/[\\/]/).filter(Boolean);
+    return p[p.length - 1] || '';
+  }
+  /** PA-5 (lot 2026-10-28): the step's full name from its card, else the short label. */
+  const fullName = (ctx: any, line: any) => {
+    const card = PARTS('stepcard').cardFor ? PARTS('stepcard').cardFor(ctx, line.id) : null;
+    return card ? card.name : shortName(line.id, line.title);
+  };
+  const shortName = (id: any, title: any) => ((HT.copy.overview && HT.copy.overview.journeyLabels) || {})[id] || title || id;
+  const num = (ctx: any, n: any) => (n === null || n === undefined ? '' : ctx.format.number(n, 'int'));
+
+  /** An engine text {text, lang} of the page model, marked "(en)"/"(fr)" in the other language. */
+  function engine(t: { text: string; lang?: string }, tag = 'span', attrs = {}) {
+    if (!t || !t.text) return null;
+    return HT.components.engineText(t.text, { tag, lang: t.lang, attrs });
+  }
+
+  // --- the copy button (NOW-3, HON-10) ----------------------------------------------------------
+
+  /** "Copy "<question>"": one press copies the ready question for the chat; nothing is recorded. */
+  function copyButton(ctx: any, about: { kind: string; id: string }, question: string | null, attrs = {}) {
+    const c = C();
+    const id = `${about.kind}:${about.id}`;
+    const done = ctx.copied() === id;
+    return el('span', { className: 'ht-copywrap' }, [
+      el('button', { type: 'button', className: 'ht-copy', 'data-copy-question': about.id, 'data-focus-id': `copy:${id}`,
+        title: c.copyTitle(question), ...attrs, text: c.copy(question),
+        onclick: () => {
+          ctx.send({ type: 'ask_agent', about: { kind: about.kind, id: String(about.id).slice(0, 100) },
+            question: String(question).slice(0, 2000), mode: 'copy' });
+          ctx.markCopied(id);
+          ctx.rerender();
+        } }),
+      done ? el('span', { className: 'ht-copied', role: 'status', 'data-copied': true, text: c.copied }) : null,
+    ]);
+  }
+
+  function askQuestion(step: any, kind: any, title: any, task: any) {
+    const q = C().askQuestions;
+    if (kind === 'review') return q.review(J().decisionName ? J().decisionName(step, task) : title || '');
+    if (kind === 'done') return q.done;
+    return q[step] || q.fallback(title || step || '');
+  }
+
+  // --- the sticky region --------------------------------------------------------------------------
+
+  function themeIcon(t: any) {
+    const s = (tag: any, attrs: any) => HT.svg(tag, attrs);
+    const icon = HT.svg('svg', { width: '14', height: '14', viewBox: '0 0 14 14', 'aria-hidden': 'true', focusable: 'false' });
+    if (t === 'dark') icon.appendChild(s('circle', { cx: '7', cy: '7', r: '5.5', fill: 'fg' }));
+    else {
+      icon.appendChild(s('circle', { cx: '7', cy: '7', r: '5.5', fill: 'none', stroke: 'fg', 'stroke-width': '1.4' }));
+      if (t === 'auto') icon.appendChild(s('path', { d: 'M7 1.5a5.5 5.5 0 0 1 0 11z', fill: 'fg' }));
+    }
+    return icon;
+  }
+
+  function sealPill(ctx: any, seal: any) {
+    const c = C().seal;
+    if (!seal) return null;
+    const when = seal.openingTime ? ctx.format.localTime(seal.openingTime) : '';
+    const changed = seal.changedAfter.map((x: any) => (J().changedName ? J().changedName(x, ctx.snapshot.task) : x)).join(', ');
+    const labels: Record<string, string> = { sealed: `🔒 ${c.sealed}`, opened: c.opened, changed: c.changed, absent: c.absent };
+    const exposures = seal.exposures !== null && (seal.kind === 'opened' || seal.kind === 'changed') ? ` ${c.exposuresHover(num(ctx, seal.exposures))}` : '';
+    const changedHover = [when ? c.openedHover(when) : '', changed ? c.changedHover(changed) : `${c.changed}.`].filter(Boolean).join('\n');
+    const hovers: Record<string, string> = { sealed: c.sealedHover(num(ctx, seal.rows)), opened: c.openedHover(when) + exposures, changed: changedHover + exposures,
+      absent: c.absentHover };
+    return el('span', { className: `ht-pill ht-pill-seal ht-pill-${seal.kind}`, 'data-pill': 'seal', 'data-seal': seal.kind,
+      title: hovers[seal.kind], text: `${labels[seal.kind]}${seal.demo ? c.demo : ''}` });
+  }
+
+  function defensiblePill(ctx: any, d: any) {
+    const c = C().defensible;
+    const open = ctx.popover() === 'def';
+    return el('button', { type: 'button', className: `ht-pill ht-pill-def ht-pill-def-${d.kind}`, 'data-pill': 'defensible',
+      'data-defensibility': d.kind, 'data-popover-opener': 'def', 'data-focus-id': 'pill:defensible',
+      'aria-haspopup': 'dialog', 'aria-expanded': open ? 'true' : 'false', 'aria-controls': 'ht-pop-def',
+      text: c[d.kind](num(ctx, d.count)), onclick: () => ctx.togglePopover('def') });
+  }
+
+  function automationPill(a: any) {
+    if (!a) return null;
+    const c = C().automation;
+    return el('span', { className: 'ht-pill ht-pill-auto', 'data-pill': 'automation', 'data-automation': a.state,
+      title: c.hover[a.variant] || '', text: c[a.state] });
+  }
+
+  /** The text of a limit item: the engine's junior text in the panel language, else the panel's words. */
+  function limitWords(ctx: any, id: any) {
+    const snap = ctx.snapshot || {};
+    const lang = ctx.language();
+    const texts = snap.texts || {};
+    const own = texts[lang] && texts[lang].limits && texts[lang].limits[id];
+    if (own) return { text: own, lang };
+    const other = ['en', 'fr'].find((l: any) => l !== lang && texts[l] && texts[l].limits && texts[l].limits[id]);
+    if (other) return { text: texts[other].limits[id], lang: other };
+    const top = arr((snap.notYetDefensible || {}).top).find((i: any) => i.id === id);
+    if (top && top.juniorText) return { text: top.juniorText, lang: snap.language || 'en' };
+    return { text: (J().limitText && J().limitText[id]) || J().limitFallback(id), lang };
+  }
+
+  function defensibilityPopover(ctx: any, d: any) {
+    const c = C().defensible;
+    const texts = (ctx.snapshot || {}).texts || {};
+    const lang = ctx.language();
+    const note = (texts[lang] && texts[lang].defensibility_note) || null;
+    const checklist = arr(d.checklist);
+    return el('div', { className: 'ht-pop', id: 'ht-pop-def', role: 'dialog', tabindex: '-1', 'data-popover': 'def',
+      'aria-labelledby': 'ht-pop-def-h' }, [
+      el('h3', { id: 'ht-pop-def-h', text: c.headings[d.kind] }),
+      // R65 (lot 2026-10-28): what "defensible" means, then the engine's list, a tick on what is
+      // done when the engine says so, "not an alarm" while the study is on its way.
+      // The engine's note (`texts.<lang>.defensibility_note`, CLI-CONTRACT §18.7) when it has one,
+      // else the panel's words; its checklist `defensibility.checklist` ticks what is done.
+      el('p', { className: 'ht-def-meaning', 'data-def-meaning': true, text: (note && note.meaning) || c.meaning }),
+      checklist.length ? el('ul', { className: 'ht-def-check', 'data-defensibility-checklist': String(checklist.length) },
+        checklist.map((i: any) => el('li', { 'data-check': i.id, 'data-done': String(i.done), className: i.done ? 'ht-def-done' : null }, [
+          el('span', { className: 'ht-def-tick', 'aria-hidden': 'true', text: i.done ? '✓ ' : '○ ' }),
+          el('span', { className: 'sr-only', text: i.done ? c.doneWord : c.todoWord }),
+          (note && note.checklist[i.id]) || c.checklist[i.id] || i.id.replace(/_/g, ' '),
+        ]))) : null,
+      d.kind === 'pending' ? el('p', { className: 'ht-def-note', 'data-def-note': true, text: (note && note.not_alarm) || c.notAlarm }) : null,
+      checklist.length ? el('p', { className: 'ht-def-lead', 'data-def-limits-lead': true, text: note?.limits_lead || c.limitsLead }) : null,
+      el('ol', { 'data-defensibility-items': String(d.items.length) }, d.items.map((i: any) => el('li', { 'data-item': i.id }, [
+        engine(i.text === null ? limitWords(ctx, i.id) : { text: i.text, lang }),
+        i.severity ? [' ', el('span', { className: `ht-tag ht-sev-${i.severity}`, 'data-severity': i.severity, text: c.severity[i.severity] })] : null,
+      ]))),
+    ]);
+  }
+
+  function radioGroup(label: string, name: string, values: [string, string][], current: string, onPick: (value: string) => void, attrs = {}) {
+    return el('span', { className: 'ht-rg', role: 'radiogroup', 'aria-label': label, ...attrs }, values.map(([v, text]) =>
+      el('button', { type: 'button', role: 'radio', 'aria-checked': v === current ? 'true' : 'false', [`data-${name}`]: v,
+        'data-focus-id': `${name}:${v}`, lang: name === 'language' ? v : null, text, onclick: () => onPick(v) })));
+  }
+
+  function morePopover(ctx: any, page: any) {
+    const c = C();
+    const snap = ctx.snapshot;
+    const lang = ctx.language();
+    const t = ctx.theme();
+    const skew = ctx.init.panelContract !== null && (page ? page.header.skew !== ctx.init.panelContract : false);
+    return el('div', { className: 'ht-pop ht-pop-more', id: 'ht-pop-more', role: 'dialog', tabindex: '-1', 'data-popover': 'more',
+      'data-more-menu': true, 'aria-label': c.more }, [
+      el('div', { className: 'ht-grp' }, [el('span', { id: 'ht-lang-l', text: c.language }),
+        radioGroup(c.language, 'language', [['en', c.languageNames.en]], lang, (l: any) => ctx.setLanguage(l),
+          { 'data-language-toggle': lang, 'aria-labelledby': 'ht-lang-l' })]),
+      el('div', { className: 'ht-grp' }, [el('span', { id: 'ht-theme-l', text: c.theme.group }),
+        radioGroup(c.theme.group, 'theme', [['auto', c.theme.options.auto], ['dark', c.theme.options.dark], ['light', c.theme.options.light]],
+          t, (v: any) => ctx.setTheme(v), { 'aria-labelledby': 'ht-theme-l' })]),
+      el('button', { type: 'button', className: 'ht-plain', 'data-refresh': true, 'data-focus-id': 'more:refresh', disabled: ctx.busy ? true : null,
+        onclick: () => ctx.refreshAll() }, refreshText(ctx)),
+      el('button', { type: 'button', className: 'ht-plain', 'data-how': true, 'data-focus-id': 'more:how', text: c.howItWorks,
+        onclick: () => ctx.navigate({ anchor: 'tools:how' }) }),
+      el('p', { className: 'ht-faint ht-stageline', 'data-stage-line': ctx.stage,
+        text: c.stageLine(snap && snap.task ? c.tasks[snap.task] : null, ctx.stage) }),
+      skew ? el('p', { className: 'ht-faint', 'data-skew': true, text: c.skew }) : null,
+    ]);
+  }
+
+  /** The age comes from the view clock and the Write sequence comes from the snapshot envelope (G-2). */
+  function refreshText(ctx: any) {
+    const c = C();
+    const snap = ctx.snapshot;
+    if (!snap) return c.reading;
+    const line = c.refreshLine('\u0000', ctx.writeSequence).split('\u0000');
+    return [line[0], el('span', { 'data-literal': 'age', text: ctx.ageText() }), line[1]];
+  }
+
+  /** PA-5: the progress bar's tooltip keeps the short name. */
+  function segTitle(ctx: any, step: any) {
+    const card = step && PARTS('stepcard').cardFor ? PARTS('stepcard').cardFor(ctx, step) : null;
+    return card ? card.short : null;
+  }
+  /** The short name of a progress segment: the step card's, else the read's (journey `steps.list[].short`). */
+  function segShort(ctx: any, segment: any) {
+    return segTitle(ctx, segment.step) || segment.short || null;
+  }
+
+  function progress(ctx: any, page: any) {
+    const c = C().progress;
+    const p = page.progress;
+    const bar = el('div', { className: 'ht-bar', 'aria-hidden': 'true' }, p.groups.map((g: any) => {
+      const ph = el('span', { className: 'ht-ph', 'data-moment-bar': g.moment, css: { '--n': String(Math.max(1, g.segments.length)) } },
+        g.segments.map((s: any) => el('i', { className: `ht-seg-${s.state}`, 'data-seg': s.step || s.state, title: segShort(ctx, s) })));
+      return ph;
+    }));
+    let label;
+    let sr;
+    if (p.mode === 'review') {
+      const [a, b] = c.review(num(ctx, p.k), num(ctx, p.n));
+      label = [el('b', { text: a }), b];
+      sr = c.reviewSr(num(ctx, p.k), num(ctx, p.n));
+    } else if (p.mode === 'done') {
+      label = [el('b', { text: c.done })];
+      sr = c.done;
+    } else {
+      const [a, b] = c.step(num(ctx, p.index), num(ctx, p.total), p.momentTitle);
+      label = [el('b', { text: a }), b];
+      sr = c.stepSr(num(ctx, p.index), num(ctx, p.total), p.momentTitle);
+    }
+    return el('div', { className: 'ht-prog', 'data-block': 'progress', 'data-progress': p.mode }, [
+      bar, el('span', { className: 'ht-plbl', 'aria-hidden': 'true' }, label), el('span', { className: 'sr-only', text: sr })]);
+  }
+
+  function header(ctx: any, page: any) {
+    const c = C();
+    const snap = ctx.snapshot;
+    const t: "auto" | "dark" | "light" = ctx.theme();
+    const hc = ctx.highContrast();
+    const name = snap ? folderName(snap.study) : '';
+    const themeLabel = `${c.theme.label(c.theme.states[t])}${hc ? ` · ${c.theme.highContrast}` : ''}`;
+    const next = { auto: 'dark', dark: 'light', light: 'auto' }[t];
+    const pop = ctx.popover();
+    const h = page ? page.header : null;
+    return el('header', { className: 'ht-top', 'data-block': 'header' }, [
+      el('h1', { className: 'sr-only', text: c.title }),
+      el('div', { className: 'ht-headrow' }, [
+        el('span', { className: 'ht-studyname', title: snap ? snap.study : null, 'data-study-name': true,
+          'aria-busy': snap ? null : 'true', text: name || c.reading }),
+        el('span', { className: 'ht-btns' }, [
+          el('button', { type: 'button', className: 'ht-ib', 'data-theme-control': t, 'data-focus-id': 'theme', 'aria-label': themeLabel,
+            title: c.theme.hover, onclick: () => ctx.setTheme(next) }, [themeIcon(t)]),
+          el('button', { type: 'button', className: 'ht-ib', 'data-more': true, 'data-popover-opener': 'more', 'data-focus-id': 'more',
+            'aria-haspopup': 'dialog', 'aria-expanded': pop === 'more' ? 'true' : 'false', 'aria-controls': 'ht-pop-more',
+            'aria-label': c.more, text: '⋯', onclick: () => ctx.togglePopover('more') }),
+        ]),
+        h && !ctx.loadError() ? el('div', { className: 'ht-pills' }, [
+          sealPill(ctx, h.seal), defensiblePill(ctx, h.defensibility), automationPill(h.automation),
+          ctx.reviewer ? el('span', { className: 'ht-pill ht-pill-reviewer', 'data-pill': 'reviewer', text: c.reviewer }) : null,
+        ]) : null,
+      ]),
+      page && !ctx.loadError() ? progress(ctx, page) : null,
+      pop === 'more' ? morePopover(ctx, page) : null,
+      pop === 'def' && h ? defensibilityPopover(ctx, h.defensibility) : null,
+    ]);
+  }
+
+  // --- To handle (§6.3) ---------------------------------------------------------------------------
+
+
+  // --- the page ----------------------------------------------------------------------------------------
+
+  function loadingMain() {
+    const c = C();
+    return el('main', { id: 'main', 'aria-busy': 'true' }, ['now', 'path', 'tools'].map((b: any) =>
+      el('section', { className: 'ht-skeleton', 'data-block': b, 'aria-busy': 'true' }, [el('p', { className: 'muted', text: c.reading })])));
+  }
+
+  function errorMain(ctx: any) {
+    const core = HT.copy.core;
+    const e = ctx.loadError();
+    return el('main', { id: 'main' }, [el('div', { className: 'card alert ht-error-state', role: 'alert', 'data-load-error': true }, [
+      el('p', { className: 'title', text: core.loadErrorTitle }),
+      el('p', { 'data-next-step': true, text: core.loadErrorNext }),
+      ctx.snapshot ? el('p', { className: 'muted', 'data-last-read': true, text: core.lastRead(ctx.writeSequence) }) : null,
+      el('button', { type: 'button', 'data-retry': true, text: core.retry, onclick: () => ctx.refreshAll() }),
+      el('details', { className: 'ht-details' }, [el('summary', { text: core.loadErrorDetail }),
+        el('p', { 'data-error-message': true, text: e.message }), e.detail ? el('pre', { text: e.detail }) : null]),
+    ])]);
+  }
+
+  function footer(ctx: any, page: any) {
+    const c = C();
+    const skew = page && ctx.init.panelContract !== null && page.header.skew !== ctx.init.panelContract;
+    return el('footer', { className: 'ht-footer' }, [el('p', { text: c.footer }),
+      skew ? el('p', { className: 'ht-faint', 'data-skew': true, text: c.skew }) : null]);
+  }
+
+  function render(snapshot: any, ctx: any) {
+    const page = ctx.page;
+    // Lot P (R51): the read-only What if? editor tab draws What if? only.
+    if (ctx.init.surface === 'whatif' && PARTS('figures').whatifTab) return PARTS('figures').whatifTab(ctx);
+    if (ctx.loadError()) return [header(ctx, page), errorMain(ctx), footer(ctx, null)];
+    if (!snapshot || !page) return [header(ctx, null), loadingMain(), footer(ctx, null)];
+    // The blocks of `main` are added by the tickets that port them (T28, T29, T34, T38).
+    const main = el('main', { id: 'main' }, PAGE_BLOCKS.map((block: any) => block(ctx, page)));
+    return [header(ctx, page), main, footer(ctx, page)];
+  }
+
+  // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
+  const PAGE_BLOCKS: any[] = [];
+
+  HT.register('page', { stage: 'v0', render });
+})(Hypotrail);

@@ -46,9 +46,8 @@ def run_locked(
         )
     declaration = canonical.loads(artifacts.read_verified(study, workload_ref))
     final = partition == PUBLIC_CHECK
-    if final:
-        # Under the writer lock, before any export is opened: the opening and its two fits only.
-        final_test.require_fit(study, spec, declaration, config_id, request_id)
+    # Under the writer lock, before any export is opened: the opening and its two fits only.
+    opening = final_test.require_fit(study, spec, declaration, config_id, request_id) if final else None
     variant = variants.declared_variant(declaration, config_id)
     if config_id not in ("mean_baseline", "linear") and variant is None:
         raise InvalidInputError(
@@ -70,7 +69,17 @@ def run_locked(
     except ValueError as error:
         raise InvalidInputError("WORKLOAD_DECLARATION_INVALID", str(error), stage="config") from None
     data = development.read(study, spec, declaration)
-    scored = development.read_final(study, spec, declaration) if final else data
+    record_opening = (
+        opening is not None and not final_test.has_opened_before(study)
+        and write.replay_attempt(lambda _recorded: None) is None
+    )
+
+    def begin_opening() -> None:
+        write.begin(final_test_opening={"decision_id": opening.decision_id, "opened_at": attempts.now()})
+
+    scored = development.read_final(
+        study, spec, declaration, before_access=begin_opening if record_opening else None,
+    ) if final else data
     targets = [row[declaration["target_column"]] for row in scored.rows]
     references_csv = _csv(("row_id", "y_true"), zip(scored.ids, targets, strict=True))
     effective_config = {
@@ -95,9 +104,10 @@ def run_locked(
     if variant is not None:
         effective_config["study_revision"] = revisions.identity(spec)
     code_environment = environment.code_environment()
-    recorded = attempts.replayed(study, write, request_id, effective_config, code_environment)
-    if recorded is not None:
-        return recorded, True
+    if not record_opening:
+        recorded = attempts.replayed(study, write, request_id, effective_config, code_environment)
+        if recorded is not None:
+            return recorded, True
     if variant is not None and not final:
         manifests = (layout.read_manifest(study, attempt_id) for attempt_id in layout.attempt_ids(study))
         variants.require_variant_slot(spec, manifests, config_id)

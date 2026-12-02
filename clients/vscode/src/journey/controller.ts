@@ -13,17 +13,28 @@ export function studyKey(study: string): string {
 }
 
 // The receiver of the document's messages; `refresh()` reads again, as the watch of the write journal asks.
+// Where the panel theme is kept: the extension's global state (spec 5.4), this panel only.
+export const THEME_KEY = "hypotrail.panelTheme";
+export type ThemeStore = { get(key: string): unknown; update(key: string, value: unknown): Thenable<void> | Promise<void> | void };
+export type JourneyOptions = { study?: string; themes?: ThemeStore };
+const THEMES = ["auto", "dark", "light"];
+
 export type JourneyReceiver = ((message: unknown) => void) & { refresh(): Promise<void> };
 
 export function journeyReceiver(
   first: Outcome,
   read: () => Promise<Outcome>,
   post: (message: PanelMessage) => void,
-  study?: string,
+  { study, themes }: JourneyOptions = {},
 ): JourneyReceiver {
   let result = first;
   let reading: Promise<void> | null = null;
   let again = false;
+
+  function theme(): string {
+    const kept = themes?.get(THEME_KEY);
+    return typeof kept === "string" && THEMES.includes(kept) ? kept : "auto";
+  }
 
   function send(type: string, fields: Record<string, unknown>): void {
     const message = protocol.validateOutgoing(protocol.envelope(type, fields));
@@ -34,7 +45,9 @@ export function journeyReceiver(
     if (result.outcome === "success" && result.object.schema_version === "journey/1") {
       // The old message's revision is the counter the person saw; in this Study it is the Write sequence (G-2).
       const sequence = result.object.write_sequence;
-      send("snapshot", { revision: Number.isSafeInteger(sequence) && (sequence as number) >= 0 ? sequence : 0, model: result.object });
+      // The page names the Study by its folder, as the companion's snapshot did (`study`, its absolute path).
+      const model = study === undefined ? result.object : { ...result.object, study };
+      send("snapshot", { revision: Number.isSafeInteger(sequence) && (sequence as number) >= 0 ? sequence : 0, model });
     } else {
       send("load_error", { view: null, message: "The panel could not read the study.", detail: "" });
     }
@@ -68,10 +81,13 @@ export function journeyReceiver(
     const message = protocol.validateIncoming(value);
     if (message?.type === "ready") {
       // The journey is the companion's last stage (spec 8: "v1 is the old v3").
-      send("init", { stage: "v3", reviewer: false, learningLayer: true, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE, study });
+      send("init", { stage: "v3", reviewer: false, learningLayer: true, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE,
+        study: study === undefined ? undefined : studyKey(study), theme: theme() });
       snapshot();
     } else if (message?.type === "refresh") {
       void refresh();
+    } else if (message?.type === "set_theme") {
+      void themes?.update(THEME_KEY, message.theme === "auto" ? undefined : message.theme);
     }
   };
   return Object.assign(receive, { refresh });

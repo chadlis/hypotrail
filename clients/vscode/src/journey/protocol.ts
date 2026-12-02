@@ -59,7 +59,7 @@ export function protocolFactory() {
       init: {
         stage: oneOf("v0", "v1", "v2", "v3"), reviewer: boolean, learningLayer: boolean, chatInsert: boolean,
         task: nullable(oneOf("binary", "regression")), study: optional(text(16, 16, /^[0-9a-f]{16}$/)),
-        language: optional(oneOf("auto", "en")), panelContract: optional(integer(1)), surface: optional(oneOf(PANEL_SURFACE, "whatif")),
+        language: optional(oneOf("auto", "en")), panelContract: optional(integer(1)), surface: optional(oneOf(PANEL_SURFACE, "whatif")), theme: optional(oneOf("auto", "dark", "light")),
         marimo: optional(nested({ kernel: nullable(text()), notebook: nullable(text()), editable: optional(nullable(text())), workbench: optional(nullable(text())) })),
       },
       snapshot: { revision, currency, model },

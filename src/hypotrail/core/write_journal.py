@@ -7,7 +7,8 @@ rewritten. `status --json` shows the value as the top-level key `write_sequence`
 
 Every command that writes appends two entries (D-033 on chadlis/hypotrail#75, amended by D-034 on chadlis/hypotrail#75):
 
-- a `begin` entry just before its first write: `phase`, `command` and `request_id` (null for a command without one);
+- a `begin` entry just before its first write: `phase`, `command` and `request_id` (null for a command without one). The first authorized
+  tabular final-test source access is itself a write and records `final_test_opening` on its `begin` entry;
 - an `end` entry after its last write: `phase`, `command`, `request_id`, `outcome` and `written`, the ids written as
   `[{"kind", "id"}]`. `outcome` is `completed` (the command wrote what it set out to write), `refused` (a coded refusal stopped
   it after its first write) or `failed` (D-035 on chadlis/hypotrail#75, amended by D-036 on chadlis/hypotrail#75 and D-037 on chadlis/hypotrail#75). A reader does not treat that list as closed.
@@ -159,10 +160,13 @@ class _Session:
         self.written: list = []
         self.attempt_id = None
 
-    def begin(self) -> None:
+    def begin(self, *, final_test_opening: dict | None = None) -> None:
         """Append the `begin` entry, once: call it just before the command's first write."""
         if not self.begun:
-            _append(self.study, {"phase": BEGIN, "command": self.command, "request_id": self.request_id})
+            entry = {"phase": BEGIN, "command": self.command, "request_id": self.request_id}
+            if final_test_opening is not None:
+                entry["final_test_opening"] = final_test_opening
+            _append(self.study, entry)
             self.begun = True
 
     def wrote(self, kind: str, identifier: str) -> None:

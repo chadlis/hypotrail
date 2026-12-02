@@ -329,7 +329,7 @@ def _applied_preparation(study, spec, declaration, evidence, steps, sequence):
 def read(
     study: Path, spec: Mapping, workload: Mapping, *, part: str, since: int | None, language: str,
     step: str = "current", value: str | None = None, marked_preparation: bool = False, training_execution: bool = False,
-    quality_part: str | None = None, at_sequence: int | None = None,
+    quality_part: str | None = None, at_sequence: int | None = None, opening_history: bool = False,
 ) -> dict:
     """Read the framing pause from the frozen declaration and the Study's Write journal."""
     card_step = None
@@ -747,6 +747,18 @@ def read(
     if part == "evidence":
         return {"schema_version": "journey/1", "language": language, "write_sequence": sequence, **step_cards.evidence(evidence)}
     final_pill = _final_test_pill(study, declaration, comparison)
+    if opening_history:
+        if (event := final_test.recorded_opening(journal)) is not None:
+            position, opening = event
+            changes = handle.changes_after_opening(study, journal, steps, position, (comparison or {}).get("fit_slots", {}))
+            own_opening = _applicable_final_test_openings(study) == [opening["decision_id"]]
+            final_pill.update(
+                state="changed" if changes or final_pill["state"] == "changed" or not own_opening else "opened",
+                opened_at=opening["opened_at"], changed_after=changes,
+            )
+        elif (pending_opening := (comparison or {}).get("opened")) is not None:
+            if not pending_opening["attempts"] and not final_pill["exposures"]:
+                final_pill["state"] = "sealed"
     look_count = looks
     deliverables: list[dict] = []  # T19e records them
     cards = {"schema_version": step_cards.SCHEMA, "current": None, "total": steps["total"], "steps": []}
@@ -1121,7 +1133,7 @@ def _comparison_steps(study, spec, declaration, journal, continued, measure, cop
     work = copy["comparison_work"]
     found = {
         "decisions": [], "completion": {}, "work": {}, "panel": {}, "variant_offer": None, "choice": None,
-        "final_offer": None, "conclusion": None, "opened": None,
+        "final_offer": None, "conclusion": None, "opened": None, "fit_slots": {},
     }
     if measure is None:
         return found
@@ -1132,6 +1144,10 @@ def _comparison_steps(study, spec, declaration, journal, continued, measure, cop
     recorded = late.written_after(journal, continued["write_sequence"])
     models = late.fit_progress(
         study, spec, late.MODELS, recorded, measure, {late.BASELINE: ("", ""), late.LINEAR: tuple(work["models"]["progress"])},
+    )
+    found["fit_slots"].update(
+        (slot, models.fitted[name].attempt_id) for name, slot in ((late.BASELINE, "fit.baseline"), (late.LINEAR, "fit.linear"))
+        if name in models.fitted
     )
     scored = [models.fitted[name].assessment_id for name in late.MODELS if name in models.fitted and models.fitted[name].assessment_id]
     found["completion"][_MODELS] = {"complete": models.complete, "results": scored}
@@ -1151,6 +1167,10 @@ def _comparison_steps(study, spec, declaration, journal, continued, measure, cop
     variants = late.fit_progress(
         study, spec, selected, after_variants, measure,
         {name: ("", lines[index]) for index, name in enumerate(selected)},
+    )
+    found["fit_slots"].update(
+        ("fit.variant" if index == 1 else f"fit.variant:{index}", variants.fitted[name].attempt_id)
+        for index, name in enumerate(selected, 1) if name in variants.fitted
     )
     variant_results = [variants.fitted[name].assessment_id for name in selected if name in variants.fitted and variants.fitted[name].assessment_id]
     found["completion"][_MODEL_VARIANT] = {"complete": variants.complete, "results": variant_results}
@@ -1266,6 +1286,13 @@ def _variant_templates(context, offer, copy) -> dict:
     }
 
 
+def _applicable_final_test_openings(study) -> list[str]:
+    return [
+        row["decision_id"] for row in decisions.history(study, question_id=final_test.QUESTION_ID)
+        if row["applies"] and row["author"] == "human"
+    ]
+
+
 def _final_test_pill(study, declaration, comparison) -> dict:
     """G-7: "opened" while one opening applies and every Exposure is one of its writes; "changed" otherwise once opened."""
     from ...core import exposure
@@ -1274,15 +1301,11 @@ def _final_test_pill(study, declaration, comparison) -> dict:
     state = "sealed"
     opened = (comparison or {}).get("opened")
     if opened is not None:
-        openings = [
-            row for row in decisions.history(study, question_id=f"journey:{_FINAL_TEST}")
-            if row["applies"] and row["author"] == "human"
-        ]
         own = {*opened["attempts"], *opened["results"]}
         written = all(
             set(entry["attempt_ids"]) | set(entry["assessment_ids"]) | set(entry["comparison_ids"]) <= own for entry in entries
         )
-        state = "opened" if len(openings) == 1 and written else "changed"
+        state = "opened" if len(_applicable_final_test_openings(study)) == 1 and written else "changed"
     elif entries:
         state = "changed"
     return {"state": state, "rows": declaration["memberships"][PUBLIC_CHECK], "exposures": len(entries)}
