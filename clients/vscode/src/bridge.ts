@@ -39,6 +39,7 @@ export function readJourney(root: string, study: string, part: JourneyPart, step
   const args = ["journey", `--study=${study}`, `--part=${part}`];
   if (step !== undefined) args.push(`--step=${step}`);
   if (value !== undefined) args.push(`--value=${value}`);
+  if (part === "all") args.push("--opening-history");
   if (since !== undefined) args.push(`--since=${since}`);
   args.push("--json");
   return start(root, args, contract.read_timeout_ms);

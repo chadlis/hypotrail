@@ -9,11 +9,12 @@ import io
 import math
 import os
 import stat
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from hypotrail.core import artifacts, canonical
-from hypotrail.core.errors import IntegrityError
+from hypotrail.core.errors import IntegrityError, coded_error
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 
 
@@ -53,7 +54,8 @@ class ProjectedDevelopment:
             raise _invalid_export() from None
 
 
-def _read_file(*, expected_digest: str | None = None, final: bool = False) -> tuple[bytes, str]:
+def _read_file(*, expected_digest: str | None = None, final: bool = False,
+               before_access: Callable[[], None] | None = None) -> tuple[bytes, str]:
     what = "final-test" if final else "development"
     origin = os.environ.get(FINAL_FILE_ENV if final else FILE_ENV)
     pin = os.environ.get(FINAL_PIN_ENV if final else PIN_ENV)
@@ -70,6 +72,11 @@ def _read_file(*, expected_digest: str | None = None, final: bool = False) -> tu
         with os.fdopen(os.open(file, flags), "rb") as source:
             if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
                 raise OSError
+            if before_access is not None:
+                try:
+                    before_access()
+                except (OSError, ValueError, RuntimeError) as error:
+                    raise coded_error(error) from error
             raw = source.read()
     except (OSError, ValueError, RuntimeError):
         raise IntegrityError("DATA_MISSING", f"The private {what} export is unreadable.", stage="integrity") from None
@@ -109,13 +116,14 @@ def _invalid_export() -> IntegrityError:
 
 def project(
     study: Path, spec: dict, declaration: dict, *, expected_digest: str | None = None, final: bool = False,
+    before_access: Callable[[], None] | None = None,
 ) -> ProjectedDevelopment:
     """Verify the complete file and membership before making any value available.
 
     `final` reads the final-test export instead: the `public_check` rows, which carry no fold label.
     """
     expected, population = assignments(study, spec, partition=PUBLIC_CHECK if final else DEV)
-    raw, digest = _read_file(expected_digest=expected_digest, final=final)
+    raw, digest = _read_file(expected_digest=expected_digest, final=final, before_access=before_access)
     columns = declaration["columns"]
     try:
         # CSV delimiters and quoting are ASCII. Keep every value's bytes reversible until selected.
@@ -142,9 +150,12 @@ def read(study: Path, spec: dict, declaration: dict, *, expected_digest: str | N
     return Development(export.ids, export.folds, export.cells(export.ids, tuple(declaration["columns"])), export.digest, export.population)
 
 
-def read_final(study: Path, spec: dict, declaration: dict, *, expected_digest: str | None = None) -> Development:
+def read_final(
+    study: Path, spec: dict, declaration: dict, *, expected_digest: str | None = None,
+    before_access: Callable[[], None] | None = None,
+) -> Development:
     """Read every field of the final-test rows. Only the opened final test calls this (`final_test`)."""
-    export = project(study, spec, declaration, expected_digest=expected_digest, final=True)
+    export = project(study, spec, declaration, expected_digest=expected_digest, final=True, before_access=before_access)
     if not export.ids:
         raise _invalid_export()
     return Development(export.ids, export.folds, export.cells(export.ids, tuple(declaration["columns"])), export.digest, export.population)

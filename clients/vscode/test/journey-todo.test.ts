@@ -213,9 +213,9 @@ test("refresh reads Since from the last successful Journey snapshot", async (t) 
 
   assert.deepEqual(calls.map((call) => call.args.slice(contract.first_arguments.length)), [
     ["status", `--study=${study}`, "--since=0", "--json"],
-    ["journey", `--study=${study}`, "--part=all", "--json"],
+    ["journey", `--study=${study}`, "--part=all", "--opening-history", "--json"],
     ["status", `--study=${study}`, "--since=0", "--json"],
-    ["journey", `--study=${study}`, "--part=all", `--since=${old.write_sequence}`, "--json"],
+    ["journey", `--study=${study}`, "--part=all", "--opening-history", `--since=${old.write_sequence}`, "--json"],
   ]);
   assert.deepEqual((panel.updates.at(-1) as { model: { since: unknown } }).model.since, since);
 });

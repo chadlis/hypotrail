@@ -133,7 +133,7 @@ def test_each_job_writes_its_report_to_a_random_name_under_the_runner_temp_and_c
     [naming] = [step for step in steps if step.get("id") == "junit"]
     runs = [step["run"].strip() for step in steps if "run" in step]
     assert runs[-2].endswith(f"--junitxml {JUNIT}") and "pytest" in runs[-2]
-    assert runs[-1] == f"python3 -I scripts/parity/required_tests.py check --share {share} --junit {JUNIT}"
+    assert runs[-1] == f"unset PYTEST_PLUGINS PYTEST_ADDOPTS && python3 -I scripts/parity/required_tests.py check --share {share} --junit {JUNIT}"
     assert all("env" not in step for step in steps)
     paths = []
     for attempt in range(2):

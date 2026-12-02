@@ -16,7 +16,7 @@ The supported install is a checkout with `uv sync`: the commands below find the 
 
 ```
 uv sync --locked --all-extras                 # the core (Python plus jsonschema) needs no extra: uv sync --locked
-uv run --locked --all-extras pytest           # offline: no network, no model call
+uv run --locked --all-extras pytest           # offline: no network, no model call; CI's exact commands: .github/workflows/tests.yml
 uv run python -m hypotrail data verify        # check the default datasets
 uv run python -m hypotrail data fetch --lock examples/bike_day/data-sources.lock.json --dest examples/bike_day    # acquire a missing data file from the lock's URL, checked against the lock
 uv run python -m hypotrail init --workload bike_day --study runs/bike
@@ -77,7 +77,7 @@ The legacy panel shows a Study on one page: a band with the Write sequence and t
 2. `npm ci && npm run compile` in `clients/vscode/`.
 3. In VS Code, `Developer: Install Extension from Location...` and pick `clients/vscode/`.
 
-Then open the checkout, or a Study's folder, and run the command "Hypotrail: Open the Study panel". The command opens the journey panel for Tracks that serve a journey and the legacy panel for other Tracks. The journey header shows progress, the final-test status and defensibility. The page shows "To handle" for items the Study needs you to address and "Since your last visit" for changes since an earlier panel read. See the handbook's client chapter.
+Then open the checkout, or a Study's folder, and run the command "Hypotrail: Open the Study panel". The command opens the journey panel for Tracks that serve a journey and the legacy panel for other Tracks. The journey header shows progress, the final-test status and defensibility. The final-test hover shows the recorded first opening time and later Study changes when the opening event exists. The page shows "To handle" for items the Study needs you to address and "Since your last visit" for changes since an earlier panel read. See the handbook's client chapter.
 
 The extension also gives Copilot chat in VS Code six tools: `hypotrail_read_study` reads one part of the Study, starting with the journey pause, or lists the stations of a selected Track before a Study exists, and `hypotrail_decide` records a Decision through `decide` once you confirm it in VS Code (unless you chose "Always Allow" for the tool). Given your own messages as `words`, it records them whole on the Decision as relayed by Copilot (`chat_relayed`), and its confirmation shows them.
 `hypotrail_run` can run `run`, `assess`, `compare`, `profile`, `report` and `explore` on the Study once you confirm it. It refuses other commands, the paid Mode `llm_live` and reads of `public_check` Items. The CLI checks the Partition again under the Study's lock before opening the payloads of a guarded Assessment, Comparison or report. See `clients/vscode/run-tool.contract.md` for the command and refusal lists.
