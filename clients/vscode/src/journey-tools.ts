@@ -150,7 +150,15 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
       || !validWords(words) || typeof read_sequence !== "number" || !Number.isSafeInteger(read_sequence) || read_sequence < 0) {
     return badArgument;
   }
+  const criterion = current.object.revisable_criterion;
+  const revising = pause_id === "success_criterion" && option_id === "adopt"
+    && value_id !== undefined && typeof criterion === "string";
   let pause = object(current.object.pause);
+  if (revising) {
+    const named = await readJourney(ROOT, study, "pause", pause_id);
+    if (named.outcome !== "success") return fromCli(named, false);
+    pause = object(named.object.pause);
+  }
   if (!pause || pause.id !== pause_id || !["action", "decision", "choice"].includes(String(pause.kind))) return stalePause;
   if (option_id === "change") return { code: "OPTION_RECORDS_NOTHING", message: "What do you want to change?" };
   if (option_id === "explain") return { code: "OPTION_RECORDS_NOTHING", message: "Show the explanation, then offer the pause again." };
@@ -163,6 +171,7 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
     if (reread.outcome !== "success") return fromCli(reread, false);
     pause = object(reread.object.pause);
     if (!pause || pause.id !== pause_id || pause.kind !== "decision") return stalePause;
+    if (revising && object(pause.value)?.id === criterion) return unoffered;
     selected = true;
   }
 

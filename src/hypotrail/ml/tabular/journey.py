@@ -278,6 +278,42 @@ def _completed_training_decision(study, spec, journal, request, question):
     return None
 
 
+def _criterion_after_opening(study: Path, declaration: Mapping, sequence: int, opening: int):
+    """Find the criterion in force at first access and any applicable change to it."""
+    if not _approved_error_metric(declaration):
+        return None, False
+    history = [
+        row for step in (_ERROR_METRIC, _SUCCESS_CRITERION)
+        for row in decisions.history(study, question_id=f"journey:{step}") if row["write_sequence"] <= sequence
+    ]
+    recorded, applicable = guide.step_decisions([row for row in history if row["write_sequence"] < opening])
+    metric = applicable.get(_ERROR_METRIC)
+    original = applicable.get(_SUCCESS_CRITERION)
+    if (
+        metric is None or metric is not recorded[_ERROR_METRIC] or metric["option_id"] not in declaration["error_metrics"]
+        or original is None or original is not recorded[_SUCCESS_CRITERION]
+        or original["write_sequence"] <= metric["write_sequence"]
+    ):
+        return None, False
+    offered = {criterion_id(choice["value"]) for choice in criterion_choices(declaration, metric["option_id"])}
+    if original["option_id"] not in offered:
+        return None, False
+    changed = any(
+        row["write_sequence"] > opening and row["question_id"] == f"journey:{_SUCCESS_CRITERION}"
+        and row["author"] == "human" and row["applies"] and row["option_id"] in offered
+        and row["option_id"] != original["option_id"]
+        for row in history
+    )
+    latest, applied = guide.step_decisions(history)
+    current = applied.get(_SUCCESS_CRITERION)
+    if (
+        latest.get(_ERROR_METRIC) is not metric or current is None or current is not latest[_SUCCESS_CRITERION]
+        or current["option_id"] not in offered
+    ):
+        return None, changed
+    return current["option_id"], changed
+
+
 def _native_criterion_history(study: Path, declaration: Mapping, sequence: int) -> tuple[list[dict], str | None, tuple[str, ...]]:
     if not _approved_error_metric(declaration):
         return [], None, ()
@@ -352,6 +388,10 @@ def read(
     if card_read and journal and journal[-1]["phase"] == write_journal.BEGIN:
         raise _data_card_unavailable()
     declaration = canonical.loads(artifacts.read_verified(study, workload))
+    event = final_test.recorded_opening(journal)
+    current_criterion, criterion_revised = (
+        _criterion_after_opening(study, declaration, sequence, event[0]) if event is not None else (None, False)
+    )
     content = _catalog("steps")
     copy = _catalog("texts")["python"]
     moment = content["moments"][0]
@@ -399,7 +439,11 @@ def read(
                     # Once explorations are recorded, the steps past the split are known only from evidence
                     # of the pinned Development export: refuse rather than show the split as pending again.
                     raise IntegrityError("DATA_MISSING", "The pinned development export was not supplied.", stage="integrity")
-                criterion_history, observed_measure, preparation_columns = _native_criterion_history(study, declaration, sequence)
+                # Keep the criterion in force when the final test opened as the basis of its existing results.
+                criterion_sequence = event[0] - 1 if criterion_revised and event is not None else sequence
+                criterion_history, observed_measure, preparation_columns = _native_criterion_history(
+                    study, declaration, criterion_sequence,
+                )
                 framing = journal
                 if not quality_read and pin and preparation_columns:
                     framing = journal_before_training(study, spec, journal, development_sha256=pin)
@@ -748,7 +792,7 @@ def read(
         return {"schema_version": "journey/1", "language": language, "write_sequence": sequence, **step_cards.evidence(evidence)}
     final_pill = _final_test_pill(study, declaration, comparison)
     if opening_history:
-        if (event := final_test.recorded_opening(journal)) is not None:
+        if event is not None:
             position, opening = event
             changes = handle.changes_after_opening(study, journal, steps, position, (comparison or {}).get("fit_slots", {}))
             own_opening = _applicable_final_test_openings(study) == [opening["decision_id"]]
@@ -769,12 +813,23 @@ def read(
     else:
         cards["current"] = step_cards.build(evidence, select="none")["current"]
     on_screen = part in ("glossary", "all")
+    path_read = part in ("path", "all")
+    claim = claims.claims(study, steps, declaration, comparison) if path_read else None
+    revision = {}
+    if path_read and criterion_revised:
+        revision["criterion_revision"] = {
+            "note": "criterion revised after the final test was opened", "status": "exploratory",
+        }
+        if claim is not None:
+            claim = {**claim, "conclusion": {**claim["conclusion"], "status": "exploratory"}}
     return {
         "schema_version": "journey/1",
         "language": language,
         "write_sequence": sequence,
         "steps": steps,
         "pause": pause,
+        **({"revisable_criterion": current_criterion} if part == "pause" and current_criterion else {}),
+        **revision,
         **({"structural_completed": structural_completed} if training_execution and structural_completed else {}),
         **({"training_preparation": training_preparation} if training_execution and training_preparation else {}),
         "cards": cards,
@@ -800,7 +855,7 @@ def read(
         **({"brief": step_cards.brief(evidence) if step_cards.now_step(steps) == _DISCOVER_DATA else None} if part == "all" else {}),
         "whatif": None,
         "after": None,
-        "claims": claims.claims(study, steps, declaration, comparison) if part in ("path", "all") else None,
+        "claims": claim,
     }
 
 

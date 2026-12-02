@@ -45,7 +45,7 @@ def test_the_person_can_adopt_a_different_threshold_after_opening(opened_study):
     latest = decisions.history(study, question_id="journey:success_criterion")[-1]
     assert latest["option_id"] == "mae_reduction:0.2"
     assert latest["words"]["texts"] == ["I want a twenty percent reduction."]
-    seal = command("journey", "--study", study, "--part", "path", "--opening-history")["pills"]["final_test"]
+    seal = command("journey", "--study", study, "--part", "all", "--opening-history")["pills"]["final_test"]
     assert seal["opened_at"] == opened_at
     assert seal["changed_after"] == ["success_criterion"]
 
