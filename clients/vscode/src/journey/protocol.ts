@@ -39,6 +39,7 @@ export function protocolFactory() {
   const schema: Record<"incoming" | "outgoing", Record<string, Fields>> = {
     incoming: {
       ready: {},
+      navigated: { anchor: text(1, 200, ANCHOR) },
       refresh: {},
       load: { view, resultId: optional(resultId), since: optional(revision) },
       ask_agent: {

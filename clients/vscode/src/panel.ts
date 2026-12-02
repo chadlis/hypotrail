@@ -74,7 +74,10 @@ function panelFor(next: Target | undefined): boolean {
   } else {
     panel = vscode.window.createWebviewPanel("hypotrail.study", "Hypotrail", vscode.ViewColumn.Active, panelOptions());
     panel.webview.onDidReceiveMessage(receive);
-    panel.onDidChangeViewState(({ webviewPanel }) => cacheLessonWhenHidden(webviewPanel));
+    panel.onDidChangeViewState(({ webviewPanel }) => {
+      if (!webviewPanel.visible) journey?.hidden();
+      cacheLessonWhenHidden(webviewPanel);
+    });
     panel.onDidDispose(() => {
       panel = undefined;
       target = undefined;
