@@ -1156,9 +1156,15 @@ def _question(x: Evidence, spec: Mapping, n: int) -> dict:
     filled = spec["fill"](x)
     reading, cites = _reading(x, spec["id"], filled)
     slot = filled.get("slot")
+    chart_data = filled.get("chart_data")
+    if x.panel_display and spec["chart"] == "verdicts_table" and chart_data:
+        chart_data = deepcopy(chart_data)
+        for column in chart_data["columns"]:
+            for check in column["checks"]:
+                check["path"] = f"values.{check['path']}"
     return {
         "id": spec["id"], "n": n, "text": content["text"]["en"], "source": dict(spec["source"]), "chart": spec["chart"],
-        "chart_data": filled.get("chart_data"), "other_charts": list(filled.get("other_charts") or ()),
+        "chart_data": chart_data, "other_charts": list(filled.get("other_charts") or ()),
         "frame": _frame(x, spec["frame"]), "status": filled["status"], "result_id": slot,
         "result_revision": x.revision(slot), "reading": reading, "cites": cites, "verdict": filled.get("verdict"),
         "folds": {"how": content["how"]["en"], "trap": content["trap"]["en"]},
