@@ -151,14 +151,26 @@ class Evidence:
         return self._written.get(record_id)
 
     def exploration(self, identifier: str) -> dict | None:
-        """A content-addressed exploration record, read and checked against its ID."""
+        """Check the recorded Development access before opening an exploration body."""
         if identifier not in self._explorations:
+            writes = self.cached("exploration_writes", lambda: {
+                write.identifier: write for write in explorations.completed_writes(self.journal, require_exact_marks=True)
+                if write.identifier is not None
+            })
             record = None
-            if identifier.startswith("exploration-"):
-                path = artifacts.resolve(self.study, explorations.record_path(identifier))
-                data = path.read_bytes() if path.is_file() and not path.is_symlink() else None
-                if data is not None and "exploration-" + canonical.sha256_hex(data) == identifier:
-                    record = canonical.loads(data)
+            write = writes.get(identifier)
+            if write is not None:
+                specs = {self.spec["revision"]: self.spec}
+                header = explorations.read_header(self.study, write, specs, expected_target=write.reads_target is True)
+                if header is None and write.reads_target is None:
+                    header = explorations.read_header(self.study, write, specs, expected_target=True)
+                if header is not None and (body := explorations.verify_body(header)) is not None:
+                    try:
+                        decoded = canonical.loads(body.data)
+                        if isinstance(decoded, dict) and isinstance(decoded.get("values"), dict) and canonical.dumps(decoded) == body.data:
+                            record = decoded
+                    except InvalidInputError:
+                        pass
             self._explorations[identifier] = record
         return self._explorations[identifier]
 
@@ -846,7 +858,8 @@ def f_variants_shape(x: Evidence) -> Fill:
         "low": _record(source, f"{base}.{low[0]}.mean_residual", low[1]["mean_residual"], "f1"),
         "high": _record(source, f"{base}.{high[0]}.mean_residual", high[1]["mean_residual"], "f1"),
         "bound": _engine(x, "RESIDUAL_SHAPE_MIN", RESIDUAL_SHAPE_MIN),
-    }, words={"column": _column(feature.get("column") or ""), "unit": x.unit}, other_charts=others)
+    }, words={"column": _column(feature.get("column") or ""), "unit": x.unit}, other_charts=others,
+                 chart_data={"column": feature["column"]} if x.panel_display else None)
 
 
 def f_variants_period(x: Evidence) -> Fill:
@@ -914,6 +927,12 @@ def _selection(x: Evidence):
     return selection, comparisons
 
 
+def _selection_display(x: Evidence, comparisons: Mapping) -> dict | None:
+    if not x.panel_display:
+        return None
+    return {"measure": x.measure, "labels": {name: _model_name(x, name, capital=True) for name in comparisons}}
+
+
 def f_choice_best(x: Evidence) -> Fill:
     found = _selection(x)
     if found is None:
@@ -942,7 +961,7 @@ def f_choice_best(x: Evidence) -> Fill:
         variant = "within" if (selection.get("differences") or {}).get(best, {}).get("within_fold_noise") else "beyond"
     return _fill(variant=variant, slot=linear_record["comparison_id"], values=cited,
                  words={"best_name": _model_name(x, best, capital=True), "unit": x.unit},
-                 verdict=_criterion_verdict(x, best),
+                 verdict=_criterion_verdict(x, best), chart_data=_selection_display(x, comparisons),
                  other_charts=[_other(x, linear_record["comparison_id"], "paired_intervals", "evaluate.regression")])
 
 
@@ -961,7 +980,8 @@ def f_choice_simplest(x: Evidence) -> Fill:
         "bound": _record(source, "selection.one_se.bound", one_se["bound"], "f2"),
         "se": _record(source, "selection.one_se.se_of_best", one_se["se_of_best"], "f2"),
         "n_within": _derived(x, source, "within_one_se", within, "int"),
-    }, words={"unit": x.unit}, verdict=_criterion_verdict(x, one_se["pick"]))
+    }, words={"unit": x.unit}, verdict=_criterion_verdict(x, one_se["pick"]),
+                 chart_data=_selection_display(x, comparisons))
 
 
 def f_final_what(x: Evidence) -> Fill:
@@ -998,6 +1018,8 @@ def f_conclusion_beat(x: Evidence) -> Fill:
         # The criterion's bound on the final test (#306, item 5): the minimum share below the final reference's error.
         "final_bound": (1 - x.criterion["min_share"]) * reference if x.criterion else None,
     }
+    if x.panel_display:
+        data["configuration_label"] = _model_name(x, configuration, capital=True)
     return _fill(variant="beats" if mine < reference else "loses", slot=record["comparison_id"], values=cited,
                  words={"model_name": _model_name(x, configuration), "unit": x.unit}, chart_data=data)
 
@@ -1039,6 +1061,11 @@ def f_conclusion_criterion(x: Evidence) -> Fill:
         cited["bar"] = x.declared("brief.current_method_error.value", bar, "f1")
         cited["final"] = _record(source, f"tabular.models.candidate.{metric}", candidate[metric], "f2")
         extra["business"] = "met" if candidate[metric] <= bar + 1e-12 else "not_met"
+    if x.panel_display:
+        extra["chart_data"] = {"result_id": source, "gain": assessed["gain"], "minimum": x.criterion["min_share"],
+                               "status": status}
+        if x.sealed >= 30:
+            extra["chart_data"].update(low=assessed["low"], high=assessed["high"])
     return _fill(variant=variant, slot=source, values=cited, verdict=verdict, **extra)
 
 
@@ -1129,9 +1156,15 @@ def _question(x: Evidence, spec: Mapping, n: int) -> dict:
     filled = spec["fill"](x)
     reading, cites = _reading(x, spec["id"], filled)
     slot = filled.get("slot")
+    chart_data = filled.get("chart_data")
+    if x.panel_display and spec["chart"] == "verdicts_table" and chart_data:
+        chart_data = deepcopy(chart_data)
+        for column in chart_data["columns"]:
+            for check in column["checks"]:
+                check["path"] = f"values.{check['path']}"
     return {
         "id": spec["id"], "n": n, "text": content["text"]["en"], "source": dict(spec["source"]), "chart": spec["chart"],
-        "chart_data": filled.get("chart_data"), "other_charts": list(filled.get("other_charts") or ()),
+        "chart_data": chart_data, "other_charts": list(filled.get("other_charts") or ()),
         "frame": _frame(x, spec["frame"]), "status": filled["status"], "result_id": slot,
         "result_revision": x.revision(slot), "reading": reading, "cites": cites, "verdict": filled.get("verdict"),
         "folds": {"how": content["how"]["en"], "trap": content["trap"]["en"]},

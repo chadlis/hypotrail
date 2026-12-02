@@ -88,3 +88,41 @@ test("without a final-test result to read, each final chart says it is reading t
     assert.deepEqual(drawn.slice(1).map((e) => e.text), ["Reading the registered values..."], id);
   }
 });
+
+test("Model choice draws the registered selection for the chart's metric and Comparison", async (t) => {
+  const evaluate = await chartPage(t);
+  const chartState = state("12-model_choice");
+  const id = "development-linear";
+  const variant = "development-ebm";
+  const folds = (first: number, next: number) => [{ rmse: first, n_rows: 40 }, { rmse: next, n_rows: 40 }];
+  chartState.values = { bySlot: { "evaluate.regression:linear": id, "evaluate.regression:ebm": variant }, byId: {
+    [id]: { tabular: { models: { candidate: { configuration: "linear", rmse: 4 } } }, selection: {
+      configurations: { linear: folds(3, 5), ebm: folds(4, 6) },
+      differences: { ebm: { against: "linear", mean: 1, low: 0.8, high: 1.2 } },
+      one_se: { best: "linear", pick: "linear", bound: 4.3 },
+    } },
+    [variant]: { tabular: { models: { candidate: { configuration: "ebm", rmse: 5 } } } },
+  } };
+  for (const question of chartState.card.questions) {
+    question.resultId = id;
+    question.chartData = { measure: "rmse", labels: { linear: "Linear model", ebm: "Explainable boosting machine" } };
+  }
+  assert.ok((await section(evaluate, chartState, "choice.best")).some((item) => item.data.includes("data-per-fold")));
+  assert.ok((await section(evaluate, chartState, "choice.simplest")).some((item) => item.text === "Explainable boosting machine"));
+});
+
+test("the Conclusion uses its cited Comparison points and retains them without intervals", async (t) => {
+  const evaluate = await chartPage(t);
+  const chartState = conclusion();
+  const question = chartState.card.questions.find((row: any) => row.id === "conclusion.beat");
+  question.resultId = "recorded-final";
+  question.chartData = { measure: "rmse", configuration_label: "Chosen fit", final_bound: 6,
+    development: { result_id: "recorded-dev", model: 4, reference: 6.5 },
+    final: { result_id: "recorded-final", model: 4.5, reference: 7 },
+  };
+  chartState.values.byId["made-up-final-evaluation"].models["fit.linear"].mae = 1234;
+  const drawn = await section(evaluate, chartState, "conclusion.beat");
+  assert.ok(drawn.some((item) => item.text === "Chosen fit"));
+  assert.ok(drawn.some((item) => item.data.includes("data-dev-final")));
+  assert.ok(drawn.every((item) => !item.text.includes("1,234")));
+});
