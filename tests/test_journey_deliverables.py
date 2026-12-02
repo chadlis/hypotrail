@@ -43,6 +43,9 @@ def test_deliverables_report_their_source_and_age(tmp_path, monkeypatch):
     assert later["deliverables"][1]["completed_sequence"] == handoff_completed
     assert later["deliverables"][1]["status"] == "current"
     assert later["after"]["handoff"] == later["deliverables"][1]
+    pause = command("journey", "--study", study, "--part", "pause")
+    assert pause["deliverables"] == []
+    assert pause["todo"][0]["artifacts"][0]["name"] == "lesson"
 
 
 def test_an_old_source_sequence_cannot_promote_a_later_receipt(tmp_path, monkeypatch):
