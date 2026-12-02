@@ -374,7 +374,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     journey = commands.add_parser("journey", help="read the accompanied journey of a tabular Study")
     journey.add_argument("--study", type=Path, metavar="DIR", help="the Study to read")
-    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "preparation-quality", "data", "evidence", "all"), default="all")
+    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "preparation-quality", "data-card", "data", "evidence", "all"), default="all")
     journey.add_argument("--quality-part", choices=("first", "second"))
     journey.add_argument("--at-sequence", type=_read_sequence_value, metavar="N")
     journey.add_argument("--step", default="current", metavar="ID|current")
@@ -1183,23 +1183,31 @@ def _journey(args) -> int:
             details={"command": "journey", "study_domain": spec["domain"]},
         )
     quality_read = args.part == journey.PREPARATION_QUALITY_PART
+    card_read = args.part == journey.DATA_CARD_PART
     if quality_read:
         if args.quality_part is None or args.at_sequence is None or args.since is not None or args.step != "current" or args.value is not None:
             args.journey_parser.error("Read one Preparation Quality part at the pause sequence.")
+    elif card_read:
+        if args.quality_part is not None or args.at_sequence is None or args.since is not None or args.step != "current" or args.value is not None:
+            args.journey_parser.error("Read the data card at the pause sequence.")
     elif args.quality_part is not None or args.at_sequence is not None:
-        args.journey_parser.error("Select --part preparation-quality to read a Quality part.")
-    picked_late = None
-    if (
-        args.part == "pause" and args.step == "current" and args.value is not None
-        and journey.argument_error(args.step, args.value, part=args.part) and journey.late_choice_may_wait(args.study)
+        args.journey_parser.error("Select --part preparation-quality or data-card to read a fold.")
+    picked = None
+    if args.part == "pause" and args.step == "current" and args.value is not None and journey.argument_error(
+        args.step, args.value, part=args.part,
     ):
-        # The journey itself names the pause that waits: a pick there is read at that step (the model choice or the conclusion).
+        # The journey itself names the pause that waits: a value it offers is read at that step, and any other is refused there.
         waiting = journey.read(
             args.study, spec, workload, part="pause", since=None, language=args.lang, step="current", value=None,
             quality_part=None, at_sequence=None,
         )["pause"] or {}
-        if waiting.get("kind") == "choice" and waiting.get("id") in ("model_choice", "conclusion"):
-            picked_late = args.step = waiting["id"]
+        offered = [option["id"] for option in waiting.get("choice_options") or ()]
+        if not offered or waiting.get("kind") not in ("choice", "decision"):
+            args.journey_parser.error("This pause has no choice value")
+        # A pause with `choice_max` offers parts that compose one value; its own step checks the composed set.
+        if args.value not in offered and not (waiting.get("choice_max") and args.value.startswith("variants:")):
+            args.journey_parser.error("That value is not offered at this pause")
+        picked = args.step = waiting["id"]
     if error := journey.argument_error(args.step, args.value, part=args.part):
         args.journey_parser.error(error)
     if args.part in ("data", "evidence") and not args.json:
@@ -1212,15 +1220,15 @@ def _journey(args) -> int:
         # The panel's views of the registered values (#306): a JSON object, never a chat answer.
         print(json.dumps({"ok": True, **read}, ensure_ascii=False, separators=(",", ":")))
         return EXIT_OK
-    if quality_read:
+    if quality_read or card_read:
         if args.json:
             print(json.dumps({"ok": True, **read}, ensure_ascii=False, separators=(",", ":")))
         else:
             print("".join(segment["text"] for segment in read["segments"]))
         return EXIT_OK
     pause = read["pause"] or {}
-    if picked_late is not None and (pause.get("id"), pause.get("kind")) != (picked_late, "decision"):
-        # The choice the Decisions allowed is not the pause that waits (its comparisons are still pending): nothing takes the value.
+    if picked is not None and (pause.get("id"), pause.get("kind")) != (picked, "decision"):
+        # The step read with the value does not propose it (a choice whose comparisons are still pending): nothing takes the value.
         args.journey_parser.error("This pause has no choice value")
     if args.step == "current" and args.value is not None and (pause.get("id"), pause.get("kind")) != ("success_criterion", "decision"):
         args.journey_parser.error("This pause has no choice value")

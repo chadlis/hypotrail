@@ -261,3 +261,16 @@ test("each kept state's Now card reaches the chat within its bound and without t
     }
   }
 });
+
+test("a fold read needs part fold, a declared fold and a sequence together, and otherwise starts nothing", async (t) => {
+  workspace(t, ["bike"]);
+  const calls = recorder(t);
+  for (const input of [
+    { part: "fold", fold: "data_card" }, { part: "fold", at_sequence: 3 }, { fold: "data_card", at_sequence: 3 },
+    { part: "pause", fold: "data_card", at_sequence: 3 }, { part: "fold", fold: "sample", at_sequence: 3 },
+    { part: "fold", fold: "quality_first", at_sequence: -1 }, { part: "fold", fold: "quality_first", at_sequence: "3" },
+  ]) {
+    assert.match(await invoke(READ_TOOL, input), /^For a fold read, give part fold/, JSON.stringify(input));
+  }
+  assert.equal(calls.length, 0);
+});

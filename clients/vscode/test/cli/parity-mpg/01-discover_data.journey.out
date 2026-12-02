@@ -734,8 +734,54 @@
   "cited_ids": [
    "SHA256"
   ],
+  "data_card_fold": {
+   "title": "The data card as returned by the engine (the agent summarized it in at most 150 words)",
+   "write_sequence": 2
+  },
   "delegable": false,
-  "digest": [],
+  "digest": [
+   {
+    "text": "Step 0, discover the data. The development set is the rows the study may explore and use to choose: "
+   },
+   {
+    "format": "int",
+    "path": "memberships.dev",
+    "record_id": "workload-SHORT",
+    "text": "400",
+    "value": 400
+   },
+   {
+    "text": " rows."
+   },
+   {
+    "text": " "
+   },
+   {
+    "text": "The holdout (final test), "
+   },
+   {
+    "format": "int",
+    "path": "memberships.public_check",
+    "record_id": "workload-SHORT",
+    "text": "40",
+    "value": 40
+   },
+   {
+    "text": " rows, stays sealed and is opened once at the end."
+   },
+   {
+    "text": " "
+   },
+   {
+    "text": "The target is mpg (mpg)."
+   },
+   {
+    "text": " "
+   },
+   {
+    "text": "The data card shows what one row describes, the columns grouped with their meaning, and eight development rows drawn at random, target included: a look at the target, counted in the exposure ledger. Nothing is decided at this step."
+   }
+  ],
   "evidence": [],
   "explain": [
    {

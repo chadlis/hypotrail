@@ -35,7 +35,7 @@
         "toolReferenceName": "hypotrailStudy",
         "displayName": "Read a Hypotrail Study",
         "userDescription": "Reads one part of a Hypotrail Study or the lessons for one station. The read writes nothing.",
-        "modelDescription": "Reads one part of a Hypotrail Study in the workspace. The default gives the journey pause and a summary. Ask for cards, path, glossary, status or lesson separately. For status, name the top-level fields to read. Without fields it lists the keys and their byte sizes. For lesson, name a station or read the available station titles first. To read a pack before a Study exists, give track and omit study. With several Studies, give the absolute path of one Study in this workspace. Each reply is limited to 8,000 bytes. The read writes nothing.",
+        "modelDescription": "Reads one part of a Hypotrail Study in the workspace. The default gives the journey pause and a summary. Ask for cards, path, glossary, status or lesson separately. For status, name the top-level fields to read. Without fields it lists the keys and their byte sizes. For lesson, name a station or read the available station titles first. When the pause offers a fold (data_card_fold or quality_fold), read it with part fold, the fold, and the fold's write_sequence as at_sequence. To read a pack before a Study exists, give track and omit study. With several Studies, give the absolute path of one Study in this workspace. Each reply is limited to 8,000 bytes. The read writes nothing.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
@@ -51,7 +51,7 @@
             },
             "part": {
               "type": "string",
-              "enum": ["pause", "cards", "path", "glossary", "status", "lesson"],
+              "enum": ["pause", "cards", "path", "glossary", "status", "lesson", "fold"],
               "description": "The part to read. Defaults to pause for a Study and lesson for a Track."
             },
             "step": {
@@ -61,6 +61,16 @@
             "value": {
               "type": "string",
               "description": "A choice value ID to read at a pause."
+            },
+            "fold": {
+              "type": "string",
+              "enum": ["data_card", "quality_first", "quality_second"],
+              "description": "For a fold read: the data card of the pause's data_card_fold, or the first or second part of its quality_fold."
+            },
+            "at_sequence": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "For a fold read: the write_sequence of the pause's fold."
             },
             "station": {
               "type": "string",
