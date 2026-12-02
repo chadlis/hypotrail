@@ -185,7 +185,9 @@ def test_the_first_row_access_records_the_opening_and_later_study_changes(tmp_pa
     event = {"decision_id": opening["decision_id"], "opened_at": instant}
     assert events_at_access == [[event]]
     assert write_journal.entries(study)[before_opening]["final_test_opening"] == event
-    opened = command("journey", "--study", study, "--part", "all")["pills"]["final_test"]
+    ordinary = command("journey", "--study", study, "--part", "all")["pills"]["final_test"]
+    assert ordinary.keys() == {"state", "rows", "exposures"}
+    opened = command("journey", "--study", study, "--part", "all", "--opening-history")["pills"]["final_test"]
     assert opened == {"state": "opened", "rows": 2, "exposures": 0, "opened_at": instant, "changed_after": []}
 
     monkeypatch.setattr(attempts, "now", lambda: "2026-02-02T10:12:34+00:00")
@@ -193,11 +195,11 @@ def test_the_first_row_access_records_the_opening_and_later_study_changes(tmp_pa
     assert events_at_access == [[event], [event]]
     observation = attempts.read_observation_set(study, layout.read_manifest(study, development_attempt))
     assert assess(study, observation["observation_set_id"])[0] == 0
-    assert command("journey", "--study", study, "--part", "all")["pills"]["final_test"] == opened
+    assert command("journey", "--study", study, "--part", "all", "--opening-history")["pills"]["final_test"] == opened
 
     assert answer(study, read_pause(study), option="continue", request_id="later-continue")[0] == 0
     assert answer(study, read_pause(study), option="adopt", request_id="later-prediction")[0] == 0
-    changed = command("journey", "--study", study, "--part", "all")["pills"]["final_test"]
+    changed = command("journey", "--study", study, "--part", "all", "--opening-history")["pills"]["final_test"]
     assert changed == {**opened, "state": "changed", "changed_after": ["prediction_time"]}
 
 
