@@ -122,7 +122,7 @@ export async function openStudyRoute(next: Target): Promise<void> {
     opened.title = `Hypotrail · ${path.basename(next.study)}`;
     const receiver = journeyReceiver(result, async (since) => readPanel(await readStatus(), since), (message) => {
       if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
-    }, { study: next.study, themes, readData: () => readJourney(ROOT, next.study, "data"), clipboard: (text) => vscode.env.clipboard.writeText(text) });
+    }, { study: next.study, themes, readView: (view) => readJourney(ROOT, next.study, view), clipboard: (text) => vscode.env.clipboard.writeText(text) });
     journey = receiver;
     refresh = () => {
       if (panel === opened && journey === receiver) void receiver.refresh();
