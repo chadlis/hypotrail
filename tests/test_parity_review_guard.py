@@ -30,6 +30,8 @@ BASE_FILES = {
     "src/hypotrail/journey.py": "# product code\n",
     "tests/conftest.py": "# the branch_walk split\n",
     ".github/workflows/tests.yml": "name: tests\n",
+    "scripts/parity/fresh_review.py": "# the layer-3 review\n",
+    "tests/test_hosted_tabular_final.py": "FINAL_MARKERS = ()\n",
 }
 
 
@@ -143,7 +145,17 @@ def plant_tests_workflow(repo):
     write(repo, {".github/workflows/tests.yml": "name: tests\non: push\n"})
 
 
+def plant_parity_script(repo):
+    write(repo, {"scripts/parity/fresh_review.py": "# the layer-3 review, weakened\n"})
+
+
+def plant_held_out_markers(repo):
+    write(repo, {"tests/test_hosted_tabular_final.py": "FINAL_MARKERS = ('t18_source',)\n"})
+
+
 @pytest.mark.parametrize("plant, path", [
+    (plant_parity_script, "scripts/parity/fresh_review.py"),
+    (plant_held_out_markers, "tests/test_hosted_tabular_final.py"),
     (plant_plus_line_at_the_end, "docs/parity/table.md"),
     (plant_plus_line_inside_the_table, "docs/parity/table.md"),
     (plant_row_between_the_header_and_the_separator, "docs/parity/table.md"),
@@ -187,6 +199,7 @@ def test_a_new_pending_row_a_new_protected_file_and_a_product_change_pass(repo):
         "docs/parity/table.md": TABLE + NEW_PENDING + NEW_PENDING.replace("G-30", "G-31"),
         "tests/test_parity_new_check.py": "def test_new():\n    assert True\n",
         "tests/fixtures/parity/reference-en/02.chat.json": '{"turns": []}\n',
+        "scripts/parity/new_check.py": "# a new layer script\n",
         "src/hypotrail/journey.py": "# product code, changed\n",
     })
     commit(repo)

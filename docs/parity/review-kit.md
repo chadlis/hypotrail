@@ -82,14 +82,17 @@ other row has once backquotes, emphasis, letter case and dashes are set aside. N
 - `clients/vscode/test/parity-*`
 - `clients/vscode/test/cli/parity-*/**`
 - `scripts/parity/live_chat_demo*`
+- `scripts/parity/**`
 - `docs/parity/table.md`
 - `tests/conftest.py`
 - `.github/workflows/tests.yml`
+- `tests/test_hosted_tabular_final.py`
 - `scripts/parity/review_guard.py`
 - `.github/workflows/parity-review-guard.yml`
 
-`tests/conftest.py` decides which tests the job `branch-walk` runs, and `.github/workflows/tests.yml` holds the jobs. The last two
-are the guard's own files; its test, `tests/test_parity_review_guard.py`, is under `tests/test_parity_*.py`. The rule
+`scripts/parity/**` covers the layer scripts, the live demo and the guard included. `tests/conftest.py` decides which tests the
+job `branch-walk` runs, `.github/workflows/tests.yml` holds the jobs, and `tests/test_hosted_tabular_final.py` holds the held-out
+markers. The last two entries are the guard's own files; its test, `tests/test_parity_review_guard.py`, is under `tests/test_parity_*.py`. The rule
 is [D-642 on chadlis/hypotrail#75](https://github.com/chadlis/hypotrail/issues/75#issuecomment-7325666495): "no PR by the
 implementer modifies, renames or deletes them". A protected file that seems wrong is raised on chadlis/hypotrail#75, never fixed in
 the implementer's own pull request.

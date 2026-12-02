@@ -27,9 +27,11 @@ PROTECTED = (
     "clients/vscode/test/parity-*",
     "clients/vscode/test/cli/parity-*/**",
     "scripts/parity/live_chat_demo*",
+    "scripts/parity/**",
     "docs/parity/table.md",
     "tests/conftest.py",
     ".github/workflows/tests.yml",
+    "tests/test_hosted_tabular_final.py",
     "scripts/parity/review_guard.py",
     ".github/workflows/parity-review-guard.yml",
 )
