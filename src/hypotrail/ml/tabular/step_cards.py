@@ -293,11 +293,17 @@ def _serve(x: "Evidence", record_id: str, path: str, value) -> None:
     node[leaf] = value
 
 
-def _derived(x: "Evidence", record_id: str, name: str, value, fmt: str) -> CitedValue:
-    """A value derived at read from one record: cited as `derived.<name>` of that record, and served at that path by the
-    `evidence` part, so that the panel resolves every citation it shows."""
-    _serve(x, record_id, f"derived.{name}", value)
-    return CitedValue(value, f"derived.{name}", record_id, fmt)
+def _derived(x: Evidence | None, record_id: str, name: str, value, fmt: str) -> CitedValue:
+    """Bind a value derived at read and register it when building the Evidence part."""
+    path = f"derived.{name}"
+    if x is not None:
+        _serve(x, record_id, path, value)
+    return CitedValue(value, path, record_id, fmt)
+
+
+def column_count(declaration: Mapping, workload_id: str, *, evidence: Evidence | None = None) -> CitedValue:
+    """The Data card's column count, resolved from the same binding as its Evidence."""
+    return _derived(evidence, workload_id, "columns", len(declaration["columns"]), "int")
 
 
 # --- the fillers, one per question (step_cards.py:218-860) ---------------------------------------------------------------
@@ -305,9 +311,8 @@ def _derived(x: "Evidence", record_id: str, name: str, value, fmt: str) -> Cited
 def f_data_row(x: Evidence) -> Fill:
     from .explore import SAMPLE_ROWS
 
-    columns = x.declaration["columns"]
     return _fill(values={
-        "n_columns": _derived(x, x.workload_id, "columns", len(columns), "int"),
+        "n_columns": column_count(x.declaration, x.workload_id, evidence=x),
         "n_sample": _engine(x, "SAMPLE_ROWS", SAMPLE_ROWS, "int"),
     })
 
