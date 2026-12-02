@@ -277,6 +277,28 @@ def test_the_word_bound_applies_to_the_guide_s_own_words_and_never_to_the_engine
     ]
 
 
+def test_a_variants_decision_keeps_the_adoption_picker_until_the_person_chooses_to_change_it():
+    """The decision picker and the alternative picker are separate acts (issue #505)."""
+    instructions = guide()
+    assert (
+        "For a `decision`, always offer its `options` in the single-choice picker, even when it has "
+        "`choice_options` or `choice_max`."
+    ) in instructions
+    assert (
+        'Only after the person chooses "Change something" on a `decision` do you offer its alternatives. '
+        "When the pause has `choice_max`"
+    ) in instructions
+
+
+def test_a_decision_uses_one_quoted_restatement_and_only_the_closed_question():
+    """The earlier lines of question can repeat the restatement (issue #505)."""
+    instructions = guide()
+    assert (
+        "For a `decision`, quote the restatement exactly once. Use only the last line of `question` for "
+        "the closed question. Leave all earlier lines of `question` out of the message."
+    ) in instructions
+
+
 def test_change_something_proposes_the_persons_moment_back_and_composes_a_set_of_picked_alternatives():
     instructions = guide()
     for rule in (
