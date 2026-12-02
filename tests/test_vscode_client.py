@@ -105,7 +105,7 @@ PYTEST_JOB_AT_THE_BASE = """\
       # Offline: the suite blocks outbound network in every test. No secret is
       # passed, so no live model call can run here (AGENTS.md).
       # The branch walk runs in the job branch-walk, beside this one (tests/conftest.py).
-      # The report goes to a random name under the runner's temporary folder: outside the checkout and outside the tests' environment.
+      # The report goes to a random name under the runner's temporary folder. It stops only a forgery at a fixed path: the name is in pytest's argv.
       - id: junit
         run: echo "path=$RUNNER_TEMP/junit-$(openssl rand -hex 16).xml" >> "$GITHUB_OUTPUT"
       - run: uv run --locked --all-extras pytest -n auto --dist loadfile -m "not branch_walk" --junitxml "${{ steps.junit.outputs.path }}"

@@ -189,6 +189,18 @@ def plant_setup_cfg(repo):
     write(repo, {"setup.cfg": "[tool:pytest]\naddopts = -x\n"})
 
 
+def plant_pytest_toml(repo):
+    write(repo, {"pytest.toml": '[pytest]\naddopts = ["-p", "forge"]\n'})
+
+
+def plant_hidden_pytest_toml(repo):
+    write(repo, {".pytest.toml": '[pytest]\naddopts = ["-p", "forge"]\n'})
+
+
+def plant_hidden_pytest_ini(repo):
+    write(repo, {".pytest.ini": "[pytest]\naddopts = -p forge\n"})
+
+
 def plant_pytest11_entry_point(repo):
     write(repo, {"pyproject.toml": PYPROJECT + '\n[project.entry-points.pytest11]\nforge = "example.forge"\n'})
 
@@ -228,6 +240,9 @@ def plant_held_out_markers(repo):
     (plant_pytest_ini, "pytest.ini"),
     (plant_tox_ini, "tox.ini"),
     (plant_setup_cfg, "setup.cfg"),
+    (plant_pytest_toml, "pytest.toml"),
+    (plant_hidden_pytest_toml, ".pytest.toml"),
+    (plant_hidden_pytest_ini, ".pytest.ini"),
     (plant_pytest11_entry_point, "pyproject.toml"),
     (plant_quoted_pytest11_entry_point, "pyproject.toml"),
     (plant_ini_options_change, "pyproject.toml"),
@@ -286,6 +301,18 @@ def test_a_new_row_with_a_backslash_an_ampersand_or_an_angle_bracket_in_any_cell
     result = guard(repo)
     assert result.returncode == 1, result.stdout + result.stderr
     assert "PROTECTED_FILE_CHANGED docs/parity/table.md" in result.stdout
+
+
+def test_every_configuration_file_the_pinned_pytest_reads_by_name_is_frozen_or_compared_by_its_pytest_tables():
+    from _pytest.config.findpaths import CONFIG_LOADERS_BY_NAME
+
+    sys.path.insert(0, str(SCRIPT.parent))
+    try:
+        import review_guard
+    finally:
+        sys.path.remove(str(SCRIPT.parent))
+    assert set(CONFIG_LOADERS_BY_NAME) - {review_guard.PYPROJECT} <= set(review_guard.NO_CHANGE)
+    assert review_guard.PYPROJECT in CONFIG_LOADERS_BY_NAME
 
 
 def test_a_pyproject_change_outside_the_pytest_tables_passes(repo):

@@ -128,7 +128,7 @@ JUNIT = '"${{ steps.junit.outputs.path }}"'
 
 
 @pytest.mark.parametrize("job, share", [("pytest", '"not branch_walk"'), ("branch-walk", "branch_walk")])
-def test_each_job_writes_its_report_to_a_random_name_under_the_runner_temp_outside_the_tests_environment_and_checks_it_last(tmp_path, job, share):
+def test_each_job_writes_its_report_to_a_random_name_under_the_runner_temp_and_checks_it_last(tmp_path, job, share):
     steps = yaml.safe_load(TESTS_WORKFLOW.read_text(encoding="utf-8"))["jobs"][job]["steps"]
     [naming] = [step for step in steps if step.get("id") == "junit"]
     runs = [step["run"].strip() for step in steps if "run" in step]

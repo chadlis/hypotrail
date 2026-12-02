@@ -78,8 +78,8 @@ table's format (`G-` and a number with no leading zero) that no other row has, a
 None of its existing lines may change, byte for byte. A new row
 also holds no `[`, `]`, backquote, `!`, and no control or format character (Unicode categories Cc and Cf).
 
-`conftest.py` at any depth, `pytest.ini`, `tox.ini` and `setup.cfg` change how pytest runs and reports, so any change to them fails,
-an addition included. In `pyproject.toml`, the tables `[tool.pytest]` (with `[tool.pytest.ini_options]`) and
+`conftest.py` at any depth and the configuration files pytest 9.2 reads by name (`pytest.toml`, `.pytest.toml`, `pytest.ini`,
+`.pytest.ini`, `tox.ini`, `setup.cfg`) change how pytest runs and reports, so any change to them fails, an addition included. In `pyproject.toml`, the tables `[tool.pytest]` (with `[tool.pytest.ini_options]`) and
 `[project.entry-points.pytest11]` are compared, parsed, at the merge base and the head: a change to them fails, and other changes to
 `pyproject.toml`, such as dependencies, pass. On a push to `main`, the check fails when two rows of `docs/parity/table.md` hold the
 same ID, as two pull requests can each add one.
@@ -99,7 +99,10 @@ same ID, as two pull requests can each add one.
 - `scripts/parity/review_guard.py`
 - `.github/workflows/parity-review-guard.yml`
 - `**/conftest.py`
+- `pytest.toml`
+- `.pytest.toml`
 - `pytest.ini`
+- `.pytest.ini`
 - `tox.ini`
 - `setup.cfg`
 
@@ -140,6 +143,15 @@ its share is missing from its report, skipped, xfailed, failed or in error. The 
 The manifest is protected, so it does not grow. A parity test added later in a new file is not required by this check; its own job
 still runs it.
 
+## Changes that need the label `review-layer`
+
+These changes fail the guard without the owner's label `review-layer`:
+
+- any change to a `conftest.py`, at any depth, an added one included;
+- any change to the pytest tables of `pyproject.toml`;
+- adding a pytest configuration file, such as `setup.cfg` or `tox.ini`;
+- fixing a duplicate ID in `docs/parity/table.md`, which changes an existing line.
+
 ## Limits
 
 - A Pending row the guard accepts is also a declared difference, and the layer-2 judge does not report a difference the parity
@@ -149,7 +161,10 @@ still runs it.
   `.github/workflows/parity-review-guard.yml`. That edit shows in the diff, and layer 3 flags it.
 - The guard and the required-tests check stop accidental or naive weakening, not deliberate subversion by code the pull request
   adds. That code runs in CI and can forge results: for example a plugin installed some other way, or a process that rewrites the
-  JUnit report after pytest exits. Layer 3's deterministic flags and the owner's review cover that.
+  JUnit report after pytest exits. Layer 3 (pending, #507) and the owner's review cover that. Routes that need code in the pull
+  request and that the guard does not see: `pytest_plugins` in a test module, a `src/sitecustomize.py`, and a plugin dependency
+  with a `pytest11` entry point, a local path package included.
+- The random name of each JUnit report under `$RUNNER_TEMP` stops only a forgery at a fixed path: the name is in pytest's argv.
 - `main` has no branch protection: the check takes effect only once the owner makes `protected-files` a required check.
 
 ## The held-out rule

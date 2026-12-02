@@ -38,13 +38,17 @@ PROTECTED = (
     "scripts/parity/review_guard.py",
     ".github/workflows/parity-review-guard.yml",
     "**/conftest.py",
+    "pytest.toml",
+    ".pytest.toml",
     "pytest.ini",
+    ".pytest.ini",
     "tox.ini",
     "setup.cfg",
 )
 # The files through which pytest's configuration or plugins change what a run reports: any change to them fails, an addition
-# included. The pytest tables of pyproject.toml are compared the same way (PYPROJECT_TABLES).
-NO_CHANGE = ("**/conftest.py", "pytest.ini", "tox.ini", "setup.cfg")
+# included. They are conftest.py and every configuration file the pinned pytest reads by name (`CONFIG_LOADERS_BY_NAME` in
+# `_pytest/config/findpaths.py`, which a test compares) except pyproject.toml, whose pytest tables are compared instead.
+NO_CHANGE = ("**/conftest.py", "pytest.toml", ".pytest.toml", "pytest.ini", ".pytest.ini", "tox.ini", "setup.cfg")
 PYPROJECT = "pyproject.toml"
 PYPROJECT_TABLES = (("tool", "pytest"), ("project", "entry-points", "pytest11"))
 TABLE = "docs/parity/table.md"
