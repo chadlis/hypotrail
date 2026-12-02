@@ -56,6 +56,7 @@ def test_the_chats_read_gives_the_guide_only_the_count_to_handle(killed):
     summary, payload = chat.split("\n", 1)
     assert summary == f"Write sequence {cli['write_sequence']}. 1 to handle."
     read = json.loads(payload)
+    assert set(read) == {"write_sequence", "steps", "pause", "todo"}
     assert read["write_sequence"] == cli["write_sequence"]
     assert read["pause"] is None and read["steps"]["current"]["work"]["commands"]
     run, = cli["todo"][0]["runs"]
@@ -74,4 +75,4 @@ def test_the_status_read_names_the_attempt_to_handle_by_its_id_only(killed):
     read = json.loads(status.split("\n", 1)[1])
     assert set(read) == {"next_step"}
     attempt, = read["next_step"]["to_handle"]
-    assert attempt == cli["todo"][0]["runs"][0]["execution_id"]
+    assert attempt == cli["todo"][0]["runs"][0]["execution_id"] and STOPPED not in status
