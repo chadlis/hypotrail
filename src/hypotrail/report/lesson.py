@@ -1,6 +1,7 @@
 """Render a self-contained lesson from the Journey's recorded, cited readings."""
 
 from html import escape
+from math import isfinite
 
 
 # Chapter assignments in the pinned regression narrative (render_narrative.py).
@@ -31,6 +32,59 @@ def segments(value, cited: set[str]) -> str:
     return "".join(rendered)
 
 
+def _chart(question: dict) -> str:
+    """Draw verified Journey aggregates. Displayed values stay in the cited table."""
+    data = question.get("chart_data")
+    if not isinstance(data, dict):
+        return ""
+    kind = question["chart"]
+    if kind == "partition_strata":
+        rows = [("Development", data.get("development")), ("Final test", data.get("sealed"))]
+    elif kind == "metric_bars":
+        rows = [(chr(ord("A") + index), value) for index, value in enumerate(data.get("errors", ()))]
+    elif kind == "criterion_example":
+        rows = [(str(bar["id"]).replace("_", " "), bar["value"]) for bar in data.get("bars", ())]
+    elif kind == "dev_vs_final":
+        rows = [("Development", (data.get("development") or {}).get("model")),
+                ("Final test", (data.get("final") or {}).get("model")),
+                ("Final-test reference", (data.get("final") or {}).get("reference"))]
+    elif kind == "model_dots":
+        folds = data.get("folds", ())
+        return _fold_chart(folds) if folds else ""
+    else:
+        return ""
+    rows = [(label, value) for label, value in rows if type(value) in (int, float) and isfinite(value) and value >= 0]
+    if not rows:
+        return ""
+    scale = max(value for _, value in rows) or 1
+    bars = "".join(
+        f'<text x="5" y="{index * 26 + 18}">{escape(label)}</text>'
+        f'<rect x="155" y="{index * 26 + 4}" width="{315 * value / scale:.4f}" height="17" rx="2"/>'
+        for index, (label, value) in enumerate(rows)
+    )
+    return (f'<svg viewBox="0 0 480 {26 * len(rows)}" role="img"><title>{escape(question["text"])}</title>'
+            f'{bars}</svg>')
+
+
+def _fold_chart(folds: list[dict]) -> str:
+    def points(key):
+        return [fold[key] for fold in folds if type(fold.get(key)) in (int, float) and isfinite(fold[key]) and fold[key] >= 0]
+
+    linear, reference = points("linear"), points("reference")
+    if len(linear) != len(folds) or len(reference) != len(folds):
+        return ""
+    scale = max([*linear, *reference]) or 1
+    marks = "".join(
+        f'<circle class="model-error" cx="{125 + 320 * mine / scale:.4f}" cy="{index * 20 + 11}" r="4"/>'
+        f'<circle class="reference-error" cx="{125 + 320 * baseline / scale:.4f}" cy="{index * 20 + 11}" r="3"/>'
+        for index, (mine, baseline) in enumerate(zip(linear, reference, strict=True))
+    )
+    return (f'<svg viewBox="0 0 480 {20 * len(folds)}" role="img">'
+            '<title>Model and reference errors in each fold</title>'
+            '<text x="5" y="13">Linear model</text><text x="5" y="32">Reference</text>'
+            f'{marks}</svg>')
+
+
 def _figures(card: dict, labels: dict, cited: set[str]) -> str:
     figures = []
     for question in card["questions"]:
@@ -52,7 +106,13 @@ def _figures(card: dict, labels: dict, cited: set[str]) -> str:
         )
         title = escape(question["text"])
         values = f'<table aria-label="{title}"><tbody>{cells}</tbody></table>' if cells else ""
-        figures.append(f'<section><h4>{title}</h4>{values}<dl>{"".join(guided)}</dl></section>')
+        drawing = _chart(question)
+        prose = f'<dl>{"".join(guided)}</dl>'
+        if drawing:
+            kind = escape(question["chart"])
+            figures.append(f'<figure data-chart="{kind}">{drawing}{values}<figcaption><h4>{title}</h4>{prose}</figcaption></figure>')
+        else:
+            figures.append(f'<section><h4>{title}</h4>{values}{prose}</section>')
     return f'<section><h3>{escape(card["name"])}</h3>{"".join(figures)}</section>'
 
 
@@ -79,6 +139,8 @@ def render(journey: dict, copy: dict) -> tuple[bytes, set[str]]:
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f'<title>{title}</title><style>body{{font:1rem/1.5 system-ui;max-width:48rem;margin:auto;padding:2rem}}'
         'dt{font-weight:bold}dd{margin:0 0 1rem}section{margin:1rem 0}'
+        'figure{margin:1.5rem 0}svg{width:100%;height:auto;max-height:24rem}svg rect,.model-error{fill:#31766f}'
+        '.reference-error{fill:#f2a65a;stroke:#583015}svg text{font-size:.85rem}'
         'table{border-collapse:collapse}th,td{border-bottom:1px solid;padding:.25rem .75rem;text-align:left}</style>'
         f'<main><h1>{title}</h1>{content}<p>{text}</p></main></html>'
     )
