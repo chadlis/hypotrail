@@ -46,3 +46,5 @@ T12 validates and freezes the canonical Workload declaration and the private
 memberships in the Study. Both the input assignment and the Study stay
 outside Git. Initialization requires neither the dataset nor References.
 The Study starts with zero Attempts and zero Exposures.
+
+*Amended 2026-11-30:* the final fit of a Configuration fits it on every development row with exactly the preparation its development folds apply: an adopted fold preparation (log transform, caps, rare levels, missing indicators) is learned on the development rows only and applied to the final-test rows. On `main` before chadlis/hypotrail#479, the final fit of the linear model and of the ridge variants skipped an adopted fold preparation, and the tuned ridge's could not run with one. A Study whose final test was opened with an adopted preparation before that change keeps the figures of the old fit: its final test opens once, so it cannot be run again.

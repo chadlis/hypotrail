@@ -1,0 +1,20 @@
+{
+  "eda.target_summary": {
+    "analysis": "target_summary",
+    "partition": "dev",
+    "paths": {
+      "mean": "values.mean",
+      "sd": "values.sd"
+    },
+    "read": "explore"
+  },
+  "split": {
+    "analysis": "split",
+    "partition": "dev",
+    "paths": {
+      "folds": "values.folds",
+      "n_rows": "values.n_rows"
+    },
+    "read": "explore"
+  }
+}

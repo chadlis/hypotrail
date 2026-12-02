@@ -47,6 +47,8 @@ recall. The command holds the Study's writer lock for its whole execution.
 """
 
 import csv
+from collections.abc import Callable
+from dataclasses import dataclass
 import io
 import uuid
 from decimal import Decimal
@@ -422,8 +424,27 @@ def publish_paired_deltas(study: Path, folder: str, pairs: list) -> dict:
     )
 
 
+@dataclass(frozen=True)
+class ExposedPreparation:
+    """What a Track's Comparison preparation returns when the Comparison is an Exposure.
+
+    `ids` are the `attempt_ids`, `assessment_ids` and `comparison_ids` of the journal entry, `live_basis` what
+    `exposure.record` freezes, and `finish` reads the values and returns `(record, population, pairs)`. The core
+    journals the entry under its Write, then calls `finish`.
+    """
+
+    ids: dict
+    live_basis: Callable
+    finish: Callable
+
+
 def _compare_tabular(study: Path, write, spec: dict, control_id: str, candidate_id: str, prepare) -> dict:
-    record, population, pairs = prepare(study, spec, control_id, candidate_id)
+    prepared = prepare(study, spec, control_id, candidate_id)
+    if isinstance(prepared, ExposedPreparation):
+        # A Comparison on public_check: its Exposure is journaled before the Track reads any of its values.
+        exposure.record(study, write, spec, prepared.live_basis, **prepared.ids)
+        prepared = prepared.finish()
+    record, population, pairs = prepared
     comparison_id = record["comparison_id"]
     folder = f"{layout.COMPARISONS_DIR}/{comparison_id}"
     population_bytes = canonical.dumps(population)
