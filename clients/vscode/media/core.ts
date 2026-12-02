@@ -298,6 +298,7 @@
   function refreshAll(): void {
     state.epoch += 1;
     state.requested = {};
+    delete state.errors.evidence;
     send({ type: "refresh" });
   }
 
@@ -673,7 +674,11 @@
   // --- incoming messages ------------------------------------------------------------------
 
   function onSnapshot(message: JourneyPanelMessage): void {
-    if (state.revision !== message.revision) { state.notice = null; state.copied = null; }
+    if (state.revision !== message.revision) {
+      state.notice = null;
+      state.copied = null;
+      delete state.errors.evidence;
+    }
     state.snapshot = message.model;
     state.revision = message.revision;
     state.currency = message.currency || "";

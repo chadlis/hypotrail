@@ -24,6 +24,7 @@ import statistics
 from ...core import artifacts, canonical, explorations
 from ...core import study as layout
 from ...core.cite import CitedValue, NamedValue, Segment, Unavailable, fill, fmt_number, parse_path
+from ...core.errors import InvalidInputError
 from ...core.journey import adoption_label
 from ..partitions import DEV, PUBLIC_CHECK
 
@@ -110,10 +111,11 @@ def _filled(template: str, values: Mapping[str, NamedValue]) -> str | list[Segme
 class Evidence:
     """What the cards read, gathered once per journey read from the records the steps cite."""
 
-    def __init__(self, study, spec, declaration, workload_id, steps, journal, comparison, measure, criterion, looks, copy):
+    def __init__(self, study, spec, declaration, workload_id, steps, journal, comparison, measure, criterion, looks, copy, *, panel_display=False):
         self.study, self.spec, self.declaration, self.workload_id = study, spec, declaration, workload_id
         self.steps, self.journal, self.comparison = steps, journal, comparison or {}
         self.measure, self.criterion, self.looks, self.copy = measure, criterion, looks, copy
+        self.panel_display = panel_display
         self.rows = {row["step"]: row for row in steps["list"]}
         self.unit = declaration["target_unit"]
         self.target = declaration["target_column"]
@@ -149,14 +151,26 @@ class Evidence:
         return self._written.get(record_id)
 
     def exploration(self, identifier: str) -> dict | None:
-        """A content-addressed exploration record, read and checked against its ID."""
+        """Check the recorded Development access before opening an exploration body."""
         if identifier not in self._explorations:
+            writes = self.cached("exploration_writes", lambda: {
+                write.identifier: write for write in explorations.completed_writes(self.journal, require_exact_marks=True)
+                if write.identifier is not None
+            })
             record = None
-            if identifier.startswith("exploration-"):
-                path = artifacts.resolve(self.study, explorations.record_path(identifier))
-                data = path.read_bytes() if path.is_file() and not path.is_symlink() else None
-                if data is not None and "exploration-" + canonical.sha256_hex(data) == identifier:
-                    record = canonical.loads(data)
+            write = writes.get(identifier)
+            if write is not None:
+                specs = {self.spec["revision"]: self.spec}
+                header = explorations.read_header(self.study, write, specs, expected_target=write.reads_target is True)
+                if header is None and write.reads_target is None:
+                    header = explorations.read_header(self.study, write, specs, expected_target=True)
+                if header is not None and (body := explorations.verify_body(header)) is not None:
+                    try:
+                        decoded = canonical.loads(body.data)
+                        if isinstance(decoded, dict) and isinstance(decoded.get("values"), dict) and canonical.dumps(decoded) == body.data:
+                            record = decoded
+                    except InvalidInputError:
+                        pass
             self._explorations[identifier] = record
         return self._explorations[identifier]
 
@@ -355,10 +369,50 @@ _AUTO_MPG_DISPLAY = (
 )
 
 
+# Verbatim variable definitions from the pinned Auto MPG Case.
+_AUTO_MPG_DICTIONARY = {
+    'mpg': (
+        'Miles per gallon: higher values mean lower fuel consumption.',
+        'Miles par gallon : une valeur plus élevée signifie une consommation de carburant plus faible.',
+    ),
+    'cylinders': (
+        'Number of cylinders.',
+        'Nombre de cylindres.',
+    ),
+    'displacement': (
+        'Engine displacement.',
+        'Cylindrée du moteur.',
+    ),
+    'horsepower': (
+        'Engine horsepower.',
+        'Puissance du moteur.',
+    ),
+    'weight': (
+        'Vehicle weight.',
+        'Poids du véhicule.',
+    ),
+    'acceleration': (
+        'Acceleration time; not used by models in this exercise.',
+        "Temps d'accélération ; non utilisé par les modèles dans cet exercice.",
+    ),
+    'model_year': (
+        'Model year, coded 70 to 82 (read as 1970 to 1982).',
+        'Année du modèle, codée de 70 à 82 (lue comme 1970 à 1982).',
+    ),
+    'origin': (
+        'Origin code 1, 2, or 3.',
+        "Code d'origine 1, 2 ou 3.",
+    ),
+    'car_name': (
+        'Car model name. The documentation states that it is unique for each instance, but some names occur in several rows.',
+        "Nom du modèle de voiture. La documentation indique qu'il est unique pour chaque ligne, mais certains noms apparaissent sur plusieurs lignes.",
+    ),
+}
+
 def _auto_mpg_display(x: Evidence) -> bool:
     from .journey import AUTO_MPG_DATA_SOURCE
 
-    return x.declaration.get("data_source") == AUTO_MPG_DATA_SOURCE
+    return x.panel_display and x.declaration.get("data_source") == AUTO_MPG_DATA_SOURCE
 
 
 def _auto_mpg_timeline(x: Evidence, *, slider: bool) -> dict | None:
@@ -366,9 +420,9 @@ def _auto_mpg_timeline(x: Evidence, *, slider: bool) -> dict | None:
         return None
     kept, excluded, _ = _availability(x)
     columns = [
-        {"column": name, "name": _column(name), "group": group, "known_at": milestone, "reason": reason,
+        {"column": name, "name": _column(name), "group": group, "known_at": milestone, "reason": None if name in kept else reason,
          "state": "kept" if name in kept else "excluded" if name in excluded else "not_feature",
-         "uncertain": name in excluded and milestone is None}
+         "uncertain": (name in kept or name in excluded) and milestone is None}
         for name, group, milestone, reason in _AUTO_MPG_DISPLAY
     ]
     stops = list(_AUTO_MPG_MILESTONES)
@@ -382,10 +436,11 @@ def _auto_mpg_timeline(x: Evidence, *, slider: bool) -> dict | None:
             "dropped": [col["column"] for col in features if col["known_at"] and col["known_at"] not in earlier],
             "uncertain": [col["column"] for col in features if col["known_at"] is None],
         })
+    decision_step = "prediction_time" if slider else "feature_availability"
     return {
         "status": "scenario_assumption", "slider": slider, "moment_after": "body", "columns": columns,
         "milestones": [{"id": name, "label": label} for name, label in _AUTO_MPG_MILESTONES.items()],
-        "positions": positions, "decided": bool(x.rows.get("feature_availability", {}).get("decision")),
+        "positions": positions, "decided": bool(x.rows.get(decision_step, {}).get("decision")),
     }
 
 
@@ -401,7 +456,7 @@ def f_moment(x: Evidence) -> Fill:
         "n_kept": _derived(x, x.workload_id, "known_columns", len(known), "int"),
         "n_uncertain": _derived(x, x.workload_id, "uncertain_columns", len(uncertain), "int"),
     }, chart_data=timeline or {"columns": [
-        {"column": name, "name": name, "state": "uncertain" if name in uncertain else "kept" if name in kept else "excluded"}
+        {"name": name, "state": "uncertain" if name in uncertain else "kept" if name in kept else "excluded"}
         for name in [*kept, *excluded]
     ]})
 
@@ -415,8 +470,8 @@ def f_variables(x: Evidence) -> Fill:
         "n_excluded": _derived(x, source, "excluded_columns", len(excluded), "int"),
         "n_not_feature": _derived(x, x.workload_id, "not_feature_columns", len(not_features), "int"),
     }, chart_data=_auto_mpg_timeline(x, slider=False) or {"columns": [
-        {"column": name, "name": name, "state": state}
-        for state, columns in (("kept", kept), ("excluded", excluded), ("not_feature", not_features)) for name in columns
+        *({"name": name, "state": "kept"} for name in kept), *({"name": name, "state": "excluded"} for name in excluded),
+        *({"name": name, "state": "not_feature"} for name in not_features),
     ]})
 
 
@@ -803,7 +858,8 @@ def f_variants_shape(x: Evidence) -> Fill:
         "low": _record(source, f"{base}.{low[0]}.mean_residual", low[1]["mean_residual"], "f1"),
         "high": _record(source, f"{base}.{high[0]}.mean_residual", high[1]["mean_residual"], "f1"),
         "bound": _engine(x, "RESIDUAL_SHAPE_MIN", RESIDUAL_SHAPE_MIN),
-    }, words={"column": _column(feature.get("column") or ""), "unit": x.unit}, other_charts=others)
+    }, words={"column": _column(feature.get("column") or ""), "unit": x.unit}, other_charts=others,
+                 chart_data={"column": feature["column"]} if x.panel_display else None)
 
 
 def f_variants_period(x: Evidence) -> Fill:
@@ -871,6 +927,12 @@ def _selection(x: Evidence):
     return selection, comparisons
 
 
+def _selection_display(x: Evidence, comparisons: Mapping) -> dict | None:
+    if not x.panel_display:
+        return None
+    return {"measure": x.measure, "labels": {name: _model_name(x, name, capital=True) for name in comparisons}}
+
+
 def f_choice_best(x: Evidence) -> Fill:
     found = _selection(x)
     if found is None:
@@ -899,7 +961,7 @@ def f_choice_best(x: Evidence) -> Fill:
         variant = "within" if (selection.get("differences") or {}).get(best, {}).get("within_fold_noise") else "beyond"
     return _fill(variant=variant, slot=linear_record["comparison_id"], values=cited,
                  words={"best_name": _model_name(x, best, capital=True), "unit": x.unit},
-                 verdict=_criterion_verdict(x, best),
+                 verdict=_criterion_verdict(x, best), chart_data=_selection_display(x, comparisons),
                  other_charts=[_other(x, linear_record["comparison_id"], "paired_intervals", "evaluate.regression")])
 
 
@@ -918,7 +980,8 @@ def f_choice_simplest(x: Evidence) -> Fill:
         "bound": _record(source, "selection.one_se.bound", one_se["bound"], "f2"),
         "se": _record(source, "selection.one_se.se_of_best", one_se["se_of_best"], "f2"),
         "n_within": _derived(x, source, "within_one_se", within, "int"),
-    }, words={"unit": x.unit}, verdict=_criterion_verdict(x, one_se["pick"]))
+    }, words={"unit": x.unit}, verdict=_criterion_verdict(x, one_se["pick"]),
+                 chart_data=_selection_display(x, comparisons))
 
 
 def f_final_what(x: Evidence) -> Fill:
@@ -955,6 +1018,8 @@ def f_conclusion_beat(x: Evidence) -> Fill:
         # The criterion's bound on the final test (#306, item 5): the minimum share below the final reference's error.
         "final_bound": (1 - x.criterion["min_share"]) * reference if x.criterion else None,
     }
+    if x.panel_display:
+        data["configuration_label"] = _model_name(x, configuration, capital=True)
     return _fill(variant="beats" if mine < reference else "loses", slot=record["comparison_id"], values=cited,
                  words={"model_name": _model_name(x, configuration), "unit": x.unit}, chart_data=data)
 
@@ -996,6 +1061,11 @@ def f_conclusion_criterion(x: Evidence) -> Fill:
         cited["bar"] = x.declared("brief.current_method_error.value", bar, "f1")
         cited["final"] = _record(source, f"tabular.models.candidate.{metric}", candidate[metric], "f2")
         extra["business"] = "met" if candidate[metric] <= bar + 1e-12 else "not_met"
+    if x.panel_display:
+        extra["chart_data"] = {"result_id": source, "gain": assessed["gain"], "minimum": x.criterion["min_share"],
+                               "status": status}
+        if x.sealed >= 30:
+            extra["chart_data"].update(low=assessed["low"], high=assessed["high"])
     return _fill(variant=variant, slot=source, values=cited, verdict=verdict, **extra)
 
 
@@ -1086,9 +1156,15 @@ def _question(x: Evidence, spec: Mapping, n: int) -> dict:
     filled = spec["fill"](x)
     reading, cites = _reading(x, spec["id"], filled)
     slot = filled.get("slot")
+    chart_data = filled.get("chart_data")
+    if x.panel_display and spec["chart"] == "verdicts_table" and chart_data:
+        chart_data = deepcopy(chart_data)
+        for column in chart_data["columns"]:
+            for check in column["checks"]:
+                check["path"] = f"values.{check['path']}"
     return {
         "id": spec["id"], "n": n, "text": content["text"]["en"], "source": dict(spec["source"]), "chart": spec["chart"],
-        "chart_data": filled.get("chart_data"), "other_charts": list(filled.get("other_charts") or ()),
+        "chart_data": chart_data, "other_charts": list(filled.get("other_charts") or ()),
         "frame": _frame(x, spec["frame"]), "status": filled["status"], "result_id": slot,
         "result_revision": x.revision(slot), "reading": reading, "cites": cites, "verdict": filled.get("verdict"),
         "folds": {"how": content["how"]["en"], "trap": content["trap"]["en"]},
@@ -1139,6 +1215,11 @@ def path_records(x: Evidence) -> dict:
     wanted = {identifier for row in x.rows.values() for identifier in row["results"]}
     if not wanted:
         return {"decisions": recorded, "results": {}}
+    explored = {
+        write.identifier: {"request": write.request}
+        for write in explorations.completed_writes(x.journal, require_exact_marks=True)
+        if write.identifier in wanted
+    }
     attempts = {}
     observations = {}
     for entry in x.journal:
@@ -1169,7 +1250,7 @@ def path_records(x: Evidence) -> dict:
         for row in layout.comparison_records(x.study) if row["roles"]["candidate_assessment_id"] in assessed
     }
     return {"decisions": recorded, "results": {
-        identifier: metadata for identifier, metadata in {**attempts, **assessed, **compared}.items() if identifier in wanted
+        identifier: metadata for identifier, metadata in {**explored, **attempts, **assessed, **compared}.items() if identifier in wanted
     }}
 
 
@@ -1701,19 +1782,46 @@ def _large(group: Mapping) -> dict:
 def data(x: Evidence) -> dict:
     """The old `data` view (#306 item 7), within the access boundary: the counted sample's rows only once a write has
     recorded that look (`explore --analysis data_card`), and the declared column dictionary."""
+    from .journey import AUTO_MPG_DATA_SOURCE
+
     columns = x.declaration["columns"]
-    dictionary = [{"name": name, "role": column["role"], "type": column["type"], "group": column.get("group"),
-                   "unit": column.get("unit")} for name, column in columns.items()]
-    sample = None
-    # Only a completed `explore` write records the look, as `exploration_records.target_looks` counts it; the record must
-    # be of the Study's current revision and its frozen memberships, on the development rows.
-    for write in explorations.completed_writes(x.journal):
-        record = x.exploration(write.identifier) if write.identifier else None
-        if (
-            record and record["analysis"] == "data_card" and record["partition"] == DEV
-            and record["study_revision"] == x.spec["revision"]
-            and record["membership_sha256"] == x.declaration["memberships"]["sha256"]
-        ):
-            sample = {"result_id": write.identifier, **record["values"]["rows"]}
+    definitions = _AUTO_MPG_DICTIONARY if x.declaration["data_source"] == AUTO_MPG_DATA_SOURCE else {}
+    sample = quality = None
+    specs = {x.spec["revision"]: x.spec}
+    writes = list(explorations.completed_writes(x.journal, require_exact_marks=True))
+    for write in reversed(writes):
+        if quality is None and write.reads_target is not True:
+            header = explorations.read_header(x.study, write, specs, expected_target=False)
+            if header and header.metadata["analysis"] == "quality":
+                body = explorations.verify_body(header)
+                if body:
+                    quality = explorations.structural_record(body)
+        if sample is None and write.reads_target is not False:
+            header = explorations.read_header(x.study, write, specs, expected_target=True)
+            if header and header.metadata["analysis"] == "data_card":
+                body = explorations.verify_body(header)
+                if body:
+                    try:
+                        rows = canonical.loads(body.data)["values"]["rows"]
+                    except (InvalidInputError, TypeError, KeyError):
+                        continue
+                    if isinstance(rows, dict):
+                        sample = {**rows, "result_id": write.identifier}
+        if sample is not None and quality is not None:
+            break
+
+    counts = {}
+    if quality:
+        missing = quality["values"].get("missing")
+        if isinstance(missing, list):
+            counts = {item["column"]: item["n_missing"] for item in missing if isinstance(item, dict)
+                      and isinstance(item.get("column"), str) and type(item.get("n_missing")) is int
+                      and 0 <= item["n_missing"] <= x.dev}
+    dictionary = [
+        {"name": name, "role": column["role"], "type": column["type"], "group": column.get("group"),
+         "unit": column.get("unit"), "description": definitions.get(name, (None, None))[0],
+         "description_fr": definitions.get(name, (None, None))[1], "n_missing": counts.get(name)}
+        for name, column in columns.items()
+    ]
     return {"target": {"column": x.target, "unit": x.unit}, "development": {"rows": x.dev}, "columns": dictionary,
             "sample": sample}

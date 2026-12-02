@@ -146,3 +146,39 @@ test("step 10's model dots name the reference by the panel's task when the read 
   })()`);
   assert.deepEqual(names, ["The reference (predict the mean)", "The linear model"]);
 });
+
+test("model dots use the fold points and measure on the current Journey card", async (t) => {
+  const evaluate = await chartPage(t);
+  const chartState = state("10-models");
+  const question = chartState.card.questions.find((q: any) => q.id === "models.beat");
+  question.chartData = { measure: "rmse", folds: [{ linear: 1, reference: 2 }, { linear: 2, reference: 3 }] };
+  const means = await evaluate(`(() => {
+    const state = ${JSON.stringify(chartState)};
+    const question = state.card.questions.find((q) => q.id === "models.beat");
+    const [plot] = Hypotrail.components.stepChart(ChartHarness.context(state), question, state.card);
+    return [...plot.querySelectorAll('circle[data-mark="mean"]')].map((mark) => mark.nextElementSibling.textContent);
+  })()`);
+  assert.deepEqual(means, ["2.50", "1.50"]);
+});
+
+test("each residual fold uses its own feature from the grouped Evidence", async (t) => {
+  const evaluate = await chartPage(t);
+  const chartState = state("11-model_variant");
+  const question = chartState.card.questions.find((q: any) => q.id === "variants.shape");
+  const id = "development-linear";
+  const group = (mean: number) => [{ mean_residual: mean, n: 30 }, { mean_residual: mean * 2, n: 40 }];
+  chartState.values = {
+    byId: { [id]: { diagnostics: { unit: "mpg", by_feature: [
+      { column: "weight", groups: group(0.5) }, { column: "horsepower", groups: group(1) },
+    ] } } },
+    bySlot: { "diag.regression": id },
+  };
+  question.resultId = id;
+  question.chartData = { column: "weight" };
+  question.otherCharts = [{ chart: "residual_by_feature", resultId: id, slot: "diag.regression#horsepower" }];
+  const drawn = await section(evaluate, chartState, "variants.shape", ["sc-now-model_variant-variants.shape-o"]);
+  assert.equal(drawn.filter((item) => item.data.includes("data-residual-feature")).length, 2);
+  assert.ok(texts(drawn, "p").includes("horsepower"));
+  assert.ok(texts(drawn).includes("weight"));
+  assert.ok(texts(drawn).includes("horsepower"));
+});

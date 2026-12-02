@@ -570,6 +570,10 @@
     if (ctx.atLeast('v2') && PARTS('whatif').available?.(ctx.snapshot)) {
       drawers.unshift(drawer(ctx, 'whatif', c.drawers.whatif, () => PARTS('whatif').body(ctx), 'v2'));
     }
+    if (PARTS('drawers').data) drawers.unshift(drawer(ctx, 'data', c.drawers.data, () => PARTS('drawers').data(ctx), 'v0'));
+    if (PARTS('drawers').deliverables) {
+      drawers.push(drawer(ctx, 'deliverables', c.drawers.deliverables, () => PARTS('drawers').deliverables(ctx), 'v0'));
+    }
     const how = ctx.fold('t-how', { summary: c.howItWorks, className: 'ht-drawer ht-p', attrs: { 'data-anchor': 'tools:how', 'data-how-panel': true } },
       () => el('div', { className: 'ht-drawer-body' }, c.howIntro('v1', 'v2', 'v3').map((t: any) => el('p', { text: t }))));
     return el('section', { className: 'ht-tools', 'data-block': 'tools', 'aria-labelledby': 'ht-tools-h' }, [
