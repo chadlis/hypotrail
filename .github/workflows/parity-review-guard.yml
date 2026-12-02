@@ -28,18 +28,19 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         # The guard that runs is the merge base's copy, so that a pull request cannot weaken the check that judges it. A merge base
-        # that has no guard yet runs this pull request's copy; a branch that has none either runs the copy on origin/main.
+        # without one (a branch cut before the guard landed) runs the copy on origin/main, so a copy the branch plants is never used.
+        # Only when origin/main has none either, before the guard lands, does the pull request's own copy run.
         run: |
           merge_base=$(git merge-base "$BASE_SHA" HEAD)
           guard="$RUNNER_TEMP/review_guard.py"
           if git cat-file -e "$merge_base:scripts/parity/review_guard.py" 2>/dev/null; then
             git show "$merge_base:scripts/parity/review_guard.py" > "$guard"
-          elif git cat-file -e "HEAD:scripts/parity/review_guard.py" 2>/dev/null; then
-            echo "The merge base $merge_base has no guard yet: running this pull request's copy."
-            git show "HEAD:scripts/parity/review_guard.py" > "$guard"
+          elif git cat-file -e "origin/main:scripts/parity/review_guard.py" 2>/dev/null; then
+            echo "The merge base $merge_base has no guard: running the copy on origin/main."
+            git show "origin/main:scripts/parity/review_guard.py" > "$guard"
           else
-            echo "Neither the merge base $merge_base nor this pull request has the guard: running the copy on origin/main."
-            git show origin/main:scripts/parity/review_guard.py > "$guard"
+            echo "Neither the merge base $merge_base nor origin/main has the guard yet: running this pull request's copy."
+            git show "HEAD:scripts/parity/review_guard.py" > "$guard"
           fi
           python3 -I "$guard" --repo . --base "$BASE_SHA" --head HEAD --labels-json "$LABELS_JSON"
       - name: Push to main

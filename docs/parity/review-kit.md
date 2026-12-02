@@ -72,7 +72,7 @@ Pending: a separate pull request is building it.
 ## Protected files
 
 An implementer's product pull request may not modify, rename or delete a file under these paths that exists at its merge base
-with the base branch. It may add new files under them, but not a symbolic link. `docs/parity/table.md` is the one exception: it
+with the base branch. It may add new files under them, but not a symbolic link or a gitlink. `docs/parity/table.md` is the one exception: it
 may gain new rows whose owner words are "Pending", in the block of rows under its separator line, each with an ID in ASCII that no
 other row has once backquotes, emphasis, letter case and dashes are set aside. None of its existing lines may change.
 
@@ -98,8 +98,8 @@ implementer modifies, renames or deletes them". A protected file that seems wron
 the implementer's own pull request.
 
 The workflow `.github/workflows/parity-review-guard.yml` enforces it with the merge base's copy of
-`scripts/parity/review_guard.py`; a merge base without the guard runs the pull request's copy, and a branch without it either runs
-the copy on `origin/main`. To run it locally against `main`:
+`scripts/parity/review_guard.py`; a merge base without the guard runs the copy on `origin/main`, and the pull request's own copy runs
+only when `origin/main` has none either. To run it locally against `main`:
 
 ```sh
 python3 -I scripts/parity/review_guard.py --base origin/main

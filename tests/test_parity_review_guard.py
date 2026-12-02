@@ -127,6 +127,15 @@ def plant_new_symlink(repo):
     os.symlink("../../src/hypotrail/journey.py", repo / "tests" / "fixtures" / "parity" / "link.json")
 
 
+def plant_new_gitlink(repo):
+    nested = repo / "tests" / "fixtures" / "parity" / "sub"
+    nested.mkdir()
+    git(nested, "init", "-q", "-b", "main")
+    write(nested, {"x.json": "{}\n"})
+    git(nested, "add", "-A")
+    git(nested, "commit", "-q", "-m", "nested")
+
+
 def plant_type_change(repo):
     path = repo / "tests" / "test_parity_walk.py"
     path.unlink()
@@ -160,6 +169,7 @@ def plant_held_out_markers(repo):
     (plant_plus_line_inside_the_table, "docs/parity/table.md"),
     (plant_row_between_the_header_and_the_separator, "docs/parity/table.md"),
     (plant_new_symlink, "tests/fixtures/parity/link.json"),
+    (plant_new_gitlink, "tests/fixtures/parity/sub"),
     (plant_type_change, "tests/test_parity_walk.py"),
     (plant_mode_change, "scripts/parity/live_chat_demo.py"),
     (plant_conftest, "tests/conftest.py"),
@@ -290,29 +300,49 @@ def run_check_step(repo, tmp_path):
     return subprocess.run(["bash", "-e", "-c", steps_by_name()[CHECK]["run"]], cwd=repo, env=env, capture_output=True, text=True)
 
 
-@pytest.mark.parametrize("at_base, at_head, at_origin_main, source", [
-    (True, True, True, "merge base"),
-    (False, True, True, "head"),
-    (False, False, True, "origin/main"),
-])
-def test_the_check_step_runs_the_merge_bases_guard_else_the_heads_else_origin_mains(repo, tmp_path, at_base, at_head, at_origin_main, source):
-    guard_path = "scripts/parity/review_guard.py"
-    if at_base:
+GUARD = "scripts/parity/review_guard.py"
+
+
+def place_guard(repo, at_base=None, at_head=None, at_origin_main=None):
+    """Commit a guard on main (the merge base), at the PR's head, and on a later main that `origin/main` names; None places none."""
+    if at_base is not None:
         git(repo, "checkout", "-q", "main")
-        write(repo, {guard_path: FAKE_GUARD.format("merge base")})
+        write(repo, {GUARD: at_base})
         commit(repo, "guard on main")
         git(repo, "checkout", "-q", "-B", "pr")
-    if at_head:
-        write(repo, {guard_path: FAKE_GUARD.format("head")})
+    if at_head is not None:
+        write(repo, {GUARD: at_head})
         commit(repo, "guard at head")
-    if at_origin_main:
+    if at_origin_main is not None:
         git(repo, "checkout", "-q", "-b", "later-main", "main")
-        write(repo, {guard_path: FAKE_GUARD.format("origin/main")})
+        write(repo, {GUARD: at_origin_main})
         commit(repo, "guard lands on main")
         git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
         git(repo, "checkout", "-q", "pr")
+
+
+@pytest.mark.parametrize("at_base, at_head, at_origin_main, source", [
+    (True, True, True, "merge base"),
+    (False, True, True, "origin/main"),
+    (False, False, True, "origin/main"),
+    (False, True, False, "head"),
+])
+def test_the_check_step_runs_the_merge_bases_guard_else_origin_mains_else_the_heads(repo, tmp_path, at_base, at_head, at_origin_main, source):
+    place_guard(
+        repo,
+        FAKE_GUARD.format("merge base") if at_base else None,
+        FAKE_GUARD.format("head") if at_head else None,
+        FAKE_GUARD.format("origin/main") if at_origin_main else None,
+    )
     result = run_check_step(repo, tmp_path)
     assert result.returncode == 0, result.stdout + result.stderr
     assert f"GUARD FROM {source}" in result.stdout
-    if source == "origin/main":
-        assert "origin/main" in result.stdout.replace(f"GUARD FROM {source}", "")
+    said = {"merge base": "", "origin/main": "running the copy on origin/main", "head": "running this pull request's copy"}[source]
+    assert said in result.stdout
+
+
+def test_a_stale_branch_that_plants_a_permissive_guard_runs_the_guard_on_origin_main(repo, tmp_path):
+    place_guard(repo, at_head=FAKE_GUARD.format("head"), at_origin_main="import sys\nprint('GUARD FROM origin/main')\nsys.exit(1)\n")
+    result = run_check_step(repo, tmp_path)
+    assert "GUARD FROM origin/main" in result.stdout and "GUARD FROM head" not in result.stdout, result.stdout + result.stderr
+    assert result.returncode == 1

@@ -3,7 +3,7 @@
     python3 -I scripts/parity/review_guard.py --base BASE [--head HEAD] [--labels-json JSON] [--repo DIR]
 
 A protected file that exists at the merge base of BASE and HEAD may not be modified, renamed or deleted. A new file under a
-protected path passes, unless it is a symbolic link. `docs/parity/table.md` may only gain new rows whose owner words are "Pending",
+protected path passes, unless it is a symbolic link or a gitlink. `docs/parity/table.md` may only gain new rows whose owner words are "Pending",
 in the block of rows under its separator line, each with an ASCII ID that no other row has; none of its existing lines may change. The label `review-layer` lets the change pass: the check then prints that the override applies and lists
 what it found. Exit 0 when the change passes, 1 when it touches a protected file, 2 when an input is refused.
 
@@ -39,6 +39,7 @@ TABLE = "docs/parity/table.md"
 OVERRIDE_LABEL = "review-layer"
 PENDING = "Pending"
 SYMLINK = "120000"
+GITLINK = "160000"
 # Markdown that does not change what an ID names.
 EMPHASIS = re.compile(r"[`*_~]")
 
@@ -154,8 +155,9 @@ def table_problems(repo, merge_base, head):
 def findings(repo, merge_base, head):
     found = []
     for status, old_mode, new_mode, old, new in changes(repo, merge_base, head):
-        if new_mode == SYMLINK and status != "D" and is_protected(new):
-            found.append(f"PROTECTED_FILE_CHANGED {new}: a symbolic link under a protected path")
+        if new_mode in (SYMLINK, GITLINK) and status != "D" and is_protected(new):
+            kind = "a symbolic link" if new_mode == SYMLINK else "a gitlink"
+            found.append(f"PROTECTED_FILE_CHANGED {new}: {kind} under a protected path")
         if status == "A" or not is_protected(old):
             continue
         if status == "M" and old == TABLE and old_mode == new_mode:
