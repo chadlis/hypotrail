@@ -25,7 +25,7 @@
       title: `${HT.copy.core.sourceWord || 'Source'} · ${rid.slice(0, 6)} · ${c.path || ''}`, text });
   }
 
-  function valuesTable(container, { columns, rows, caption }) {
+  function valuesTable(container: Element | null, { columns, rows, caption }: { columns: { key: string; label: string }[]; rows: Record<string, unknown>[]; caption?: string }) {
     const table = HT.el('table', { className: 'ht-values' }, [
       caption ? HT.el('caption', { text: caption }) : null,
       HT.el('thead', {}, [HT.el('tr', {}, columns.map((c: any) => HT.el('th', { scope: 'col', text: c.label })))]),
@@ -56,7 +56,7 @@
     return 'generic';
   }
 
-  function figure(container, { title, chart, columns, rows, caption, legend = [], showTitle = true, tools = [], reading = null, guide = null }: any = {}) {
+  function figure(container: Element | null, { title, chart, columns, rows, caption, legend = [], showTitle = true, tools = [], reading = null, guide = null }: any = {}) {
     figures += 1;
     const id = `ht-values-${figures}`;
     chart.setAttribute('role', 'img');
@@ -91,7 +91,7 @@
       lesson ? lesson.top : null,
       chart,
       legend.length ? HT.el('div', { className: 'ht-legend', 'aria-hidden': 'true' },
-        legend.map(([kind, text]) => HT.el('span', {}, [HT.el('i', { className: kind }), text]))) : null,
+        legend.map(([kind, text]: [string, string]) => HT.el('span', {}, [HT.el('i', { className: kind }), text]))) : null,
       HT.el('div', { className: 'ht-figure-tools' }, [toggle, ...tools]), wrap,
       lesson ? lesson.bottom : null]);
     if (container) container.appendChild(node);

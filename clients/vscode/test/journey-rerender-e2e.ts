@@ -59,6 +59,7 @@ async function main(): Promise<void> {
     const read = (panel.updates.find((message: any) => message.type === "snapshot") as { model: Record<string, any> }).model;
     await arrange(evaluate, 1200);
     const before = await evaluate(KEPT_VIEW);
+    const beforeStep = await evaluate("document.querySelector('[data-probe-step]').dataset.probeStep");
 
     const pause = read.pause;
     const option = (pause.options as { id: string; recommended?: boolean }[]).find((each) => each.recommended) ?? pause.options[0];
@@ -66,10 +67,16 @@ async function main(): Promise<void> {
     const answered = await cli(["journey", "answer", `--study=${study}`, `--pause=${pause.id}`, `--option=${option.id}`,
       "--channel=chat_choice", `--read-sequence=${read.write_sequence}`, "--request-id=rerender-e2e", "--json"]);
     const written = Date.now() - started;
-    const shown = await until(evaluate, `document.querySelector('[data-probe-sequence="${answered.write_sequence ?? ""}"]') || Number(document.querySelector('[data-probe-sequence]').dataset.probeSequence) > ${read.write_sequence}`, 10_000);
+    if (!Number.isSafeInteger(answered.write_sequence) || answered.pause?.id !== "prediction_time") {
+      throw new Error("The Data answer did not reach Prediction moment.");
+    }
+    const next = `[data-probe-sequence="${answered.write_sequence}"][data-probe-step="prediction_time"]`;
+    const shown = await until(evaluate, `document.querySelector(${JSON.stringify(next)})`, 2_000);
     const after = await evaluate(KEPT_VIEW);
     process.stdout.write(JSON.stringify({
       before, after, documents: panel.documents.length, sequence: [read.write_sequence, await evaluate(`Number(document.querySelector('[data-probe-sequence]').dataset.probeSequence)`)],
+      step: [beforeStep, await evaluate("document.querySelector('[data-probe-step]').dataset.probeStep")],
+      answered_sequence: answered.write_sequence,
       written_ms: written, shown_after_write_ms: shown,
     }));
   } finally {
