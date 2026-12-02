@@ -45,7 +45,7 @@
       ...fit.by_feature.map((feature: any) => el('details', {}, [
         el('summary', { text: `Mean residual by ${feature.column} · ${name(fit)}` }),
         el('ul', {}, feature.groups.map((group: any) =>
-          el('li', { text: `${group.value} · ${display(group.mean_residual)} · n = ${group.n}` }))),
+          el('li', { text: `${group.value} · ${group.small_cell ? '' : `${display(group.mean_residual)} · `}n = ${group.n}` }))),
       ])),
     ]);
   }
@@ -77,6 +77,27 @@
     const mae = residuals.reduce((sum: number, value: number) => sum + Math.abs(value), 0) / residuals.length;
     const unit = typeof model.unit === 'string' ? model.unit : '';
     const display = (value: number) => `${ctx.format.number(value, 'f2')} ${unit}`;
+    const summary = el('section', { className: 'card', 'data-replay-summary': true }, [
+      el('h3', { text: 'Residual summary' }), el('p', { text: `MAE ${display(mae)}` }),
+    ]);
+    const [min, q25, median, q75, max] = [0, 0.25, 0.5, 0.75, 1].map((level) => quantile(residuals, level));
+    ctx.components.boxplot(summary, { min, q25, median, q75, max,
+      title: `Residuals of the ${name(fit)}, validation rows`,
+      texts: { min: display(min), q25: display(q25), median: display(median), q75: display(q75), max: display(max) },
+    });
+    summary.append(el('p', { className: 'muted', text: 'Residual = observed − predicted; a positive residual means the model predicted too low.' }));
+    const draft = fit.draft;
+    const proposal = Boolean(fit.comparison?.id && draft?.proposable) ? el('section', { 'data-draft': fit.configuration }, [
+      el('h3', { text: 'What the agent would propose' }), el('p', { text: draft.note }),
+      el('blockquote', { 'data-draft-restatement': true, text: draft.restatement }),
+      el('p', { text: draft.rationale }),
+      HT.askButton(ctx, { kind: 'decision', id: 'model_choice' }, name(fit), {
+        label: 'Ask the agent to propose this model',
+        question: `Could you propose adopting the ${name(fit)} (${fit.configuration})? I looked at it in What if?, and I will answer your proposal in the chat.`,
+        direct: true,
+      }),
+      el('p', { className: 'muted', text: 'Copies a question for the chat. The agent proposes it there, and you answer in the chat.' }),
+    ]) : null;
     return [banner,
       el('fieldset', { className: 'card ht-wi-models', 'data-model-selector': true }, [
         el('legend', { text: 'Model' }),
@@ -89,16 +110,8 @@
       interval('MAE with its interval', fit.comparison?.mae, display, 'data-mae-interval'),
       interval('Paired difference of MAE', fit.comparison?.difference, display, 'data-paired-mae'),
       groups(fit, display),
-      el('section', { className: 'card', 'data-replay-summary': true }, [
-        el('h3', { text: 'Residual summary' }),
-        el('p', { text: `MAE ${display(mae)}` }),
-        el('p', { text: [0, 0.25, 0.5, 0.75, 1].map((level) => display(quantile(residuals, level))).join(' · ') }),
-        el('p', { className: 'muted', text: 'Residual = observed − predicted; a positive residual means the model predicted too low.' }),
-        fit.configuration !== 'mean_baseline' && typeof fit.comparison?.id === 'string' ? HT.askButton(ctx, { kind: 'step', id: 'model_choice' }, name(fit), {
-          label: 'Ask the agent to propose this model',
-          question: `Could you propose adopting the ${name(fit)} (${fit.configuration})? I looked at it in What if?, and I will answer your proposal in the chat.`,
-        }) : null,
-      ]),
+      summary,
+      proposal,
     ];
   }
 

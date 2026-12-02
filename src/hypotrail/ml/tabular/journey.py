@@ -749,22 +749,14 @@ def read(
         assessed.update((name, record["roles"]["candidate_assessment_id"]) for name, record in compared.items())
         replay = whatif.read(study, assessed, unit=declaration["target_unit"])
         if replay:
-            from ...core.errors import IntegrityError
-
-            try:
-                diagnostics = evidence.diagnostics()
-            except IntegrityError as error:
-                if error.code != "DATA_MISSING":
-                    raise
-                diagnostics = None
             for fit in replay["models"]:
                 name = fit["configuration"]
                 if name in compared:
                     fit["comparison"] = whatif.comparison_summary(compared[name])
-                elif name == "mean_baseline" and compared:
-                    fit["comparison"] = whatif.comparison_summary(next(iter(compared.values())), reference=True)
-                if name == "linear" and diagnostics:
-                    fit["by_feature"] = diagnostics["by_feature"]
+                elif name == "mean_baseline" and "linear" in compared:
+                    fit["comparison"] = whatif.comparison_summary(compared["linear"], reference=True)
+                if "linear" in compared:
+                    fit["draft"] = whatif.draft(compared["linear"], name, declaration["target_unit"])
         return {"schema_version": "journey/1", "language": language, "write_sequence": sequence, "whatif": replay}
     if part in ("path", "cards", "glossary", "data", "evidence", "all"):
         # The panel's path lines (D-627 item 2); the chat's pause read keeps the recorded option, within its byte bound.
