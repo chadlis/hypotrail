@@ -27,3 +27,20 @@ test("the path groups the steps and shows the recorded Decision level in its rev
   assert.equal(await page.evaluate(`${step}.querySelector('[data-user-words]').textContent`), "Before fuel use is measured.\nI adopt this.");
   assert.equal(await page.evaluate(`${step}.querySelector('[data-basis]').textContent`), "in your words, restated");
 });
+
+test("the pending Variants Decision can be reviewed where it appears in the Path", async (t) => {
+  const address = await startChrome(t);
+  assert.ok(address);
+  const study = structuredClone(keptState("12-model_variant-pause"));
+  const row = study.steps.list.find((step: any) => step.step === "model_variant");
+  row.decision = { decision_id: "variants", option_id: "keep", level: "relayed" };
+  study.path_records = {
+    decisions: { variants: { words: "I would keep the current models.", basis: "restated" } },
+    results: {},
+  };
+  const page = await learnPage(t, address, study, { mount: false });
+  const step = `document.querySelector('[data-anchor="path:model_variant"]')`;
+  await page.evaluate(`${step}.querySelector('summary').click()`);
+  await until(page.evaluate, `${step}.querySelector('[data-user-words]')`);
+  assert.equal(await page.evaluate(`${step}.querySelector('[data-user-words]').textContent`), "I would keep the current models.");
+});
