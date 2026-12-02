@@ -142,7 +142,7 @@ test("opened, Since your last visit lists one line per change, with \"requested 
   await page.evaluate(`document.querySelector('[data-block="since"] > summary').click()`);
   await until(page.evaluate, `document.querySelector('[data-digest]')`);
   assert.deepEqual(await page.evaluate(`[...document.querySelectorAll('[data-digest] li')].map((li) => li.textContent)`), [
-    "The split was adopted.", "A chart was computed. · requested from this panel",
+    "other A chart was computed. · requested from this panel", "other The split was adopted.",
   ]);
   const details = `document.querySelector('[data-digest-details]')`;
   assert.equal(await page.evaluate(`${details}?.open`), false);
@@ -152,6 +152,40 @@ test("opened, Since your last visit lists one line per change, with \"requested 
   await until(page.evaluate, `${details}.open`);
   assert.deepEqual(await page.evaluate(`[...${details}.querySelectorAll('[data-engine-text]')].map((line) => [line.dataset.engineText, line.textContent])`), [
     ["digest:0", "Decision confirmed: split."],
+  ]);
+  assert.equal(calls.length, reads);
+});
+
+test("Since your last visit groups recorded changes like the pinned companion", async (t) => {
+  workspace(t, ["study-mpg"]);
+  activate({ subscriptions: [] } as never);
+  const calls = recorder(t, success(keptObject("status-success")), success({ ...keptState("04-split-pause"), since: [
+    { write_sequence: 4, kind: "confirmed", text: "The split was adopted.", engine_text: "Decision confirmed: split." },
+    { write_sequence: 6, kind: "run_failed", text: "The chart run stopped.", engine_text: "The chart failed." },
+    { write_sequence: 8, kind: "result_added", text: "A chart was computed." },
+    { write_sequence: 10, kind: "result_replaced", text: "A chart was computed again.", from_panel: true },
+    { write_sequence: 12, kind: "confirmed", text: "The error measure was adopted." },
+  ] }));
+  await runCommand();
+  const panel = panelOf();
+  const address = await startChrome(t);
+  assert.ok(address);
+  const page = await livePage(t, address, panel, panel.documents[0], 420, 700);
+  const summary = `document.querySelector('[data-block="since"] > summary')`;
+  await until(page.evaluate, summary);
+  assert.equal(await page.evaluate(`${summary}.textContent`), "Since your last visit5 changes");
+  const reads = calls.length;
+  await page.evaluate(`${summary}.click()`);
+  await until(page.evaluate, `document.querySelector('[data-digest]')`);
+  assert.deepEqual(await page.evaluate(`[...document.querySelectorAll('[data-digest] > li')].map((row) => [
+    row.getAttribute('data-group'), row.querySelector('[data-chip]')?.textContent ?? null,
+    row.querySelector('[data-digest-text]')?.textContent ?? null, row.querySelector('[data-from-panel]')?.textContent ?? null,
+  ])`), [
+    ["needs", "needs you", "The chart run stopped.", null],
+    ["evaluated", "re-evaluated", "A chart was computed again.", "requested from this panel"],
+    ["evaluated", "re-evaluated", "A chart was computed.", null],
+    ["resolved", "resolved", "The error measure was adopted.", null],
+    ["resolved", "resolved", "The split was adopted.", null],
   ]);
   assert.equal(calls.length, reads);
 });

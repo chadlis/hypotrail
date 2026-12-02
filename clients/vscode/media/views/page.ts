@@ -366,10 +366,18 @@
       const text = str(item?.engine_text);
       return text ? [el('li', { 'data-engine-text': `digest:${index}` }, [engine({ text, lang: 'en' })])] : [];
     });
+    const { GROUP_OF_KIND, GROUP_ORDER, groups } = J();
+    // The pinned digest groups its lines and orders each group newest first.
+    const grouped = items.map((item: any, index: number) => {
+      const kind = str(item?.kind);
+      const group = Object.hasOwn(GROUP_OF_KIND, kind) ? GROUP_OF_KIND[kind] : 'other';
+      return { item, index, kind, group };
+    }).sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || b.index - a.index);
     return el('div', { className: 'ov-since', 'data-ov': 'since' }, [
-      el('ul', { className: 'ov-digest', 'data-digest': true }, items.map((item: any) => el('li', {
-        className: 'ov-digest-item', 'data-digest-item': str(item?.kind),
-      }, [engine({ text: str(item?.text), lang: 'en' }),
+      el('ul', { className: 'ov-digest', 'data-digest': true }, grouped.map(({ item, kind, group }) => el('li', {
+        className: 'ov-digest-item', 'data-digest-item': kind, 'data-group': group, 'data-text': str(item?.text),
+      }, [el('span', { className: `ht-tag ht-tag-${group}`, 'data-chip': group, text: groups[group] }), ' ',
+        engine({ text: str(item?.text), lang: 'en' }, 'span', { 'data-digest-text': true }),
         item?.from_panel === true ? [' · ', el('span', { 'data-from-panel': true, text: c.fromPanel })] : null]))),
       record.length ? el('details', { className: 'ht-details', 'data-digest-details': true }, [
         el('summary', { text: c.sinceEngineRecord }), el('ul', {}, record),
