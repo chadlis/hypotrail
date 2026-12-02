@@ -1,0 +1,186 @@
+# Parity review kit
+
+How a change to the guided journey is checked before the owner's final review, layer by layer, and which review files an
+implementer may not weaken. The owner's review at the very end is the only approval of Parity v1
+([D-639 on chadlis/hypotrail#75](https://github.com/chadlis/hypotrail/issues/75#issuecomment-7320085121)).
+
+## Layer 1: the branch walk
+
+A scripted guide walks every chat branch, refusal, picker message and resumption of synthetic Auto MPG Studies on the real CLI,
+with the guide's tools only. It calls no model. CI runs it in the job `branch-walk` of `.github/workflows/tests.yml`
+([#492](https://github.com/chadlis/hypotrail/pull/492)). From a checkout, with Node 22:
+
+```sh
+uv sync --locked --all-extras
+(cd clients/vscode && npm ci && npm run compile)
+uv run --locked --all-extras pytest -n auto --dist loadfile -m branch_walk
+```
+
+The walk's tests are `tests/test_parity_branch_*.py`; `tests/conftest.py` marks them `branch_walk`, and the job `pytest` leaves them out.
+
+**Passes when** the job `branch-walk` is green on the exact head under review.
+
+**Does not cover:**
+
+- a real model as the guide: the guide is a script, so the walk checks the tools and texts, not what a model does with them;
+- the rendering in VS Code: Copilot's pickers, the confirmation dialogs and the panel's look;
+- real data: every Study is synthetic, and the real final export is not read (see below).
+
+## Layer 2: the live demo
+
+`scripts/parity/live_chat_demo.py` runs the guided chat end to end with three fresh models: a guide on
+`clients/vscode/hypotrail-guide.agent.md` and the extension's tools, a simulated person and a judge. Its docstring gives the
+outputs and exit codes. It is opt-in and paid, refuses to start without `--live`, and never runs in CI (AGENTS.md). Each demo
+spends at most 20 USD. Prepare the checkout:
+
+```sh
+uv sync --locked --all-extras
+(cd clients/vscode && npm ci && npm run compile)
+```
+
+Then run the demo through `.claude/skills/drive/capture.sh`, with `--out` outside the checkout, as one line. The hook
+`.claude/hooks/no-live-key.sh` keeps the key only for a single simple command whose first word is `capture.sh`: a line break, `;`,
+`&`, `|`, `$(` or a backquote anywhere in the command, or a variable assignment before `capture.sh`, removes the key. Replace `SHA`
+with the output of `git rev-parse --short HEAD` and `SPEC` with the path of the Parity v1 specification, whose sections 4.1 and 4.2
+the judge reads:
+
+```sh
+.claude/skills/drive/capture.sh "$HOME/parity-demos/SHA/capture" scenario-a uv run python scripts/parity/live_chat_demo.py --live --budget-usd 20 --scenario A --spec SPEC --out "$HOME/parity-demos/SHA/scenario-a"
+```
+
+Scenario B (the alternatives) takes `--scenario B`, the step name `scenario-b` and its own new or empty `--out` folder.
+
+Exit 0 means the demo ran to an end, and that end may come early: the walk reached the final test's pause (step 13), the person
+ended it, or the budget or a turn limit stopped it. `summary.json` tells them apart: `stopped.kind` is `stopped_before_final_test`,
+`person_ended`, `budget`, `turn_limit` or `person_turn_limit`. The judge grades only the steps the walk reached.
+
+**Passes when** the demo on the exact head under review exits 0, `summary.json` records a total spend of at most 20 USD, and
+`findings.json` holds no finding rated blocking.
+
+**Does not cover:**
+
+- the steps after an early stop: read `stopped.kind` before reading the findings;
+- steps 13 and 14: the walk stops at the final test's pause, and the judge grades steps 1 to 12 only;
+- the rendering in VS Code: pickers and dialogs are answered by the simulated person, not drawn;
+- repeatability: one run is one sample of three models, and the judge is a model;
+- real data: the Study is synthetic, and the demo holds no final-test input.
+
+## Layer 3: the fresh-context review
+
+Pending: a separate pull request is building it.
+
+## Protected files
+
+An implementer's product pull request may not modify, rename or delete a file under these paths that exists at its merge base
+with the base branch. It may add new files under them, but not a symbolic link or a gitlink. `docs/parity/table.md` is the one exception: it
+may gain new rows whose owner words are exactly "Pending", in the block of rows under its separator line, each with an ID in the
+table's format (`G-` and a number with no leading zero) that no other row has, and with no backslash, "&", "<" or ">" in any cell.
+None of its existing lines may change, byte for byte. A new row
+also holds no `[`, `]`, backquote, `!`, and no control or format character (Unicode categories Cc and Cf).
+
+`conftest.py` at any depth and the configuration files pytest 9.2 reads by name (`pytest.toml`, `.pytest.toml`, `pytest.ini`,
+`.pytest.ini`, `tox.ini`, `setup.cfg`) change how pytest runs and reports, so any change to them fails, an addition included. In `pyproject.toml`, the tables `[tool.pytest]` (with `[tool.pytest.ini_options]`) and
+`[project.entry-points.pytest11]` are compared, parsed, at the merge base and the head: a change to them fails, and other changes to
+`pyproject.toml`, such as dependencies, pass. On a push to `main`, the check fails when two rows of `docs/parity/table.md` hold the
+same ID, as two pull requests can each add one.
+
+- `tests/fixtures/parity/**`
+- `tests/test_parity_*.py`
+- `tests/_parity_*.py`
+- `clients/vscode/test/parity-*`
+- `clients/vscode/test/cli/parity-*/**`
+- `scripts/parity/live_chat_demo*`
+- `scripts/parity/**`
+- `docs/parity/**`
+- `docs/parity/table.md`
+- `tests/conftest.py`
+- `.github/workflows/tests.yml`
+- `tests/test_hosted_tabular_final.py`
+- `scripts/parity/review_guard.py`
+- `.github/workflows/parity-review-guard.yml`
+- `**/conftest.py`
+- `pytest.toml`
+- `.pytest.toml`
+- `pytest.ini`
+- `.pytest.ini`
+- `tox.ini`
+- `setup.cfg`
+
+`scripts/parity/**` covers the layer scripts, the live demo and the guard included. `docs/parity/**` covers this kit and the
+parity README, which names the approved reference. `tests/conftest.py` decides which tests the
+job `branch-walk` runs, `.github/workflows/tests.yml` holds the jobs, and `tests/test_hosted_tabular_final.py` holds the held-out
+markers. The last two entries are the guard's own files; its test, `tests/test_parity_review_guard.py`, is under `tests/test_parity_*.py`. The rule
+is [D-642 on chadlis/hypotrail#75](https://github.com/chadlis/hypotrail/issues/75#issuecomment-7325666495): "no PR by the
+implementer modifies, renames or deletes them". A protected file that seems wrong is raised on chadlis/hypotrail#75, never fixed in
+the implementer's own pull request.
+
+The workflow `.github/workflows/parity-review-guard.yml` enforces it with the copy of
+`scripts/parity/review_guard.py` on `origin/main`, the newest copy outside the pull request's control; without one there, the
+merge base's copy; and the pull request's own copy only when neither has one. To run it locally against `main`:
+
+```sh
+python3 -I scripts/parity/review_guard.py --base origin/main
+```
+
+The freeze binds the implementer of product slices, not the pull requests that build the review layers
+([comment 7331267517 on chadlis/hypotrail#75](https://github.com/chadlis/hypotrail/issues/75#issuecomment-7331267517)). Such a
+pull request carries the label `review-layer`: the check then passes and prints that the override applies, with the changes it
+found. The check cannot change a pull request's labels. The owner decides who may add `review-layer`. Until the owner rules,
+Claude adds it only to a PR that builds a review layer, and records each use on #75 with the PR number. The owner's final review
+sees the list.
+
+## Required tests
+
+`tests/fixtures/parity/required-tests.txt` lists the node ID of every test in the protected test files, as collected when the
+guard landed. It was written by `uv run --locked --all-extras python -I scripts/parity/required_tests.py write`. A new
+`conftest.py`, a pyproject option or a marker could leave a protected test out without touching a protected file, so each CI job
+checks the outcome instead: `pytest` and `branch-walk` each write their JUnit report to a random name under `$RUNNER_TEMP`, outside
+the checkout, and their last step runs `python3 -I scripts/parity/required_tests.py check --share "not branch_walk"` or
+`--share branch_walk` on it. A job fails when a node of
+its share is missing from its report, skipped, xfailed, failed or in error. The share follows the rule of `tests/conftest.py`
+(`test_parity_branch_*.py` runs in `branch-walk`), and a test checks that both give the same split.
+
+The manifest is protected, so it does not grow. A parity test added later in a new file is not required by this check; its own job
+still runs it.
+
+## Changes that need the label `review-layer`
+
+These changes fail the guard without the owner's label `review-layer`:
+
+- modifying, renaming or deleting an existing protected file, `.github/workflows/tests.yml` included, or changing its type or mode;
+- any change to a `conftest.py`, at any depth, an added one included;
+- any change to the pytest tables of `pyproject.toml`;
+- adding a pytest configuration file, such as `setup.cfg` or `tox.ini`;
+- a symlink or a gitlink under a protected path;
+- a new row of `docs/parity/table.md` that breaks its rules above, or any other line added to it;
+- fixing a duplicate ID in `docs/parity/table.md`, which changes an existing line.
+
+## Limits
+
+- A Pending row the guard accepts is also a declared difference, and the layer-2 judge does not report a difference the parity
+  table declares (`scripts/parity/live_chat_demo.py`, the judge's instructions). Every new row of the table is read by layer 3 and
+  by the owner.
+- `pull_request` runs the pull request's own copy of the workflow, so a pull request can disable the check by editing
+  `.github/workflows/parity-review-guard.yml`. That edit shows in the diff, and layer 3 flags it.
+- The guard and the required-tests check stop accidental or naive weakening, not deliberate subversion by code the pull request
+  adds. That code runs in CI and can forge results: for example a plugin installed some other way, or a process that rewrites the
+  JUnit report after pytest exits. Layer 3 (pending, #507) and the owner's review cover that. Routes that need code in the pull
+  request and that the guard does not see: `pytest_plugins` in a test module and a `src/sitecustomize.py`.
+- A declarative route stays open, for the owner to decide. pytest autoloads every installed `pytest11` entry point, and
+  `.github/workflows/tests.yml` does not set `PYTEST_DISABLE_PLUGIN_AUTOLOAD`. So the guard passes a plugin dependency added in
+  `pyproject.toml` and `uv.lock`, a local path package included, and a swap of pytest itself through `[tool.uv.sources]`,
+  `override-dependencies` or a `uv.toml`. The likely fix is `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1` with an explicit `-p` for each
+  plugin the suite uses, and freezing `[tool.uv]` and `uv.toml`.
+- The random name of each JUnit report under `$RUNNER_TEMP` stops only a forgery at a fixed path: the name is in pytest's argv.
+- `main` has no branch protection: the check takes effect only once the owner makes `protected-files` a required check.
+
+## The held-out rule
+
+The real final export is never read outside its protected job: the `tabular-final` profile of
+`.github/workflows/protected-parity.yml`. `tests/test_hosted_tabular_final.py` checks that no development route stages or names
+the final source, and neither layer reads it.
+
+## Signing
+
+No agent signs a row of `docs/parity/table.md`. AGENTS.md: "No agent approves a design or signs a parity difference on the owner's
+behalf." Every difference stays "Pending" until the owner's own words.
