@@ -5919,7 +5919,7 @@ def test_the_template_is_one_tracked_markdown_file_under_the_client_and_this_rep
 def test_the_table_of_the_template_gives_the_one_tracked_markdown_file_of_the_client_and_the_destination(page):
     rows = client_items(page, INSTRUCTIONS_TABLE)
     assert set(rows) == {"path", "destination"}, rows
-    assert [rows["path"]] == [name for name in tracked_files("clients/vscode") if name.endswith(".md") and name not in {RUN_CONTRACT_PATH, GUIDE_PATH}]
+    assert [rows["path"]] == [name for name in tracked_files("clients/vscode") if name.endswith(".md") and name not in {RUN_CONTRACT_PATH, GUIDE_PATH, "clients/vscode/MANUAL-TEST.md"}]
     assert rows["destination"] == DESTINATION
 
 

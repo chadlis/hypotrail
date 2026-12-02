@@ -25,7 +25,7 @@ export type ThemeStore = { get(key: string): unknown; update(key: string, value:
 export type JourneyOptions = { study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void>; learningLayer?: boolean; store?: Store; readView?: (view: "whatif" | "data") => Promise<Outcome> };
 const THEMES = ["auto", "dark", "light"];
 
-export type JourneyReceiver = ((message: unknown) => void) & { refresh(): Promise<void> };
+export type JourneyReceiver = ((message: unknown) => void) & { refresh(): Promise<void>; navigate(anchor: string): void; hidden(): void };
 
 const LEARNING_UNKNOWN = "The learning layer does not know that item. Nothing was stored.";
 
@@ -37,6 +37,9 @@ export function journeyReceiver(
 ): JourneyReceiver {
   const learningLayer = layer !== false;
   let result = first;
+  let ready = false;
+  let anchor: string | undefined;
+  let navigationSent = false;
   let previousSequence = sequenceOf(first);
   let reading: Promise<void> | null = null;
   let again = false;
@@ -59,6 +62,19 @@ export function journeyReceiver(
     return typeof sequence === "number" && Number.isSafeInteger(sequence) && sequence >= 0 ? sequence : undefined;
   }
 
+  function flushNavigation(): void {
+    if (!ready || navigationSent || !anchor || sequenceOf(result) === undefined) return;
+    navigationSent = true;
+    send("navigate", { anchor });
+  }
+
+  function navigate(target: string): void {
+    if (!protocol.validateOutgoing(protocol.envelope("navigate", { anchor: target }))) return;
+    anchor = target;
+    navigationSent = false;
+    flushNavigation();
+  }
+
   function snapshot(): void {
     if (result.outcome === "success" && result.object.schema_version === "journey/1") {
       // The old message's revision is the counter the person saw; in this Study it is the Write sequence (G-2).
@@ -66,6 +82,7 @@ export function journeyReceiver(
       // The page names the Study by its folder, as the companion's snapshot did (`study`, its absolute path).
       const model = study === undefined ? result.object : { ...result.object, study };
       send("snapshot", { revision: sequence, model });
+      flushNavigation();
     } else {
       send("load_error", { view: null, message: "The panel could not read the study.", detail: "" });
     }
@@ -152,11 +169,15 @@ export function journeyReceiver(
   const receive = (value: unknown): void => {
     const message = protocol.validateIncoming(value);
     if (message?.type === "ready") {
+      ready = true;
+      navigationSent = false;
       // The journey is the companion's last stage (spec 8: "v1 is the old v3").
       send("init", { stage: "v3", reviewer: false, learningLayer, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE,
         study: study === undefined ? undefined : studyKey(study), theme: theme() });
       snapshot();
       if (learningLayer && learnStore) learnState(learnStore.state());
+    } else if (message?.type === "navigated") {
+      if (message.anchor === anchor) anchor = undefined;
     } else if (message?.type === "learn_set") {
       // The store refuses what its schema or its limits do not take: nothing is stored, and the person is told so.
       learnSet(message).catch(() => send("notice", { politeness: "polite", text: LEARNING_UNKNOWN }));
@@ -178,5 +199,5 @@ export function journeyReceiver(
       void themes?.update(THEME_KEY, message.theme === "auto" ? undefined : message.theme);
     }
   };
-  return Object.assign(receive, { refresh });
+  return Object.assign(receive, { refresh, navigate, hidden: () => { ready = false; } });
 }

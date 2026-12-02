@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import contract from "../contract.json";
 import { activate } from "../src/extension";
-import { openPanel } from "../src/panel";
+import { openPanel, openStudyRoute } from "../src/panel";
 import { protocol } from "../src/journey/protocol";
+import { journeyReceiver } from "../src/journey/controller";
 import { cspProblems, keptObject, panelOf, runCommand, settle, success, workspace } from "./panel-harness";
 import { exit, recorder } from "./recorder";
 
@@ -132,4 +133,39 @@ test("refresh checks status before reading a journey after the Study changes", a
   assert.deepEqual(calls.map(commandOf), ["status", "journey", "status", "journey", "status", "status"]);
   assert.deepEqual(panel.updates.map((message) => (message as { type: string }).type), ["snapshot", "load_error", "load_error"]);
   assert.equal(panel.documents.length, 1);
+});
+
+test("a Journey anchor waits for the document and follows its current snapshot", async () => {
+  const messages: {type: string; anchor?: unknown}[] = [];
+  const first = { outcome: "success" as const, object: snapshot };
+  const receiver = journeyReceiver(first, async () => first, (message) => messages.push(message));
+  receiver.navigate("path:prediction_time");
+  receiver.navigate("todo:reopened");
+  await receiver.refresh();
+  assert.ok(messages.every((message) => message.type !== "navigate"));
+  receiver({ v: 2, type: "ready" });
+  assert.deepEqual(messages.slice(-2).map((message) => message.type), ["snapshot", "navigate"]);
+  assert.equal(messages.at(-1)?.anchor, "todo:reopened");
+  receiver({ v: 2, type: "ready" });
+  assert.equal(messages.filter((message) => message.type === "navigate").length, 2);
+  receiver({ v: 2, type: "navigated", anchor: "todo:reopened" });
+  receiver({ v: 2, type: "ready" });
+  assert.equal(messages.filter((message) => message.type === "navigate").length, 2);
+});
+
+test("a link to the same Study reaches its recreated webview", async (t) => {
+  const [study] = workspace(t, ["study-mpg"]);
+  activate({ subscriptions: [] } as never);
+  const calls = recorder(t, success(keptObject("status-success")), success(snapshot));
+  await runCommand();
+  const panel = panelOf();
+  panel.send({ v: 2, type: "ready" });
+  panel.setVisible(false);
+  await openStudyRoute({ study, anchor: "path:prediction_time" });
+  panel.setVisible(true);
+  panel.send({ v: 2, type: "ready" });
+  assert.equal(panel.documents.length, 1);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(panel.updates.filter((entry: any) => entry.type === "navigate").map((entry: any) => entry.anchor),
+    ["path:prediction_time"]);
 });

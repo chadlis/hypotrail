@@ -18,7 +18,7 @@ import { createStore, type Memento } from "./journey/localstore";
 import { renderHtml } from "./journey/html";
 import { watchStudy, type StudyWatch } from "./journey/watch";
 
-export type Target = { study: string; decision?: string };
+export type Target = { study: string; decision?: string; anchor?: string };
 
 // What the document's script posts: the name of a message and, for the control that records, the indexes of the
 // pending decision and of the option selected and the text of its box of words; for a control that opens, the kind of the record's part, its index in its listing and
@@ -74,7 +74,10 @@ function panelFor(next: Target | undefined): boolean {
   } else {
     panel = vscode.window.createWebviewPanel("hypotrail.study", "Hypotrail", vscode.ViewColumn.Active, panelOptions());
     panel.webview.onDidReceiveMessage(receive);
-    panel.onDidChangeViewState(({ webviewPanel }) => cacheLessonWhenHidden(webviewPanel));
+    panel.onDidChangeViewState(({ webviewPanel }) => {
+      if (!webviewPanel.visible) journey?.hidden();
+      cacheLessonWhenHidden(webviewPanel);
+    });
     panel.onDidDispose(() => {
       panel = undefined;
       target = undefined;
@@ -105,6 +108,12 @@ export async function openStudyRoute(next: Target): Promise<void> {
     panel.reveal();
     return;
   }
+  if (next.anchor && panel && target?.study === next.study && journey) {
+    opening += 1;
+    panel.reveal();
+    journey.navigate(next.anchor);
+    return;
+  }
   const request = ++opening;
   const readStatus = () => readStudy(ROOT, next.study, 0);
   const status = await readStatus();
@@ -121,7 +130,8 @@ export async function openStudyRoute(next: Target): Promise<void> {
     const result = await readPanel(status);
     if (request !== opening) return;
     if (status.outcome === "success" && servesLegacyPanel(result)) {
-      openPanel(next, status);
+      if (next.anchor) void vscode.window.showErrorMessage(contract.link_refusal);
+      else openPanel(next, status);
       return;
     }
     if (!panelFor(next)) return;
@@ -133,6 +143,7 @@ export async function openStudyRoute(next: Target): Promise<void> {
     }, { study: next.study, themes, clipboard: (text) => vscode.env.clipboard.writeText(text), learningLayer,
       store: createStore(learnMemento, next.study), readView: (view) => readJourney(ROOT, next.study, view) });
     journey = receiver;
+    if (next.anchor) receiver.navigate(next.anchor);
     refresh = () => {
       if (panel === opened && journey === receiver) void receiver.refresh();
     };
