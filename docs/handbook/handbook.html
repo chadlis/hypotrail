@@ -956,7 +956,7 @@ uv run python -m hypotrail lesson --study runs/chinook --json</pre>
 <tr data-command="run agent" data-required="--study --mode --config --request-id" data-optional="--partition --repeats --model --cases --episode-cost-limit-usd --price-list --retry-of --examples-dir --read-sequence --json"><td><code>run agent</code></td><td><code>--study DIR</code>, <code>--mode scripted_fixture|llm_live</code>, <code>--config NAME</code>, <code>--request-id ID</code></td><td><code>--partition NAME</code>, <code>--repeats N</code>, <code>--model MODEL</code>, <code>--cases CASE_ID</code>, and <code>--episode-cost-limit-usd USD</code> with <code>--price-list FILE</code> (<code>llm_live</code> only; <a href="#run-agent">chapter 13</a>), <code>--retry-of ATTEMPT_ID</code>, <code>--examples-dir DIR</code>, <code>--read-sequence N</code>, <code>--json</code></td></tr>
 <tr data-command="import ml" data-required="--study --source --mapping --population --request-id" data-optional="--examples-dir --read-sequence --json"><td><code>import ml</code></td><td><code>--study DIR</code>, <code>--source CSV</code>, <code>--mapping MAPPING</code>, <code>--population FILE</code>, <code>--request-id ID</code></td><td><code>--examples-dir DIR</code>, <code>--read-sequence N</code>, <code>--json</code></td></tr>
 <tr data-command="import agent" data-required="--study --source --population --request-id" data-optional="--examples-dir --read-sequence --json"><td><code>import agent</code></td><td><code>--study DIR</code>, <code>--source JSONL</code>, <code>--population FILE</code>, <code>--request-id ID</code></td><td><code>--examples-dir DIR</code>, <code>--read-sequence N</code>, <code>--json</code></td></tr>
-<tr data-command="report" data-required="--study --out" data-optional="--examples-dir --read-sequence --json"><td><code>report</code></td><td><code>--study DIR</code>, <code>--out FILE</code></td><td><code>--examples-dir DIR</code>, <code>--read-sequence N</code>, <code>--json</code></td></tr>
+<tr data-command="report" data-required="--study --out" data-optional="--examples-dir --read-sequence --json --lesson"><td><code>report</code></td><td><code>--study DIR</code>, <code>--out FILE</code></td><td><code>--examples-dir DIR</code>, <code>--read-sequence N</code>, <code>--json</code>, <code>--lesson</code></td></tr>
 <tr data-command="status" data-required="--study" data-optional="--since --json"><td><code>status</code></td><td><code>--study DIR</code></td><td><code>--since N</code>, <code>--json</code></td></tr>
 <tr data-command="recover" data-required="--study --attempt" data-optional="--read-sequence --json"><td><code>recover</code></td><td><code>--study DIR</code>, <code>--attempt ATTEMPT_ID</code></td><td><code>--read-sequence N</code>, <code>--json</code></td></tr>
 </tbody></table></div>
@@ -2687,6 +2687,13 @@ uv run python -m hypotrail report --study runs/chinook --out runs/chinook-report
 <div class="tblwrap"><table class="tbl" id="adr-map-report"><thead><tr><th>ADR</th><th>What it explains here</th></tr></thead><tbody>
 <tr><td><a href="../adr/0004-panel-cli-contract.md">0004</a></td><td>Why <code>report</code> compares <code>--read-sequence</code> only when its page shows <code>public_check</code> Items and so records an Exposure: a page of <code>dev</code> Items only writes nothing.</td></tr>
 </tbody></table></div>
+
+<p class="sub2">Lesson report for an accompanied Journey</p>
+<div class="prose">
+<p>The lesson uses the Study's recorded Journey and cited evidence at the requested Write sequence. The output is a self-contained HTML page with the guided reading. The report never opens final-test rows. If the lesson cites the final Comparison, a direct report records an Exposure. The chat tool keeps its held-out refusal.</p>
+<pre><code>uv run python -m hypotrail report --study DIR --lesson --out FILE --read-sequence N</code></pre>
+<p>Keep the output outside the Study. A successful Write records the lesson's file name and digest in its delivery receipt.</p>
+</div>
 </section>
 <section id="data-fetch" style="--ac:var(--teal)"><div class="sh"><div class="n">15</div><div><p class="k">Data</p><h2>Acquiring the data: data fetch</h2></div></div>
 <p class="lead"><code>data fetch</code> acquires a Workload's public sources from the URLs of its <code>data-sources.lock.json</code>. Each file is downloaded to a temporary file, bounded while it arrives, checked against the lock's SHA-256 and published by an atomic rename. It never chooses a mirror or another URL, never replaces a file that is there, and the files it publishes pass <code>data verify</code> like the committed bundle.</p>
@@ -3990,7 +3997,7 @@ uv run python -m hypotrail figures --study runs/bike --json</pre>
 <tr data-command="assess" data-track="none" data-options="--observations --scorer --references" data-read-sequence="passed"><td><code>assess</code></td><td>none</td><td><code>--observations</code>, <code>--scorer</code>, <code>--references</code></td><td>passed</td></tr>
 <tr data-command="compare" data-track="none" data-options="--control --candidate --factor" data-read-sequence="passed"><td><code>compare</code></td><td>none</td><td><code>--control</code>, <code>--candidate</code>, <code>--factor</code></td><td>passed</td></tr>
 <tr data-command="profile" data-track="none" data-options="" data-read-sequence="not passed"><td><code>profile</code></td><td>none</td><td>none</td><td>not passed</td></tr>
-<tr data-command="report" data-track="none" data-options="--out" data-read-sequence="passed"><td><code>report</code></td><td>none</td><td><code>--out</code></td><td>passed</td></tr>
+<tr data-command="report" data-track="none" data-options="--out --lesson" data-read-sequence="passed"><td><code>report</code></td><td>none</td><td><code>--out</code>, <code>--lesson</code></td><td>passed</td></tr>
 <tr data-command="explore" data-track="none" data-options="--analysis --column --request-id" data-read-sequence="passed"><td><code>explore</code></td><td>none</td><td><code>--analysis</code>, <code>--column</code>, <code>--request-id</code></td><td>passed</td></tr>
 </tbody></table></div>
 <div class="tblwrap"><table class="tbl" id="run-tool-refusals"><thead><tr><th>Code, in the order checked</th><th>When</th></tr></thead><tbody>

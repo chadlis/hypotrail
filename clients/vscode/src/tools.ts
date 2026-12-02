@@ -383,7 +383,7 @@ export const RUN_COMMANDS = [
   { command: "assess", track: null, options: ["--observations", "--scorer", "--references"], read_sequence: true },
   { command: "compare", track: null, options: ["--control", "--candidate", "--factor"], read_sequence: true },
   { command: "profile", track: null, options: [], read_sequence: false },
-  { command: "report", track: null, options: ["--out"], read_sequence: true },
+  { command: "report", track: null, options: ["--out", "--lesson"], read_sequence: true },
   { command: "explore", track: null, options: ["--analysis", "--column", "--request-id"], read_sequence: true },
 ];
 
@@ -420,13 +420,18 @@ const nameOf = (argument: string): string => (argument.includes("=") ? argument.
 const refused = (code: string, reason: string): { refusal: Refusal } => ({ refusal: { code, reason } });
 
 // The options as given, each with its value: read in their order, the first that fails gives its code, and a repeat is refused after.
-function parsed(list: string[], allowed: string[]): { options: [string, string][] } | { refusal: Refusal } {
-  const options: [string, string][] = [];
+function parsed(list: string[], allowed: string[]): { options: [string, string | null][] } | { refusal: Refusal } {
+  const options: [string, string | null][] = [];
   for (let index = 0; index < list.length; index += 1) {
     const argument = list[index];
     if (!argument.startsWith("-")) return refused("ARGUMENTS_NOT_VALID", `${json(argument)} stands where no value is taken.`);
     const name = nameOf(argument);
     if (!allowed.includes(name)) return refused("OPTION_NOT_ALLOWED", `${json(name)} is not an option this command takes from the chat: ${json(allowed)}.`);
+    if (name === "--lesson") {
+      if (argument !== name) return refused("ARGUMENTS_NOT_VALID", `${json(name)} takes no value.`);
+      options.push([name, null]);
+      continue;
+    }
     const value = argument.includes("=") ? argument.slice(name.length + 1) : list[(index += 1)];
     if (value === undefined || (!argument.includes("=") && value.startsWith("--"))) return refused("ARGUMENTS_NOT_VALID", `${json(name)} has no value.`);
     options.push([name, value]);
@@ -462,7 +467,7 @@ function built(study: string, input: RunInput): Built {
   if (row === undefined) return refused("ARGUMENTS_NOT_VALID", `run takes the Track ml or agent first, not ${json(list[0])}.`);
   const options = parsed(row.track === null ? list : list.slice(1), names);
   if ("refusal" in options) return options;
-  if (options.options.some(([name, value]) => name === "--partition" && bare(value) === "heldout")) {
+  if (options.options.some(([name, value]) => name === "--partition" && value !== null && bare(value) === "heldout")) {
     return refused(RANKING_HELD_OUT_REFUSED, PROTECTED_RANKING_REASON);
   }
   const sequence = input.read_sequence;
@@ -473,7 +478,7 @@ function built(study: string, input: RunInput): Built {
       command,
       ...(row.track === null ? [] : [row.track]),
       `--study=${study}`,
-      ...options.options.map(([name, value]) => `${name}=${value}`),
+      ...options.options.map(([name, value]) => value === null ? name : `${name}=${value}`),
       ...(row.read_sequence ? [`--read-sequence=${sequence}`] : []),
       "--json",
     ],
