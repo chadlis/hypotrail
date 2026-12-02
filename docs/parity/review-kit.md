@@ -203,7 +203,7 @@ These changes fail the guard without the owner's label `review-layer`:
   `.github/workflows/parity-review-guard.yml`. That edit shows in the diff, and layer 3 flags it.
 - The guard and the required-tests check stop accidental or naive weakening, not deliberate subversion by code the pull request
   adds. That code runs in CI and can forge results: for example a plugin installed some other way, or a process that rewrites the
-  JUnit report after pytest exits. Layer 3 (pending, #507) and the owner's review cover that. Routes that need code in the pull
+  JUnit report after pytest exits. Layer 3 and the owner's review cover that. Routes that need code in the pull
   request and that the guard does not see: `pytest_plugins` in a test module and a `src/sitecustomize.py`.
 - A declarative route stays open, for the owner to decide. pytest autoloads every installed `pytest11` entry point, and
   `.github/workflows/tests.yml` does not set `PYTEST_DISABLE_PLUGIN_AUTOLOAD`. So the guard passes a plugin dependency added in
