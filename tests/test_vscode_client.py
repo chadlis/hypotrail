@@ -253,6 +253,32 @@ def test_the_one_job_check_detects_files_collected_in_the_wrong_job():
     }
 
 
+def test_collection_honors_the_workflow_jobs_environment(tmp_path, monkeypatch):
+    import test_parity_plugin_autoload as workflow_contract
+
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    for name in ("test_always.py", "test_selected.py"):
+        (tests / name).write_text("def test_example(): pass\n", encoding="utf-8")
+    (tests / "conftest.py").write_text(
+        'import os\ncollect_ignore = [] if os.environ.get("CHECK_JOB_SELECTION") == "include" else ["test_selected.py"]\n',
+        encoding="utf-8",
+    )
+    workflow = tmp_path / "tests.yml"
+    workflow.write_text(
+        WORKFLOW.read_text(encoding="utf-8").replace(
+            '      PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"\n',
+            '      PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"\n      CHECK_JOB_SELECTION: "include"\n', 1,
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(workflow_contract, "WORKFLOW", workflow)
+    monkeypatch.delenv("CHECK_JOB_SELECTION", raising=False)
+    assert collect_test_files("pytest", root=tmp_path) == {
+        "tests/test_always.py", "tests/test_selected.py",
+    }
+
+
 @pytest.mark.parametrize("change, file, jobs", [
     # Without the job branch-walk the walk runs nowhere; without the deselection it runs twice.
     (lambda text: text.split("\n  branch-walk:\n")[0], "tests/test_parity_branch_trunk.py", []),
