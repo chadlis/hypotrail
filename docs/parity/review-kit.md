@@ -115,6 +115,19 @@ found. The check cannot change a pull request's labels. The owner decides who ma
 Claude adds it only to a PR that builds a review layer, and records each use on #75 with the PR number. The owner's final review
 sees the list.
 
+## Required tests
+
+`tests/fixtures/parity/required-tests.txt` lists the node ID of every test in the protected test files, as collected when the
+guard landed. It was written by `uv run --locked --all-extras python -I scripts/parity/required_tests.py write`. A new
+`conftest.py`, a pyproject option or a marker could leave a protected test out without touching a protected file, so each CI job
+checks the outcome instead: `pytest` and `branch-walk` each write `--junitxml junit.xml`, and their last step runs
+`python3 -I scripts/parity/required_tests.py check --share "not branch_walk"` or `--share branch_walk`. A job fails when a node of
+its share is missing from its report, skipped, xfailed, failed or in error. The share follows the rule of `tests/conftest.py`
+(`test_parity_branch_*.py` runs in `branch-walk`), and a test checks that both give the same split.
+
+The manifest is protected, so it does not grow. A parity test added later in a new file is not required by this check; its own job
+still runs it.
+
 ## Limits
 
 - A Pending row the guard accepts is also a declared difference, and the layer-2 judge does not report a difference the parity

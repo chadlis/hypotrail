@@ -105,7 +105,9 @@ PYTEST_JOB_AT_THE_BASE = """\
       # Offline: the suite blocks outbound network in every test. No secret is
       # passed, so no live model call can run here (AGENTS.md).
       # The branch walk runs in the job branch-walk, beside this one (tests/conftest.py).
-      - run: uv run --locked --all-extras pytest -n auto --dist loadfile -m "not branch_walk"
+      - run: uv run --locked --all-extras pytest -n auto --dist loadfile -m "not branch_walk" --junitxml junit.xml
+      # Every protected parity test of this job's share passed: none missing, skipped or xfailed (docs/parity/review-kit.md).
+      - run: python3 -I scripts/parity/required_tests.py check --share "not branch_walk" --junit junit.xml
 """
 
 
@@ -131,7 +133,7 @@ def test_the_workflow_has_a_second_job_that_sets_up_node_22_and_runs_npm_ci_and_
 
 
 # The pytest options a CI step may give: each takes one value, and none of them leaves a test file out.
-PYTEST_OPTIONS = ("-n", "--dist", "-m")
+PYTEST_OPTIONS = ("-n", "--dist", "-m", "--junitxml")
 
 
 def _pytest_marks(job: str) -> list:
