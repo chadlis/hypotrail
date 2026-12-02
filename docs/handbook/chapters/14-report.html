@@ -136,3 +136,9 @@ uv run python -m hypotrail report --study runs/chinook --out runs/chinook-report
 <pre><code>uv run python -m hypotrail report --study DIR --lesson --out FILE --read-sequence N</code></pre>
 <p>Keep the output outside the Study. A successful Write records the lesson's file name and digest in its delivery receipt.</p>
 </div>
+
+<p class="sub2">Handoff pack for an accompanied Journey</p>
+<div class="prose">
+<p>The handoff pack keeps the recorded Decisions, their provenance, cited results and the remaining limits. Both files appear together in a fresh directory outside the Study. The receipt gives their digests from the same Write sequence.</p>
+<pre><code>uv run python -m hypotrail report --study DIR --handoff --out NEW_DIR --read-sequence N</code></pre>
+</div>

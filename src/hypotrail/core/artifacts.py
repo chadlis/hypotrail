@@ -28,6 +28,7 @@ import json
 import os
 import uuid
 from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory
 
 from hypotrail.core import canonical
 from hypotrail.core.errors import IntegrityError
@@ -136,6 +137,21 @@ def replace_atomically(target: Path, data: bytes) -> None:
         temporary.unlink(missing_ok=True)
         raise
     _fsync_dir(target.parent)
+
+
+def publish_directory(target: Path, files: dict[str, bytes]) -> None:
+    """Stage a set of files beside a fresh output directory and publish them by one rename."""
+    with TemporaryDirectory(prefix=".hypotrail-", dir=target.parent) as stage:
+        contents = Path(stage) / "pack"
+        contents.mkdir()
+        for name, data in files.items():
+            if PurePosixPath(name).name != name or name in ("", ".", ".."):
+                raise ValueError(f"invalid output name: {name!r}")
+            replace_atomically(contents / name, data)
+        if target.exists() or target.is_symlink():
+            raise FileExistsError(target)
+        os.rename(contents, target)
+        _fsync_dir(target.parent)
 
 
 def _write_atomically(target: Path, data: bytes) -> None:

@@ -112,6 +112,8 @@ def publish_delivery(study, out, *, read_sequence, kind, read, render_delivery, 
     spec = layout.read_spec(study)
     evaluator.refuse_protected(spec, stage=STAGE)
     check_output(study, out)
+    if kind == "handoff" and (out.exists() or out.is_symlink()):
+        raise _refuse("REPORT_OUTPUT_INVALID", "Give a new output directory for the handoff pack.", out=str(out), reason="exists")
     with study_write.locked(study, study_write.REPORT, read_sequence=read_sequence, evaluator_stage=STAGE, run_tool=run_tool) as write:
         write.require_current()
         spec = layout.read_spec(study)
@@ -120,7 +122,7 @@ def publish_delivery(study, out, *, read_sequence, kind, read, render_delivery, 
         reads = read(spec)
         if any(part["write_sequence"] != read_sequence for part in reads.values()):
             raise _refuse("STUDY_CHANGED", "The report reads must match the requested Write sequence.")
-        data, cited = render_delivery(reads)
+        output, cited = render_delivery(reads)
         final_id = reads["evidence"]["values"]["bySlot"].get("final_test.evaluation")
         entry = None
         if final_id and final_id in cited:
@@ -128,9 +130,17 @@ def publish_delivery(study, out, *, read_sequence, kind, read, render_delivery, 
                 raise _refuse("PUBLIC_CHECK_REFUSED", "The run tool cannot report on final-test evidence.")
             entry = exposure.record(study, write, spec, live_basis, comparison_ids=[final_id])
         write.begin()
-        artifacts.replace_atomically(out, data)
+        if kind == "handoff":
+            try:
+                artifacts.publish_directory(out, output)
+            except FileExistsError:
+                raise _refuse("REPORT_OUTPUT_INVALID", "The handoff output directory already exists.", out=str(out), reason="exists") from None
+            files = output
+        else:
+            artifacts.replace_atomically(out, output)
+            files = {out.name: output}
         receipt = {"kind": kind, "write_sequence": read_sequence,
-                   "files": [{"name": out.name, "sha256": canonical.sha256_hex(data)}]}
+                   "files": [{"name": name, "sha256": canonical.sha256_hex(data)} for name, data in sorted(files.items())]}
         digest = canonical.digest(receipt)
         artifacts.publish_record(study, deliverables.receipt_path(digest), receipt, role=study_write.DELIVERABLE)
         write.wrote(study_write.DELIVERABLE, digest)

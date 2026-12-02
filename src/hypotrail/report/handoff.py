@@ -1,0 +1,82 @@
+"""Render a handoff pack from matching Journey, Decision and Evidence reads."""
+
+from collections.abc import Iterator
+import re
+
+from hypotrail.core import canonical
+from hypotrail.core.cite import parse_path
+
+
+def _figures(value) -> Iterator[dict]:
+    if isinstance(value, dict):
+        if {"record_id", "path", "text", "value"} <= value.keys() and type(value["value"]) in (int, float):
+            yield value
+        for item in value.values():
+            yield from _figures(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _figures(item)
+
+
+def _registered(records: dict, figure: dict) -> bool:
+    current = records.get(figure["record_id"])
+    path = figure["path"]
+    if current is None or not isinstance(path, str):
+        return False
+    try:
+        for component in parse_path(path):
+            if isinstance(current, list):
+                if not component.isdecimal():
+                    return False
+                current = current[int(component)]
+            else:
+                current = current[component]
+    except (IndexError, KeyError, TypeError, ValueError):
+        return False
+    return type(current) in (float, int) and current == figure["value"]
+
+
+def _code_block(text: str) -> str:
+    largest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    fence = "`" * max(largest + 1, 3)
+    return f"{fence}text\n{text}\n{fence}"
+
+
+def render(reads: dict) -> tuple[dict[str, bytes], set[str]]:
+    """Include the original words, their provenance, and only registered numeric citations."""
+    journey = reads["journey"]
+    records = reads["evidence"]["values"]["byId"]
+    decisions = [
+        {key: row.get(key) for key in ("decision_id", "question_id", "option_id", "option", "level", "source", "words", "applies")}
+        for row in reads["decisions"]["decisions"] if (row.get("question_id") or "").startswith("journey:")
+    ]
+    citations = {}
+    relevant_steps = [step["value_words"] for step in journey["steps"]["list"]]
+    relevant_cards = [
+        question.get("reading") for card in journey["cards"]["steps"] for question in card["questions"]
+    ]
+    for figure in _figures([relevant_steps, relevant_cards, journey.get("claims")]):
+        identifier, path = figure["record_id"], figure["path"]
+        if _registered(records, figure):
+            citations[(identifier, path)] = {key: figure[key] for key in ("record_id", "path", "text", "value")}
+    limits = [
+        item["text"] for item in journey["pills"]["defensible"].get("items", ()) if item.get("text")
+    ]
+    pack = {"write_sequence": journey["write_sequence"], "decisions": decisions,
+            "citations": list(citations.values()), "limits": limits}
+
+    chapters = ["# Handoff pack", "## Decisions"]
+    for row in decisions:
+        chapters.append(f'### {row["question_id"]}\n\n{row["level"] or "—"} · {row["decision_id"]}')
+        if row["source"]:
+            chapters.append(_code_block(row["source"]))
+        for text in (row["words"] or {}).get("texts", ()):
+            chapters.append(_code_block(text))
+    chapters.append("## Cited results")
+    chapters.extend(_code_block(f'{item["text"]}\n{item["record_id"]} · {item["path"]}') for item in citations.values())
+    chapters.append("## Limits")
+    chapters.extend(limits)
+    markdown = "\n\n".join(chapters) + "\n"
+    return {"handoff.json": canonical.dumps(pack), "handoff.md": markdown.encode("utf-8")}, {
+        identifier for identifier, _ in citations
+    }
