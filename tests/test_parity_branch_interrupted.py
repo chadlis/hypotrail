@@ -51,25 +51,27 @@ def test_the_cli_lists_the_killed_fit_to_handle_with_the_old_sentence(killed):
 
 
 def test_the_chats_read_gives_the_guide_only_the_count_to_handle(killed):
-    """Guide §10 asks the guide to stop on what "To handle" lists, and to say that it stopped and that its outcome is unknown."""
+    """Keep the original required test ID. Guide §10 receives the same interrupted-run facts as the panel."""
     _, cli, chat, _, unchanged = killed
     summary, payload = chat.split("\n", 1)
     assert summary == f"Write sequence {cli['write_sequence']}. 1 to handle."
     read = json.loads(payload)
-    assert set(read) == {"write_sequence", "steps", "pause"}
-    # The pause still names the planned work, which waits on nothing the guide can see but the count.
+    assert read["write_sequence"] == cli["write_sequence"]
     assert read["pause"] is None and read["steps"]["current"]["work"]["commands"]
-    # Gate A checklist I2 / #504 item 4, pinned: the item's activity and its sentence are not in the chat's read. A guard: it
-    # turns red the day the read gives them, and the guide's rule 10 can then be walked here with the item's own words.
-    assert STOPPED not in chat and "fit.baseline" not in chat
+    run, = cli["todo"][0]["runs"]
+    assert read.get("todo") == [{"kind": "execution", "runs": [{
+        key: run[key] for key in ("execution_id", "activity", "state", "recoverable", "text")
+    }]}]
+    assert STOPPED in read["todo"][0]["runs"][0]["text"]
+    assert len(chat.encode("utf-8")) <= 8_000
     assert unchanged
 
 
 def test_the_status_read_names_the_attempt_to_handle_by_its_id_only(killed):
-    """Gate A checklist I2 / #504 item 4, pinned: the status read gives the Attempt's id and not its sentence. A guard: it turns
-    red the day the status read gives the sentence guide §10 needs."""
+    """The status fallback identifies the same Attempt as the Journey read."""
     _, cli, _, status, _ = killed
     assert status.startswith("Study status fields.\n")
-    next_step = json.loads(status.split("\n", 1)[1])["next_step"]
-    attempt, = next_step["to_handle"]
-    assert attempt == cli["todo"][0]["runs"][0]["execution_id"] and STOPPED not in status
+    read = json.loads(status.split("\n", 1)[1])
+    assert set(read) == {"next_step"}
+    attempt, = read["next_step"]["to_handle"]
+    assert attempt == cli["todo"][0]["runs"][0]["execution_id"]
