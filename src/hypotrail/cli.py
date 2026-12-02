@@ -1007,21 +1007,31 @@ def _report_command(args) -> int:
     from hypotrail.report import command
 
     if args.lesson:
+        from hypotrail.core import artifacts, canonical
         from hypotrail.core import study as layout
-        from hypotrail.ml.tabular import journey
+        from hypotrail.ml.tabular import final_test, journey
         from hypotrail.report import lesson
 
         def read_parts(spec):
             workload = layout.tabular_workload_ref(spec)
             if workload is None:
                 raise InvalidInputError("UNSUPPORTED_CAPABILITY", "This Study's Track does not serve a journey.", stage="report")
-            return {name: journey.read(args.study, spec, workload, part=part, since=None, language="en")
-                    for name, part in (("journey", "all"), ("evidence", "evidence"))}
+            opened = final_test.has_opened_before(args.study)
+            if opened and _from_run_tool():
+                raise InvalidInputError("PUBLIC_CHECK_REFUSED", "The run tool cannot report on final-test evidence.", stage="report")
+            reads = {name: journey.read(args.study, spec, workload, part=part, since=None, language="en")
+                     for name, part in (("journey", "all"), ("evidence", "evidence"))}
+            reads["journey"]["lesson_opened"] = opened
+            return reads
+
+        def basis(spec):
+            workload = canonical.loads(artifacts.read_verified(args.study, layout.tabular_workload_ref(spec)))
+            return final_test.freeze_basis(args.study, workload)(spec)
 
         result = command.publish_delivery(
             args.study, args.out, read_sequence=args.read_sequence, kind="lesson", read=read_parts,
             render_delivery=lambda reads: lesson.render(reads["journey"], journey.lesson_catalog()),
-            live_basis=_live_basis(args.examples_dir), run_tool=_from_run_tool(),
+            live_basis=basis, run_tool=_from_run_tool(),
         )
         _emit_run_tool_write(args, {"ok": True, "report": result}, f"Lesson written to {result['out']}")
         return EXIT_OK

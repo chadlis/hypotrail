@@ -123,10 +123,10 @@ def publish_delivery(study, out, *, read_sequence, kind, read, render_delivery, 
         data, cited = render_delivery(reads)
         final_id = reads["evidence"]["values"]["bySlot"].get("final_test.evaluation")
         entry = None
-        if final_id and final_id in cited:
+        if (final_id and final_id in cited) or (kind == "lesson" and reads["journey"].get("lesson_opened")):
             if run_tool:
                 raise _refuse("PUBLIC_CHECK_REFUSED", "The run tool cannot report on final-test evidence.")
-            entry = exposure.record(study, write, spec, live_basis, comparison_ids=[final_id])
+            entry = exposure.record(study, write, spec, live_basis, comparison_ids=[final_id] if final_id else [])
         write.begin()
         artifacts.replace_atomically(out, data)
         receipt = {"kind": kind, "write_sequence": read_sequence,
