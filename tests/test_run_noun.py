@@ -23,7 +23,7 @@ CHAPTERS = ROOT / "docs" / "handbook" / "chapters"
 DETERMINERS = r"the|a|an|this|each|every|one|two|three|its|their|his|her|our|same|other|another|per|any|no|whole"
 ADJECTIVES = (
     r"live|paid|failed|failing|scripted|offline|kept|first|last|next|previous|recorded|single|real|new|earlier|fresh|spike|library|native|"
-    r"imported|successful|full|complete|aborted|interrupted|opt-in|bounded|dry|good|bad"
+    r"imported|successful|full|complete|aborted|interrupted|opt-in|bounded|dry|good|bad|killed"
 )
 # The Mode names are adjectives only after a determiner ("an llm_live run"): alone they are a subject ("llm_live runs one Partition").
 # The Mode names are kept whole when an identifier is read as words.
@@ -77,6 +77,7 @@ NOUN_SENTENCES = [
     "def test_a_key_planted_in_the_runs_output_is_found(",
     "def test_the_log_of_the_live_run_recorded(",
     "by_the_run = request.source is RequestSource.THIS_ATTEMPT",
+    "def test_the_cli_lists_the_killed_run_to_handle(",
 ]
 # Python source is text: its `<` and `>` are operators, and a span between two of them is not a tag.
 PYTHON_NOUN_SOURCES = ["if a <= b:\n    pass\n# the run's own value, in a record the run writes\nif c > d:\n    pass\n"]

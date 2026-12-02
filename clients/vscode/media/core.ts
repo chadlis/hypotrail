@@ -42,6 +42,7 @@
   let ageNode: Element | null = null;
   let rendering = false;
   // After a reload, the kept scroll and focus are put back once the first read is drawn.
+  let initialized = false;
   let restoring = false;
   let scrollTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -125,7 +126,7 @@
   function applyTheme(): void {
     if (document.body) document.body.setAttribute("data-theme", theme());
   }
-  // The choice is kept by the extension (globalState, spec 5.4) and comes back with `init`; setState keeps it meanwhile.
+  // The host keeps the choice across reloads.
   function setTheme(value: string): void {
     if (!THEMES.includes(value)) return;
     uiState.set("theme", value === "auto" ? undefined : value);
@@ -526,7 +527,7 @@
     return {
       init: { ...state.init }, stage: state.init.stage, reviewer: state.init.reviewer, task: state.init.task,
       learningLayer: state.init.learningLayer, chatInsert: state.init.chatInsert,
-      snapshot: state.snapshot, page: null,
+      snapshot: state.snapshot, writeSequence: state.revision, page: null,
       data: (name: string) => state.data[name] || null,
       error: (name: string) => state.errors[name] || null,
       busy: Boolean(state.busy), busyOp: state.busy ? state.busy.op : null, busyTarget: state.busy ? state.busy.target : null,
@@ -551,7 +552,7 @@
       atLeast, modal, tooltip, navigate, fold, isOpen, setFold,
       language, theme, highContrast, setTheme, setLanguage, refreshAll, ageText,
       popover: () => state.popover, togglePopover, closePopover,
-      copied: () => state.copied, markCopied: (id: string) => { state.copied = id; },
+      copied: () => state.copied,
       loadError: () => state.loadError, lastRead: () => state.lastRead,
       placeholder: () => el("p", { className: "muted", "data-placeholder": view ? view.name : "", text: C().notAvailable }),
       rerender: () => render(),
@@ -604,7 +605,7 @@
       const scroll = window.scrollY;
       const page = pageModel();
       const out: JourneyChild[] = [];
-      for (const view of views) {
+      for (const view of initialized ? views : []) {
         if (typeof view.render !== "function" || !atLeast(view.stage)) continue;
         const ctx = context(view);
         ctx.page = page;
@@ -613,6 +614,9 @@
         } catch (error) {
           out.push(el("p", { className: "alert", role: "alert", "data-view-error": view.name, text: `${C().viewError} ${String((error as Error)?.message || error)}` }));
         }
+      }
+      if (!out.length && state.loadError !== null) {
+        out.push(el("p", { role: "status", text: state.loadError.message }));
       }
       root.textContent = "";
       append(root, [...out, liveRegion()]);
@@ -684,6 +688,7 @@
     let redraw = true;
     switch (m.type) {
       case "init":
+        initialized = true;
         bindStudy(m.study);
         if (THEMES.includes(m.theme)) uiState.set("theme", m.theme === "auto" ? undefined : m.theme);
         state.init = {
@@ -707,7 +712,6 @@
       case "load_error":
         if (m.view === null) {
           state.loadError = { message: m.message, detail: m.detail };
-          restoring = false;
         }
         else state.errors[m.view] = { message: m.message, detail: m.detail };
         break;
@@ -717,7 +721,10 @@
         if (m.target) state.outcomes[m.target] = m;
         state.notice = null;
         break;
-      case "notice": state.notice = { text: m.text, politeness: m.politeness }; break;
+      case "notice":
+        state.notice = { text: m.text, politeness: m.politeness };
+        state.copied = m.copied ?? null;
+        break;
       case "navigate": navigate(m as { anchor: string }); redraw = false; break;
       default: break;
     }

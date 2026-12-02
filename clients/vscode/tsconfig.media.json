@@ -1,19 +1,12 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": [
-      "ES2022",
-      "DOM",
-      "DOM.Iterable"
-    ],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "none",
     "strict": true,
     "rootDir": "media",
     "outDir": "out/journey-media",
-    "types": [],
-    "noImplicitAny": false
+    "types": []
   },
-  "include": [
-    "media/**/*.ts"
-  ]
+  "include": ["media/**/*.ts"]
 }

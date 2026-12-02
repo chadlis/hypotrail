@@ -64,17 +64,20 @@ export function watchStudy(
   // Until the journal folder exists, the Study's root is watched for it.
   function watchRoot(): void {
     if (closed || rootWatch) return;
+    const followJournal = (): void => {
+      if (!openJournal()) return;
+      rootWatch?.close();
+      rootWatch = null;
+      changed();
+    };
     rootWatch = open(study, (_event, filename) => {
-      if (filename !== null && String(filename) !== JOURNAL_FOLDER) return;
-      if (openJournal()) {
-        rootWatch?.close();
-        rootWatch = null;
-        changed();
-      }
+      if (filename === null || String(filename) === JOURNAL_FOLDER) followJournal();
     }, () => {
       rootWatch?.close();
       rootWatch = null;
     });
+    // The writer may have created the directory before the root watcher was installed.
+    followJournal();
   }
 
   // A journal watch that fails (its folder removed, the platform's error) is closed and the root is watched again.

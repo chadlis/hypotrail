@@ -55,7 +55,10 @@ def test_the_first_reply_records_words_and_updates_the_read(first_pause, channel
 
     code, next_read, err = run_json("journey", "--study", folder, "--part", "pause")
     assert code == 0 and err == ""
-    step, = next_read["steps"]["list"]
+    assert next_read["steps"]["total"] == 14
+    assert next_read["steps"]["current"] == {"step": "prediction_time", "n": 2}
+    step = next_read["steps"]["list"][0]
+    assert step["step"] == "discover_data"
     assert step["state"] == "done"
     assert step["decision"]["decision_id"] == record["decision_id"]
     assert step["decision"]["level"] == "relayed"

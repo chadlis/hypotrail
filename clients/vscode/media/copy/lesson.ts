@@ -102,7 +102,7 @@
       points: (hi: any, hiV: any, lo: any, loV: any) => ['Highest: ', hi, ' (', hiV, '). Lowest: ', lo, ' (', loV, ').'],
       lowHigh: (lo: any, loV: any, hi: any, hiV: any) => ['Lowest: ', lo, ' at ', loV, '. Highest: ', hi, ' at ', hiV, '.'],
       zero: (label: any, v: any, side: any) => [label, ': ', v, ({ above: ', entirely above zero.', below: ', entirely below zero.',
-        across: ', across zero: these rows cannot tell the two apart.', none: '.' })[side] || '.'],
+        across: ', across zero: these rows cannot tell the two apart.', none: '.' } as Record<string, string>)[side] || '.'],
       outsideBand: (k: any, n: any) => ` ${k} of ${n} groups lie outside the grey band.`,
       rule: (label: any) => ` The dashed line is ${label}.`,
       small: (names: any) => ` Too few rows to be read alone: ${names}.`,

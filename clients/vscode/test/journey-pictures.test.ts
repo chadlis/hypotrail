@@ -6,7 +6,7 @@ import * as path from "node:path";
 import assert from "node:assert/strict";
 import { renderHtml } from "../src/journey/html";
 import { CHROME, opened, startChrome } from "./chrome";
-import { IDENTITY, compare, region, syntheticState, twin, type DomRecord, type Span } from "./parity-harness";
+import { IDENTITY, compare, region, keptState, renderState, twin, type DomRecord, type Span } from "./parity-harness";
 
 // A picture's own elements in the twin's flat list: the svg.sc-pic record and the SVG records that follow it.
 const SVG_TAGS = new Set(["svg", "g", "defs", "pattern", "rect", "line", "circle", "path", "text", "tspan", "polyline", "polygon", "title"]);
@@ -19,10 +19,11 @@ const PROJECT = `((node) => [node, ...node.querySelectorAll("*")].map((element) 
     text: [...element.childNodes].filter((child) => child.nodeType === Node.TEXT_NODE).map((child) => child.nodeValue).join("") };
 }))`;
 
-// The step cards of the synthetic journey/1 state at the end, one per step, with each picture's kind, data and
-// `illustrative` flag (the old engine's cards on the English twin, tests/fixtures/parity/synthetic/18-done.journey.json).
+// The kept completed read supplies the fourteen step cards. The twin's declared counts give the picture comparison
+// the same input as the old renderer. A separate panel check below uses the kept read's own counts.
 type Picture = { kind: string; data: unknown; illustrative: boolean };
-const CARDS: { step: string; picture: Picture }[] = syntheticState("18-done").cards.steps;
+const CARDS: { step: string; picture: Picture }[] = keptState("18-done").cards.steps;
+const TWIN_PARTITION_COUNTS = { development: 318, sealed: 80 };
 // The old component's outerHTML for each kind (4ef4925), the oracle of geometry and attributes the fixtures do not record.
 const GOLDEN: Record<string, string> = JSON.parse(fs.readFileSync(path.join(__dirname, "../../test/parity-pictures.golden.json"), "utf8")).pictures;
 
@@ -52,9 +53,13 @@ test("each of the fourteen pictures of block 1 has the DOM and the accessible na
   assert.ok(address, "Chromium must start for the picture check.");
   const evaluate = await opened(t, address, renderHtml(), 420, 700);
 
+  const pictures = CARDS.map(({ picture }) =>
+    picture.kind === "partition_strip" || picture.kind === "sealed_once"
+      ? { ...picture, data: TWIN_PARTITION_COUNTS }
+      : picture);
   const drawn = await evaluate(`(() => {
     const ctx = { format: Hypotrail.format };
-    return ${JSON.stringify(CARDS.map((card) => card.picture))}.map((picture) => {
+    return ${JSON.stringify(pictures)}.map((picture) => {
       const node = Hypotrail.components.stepPicture(ctx, picture);
       document.body.appendChild(node);
       return {
@@ -100,4 +105,19 @@ test("a picture kind the panel does not draw gives no drawing, and missing count
   assert.equal(result.none, null);
   assert.deepEqual(result.strip, ["… development", "…", "sealed", "counts only"]);
   assert.deepEqual(result.once, ["… · used to choose", "…", "read once", "sealed"]);
+});
+
+test("the panel pictures use the declared counts in the kept Split and Final test reads", async (t) => {
+  const address = await startChrome(t);
+  assert.ok(address, "Chromium must start for the picture check.");
+  const cases = [
+    { state: "04-split-pause", development: "400 development" },
+    { state: "16-final_test-pause", development: "400 · used to choose" },
+  ];
+  for (const { state, development } of cases) {
+    const records = await renderState(t, address, keptState(state));
+    const text = region(records, PICTURE).filter((record) => record.tag === "text").map((record) => record.text.join(""));
+    assert.ok(text.includes(development), `${state} shows the declared development count`);
+    assert.ok(text.includes("40"), `${state} shows the declared sealed count`);
+  }
 });

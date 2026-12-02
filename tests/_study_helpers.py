@@ -87,3 +87,9 @@ def run_ml(study, config, partition, request_id, *more):
 
 def declaration_of(path: Path) -> dict:
     return copy.deepcopy(json.loads((Path(path) / "workload.json").read_text(encoding="utf-8")))
+
+
+def without_path_words(steps):
+    """A steps view without the path's lines: the chat's pause read keeps each Decision's option there, within its
+    6,000 bytes, where the path and panel reads give the twin's line (D-627 item 2)."""
+    return {**steps, "list": [{key: value for key, value in row.items() if key != "value_words"} for row in steps["list"]]}

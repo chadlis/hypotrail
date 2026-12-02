@@ -47,12 +47,13 @@ async function panelRecord(t: TestContext, state: string): Promise<string[]> {
 }
 
 for (const state of STATES) {
-  test(`the read tool gives the object the panel reads at the kept state of the demonstration, whole: ${state}`, async (t) => {
+  test(`the explicit read tool gives the requested state from the demonstration: ${state}`, async (t) => {
     workspace(t, ["bike"]);
     const calls = recorder(t, keptAnswer(readOf(state)));
-    const text = await invoke(READ_TOOL, {});
-    assert.deepEqual(calls.map((call) => call.args[FIRST.length]), ["status", contract.lesson_arguments[0]]);
-    assert.deepEqual(jsonOfSecondLine(text), keptObject(readOf(state)));
+    const text = await invoke(READ_TOOL, { part: "status", fields: ["ok", "write_sequence", "next_step"] });
+    assert.deepEqual(calls.map((call) => call.args[FIRST.length]), ["status"]);
+    const { ok, write_sequence, next_step } = keptObject(readOf(state));
+    assert.deepEqual(jsonOfSecondLine(text), { ok, write_sequence, next_step });
   });
 }
 

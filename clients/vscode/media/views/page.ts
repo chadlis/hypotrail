@@ -44,7 +44,7 @@
   const num = (ctx: any, n: any) => (n === null || n === undefined ? '' : ctx.format.number(n, 'int'));
 
   /** An engine text {text, lang} of the page model, marked "(en)"/"(fr)" in the other language. */
-  function engine(t, tag = 'span', attrs = {}) {
+  function engine(t: { text: string; lang?: string }, tag = 'span', attrs = {}) {
     if (!t || !t.text) return null;
     return HT.components.engineText(t.text, { tag, lang: t.lang, attrs });
   }
@@ -52,7 +52,7 @@
   // --- the copy button (NOW-3, HON-10) ----------------------------------------------------------
 
   /** "Copy "<question>"": one press copies the ready question for the chat; nothing is recorded. */
-  function copyButton(ctx, about, question, attrs = {}) {
+  function copyButton(ctx: any, about: { kind: string; id: string }, question: string | null, attrs = {}) {
     const c = C();
     const id = `${about.kind}:${about.id}`;
     const done = ctx.copied() === id;
@@ -62,8 +62,6 @@
         onclick: () => {
           ctx.send({ type: 'ask_agent', about: { kind: about.kind, id: String(about.id).slice(0, 100) },
             question: String(question).slice(0, 2000), mode: 'copy' });
-          ctx.markCopied(id);
-          ctx.rerender();
         } }),
       done ? el('span', { className: 'ht-copied', role: 'status', 'data-copied': true, text: c.copied }) : null,
     ]);
@@ -94,12 +92,12 @@
     if (!seal) return null;
     const when = seal.openingTime ? ctx.format.localTime(seal.openingTime) : '';
     const changed = seal.changedAfter.map((x: any) => (J().changedName ? J().changedName(x, ctx.snapshot.task) : x)).join(', ');
-    const text = { sealed: `🔒 ${c.sealed}`, opened: c.opened, changed: c.changed, absent: c.absent }[seal.kind];
+    const labels: Record<string, string> = { sealed: `🔒 ${c.sealed}`, opened: c.opened, changed: c.changed, absent: c.absent };
     const exposures = seal.exposures !== null && (seal.kind === 'opened' || seal.kind === 'changed') ? ` ${c.exposuresHover(num(ctx, seal.exposures))}` : '';
-    const hover = { sealed: c.sealedHover(num(ctx, seal.rows)), opened: c.openedHover(when) + exposures, changed: c.changedHover(changed) + exposures,
-      absent: c.absentHover }[seal.kind];
+    const hovers: Record<string, string> = { sealed: c.sealedHover(num(ctx, seal.rows)), opened: c.openedHover(when) + exposures, changed: (changed ? c.changedHover(changed) : `${c.changed}.`) + exposures,
+      absent: c.absentHover };
     return el('span', { className: `ht-pill ht-pill-seal ht-pill-${seal.kind}`, 'data-pill': 'seal', 'data-seal': seal.kind,
-      title: hover, text: `${text}${seal.demo ? c.demo : ''}` });
+      title: hovers[seal.kind], text: `${labels[seal.kind]}${seal.demo ? c.demo : ''}` });
   }
 
   function defensiblePill(ctx: any, d: any) {
@@ -150,18 +148,18 @@
         checklist.map((i: any) => el('li', { 'data-check': i.id, 'data-done': String(i.done), className: i.done ? 'ht-def-done' : null }, [
           el('span', { className: 'ht-def-tick', 'aria-hidden': 'true', text: i.done ? '✓ ' : '○ ' }),
           el('span', { className: 'sr-only', text: i.done ? c.doneWord : c.todoWord }),
-          (note && note.checklist[i.id]) || i.id.replace(/_/g, ' '),
+          (note && note.checklist[i.id]) || c.checklist[i.id] || i.id.replace(/_/g, ' '),
         ]))) : null,
       d.kind === 'pending' ? el('p', { className: 'ht-def-note', 'data-def-note': true, text: (note && note.not_alarm) || c.notAlarm }) : null,
-      checklist.length && note && note.limits_lead ? el('p', { className: 'ht-def-lead', 'data-def-limits-lead': true, text: note.limits_lead }) : null,
+      checklist.length ? el('p', { className: 'ht-def-lead', 'data-def-limits-lead': true, text: note?.limits_lead || c.limitsLead }) : null,
       el('ol', { 'data-defensibility-items': String(d.items.length) }, d.items.map((i: any) => el('li', { 'data-item': i.id }, [
-        engine(limitWords(ctx, i.id)),
+        engine(i.text === null ? limitWords(ctx, i.id) : { text: i.text, lang }),
         i.severity ? [' ', el('span', { className: `ht-tag ht-sev-${i.severity}`, 'data-severity': i.severity, text: c.severity[i.severity] })] : null,
       ]))),
     ]);
   }
 
-  function radioGroup(label, name, values, current, onPick, attrs = {}) {
+  function radioGroup(label: string, name: string, values: [string, string][], current: string, onPick: (value: string) => void, attrs = {}) {
     return el('span', { className: 'ht-rg', role: 'radiogroup', 'aria-label': label, ...attrs }, values.map(([v, text]) =>
       el('button', { type: 'button', role: 'radio', 'aria-checked': v === current ? 'true' : 'false', [`data-${name}`]: v,
         'data-focus-id': `${name}:${v}`, lang: name === 'language' ? v : null, text, onclick: () => onPick(v) })));
@@ -191,12 +189,12 @@
     ]);
   }
 
-  /** "Refresh · read <age> ago, revision N": the age is the view's clock (data-literal="age"). */
+  /** The age comes from the view clock and the Write sequence comes from the snapshot envelope (G-2). */
   function refreshText(ctx: any) {
     const c = C();
     const snap = ctx.snapshot;
     if (!snap) return c.reading;
-    const line = c.refreshLine('\u0000', snap.revision).split('\u0000');
+    const line = c.refreshLine('\u0000', ctx.writeSequence).split('\u0000');
     return [line[0], el('span', { 'data-literal': 'age', text: ctx.ageText() }), line[1]];
   }
 
@@ -239,7 +237,7 @@
   function header(ctx: any, page: any) {
     const c = C();
     const snap = ctx.snapshot;
-    const t = ctx.theme();
+    const t: "auto" | "dark" | "light" = ctx.theme();
     const hc = ctx.highContrast();
     const name = snap ? folderName(snap.study) : '';
     const themeLabel = `${c.theme.label(c.theme.states[t])}${hc ? ` · ${c.theme.highContrast}` : ''}`;
@@ -287,20 +285,23 @@
     if (!items.length) return null;
     // The journey's plan: its steps, each by its short name (the companion's `plan` rows).
     const planIds = arr(ctx.snapshot.steps && ctx.snapshot.steps.list).map((s: any) => ({ id: s.step, title: s.short || s.name }));
-    // An interrupted run has no result, so no engine step: the page model's fallback names it.
-    const stepTitle = (activity: any) => {
-      const step = HT.pageModel.stepOf(activity, planIds.map((p: any) => p.id));
+    const stepTitle = (run: { step: string | null; activity: string }) => {
+      const step = run.step ?? HT.pageModel.stepOf(run.activity, planIds.map((p: any) => p.id));
       const row = planIds.find((p: any) => p.id === step);
-      return row ? shortName(row.id, row.title) : activityWords(ctx, activity);
+      return row ? shortName(row.id, row.title) : activityWords(ctx, run.activity);
     };
     const lis = [] as any[];
     for (const item of items) {
       if (item.kind === 'execution') {
         for (const run of item.runs) {
           const what = activityWords(ctx, run.activity);
+          const body = run.state === 'late' ? c.run.lateBody(what) : c.run.body(what);
+          const details = run.text && run.text !== body ? el('details', { className: 'ht-details' }, [
+            el('summary', { text: c.details }), engine({ text: run.text, lang: 'en' }, 'p'),
+          ]) : null;
           lis.push(el('li', { 'data-anchor': item.anchor, 'data-todo': 'execution', 'data-execution-card': run.executionId }, run.state === 'late'
-            ? [el('b', { text: c.run.late(stepTitle(run.activity)) }), el('br'), c.run.lateBody(what)]
-            : [el('b', { text: c.run.interrupted(stepTitle(run.activity)) }), el('br'), c.run.body(what),
+            ? [el('b', { text: c.run.late(stepTitle(run)) }), el('br'), body, details]
+            : [el('b', { text: c.run.interrupted(stepTitle(run)) }), el('br'), body, details,
               el('div', { className: 'ht-acts' }, [copyButton(ctx, { kind: 'execution', id: run.executionId }, c.run.question(what),
                 { 'data-ask-execution': run.executionId })])]));
         }
@@ -332,6 +333,11 @@
           el('b', { text: c[item.kind] }), el('br'), engine(words),
           item.limit.text && item.limit.text !== words.text ? el('details', { className: 'ht-details' }, [
             el('summary', { text: c.details }), el('p', { className: 'muted', text: item.limit.text })]) : null]));
+      } else if (item.kind === 'reopened') {
+        lis.push(el('li', { 'data-anchor': item.anchor, 'data-todo': item.kind }, [
+          el('b', { text: c.contents.reopened }),
+          ...item.decisions.map((decision: any) => el('p', { text: decision.text })),
+        ]));
       } else if (item.kind === 'checks') {
         lis.push(el('li', { 'data-anchor': item.anchor, 'data-todo': 'checks' }, [
           el('b', { text: c.checks }), PARTS('overview').findings ? PARTS('overview').findings(ctx, item.findings) : null]));
@@ -353,13 +359,36 @@
     () => (PARTS('overview').since ? PARTS('overview').since(ctx) : sinceLines(ctx)));
   }
 
-  // Until the companion's overview part is ported (T38), the fold lists the read's changes, one per line, each the core's text,
-  // with "requested from this panel" where it applies (spec 5.1 item 3).
   function sinceLines(ctx: any) {
     const c = C();
-    return el('ul', { className: 'ov-digest', 'data-digest': true }, arr(ctx.snapshot.since).map((item: any) => el('li', {
-      className: 'ov-digest-item', 'data-digest-item': str(item && item.kind),
-    }, [engine({ text: str(item && item.text), lang: 'en' }), item && item.from_panel === true ? [' · ', el('span', { 'data-from-panel': true, text: c.fromPanel })] : null])));
+    const items = arr(ctx.snapshot.since);
+    const record = items.flatMap((item: any, index: number) => {
+      const text = str(item?.engine_text);
+      return text ? [el('li', { 'data-engine-text': `digest:${index}` }, [engine({ text, lang: 'en' })])] : [];
+    });
+    const { GROUP_OF_KIND, GROUP_ORDER, groups } = J();
+    // The pinned digest groups its lines and orders each group newest first.
+    const grouped = items.map((item: any, index: number) => {
+      const kind = str(item?.kind);
+      const group = Object.hasOwn(GROUP_OF_KIND, kind) ? GROUP_OF_KIND[kind] : 'other';
+      return { item, index, kind, group };
+    }).sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || b.index - a.index);
+    const rows = grouped.map(({ item, kind, group }) => el('li', {
+      className: 'ov-digest-item', 'data-digest-item': kind, 'data-group': group, 'data-text': str(item?.text),
+    }, [el('span', { className: `ht-tag ht-tag-${group}`, 'data-chip': group, text: groups[group] }), ' ',
+      engine({ text: str(item?.text), lang: 'en' }, 'span', { 'data-digest-text': true }),
+      item?.from_panel === true ? [' · ', el('span', { 'data-from-panel': true, text: c.fromPanel })] : null]));
+    const previewCount = 4;
+    return el('div', { className: 'ov-since', 'data-ov': 'since' }, [
+      el('ul', { className: 'ov-digest', 'data-digest': true }, rows.slice(0, previewCount)),
+      rows.length > previewCount ? el('details', { className: 'ov-digest-more', 'data-digest-more': true }, [
+        el('summary', { text: c.sinceShowAll(rows.length) }),
+        el('ul', { className: 'ov-digest' }, rows.slice(previewCount)),
+      ]) : null,
+      record.length ? el('details', { className: 'ht-details', 'data-digest-details': true }, [
+        el('summary', { text: c.sinceEngineRecord }), el('ul', {}, record),
+      ]) : null,
+    ]);
   }
 
   // --- Now (§6.5) -----------------------------------------------------------------------------------
@@ -476,7 +505,7 @@
     return el('main', { id: 'main' }, [el('div', { className: 'card alert ht-error-state', role: 'alert', 'data-load-error': true }, [
       el('p', { className: 'title', text: core.loadErrorTitle }),
       el('p', { 'data-next-step': true, text: core.loadErrorNext }),
-      ctx.snapshot ? el('p', { className: 'muted', 'data-last-read': true, text: core.lastRead(ctx.snapshot.revision) }) : null,
+      ctx.snapshot ? el('p', { className: 'muted', 'data-last-read': true, text: core.lastRead(ctx.writeSequence) }) : null,
       el('button', { type: 'button', 'data-retry': true, text: core.retry, onclick: () => ctx.refreshAll() }),
       el('details', { className: 'ht-details' }, [el('summary', { text: core.loadErrorDetail }),
         el('p', { 'data-error-message': true, text: e.message }), e.detail ? el('pre', { text: e.detail }) : null]),
