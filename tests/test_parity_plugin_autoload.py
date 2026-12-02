@@ -46,8 +46,8 @@ def test_walk():
 """
 
 
-def job_pytest_run(job):
-    """(the run script of the job's pytest step, the environment the workflow gives that step), read from the workflow."""
+def job_pytest_step(job):
+    """(the script of the job's pytest step, the environment the workflow gives that step), read from the workflow."""
     workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     steps = workflow["jobs"][job]["steps"]
     [step] = [step for step in steps if PYTEST_STEP in step.get("run", "")]
@@ -108,7 +108,7 @@ def pytest_words(script):
 
 @pytest.mark.parametrize("job, selected", [("pytest", "test_suite"), ("branch-walk", "test_walk")])
 def test_each_ci_pytest_command_does_not_load_a_planted_pytest11_plugin_and_runs_the_tests_that_plugin_would_deselect(tmp_path, planted, job, selected):
-    script, environment = job_pytest_run(job)
+    script, environment = job_pytest_step(job)
     argv = [sys.executable, "-m", *pytest_words(script)]
     # Without the workflow's environment, the same command loads the plant: the plant is a real installed plugin.
     loaded, outcomes, _ = run_in_project(tmp_path, planted, "autoload", argv, {})
@@ -125,7 +125,7 @@ FORGED_ENVIRONMENT = {"PYTEST_PLUGINS": "planted_plugin", "PYTEST_ADDOPTS": "-p 
 
 @pytest.mark.parametrize("job, selected", [("pytest", "test_suite"), ("branch-walk", "test_walk")])
 def test_each_ci_pytest_step_script_does_not_load_a_planted_plugin_named_in_pytest_plugins_or_pytest_addopts(tmp_path, planted, uv_shim, job, selected):
-    script, environment = job_pytest_run(job)
+    script, environment = job_pytest_step(job)
     shimmed = {"PATH": f"{uv_shim}{os.pathsep}{os.environ['PATH']}", "UV_SHIM_PYTHON": sys.executable}
     # Without the step's script around it, the same command under the same environment loads the plant.
     loaded, outcomes, _ = run_in_project(
