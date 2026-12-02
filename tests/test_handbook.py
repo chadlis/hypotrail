@@ -4193,6 +4193,14 @@ def test_the_commands_the_parser_defines_equal_the_rows_of_the_commands_index_an
         assert f"hypotrail {command}" in section.group(0), (command, row["data-chapter"])
 
 
+def test_the_tabular_journey_read_explains_the_opening_history_flag(page):
+    chapter = re.search(r'<section id="tabular-regression-track".*?</section>', page, re.S)
+    assert chapter
+    assert "journey --study /path/to/private/study --part=all --opening-history --json" in chapter[0]
+    assert "first authorized access" in chapter[0]
+    assert "does not read the final-test export" in chapter[0]
+
+
 def test_the_journey_answer_table_lists_exactly_the_parser_flags_and_semantic_requirements(page):
     answer = _command_parser(["journey", "answer"])
     [row] = attrs_of(page, "journey-answer-command", "data-command").values()
