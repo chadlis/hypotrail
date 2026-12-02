@@ -177,7 +177,13 @@ test("Since your last visit groups recorded changes like the pinned companion", 
   const reads = calls.length;
   await page.evaluate(`${summary}.click()`);
   await until(page.evaluate, `document.querySelector('[data-digest]')`);
-  assert.deepEqual(await page.evaluate(`[...document.querySelectorAll('[data-digest] > li')].map((row) => [
+  assert.equal(await page.evaluate(`document.querySelectorAll('[data-digest] > li').length`), 4);
+  const more = `document.querySelector('[data-digest-more]')`;
+  assert.equal(await page.evaluate(`${more}?.open`), false);
+  assert.equal(await page.evaluate(`${more}.querySelector('summary').textContent`), "Show all 5 changes");
+  await page.evaluate(`${more}.querySelector('summary').click()`);
+  await until(page.evaluate, `${more}.open`);
+  assert.deepEqual(await page.evaluate(`[...document.querySelectorAll('[data-digest] > li, [data-digest-more] li')].map((row) => [
     row.getAttribute('data-group'), row.querySelector('[data-chip]')?.textContent ?? null,
     row.querySelector('[data-digest-text]')?.textContent ?? null, row.querySelector('[data-from-panel]')?.textContent ?? null,
   ])`), [
