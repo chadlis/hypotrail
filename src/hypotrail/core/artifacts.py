@@ -24,8 +24,11 @@ adapted from `atomic_write` in `framework/mlkit/study/store.py` of `hypotrail/hy
 source is not copied.
 """
 
+import ctypes
+import errno
 import json
 import os
+import sys
 import uuid
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
@@ -139,6 +142,27 @@ def replace_atomically(target: Path, data: bytes) -> None:
     _fsync_dir(target.parent)
 
 
+def _rename_new_directory(source: Path, target: Path) -> None:
+    """Rename a directory without replacing a destination created by another process."""
+    native = ctypes.CDLL(None, use_errno=True)
+    if sys.platform == "linux":
+        rename = getattr(native, "renameat2", None)
+        directory = -100  # AT_FDCWD
+        args = (directory, os.fsencode(source), directory, os.fsencode(target), 1)  # RENAME_NOREPLACE
+    elif sys.platform == "darwin":
+        rename = getattr(native, "renamex_np", None)
+        args = (os.fsencode(source), os.fsencode(target), 4)  # RENAME_EXCL
+    else:
+        rename = None
+    if rename is None:
+        raise OSError(errno.ENOTSUP, "exclusive directory rename unavailable", target)
+    if rename(*args) != 0:
+        error = ctypes.get_errno()
+        if error in (errno.EEXIST, errno.ENOTEMPTY):
+            raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), target)
+        raise OSError(error, os.strerror(error), target)
+
+
 def publish_directory(target: Path, files: dict[str, bytes]) -> None:
     """Stage a set of files beside a fresh output directory and publish them by one rename."""
     with TemporaryDirectory(prefix=".hypotrail-", dir=target.parent) as stage:
@@ -148,9 +172,7 @@ def publish_directory(target: Path, files: dict[str, bytes]) -> None:
             if PurePosixPath(name).name != name or name in ("", ".", ".."):
                 raise ValueError(f"invalid output name: {name!r}")
             replace_atomically(contents / name, data)
-        if target.exists() or target.is_symlink():
-            raise FileExistsError(target)
-        os.rename(contents, target)
+        _rename_new_directory(contents, target)
         _fsync_dir(target.parent)
 
 

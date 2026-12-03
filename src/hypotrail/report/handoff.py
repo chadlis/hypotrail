@@ -70,8 +70,10 @@ def render(reads: dict) -> tuple[dict[str, bytes], set[str]]:
     """Include the original words, their provenance, and only registered numeric citations."""
     journey = reads["journey"]
     records = reads["evidence"]["values"]["byId"]
+    fields = ("decision_id", "question_id", "question", "option_id", "option", "level",
+              "author", "source", "words", "applies", "cited_ids")
     decisions = [
-        {key: row.get(key) for key in ("decision_id", "question_id", "question", "option_id", "option", "level", "source", "words", "applies")}
+        {key: row.get(key) for key in fields}
         for row in reads["decisions"]["decisions"]
     ]
     citations = {}
@@ -109,6 +111,8 @@ def render(reads: dict) -> tuple[dict[str, bytes], set[str]]:
             chapters.append(_code_block(row["source"]))
         for text in (row["words"] or {}).get("texts", ()):
             chapters.append(_code_block(text))
+        if row["cited_ids"]:
+            chapters.append("Cited records:\n\n" + _code_block("\n".join(row["cited_ids"])))
     chapters.append("## Cited results")
     chapters.extend(_code_block(f'{item["text"]}\n{item["record_id"]} · {item["path"]}') for item in citations.values())
     chapters.append("## Limits")
