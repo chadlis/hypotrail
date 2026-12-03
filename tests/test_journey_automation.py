@@ -55,6 +55,9 @@ def test_an_automatic_walk_stops_sealed_and_each_default_can_be_reviewed(tmp_pat
         arguments = ("--option", "adopt")
         if proxy["question_id"] == "journey:success_criterion":
             arguments = ("--option", "change", "--value", "0.2")
+        if proxy["question_id"] == "journey:model_choice":
+            assert current["steps"]["current"]["step"] == "final_test"
+            arguments = ("--option", "change", "--value", "mean_baseline")
         result = command("journey", "answer", "--study", study, "--pause", pause["id"], *arguments,
                          "--channel", "chat_relayed", "--words", words, "--request-id", f"review-{index}",
                          "--read-sequence", str(current["write_sequence"]))
@@ -63,6 +66,10 @@ def test_an_automatic_walk_stops_sealed_and_each_default_can_be_reviewed(tmp_pat
         assert record["words"]["texts"] == [words] and proxy["decision_id"] in record["cited_ids"]
         if arguments[1] == "change":
             assert record["option_id"] != proxy["option_id"]
+        if proxy["question_id"] == "journey:model_choice":
+            assert record["option_id"] == "mean_baseline"
+            assert pause["value"]["id"] == proxy["option_id"]
+            assert "mean_baseline" in {choice["id"] for choice in pause["choice_options"]}
 
     final = command("journey", "--study", study, "--part", "all")
     assert final["automation"]["to_review"] == []
