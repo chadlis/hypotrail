@@ -113,14 +113,12 @@ def test_the_guide_checks_each_of_its_sentences_for_figures(walked):
 
 
 # The pause messages whose read gives no position line: #504 item 1, pinned (a pick is read through the read with the step
-# named). And the whole messages over spec v2 §4.3's "at most 150 words", which are not a defect: by the reading recorded on
-# chadlis/hypotrail#75 (comment 7326443261, D-643), the bound covers the guide's own words, which `message_findings` keeps
-# within 150, and the engine's texts it relays are not shortened.
+# named). The full messages over spec v2 §4.3's "at most 150 words" use an interim reading, pending owner review.
+# D-643 on chadlis/hypotrail#75 (comment 7326443261) applies the bound to the guide's own words. `message_findings`
+# keeps those words within 150, and the engine's relayed texts stay whole.
 LISTED = {
     "over_150_words": {"success_criterion", "model_variant"},
-    "no_position": {
-        'feature_availability = keep:["acceleration"]', "error_metric = rmse", "preprocessing = default", f"model_variant = {THREE}",
-    },
+    "no_position": set(),
 }
 
 

@@ -11,18 +11,18 @@ const baseline = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "..",
 const record = (tag: string, text: string, values: Record<string, string> = {}): DomRecord =>
   ({ tag, text, values, classes: [], data: Object.keys(values) });
 
-test("the approved list rejects a planted difference on a previously matching view", () => {
+test("the recorded list rejects a planted difference on a previously matching view", () => {
   const build = [record("p", "One more difference.", { "data-anchor": "now" })];
   const reference = [record("p", "One sentence.", { "data-anchor": "now" })];
   const planted = observeT29Differences("now", build, reference);
   assert.deepEqual(planted.differences, [
-    { check: "text", index: 0, anchor: "now", build: "One more difference.", reference: "One sentence." },
+    { check: "text", index: 0, buildIndex: 0, anchor: "now", build: "One more difference.", reference: "One sentence." },
   ]);
   assertT29AcceptedDifferences("now", baseline);
   assert.throws(() => assertT29AcceptedDifferences("now", { ...baseline, "02-prediction_time review": planted }));
 });
 
-test("the approved list still rejects a changed or removed exact difference", () => {
+test("the recorded list still rejects a changed or removed exact difference", () => {
   const key = "01-discover_data current";
   const original = baseline[key];
   const [first, ...rest] = original.differences;
@@ -31,30 +31,69 @@ test("the approved list still rejects a changed or removed exact difference", ()
   assert.throws(() => assertT29AcceptedDifferences("now", { ...baseline, [key]: changed }));
 });
 
-test("a later mismatch changes the lock even after the same structural error", () => {
-  const reference = [record("span", ""), record("p", "The established sentence.")];
-  const build = [record("div", ""), reference[1]];
-  const planted = [build[0], record("p", "A planted later mismatch.")];
-  const before = observeT29Differences("now", build, reference);
-  const after = observeT29Differences("now", planted, reference);
-  assert.deepEqual(before.differences, after.differences);
-  assert.notDeepEqual(before.projection, after.projection);
-});
-
-test("the document comparison stops at Path", () => {
-  const before = record("p", "Before.");
-  const path = record("section", "", { "data-block": "path" });
-  const reference = [before, path, record("p", "Later.")];
-  const build = [before, path, record("p", "Different later.")];
-  assert.deepEqual(observeT29Differences("document", build, reference), empty);
-});
-
-test("the document comparison rejects an extra record immediately before Path", () => {
-  const before = record("p", "Before.");
-  const extra = record("p", "An unlisted entry.");
-  const path = record("section", "", { "data-block": "path" });
-  const observed = observeT29Differences("document", [before, extra, path], [before, path]);
-  assert.deepEqual(observed.differences, [
-    { check: "structure", index: 1, anchor: null, build: "p", reference: "(none)" },
+test("reports the changed element and text after the structural mismatch", () => {
+  const reference = [record("span", "Old element."), record("p", "Reference text.")];
+  const build = [record("div", "New element."), record("p", "Build text.")];
+  assert.deepEqual(observeT29Differences("now", build, reference).differences, [
+    {
+      check: "structure", index: 0, buildIndex: 0, anchor: null,
+      reference: "span", build: "div", referenceText: "Old element.", buildText: "New element.",
+    },
+    { check: "text", index: 1, buildIndex: 1, anchor: null, reference: "Reference text.", build: "Build text." },
   ]);
+});
+
+test("compares Path and the document tail", () => {
+  const before = record("p", "Before.");
+  const marker = record("section", "", { "data-block": "path", "data-anchor": "path" });
+  const reference = [before, marker, record("p", "Later."), record("footer", "Two limits.")];
+  const build = [before, marker, record("p", "Different later."), record("footer", "Three limits.")];
+  assert.deepEqual(observeT29Differences("document", build, reference).differences, [
+    { check: "text", index: 2, buildIndex: 2, anchor: "path", reference: "Later.", build: "Different later." },
+    { check: "text", index: 3, buildIndex: 3, anchor: "path", reference: "Two limits.", build: "Three limits." },
+  ]);
+});
+
+test("aligns surviving records after a deletion and itemizes missing Path and tail records", () => {
+  const intro = record("p", "Before.");
+  const marker = record("section", "", { "data-block": "path", "data-anchor": "path" });
+  const footer = record("footer", "Footer.");
+  const reference = [intro, record("aside", "Unavailable."), footer, marker, record("p", "Path text.")];
+  const build = [intro, footer];
+  assert.deepEqual(observeT29Differences("document", build, reference).differences, [
+    {
+      check: "structure", index: 1, buildIndex: null, anchor: null,
+      reference: "aside", build: null, referenceText: "Unavailable.", buildText: null,
+    },
+    {
+      check: "structure", index: 3, buildIndex: null, anchor: "path",
+      reference: "section[data-block=path][data-anchor=path]", build: null, referenceText: "", buildText: null,
+    },
+    {
+      check: "structure", index: 4, buildIndex: null, anchor: "path",
+      reference: "p", build: null, referenceText: "Path text.", buildText: null,
+    },
+  ]);
+});
+
+test("reports an extra record without shifting the aligned number comparison", () => {
+  const intro = record("p", "Before.");
+  const reference = [intro, record("p", "Count: 318.")];
+  const build = [intro, record("aside", "An extra record."), record("p", "Count: 400.")];
+  assert.deepEqual(observeT29Differences("document", build, reference).differences, [
+    {
+      check: "structure", index: null, buildIndex: 1, anchor: null,
+      reference: null, build: "aside", referenceText: null, buildText: "An extra record.",
+    },
+    { check: "number", index: 1, buildIndex: 2, anchor: null, numberIndex: 0, reference: "318", build: "400" },
+  ]);
+});
+
+test("distinguishes an identical numeric difference in two different slots", () => {
+  const view = (text: string) => [record("p", text)];
+  const reference = view("Samples: 318, 318.");
+  const first = observeT29Differences("document", view("Samples: 400, 318."), reference);
+  const second = observeT29Differences("document", view("Samples: 318, 400."), reference);
+  assert.equal(first.differences[0].check === "number" && first.differences[0].numberIndex, 0);
+  assert.equal(second.differences[0].check === "number" && second.differences[0].numberIndex, 1);
 });

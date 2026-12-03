@@ -299,6 +299,17 @@ def test_a_decision_uses_one_quoted_restatement_and_only_the_closed_question():
         "For a `decision`, quote the restatement exactly once. Use only the last line of `question` for "
         "the closed question. Leave all earlier lines of `question` out of the message."
     ) in instructions
+    assert (
+        "When a decision has a separate `pause.proposal`, present the panel line if supplied, position, digest, "
+        "evidence and recommendation in their existing order in chat. Then relay the proposal word for word "
+        "and open the picker with the quoted restatement and the closed question."
+    ) in instructions
+    _, proposal, picker = json.loads((TWIN / "02-prediction_time.chat.json").read_text(encoding="utf-8"))
+    assert proposal["t"] == "agent"
+    assert any(part.get("text", "").startswith("Proposal on the prediction moment:") for part in proposal["parts"])
+    assert picker["t"] == "picker"
+    assert picker["question"].splitlines()[-1] == "Do you adopt this decision?"
+    assert "The picker has one quoted restatement, even if the separate proposal also states it." in instructions
 
 
 def test_a_typed_continue_at_an_action_pause_preserves_the_persons_words():
@@ -316,6 +327,11 @@ def test_a_closed_picker_or_cancelled_confirmation_reopens_the_same_picker():
         'say "Nothing is recorded yet: here is the decision again." once, then reopen the same picker.'
     ) in instructions
     assert "Do not ask for a typed answer in either case." in instructions
+    assert (
+        "In both cases, put that sentence once inside the reopened picker's visible question, "
+        "after the panel line if present and before the rest of the pause."
+    ) in instructions
+    assert "The limit on repeating an option menu applies to a typed reply that decides nothing." in instructions
 
 
 def test_planned_work_without_a_pause_does_not_ask_for_another_reply():
@@ -358,6 +374,7 @@ def test_a_cancelled_advance_does_not_reopen_the_recorded_decision():
         "planned work did not start. Do not retry it without the person asking to continue."
     ) in instructions
     assert "Keep any Decision already recorded and do not reopen its picker." in instructions
+    assert "Give that sentence in visible chat and ask one question about what the person wants to do next." in instructions
 
 
 @pytest.mark.parametrize("name", ["07-structural_eda", "10-models"])
@@ -380,6 +397,7 @@ def test_a_pause_omits_a_recommendation_line_when_none_is_supplied_or_the_digest
     instructions = guide()
     assert "If `recommended` is null, omit the recommendation line without explaining its absence." in instructions
     assert 'If `digest` already contains "Recommended:" text, keep it in place and do not add another recommendation.' in instructions
+    assert "Never compose a separate recommendation line from the digest, evidence, or options." in instructions
 
 
 def test_a_decision_picker_keeps_the_cores_recommendation_on_the_option_it_marks():
@@ -397,6 +415,30 @@ def test_the_data_card_preserves_a_counted_look_at_the_target():
     assert (
         "When the data card describes its sample as a counted look at the target, say that it reads the target "
         'and that the look is counted. Never describe that sample as "without the target".'
+    ) in guide()
+
+
+def test_the_data_card_fold_is_shown_before_the_picker():
+    _, presentation, picker = json.loads((TWIN / "01-discover_data.chat.json").read_text(encoding="utf-8"))
+    _, recap, digest, fold = presentation["parts"]
+    assert presentation["t"] == "agent"
+    assert recap["text"].startswith("The plan, in order:")
+    assert digest["text"].startswith("Step 0, discover the data.")
+    assert fold["fold"] and fold["pre"]
+    assert (picker["t"], picker["kind"]) == ("picker", "action")
+    assert (
+        "At the first Data pause, present the panel line if supplied, the plan recap, the digest, and the data card in that order. "
+        "Show the complete fold under its returned title with the data card before opening the picker. "
+        "Do not repeat the first-step presentation in the picker question."
+    ) in guide()
+
+
+def test_a_typed_adoption_can_restate_the_same_prediction_moment():
+    assert (
+        "When your last question offered the engine's declared prediction moment, an explicit adoption may repeat it in the person's own words. "
+        "For that adoption, pass the complete reply as `words` and omit `restatement` and `moment_message`. "
+        "If the reply is ambiguous, ask which moment they mean before recording anything. "
+        "Follow the separate confirmation rule below for a moment proposed by the person."
     ) in guide()
 
 

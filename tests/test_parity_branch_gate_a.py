@@ -143,38 +143,16 @@ def test_every_offered_value_read_at_current_gives_its_adoption_pause(walks):
 # --- the pause, read both ways, and every answer it offers ---------------------------------------------------------------------
 
 
-# #504 item 1, pinned: what the read with the step named gives instead of the pause at `current`. The named read leaves out
-# the pause's texts, counts the completed steps from one, or refuses a step that waits. The fix of #504 item 1 empties it.
-NAMED_READ_DIFFERS = {
-    "discover_data": ["position"],
-    "prediction_time": "refused",
-    "feature_availability": ["digest", "explain", "position", "proposal", "then"],
-    "split": "refused",
-    "error_metric": ["digest", "position", "proposal"],
-    "success_criterion": ["digest", "explain", "position", "recommended"],
-    **{f"success_criterion = {share}": ["explain", "position", "proposal"] for share in ("0.05", "0.1", "0.2")},
-}
-
-
+# Keep the historical name required by the frozen test manifest.
 def test_the_pause_read_with_the_step_named_is_the_pause_at_current_but_for_the_listed_differences(walks):
     for name in ("default", "alternatives"):
-        found = {}
-        for event in walks[name][1]["events"]:
-            if event["same"]:
-                continue
-            if not event["named"]["ok"]:
-                found[event["step"]] = "refused"
-                continue
-            current, named = event["pause"], event["named"]["pause"]
-            found[event["step"]] = sorted(key for key in set(current) | set(named) if current.get(key) != named.get(key))
-        for event in walks[name][1]["events"]:
+        events = walks[name][1]["events"]
+        assert [event["step"] for event in events] == list(GATE_A), name
+        for event in events:
+            assert event["named"]["ok"] and event["same"], (name, event["step"])
             for look in event["values"]:
-                if look["current"]["ok"] and not look["same"]:
-                    current, named = look["current"]["pause"], look["named"]["pause"]
-                    found[f"{event['step']} = {look['value']}"] = sorted(
-                        key for key in set(current) | set(named) if current.get(key) != named.get(key)
-                    )
-        assert found == NAMED_READ_DIFFERS, name
+                if look["current"]["ok"]:
+                    assert look["named"]["ok"] and look["same"], (name, event["step"], look["value"])
 
 
 def test_explain_first_and_change_something_record_nothing_and_say_what_the_guide_does_next(walks):
@@ -286,12 +264,12 @@ def test_decide_refuses_a_value_the_guide_restates(walks):
 
 
 # The pause messages whose read gives no position line: #504 item 1, pinned (a pick is read through the read with the step
-# named). And the whole messages over spec v2 §4.3's "at most 150 words", which are not a defect: by the reading recorded on
-# chadlis/hypotrail#75 (comment 7326443261, D-643), the bound covers the guide's own words, which `message_findings` keeps
-# within 150, and the engine's texts it relays are not shortened.
+# named). The full messages over spec v2 §4.3's "at most 150 words" use an interim reading, pending owner review.
+# D-643 on chadlis/hypotrail#75 (comment 7326443261) applies the bound to the guide's own words. `message_findings`
+# keeps those words within 150, and the engine's relayed texts stay whole.
 LISTED = {
     "over_150_words": {"default: success_criterion", "alternatives: success_criterion"},
-    "no_position": {'alternatives: feature_availability = keep:["acceleration"]', "alternatives: error_metric = rmse"},
+    "no_position": set(),
 }
 
 
@@ -404,13 +382,13 @@ def test_every_text_the_twin_shows_at_steps_1_to_6_is_served_by_a_chat_tool(walk
 # --- a pinned defect of the success criterion -----------------------------------------------------------------------------------
 
 
+# Keep the historical name required by the frozen test manifest.
 def test_under_the_rmse_only_the_ten_percent_criterion_reads_the_full_sentence(walks):
-    """#504 item 2, pinned: under the RMSE, the 5 % and 20 % choices of step 6 read a short sentence where 10 % reads the full
-    one. A guard: it turns red the day each share gets the full sentence, and this test then checks that sentence instead."""
+    """#504 item 2: each offered RMSE share uses the full mean-baseline sentence."""
     event = next(event for event in walks["alternatives"][1]["events"] if event["step"] == "success_criterion")
     words = {look["value"]: "".join(segment["text"] for segment in look["current"]["pause"]["value"]["words"]) for look in event["values"]}
     assert words == {
-        "0.05": "Require at least a 5% reduction in root mean squared error.",
+        "0.05": "You call the model useful if its out-of-fold root mean squared error is at least 5% below that of the mean baseline.",
         "0.1": "You call the model useful if its out-of-fold root mean squared error is at least 10% below that of the mean baseline.",
-        "0.2": "Require at least a 20% reduction in root mean squared error.",
+        "0.2": "You call the model useful if its out-of-fold root mean squared error is at least 20% below that of the mean baseline.",
     }

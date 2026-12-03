@@ -7,1241 +7,2589 @@
     "head": "c0203530cf9e894027d0285923c9cfe1f063c724",
     "clientJob": 144062392097
   },
+  "originalRecord": "https://github.com/chadlis/hypotrail/blob/2f7fb668a57ae0cd4f4aaa3a5869854077934bd4/docs/parity/t29-accepted-differences.json",
+  "coverageDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7390150930",
   "scopes": {
     "now": {
       "01-discover_data current": {
         "differences": [
           {
-            "check": "number",
             "index": 41,
+            "buildIndex": 41,
             "anchor": "now",
-            "reference": "318",
-            "build": "400"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
           },
           {
-            "check": "structure",
             "index": 69,
+            "buildIndex": 69,
             "anchor": "now",
+            "check": "structure",
+            "build": "p.sc-pending[data-status]",
             "reference": "div.sc-readx[data-reading]",
-            "build": "p.sc-pending[data-status]"
+            "buildText": "Not computed yet.",
+            "referenceText": ""
           }
-        ],
-        "projection": {
-          "build": "4617ec80ed1761cb8eaadf978ba6f7e2c8aa16e6499c2c87d4f60e880a4edc9a",
-          "reference": "3aac3e227f17b29142c197098edebbb07238ba46953b8151293f46de4d66be2d"
-        }
+        ]
       },
       "01-discover_data review": {
         "differences": [
           {
-            "check": "text",
             "index": 45,
+            "buildIndex": 45,
             "anchor": "now",
-            "reference": "At the proposed moment, known columns: ; columns of the question-mark lane: . The target is measured only at the last milestone.",
-            "build": "By the case's availability, known columns: ; undocumented columns: ."
+            "check": "text",
+            "build": "By the case's availability, known columns: ; undocumented columns: .",
+            "reference": "At the proposed moment, known columns: ; columns of the question-mark lane: . The target is measured only at the last milestone."
           },
           {
-            "check": "text",
             "index": 52,
+            "buildIndex": 52,
             "anchor": "now",
-            "reference": "The moment fixes the list of allowed columns; a column known after it would be a leak, information the model would not have when it serves.",
-            "build": "The moment fixes the list of allowed columns; a column known after it would be a leak."
+            "check": "text",
+            "build": "The moment fixes the list of allowed columns; a column known after it would be a leak.",
+            "reference": "The moment fixes the list of allowed columns; a column known after it would be a leak, information the model would not have when it serves."
           },
           {
-            "check": "text",
             "index": 55,
+            "buildIndex": 55,
             "anchor": "now",
-            "reference": "These milestones are a hypothesis of the scenario, not a fact of the data; the timeline does not prove when each column was known.",
-            "build": "The case declares the availability; nothing in the data proves it."
+            "check": "text",
+            "build": "The case declares the availability; nothing in the data proves it.",
+            "reference": "These milestones are a hypothesis of the scenario, not a fact of the data; the timeline does not prove when each column was known."
           }
         ]
       },
       "02-prediction_time current": {
         "differences": [
           {
-            "check": "text",
             "index": 45,
+            "buildIndex": 45,
             "anchor": "now",
-            "reference": "At the proposed moment, known columns: ; columns of the question-mark lane: . The target is measured only at the last milestone.",
-            "build": "By the case's availability, known columns: ; undocumented columns: ."
+            "check": "text",
+            "build": "By the case's availability, known columns: ; undocumented columns: .",
+            "reference": "At the proposed moment, known columns: ; columns of the question-mark lane: . The target is measured only at the last milestone."
           },
           {
-            "check": "text",
             "index": 52,
+            "buildIndex": 52,
             "anchor": "now",
-            "reference": "The moment fixes the list of allowed columns; a column known after it would be a leak, information the model would not have when it serves.",
-            "build": "The moment fixes the list of allowed columns; a column known after it would be a leak."
+            "check": "text",
+            "build": "The moment fixes the list of allowed columns; a column known after it would be a leak.",
+            "reference": "The moment fixes the list of allowed columns; a column known after it would be a leak, information the model would not have when it serves."
           },
           {
-            "check": "text",
             "index": 55,
+            "buildIndex": 55,
             "anchor": "now",
-            "reference": "These milestones are a hypothesis of the scenario, not a fact of the data; the timeline does not prove when each column was known.",
-            "build": "The case declares the availability; nothing in the data proves it."
+            "check": "text",
+            "build": "The case declares the availability; nothing in the data proves it.",
+            "reference": "These milestones are a hypothesis of the scenario, not a fact of the data; the timeline does not prove when each column was known."
           }
         ]
       },
       "03-feature_availability review": {
         "differences": [
           {
-            "check": "number",
             "index": 9,
+            "buildIndex": 9,
             "anchor": "now",
-            "reference": "80",
-            "build": "40"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
           },
           {
-            "check": "number",
             "index": 9,
+            "buildIndex": 9,
             "anchor": "now",
-            "reference": "318",
-            "build": "400"
+            "check": "number",
+            "numberIndex": 1,
+            "build": "400",
+            "reference": "318"
           },
           {
-            "check": "number",
             "index": 42,
+            "buildIndex": 42,
             "anchor": "now",
-            "reference": "318",
-            "build": "400"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
           },
           {
-            "check": "text",
             "index": 50,
+            "buildIndex": 50,
             "anchor": "now",
-            "reference": "The  sealed rows were drawn at random within  bands of the target; the  others are the development rows.",
-            "build": "The  sealed rows were drawn when the study was created; the  others are the development rows. The draw is recorded, not drawn here."
+            "check": "text",
+            "build": "The  sealed rows were drawn when the study was created; the  others are the development rows. The draw is recorded, not drawn here.",
+            "reference": "The  sealed rows were drawn at random within  bands of the target; the  others are the development rows."
           },
           {
-            "check": "number",
             "index": 52,
+            "buildIndex": 52,
             "anchor": "now",
-            "reference": "80",
-            "build": "40"
-          },
-          {
             "check": "number",
-            "index": 54,
-            "anchor": "now",
-            "reference": "5",
-            "build": "400"
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
           },
           {
-            "check": "structure",
-            "index": 55,
+            "index": 54,
+            "buildIndex": 54,
             "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "5"
+          },
+          {
+            "index": 55,
+            "buildIndex": null,
+            "anchor": "now",
+            "check": "structure",
+            "build": null,
             "reference": "b",
-            "build": "p.sc-r2[data-part]"
+            "buildText": null,
+            "referenceText": ""
+          },
+          {
+            "index": 56,
+            "buildIndex": null,
+            "anchor": "now",
+            "check": "structure",
+            "build": null,
+            "reference": "data[data-path][data-result-id][data-value]",
+            "buildText": null,
+            "referenceText": "318"
+          },
+          {
+            "index": 59,
+            "buildIndex": 57,
+            "anchor": "now",
+            "check": "text",
+            "build": "No step of the study has read the sealed rows; they stay aside for the final test.",
+            "reference": "The final test covers the whole range of the target; its figure will not come from an easy corner of the data."
+          },
+          {
+            "index": 62,
+            "buildIndex": 60,
+            "anchor": "now",
+            "check": "text",
+            "build": "The record does not show the counts per band of the target.",
+            "reference": "The sealed rows come from the same period as the others and say nothing of later rows. The drawing shows no target value."
+          },
+          {
+            "index": 77,
+            "buildIndex": 75,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 81,
+            "buildIndex": 79,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
           }
-        ],
-        "projection": {
-          "build": "bdb1bbe64c5665967ab3b80d70bc648524c35c67e71dec5028741cf352723fb3",
-          "reference": "a08d74a7083e060663945acf3a0062dd21ec4f330fd1f6a41c42ab1a9eef0b96"
-        }
+        ]
       },
       "04-split current": {
         "differences": [
           {
-            "check": "number",
             "index": 9,
+            "buildIndex": 9,
             "anchor": "now",
-            "reference": "80",
-            "build": "40"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
           },
           {
-            "check": "number",
             "index": 9,
+            "buildIndex": 9,
             "anchor": "now",
-            "reference": "318",
-            "build": "400"
+            "check": "number",
+            "numberIndex": 1,
+            "build": "400",
+            "reference": "318"
           },
           {
-            "check": "number",
             "index": 42,
+            "buildIndex": 42,
             "anchor": "now",
-            "reference": "318",
-            "build": "400"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
           },
           {
-            "check": "text",
             "index": 50,
+            "buildIndex": 50,
             "anchor": "now",
-            "reference": "The  sealed rows were drawn at random within  bands of the target; the  others are the development rows.",
-            "build": "The  sealed rows were drawn when the study was created; the  others are the development rows. The draw is recorded, not drawn here."
+            "check": "text",
+            "build": "The  sealed rows were drawn when the study was created; the  others are the development rows. The draw is recorded, not drawn here.",
+            "reference": "The  sealed rows were drawn at random within  bands of the target; the  others are the development rows."
           },
           {
-            "check": "number",
             "index": 52,
+            "buildIndex": 52,
             "anchor": "now",
-            "reference": "80",
-            "build": "40"
-          },
-          {
             "check": "number",
-            "index": 54,
-            "anchor": "now",
-            "reference": "5",
-            "build": "400"
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
           },
           {
-            "check": "structure",
-            "index": 55,
+            "index": 54,
+            "buildIndex": 54,
             "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "5"
+          },
+          {
+            "index": 55,
+            "buildIndex": null,
+            "anchor": "now",
+            "check": "structure",
+            "build": null,
             "reference": "b",
-            "build": "p.sc-r2[data-part]"
+            "buildText": null,
+            "referenceText": ""
+          },
+          {
+            "index": 56,
+            "buildIndex": null,
+            "anchor": "now",
+            "check": "structure",
+            "build": null,
+            "reference": "data[data-path][data-result-id][data-value]",
+            "buildText": null,
+            "referenceText": "318"
+          },
+          {
+            "index": 59,
+            "buildIndex": 57,
+            "anchor": "now",
+            "check": "text",
+            "build": "No step of the study has read the sealed rows; they stay aside for the final test.",
+            "reference": "The final test covers the whole range of the target; its figure will not come from an easy corner of the data."
+          },
+          {
+            "index": 62,
+            "buildIndex": 60,
+            "anchor": "now",
+            "check": "text",
+            "build": "The record does not show the counts per band of the target.",
+            "reference": "The sealed rows come from the same period as the others and say nothing of later rows. The drawing shows no target value."
+          },
+          {
+            "index": 77,
+            "buildIndex": 75,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 81,
+            "buildIndex": 79,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
           }
-        ],
-        "projection": {
-          "build": "bdb1bbe64c5665967ab3b80d70bc648524c35c67e71dec5028741cf352723fb3",
-          "reference": "a08d74a7083e060663945acf3a0062dd21ec4f330fd1f6a41c42ab1a9eef0b96"
-        }
+        ]
       },
       "05-error_metric review": {
         "differences": [
           {
-            "check": "text",
             "index": 23,
+            "buildIndex": 23,
             "anchor": "now",
-            "reference": "Do you adopt this decision?",
-            "build": "Which error (MAE by default, or RMSE), and which minimum reduction of the baseline's error, would make the model worth using?"
+            "check": "text",
+            "build": "Which error (MAE by default, or RMSE), and which minimum reduction of the baseline's error, would make the model worth using?",
+            "reference": "Do you adopt this decision?"
           },
           {
-            "check": "text",
             "index": 26,
+            "buildIndex": 26,
             "anchor": "now",
-            "reference": "I adopt this decision",
-            "build": "5% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.95 E mpg."
+            "check": "text",
+            "build": "5% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.95 E mpg.",
+            "reference": "I adopt this decision"
           },
           {
-            "check": "text",
             "index": 27,
+            "buildIndex": 27,
             "anchor": "now",
-            "reference": "Change something",
-            "build": "10% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.90 E mpg."
-          },
-          {
             "check": "text",
-            "index": 28,
-            "anchor": "now",
-            "reference": "Explain first",
-            "build": "20% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.80 E mpg."
+            "build": "10% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.90 E mpg.",
+            "reference": "Change something"
           },
           {
-            "check": "structure",
-            "index": 73,
+            "index": 28,
+            "buildIndex": 28,
             "anchor": "now",
+            "check": "text",
+            "build": "20% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.80 E mpg.",
+            "reference": "Explain first"
+          },
+          {
+            "index": 73,
+            "buildIndex": null,
+            "anchor": "now",
+            "check": "structure",
+            "build": null,
             "reference": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "build": "(none)"
+            "buildText": null,
+            "referenceText": ""
           }
-        ],
-        "projection": {
-          "build": "568b5abe9f3de0d87e6145aad7fb59b3f7cb15a3ea12e8b1fbb3b293e3e08da3",
-          "reference": "678d97e318ad1537e7e54d82e4f1bebf3ede9518776a0ec803bfb7702da6d32c"
-        }
+        ]
       },
       "06-success_criterion current": {
         "differences": [
           {
-            "check": "text",
             "index": 23,
+            "buildIndex": 23,
             "anchor": "now",
-            "reference": "Do you adopt this decision?",
-            "build": "Which error (MAE by default, or RMSE), and which minimum reduction of the baseline's error, would make the model worth using?"
+            "check": "text",
+            "build": "Which error (MAE by default, or RMSE), and which minimum reduction of the baseline's error, would make the model worth using?",
+            "reference": "Do you adopt this decision?"
           },
           {
-            "check": "text",
             "index": 26,
+            "buildIndex": 26,
             "anchor": "now",
-            "reference": "I adopt this decision",
-            "build": "5% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.95 E mpg."
+            "check": "text",
+            "build": "5% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.95 E mpg.",
+            "reference": "I adopt this decision"
           },
           {
-            "check": "text",
             "index": 27,
+            "buildIndex": 27,
             "anchor": "now",
-            "reference": "Change something",
-            "build": "10% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.90 E mpg."
-          },
-          {
             "check": "text",
-            "index": 28,
-            "anchor": "now",
-            "reference": "Explain first",
-            "build": "20% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.80 E mpg."
+            "build": "10% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.90 E mpg.",
+            "reference": "Change something"
           },
           {
-            "check": "structure",
-            "index": 73,
+            "index": 28,
+            "buildIndex": 28,
             "anchor": "now",
+            "check": "text",
+            "build": "20% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.80 E mpg.",
+            "reference": "Explain first"
+          },
+          {
+            "index": 73,
+            "buildIndex": null,
+            "anchor": "now",
+            "check": "structure",
+            "build": null,
             "reference": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "build": "(none)"
+            "buildText": null,
+            "referenceText": ""
           }
-        ],
-        "projection": {
-          "build": "568b5abe9f3de0d87e6145aad7fb59b3f7cb15a3ea12e8b1fbb3b293e3e08da3",
-          "reference": "678d97e318ad1537e7e54d82e4f1bebf3ede9518776a0ec803bfb7702da6d32c"
-        }
+        ]
       },
       "06-success_criterion review": {
         "differences": [
           {
-            "check": "number",
             "index": 34,
+            "buildIndex": 34,
             "anchor": "now",
-            "reference": "318",
-            "build": "400"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
           }
         ]
       },
       "07-structural_eda current": {
         "differences": [
           {
-            "check": "number",
             "index": 34,
+            "buildIndex": 34,
             "anchor": "now",
-            "reference": "318",
-            "build": "400"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
           }
         ]
       },
       "07-structural_eda review": {
         "differences": [
           {
-            "check": "number",
             "index": 42,
+            "buildIndex": 42,
             "anchor": "now",
-            "reference": "318",
-            "build": "400"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
           },
           {
-            "check": "number",
             "index": 52,
+            "buildIndex": 52,
             "anchor": "now",
-            "reference": "1.05",
-            "build": "1.08"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "1.08",
+            "reference": "1.05"
           },
           {
-            "check": "number",
             "index": 61,
+            "buildIndex": 61,
             "anchor": "now",
-            "reference": "17",
-            "build": "20"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "20",
+            "reference": "17"
           },
           {
-            "check": "number",
             "index": 82,
+            "buildIndex": 82,
             "anchor": "now",
-            "reference": "15",
-            "build": "18"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "18",
+            "reference": "15"
           }
         ]
       },
       "08-preprocessing current": {
         "differences": [
           {
-            "check": "number",
             "index": 42,
+            "buildIndex": 42,
             "anchor": "now",
-            "reference": "318",
-            "build": "400"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
           },
           {
-            "check": "number",
             "index": 52,
+            "buildIndex": 52,
             "anchor": "now",
-            "reference": "1.05",
-            "build": "1.08"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "1.08",
+            "reference": "1.05"
           },
           {
-            "check": "number",
             "index": 61,
+            "buildIndex": 61,
             "anchor": "now",
-            "reference": "17",
-            "build": "20"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "20",
+            "reference": "17"
           },
           {
-            "check": "number",
             "index": 82,
+            "buildIndex": 82,
             "anchor": "now",
-            "reference": "15",
-            "build": "18"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "18",
+            "reference": "15"
           }
         ]
       },
       "08-preprocessing review": {
         "differences": [
           {
-            "check": "number",
             "index": 37,
+            "buildIndex": 37,
             "anchor": "now",
-            "reference": "318",
-            "build": "400"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
           },
           {
-            "check": "number",
             "index": 37,
+            "buildIndex": 37,
             "anchor": "now",
-            "reference": "1",
-            "build": "0"
+            "check": "number",
+            "numberIndex": 1,
+            "build": "0",
+            "reference": "1"
           }
         ]
       },
       "09-train_eda current": {
         "differences": [
           {
-            "check": "number",
             "index": 46,
+            "buildIndex": 46,
             "anchor": "now",
-            "reference": "318",
-            "build": "400"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
           },
           {
-            "check": "number",
             "index": 46,
+            "buildIndex": 46,
             "anchor": "now",
-            "reference": "8",
-            "build": "7"
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "8"
           },
           {
-            "check": "number",
             "index": 56,
+            "buildIndex": 56,
             "anchor": "now",
-            "reference": "9.0",
-            "build": "15.9"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "15.9",
+            "reference": "9.0"
           },
           {
-            "check": "number",
             "index": 58,
+            "buildIndex": 58,
             "anchor": "now",
-            "reference": "46.6",
-            "build": "84.8"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "84.8",
+            "reference": "46.6"
           },
           {
-            "check": "number",
             "index": 60,
+            "buildIndex": 60,
             "anchor": "now",
-            "reference": "23.0",
-            "build": "38.6"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "38.6",
+            "reference": "23.0"
           },
           {
-            "check": "number",
             "index": 62,
+            "buildIndex": 62,
             "anchor": "now",
-            "reference": "318",
-            "build": "400"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
           },
           {
-            "check": "number",
             "index": 67,
+            "buildIndex": 67,
             "anchor": "now",
-            "reference": "17.1",
-            "build": "30.5"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "30.5",
+            "reference": "17.1"
           },
           {
-            "check": "number",
             "index": 69,
+            "buildIndex": 69,
             "anchor": "now",
-            "reference": "29.0",
-            "build": "47.8"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "47.8",
+            "reference": "29.0"
           },
           {
-            "check": "number",
             "index": 71,
+            "buildIndex": 71,
             "anchor": "now",
-            "reference": "23.5",
-            "build": "39.9"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "39.9",
+            "reference": "23.5"
           },
           {
-            "check": "number",
             "index": 75,
+            "buildIndex": 75,
             "anchor": "now",
-            "reference": "21",
-            "build": "24"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "24",
+            "reference": "21"
           },
           {
-            "check": "text",
             "index": 89,
+            "buildIndex": 89,
             "anchor": "now",
-            "reference": "Along weight, the mean of mpg goes from  in the lowest band to  in the highest.",
-            "build": "Along horsepower, the mean of mpg goes from  in the lowest band to  in the highest."
-          },
-          {
-            "check": "number",
-            "index": 91,
-            "anchor": "now",
-            "reference": "33.2",
-            "build": "32.0"
-          },
-          {
-            "check": "number",
-            "index": 93,
-            "anchor": "now",
-            "reference": "14.3",
-            "build": "54.8"
-          },
-          {
-            "check": "number",
-            "index": 100,
-            "anchor": "now",
-            "reference": "31",
-            "build": "32"
-          },
-          {
             "check": "text",
+            "build": "Along horsepower, the mean of mpg goes from  in the lowest band to  in the highest.",
+            "reference": "Along weight, the mean of mpg goes from  in the lowest band to  in the highest."
+          },
+          {
+            "index": 91,
+            "buildIndex": 91,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "32.0",
+            "reference": "33.2"
+          },
+          {
+            "index": 93,
+            "buildIndex": 93,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "54.8",
+            "reference": "14.3"
+          },
+          {
+            "index": 100,
+            "buildIndex": 100,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "32",
+            "reference": "31"
+          },
+          {
             "index": 114,
+            "buildIndex": 114,
             "anchor": "now",
-            "reference": " pairs of predictors reach  or more in absolute value; the strongest, displacement and weight, reach .",
-            "build": " pairs of predictors reach  or more in absolute value; the strongest, cylinders and origin, reach ."
+            "check": "text",
+            "build": " pairs of predictors reach  or more in absolute value; the strongest, cylinders and origin, reach .",
+            "reference": " pairs of predictors reach  or more in absolute value; the strongest, displacement and weight, reach ."
           },
           {
-            "check": "number",
             "index": 116,
+            "buildIndex": 116,
             "anchor": "now",
-            "reference": "6",
-            "build": "1"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "1",
+            "reference": "6"
           },
           {
-            "check": "number",
             "index": 120,
+            "buildIndex": 120,
             "anchor": "now",
-            "reference": "0.94",
-            "build": "1.00"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "1.00",
+            "reference": "0.94"
           },
           {
-            "check": "number",
             "index": 127,
+            "buildIndex": 127,
             "anchor": "now",
-            "reference": "35",
-            "build": "38"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "38",
+            "reference": "35"
           }
         ]
       },
       "09-train_eda review": {
         "differences": [
           {
-            "check": "number",
             "index": 49,
+            "buildIndex": 49,
             "anchor": "now",
-            "reference": "318",
-            "build": "400"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
           },
           {
-            "check": "number",
             "index": 49,
+            "buildIndex": 49,
             "anchor": "now",
-            "reference": "9",
-            "build": "7"
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "9"
           },
           {
-            "check": "text",
             "index": 57,
+            "buildIndex": 57,
             "anchor": "now",
-            "reference": "Along horsepower, the mean residual by band goes from  to  mpg.",
-            "build": "Along weight, the mean residual by band goes from  to  mpg."
+            "check": "text",
+            "build": "Along weight, the mean residual by band goes from  to  mpg.",
+            "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
           },
           {
-            "check": "number",
             "index": 59,
+            "buildIndex": 59,
             "anchor": "now",
-            "reference": "-2.4",
-            "build": "-3.5"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "-3.5",
+            "reference": "-2.4"
           },
           {
-            "check": "number",
             "index": 61,
+            "buildIndex": 61,
             "anchor": "now",
-            "reference": "2.0",
-            "build": "3.5"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "3.5",
+            "reference": "2.0"
           },
           {
-            "check": "number",
             "index": 70,
+            "buildIndex": 70,
             "anchor": "now",
-            "reference": "49",
-            "build": "56"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "56",
+            "reference": "49"
           }
         ]
       },
       "10-models current": {
         "differences": [
           {
-            "check": "number",
             "index": 49,
+            "buildIndex": 49,
             "anchor": "now",
-            "reference": "318",
-            "build": "400"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
           },
           {
-            "check": "number",
             "index": 49,
+            "buildIndex": 49,
             "anchor": "now",
-            "reference": "9",
-            "build": "7"
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "9"
           },
           {
-            "check": "text",
             "index": 57,
+            "buildIndex": 57,
             "anchor": "now",
-            "reference": "Along horsepower, the mean residual by band goes from  to  mpg.",
-            "build": "Along weight, the mean residual by band goes from  to  mpg."
+            "check": "text",
+            "build": "Along weight, the mean residual by band goes from  to  mpg.",
+            "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
           },
           {
-            "check": "number",
             "index": 59,
+            "buildIndex": 59,
             "anchor": "now",
-            "reference": "-2.4",
-            "build": "-3.5"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "-3.5",
+            "reference": "-2.4"
           },
           {
-            "check": "number",
             "index": 61,
+            "buildIndex": 61,
             "anchor": "now",
-            "reference": "2.0",
-            "build": "3.5"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "3.5",
+            "reference": "2.0"
           },
           {
-            "check": "number",
             "index": 70,
+            "buildIndex": 70,
             "anchor": "now",
-            "reference": "49",
-            "build": "56"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "56",
+            "reference": "49"
           }
         ]
       },
       "10-models review": {
         "differences": [
           {
-            "check": "number",
             "index": 49,
+            "buildIndex": 49,
             "anchor": "now",
-            "reference": "318",
-            "build": "400"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
           },
           {
-            "check": "number",
             "index": 49,
+            "buildIndex": 49,
             "anchor": "now",
-            "reference": "9",
-            "build": "7"
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "9"
           },
           {
-            "check": "text",
             "index": 57,
+            "buildIndex": 57,
             "anchor": "now",
-            "reference": "Along horsepower, the mean residual by band goes from  to  mpg.",
-            "build": "Along weight, the mean residual by band goes from  to  mpg."
+            "check": "text",
+            "build": "Along weight, the mean residual by band goes from  to  mpg.",
+            "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
           },
           {
-            "check": "number",
             "index": 59,
+            "buildIndex": 59,
             "anchor": "now",
-            "reference": "-2.4",
-            "build": "-3.5"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "-3.5",
+            "reference": "-2.4"
           },
           {
-            "check": "number",
             "index": 61,
+            "buildIndex": 61,
             "anchor": "now",
-            "reference": "2.0",
-            "build": "3.5"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "3.5",
+            "reference": "2.0"
           },
           {
-            "check": "number",
             "index": 70,
+            "buildIndex": 70,
             "anchor": "now",
-            "reference": "49",
-            "build": "56"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "56",
+            "reference": "49"
           }
         ]
       },
       "11-model_variant current": {
         "differences": [
           {
-            "check": "number",
             "index": 49,
+            "buildIndex": 49,
             "anchor": "now",
-            "reference": "318",
-            "build": "400"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
           },
           {
-            "check": "number",
             "index": 49,
+            "buildIndex": 49,
             "anchor": "now",
-            "reference": "9",
-            "build": "7"
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "9"
           },
           {
-            "check": "text",
             "index": 57,
+            "buildIndex": 57,
             "anchor": "now",
-            "reference": "Along horsepower, the mean residual by band goes from  to  mpg.",
-            "build": "Along weight, the mean residual by band goes from  to  mpg."
+            "check": "text",
+            "build": "Along weight, the mean residual by band goes from  to  mpg.",
+            "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
           },
           {
-            "check": "number",
             "index": 59,
+            "buildIndex": 59,
             "anchor": "now",
-            "reference": "-2.4",
-            "build": "-3.5"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "-3.5",
+            "reference": "-2.4"
           },
           {
-            "check": "number",
             "index": 61,
+            "buildIndex": 61,
             "anchor": "now",
-            "reference": "2.0",
-            "build": "3.5"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "3.5",
+            "reference": "2.0"
           },
           {
-            "check": "number",
             "index": 70,
+            "buildIndex": 70,
             "anchor": "now",
-            "reference": "49",
-            "build": "56"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "56",
+            "reference": "49"
           }
         ]
       },
       "11-model_variant review": {
         "differences": [
           {
-            "check": "number",
             "index": 41,
+            "buildIndex": 41,
             "anchor": "now",
-            "reference": "318",
-            "build": "400"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
           },
           {
-            "check": "number",
             "index": 41,
+            "buildIndex": 41,
             "anchor": "now",
-            "reference": "9",
-            "build": "7"
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "9"
           }
         ]
       },
       "12-model_choice current": {
         "differences": [
           {
-            "check": "text",
             "index": 34,
+            "buildIndex": 34,
             "anchor": "now",
-            "reference": "Do you adopt this decision?",
-            "build": "Which model do you choose, given the errors and their intervals?"
+            "check": "text",
+            "build": "Which model do you choose, given the errors and their intervals?",
+            "reference": "Do you adopt this decision?"
           },
           {
-            "check": "text",
             "index": 37,
+            "buildIndex": 37,
             "anchor": "now",
-            "reference": "I adopt this decision",
-            "build": "The linear model"
+            "check": "text",
+            "build": "The linear model",
+            "reference": "I adopt this decision"
           },
           {
-            "check": "text",
             "index": 38,
+            "buildIndex": 38,
             "anchor": "now",
-            "reference": "Change something",
-            "build": "The first variant · penalty chosen by nested cross-validation"
-          },
-          {
             "check": "text",
-            "index": 39,
-            "anchor": "now",
-            "reference": "Explain first",
-            "build": "The second variant · an Explainable Boosting Machine"
+            "build": "The first variant · penalty chosen by nested cross-validation",
+            "reference": "Change something"
           },
           {
-            "check": "structure",
-            "index": 40,
+            "index": 39,
+            "buildIndex": 39,
             "anchor": "now",
-            "reference": "div.ht-acts",
-            "build": "li[data-option]"
+            "check": "text",
+            "build": "The second variant · an Explainable Boosting Machine",
+            "reference": "Explain first"
+          },
+          {
+            "index": null,
+            "buildIndex": 40,
+            "anchor": "now",
+            "check": "structure",
+            "build": "li[data-option]",
+            "reference": null,
+            "buildText": "The mean baseline",
+            "referenceText": null
+          },
+          {
+            "index": 49,
+            "buildIndex": 50,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 49,
+            "buildIndex": 50,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "10"
+          },
+          {
+            "index": 59,
+            "buildIndex": 60,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "6.94",
+            "reference": "3.40"
+          },
+          {
+            "index": 61,
+            "buildIndex": 62,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "7.32",
+            "reference": "3.70"
+          },
+          {
+            "index": 70,
+            "buildIndex": 71,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "0.00",
+            "reference": "0.04"
+          },
+          {
+            "index": 71,
+            "buildIndex": 72,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "68",
+            "reference": "57"
+          },
+          {
+            "index": 87,
+            "buildIndex": 88,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "8.38",
+            "reference": "4.01"
+          },
+          {
+            "index": 89,
+            "buildIndex": 90,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "1.44",
+            "reference": "0.61"
+          },
+          {
+            "index": 99,
+            "buildIndex": 100,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "68",
+            "reference": "57"
           }
-        ],
-        "projection": {
-          "build": "0b09e3340e40edc1bd5640f33eb141f37a79bf0b2d4b743e6a5f430c0ee4f508",
-          "reference": "7b28c78cca4a6b1ff96bc3232f7867c09f1a737fbb44e258a0641b24494f1239"
-        }
+        ]
       },
       "12-model_choice review": {
         "differences": [
           {
-            "check": "number",
             "index": 9,
+            "buildIndex": 9,
             "anchor": "now",
-            "reference": "318",
-            "build": "400"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
           },
           {
-            "check": "number",
             "index": 9,
+            "buildIndex": 9,
             "anchor": "now",
-            "reference": "80",
-            "build": "40"
+            "check": "number",
+            "numberIndex": 1,
+            "build": "40",
+            "reference": "80"
           },
           {
+            "index": null,
+            "buildIndex": 21,
+            "anchor": "now",
             "check": "structure",
-            "index": 21,
+            "build": "p.ht-who",
+            "reference": null,
+            "buildText": "The chat waits for",
+            "referenceText": null
+          },
+          {
+            "index": null,
+            "buildIndex": 22,
             "anchor": "now",
-            "reference": "div.ht-acts",
-            "build": "p.ht-who"
+            "check": "structure",
+            "build": "h3.ht-question[data-question=]",
+            "reference": null,
+            "buildText": "",
+            "referenceText": null
+          },
+          {
+            "index": null,
+            "buildIndex": 23,
+            "anchor": "now",
+            "check": "structure",
+            "build": "span[data-verbatim]",
+            "reference": null,
+            "buildText": "Do you adopt this decision?",
+            "referenceText": null
+          },
+          {
+            "index": null,
+            "buildIndex": 24,
+            "anchor": "now",
+            "check": "structure",
+            "build": "ul.ht-opts[data-options]",
+            "reference": null,
+            "buildText": "",
+            "referenceText": null
+          },
+          {
+            "index": null,
+            "buildIndex": 25,
+            "anchor": "now",
+            "check": "structure",
+            "build": "li.ht-opts-lead",
+            "reference": null,
+            "buildText": "Answers offered in the chat:",
+            "referenceText": null
+          },
+          {
+            "index": null,
+            "buildIndex": 26,
+            "anchor": "now",
+            "check": "structure",
+            "build": "li[data-option]",
+            "reference": null,
+            "buildText": "I adopt this decision",
+            "referenceText": null
+          },
+          {
+            "index": null,
+            "buildIndex": 27,
+            "anchor": "now",
+            "check": "structure",
+            "build": "li[data-option]",
+            "reference": null,
+            "buildText": "Change something",
+            "referenceText": null
+          },
+          {
+            "index": null,
+            "buildIndex": 28,
+            "anchor": "now",
+            "check": "structure",
+            "build": "li[data-option]",
+            "reference": null,
+            "buildText": "Explain first",
+            "referenceText": null
+          },
+          {
+            "index": 39,
+            "buildIndex": 47,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 47,
+            "buildIndex": 55,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
           }
-        ],
-        "projection": {
-          "build": "73effd82bb6f0fcac3001fa33172ed203b2ef3d27e2d830140ea56ced582152d",
-          "reference": "4391c6b5586a0859dbf4a5e512e98a48753221a1425fe02a2d761ed2c01f7842"
-        }
+        ]
       },
       "13-final_test current": {
         "differences": [
           {
-            "check": "number",
             "index": 9,
+            "buildIndex": 9,
             "anchor": "now",
-            "reference": "318",
-            "build": "400"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
           },
           {
-            "check": "number",
             "index": 9,
+            "buildIndex": 9,
             "anchor": "now",
-            "reference": "80",
-            "build": "40"
+            "check": "number",
+            "numberIndex": 1,
+            "build": "40",
+            "reference": "80"
           },
           {
-            "check": "number",
             "index": 47,
+            "buildIndex": 47,
             "anchor": "now",
-            "reference": "80",
-            "build": "40"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
           },
           {
-            "check": "number",
             "index": 55,
+            "buildIndex": 55,
             "anchor": "now",
-            "reference": "80",
-            "build": "40"
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
           }
         ]
       },
       "13-final_test review": {
         "differences": [
           {
-            "check": "text",
             "index": 30,
+            "buildIndex": 30,
             "anchor": "now",
-            "reference": "Do you adopt this decision?",
-            "build": "What do you conclude, for which use, and with which limits?"
+            "check": "text",
+            "build": "What do you conclude, for which use, and with which limits?",
+            "reference": "Do you adopt this decision?"
           },
           {
-            "check": "text",
             "index": 33,
+            "buildIndex": 33,
             "anchor": "now",
-            "reference": "I adopt this decision",
-            "build": "Adopt the chosen model"
+            "check": "text",
+            "build": "Adopt the chosen model",
+            "reference": "I adopt this decision"
           },
           {
-            "check": "text",
             "index": 34,
+            "buildIndex": 34,
             "anchor": "now",
-            "reference": "Change something",
-            "build": "Keep the reference (predict the mean)"
+            "check": "text",
+            "build": "Keep the reference (predict the mean)",
+            "reference": "Change something"
           },
           {
-            "check": "text",
             "index": 35,
+            "buildIndex": 35,
             "anchor": "now",
-            "reference": "Explain first",
-            "build": "Do not conclude (inconclusive)"
-          },
-          {
-            "check": "number",
-            "index": 45,
-            "anchor": "now",
-            "reference": "80",
-            "build": "40"
-          },
-          {
-            "check": "number",
-            "index": 55,
-            "anchor": "now",
-            "reference": "2.88",
-            "build": "5.80"
-          },
-          {
-            "check": "number",
-            "index": 57,
-            "anchor": "now",
-            "reference": "6.64",
-            "build": "8.99"
-          },
-          {
-            "check": "number",
-            "index": 59,
-            "anchor": "now",
-            "reference": "3.69",
-            "build": "7.32"
-          },
-          {
-            "check": "number",
-            "index": 66,
-            "anchor": "now",
-            "reference": "67",
-            "build": "86"
-          },
-          {
-            "check": "number",
-            "index": 80,
-            "anchor": "now",
-            "reference": "56.6%",
-            "build": "35.5%"
-          },
-          {
-            "check": "number",
-            "index": 82,
-            "anchor": "now",
-            "reference": "43.6%",
-            "build": "11.6%"
-          },
-          {
-            "check": "number",
-            "index": 84,
-            "anchor": "now",
-            "reference": "70.3%",
-            "build": "60.5%"
-          },
-          {
             "check": "text",
+            "build": "Do not conclude (inconclusive)",
+            "reference": "Explain first"
+          },
+          {
+            "index": 45,
+            "buildIndex": 45,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 55,
+            "buildIndex": 55,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "5.80",
+            "reference": "2.88"
+          },
+          {
+            "index": 57,
+            "buildIndex": 57,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "8.99",
+            "reference": "6.64"
+          },
+          {
+            "index": 59,
+            "buildIndex": 59,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "7.32",
+            "reference": "3.69"
+          },
+          {
+            "index": 66,
+            "buildIndex": 66,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "86",
+            "reference": "67"
+          },
+          {
+            "index": 80,
+            "buildIndex": 80,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "35.5%",
+            "reference": "56.6%"
+          },
+          {
+            "index": 82,
+            "buildIndex": 82,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "11.6%",
+            "reference": "43.6%"
+          },
+          {
+            "index": 84,
+            "buildIndex": 84,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "60.5%",
+            "reference": "70.3%"
+          },
+          {
             "index": 90,
+            "buildIndex": 90,
             "anchor": "now",
-            "reference": "The criterion fixed before any model is met, even at the bottom of the interval. The business bar fixed with it, an error of at most , is met too: .",
-            "build": "The criterion fixed before any model is met, even at the bottom of the interval. The business bar fixed with it, an error of at most , is not met: ."
+            "check": "text",
+            "build": "The criterion fixed before any model is met, even at the bottom of the interval. The business bar fixed with it, an error of at most , is not met: .",
+            "reference": "The criterion fixed before any model is met, even at the bottom of the interval. The business bar fixed with it, an error of at most , is met too: ."
           },
           {
-            "check": "number",
             "index": 94,
+            "buildIndex": 94,
             "anchor": "now",
-            "reference": "2.88",
-            "build": "5.80"
-          },
-          {
             "check": "number",
-            "index": 98,
-            "anchor": "now",
-            "reference": "67",
-            "build": "86"
+            "numberIndex": 0,
+            "build": "5.80",
+            "reference": "2.88"
           },
           {
-            "check": "structure",
-            "index": 107,
+            "index": 98,
+            "buildIndex": 98,
             "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "86",
+            "reference": "67"
+          },
+          {
+            "index": 107,
+            "buildIndex": 107,
+            "anchor": "now",
+            "check": "structure",
+            "build": "p.sc-pending[data-status]",
             "reference": "div.sc-readx[data-reading]",
-            "build": "p.sc-pending[data-status]"
+            "buildText": "Not computed yet.",
+            "referenceText": ""
           }
-        ],
-        "projection": {
-          "build": "c63910c406c91ecfa8136e32e8b03c20bbe159c185a391d719bd5e50c3638fcf",
-          "reference": "e26b7905a07b824d2b9e34a01d6cc6cf1a4f6963f1932daa4696bd3ad180aebf"
-        }
+        ]
       },
       "14-conclusion current": {
         "differences": [
           {
-            "check": "text",
             "index": 30,
+            "buildIndex": 30,
             "anchor": "now",
-            "reference": "Do you adopt this decision?",
-            "build": "What do you conclude, for which use, and with which limits?"
+            "check": "text",
+            "build": "What do you conclude, for which use, and with which limits?",
+            "reference": "Do you adopt this decision?"
           },
           {
-            "check": "text",
             "index": 33,
+            "buildIndex": 33,
             "anchor": "now",
-            "reference": "I adopt this decision",
-            "build": "Adopt the chosen model"
+            "check": "text",
+            "build": "Adopt the chosen model",
+            "reference": "I adopt this decision"
           },
           {
-            "check": "text",
             "index": 34,
+            "buildIndex": 34,
             "anchor": "now",
-            "reference": "Change something",
-            "build": "Keep the reference (predict the mean)"
+            "check": "text",
+            "build": "Keep the reference (predict the mean)",
+            "reference": "Change something"
           },
           {
-            "check": "text",
             "index": 35,
+            "buildIndex": 35,
             "anchor": "now",
-            "reference": "Explain first",
-            "build": "Do not conclude (inconclusive)"
-          },
-          {
-            "check": "number",
-            "index": 45,
-            "anchor": "now",
-            "reference": "80",
-            "build": "40"
-          },
-          {
-            "check": "number",
-            "index": 55,
-            "anchor": "now",
-            "reference": "2.88",
-            "build": "5.80"
-          },
-          {
-            "check": "number",
-            "index": 57,
-            "anchor": "now",
-            "reference": "6.64",
-            "build": "8.99"
-          },
-          {
-            "check": "number",
-            "index": 59,
-            "anchor": "now",
-            "reference": "3.69",
-            "build": "7.32"
-          },
-          {
-            "check": "number",
-            "index": 66,
-            "anchor": "now",
-            "reference": "67",
-            "build": "86"
-          },
-          {
-            "check": "number",
-            "index": 80,
-            "anchor": "now",
-            "reference": "56.6%",
-            "build": "35.5%"
-          },
-          {
-            "check": "number",
-            "index": 82,
-            "anchor": "now",
-            "reference": "43.6%",
-            "build": "11.6%"
-          },
-          {
-            "check": "number",
-            "index": 84,
-            "anchor": "now",
-            "reference": "70.3%",
-            "build": "60.5%"
-          },
-          {
             "check": "text",
+            "build": "Do not conclude (inconclusive)",
+            "reference": "Explain first"
+          },
+          {
+            "index": 45,
+            "buildIndex": 45,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 55,
+            "buildIndex": 55,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "5.80",
+            "reference": "2.88"
+          },
+          {
+            "index": 57,
+            "buildIndex": 57,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "8.99",
+            "reference": "6.64"
+          },
+          {
+            "index": 59,
+            "buildIndex": 59,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "7.32",
+            "reference": "3.69"
+          },
+          {
+            "index": 66,
+            "buildIndex": 66,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "86",
+            "reference": "67"
+          },
+          {
+            "index": 80,
+            "buildIndex": 80,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "35.5%",
+            "reference": "56.6%"
+          },
+          {
+            "index": 82,
+            "buildIndex": 82,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "11.6%",
+            "reference": "43.6%"
+          },
+          {
+            "index": 84,
+            "buildIndex": 84,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "60.5%",
+            "reference": "70.3%"
+          },
+          {
             "index": 90,
+            "buildIndex": 90,
             "anchor": "now",
-            "reference": "The criterion fixed before any model is met, even at the bottom of the interval. The business bar fixed with it, an error of at most , is met too: .",
-            "build": "The criterion fixed before any model is met, even at the bottom of the interval. The business bar fixed with it, an error of at most , is not met: ."
+            "check": "text",
+            "build": "The criterion fixed before any model is met, even at the bottom of the interval. The business bar fixed with it, an error of at most , is not met: .",
+            "reference": "The criterion fixed before any model is met, even at the bottom of the interval. The business bar fixed with it, an error of at most , is met too: ."
           },
           {
-            "check": "number",
             "index": 94,
+            "buildIndex": 94,
             "anchor": "now",
-            "reference": "2.88",
-            "build": "5.80"
-          },
-          {
             "check": "number",
-            "index": 98,
-            "anchor": "now",
-            "reference": "67",
-            "build": "86"
+            "numberIndex": 0,
+            "build": "5.80",
+            "reference": "2.88"
           },
           {
-            "check": "structure",
-            "index": 107,
+            "index": 98,
+            "buildIndex": 98,
             "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "86",
+            "reference": "67"
+          },
+          {
+            "index": 107,
+            "buildIndex": 107,
+            "anchor": "now",
+            "check": "structure",
+            "build": "p.sc-pending[data-status]",
             "reference": "div.sc-readx[data-reading]",
-            "build": "p.sc-pending[data-status]"
+            "buildText": "Not computed yet.",
+            "referenceText": ""
           }
-        ],
-        "projection": {
-          "build": "c63910c406c91ecfa8136e32e8b03c20bbe159c185a391d719bd5e50c3638fcf",
-          "reference": "e26b7905a07b824d2b9e34a01d6cc6cf1a4f6963f1932daa4696bd3ad180aebf"
-        }
+        ]
       }
     },
     "document": {
       "02-prediction_time": {
         "differences": [
           {
-            "check": "structure",
             "index": 38,
+            "buildIndex": null,
             "anchor": null,
+            "check": "structure",
+            "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "build": "section.ht-now.sc-now[data-anchor=now][data-block=now][data-now][data-now-step][data-step-card]"
+            "buildText": null,
+            "referenceText": ""
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildText": null,
+            "referenceText": "Since your last visit"
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildText": null,
+            "referenceText": "1 change"
+          },
+          {
+            "index": 86,
+            "buildIndex": 83,
+            "anchor": "now",
+            "check": "text",
+            "build": "By the case's availability, known columns: ; undocumented columns: .",
+            "reference": "At the proposed moment, known columns: ; columns of the question-mark lane: . The target is measured only at the last milestone."
+          },
+          {
+            "index": 93,
+            "buildIndex": 90,
+            "anchor": "now",
+            "check": "text",
+            "build": "The moment fixes the list of allowed columns; a column known after it would be a leak.",
+            "reference": "The moment fixes the list of allowed columns; a column known after it would be a leak, information the model would not have when it serves."
+          },
+          {
+            "index": 96,
+            "buildIndex": 93,
+            "anchor": "now",
+            "check": "text",
+            "build": "The case declares the availability; nothing in the data proves it.",
+            "reference": "These milestones are a hypothesis of the scenario, not a fact of the data; the timeline does not prove when each column was known."
           }
-        ],
-        "projection": {
-          "build": "277c85fb6fb1e01ba6f1f55aedaa61dffa38f9ad0bbeecc5fb682cd44754605c",
-          "reference": "816f8eb951e08d1b7ecaa9f5ce25b9f100c3344b6de946035c3150e960e61118"
-        }
+        ]
       },
       "03-feature_availability": {
         "differences": [
           {
-            "check": "structure",
             "index": 38,
+            "buildIndex": null,
             "anchor": null,
+            "check": "structure",
+            "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "build": "section.ht-now.sc-now[data-anchor=now][data-block=now][data-now][data-now-step][data-step-card]"
+            "buildText": null,
+            "referenceText": ""
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildText": null,
+            "referenceText": "Since your last visit"
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildText": null,
+            "referenceText": "3 changes"
           }
-        ],
-        "projection": {
-          "build": "276cb9cbd0e4a04f97b2aa51818235ca11d974a8b132fbe5fc21225dd06cc95f",
-          "reference": "0682d49e906ec8ece5d3126c9647418d04af1adb6302fb9124bc7ec4a0699a82"
-        }
+        ]
       },
       "04-split": {
         "differences": [
           {
-            "check": "structure",
             "index": 38,
+            "buildIndex": null,
             "anchor": null,
+            "check": "structure",
+            "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "build": "section.ht-now.sc-now[data-anchor=now][data-block=now][data-now][data-now-step][data-step-card]"
+            "buildText": null,
+            "referenceText": ""
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildText": null,
+            "referenceText": "Since your last visit"
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildText": null,
+            "referenceText": "5 changes"
+          },
+          {
+            "index": 50,
+            "buildIndex": 47,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 50,
+            "buildIndex": 47,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 83,
+            "buildIndex": 80,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 91,
+            "buildIndex": 88,
+            "anchor": "now",
+            "check": "text",
+            "build": "The  sealed rows were drawn when the study was created; the  others are the development rows. The draw is recorded, not drawn here.",
+            "reference": "The  sealed rows were drawn at random within  bands of the target; the  others are the development rows."
+          },
+          {
+            "index": 93,
+            "buildIndex": 90,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 95,
+            "buildIndex": 92,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "5"
+          },
+          {
+            "index": 96,
+            "buildIndex": null,
+            "anchor": "now",
+            "check": "structure",
+            "build": null,
+            "reference": "b",
+            "buildText": null,
+            "referenceText": ""
+          },
+          {
+            "index": 97,
+            "buildIndex": null,
+            "anchor": "now",
+            "check": "structure",
+            "build": null,
+            "reference": "data[data-path][data-result-id][data-value]",
+            "buildText": null,
+            "referenceText": "318"
+          },
+          {
+            "index": 100,
+            "buildIndex": 95,
+            "anchor": "now",
+            "check": "text",
+            "build": "No step of the study has read the sealed rows; they stay aside for the final test.",
+            "reference": "The final test covers the whole range of the target; its figure will not come from an easy corner of the data."
+          },
+          {
+            "index": 103,
+            "buildIndex": 98,
+            "anchor": "now",
+            "check": "text",
+            "build": "The record does not show the counts per band of the target.",
+            "reference": "The sealed rows come from the same period as the others and say nothing of later rows. The drawing shows no target value."
+          },
+          {
+            "index": 118,
+            "buildIndex": 113,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 122,
+            "buildIndex": 117,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
           }
-        ],
-        "projection": {
-          "build": "3cec25f612736cef42821f3777e58cc25412e26bfaaf97e683f8b4db49cfcd18",
-          "reference": "d9d29fca03d481cf9407045502f69a77727577a582ac4c5176791f66fdd44dc9"
-        }
+        ]
       },
       "05-error_metric": {
         "differences": [
           {
-            "check": "structure",
             "index": 38,
+            "buildIndex": null,
             "anchor": null,
+            "check": "structure",
+            "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "build": "section.ht-now.sc-now[data-anchor=now][data-block=now][data-now][data-now-step][data-step-card]"
+            "buildText": null,
+            "referenceText": ""
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildText": null,
+            "referenceText": "Since your last visit"
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildText": null,
+            "referenceText": "8 changes"
           }
-        ],
-        "projection": {
-          "build": "6b35c92734a0d772b6598510c22dc7da8515e7881dbcf71ca1875d982e977002",
-          "reference": "ec43bfd0a071534df61ce7e76c4e9fbf49b4056c2db7ec99fc3349a5e79d5925"
-        }
+        ]
       },
       "06-success_criterion": {
         "differences": [
           {
-            "check": "structure",
             "index": 38,
+            "buildIndex": null,
             "anchor": null,
+            "check": "structure",
+            "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "build": "section.ht-now.sc-now[data-anchor=now][data-block=now][data-now][data-now-step][data-step-card]"
+            "buildText": null,
+            "referenceText": ""
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildText": null,
+            "referenceText": "Since your last visit"
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildText": null,
+            "referenceText": "10 changes"
+          },
+          {
+            "index": 64,
+            "buildIndex": 61,
+            "anchor": "now",
+            "check": "text",
+            "build": "Which error (MAE by default, or RMSE), and which minimum reduction of the baseline's error, would make the model worth using?",
+            "reference": "Do you adopt this decision?"
+          },
+          {
+            "index": 67,
+            "buildIndex": 64,
+            "anchor": "now",
+            "check": "text",
+            "build": "5% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.95 E mpg.",
+            "reference": "I adopt this decision"
+          },
+          {
+            "index": 68,
+            "buildIndex": 65,
+            "anchor": "now",
+            "check": "text",
+            "build": "10% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.90 E mpg.",
+            "reference": "Change something"
+          },
+          {
+            "index": 69,
+            "buildIndex": 66,
+            "anchor": "now",
+            "check": "text",
+            "build": "20% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.80 E mpg.",
+            "reference": "Explain first"
+          },
+          {
+            "index": 114,
+            "buildIndex": null,
+            "anchor": "now",
+            "check": "structure",
+            "build": null,
+            "reference": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
+            "buildText": null,
+            "referenceText": ""
           }
-        ],
-        "projection": {
-          "build": "418b2e9c4366dd69987336f0ba582ff907dc3baf7a83930d7efeeb653107bf25",
-          "reference": "5b208100fc629833f2e676dfa7717dcc86149c30c99b63557a188283be35abfb"
-        }
+        ]
       },
       "07-structural_eda": {
         "differences": [
           {
-            "check": "structure",
             "index": 38,
+            "buildIndex": null,
             "anchor": null,
+            "check": "structure",
+            "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "build": "section.ht-now.sc-now[data-anchor=now][data-block=now][data-now][data-now-step][data-step-card]"
+            "buildText": null,
+            "referenceText": ""
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildText": null,
+            "referenceText": "Since your last visit"
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildText": null,
+            "referenceText": "11 changes"
+          },
+          {
+            "index": 75,
+            "buildIndex": 72,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
           }
-        ],
-        "projection": {
-          "build": "41b2fbc7fc17317b576fc511641ab7f79b3a00526fc3ead7b52f1f004b01fb22",
-          "reference": "559bc348ab9f8499cb1047c6316bde90b7d7c9c2c50162d6b4d9addbd15303a2"
-        }
+        ]
       },
       "08-preprocessing": {
         "differences": [
           {
-            "check": "structure",
             "index": 38,
+            "buildIndex": null,
             "anchor": null,
+            "check": "structure",
+            "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "build": "section.ht-now.sc-now[data-anchor=now][data-block=now][data-now][data-now-step][data-step-card]"
+            "buildText": null,
+            "referenceText": ""
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildText": null,
+            "referenceText": "Since your last visit"
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildText": null,
+            "referenceText": "14 changes"
+          },
+          {
+            "index": 83,
+            "buildIndex": 80,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 93,
+            "buildIndex": 90,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "1.08",
+            "reference": "1.05"
+          },
+          {
+            "index": 102,
+            "buildIndex": 99,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "20",
+            "reference": "17"
+          },
+          {
+            "index": 123,
+            "buildIndex": 120,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "18",
+            "reference": "15"
           }
-        ],
-        "projection": {
-          "build": "af612a28141204e8bcfa328b326b10419e0a8d50b26ce5e80b9edd5c847ddd27",
-          "reference": "1f1881e18adefb159363bed23c52ebbf860a7424bea7ce302996cd6c2fe41942"
-        }
+        ]
       },
       "09-train_eda": {
         "differences": [
           {
-            "check": "structure",
             "index": 38,
+            "buildIndex": null,
             "anchor": null,
+            "check": "structure",
+            "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "build": "section.ht-now.sc-now[data-anchor=now][data-block=now][data-now][data-now-step][data-step-card]"
+            "buildText": null,
+            "referenceText": ""
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildText": null,
+            "referenceText": "Since your last visit"
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildText": null,
+            "referenceText": "27 changes"
+          },
+          {
+            "index": 87,
+            "buildIndex": 84,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 87,
+            "buildIndex": 84,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "8"
+          },
+          {
+            "index": 97,
+            "buildIndex": 94,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "15.9",
+            "reference": "9.0"
+          },
+          {
+            "index": 99,
+            "buildIndex": 96,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "84.8",
+            "reference": "46.6"
+          },
+          {
+            "index": 101,
+            "buildIndex": 98,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "38.6",
+            "reference": "23.0"
+          },
+          {
+            "index": 103,
+            "buildIndex": 100,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 108,
+            "buildIndex": 105,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "30.5",
+            "reference": "17.1"
+          },
+          {
+            "index": 110,
+            "buildIndex": 107,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "47.8",
+            "reference": "29.0"
+          },
+          {
+            "index": 112,
+            "buildIndex": 109,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "39.9",
+            "reference": "23.5"
+          },
+          {
+            "index": 116,
+            "buildIndex": 113,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "24",
+            "reference": "21"
+          },
+          {
+            "index": 130,
+            "buildIndex": 127,
+            "anchor": "now",
+            "check": "text",
+            "build": "Along horsepower, the mean of mpg goes from  in the lowest band to  in the highest.",
+            "reference": "Along weight, the mean of mpg goes from  in the lowest band to  in the highest."
+          },
+          {
+            "index": 132,
+            "buildIndex": 129,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "32.0",
+            "reference": "33.2"
+          },
+          {
+            "index": 134,
+            "buildIndex": 131,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "54.8",
+            "reference": "14.3"
+          },
+          {
+            "index": 141,
+            "buildIndex": 138,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "32",
+            "reference": "31"
+          },
+          {
+            "index": 155,
+            "buildIndex": 152,
+            "anchor": "now",
+            "check": "text",
+            "build": " pairs of predictors reach  or more in absolute value; the strongest, cylinders and origin, reach .",
+            "reference": " pairs of predictors reach  or more in absolute value; the strongest, displacement and weight, reach ."
+          },
+          {
+            "index": 157,
+            "buildIndex": 154,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "1",
+            "reference": "6"
+          },
+          {
+            "index": 161,
+            "buildIndex": 158,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "1.00",
+            "reference": "0.94"
+          },
+          {
+            "index": 168,
+            "buildIndex": 165,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "38",
+            "reference": "35"
           }
-        ],
-        "projection": {
-          "build": "f65bd8c4e15cfe77c60199895256d204056e04cadf26732e4a8fdcb89cc71890",
-          "reference": "ba3f00f629ca1b9b090ea01c88eaf6a04782c9eedda04ee824870a5626a3bd4f"
-        }
+        ]
       },
       "10-models": {
         "differences": [
           {
-            "check": "structure",
             "index": 38,
+            "buildIndex": null,
             "anchor": null,
+            "check": "structure",
+            "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "build": "section.ht-now.sc-now[data-anchor=now][data-block=now][data-now][data-now-step][data-step-card]"
+            "buildText": null,
+            "referenceText": ""
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildText": null,
+            "referenceText": "Since your last visit"
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildText": null,
+            "referenceText": "31 changes"
+          },
+          {
+            "index": 90,
+            "buildIndex": 87,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 90,
+            "buildIndex": 87,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "9"
+          },
+          {
+            "index": 98,
+            "buildIndex": 95,
+            "anchor": "now",
+            "check": "text",
+            "build": "Along weight, the mean residual by band goes from  to  mpg.",
+            "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
+          },
+          {
+            "index": 100,
+            "buildIndex": 97,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "-3.5",
+            "reference": "-2.4"
+          },
+          {
+            "index": 102,
+            "buildIndex": 99,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "3.5",
+            "reference": "2.0"
+          },
+          {
+            "index": 111,
+            "buildIndex": 108,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "56",
+            "reference": "49"
           }
-        ],
-        "projection": {
-          "build": "8777aeaa79656790b0b83001aaca503895b3d06f28ced2e7d2763ebaaaa88abc",
-          "reference": "204513fa4a9ec1838875f2e5da1c8439644b062b7ef5fda43ccb1aef98350bf9"
-        }
+        ]
       },
       "11-model_variant": {
         "differences": [
           {
-            "check": "structure",
             "index": 38,
+            "buildIndex": null,
             "anchor": null,
+            "check": "structure",
+            "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "build": "section.ht-now.sc-now[data-anchor=now][data-block=now][data-now][data-now-step][data-step-card]"
+            "buildText": null,
+            "referenceText": ""
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildText": null,
+            "referenceText": "Since your last visit"
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildText": null,
+            "referenceText": "31 changes"
+          },
+          {
+            "index": 90,
+            "buildIndex": 87,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 90,
+            "buildIndex": 87,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "9"
+          },
+          {
+            "index": 98,
+            "buildIndex": 95,
+            "anchor": "now",
+            "check": "text",
+            "build": "Along weight, the mean residual by band goes from  to  mpg.",
+            "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
+          },
+          {
+            "index": 100,
+            "buildIndex": 97,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "-3.5",
+            "reference": "-2.4"
+          },
+          {
+            "index": 102,
+            "buildIndex": 99,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "3.5",
+            "reference": "2.0"
+          },
+          {
+            "index": 111,
+            "buildIndex": 108,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "56",
+            "reference": "49"
           }
-        ],
-        "projection": {
-          "build": "8777aeaa79656790b0b83001aaca503895b3d06f28ced2e7d2763ebaaaa88abc",
-          "reference": "204513fa4a9ec1838875f2e5da1c8439644b062b7ef5fda43ccb1aef98350bf9"
-        }
+        ]
       },
       "13-final_test": {
         "differences": [
           {
-            "check": "structure",
             "index": 38,
+            "buildIndex": null,
             "anchor": null,
+            "check": "structure",
+            "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "build": "section.ht-now.sc-now[data-anchor=now][data-block=now][data-now][data-now-step][data-step-card]"
+            "buildText": null,
+            "referenceText": ""
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildText": null,
+            "referenceText": "Since your last visit"
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildText": null,
+            "referenceText": "40 changes"
+          },
+          {
+            "index": 50,
+            "buildIndex": 47,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 50,
+            "buildIndex": 47,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 88,
+            "buildIndex": 85,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 96,
+            "buildIndex": 93,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
           }
-        ],
-        "projection": {
-          "build": "419c9837d56b47892fc3fb9ba46b38cba0ebd09a53cc5c2528bcc85ff77c041e",
-          "reference": "6f81effe7d5ab21cd6c45a49447490de1a906695940426b9d1bc39aefaa5d836"
-        }
+        ]
       },
       "14-conclusion": {
         "differences": [
           {
-            "check": "structure",
             "index": 38,
+            "buildIndex": null,
             "anchor": null,
+            "check": "structure",
+            "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "build": "section.ht-now.sc-now[data-anchor=now][data-block=now][data-now][data-now-step][data-step-card]"
+            "buildText": null,
+            "referenceText": ""
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildText": null,
+            "referenceText": "Since your last visit"
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildText": null,
+            "referenceText": "44 changes"
+          },
+          {
+            "index": 71,
+            "buildIndex": 68,
+            "anchor": "now",
+            "check": "text",
+            "build": "What do you conclude, for which use, and with which limits?",
+            "reference": "Do you adopt this decision?"
+          },
+          {
+            "index": 74,
+            "buildIndex": 71,
+            "anchor": "now",
+            "check": "text",
+            "build": "Adopt the chosen model",
+            "reference": "I adopt this decision"
+          },
+          {
+            "index": 75,
+            "buildIndex": 72,
+            "anchor": "now",
+            "check": "text",
+            "build": "Keep the reference (predict the mean)",
+            "reference": "Change something"
+          },
+          {
+            "index": 76,
+            "buildIndex": 73,
+            "anchor": "now",
+            "check": "text",
+            "build": "Do not conclude (inconclusive)",
+            "reference": "Explain first"
+          },
+          {
+            "index": 86,
+            "buildIndex": 83,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 96,
+            "buildIndex": 93,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "5.80",
+            "reference": "2.88"
+          },
+          {
+            "index": 98,
+            "buildIndex": 95,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "8.99",
+            "reference": "6.64"
+          },
+          {
+            "index": 100,
+            "buildIndex": 97,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "7.32",
+            "reference": "3.69"
+          },
+          {
+            "index": 107,
+            "buildIndex": 104,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "86",
+            "reference": "67"
+          },
+          {
+            "index": 121,
+            "buildIndex": 118,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "35.5%",
+            "reference": "56.6%"
+          },
+          {
+            "index": 123,
+            "buildIndex": 120,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "11.6%",
+            "reference": "43.6%"
+          },
+          {
+            "index": 125,
+            "buildIndex": 122,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "60.5%",
+            "reference": "70.3%"
+          },
+          {
+            "index": 131,
+            "buildIndex": 128,
+            "anchor": "now",
+            "check": "text",
+            "build": "The criterion fixed before any model is met, even at the bottom of the interval. The business bar fixed with it, an error of at most , is not met: .",
+            "reference": "The criterion fixed before any model is met, even at the bottom of the interval. The business bar fixed with it, an error of at most , is met too: ."
+          },
+          {
+            "index": 135,
+            "buildIndex": 132,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "5.80",
+            "reference": "2.88"
+          },
+          {
+            "index": 139,
+            "buildIndex": 136,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "86",
+            "reference": "67"
+          },
+          {
+            "index": 148,
+            "buildIndex": 145,
+            "anchor": "now",
+            "check": "structure",
+            "build": "p.sc-pending[data-status]",
+            "reference": "div.sc-readx[data-reading]",
+            "buildText": "Not computed yet.",
+            "referenceText": ""
           }
-        ],
-        "projection": {
-          "build": "dd59d0d62125182731a8186e1755d0e69d07aaefd47fe9a9af604fb8337941f9",
-          "reference": "3c9e9942fab2a0654ef299bb87caefb7ece42aff96362e6a0a05af0e8913ec21"
-        }
+        ]
       }
     }
   }

@@ -1,47 +1,113 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { compare, type Difference, type DomRecord } from "./parity-harness";
+import { isDeepStrictEqual } from "node:util";
+import { label, splitNumbers, type Difference, type DomRecord } from "./parity-harness";
 
 type Scope = "now" | "document";
-type ExactDifference = Omit<Difference, "build"> & { build: string | null };
-export type ObservedView = {
-  differences: ExactDifference[];
-  projection?: { build: string; reference: string };
-};
+type Position = { index: number | null; buildIndex: number | null; anchor: string | null; buildAnchor?: string | null };
+type ExactDifference =
+  | (Position & { check: "structure"; build: string | null; reference: string | null;
+      buildText: string | null; referenceText: string | null })
+  | (Position & Pick<Difference, "build" | "reference"> & ({ check: "text" } | { check: "number"; numberIndex: number }));
+export type ObservedView = { differences: ExactDifference[] };
 type Views = Record<string, ObservedView>;
 
 const file = join(__dirname, "..", "..", "..", "..", "docs", "parity", "t29-accepted-differences.json");
 const { scopes } = JSON.parse(readFileSync(file, "utf8")) as { scopes: Record<Scope, Views> };
 
-function fingerprint(records: DomRecord[]): string {
-  const projection = records.map(({ tag, classes, data, values, text }) =>
-    [tag, classes, data, Object.entries(values).sort(), text]);
-  return createHash("sha256").update(JSON.stringify(projection)).digest("hex");
+type ProjectedRecord = { label: string; text: string; anchor: string | null; block: string | null };
+
+function project(records: DomRecord[]): ProjectedRecord[] {
+  let anchor: string | null = null;
+  let block: string | null = null;
+  return records.map((record) => {
+    anchor = record.values["data-anchor"] ?? anchor;
+    block = record.tag === "footer" ? "footer" : record.values["data-block"] ?? block;
+    return { label: label(record), text: record.text, anchor, block };
+  });
 }
 
-export function observeT29Differences(scope: Scope, build: DomRecord[], reference: DomRecord[]): ObservedView {
-  const path = (records: DomRecord[]) => records.findIndex(({ values }) => values["data-block"] === "path");
-  const referenceEnd = scope === "document" ? path(reference) : reference.length;
-  assert.ok(referenceEnd >= 0, "the document reference has a Path boundary");
-  const buildEnd = scope === "document" ? path(build) : build.length;
-  // The recorded T29 build had no Path. In that case the full build is the prefix to check.
-  const buildPrefix = buildEnd < 0 ? build : build.slice(0, buildEnd);
-  const referencePrefix = reference.slice(0, referenceEnd);
-  const differences = compare(buildPrefix, referencePrefix)
-    .map((difference) => ({ ...difference, build: difference.build ?? null }));
-  if (!differences.some(({ check }) => check === "structure")) return { differences };
+// Keep surviving elements aligned when a block is missing or added. Prefer identical records, then
+// the same structure with different text, then a replacement over reporting it as two omissions.
+const GAP_COST = 2;
 
-  // The strict comparator stops at the first structural mismatch. Lock both projections so any
-  // further change within the checked area still fails, even when that first mismatch is unchanged.
-  return {
-    differences,
-    projection: { build: fingerprint(buildPrefix), reference: fingerprint(referencePrefix) },
-  };
+function cost(build: ProjectedRecord, reference: ProjectedRecord): number {
+  if (build.block !== reference.block) return 2 * GAP_COST + 1;
+  if (build.anchor !== reference.anchor || build.label !== reference.label) return 3;
+  return build.text === reference.text ? 0 : 1;
+}
+
+// The shared strict comparator deliberately stops at the first structural mismatch. The T29
+// replay needs an explicit record for every change, including the full contents of unmatched elements.
+export function observeT29Differences(_scope: Scope, build: DomRecord[], reference: DomRecord[]): ObservedView {
+  const ours = project(build);
+  const theirs = project(reference);
+  const distance = Array.from({ length: ours.length + 1 }, () => new Uint32Array(theirs.length + 1));
+  for (let i = ours.length; i >= 0; i--) {
+    distance[i][theirs.length] = (ours.length - i) * GAP_COST;
+  }
+  for (let j = theirs.length; j >= 0; j--) {
+    distance[ours.length][j] = (theirs.length - j) * GAP_COST;
+  }
+  for (let i = ours.length - 1; i >= 0; i--) {
+    for (let j = theirs.length - 1; j >= 0; j--) {
+      distance[i][j] = Math.min(
+        cost(ours[i], theirs[j]) + distance[i + 1][j + 1],
+        GAP_COST + distance[i + 1][j],
+        GAP_COST + distance[i][j + 1],
+      );
+    }
+  }
+
+  const differences: ExactDifference[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < ours.length || j < theirs.length) {
+    const paired = i < ours.length && j < theirs.length
+      && distance[i][j] === cost(ours[i], theirs[j]) + distance[i + 1][j + 1];
+    const takeBuild = paired || (i < ours.length && distance[i][j] === GAP_COST + distance[i + 1][j]);
+    const takeReference = paired || !takeBuild;
+    const a = takeBuild ? ours[i] : undefined;
+    const b = takeReference ? theirs[j] : undefined;
+    const position: Position = {
+      index: takeReference ? j : null,
+      buildIndex: takeBuild ? i : null,
+      anchor: b ? b.anchor : a?.anchor ?? null,
+    };
+    if (a && b && a.anchor !== b.anchor) position.buildAnchor = a.anchor;
+    if (!a || !b || cost(a, b) > 1) {
+      differences.push({
+        ...position, check: "structure", build: a?.label ?? null, reference: b?.label ?? null,
+        buildText: a?.text ?? null, referenceText: b?.text ?? null,
+      });
+    } else if (a.text !== b.text) {
+      const shown = splitNumbers(a.text);
+      const expected = splitNumbers(b.text);
+      if (shown.skeleton !== expected.skeleton) {
+        differences.push({ ...position, check: "text", build: a.text, reference: b.text });
+      } else {
+        expected.numbers.forEach((value, slot) => {
+          if (shown.numbers[slot] !== value) {
+            differences.push({ ...position, check: "number", numberIndex: slot, build: shown.numbers[slot], reference: value });
+          }
+        });
+      }
+    }
+    if (takeBuild) i++;
+    if (takeReference) j++;
+  }
+  return { differences };
 }
 
 export function assertT29AcceptedDifferences(scope: Scope, views: Views): void {
-  const observed = Object.fromEntries(Object.entries(views).filter(([, view]) => view.differences.length > 0));
-  assert.deepEqual(observed, scopes[scope], `T29 ${scope} differences must match the owner's exact list`);
+  const expected = scopes[scope];
+  const names = new Set([...Object.keys(views), ...Object.keys(expected)]);
+  const changed: string[] = [];
+  for (const name of names) {
+    const actual = views[name]?.differences ?? [];
+    const listed = expected[name]?.differences ?? [];
+    if (!isDeepStrictEqual(actual, listed)) changed.push(`${name} (observed ${actual.length}, listed ${listed.length})`);
+  }
+  assert.ok(changed.length === 0, `T29 ${scope} differences must match the owner's exact list: ${changed.join(", ")}`);
 }

@@ -1223,6 +1223,7 @@ def _explore(args) -> int:
 
 def _journey(args) -> int:
     from hypotrail.core import study as layout
+    from hypotrail.core import write_journal
     from hypotrail.ml.tabular import journey
 
     if args.study is None:
@@ -1265,15 +1266,50 @@ def _journey(args) -> int:
         args.journey_parser.error("Select --part preparation-quality or data-card to read a fold.")
     picked = None
     prefetched = None
+    selected_from = None
     marked_preparation = False
+    named_pause = args.part == "pause" and args.step in (
+        "discover_data", "train_eda", *_TYPED_PROPOSALS, *_CHOICE_STEPS,
+    )
+    if named_pause and args.step == "success_criterion":
+        from hypotrail.core import decisions
+
+        # A standalone criterion review can be requested before an error measure has been adopted.
+        named_pause = bool(decisions.history(args.study, question_id="journey:error_metric"))
+    if named_pause:
+        review = None
+        if args.step in ("preprocessing", "model_variant") and journey.argument_error(args.step, args.value, part="pause") is None:
+            # Validate explicit review evidence before looking through the rest of the Study.
+            review = journey.read(
+                args.study, spec, workload, part="pause", since=args.since, language=args.lang,
+                step=args.step, delegation=args.delegation and args.value is None,
+            )
+            if args.value is None:
+                prefetched = review
+        active = journey.read(
+            args.study, spec, workload, part="pause", since=args.since, language=args.lang,
+            delegation=args.delegation and args.value is None,
+        )
+        active_pause = active["pause"] or {}
+        # A guided Preparation preview can inspect other evidence. An automatic review cites the proxy Decision.
+        historical_review = (
+            args.step == "preprocessing"
+            and review is not None
+            and not active_pause.get("automatic_review")
+            and (review["pause"] or {}).get("cited_ids") != active_pause.get("cited_ids")
+        )
+        if active_pause.get("id") == args.step and not historical_review:
+            args.step = "current"
+            prefetched = active if args.value is None else None
     if args.part == "pause" and args.step == "current" and args.value is not None:
         named = journey.argument_error(args.step, args.value, part=args.part) is not None
         # The waiting pause supplies the offer. An invalid selection never enters the selected-value read.
-        current_read = journey.read(
+        current_read = active if named_pause else journey.read(
             args.study, spec, workload, part="pause", since=args.since if named else None, language=args.lang,
             step="current", value=None,
             quality_part=None, at_sequence=None,
         )
+        selected_from = current_read
         waiting = current_read["pause"] or {}
         offered = [option["id"] for option in waiting.get("choice_options") or ()]
         shown = (waiting.get("value") or {}).get("id")
@@ -1316,15 +1352,25 @@ def _journey(args) -> int:
             print("".join(segment["text"] for segment in read["segments"]))
         return EXIT_OK
     pause = read["pause"] or {}
+    if selected_from is not None and read["write_sequence"] != selected_from["write_sequence"]:
+        sequence = selected_from["write_sequence"]
+        current, writes = write_journal.since(args.study, sequence)
+        raise write_journal.study_changed(sequence, current, writes)
     if picked is not None and (pause.get("id"), pause.get("kind")) != (picked, "decision"):
         # The step read with the value does not propose it (a choice whose comparisons are still pending): nothing takes the value.
         args.journey_parser.error("This pause has no choice value")
+    if picked is not None and selected_from is not None:
+        pause["position"] = selected_from["pause"]["position"]
+        steps = selected_from["steps"]
+        read["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == picked]}
     if args.step == "current" and args.value is not None and (pause.get("id"), pause.get("kind")) != ("success_criterion", "decision"):
         args.journey_parser.error("This pause has no choice value")
     if args.step in ("structural_eda", "train_eda", "model_choice", "conclusion") and not pause:
         args.journey_parser.error("That step is unavailable in this journey")
     payload = {"ok": True, **read}
-    if args.json and args.part == "pause" and args.step in ("current", "structural_eda", "train_eda", "model_choice", "conclusion") and read["steps"]["total"] > 1:
+    if args.json and picked is not None and selected_from is not None:
+        print(json.dumps(payload, separators=(",", ":")))
+    elif args.json and args.part == "pause" and args.step in ("current", "structural_eda", "train_eda", "model_choice", "conclusion") and read["steps"]["total"] > 1:
         steps = read["steps"]
         current = (steps["current"] or {}).get("step")
         pause_kind = pause.get("kind")
@@ -1345,7 +1391,17 @@ def _journey(args) -> int:
             current, pause_kind
         ) in {("error_metric", "decision"), ("split", "decision")}:
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["state"] != "upcoming"]}
-        print(json.dumps(payload, separators=(",", ":")))
+        encoded = json.dumps(payload, separators=(",", ":"))
+        if current == "split" and pause and len(encoded.encode("utf-8")) >= 6000:
+            digest = []
+            for segment in pause["digest"]:
+                if digest and digest[-1].keys() == segment.keys() == {"text"}:
+                    digest[-1] = {"text": digest[-1]["text"] + segment["text"]}
+                else:
+                    digest.append(segment)
+            pause["digest"] = digest
+            encoded = json.dumps(payload, separators=(",", ":"))
+        print(encoded)
     else:
         _emit(payload, args.json, read["steps"]["recap"])
     return EXIT_OK
