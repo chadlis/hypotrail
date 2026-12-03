@@ -1,6 +1,6 @@
 // The three language-model tools Copilot chat calls: a read of the Study, with no side effect, the write of a Decision, and
 // the run tool, which starts one command of its contract (`run-tool.contract.md`) and may write records, never an act.
-// Each starts its processes through the bridge and holds nothing between calls. The read serves one part.
+// Each starts its processes through the bridge. The read serves one part and remembers the previous chat visit locally.
 // It takes the Study the walk finds, or the folder given as `study` when the walk finds it; the write and the run tool take only
 // the folder given as `study`, when the walk finds it. Otherwise they refuse and start nothing.
 import * as vscode from "vscode";
@@ -8,6 +8,14 @@ import * as path from "node:path";
 import contract from "../contract.json";
 import { checkoutRoot, isLessonTrack, missingInputs, newRequestId, readJourney, readJourneyFold, readLesson, readStudy, readTrackLesson, recordDecision, runCommand, type Outcome } from "./bridge";
 import { findStudies, workspaceFolders } from "./studies";
+import type { ThemeStore } from "./journey/controller";
+import { previousDaySequence, rememberVisit } from "./journey/visits";
+
+let chatVisits: ThemeStore | undefined;
+
+export function useChatVisitStore(store: ThemeStore | undefined): void {
+  chatVisits = store;
+}
 
 type ReadInput = {
   study?: unknown;
@@ -291,10 +299,10 @@ export function interruptedRuns(todo: unknown) {
   });
 }
 
-function pauseResult(read: Record<string, unknown>): vscode.LanguageModelToolResult {
+function pauseResult(read: Record<string, unknown>, resume_from?: number): vscode.LanguageModelToolResult {
   const { write_sequence, steps, pause, revisable_criterion } = read;
   const line = summaryOf(read);
-  const body = { write_sequence, steps, pause, revisable_criterion };
+  const body = { write_sequence, steps, pause, revisable_criterion, resume_from };
   const runs = interruptedRuns(read.todo);
   if (!runs.length) return readResult(line, body);
   const full = renderRead(line, { ...body, todo: [{ kind: "execution", runs }] });
@@ -305,12 +313,12 @@ function pauseResult(read: Record<string, unknown>): vscode.LanguageModelToolRes
   for (const fields of [
     { ...body, todo: [{ ...marker, runs: compact }] },
     { ...body, todo: [{ ...marker, runs: compact.slice(0, 1) }] },
-    { write_sequence, revisable_criterion, todo: [{ ...marker, runs: compact.slice(0, 1) }] },
+    { write_sequence, revisable_criterion, resume_from, todo: [{ ...marker, runs: compact.slice(0, 1) }] },
   ]) {
     const text = renderRead(line, fields);
     if (Buffer.byteLength(text) <= READ_LIMIT) return answer(text);
   }
-  return readResult(line, { write_sequence, revisable_criterion, todo: [marker] });
+  return readResult(line, { write_sequence, revisable_criterion, resume_from, todo: [marker] });
 }
 
 function statusPart(read: Record<string, unknown>, fields: string[] | undefined): vscode.LanguageModelToolResult {
@@ -412,7 +420,14 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
 
     const { write_sequence, steps, cards, glossary, ledger, criterion_revision } = outcome.object;
     switch (part) {
-      case "pause": return pauseResult(outcome.object);
+      case "pause": {
+        if (step !== undefined || value !== undefined || typeof write_sequence !== "number"
+            || !Number.isSafeInteger(write_sequence) || write_sequence < 0) return pauseResult(outcome.object);
+        const now = new Date();
+        const previous = previousDaySequence(chatVisits, resolved.study, write_sequence, now, "chat");
+        await rememberVisit(chatVisits, resolved.study, write_sequence, now, "chat").catch(() => undefined);
+        return pauseResult(outcome.object, previous);
+      }
       case "cards": return readResult("Study cards.", { write_sequence, cards: chatCards(cards) });
       case "path": return readResult("Study path.", { write_sequence, steps, ledger, criterion_revision });
       case "glossary": return readResult("Study glossary.", { write_sequence, glossary });

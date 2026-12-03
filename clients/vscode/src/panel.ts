@@ -131,6 +131,7 @@ export async function openStudyRoute(next: Target): Promise<void> {
       return;
     }
     if (!panelFor(next)) return;
+    let firstSnapshotDelivered = previousVisit === undefined || result.outcome !== "success";
     const opened = panel!;
     opened.title = `Hypotrail · ${path.basename(next.study)}`;
     const receiver = journeyReceiver(result, async (since) => readPanel(await readStatus(), since), (message) => {
@@ -138,6 +139,10 @@ export async function openStudyRoute(next: Target): Promise<void> {
       void opened.webview.postMessage(message).then(async (shown) => {
         if (shown && message.type === "snapshot" && typeof message.revision === "number"
             && panel === opened && journey === receiver) {
+          if (!firstSnapshotDelivered) {
+            firstSnapshotDelivered = true;
+            if (changedWhileOpening) refresh();
+          }
           await rememberVisit(themes, next.study, message.revision);
         }
       });
@@ -163,6 +168,11 @@ export async function openStudyRoute(next: Target): Promise<void> {
     });
     journey = receiver;
     refresh = () => {
+      if (!firstSnapshotDelivered) {
+        changedWhileOpening = true;
+        return;
+      }
+      changedWhileOpening = false;
       if (panel === opened && journey === receiver) void receiver.refresh();
     };
     setDocument(renderHtml());

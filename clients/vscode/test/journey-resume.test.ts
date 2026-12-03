@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { activate } from "../src/extension";
+import { studyKey } from "../src/journey/controller";
+import { DEBOUNCE_MS } from "../src/journey/watch";
+import { keptObject, panelOf, runCommand, settle, success } from "./panel-harness";
+import { state } from "./vscode-stub";
 import { exit, recorder } from "./recorder";
 import { FIRST, invokeAlone, toolOf, workspace } from "./tools-harness";
 import { openDocument, startChrome } from "./chrome";
@@ -80,4 +88,49 @@ test("a later-day panel opens with the recap and keeps Since in its place", asyn
   assert.deepEqual(result.result.value, {
     recap: "The plan, in order.", since: "Since your last visit1 change", ordinaryHasRecap: false,
   });
+});
+
+
+test("a fresh next-day chat discovers the Study's earlier chat read", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const store = new Map<string, unknown>([
+    [`hypotrail.visit.chat.${studyKey(study)}`, { day: new Date(2000, 0, 1).toDateString(), sequence: 8 }],
+  ]);
+  state.tools.length = 0;
+  activate({ subscriptions: [], globalState: {
+    get: (key: string) => store.get(key), update: async (key: string, value: unknown) => { store.set(key, value); },
+  } } as never);
+  const pause = success({ ok: true, write_sequence: 10, steps: { recap: "The plan, in order.", list: [] }, pause: null });
+  const calls = recorder(t, pause, pause);
+  const first = JSON.parse((await invokeAlone(READ, { study })).split("\n")[1]);
+  assert.equal(first.resume_from, 8);
+  const later = JSON.parse((await invokeAlone(READ, { study })).split("\n")[1]);
+  assert.equal(later.resume_from, undefined);
+  assert.equal(calls.length, 2);
+});
+
+test("a pending watcher refresh leaves the previous-day recap in the first delivered snapshot", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const journal = path.join(study, "write_journal");
+  fs.mkdirSync(journal);
+  const stored = new Map<string, unknown>();
+  const globalState = { get: (key: string) => stored.get(key), update: async (key: string, value: unknown) => { stored.set(key, value); } };
+  await rememberVisit(globalState, study, 8, new Date(2000, 0, 1));
+  activate({ subscriptions: [], globalState } as never);
+  const status = success({ ...keptObject("status-success"), write_sequence: 10 });
+  const read = { schema_version: "journey/1", ok: true, write_sequence: 10, steps: {
+    recap: "The plan, in order.", list: [], total: 14, current: null,
+  }, since: [{ write_sequence: 10, kind: "requested", text: "A chart was computed." }] };
+  const calls = recorder(t, status, success(read), status, success({ ...read, write_sequence: 11, since: [] }));
+  await runCommand();
+  const panel = panelOf();
+  t.after(() => panel.dispose());
+  fs.writeFileSync(path.join(journal, "000011.json"), "{}");
+  await delay(DEBOUNCE_MS + 150);
+  panel.send({ v: 2, type: "ready" });
+  await settle();
+  const snapshots = (panel.updates as { type: string; model?: Record<string, unknown> }[]).filter((update) => update.type === "snapshot");
+  assert.equal(snapshots[0]?.model?.resumed, true);
+  assert.deepEqual(snapshots[0]?.model?.since, read.since);
+  assert.equal(calls.length, 4);
 });

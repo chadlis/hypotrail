@@ -6,12 +6,13 @@ import { handleLink } from "./links";
 import { openStudyRoute, openStationsPanel, useThemeStore, type Target } from "./panel";
 import { checkTextTool } from "./number-tool";
 import { chooseStudy } from "./studies";
-import { decideTool, packReadTool as readTool, runTool } from "./tools";
+import { decideTool, packReadTool as readTool, runTool, useChatVisitStore } from "./tools";
 
 type OpenStudy = (target: Target) => void | Promise<void>;
 
 export function activate(context: vscode.ExtensionContext, openStudy: OpenStudy = openStudyRoute): void {
   useThemeStore(context.globalState);
+  useChatVisitStore(context.globalState);
   context.subscriptions.push(
     vscode.commands.registerCommand("hypotrail.openPanel", () => openStudyPanel(openStudy)),
     vscode.commands.registerCommand("hypotrail.openReviewer", () => openStudyPanel(openStudy, true)),
