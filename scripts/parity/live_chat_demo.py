@@ -622,10 +622,9 @@ def the_study(work: Path):
     from _parity_late_walk import late_walk_study
 
     with pytest.MonkeyPatch.context() as patch:
-        study = Path(os.path.realpath(late_walk_study(work, patch)))
-        # The helper also writes an invented final-test file and names it in this process's environment; no process is given its name.
         for name in [name for name in os.environ if name.startswith(TABULAR_PREFIX) and name not in DEVELOPMENT_VARIABLES]:
             patch.delenv(name)
+        study = Path(os.path.realpath(late_walk_study(work, patch, bind_final=False)))
         yield study
 
 

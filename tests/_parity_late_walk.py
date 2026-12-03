@@ -39,8 +39,8 @@ def _rows(seed=3):
     return rows
 
 
-def late_walk_study(tmp_path, monkeypatch):
-    """A fresh Study with 400 development rows in five folds and four sealed rows, and its authorized export."""
+def late_walk_study(tmp_path, monkeypatch, *, bind_final=True):
+    """Create the synthetic Study and bind its Development export and, by default, its final export."""
     examples = tmp_path / "inputs" / "examples"
     directory = examples / "auto_mpg"
     directory.mkdir(parents=True)
@@ -74,8 +74,9 @@ def late_walk_study(tmp_path, monkeypatch):
         writer = csv.DictWriter(target, ["row_id", "fold", *declaration["columns"]], lineterminator="\n")
         writer.writeheader()
         writer.writerows(sealed)
-    monkeypatch.setenv("HYPOTRAIL_TABULAR_FINAL_FILE", str(final))
-    monkeypatch.setenv("HYPOTRAIL_TABULAR_FINAL_SHA256", hashlib.sha256(final.read_bytes()).hexdigest())
+    if bind_final:
+        monkeypatch.setenv("HYPOTRAIL_TABULAR_FINAL_FILE", str(final))
+        monkeypatch.setenv("HYPOTRAIL_TABULAR_FINAL_SHA256", hashlib.sha256(final.read_bytes()).hexdigest())
     return study
 
 
