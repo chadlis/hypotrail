@@ -266,6 +266,7 @@
         ]) : null,
       ]),
       page && !ctx.loadError() ? progress(ctx, page) : null,
+      page && !ctx.loadError() ? automaticReview(ctx) : null,
       pop === 'more' ? morePopover(ctx, page) : null,
       pop === 'def' && h ? defensibilityPopover(ctx, h.defensibility) : null,
     ]);
@@ -438,6 +439,29 @@
     ]);
   }
 
+  function automaticReview(ctx: any) {
+    const message = ctx.snapshot.automation?.message;
+    return typeof message === 'string' && message
+      ? el('p', { className: 'card alert', role: 'status', 'data-automation-review': true, text: message })
+      : null;
+  }
+
+  function pathConditions(ctx: any) {
+    const marked = arr(ctx.snapshot.steps?.list)
+      .filter((step: any) => step.decision?.basis === 'delegated' || arr(step.holds).length);
+    if (!marked.length) return null;
+    return el('section', { 'data-anchor': 'path', 'data-block': 'path' }, [
+      el('h2', { text: C().anchors.path }),
+      el('ol', {}, marked.map((step: any) => el('li', { 'data-anchor': `path:${step.step}` }, [
+        el('strong', { text: step.name }),
+        step.decision?.basis === 'delegated' ? el('span', { 'data-basis': 'delegated', text: C().badges.delegated }) : null,
+        ...arr(step.holds).map((hold: any) => el('div', { 'data-condition': hold.declared_deviation_id }, [
+          el('span', { text: C().contents.hold }), el('blockquote', { text: hold.text }),
+        ])),
+      ]))),
+    ]);
+  }
+
   function deliveryState(ctx: any, receipt: any) {
     const c = C();
     if (receipt.status === 'current') return c.deliveryUpToDate;
@@ -514,7 +538,7 @@
   }
 
   // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
-  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, criterionRevision, toolsBlock];
+  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, criterionRevision, pathConditions, toolsBlock];
 
   HT.register('page', { stage: 'v0', outcomes: ['W4', 'W5', 'W7'], render });
 })(Hypotrail);
