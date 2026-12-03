@@ -263,6 +263,7 @@
         ]) : null,
       ]),
       page && !ctx.loadError() ? progress(ctx, page) : null,
+      page && !ctx.loadError() ? automaticReview(ctx) : null,
       pop === 'more' ? morePopover(ctx, page) : null,
       pop === 'def' && h ? defensibilityPopover(ctx, h.defensibility) : null,
     ]);
@@ -433,6 +434,13 @@
         typeof revision.criterion === 'string' ? el('tr', {}, [el('td', { colSpan: 2, text: revision.criterion })]) : null,
       ]),
     ]);
+  }
+
+  function automaticReview(ctx: any) {
+    const message = ctx.snapshot.automation?.message;
+    return typeof message === 'string' && message
+      ? el('p', { className: 'card alert', role: 'status', 'data-automation-review': true, text: message })
+      : null;
   }
 
   function deliveryState(ctx: any, receipt: any) {

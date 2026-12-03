@@ -161,6 +161,10 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
     }
   }
   if (!pause || pause.id !== pause_id || !["action", "decision", "choice"].includes(String(pause.kind))) return stalePause;
+  const automaticReview = pause.automatic_review === true;
+  if (automaticReview && option_id === "adopt" && (!words?.some((word) => stripSpaces(word) !== "") || moment_message !== undefined)) {
+    return unoffered;
+  }
   if (option_id === "change") return { code: "OPTION_RECORDS_NOTHING", message: "What do you want to change?" };
   if (option_id === "explain") return { code: "OPTION_RECORDS_NOTHING", message: "Show the explanation, then offer the pause again." };
 
@@ -168,10 +172,11 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   let selected = false;
   if (value_id !== undefined && value_id !== object(pause.value)?.id) {
     if (!records(pause.choice_options).some((choice) => choice.id === value_id) && !composed(pause, value_id)) return unoffered;
-    const reread = await readJourney(ROOT, study, "pause", pause_id, value_id);
+    const reread = await readJourney(ROOT, study, "pause", automaticReview ? "current" : pause_id, value_id);
     if (reread.outcome !== "success") return fromCli(reread, false);
     pause = object(reread.object.pause);
-    if (!pause || pause.id !== pause_id || pause.kind !== "decision") return stalePause;
+    if (!pause || pause.id !== pause_id || pause.kind !== "decision"
+        || (automaticReview && pause.automatic_review !== true)) return stalePause;
     if (revisedFrom !== undefined && object(pause.value)?.id === revisedFrom) return unoffered;
     selected = true;
   }

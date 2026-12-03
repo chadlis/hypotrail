@@ -136,6 +136,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="private memberships file outside Git, required for a tabular regression Study",
     )
     init.add_argument("--partition", choices=(DEV, evaluator.HELD_OUT), help="ranking Study Partition (default: dev; held_out requires the declared evaluator)")
+    init.add_argument("--automation", choices=("until_final_test",), help="run a new tabular Journey automatically and stop before opening the final test")
     _add_read_sequence(init)
     init.add_argument("--json", action="store_true", help="print one JSON object")
     init.set_defaults(handler=_init)
@@ -647,6 +648,8 @@ def _init(args) -> int:
     if (args.partition == evaluator.HELD_OUT) != evaluator.inside() or (args.partition is not None and args.new_revision):
         raise evaluator.refusal("study")
     if args.new_revision:
+        if args.automation is not None:
+            raise study_write.invalid_arguments("Choose automation when creating a tabular Study.", study_write.INIT)
         if args.memberships_file is not None:
             raise study_write.invalid_arguments("--memberships-file applies only when creating a tabular Study.", study_write.INIT)
         return _new_revision(args)
@@ -666,6 +669,8 @@ def _init(args) -> int:
         )
     examples = data.resolve_examples_dir(args.examples_dir)
     track = declared_track(Path(examples) / args.workload)
+    if args.automation is not None and track != "tabular_regression":
+        raise study_write.invalid_arguments("Choose automation for a tabular regression Study.", study_write.INIT)
     build = {}
     if args.partition is not None:
         if track != "ranking":
@@ -678,12 +683,19 @@ def _init(args) -> int:
     if track == "tabular_regression":
         from hypotrail.ml.tabular import study as tabular
 
-        spec = tabular.init_study(args.workload, args.study, examples, args.memberships_file)
+        spec = tabular.init_study(args.workload, args.study, examples, args.memberships_file, automation=args.automation)
         human = (
             f"Study created in {args.study}: Workload {spec['workload']}, "
             f"protocol {spec['protocol_digest'][:12]}..., study_id {spec['study_id']}"
         )
-        _emit({"ok": True, "study": spec}, args.json, human)
+        automation = _automatic_journey(args.study) if args.automation is not None else {}
+        if automation:
+            status = automation["automation"]
+            if status["stopped_at"] is not None:
+                human += f"\nAutomatic Journey stopped at {status['stopped_at']}."
+            if "error" in status:
+                human += f"\n{status['error']['message']}"
+        _emit({"ok": True, "study": spec, **automation}, args.json, human)
         return EXIT_OK
     if args.memberships_file is not None:
         raise study_write.invalid_arguments("--memberships-file is for tabular regression Workloads.", study_write.INIT)
@@ -1248,6 +1260,7 @@ def _journey(args) -> int:
         args.journey_parser.error("Select --part preparation-quality or data-card to read a fold.")
     picked = None
     prefetched = None
+    marked_preparation = False
     if args.part == "pause" and args.step == "current" and args.value is not None:
         named = journey.argument_error(args.step, args.value, part=args.part) is not None
         # The waiting pause supplies the offer. An invalid selection never enters the selected-value read.
@@ -1259,7 +1272,12 @@ def _journey(args) -> int:
         waiting = current_read["pause"] or {}
         offered = [option["id"] for option in waiting.get("choice_options") or ()]
         shown = (waiting.get("value") or {}).get("id")
-        if not named:
+        if waiting.get("automatic_review"):
+            if args.value not in offered and not (waiting.get("choice_max") and args.value.startswith("variants:")):
+                args.journey_parser.error("That value is not offered at this pause")
+            picked = args.step = waiting["id"]
+            marked_preparation = picked == "preprocessing"
+        elif not named:
             if waiting.get("id") != "success_criterion" or args.value not in offered:
                 args.journey_parser.error("This pause has no choice value")
         elif waiting.get("id") in ("error_metric", "preprocessing") and waiting.get("kind") == "decision" and shown == args.value:
@@ -1279,7 +1297,7 @@ def _journey(args) -> int:
     read = prefetched if prefetched is not None else journey.read(
         args.study, spec, workload, part=args.part, since=args.since, language=args.lang,
         step=args.step, value=args.value, quality_part=args.quality_part, at_sequence=args.at_sequence,
-        opening_history=args.opening_history,
+        opening_history=args.opening_history, marked_preparation=marked_preparation,
     )
     if args.part in ("data", "evidence"):
         # The panel's views of the registered values (#306): a JSON object, never a chat answer.
@@ -1431,8 +1449,20 @@ def _journey_answer(args) -> int:
     def prepare(recorded):
         question_id = f"journey:{args.pause}"
         option_id = args.option
+        if recorded is not None and recorded.get("source") in guide.AUTOMATION_ANSWER_SOURCES:
+            history = decisions.history(args.study, question_id=question_id)
+            proxy = next((row for row in history if row["decision_id"] in recorded["cited_ids"]
+                          and row.get("source") == guide.AUTOMATION_SOURCE), None)
+            return _automatic_review_answer(args, read_pause, proxy, recorded)
         if recorded is None:
-            pause = read_pause()["pause"]
+            current_read = read_pause()
+            pause = current_read["pause"]
+            pending = (current_read.get("automation") or {}).get("to_review", ())
+            if pending:
+                identifier = pending[0]["decision_id"]
+                proxy = next((row for row in decisions.history(args.study, question_id=question_id)
+                              if row["decision_id"] == identifier), None)
+                return _automatic_review_answer(args, read_pause, proxy, review_pause=pause)
             criterion = None
             if (
                 args.pause == "success_criterion" and args.option == "adopt" and args.value is not None
@@ -1554,7 +1584,7 @@ def _advance_refusal(code, message):
     return InvalidInputError(code, message, stage="journey")
 
 
-def _advance_view(study):
+def _advance_view(study, *, automatic_progress=False):
     from hypotrail.core import study as layout
     from hypotrail.ml.tabular import journey
 
@@ -1563,7 +1593,8 @@ def _advance_view(study):
     workload = layout.tabular_workload_ref(spec)
     if workload is None:
         raise _advance_refusal("NO_JOURNEY", "This Study's Track does not serve a journey.")
-    return journey.read(study, spec, workload, part="pause", since=None, language="en", training_execution=True)
+    return journey.read(study, spec, workload, part="pause", since=None, language="en", training_execution=True,
+                        **({"automatic_progress": True} if automatic_progress else {}))
 
 
 def _advance_options(plan, *, exploration: tuple[str, str | None] | None = None, final: bool = False):
@@ -1705,13 +1736,23 @@ def _advance_sequence(study, sequence, prefix, values, reply, *, allow_replay=Tr
 
 
 def _journey_advance(args) -> int:
+    exit_code, payload, text = _advance_journey_steps(args)
+    _emit(payload, args.json, text)
+    return exit_code
+
+
+def _advance_journey_steps(args, *, automatic_progress=False):
     from hypotrail.core import study as layout, write_journal
+    from hypotrail.ml.partitions import DEV
     from hypotrail.ml.tabular.development import PIN_ENV
     from hypotrail.ml.tabular.exploration_records import TRAIN_EXPLORATIONS, training_progress
 
-    view = _advance_view(args.study)
+    read_view = (lambda study: _advance_view(study, automatic_progress=True)) if automatic_progress else _advance_view
+    view = read_view(args.study)
     pause = view.get("pause") or {}
     current = (view.get("steps") or {}).get("current") or {}
+    if automatic_progress and current.get("step") in ("final_test", "conclusion"):
+        raise _advance_refusal("NOTHING_TO_ADVANCE", "Automatic mode stops before opening the final test.")
     work = (pause.get("then") if pause else current.get("work")) or {}
     planned = work.get("commands", [])
     if pause.get("kind") in ("decision", "choice") or not planned:
@@ -1767,6 +1808,8 @@ def _journey_advance(args) -> int:
                 plan, exploration=exploration[index] if exploration is not None else None,
                 final=current.get("step") == "final_test" and (pause or {}).get("id") in (None, "final_test"),
             )
+            if automatic_progress and values.get("--partition") not in (None, DEV):
+                raise _advance_refusal("PUBLIC_CHECK_REFUSED", "Automatic mode only advances Development work.")
             command = prefix[0]
             if command in ("run", "explore"):
                 request = child_requests[index] if child_requests else f"{args.request_id}-{index + 1}"
@@ -1812,7 +1855,7 @@ def _journey_advance(args) -> int:
             refused = {"command": plan.get("command") if isinstance(plan, dict) else None, "started": started}
             break
         try:
-            view = _advance_view(args.study)
+            view = read_view(args.study)
         except (HypotrailError, OSError) as failure:
             refresh_error = coded_error(failure)
             error, exit_code = refresh_error.to_dict(), refresh_error.exit_code
@@ -1822,7 +1865,7 @@ def _journey_advance(args) -> int:
             break
     if refused:
         try:
-            view = _advance_view(args.study)
+            view = read_view(args.study)
         except (HypotrailError, OSError):
             pass  # Keep the last verified view and the original refusal.
         if verified_prefix and error["code"] == "STUDY_CHANGED":
@@ -1851,8 +1894,133 @@ def _journey_advance(args) -> int:
     lines = [item["line"] for item in ran]
     if error:
         lines.append(error["message"])
-    _emit(payload, args.json, "\n".join(lines))
-    return exit_code
+    return exit_code, payload, "\n".join(lines)
+
+
+def _automatic_choice(study, spec, pause):
+    from hypotrail.core import decisions, journey as guide
+    from hypotrail.ml.tabular import comparison, journey
+
+    step, kind = pause["id"], pause["kind"]
+    if kind == "action":
+        return {
+            "question": pause["question"], "option": guide.answer_option(pause, step, "continue", None),
+            "option_id": "continue", "cited_ids": pause["cited_ids"],
+        }
+    if kind == "decision":
+        value = (pause.get("value") or {}).get("id")
+        return _journey_choice(study, spec, pause, value) if value is not None else None
+    if kind != "choice":
+        return None
+    choices = pause["choice_options"]
+    if step == "model_choice":
+        metric_decisions = decisions.history(study, question_id="journey:error_metric")
+        metric = next((record["option_id"] for record in reversed(metric_decisions) if record["applies"]), "mae")
+        comparisons = [identifier for identifier in pause["cited_ids"] if identifier != spec["revision"]]
+        selected = comparison.selection(study, comparisons, metric=metric)
+        recommended = (selected.get("one_se") or {}).get("pick", "linear")
+        choice = next((item for item in choices if item["id"] == recommended), None)
+    else:
+        choice = next((item for item in choices if item.get("recommended")), None)
+    if choice is None:
+        return None
+    option_id = journey.criterion_id(choice["value"]) if step == "success_criterion" else choice["id"]
+    selected = _journey_choice(study, spec, pause, option_id)
+    if selected is not None and selected.get("restatement_by") == "guide":
+        selected["option"] = choice["label"]
+    return selected
+
+
+def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_pause=None):
+    from hypotrail.core import decisions, journey as guide, requests
+
+    if proxy is None:
+        raise _advance_refusal("PAUSE_NOT_WAITING", "Review the next recorded default before answering another pause.")
+    if args.option in ("change", "explain"):
+        raise _advance_refusal("OPTION_RECORDS_NOTHING", "Show the recorded choice and the offered alternatives.")
+    if args.option != "adopt" or args.channel != decisions.CHAT_RELAYED or not any(text.strip() for text in args.words):
+        raise _advance_refusal("OPTION_NOT_OFFERED", "Review the default in your own words.")
+    adoption = args.value is None or args.value == proxy["option_id"]
+    if recorded is not None:
+        same = recorded["option_id"] == proxy["option_id"] if adoption else (
+            recorded["option_id"] == args.value or args.pause == "success_criterion"
+            and recorded["option_id"].split(":", 1)[-1] == args.value
+        )
+        if not same:
+            raise requests.conflict_between_decisions(args.request_id, recorded["decision_id"], ["option_id"])
+        selection = recorded
+    elif adoption:
+        selection = proxy
+    else:
+        offered = {option["id"] for option in review_pause.get("choice_options", ())}
+        composed = args.pause == "model_variant" and review_pause.get("choice_max") and _typed_proposal(args.pause, args.value)
+        if args.value not in offered and not composed:
+            raise _advance_refusal("OPTION_NOT_OFFERED", "Choose a different value that this step offers.")
+        proposal = read_pause(step=args.pause, value=args.value, marked_preparation=args.pause == "preprocessing")["pause"]
+        selected = ((proposal or {}).get("value") or {}).get("id")
+        if not selected or selected == proxy["option_id"] or not proposal.get("automatic_review"):
+            raise _advance_refusal("OPTION_NOT_OFFERED", "Choose a different value that this step offers.")
+        selection = {
+            "question": proposal["question"], "option": guide.adoption_label(), "option_id": selected,
+            "cited_ids": proposal["cited_ids"], "restatement_by": proposal.get("restatement_by"),
+        }
+    question = selection["question"]
+    if recorded is None and selection.get("restatement_by") == "guide":
+        if args.restatement is None:
+            raise _advance_refusal("RESTATEMENT_REQUIRED", "Give the guide's restatement as shown to the person.")
+        question = f"{args.restatement}\n\n{question}"
+    elif recorded is None and args.restatement is not None:
+        raise _advance_refusal("RESTATEMENT_NOT_ACCEPTED", "Give no restatement for a value the Journey restates.")
+    if recorded is not None and args.restatement is not None and question.rsplit("\n\n", 1)[0] != args.restatement:
+        raise requests.conflict_between_decisions(args.request_id, recorded["decision_id"], ["question"])
+    return {
+        "question": question, "option": selection["option"], "option_id": selection["option_id"],
+        "question_id": proxy["question_id"], "author": "human",
+        "source": guide.AUTOMATION_ADOPTION_SOURCE if adoption else guide.AUTOMATION_CHANGE_SOURCE,
+        "cited_ids": sorted(set(selection["cited_ids"]) | {proxy["decision_id"]}),
+        "words": {"texts": args.words, "channel": args.channel, "by": None, "authenticated": False},
+    }
+
+
+def _automatic_journey(study: Path) -> dict:
+    """Advance only Development work, then return the pause for human review."""
+    from hypotrail.core import decisions, journey as guide
+    from hypotrail.core import study as layout
+
+    spec = layout.read_spec(study)
+    view = _advance_view(study, automatic_progress=True)
+    for _ in range(view["steps"]["total"] * 3):
+        current = view["steps"]["current"] or {}
+        pause = view.get("pause") or {}
+        step = current.get("step")
+        if step in (None, "final_test", "conclusion") or pause.get("id") in ("final_test", "conclusion"):
+            break
+        sequence = view["write_sequence"]
+        request_id = f"journey-default-{spec['study_id']}-{sequence}"
+        work = (pause.get("then") if pause else current.get("work")) or {}
+        if pause.get("kind") not in ("choice", "decision") and work.get("commands"):
+            args = argparse.Namespace(study=study, read_sequence=sequence, request_id=request_id)
+            exit_code, payload, _ = _advance_journey_steps(args, automatic_progress=True)
+            if exit_code:
+                return {"automation": {"mode": guide.AUTOMATION_MODE, "stopped_at": step, "error": payload["error"]}}
+        else:
+            selection = _automatic_choice(study, spec, pause) if pause else None
+            if selection is None:
+                break
+            question = selection["question"]
+            if isinstance(question, list):
+                question = "".join(segment["text"] for segment in question)
+            answer = {
+                "author": "proxy", "source": guide.AUTOMATION_SOURCE, "words": None,
+                "question_id": f"journey:{pause['id']}", "option_id": selection["option_id"],
+                "question": question, "option": selection["option"], "cited_ids": sorted(set(selection["cited_ids"])),
+            }
+            decisions.decide(study, author="proxy", request_id=request_id, read_sequence=sequence,
+                             prepare_answer=lambda _: answer)
+        view = _advance_view(study, automatic_progress=True)
+        if view["write_sequence"] <= sequence:
+            break
+    return {"automation": {"mode": guide.AUTOMATION_MODE, "stopped_at": (view["steps"]["current"] or {}).get("step")}}
 
 
 def _lesson_track(domain: str):
@@ -2055,6 +2223,9 @@ def _journey_choice(study, spec, pause, option_id):
     from hypotrail.core import study as layout
     from hypotrail.ml.tabular import journey
 
+    if pause.get("automatic_review"):
+        return None
+
     def read_pause(*, step, value, **proof):
         return journey.read(
             study, spec, layout.tabular_workload_ref(spec), part="pause", since=None, language="en",
@@ -2067,7 +2238,10 @@ def _journey_choice(study, spec, pause, option_id):
 
 
 def _decide(args) -> int:
-    from hypotrail.core import decisions
+    from hypotrail.core import decisions, journey as guide
+
+    if args.source in (guide.AUTOMATION_SOURCE, *guide.AUTOMATION_ANSWER_SOURCES):
+        raise _advance_refusal("OPTION_NOT_OFFERED", "Record automatic defaults and their review through the Journey.")
 
     record, replayed = decisions.decide(
         args.study,
