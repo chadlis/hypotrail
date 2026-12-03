@@ -38,7 +38,18 @@ test("the end's Tools drawer shows delivery state and opens only a locatable fil
   });
   assert.equal(result.exceptionDetails, undefined);
   assert.deepEqual(result.result.value, {
-    count: 1, title: "Deliverables", status: ["up to date", "out of date since write 5"],
+    count: 1, title: "Deliverables", status: [
+      "lesson\t{path}.html", "up to date", "Ask for it in the chat.", "handoff.md", "out of date since write 5", "Ask for it in the chat.",
+    ],
     messages: [{ v: 2, type: "open_delivery", receipt: "a".repeat(64), fileName: "lesson\t{path}.html" }],
   });
+  const empty = await page.send("Runtime.evaluate", {
+    expression: `
+      receive({type: "snapshot", revision: 9, model: {...${JSON.stringify(model)}, write_sequence: 9, deliverables: [],
+        deliverables_empty: "Not generated yet: the study produces them later in the journey."}});
+      drawer().textContent;
+    `, returnByValue: true,
+  });
+  assert.equal(empty.exceptionDetails, undefined);
+  assert.match(String(empty.result.value), /Not generated yet: the study produces them later in the journey\./);
 });

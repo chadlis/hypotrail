@@ -438,31 +438,31 @@
   function deliveryFiles(ctx: any) {
     const receipts = Array.isArray(ctx.snapshot.deliverables) ? ctx.snapshot.deliverables : [];
     const canWrite = ctx.init.writesAvailable && !ctx.reviewer;
-    if (!receipts.length && !canWrite) return null;
+    if (!receipts.length && !ctx.snapshot.deliverables_empty && !canWrite) return null;
     const c = C();
     const drawer = ctx.fold('t-deliverables', {
       summary: c.drawers.deliverables, className: 'ht-drawer ht-p',
       attrs: { 'data-drawer': 'deliverables', 'data-anchor': 'tools:deliverables' },
     }, () => el('div', { className: 'ht-drawer-body' }, [
-      ...receipts.map((receipt: any) =>
-      el('section', { 'data-deliverable': receipt.name }, [
-        el('h3', { text: receipt.name }),
-        el('p', { text: receipt.status === 'current' ? c.deliveryUpToDate
-          : c.deliveryOutOfDate(ctx.format.number(receipt.completed_sequence + 1, 'int')) }),
-        el('ul', {}, arr(receipt.files).map((file: any) => el('li', {}, [
-          el('span', { text: file.name }),
+      receipts.length ? el('ul', {}, receipts.map((receipt: any) => el('li', { 'data-deliverable': receipt.name }, [
+        ...arr(receipt.files).flatMap((file: any) => [
+          el('p', { text: file.name, title: file.sha256 }),
           typeof receipt.locator === 'string'
             ? el('button', { text: c.deliveryFileOpen, 'aria-label': c.deliveryFileLabel(file.name),
                 onclick: () => ctx.send({ type: 'open_delivery', receipt: receipt.locator, fileName: file.name }) })
             : null,
-        ]))),
-      ])),
+        ]),
+        el('p', { text: receipt.status === 'current' ? c.deliveryUpToDate
+          : c.deliveryOutOfDate(ctx.format.number(receipt.completed_sequence + 1, 'int')) }),
+        canWrite ? null : el('p', { text: c.askInChat }),
+      ]))) : ctx.snapshot.deliverables_empty ? el('p', { text: ctx.snapshot.deliverables_empty }) : null,
       canWrite ? el('div', { className: 'ht-acts' }, [
         writeButton(ctx, 'W5', c.regenerate), writeButton(ctx, 'W7', 'Export the handoff pack'),
       ]) : null,
     ]));
     return drawer;
   }
+
 
   function writeButton(ctx: any, op: string, label: string) {
     const outcome = ctx.outcome(op);
