@@ -156,7 +156,7 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   }
   let pause = object(current.object.pause);
   if (delegated) {
-    if (pause?.id !== pause_id || pause.delegable !== true || option_id !== "adopt" || !words?.length
+    if (pause?.id !== pause_id || pause.delegable !== true || option_id !== "adopt" || !words?.some((word) => stripSpaces(word) !== "")
         || value_id !== undefined || restatement !== undefined || moment_message !== undefined) {
       return { code: "DELEGATION_REFUSED", message: "Delegate an offered default in your own words. Model choice, final test and conclusion stay yours." };
     }

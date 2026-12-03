@@ -1388,7 +1388,8 @@ def _journey_answer(args) -> int:
     if read_sequence < 0:
         raise invalid
     if args.delegated and (args.pause in guide.PERSON_ONLY_STEPS or args.option != "adopt"
-                           or args.channel != decisions.CHAT_RELAYED or args.value is not None or args.restatement is not None):
+                           or args.channel != decisions.CHAT_RELAYED or not any(text.strip() for text in args.words)
+                           or args.value is not None or args.restatement is not None):
         raise _advance_refusal("DELEGATION_REFUSED", "Delegate an offered default in your own words. Model choice, final test and conclusion stay yours.")
 
     if args.moment_message is not None and (

@@ -21,7 +21,7 @@ PERSON_ONLY_STEPS = ("model_choice", "final_test", "conclusion")
 
 def can_delegate(pause: Mapping) -> bool:
     """Offer delegation only where the Track has a default to adopt."""
-    if pause.get("id") in PERSON_ONLY_STEPS:
+    if pause.get("id") in PERSON_ONLY_STEPS or pause.get("automatic_review"):
         return False
     if pause.get("kind") == "decision":
         return bool((pause.get("value") or {}).get("id"))
