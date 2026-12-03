@@ -79,6 +79,34 @@ def late_walk_study(tmp_path, monkeypatch):
     return study
 
 
+def late_walk_development_study(tmp_path, monkeypatch):
+    """Prepare the Layer 2 walk from Development with the same declared partition sizes."""
+    examples = tmp_path / "inputs" / "examples"
+    directory = examples / "auto_mpg"
+    directory.mkdir(parents=True)
+    declaration = json.loads((EXAMPLES / "auto_mpg" / "workload.json").read_bytes())
+    rows = _rows()
+    memberships = ("row_id,partition,fold\n" + "".join(f"{row['row_id']},dev,{row['fold']}\n" for row in rows) + "".join(
+        f"synthetic-sealed-{index},public_check,\n" for index in range(SEALED)
+    )).encode()
+    assignment = tmp_path / "inputs" / "assignment.csv"
+    assignment.write_bytes(memberships)
+    declaration["memberships"] = {
+        "sha256": hashlib.sha256(memberships).hexdigest(), "dev": len(rows), "public_check": SEALED, "folds": FOLDS,
+    }
+    workload = directory / "workload.json"
+    workload.write_text(json.dumps(declaration), encoding="utf-8")
+    study = tmp_path / "study"
+    initialize((examples, workload, assignment), study)
+    export = tmp_path / "development.csv"
+    with export.open("w", encoding="utf-8", newline="") as target:
+        writer = csv.DictWriter(target, ["row_id", "fold", *declaration["columns"]], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(reversed(rows))
+    authorize_export(monkeypatch, export)
+    return study
+
+
 def read_pause(study, *selectors):
     code, raw, err = run_cli("journey", "--study", study, "--part", "pause", *selectors, "--json")
     assert code == 0 and err == "", raw

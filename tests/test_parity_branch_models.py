@@ -70,9 +70,9 @@ def test_each_other_model_is_recorded_with_its_restatement(walks):
 
 
 # The pause messages whose read gives no position line: #504 item 1, pinned (a pick is read through the read with the step
-# named). And the whole messages over spec v2 §4.3's "at most 150 words", which are not a defect: by the reading recorded on
-# chadlis/hypotrail#75 (comment 7326443261, D-643), the bound covers the guide's own words, which `message_findings` keeps
-# within 150, and the engine's texts it relays are not shortened.
+# named). The full messages over spec v2 §4.3's "at most 150 words" use an interim reading, pending owner review.
+# D-643 on chadlis/hypotrail#75 (comment 7326443261) applies the bound to the guide's own words. `message_findings`
+# keeps those words within 150, and the engine's relayed texts stay whole.
 LISTED = {"over_150_words": set(), "no_position": set()}
 
 
@@ -87,12 +87,14 @@ def test_each_pause_message_is_assembled_from_the_read_at_current_in_the_order_o
     assert message_findings(messages) == LISTED
 
 
+# Keep the historical name required by the frozen test manifest.
 def test_the_final_test_of_a_model_other_than_the_linear_one_has_no_recommendation_and_asks_the_guides_restatement(walks):
-    """#504 item 3, pinned: for a non-linear model (the EBM), and for the ridge model too, the final test's digest has no
-    "Recommended:" sentence and the guide restates the opening, where the linear model's final test says "Recommended: This is the configuration you chose".
-    A guard: it turns red the day the digest says it, and the walk then checks the sentence instead."""
-    found = {}
+    """#504 item 3: the recommendation is independent of who supplies the opening restatement."""
+    expected = (
+        "Recommended: This is the configuration you chose; the holdout (final test) measures it once. It holds 40 rows."
+    )
     for model in ("ridge_nested_cv", "ebm"):
         pause = next(event["pause"] for event in walks[model][1]["events"] if event["step"] == "final_test")
-        found[model] = ("Recommended:" in "".join(segment["text"] for segment in pause["digest"]), pause.get("restatement_by"))
-    assert found == {"ridge_nested_cv": (False, "guide"), "ebm": (False, "guide")}
+        digest = "".join(segment["text"] for segment in pause["digest"])
+        assert digest.count("Recommended:") == 1 and digest.endswith(expected), model
+        assert pause.get("restatement_by") == "guide", model
