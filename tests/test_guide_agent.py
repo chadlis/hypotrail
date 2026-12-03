@@ -299,6 +299,17 @@ def test_a_decision_uses_one_quoted_restatement_and_only_the_closed_question():
         "For a `decision`, quote the restatement exactly once. Use only the last line of `question` for "
         "the closed question. Leave all earlier lines of `question` out of the message."
     ) in instructions
+    assert (
+        "When a decision has a separate `pause.proposal`, present the panel line if supplied, position, digest, "
+        "evidence and recommendation in their existing order in chat. Then relay the proposal word for word "
+        "and open the picker with the quoted restatement and the closed question."
+    ) in instructions
+    _, proposal, picker = json.loads((TWIN / "02-prediction_time.chat.json").read_text(encoding="utf-8"))
+    assert proposal["t"] == "agent"
+    assert any(part.get("text", "").startswith("Proposal on the prediction moment:") for part in proposal["parts"])
+    assert picker["t"] == "picker"
+    assert picker["question"].splitlines()[-1] == "Do you adopt this decision?"
+    assert "The picker has one quoted restatement, even if the separate proposal also states it." in instructions
 
 
 def test_a_typed_continue_at_an_action_pause_preserves_the_persons_words():
@@ -404,6 +415,21 @@ def test_the_data_card_preserves_a_counted_look_at_the_target():
     assert (
         "When the data card describes its sample as a counted look at the target, say that it reads the target "
         'and that the look is counted. Never describe that sample as "without the target".'
+    ) in guide()
+
+
+def test_the_data_card_fold_is_shown_before_the_picker():
+    _, presentation, picker = json.loads((TWIN / "01-discover_data.chat.json").read_text(encoding="utf-8"))
+    _, recap, digest, fold = presentation["parts"]
+    assert presentation["t"] == "agent"
+    assert recap["text"].startswith("The plan, in order:")
+    assert digest["text"].startswith("Step 0, discover the data.")
+    assert fold["fold"] and fold["pre"]
+    assert (picker["t"], picker["kind"]) == ("picker", "action")
+    assert (
+        "At the first Data pause, present the panel line if supplied, the plan recap, the digest, and the data card in that order. "
+        "Show the complete fold under its returned title with the data card before opening the picker. "
+        "Do not repeat the first-step presentation in the picker question."
     ) in guide()
 
 
