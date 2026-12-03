@@ -1,6 +1,6 @@
 import { studyKey, type ThemeStore } from "./controller";
 
-type VisitSurface = "panel" | "chat";
+type VisitSurface = "webview" | "chat";
 
 function key(study: string, surface: VisitSurface): string {
   return surface === "chat" ? `hypotrail.visit.chat.${studyKey(study)}` : `hypotrail.visit.${studyKey(study)}`;
@@ -11,7 +11,7 @@ export function isVisitSequence(value: unknown): value is number {
 }
 
 export function previousDaySequence(
-  store: ThemeStore | undefined, study: string, current: unknown, now = new Date(), surface: VisitSurface = "panel",
+  store: ThemeStore | undefined, study: string, current: unknown, now = new Date(), surface: VisitSurface = "webview",
 ): number | undefined {
   const kept = store?.get(key(study, surface)) as { day?: unknown; sequence?: unknown } | undefined;
   const sequence = kept?.sequence;
@@ -21,7 +21,7 @@ export function previousDaySequence(
 }
 
 export async function rememberVisit(
-  store: ThemeStore | undefined, study: string, sequence: number, now = new Date(), surface: VisitSurface = "panel",
+  store: ThemeStore | undefined, study: string, sequence: number, now = new Date(), surface: VisitSurface = "webview",
 ): Promise<void> {
   if (isVisitSequence(sequence)) await store?.update(key(study, surface), { day: now.toDateString(), sequence });
 }

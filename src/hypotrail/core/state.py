@@ -192,7 +192,7 @@ def recover(
     layout.read_spec(study)
     run_tool = guide_fit_bounds is not None
     if run_tool and read_sequence is None:
-        raise study_write.invalid_arguments("Give the Write sequence of the interrupted run.", study_write.RECOVER)
+        raise study_write.invalid_arguments("Give the Write sequence of the interrupted Attempt.", study_write.RECOVER)
     with study_write.locked(study, study_write.RECOVER, read_sequence=read_sequence,
                             evaluator_stage="attempt" if run_tool else None, run_tool=run_tool) as write:
         write.require_current()
