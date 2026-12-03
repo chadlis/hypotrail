@@ -39,8 +39,8 @@ def _rows(seed=3):
     return rows
 
 
-def late_walk_study(tmp_path, monkeypatch, *, bind_final=True):
-    """Create the synthetic Study and bind its Development export and, by default, its final export."""
+def late_walk_study(tmp_path, monkeypatch):
+    """A fresh Study with 400 development rows in five folds and four sealed rows, and its authorized export."""
     examples = tmp_path / "inputs" / "examples"
     directory = examples / "auto_mpg"
     directory.mkdir(parents=True)
@@ -64,19 +64,46 @@ def late_walk_study(tmp_path, monkeypatch, *, bind_final=True):
         writer.writeheader()
         writer.writerows(reversed(rows))
     authorize_export(monkeypatch, export)
-    if bind_final:
-        # The sealed rows follow the same invented law; only the opened final test's fits read them.
-        final = tmp_path / "final.csv"
-        sealed = [
-            {**row, "row_id": f"synthetic-sealed-{index}", "fold": ""}
-            for index, row in enumerate(_rows(seed=11)[index * 10 + 3] for index in range(SEALED))
-        ]
-        with final.open("w", encoding="utf-8", newline="") as target:
-            writer = csv.DictWriter(target, ["row_id", "fold", *declaration["columns"]], lineterminator="\n")
-            writer.writeheader()
-            writer.writerows(sealed)
-        monkeypatch.setenv("HYPOTRAIL_TABULAR_FINAL_FILE", str(final))
-        monkeypatch.setenv("HYPOTRAIL_TABULAR_FINAL_SHA256", hashlib.sha256(final.read_bytes()).hexdigest())
+    # The sealed rows follow the same invented law; only the opened final test's fits read them.
+    final = tmp_path / "final.csv"
+    sealed = [
+        {**row, "row_id": f"synthetic-sealed-{index}", "fold": ""}
+        for index, row in enumerate(_rows(seed=11)[index * 10 + 3] for index in range(SEALED))
+    ]
+    with final.open("w", encoding="utf-8", newline="") as target:
+        writer = csv.DictWriter(target, ["row_id", "fold", *declaration["columns"]], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(sealed)
+    monkeypatch.setenv("HYPOTRAIL_TABULAR_FINAL_FILE", str(final))
+    monkeypatch.setenv("HYPOTRAIL_TABULAR_FINAL_SHA256", hashlib.sha256(final.read_bytes()).hexdigest())
+    return study
+
+
+def late_walk_development_study(tmp_path, monkeypatch):
+    """Prepare the Layer 2 walk from Development with the same declared partition sizes."""
+    examples = tmp_path / "inputs" / "examples"
+    directory = examples / "auto_mpg"
+    directory.mkdir(parents=True)
+    declaration = json.loads((EXAMPLES / "auto_mpg" / "workload.json").read_bytes())
+    rows = _rows()
+    memberships = ("row_id,partition,fold\n" + "".join(f"{row['row_id']},dev,{row['fold']}\n" for row in rows) + "".join(
+        f"synthetic-sealed-{index},public_check,\n" for index in range(SEALED)
+    )).encode()
+    assignment = tmp_path / "inputs" / "assignment.csv"
+    assignment.write_bytes(memberships)
+    declaration["memberships"] = {
+        "sha256": hashlib.sha256(memberships).hexdigest(), "dev": len(rows), "public_check": SEALED, "folds": FOLDS,
+    }
+    workload = directory / "workload.json"
+    workload.write_text(json.dumps(declaration), encoding="utf-8")
+    study = tmp_path / "study"
+    initialize((examples, workload, assignment), study)
+    export = tmp_path / "development.csv"
+    with export.open("w", encoding="utf-8", newline="") as target:
+        writer = csv.DictWriter(target, ["row_id", "fold", *declaration["columns"]], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(reversed(rows))
+    authorize_export(monkeypatch, export)
     return study
 
 
