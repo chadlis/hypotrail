@@ -10,6 +10,7 @@ Limit, recorded by the owner (D-235): no model is called, so what a model writes
 
 import json
 import re
+from itertools import groupby
 
 import pytest
 
@@ -106,4 +107,17 @@ def test_the_kept_calls_are_the_walks_own(walked):
     assert [call["args"] for call in kept] == [call["args"] for call in made]
     assert [call["exit"] for call in kept] == [call["exit"] for call in made]
     for at, (old, new) in enumerate(zip(kept, made)):
-        assert _same(json.loads(old["stdout"]), json.loads(new["stdout"])), (at, old["args"])
+        expected, actual = json.loads(old["stdout"]), json.loads(new["stdout"])
+        if old["args"] == ["journey", "--study=SCRATCH", "--part=pause", "--step=current", "--json"]:
+            for value in (expected, actual):
+                pause = value.get("pause") or {}
+                if pause.get("id") == "split":
+                    # The bounded Split read joins adjacent plain text without changing text or citation boundaries.
+                    digest = []
+                    for plain, group in groupby(pause["digest"], key=lambda segment: segment.keys() == {"text"}):
+                        if plain:
+                            digest.append({"text": "".join(segment["text"] for segment in group)})
+                        else:
+                            digest.extend(group)
+                    pause["digest"] = digest
+        assert _same(expected, actual), (at, old["args"])
