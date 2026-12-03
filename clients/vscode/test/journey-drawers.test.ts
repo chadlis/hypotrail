@@ -17,13 +17,18 @@ test("the end's Tools drawer shows delivery state and opens only a locatable fil
       { name: "handoff", status: "stale", completed_sequence: 4, files: [{ name: "handoff.md" }] },
     ],
   };
-  const result = await page.send("Runtime.evaluate", {
+  const opened = await page.send("Runtime.evaluate", {
     expression: `
       const receive = (data) => window.dispatchEvent(new MessageEvent("message", { data: { v: 2, ...data } }));
       receive({type: "init", stage: "v3", reviewer: false, learningLayer: true, chatInsert: false, task: "regression"});
       receive({type: "snapshot", revision: 8, model: ${JSON.stringify(model)}});
       const drawer = () => document.querySelector('[data-block="tools"] [data-drawer="deliverables"]');
       drawer().querySelector('summary').click();
+    `, returnByValue: true,
+  });
+  assert.equal(opened.exceptionDetails, undefined);
+  const result = await page.send("Runtime.evaluate", {
+    expression: `
       const buttons = drawer().querySelectorAll('button');
       buttons[0].click();
       ({ count: buttons.length, title: drawer().querySelector('summary').textContent,
