@@ -532,6 +532,20 @@ def test_the_studys_final_test_file_is_named_in_no_environment_once_the_study_is
     assert (tmp_path / "work" / "final.csv").is_file()
 
 
+def test_live_demo_setup_never_reads_the_synthetic_final_test_file(module, tmp_path, monkeypatch):
+    final = tmp_path / "work" / "final.csv"
+    original_open = Path.open
+
+    def open_except_final(path, mode="r", *args, **kwargs):
+        if path == final and any(character in mode for character in "r+"):
+            pytest.fail("Layer 2 setup attempted to read the sealed final-test file")
+        return original_open(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", open_except_final)
+    with module.the_study(tmp_path / "work") as study:
+        assert study.is_dir()
+
+
 def test_a_path_read_whose_current_step_is_the_final_test_stops_the_walk(module):
     steps = {"total": 14, "current": {"step": "final_test", "n": 13}, "list": []}
     path = "Study path.\n" + json.dumps({"write_sequence": 30, "steps": steps, "ledger": []})
