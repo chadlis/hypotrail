@@ -72,11 +72,15 @@ test("the reviewer webview removes every writer and does not send write messages
     assert.equal(await evaluate(`Hypotrail.send({type: "run_panel_write", op: "${op}", revision: 8})`), false);
   }
   assert.equal(await evaluate('window.posted.filter(message => message.type === "run_panel_write").length'), 0);
-  assert.equal(await evaluate(`document.querySelector('[data-focus-id="switch-study"]').textContent`), "Change study: selected-study ▾");
-  await evaluate(`document.querySelector('[data-focus-id="switch-study"]').click();`);
+  assert.equal(await evaluate(`document.querySelector('[data-study-name]').tagName`), "SPAN");
+  assert.equal(await evaluate(`document.querySelector('[data-study-name]').textContent`), "selected-study");
+  await evaluate(`document.querySelector("[data-more]").click()`);
+  assert.equal(await evaluate(`document.querySelector('[data-more-menu] [data-switch-study][data-focus-id="more:switch"]')?.textContent`),
+    "Change study: selected-study ▾");
+  await evaluate(`document.querySelector('[data-more-menu] [data-switch-study]').click()`);
   assert.deepEqual(await evaluate(`window.posted.filter(message => message.type === "switch_study")`),
     [{ v: 2, type: "switch_study" }]);
-  await evaluate(`document.querySelector("[data-more]").click(); document.querySelector("[data-how]").click();`);
+  await evaluate(`document.querySelector("[data-how]").click()`);
   assert.deepEqual(await evaluate(`[...document.querySelectorAll(".ht-modal p")].map(node => node.textContent)`),
     await evaluate(`Hypotrail.copy.page.howIntro("v1", "v2", "v3")`));
 });
