@@ -528,7 +528,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="render one self-contained HTML page for a Study, from its records and, for a Bike Study, its data profile (a page that shows public_check Items is an Exposure)",
     )
     report.add_argument("--study", required=True, type=Path, metavar="DIR", help="the Study to report")
-    report.add_argument("--lesson", action="store_true", help="write the accompanied Journey lesson")
+    delivery = report.add_mutually_exclusive_group()
+    delivery.add_argument("--lesson", action="store_true", help="write the accompanied Journey lesson")
+    delivery.add_argument("--handoff", action="store_true", help="write the accompanied Journey handoff pack")
     report.add_argument("--out", required=True, type=Path, metavar="FILE", help="the page to write (an existing file is replaced; not inside the Study)")
     report.add_argument(
         "--examples-dir",
@@ -1006,11 +1008,11 @@ def _compare(args) -> int:
 def _report_command(args) -> int:
     from hypotrail.report import command
 
-    if args.lesson:
-        from hypotrail.core import artifacts, canonical
+    if args.lesson or args.handoff:
+        from hypotrail.core import artifacts, canonical, decisions, write_journal
         from hypotrail.core import study as layout
         from hypotrail.ml.tabular import final_test, journey
-        from hypotrail.report import lesson
+        from hypotrail.report import handoff, lesson
 
         def read_parts(spec):
             workload = layout.tabular_workload_ref(spec)
@@ -1021,7 +1023,11 @@ def _report_command(args) -> int:
                 raise InvalidInputError("PUBLIC_CHECK_REFUSED", "The run tool cannot report on final-test evidence.", stage="report")
             reads = {name: journey.read(args.study, spec, workload, part=part, since=None, language="en")
                      for name, part in (("journey", "all"), ("evidence", "evidence"))}
-            reads["journey"]["lesson_opened"] = opened
+            if args.handoff:
+                reads["decisions"] = {"write_sequence": write_journal.write_sequence(args.study),
+                                      "decisions": decisions.history(args.study)}
+            else:
+                reads["journey"]["lesson_opened"] = opened
             return reads
 
         def basis(spec):
@@ -1029,11 +1035,11 @@ def _report_command(args) -> int:
             return final_test.freeze_basis(args.study, workload)(spec)
 
         result = command.publish_delivery(
-            args.study, args.out, read_sequence=args.read_sequence, kind="lesson", read=read_parts,
-            render_delivery=lambda reads: lesson.render(reads["journey"], journey.lesson_catalog()),
+            args.study, args.out, read_sequence=args.read_sequence, kind="handoff" if args.handoff else "lesson", read=read_parts,
+            render_delivery=handoff.render if args.handoff else lambda reads: lesson.render(reads["journey"], journey.lesson_catalog()),
             live_basis=basis, run_tool=_from_run_tool(),
         )
-        _emit_run_tool_write(args, {"ok": True, "report": result}, f"Lesson written to {result['out']}")
+        _emit_run_tool_write(args, {"ok": True, "report": result}, f"{'Handoff pack' if args.handoff else 'Lesson'} written to {result['out']}")
         return EXIT_OK
 
     result = command.report(

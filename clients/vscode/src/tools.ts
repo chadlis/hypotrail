@@ -422,7 +422,7 @@ export const RUN_COMMANDS = [
   { command: "assess", track: null, options: ["--observations", "--scorer", "--references"], read_sequence: true },
   { command: "compare", track: null, options: ["--control", "--candidate", "--factor"], read_sequence: true },
   { command: "profile", track: null, options: [], read_sequence: false },
-  { command: "report", track: null, options: ["--out", "--lesson"], read_sequence: true },
+  { command: "report", track: null, options: ["--out", "--lesson", "--handoff"], read_sequence: true },
   { command: "explore", track: null, options: ["--analysis", "--column", "--request-id"], read_sequence: true },
 ];
 
@@ -466,7 +466,7 @@ function parsed(list: string[], allowed: string[]): { options: [string, string |
     if (!argument.startsWith("-")) return refused("ARGUMENTS_NOT_VALID", `${json(argument)} stands where no value is taken.`);
     const name = nameOf(argument);
     if (!allowed.includes(name)) return refused("OPTION_NOT_ALLOWED", `${json(name)} is not an option this command takes from the chat: ${json(allowed)}.`);
-    if (name === "--lesson") {
+    if (name === "--lesson" || name === "--handoff") {
       if (argument !== name) return refused("ARGUMENTS_NOT_VALID", `${json(name)} takes no value.`);
       options.push([name, null]);
       continue;
