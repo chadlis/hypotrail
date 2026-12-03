@@ -241,9 +241,13 @@ function readText(text: string): vscode.LanguageModelToolResult {
   return answer(Buffer.byteLength(text) <= READ_LIMIT ? text : ASK_FOR_ONE);
 }
 
-function readResult(line: string, object: Record<string, unknown>): vscode.LanguageModelToolResult {
+function renderRead(line: string, object: Record<string, unknown>): string {
   const contents = JSON.stringify(object, (key, value: unknown) => key === "key_paths" || key === "chart_data" ? undefined : value);
-  const text = `${line}\n${contents}`;
+  return `${line}\n${contents}`;
+}
+
+function readResult(line: string, object: Record<string, unknown>): vscode.LanguageModelToolResult {
+  const text = renderRead(line, object);
   return Buffer.byteLength(text) <= READ_LIMIT ? answer(text) : readText(`${json(Object.keys(object))}\n${ASK_FOR_ONE}`);
 }
 
@@ -271,6 +275,41 @@ function summaryOf(read: Record<string, unknown>): string {
   const items = Array.isArray(read.todo) ? read.todo : next;
   const count = Array.isArray(items) ? items.length : 0;
   return `Write sequence ${sequence}. ${count} to handle.`;
+}
+
+function interruptedRuns(todo: unknown) {
+  if (!Array.isArray(todo)) return [];
+  const execution = todo.find((item) => item?.kind === "execution");
+  if (!Array.isArray(execution?.runs)) return [];
+  return (execution.runs as unknown[]).flatMap((run) => {
+    if (run === null || typeof run !== "object") return [];
+    const { execution_id, activity, state, recoverable, text } = run as Record<string, unknown>;
+    if (typeof execution_id !== "string" || typeof activity !== "string" || typeof text !== "string"
+        || typeof recoverable !== "boolean" || (state !== "suspected" && state !== "interrupted")) return [];
+    return [{ execution_id, activity, state, recoverable, text }];
+  });
+}
+
+function pauseResult(read: Record<string, unknown>): vscode.LanguageModelToolResult {
+  const { write_sequence, steps, pause, revisable_criterion } = read;
+  const line = summaryOf(read);
+  const body = { write_sequence, steps, pause, revisable_criterion };
+  const runs = interruptedRuns(read.todo);
+  if (!runs.length) return readResult(line, body);
+  const full = renderRead(line, { ...body, todo: [{ kind: "execution", runs }] });
+  if (Buffer.byteLength(full) <= READ_LIMIT) return answer(full);
+
+  const compact = runs.map(({ execution_id, activity, state, recoverable }) => ({ execution_id, activity, state, recoverable }));
+  const marker = { kind: "execution", details_truncated: true, total_runs: runs.length };
+  for (const fields of [
+    { ...body, todo: [{ ...marker, runs: compact }] },
+    { ...body, todo: [{ ...marker, runs: compact.slice(0, 1) }] },
+    { write_sequence, revisable_criterion, todo: [{ ...marker, runs: compact.slice(0, 1) }] },
+  ]) {
+    const text = renderRead(line, fields);
+    if (Buffer.byteLength(text) <= READ_LIMIT) return answer(text);
+  }
+  return readResult(line, { write_sequence, revisable_criterion, todo: [marker] });
 }
 
 function statusPart(read: Record<string, unknown>, fields: string[] | undefined): vscode.LanguageModelToolResult {
@@ -358,11 +397,11 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
       return readRefusal(outcome);
     }
 
-    const { write_sequence, steps, pause, cards, glossary, ledger } = outcome.object;
+    const { write_sequence, steps, cards, glossary, ledger, criterion_revision } = outcome.object;
     switch (part) {
-      case "pause": return readResult(summaryOf(outcome.object), { write_sequence, steps, pause });
+      case "pause": return pauseResult(outcome.object);
       case "cards": return readResult("Study cards.", { write_sequence, cards: chatCards(cards) });
-      case "path": return readResult("Study path.", { write_sequence, steps, ledger });
+      case "path": return readResult("Study path.", { write_sequence, steps, ledger, criterion_revision });
       case "glossary": return readResult("Study glossary.", { write_sequence, glossary });
     }
   },
