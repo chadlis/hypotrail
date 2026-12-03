@@ -81,10 +81,12 @@ The legacy panel shows a Study on one page: a band with the Write sequence and t
 
 Then open the checkout, or a Study's folder, and run the command "Hypotrail: Open the Study panel". The command opens the journey panel for Tracks that serve a journey and the legacy panel for other Tracks. The journey header shows progress, the final-test status and defensibility. The final-test hover shows the recorded first opening time and later Study changes when the opening event exists. The CLI exposes the same history with `journey --study DIR --part=all --opening-history --json`. The page shows "To handle" for items the Study needs you to address and "Since your last visit" for changes since an earlier panel read. See the handbook's client chapter.
 
-The extension also gives Copilot chat in VS Code six tools: `hypotrail_read_study` reads one part of the Study, starting with the journey pause, or lists the stations of a selected Track before a Study exists, and `hypotrail_decide` records a Decision through `decide` once you confirm it in VS Code (unless you chose "Always Allow" for the tool). Given your own messages as `words`, it records them whole on the Decision as relayed by Copilot (`chat_relayed`), and its confirmation shows them.
+The extension also gives Copilot chat in VS Code seven tools: `hypotrail_read_study` reads one part of the Study, starting with the journey pause, or lists the stations of a selected Track before a Study exists, and `hypotrail_decide` records a Decision through `decide` once you confirm it in VS Code (unless you chose "Always Allow" for the tool). Given your own messages as `words`, it records them whole on the Decision as relayed by Copilot (`chat_relayed`), and its confirmation shows them.
 `hypotrail_run` can run `run`, `assess`, `compare`, `profile`, `report` and `explore` on the Study once you confirm it. It refuses other commands, the paid Mode `llm_live` and reads of `public_check` Items. The CLI checks the Partition again under the Study's lock before opening the payloads of a guarded Assessment, Comparison or report. See `clients/vscode/run-tool.contract.md` for the command and refusal lists.
 
 `hypotrail_advance` confirms the journey’s planned work and relays its progress up to the next pause.
+
+`hypotrail_recover` records a stopped Development fit as interrupted after you confirm. A later visit opens with the Study recap and changes since the earlier read.
 
 `hypotrail_check_text` checks a draft for figures the Study or the person's words do not support. It needs no confirmation.
 
