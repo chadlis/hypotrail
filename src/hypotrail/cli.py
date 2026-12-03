@@ -1429,7 +1429,7 @@ def _journey_answer(args) -> int:
     def prepare(recorded):
         question_id = f"journey:{args.pause}"
         option_id = args.option
-        if recorded is not None and recorded.get("source") == guide.AUTOMATION_REVIEW_SOURCE:
+        if recorded is not None and recorded.get("source") in guide.AUTOMATION_ANSWER_SOURCES:
             history = decisions.history(args.study, question_id=question_id)
             proxy = next((row for row in history if row["decision_id"] in recorded["cited_ids"]
                           and row.get("source") == guide.AUTOMATION_SOURCE), None)
@@ -1521,7 +1521,7 @@ def _journey_answer(args) -> int:
         args.study, author="human", request_id=args.request_id, read_sequence=read_sequence, prepare_answer=prepare,
     )
     view = read_pause()
-    step_id = args.pause if record.get("source") == guide.AUTOMATION_REVIEW_SOURCE else record["question_id"].removeprefix("journey:")
+    step_id = record["question_id"].removeprefix("journey:")
     step_name = next((row["name"] for row in view["steps"]["list"] if row["step"] == step_id), None)
     if step_name is None:
         step_name = journey.step_name(step_id)
@@ -1945,12 +1945,10 @@ def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_p
         if chosen is None or chosen["option_id"] == proxy["option_id"]:
             raise _advance_refusal("OPTION_NOT_OFFERED", "Choose a different value that this step offers.")
         selection = chosen
-    question_id = proxy["question_id"]
-    if adoption:
-        question_id = recorded["question_id"] if recorded is not None else f"{guide.AUTOMATION_REVIEW_PREFIX}{args.pause}"
     return {
         "question": selection["question"], "option": selection["option"], "option_id": selection["option_id"],
-        "question_id": question_id, "author": "human", "source": guide.AUTOMATION_REVIEW_SOURCE,
+        "question_id": proxy["question_id"], "author": "human",
+        "source": guide.AUTOMATION_ADOPTION_SOURCE if adoption else guide.AUTOMATION_CHANGE_SOURCE,
         "cited_ids": sorted(set(selection["cited_ids"]) | {proxy["decision_id"]}),
         "words": {"texts": args.words, "channel": args.channel, "by": None, "authenticated": False},
     }
@@ -2214,7 +2212,7 @@ def _journey_choice(study, spec, pause, option_id):
 def _decide(args) -> int:
     from hypotrail.core import decisions, journey as guide
 
-    if args.source in (guide.AUTOMATION_SOURCE, guide.AUTOMATION_REVIEW_SOURCE):
+    if args.source in (guide.AUTOMATION_SOURCE, *guide.AUTOMATION_ANSWER_SOURCES):
         raise _advance_refusal("OPTION_NOT_OFFERED", "Record automatic defaults and their review through the Journey.")
 
     record, replayed = decisions.decide(

@@ -82,8 +82,7 @@ def test_an_automatic_walk_stops_sealed_and_each_default_can_be_reviewed(tmp_pat
                          "--channel", "chat_relayed", "--words", words, "--request-id", f"review-{index}",
                          "--read-sequence", str(current["write_sequence"]))
         record = result["decision"]
-        expected_question = proxy["question_id"] if arguments[1] == "change" else f"journey_review:{pause['id']}"
-        assert record["author"] == "human" and record["question_id"] == expected_question
+        assert record["author"] == "human" and record["question_id"] == proxy["question_id"]
         assert record["words"]["texts"] == [words] and proxy["decision_id"] in record["cited_ids"]
         if arguments[1] == "change":
             assert record["option_id"] != proxy["option_id"]

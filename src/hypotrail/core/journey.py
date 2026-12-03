@@ -13,8 +13,9 @@ from hypotrail.core.errors import InvalidInputError
 AUTOMATION_MODE = "until_final_test"
 AUTOMATION_ROLE = "journey_automation"
 AUTOMATION_SOURCE = "journey default"
-AUTOMATION_REVIEW_SOURCE = "reviewed: journey default"
-AUTOMATION_REVIEW_PREFIX = "journey_review:"
+AUTOMATION_ADOPTION_SOURCE = "adopted: journey default"
+AUTOMATION_CHANGE_SOURCE = "changed: journey default"
+AUTOMATION_ANSWER_SOURCES = (AUTOMATION_ADOPTION_SOURCE, AUTOMATION_CHANGE_SOURCE)
 
 
 def automation_mode(study: Path, spec: Mapping) -> str | None:
@@ -28,16 +29,13 @@ def automation_review_queue(history: Sequence[dict]) -> list[dict]:
     defaults = {}
     for record in sorted(history, key=lambda item: item["write_sequence"]):
         question = record.get("question_id") or ""
-        if not question.startswith(("journey:", AUTOMATION_REVIEW_PREFIX)):
+        if not question.startswith("journey:"):
             continue
         if record["author"] == "proxy" and record.get("source") == AUTOMATION_SOURCE:
             defaults[record["decision_id"]] = record
-        elif record["author"] == "human" and record.get("source") == AUTOMATION_REVIEW_SOURCE and record.get("words"):
-            original = question
-            if question.startswith(AUTOMATION_REVIEW_PREFIX):
-                original = f"journey:{question.removeprefix(AUTOMATION_REVIEW_PREFIX)}"
+        elif record["author"] == "human" and record.get("words"):
             for identifier in record["cited_ids"]:
-                if identifier in defaults and defaults[identifier]["question_id"] == original:
+                if identifier in defaults and defaults[identifier]["question_id"] == question:
                     del defaults[identifier]
     return list(defaults.values())
 
@@ -172,8 +170,11 @@ def decision_basis(record: Mapping, value: Mapping | str) -> str:
 
 def step_decisions(history: Sequence[dict]) -> tuple[dict, dict]:
     """Index the latest recorded and the latest applicable Decision separately."""
+    # An adoption cites the existing value and leaves the work that used it current.
+    # A changed answer is a new choice and participates in the usual reopening rules.
     journey_decisions = [
         row for row in history if (row.get("question_id") or "").startswith("journey:")
+        and row.get("source") != AUTOMATION_ADOPTION_SOURCE
     ]
     recorded = {}
     applicable = {}

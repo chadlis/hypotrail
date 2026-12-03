@@ -286,9 +286,12 @@ def _applicability_inputs(study: Path, requested: Collection[str] = ()) -> dict:
 def latest_applicable(
     study: Path, question_id: str, *, verify_explorations: Callable[[Collection[str]], Collection[str]],
 ) -> tuple[dict | None, dict | None]:
-    """Read the latest recorded and applicable Decision for a restricted evidence consumer."""
+    """Read the latest recorded and applicable Decision that sets a restricted consumer's input."""
+    from .journey import AUTOMATION_ADOPTION_SOURCE
+
     candidates = sorted(
-        (record for record in records(study) if record.get("question_id") == question_id),
+        (record for record in records(study) if record.get("question_id") == question_id
+         and record.get("source") != AUTOMATION_ADOPTION_SOURCE),
         key=lambda record: record["write_sequence"],
     )
     if not candidates:
