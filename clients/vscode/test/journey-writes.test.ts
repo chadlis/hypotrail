@@ -54,6 +54,9 @@ test("a reopened split preserves the CLI's stale chart refusal", async () => {
   await setImmediate();
   assert.deepEqual(writes, []);
   assert.equal((messages.find(({ type }) => type === "outcome")?.refusal as { code: string }).code, "CHART_BEFORE_SPLIT");
+  receive({ v: 2, type: "run_panel_write", op: "W4", revision: 12 });
+  await setImmediate();
+  assert.deepEqual(writes, [], "the panel has never shown Write sequence 12");
   messages.length = 0;
   receive({ v: 2, type: "run_panel_write", op: "W4", revision: 8 });
   await setImmediate();
