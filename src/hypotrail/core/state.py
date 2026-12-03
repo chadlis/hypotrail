@@ -185,6 +185,7 @@ def status(study, since: int | None = None) -> dict:
 
 def recover(
     study, attempt_id: str, *, read_sequence: int | None = None, guide_fit_bounds: dict[str, str] | None = None,
+    words: list[str] | None = None,
 ) -> dict:
     """Record the Attempt `attempt_id`, running with no live writer, as interrupted; return its manifest."""
     study = Path(study)
@@ -211,12 +212,17 @@ def recover(
             raise InvalidInputError("RECOVERY_SCOPE", "The guide can record only an interrupted Development fit.", stage="attempt")
         if manifest["technical_status"] != "running":
             raise artifacts.terminal_attempt(attempt_id, manifest["technical_status"], layout.attempt_manifest_path(attempt_id))
+        if (run_tool or words is not None) and (
+            not isinstance(words, list) or not words or not all(isinstance(word, str) and word.strip() for word in words)
+        ):
+            raise study_write.invalid_arguments("Give the person's exact words requesting the interruption.", study_write.RECOVER)
         interrupted = {
             **manifest,
             "technical_status": "interrupted",
             "finished_at": now(),
             "reason": RECOVER_REASON,
             "outcome_unknown": manifest["outcome_unknown"] or manifest["mode"] in PROVIDER_MODES,
+            **({"recovery_words": words} if words is not None else {}),
         }
         contracts.validate(interrupted)
         write.begin()

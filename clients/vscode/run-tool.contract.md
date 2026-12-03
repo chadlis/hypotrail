@@ -48,7 +48,7 @@ The tool runs only these commands, each with only the options its row lists. An 
 | `report` | none | `--out`, `--lesson`, `--handoff` | passed |
 | `explore` | none | `--analysis`, `--column`, `--request-id` | passed |
 
-For `run agent`, the only value of `--mode` the tool passes is `scripted_fixture`.
+For `run agent`, the only value of `--mode` the tool passes is `scripted_fixture`. The separate guide recovery command also carries the run tool marker. The CLI then requires the current Write sequence, an interrupted Development fit and the person’s words on standard input. The public `hypotrail_run` command list stays as shown above.
 
 The tool starts the CLI with the program and first arguments of `contract.json` (`program`, `first_arguments`), from the checkout root, with no shell. The arguments after them are, in this order:
 

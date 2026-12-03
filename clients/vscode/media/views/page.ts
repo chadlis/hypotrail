@@ -266,7 +266,6 @@
         ]) : null,
       ]),
       page && !ctx.loadError() ? progress(ctx, page) : null,
-      page && !ctx.loadError() ? resumedRecap(ctx) : null,
       page && !ctx.loadError() ? automaticReview(ctx) : null,
       pop === 'more' ? morePopover(ctx, page) : null,
       pop === 'def' && h ? defensibilityPopover(ctx, h.defensibility) : null,
@@ -357,19 +356,17 @@
 
   function sinceBlock(ctx: any, page: any) {
     if (!page.since) return null;
+    const recap = ctx.snapshot.resumed === true ? ctx.snapshot.steps?.recap : null;
+    const hasRecap = typeof recap === 'string';
     const c = C();
     // The read's changes since the panel's previous read (journey `since`), one per line.
     const n = arr(ctx.snapshot.since).length;
     return ctx.fold('since', { summary: [c.since, el('span', { className: 'ht-count', text: c.sinceCount(n, num(ctx, n)) })],
-      className: 'ht-since ht-p', attrs: { 'data-block': 'since', 'data-stage': 'v1' } },
-    () => (PARTS('overview').since ? PARTS('overview').since(ctx) : sinceLines(ctx)));
-  }
-
-  function resumedRecap(ctx: any) {
-    const recap = ctx.snapshot.steps?.recap;
-    return ctx.snapshot.resumed === true && typeof recap === 'string'
-      ? el('p', { 'data-resumed-recap': true, text: recap })
-      : null;
+      open: hasRecap, className: 'ht-since ht-p', attrs: { 'data-block': 'since', 'data-stage': 'v1' } },
+    () => {
+      const changes = PARTS('overview').since ? PARTS('overview').since(ctx) : sinceLines(ctx);
+      return hasRecap ? [el('p', { 'data-resumed-recap': true, text: recap }), changes] : changes;
+    });
   }
 
   function sinceLines(ctx: any) {

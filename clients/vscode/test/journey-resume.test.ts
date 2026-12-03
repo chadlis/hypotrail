@@ -34,21 +34,30 @@ test("recovery confirms the person's exact words and starts only the recover wri
   assert.ok(prepared.confirmationMessages.message.includes(stopped));
   assert.equal(JSON.parse(await invokeAlone(RECOVER, input)).attempt.technical_status, "interrupted");
   assert.equal(calls.length, 3);
-  assert.deepEqual(calls[2].args, [...FIRST, "recover", `--study=${study}`, `--attempt=${attempt}`, "--read-sequence=8", "--json"]);
+  assert.deepEqual(calls[2].args, [...FIRST, "recover", `--study=${study}`, `--attempt=${attempt}`, "--read-sequence=8", "--words-stdin", "--json"]);
 });
 
-test("a resumed read carries the prior Write sequence and returns recap and Since together", async (t) => {
+test("a resumed read keeps the previous visit private and returns recap and changes together", async (t) => {
   const { studies: [study] } = workspace(t, ["study"]);
+  const old = { write_sequence: 8, kind: "requested", text: "A previous change." };
+  const recent = { write_sequence: 10, kind: "run_interrupted", text: stopped };
+  const store = new Map<string, unknown>();
+  const globalState = { get: (key: string) => store.get(key), update: async (key: string, value: unknown) => { store.set(key, value); } };
+  await rememberVisit(globalState, study, 8, new Date(2000, 0, 1), "chat");
+  state.tools.length = 0;
+  activate({ subscriptions: [], globalState } as never);
   const calls = recorder(t, exit(0, JSON.stringify({
     ok: true, write_sequence: 10, steps: { recap: "The plan, in order.", list: [] }, pause: null,
-    since: [{ kind: "run_interrupted", text: stopped }],
+    since: [old, recent],
   })));
-  const answer = await invokeAlone(READ, { study, part: "resume", since: 8 });
+  const answer = await invokeAlone(READ, { study, part: "resume" });
   assert.equal(calls.length, 1);
-  assert.ok(calls[0].args.includes("--since=8"));
+  assert.ok(calls[0].args.includes("--since=0"));
+  assert.ok(!calls[0].args.includes("--since=8"));
   const result = JSON.parse(answer.split("\n")[1]);
   assert.equal(result.recap, "The plan, in order.");
-  assert.deepEqual(result.since, [{ kind: "run_interrupted", text: stopped }]);
+  assert.deepEqual(result.since, [recent]);
+  assert.equal(result.resume_from, undefined);
 });
 
 test("the panel resumes from the Write sequence shown on the previous day for this Study", async () => {
@@ -83,15 +92,16 @@ test("a later-day panel opens with the recap and keeps Since in its place", asyn
         since: [{write_sequence: 10, kind: "requested", text: "A chart was computed."}]};
       receive({type: "init", stage: "v3", reviewer: false, learningLayer: true, chatInsert: false, task: "regression"});
       receive({type: "snapshot", revision: 10, model});
-      const recap = document.querySelector('header [data-resumed-recap]')?.textContent;
+      const recap = document.querySelector('main [data-block="since"] [data-resumed-recap]')?.textContent;
+      const headerHasRecap = Boolean(document.querySelector('header [data-resumed-recap]'));
       const since = document.querySelector('main [data-block="since"] > summary')?.textContent;
       receive({type: "snapshot", revision: 11, model: {...model, write_sequence: 11, resumed: false}});
-      ({recap, since, ordinaryHasRecap: Boolean(document.querySelector('[data-resumed-recap]'))});
+      ({recap, since, headerHasRecap, ordinaryHasRecap: Boolean(document.querySelector('[data-resumed-recap]'))});
     `, returnByValue: true,
   });
   assert.equal(result.exceptionDetails, undefined);
   assert.deepEqual(result.result.value, {
-    recap: "The plan, in order.", since: "Since your last visit1 change", ordinaryHasRecap: false,
+    recap: "The plan, in order.", since: "Since your last visit1 change", headerHasRecap: false, ordinaryHasRecap: false,
   });
 });
 
@@ -108,15 +118,17 @@ test("a fresh next-day chat discovers the Study's earlier chat read", async (t) 
   const pause = success({ ok: true, write_sequence: 10, steps: { recap: "The plan, in order.", list: [] }, pause: null });
   const refused = exit(2, JSON.stringify({ ok: false, error: { code: "STUDY_CHANGED" } }));
   const recap = success({ ok: true, write_sequence: 10, steps: { recap: "The plan, in order.", list: [] },
-    since: [{ kind: "run_interrupted", text: stopped }] });
+    since: [{ write_sequence: 10, kind: "run_interrupted", text: stopped }] });
   const calls = recorder(t, pause, pause, refused, pause, recap, pause);
   const current = async () => JSON.parse((await invokeAlone(READ, { study })).split("\n")[1]);
-  assert.equal((await current()).resume_from, 8);
-  assert.equal((await current()).resume_from, 8);
-  assert.match(await invokeAlone(READ, { study, part: "resume", since: 8 }), /STUDY_CHANGED/);
-  assert.equal((await current()).resume_from, 8);
-  assert.match(await invokeAlone(READ, { study, part: "resume", since: 8 }), /The plan, in order/);
-  assert.equal((await current()).resume_from, undefined);
+  const first = await current();
+  assert.equal(first.resume_available, true);
+  assert.equal(first.resume_from, undefined);
+  assert.equal((await current()).resume_available, true);
+  assert.match(await invokeAlone(READ, { study, part: "resume" }), /STUDY_CHANGED/);
+  assert.equal((await current()).resume_available, true);
+  assert.match(await invokeAlone(READ, { study, part: "resume" }), /The plan, in order/);
+  assert.equal((await current()).resume_available, undefined);
   assert.equal(calls.length, 6);
 });
 
@@ -158,7 +170,7 @@ test("a panel retry keeps the previous-day cursor through an initial refusal", a
       const status = success({ ...keptObject("status-success"), write_sequence: 10 });
       const refusal = exit(2, JSON.stringify({ ok: false, error: { code: "STUDY_CHANGED" } }));
       const read = { schema_version: "journey/1", ok: true, write_sequence: 10,
-        steps: { recap: "The plan, in order.", list: [] }, since: [{ kind: "run_interrupted", text: stopped }] };
+        steps: { recap: "The plan, in order.", list: [] }, since: [{ write_sequence: 10, kind: "run_interrupted", text: stopped }] };
       const initial = stage === "status" ? [refusal] : [status, refusal];
       const calls = recorder(t, ...initial, status, success(read), status, success({ ...read, since: [] }));
       await runCommand();
@@ -173,7 +185,8 @@ test("a panel retry keeps the previous-day cursor through an initial refusal", a
       panel.send({ v: 2, type: "refresh" });
       await settle();
       const reads = calls.filter(({ args }) => args.includes("journey"));
-      assert.ok(reads.at(-2)?.args.includes("--since=8"));
+      assert.ok(reads.at(-2)?.args.includes("--since=0"));
+      assert.ok(reads.every(({ args }) => !args.includes("--since=8")));
       assert.ok(reads.at(-1)?.args.includes("--since=10"));
       const snapshots = (panel.updates as { type: string; model?: Record<string, unknown> }[]).filter((update) => update.type === "snapshot");
       assert.equal(snapshots[0]?.model?.resumed, true);

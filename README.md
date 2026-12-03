@@ -90,7 +90,7 @@ The extension also gives Copilot chat in VS Code seven tools: `hypotrail_read_st
 
 `hypotrail_advance` confirms the journey’s planned work and relays its progress up to the next pause.
 
-`hypotrail_recover` records a stopped Development fit as interrupted after you confirm. A later visit opens with the Study recap and changes since the earlier read.
+`hypotrail_recover` records a stopped Development fit as interrupted and keeps your messages unchanged after you confirm. A later visit opens with the Study recap and changes since the earlier read.
 
 `hypotrail_check_text` checks a draft for figures the Study or the person's words do not support. It needs no confirmation.
 

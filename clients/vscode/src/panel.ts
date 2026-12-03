@@ -17,7 +17,7 @@ import { journeyReceiver, servesLegacyPanel, type JourneyReceiver, type ThemeSto
 import { renderHtml } from "./journey/html";
 import { writeChart, writeDelivery } from "./journey/handlers/writes";
 import { watchStudy, type StudyWatch } from "./journey/watch";
-import { isVisitSequence, previousDaySequence, rememberVisit } from "./journey/visits";
+import { changesAfterVisit, isVisitSequence, previousDaySequence, rememberVisit } from "./journey/visits";
 import { chooseStudy } from "./studies";
 
 export type Target = { study: string; decision?: string; reviewer?: boolean };
@@ -110,16 +110,17 @@ export async function openStudyRoute(next: Target): Promise<void> {
   const readPanel = async (current: Outcome, since?: number): Promise<Outcome> => {
     if (current.outcome !== "success") return current;
     const previousVisit = visitDelivered ? undefined : previousDaySequence(themes, next.study, current.object.write_sequence);
-    const read = await readJourney(ROOT, next.study, "all", undefined, undefined, previousVisit ?? since);
+    const read = await readJourney(ROOT, next.study, "all", undefined, undefined, previousVisit === undefined ? since : 0);
     if (read.outcome !== "success" || previousVisit === undefined) return read;
     const steps = read.object.steps as { recap?: unknown } | undefined;
     const revision = read.object.write_sequence;
+    const changes = changesAfterVisit(read.object.since, previousVisit);
     if (read.object.schema_version !== "journey/1" || !isVisitSequence(revision) || revision < previousVisit
-        || typeof steps?.recap !== "string" || !Array.isArray(read.object.since)) {
+        || typeof steps?.recap !== "string" || changes === undefined) {
       return { outcome: "no_answer", cause: "inconsistent", exit_code: null };
     }
     recapAwaitingDelivery = true;
-    return { ...read, object: { ...read.object, resumed: true } };
+    return { ...read, object: { ...read.object, since: changes, resumed: true } };
   };
   let changedWhileOpening = false;
   let refresh = () => { changedWhileOpening = true; };

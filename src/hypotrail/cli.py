@@ -525,6 +525,7 @@ def build_parser() -> argparse.ArgumentParser:
     recover.add_argument("--study", required=True, type=Path, metavar="DIR", help="the Study holding the Attempt")
     recover.add_argument("--attempt", required=True, metavar="ATTEMPT_ID", help="the running Attempt to record as interrupted")
     _add_read_sequence(recover)
+    recover.add_argument("--words-stdin", action="store_true", help=argparse.SUPPRESS)
     recover.add_argument("--json", action="store_true", help="print one JSON object")
     recover.set_defaults(handler=_recover)
 
@@ -2332,11 +2333,19 @@ def _deviation(args) -> int:
 
 
 def _recover(args) -> int:
-    from hypotrail.core import state
+    from hypotrail.core import canonical, state, study_write
     from hypotrail.ml.partitions import DEV
 
     guide_fit_bounds = {"fit_partition": DEV, "validation": "out_of_fold"} if _from_run_tool() else None
-    manifest = state.recover(args.study, args.attempt, read_sequence=args.read_sequence, guide_fit_bounds=guide_fit_bounds)
+    words = None
+    if args.words_stdin:
+        try:
+            words = canonical.loads(sys.stdin.buffer.read())
+        except InvalidInputError:
+            raise study_write.invalid_arguments("Give the person's words as a JSON list on standard input.", study_write.RECOVER) from None
+        if not isinstance(words, list):
+            raise study_write.invalid_arguments("Give the person's words as a JSON list on standard input.", study_write.RECOVER)
+    manifest = state.recover(args.study, args.attempt, read_sequence=args.read_sequence, guide_fit_bounds=guide_fit_bounds, words=words)
     human = f"Attempt {manifest['attempt_id']} recorded as interrupted (partial artifacts kept; to make it again, record a new Attempt with a new --request-id and --retry-of)"
     _emit({"ok": True, "attempt": manifest}, args.json, human)
     return EXIT_OK

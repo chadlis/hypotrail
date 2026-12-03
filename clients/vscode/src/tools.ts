@@ -9,7 +9,7 @@ import contract from "../contract.json";
 import { checkoutRoot, isLessonTrack, missingInputs, newRequestId, readJourney, readJourneyFold, readLesson, readStudy, readTrackLesson, recordDecision, runCommand, type Outcome } from "./bridge";
 import { findStudies, workspaceFolders } from "./studies";
 import type { ThemeStore } from "./journey/controller";
-import { previousDaySequence, rememberVisit } from "./journey/visits";
+import { changesAfterVisit, isVisitSequence, previousDaySequence, rememberVisit } from "./journey/visits";
 
 type ReadInput = {
   study?: unknown;
@@ -21,7 +21,6 @@ type ReadInput = {
   fields?: unknown;
   fold?: unknown;
   at_sequence?: unknown;
-  since?: unknown;
   delegation?: unknown;
 };
 
@@ -294,10 +293,10 @@ export function interruptedRuns(todo: unknown) {
   });
 }
 
-function pauseResult(read: Record<string, unknown>, resume_from?: number): vscode.LanguageModelToolResult {
+function pauseResult(read: Record<string, unknown>, resume_available?: true): vscode.LanguageModelToolResult {
   const { write_sequence, steps, pause, revisable_criterion } = read;
   const line = summaryOf(read);
-  const body = { write_sequence, steps, pause, revisable_criterion, resume_from };
+  const body = { write_sequence, steps, pause, revisable_criterion, resume_available };
   const runs = interruptedRuns(read.todo);
   if (!runs.length) return readResult(line, body);
   const full = renderRead(line, { ...body, todo: [{ kind: "execution", runs }] });
@@ -308,12 +307,12 @@ function pauseResult(read: Record<string, unknown>, resume_from?: number): vscod
   for (const fields of [
     { ...body, todo: [{ ...marker, runs: compact }] },
     { ...body, todo: [{ ...marker, runs: compact.slice(0, 1) }] },
-    { write_sequence, revisable_criterion, resume_from, todo: [{ ...marker, runs: compact.slice(0, 1) }] },
+    { write_sequence, revisable_criterion, resume_available, todo: [{ ...marker, runs: compact.slice(0, 1) }] },
   ]) {
     const text = renderRead(line, fields);
     if (Buffer.byteLength(text) <= READ_LIMIT) return answer(text);
   }
-  return readResult(line, { write_sequence, revisable_criterion, resume_from, todo: [marker] });
+  return readResult(line, { write_sequence, revisable_criterion, resume_available, todo: [marker] });
 }
 
 function statusPart(read: Record<string, unknown>, fields: string[] | undefined): vscode.LanguageModelToolResult {
@@ -354,14 +353,10 @@ function chatCards(cards: unknown): unknown {
 
 export const packReadTool = (chatVisits: ThemeStore | undefined): vscode.LanguageModelTool<ReadInput> => ({
   async invoke(options, token) {
-    const { study, track, step, value, station, fields, fold, at_sequence, since, delegation } = options.input;
+    const { study, track, step, value, station, fields, fold, at_sequence, delegation } = options.input;
     const requested = options.input.part;
     const part = requested === undefined ? (track === undefined ? "pause" : "lesson") : requested;
     if (!isReadPart(part)) return readText("Choose pause, cards, path, glossary, status, lesson, fold or resume.");
-    if ((part === "resume") !== (since !== undefined)
-        || (since !== undefined && (typeof since !== "number" || !Number.isSafeInteger(since) || since < 0))) {
-      return readText("For a resumed read, give part resume and the Write sequence of the previous visit as since.");
-    }
     if (delegation !== undefined && (typeof delegation !== "boolean" || part !== "pause")) {
       return readText("Use delegation only when reading a Journey pause.");
     }
@@ -398,17 +393,21 @@ export const packReadTool = (chatVisits: ThemeStore | undefined): vscode.Languag
       return outcome.outcome === "success" ? statusPart(outcome.object, fields) : readRefusal(outcome);
     }
     if (part === "resume") {
-      const read = await readJourney(ROOT, resolved.study, "all", undefined, undefined, since as number);
+      const read = await readJourney(ROOT, resolved.study, "all", undefined, undefined, 0);
       if (read.outcome !== "success") return readRefusal(read);
       const steps = read.object.steps as { recap?: unknown } | undefined;
       const { write_sequence, since: changes } = read.object;
       const now = new Date();
+      const previous = previousDaySequence(chatVisits, resolved.study, write_sequence, now, "chat");
+      if (previous === undefined) return readText("This Study has no earlier chat visit to resume.");
+      const since = changesAfterVisit(changes, previous);
+      if (!isVisitSequence(write_sequence) || typeof steps?.recap !== "string" || since === undefined) {
+        return readText("The Study did not return a usable recap and changes. Read it again before continuing.");
+      }
       const line = "Study recap and Since your last visit.";
-      const result = { write_sequence, recap: steps?.recap, since: changes };
+      const result = { write_sequence, recap: steps.recap, since };
       // Keep the prior day's cursor through a failed, cancelled or oversized recap read.
-      if (typeof write_sequence === "number" && previousDaySequence(chatVisits, resolved.study, write_sequence, now, "chat") === since
-          && typeof steps?.recap === "string" && Array.isArray(changes)
-          && !token?.isCancellationRequested && Buffer.byteLength(renderRead(line, result)) <= READ_LIMIT) {
+      if (!token?.isCancellationRequested && Buffer.byteLength(renderRead(line, result)) <= READ_LIMIT) {
         await rememberVisit(chatVisits, resolved.study, write_sequence, now, "chat").catch(() => undefined);
       }
       return readResult(line, result);
@@ -435,7 +434,7 @@ export const packReadTool = (chatVisits: ThemeStore | undefined): vscode.Languag
         if (previous === undefined && !token?.isCancellationRequested) {
           await rememberVisit(chatVisits, resolved.study, write_sequence, now, "chat").catch(() => undefined);
         }
-        return pauseResult(outcome.object, previous);
+        return pauseResult(outcome.object, previous === undefined ? undefined : true);
       }
       case "cards": return readResult("Study cards.", { write_sequence, cards: chatCards(cards) });
       case "path": return readResult("Study path.", { write_sequence, steps, ledger, criterion_revision });

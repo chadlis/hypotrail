@@ -5862,7 +5862,7 @@ def test_the_copilot_tools_table_of_chapter_18_equals_the_manifest_both_ways(pag
     tools = {(row["data-tool"], row["data-reference"], row["data-activation"]) for row in rows if "data-reference" in row}
     inputs = {(row["data-tool"], row["data-input"], row["data-required"]) for row in rows if "data-input" in row}
     expected_tools, expected_inputs = copilot_rows_of_the_manifest()
-    assert len(expected_tools) == 7 and len(expected_inputs) == 44
+    assert len(expected_tools) == 7 and len(expected_inputs) == 43
     assert sorted(tools - expected_tools) == [] and sorted(expected_tools - tools) == []
     assert sorted(inputs - expected_inputs) == [] and sorted(expected_inputs - inputs) == []
     assert len(rows) == len(tools) + len(inputs)
@@ -5880,7 +5880,7 @@ def test_the_prose_of_the_copilot_tools_section_restates_no_value_of_its_table(p
     assert found == []
 
 
-def test_the_readme_names_the_six_copilot_tools():
+def test_the_readme_names_the_seven_copilot_tools():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     for name in ("hypotrail_read_study", "hypotrail_decide", "hypotrail_run", "hypotrail_advance", "hypotrail_check_text", "hypotrail_answer", "hypotrail_recover"):
         assert re.search(rf"`{name}`", readme), name

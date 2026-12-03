@@ -10,6 +10,17 @@ export function isVisitSequence(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
+export function changesAfterVisit(changes: unknown, sequence: number): unknown[] | undefined {
+  if (!Array.isArray(changes)) return undefined;
+  const recent: unknown[] = [];
+  for (const change of changes) {
+    const position: unknown = change?.write_sequence;
+    if (!isVisitSequence(position)) return undefined;
+    if (position > sequence) recent.push(change);
+  }
+  return recent;
+}
+
 export function previousDaySequence(
   store: ThemeStore | undefined, study: string, current: unknown, now = new Date(), surface: VisitSurface = "webview",
 ): number | undefined {

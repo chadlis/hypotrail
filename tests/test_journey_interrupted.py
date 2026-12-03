@@ -8,7 +8,7 @@ from _journey_states import KILL, KILL_AT, KILLED_EXIT
 from test_final_test_gate import _development_study, command, sequence
 from test_run_tool_end_to_end import the_tool
 
-from hypotrail.core import write_journal
+from hypotrail.core import study as layout, write_journal
 from hypotrail.ml.tabular import final_test
 
 
@@ -27,21 +27,18 @@ def test_record_a_killed_fit_then_resume_and_retry_in_a_later_turn(tmp_path, mon
     stopped, = next(item for item in before["todo"] if item["kind"] == "execution")["runs"]
     assert stopped["state"] == "suspected" and stopped["recoverable"]
 
-    words = "Please record the stopped fit as interrupted."
+    words = ["Please record the stopped fit as interrupted. ", "  Keep it as “interrupted”.\nThanks."]
     recovered = the_tool(tmp_path, {
-        "study": str(study), "attempt": stopped["execution_id"], "words": [words], "read_sequence": before["write_sequence"],
+        "study": str(study), "attempt": stopped["execution_id"], "words": words, "read_sequence": before["write_sequence"],
     }, tool="hypotrail_recover")
-    assert words in recovered["confirmation"]
+    assert all(word in recovered["confirmation"] for word in words)
     assert json.loads(recovered["text"])["attempt"]["technical_status"] == "interrupted"
     commands = [argv[0] for argv in recovered["calls"]]
     assert commands == ["journey", "journey", "recover"]
+    assert layout.read_manifest(study, stopped["execution_id"])["recovery_words"] == words
 
-    resumed = the_tool(tmp_path, {
-        "study": str(study), "part": "resume", "since": before["write_sequence"],
-    }, tool="hypotrail_read_study")
-    assert resumed["text"].startswith("Study recap and Since your last visit.")
-    returned = json.loads(resumed["text"].split("\n")[1])
-    assert returned["recap"] == before["steps"]["recap"]
+    returned = command("journey", "--study", study, "--part", "all", "--since", str(before["write_sequence"]))
+    assert returned["steps"]["recap"] == before["steps"]["recap"]
     assert [(change["kind"], change["engine_text"]) for change in returned["since"]] == [
         ("run_interrupted", "The mean baseline stopped before it finished: its outcome is unknown."),
     ]

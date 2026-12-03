@@ -346,7 +346,7 @@ def test_an_interrupted_write_stops_automatic_advance_even_when_the_plan_has_com
     ) in instructions
     assert "A count alone does not identify an interrupted execution." in instructions
     assert "Never do both in the same turn." in instructions
-    assert "call `hypotrail_recover` with the recoverable run’s ID, the current Write sequence and their unchanged words." in instructions
+    assert "call `hypotrail_recover` with the recoverable Attempt’s ID, the current Write sequence and their unchanged words." in instructions
     assert "Re-read the Study after it records the interruption. Ask about running it again in a later turn." in instructions
 
 
