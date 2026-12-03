@@ -342,18 +342,40 @@ def _availability(x: Evidence) -> tuple[list[str], list[str], list[str]]:
     return [name for name in features if name in keep], excluded, not_features
 
 
+def _case_display(x: Evidence) -> Mapping:
+    case = x.copy.get("case_display", {}).get(x.spec.get("workload"), {})
+    return case if case and x.declaration.get("data_source") == case["data_source"] else {}
+
+
 def f_moment(x: Evidence) -> Fill:
-    kept, excluded, _ = _availability(x)
+    kept, excluded, not_features = _availability(x)
     uncertain = [
         name for name, column in x.declaration["columns"].items()
         if column["role"] == "feature" and column["availability"]["value"] in ("unknown", "uncertain")
     ]
     known = [name for name in kept if name not in uncertain]
-    # The Workload declares no timeline of milestones (the old case display): the reading is the case's availability.
-    return _fill(variant="no_timeline", values={
+    values = {
         "n_kept": _derived(x, x.workload_id, "known_columns", len(known), "int"),
         "n_uncertain": _derived(x, x.workload_id, "uncertain_columns", len(uncertain), "int"),
-    }, chart_data={"columns": [
+    }
+    case = _case_display(x)
+    timeline = case.get("timeline")
+    decision = (x.rows.get("prediction_time") or {}).get("decision")
+    at_declared_moment = decision is None or decision["option"] == adoption_label()
+    if timeline and at_declared_moment and x.declaration["prediction_moment"] == case["prediction_moment"]:
+        decided = decision is not None
+        columns = x.declaration["columns"]
+        return _fill(variant="timeline", values=values, chart_data={
+            "milestones": timeline["milestones"], "moment_after": timeline["moment_after"],
+            "slider": not decided, "decided": decided, "status": "scenario_assumption",
+            "columns": [
+                {"column": name, "name": name, "group": column.get("group"), "known_at": timeline["known_at"].get(name),
+                 "uncertain": name in uncertain,
+                 "state": "not_feature" if name in not_features else "kept" if name in kept else "excluded"}
+                for name, column in columns.items()
+            ],
+        })
+    return _fill(variant="no_timeline", values=values, chart_data={"columns": [
         {"name": name, "state": "uncertain" if name in uncertain else "kept" if name in kept else "excluded"}
         for name in [*kept, *excluded]
     ]})
@@ -381,9 +403,15 @@ def _strata(x: Evidence) -> dict:
 
 
 def f_split_sealed(x: Evidence) -> Fill:
-    # The Workload records the draw's counts, not its bands of the target: the old "recorded" reading.
-    return _fill(variant="recorded", values={"sealed": x.sealed_value(), "development": x.dev_value()},
-                 chart_data=_strata(x))
+    values = {"sealed": x.sealed_value(), "development": x.dev_value()}
+    data = _strata(x)
+    draw = _case_display(x).get("sealed_draw")
+    # A replay can use the same Case with another assignment. The declared draw describes only its pinned assignment.
+    if draw and draw["memberships_sha256"] == x.declaration["memberships"]["sha256"]:
+        values["bins"] = _derived(x, x.workload_id, "sealed_draw_bins", draw["bins"], "int")
+        data.update(method=draw["method"], bins=draw["bins"], strata=draw["strata"])
+        return _fill(variant="strata", values=values, chart_data=data)
+    return _fill(variant="recorded", values=values, chart_data=data)
 
 
 def f_split_folds(x: Evidence) -> Fill:

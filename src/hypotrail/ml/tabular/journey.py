@@ -95,7 +95,7 @@ def _panel_catalogs() -> dict:
     return {
         "python": texts["python"], "panel": texts["panel"], "step_cards": _catalog("step_cards"),
         "lesson": _catalog("lesson"), "glossary": _catalog("glossary"), "steps": _catalog("steps"),
-        "learn": _catalog("learn"),
+        "learn": _catalog("learn"), "case_display": _catalog("case_display"),
     }
 
 
