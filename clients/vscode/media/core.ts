@@ -693,6 +693,7 @@
         if (THEMES.includes(m.theme)) uiState.set("theme", m.theme === "auto" ? undefined : m.theme);
         state.init = {
           stage: m.stage, reviewer: m.reviewer, learningLayer: m.learningLayer, chatInsert: m.chatInsert, task: m.task,
+          canSwitch: m.canSwitch === true,
           marimo: m.marimo || null, language: m.language || "auto",
           panelContract: Number.isInteger(m.panelContract) ? m.panelContract : null,
           surface: m.surface === "whatif" ? "whatif" : "panel",
