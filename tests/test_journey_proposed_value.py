@@ -2,6 +2,7 @@
 
 import pytest
 
+from _study_helpers import run_json
 from test_parity_walk import _queue_structural_work
 from test_tabular_error_metric_pause import _reach_error_metric
 from test_tabular_feature_availability import _read
@@ -24,6 +25,11 @@ def test_current_and_named_reads_accept_the_already_proposed_value(tmp_path, mon
     assert current["pause"]["id"] == step
     assert current["pause"]["value"]["id"] == value
     assert _read(study, "pause", "--step", "current", "--value", value) == current
+    code, refusal, _ = run_json(
+        "journey", "--study", study, "--part", "pause", "--step", "current", "--value", value,
+        "--since", str(current["write_sequence"] + 1),
+    )
+    assert code != 0 and refusal["error"]["code"] == "WRITE_SEQUENCE_AHEAD"
     named = _read(study, "pause", "--step", step, "--value", value)
     assert named["pause"]["value"] == current["pause"]["value"]
     assert write_journal.entries(study) == before
