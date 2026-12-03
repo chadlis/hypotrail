@@ -61,3 +61,17 @@ def test_another_availability_declaration_uses_the_recorded_moment():
 
     assert step_cards.f_moment(evidence)["variant"] == "no_timeline"
     assert step_cards.f_split_sealed(evidence)["variant"] == "strata"
+
+
+def test_timeline_preserves_the_pinned_chart_before_and_after_adoption():
+    reference = WORKLOAD.parents[2] / "tests" / "fixtures" / "parity" / "reference-en"
+    evidence = _case_evidence()
+    for capture in ("02-prediction_time-pause.json", "04-split-pause.json"):
+        recorded = json.loads((reference / capture).read_bytes())
+        expected, = [
+            question["chart_data"] for step in recorded["digest"]["texts"]["en"]["step_cards"]["steps"]
+            for question in step["questions"] if question["id"] == "moment.when"
+        ]
+        if expected["decided"]:
+            evidence.rows["prediction_time"] = {"decision": {"option": step_cards.adoption_label()}}
+        assert step_cards.f_moment(evidence)["chart_data"] == expected

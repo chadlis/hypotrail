@@ -378,16 +378,8 @@ def f_moment(x: Evidence) -> Fill:
             for name, column in columns.items()
         }) == timeline["column_signature"]
     ):
-        decided = decision is not None
         return _fill(variant="timeline", values=values, chart_data={
-            "milestones": timeline["milestones"], "moment_after": timeline["moment_after"],
-            "slider": not decided, "decided": decided, "status": "scenario_assumption",
-            "columns": [
-                {"column": name, "name": name, "group": column.get("group"), "known_at": timeline["known_at"].get(name),
-                 "uncertain": name in uncertain,
-                 "state": "not_feature" if name in not_features else "kept" if name in kept else "excluded"}
-                for name, column in columns.items()
-            ],
+            **timeline["chart"], "decided": decision is not None,
         })
     return _fill(variant="no_timeline", values=values, chart_data={"columns": [
         {"name": name, "state": "uncertain" if name in uncertain else "kept" if name in kept else "excluded"}

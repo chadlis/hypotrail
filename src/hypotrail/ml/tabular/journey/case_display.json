@@ -14,32 +14,156 @@
       "prediction_moment": "When technical characteristics are fixed, before measuring fuel efficiency",
       "timeline": {
         "column_signature": "dab9cde2add4e204008f76d1be7031101ee44a26f10825750e5463f4cc0677cc",
-        "milestones": [
-          {
-            "id": "design",
-            "label": "Engine designed"
-          },
-          {
-            "id": "body",
-            "label": "Body and weight fixed"
-          },
-          {
-            "id": "tests",
-            "label": "Performance tests"
-          },
-          {
-            "id": "measured",
-            "label": "Fuel use measured"
-          }
-        ],
-        "moment_after": "body",
-        "known_at": {
-          "mpg": "measured",
-          "cylinders": "design",
-          "displacement": "design",
-          "horsepower": "design",
-          "weight": "body",
-          "origin": "design"
+        "chart": {
+          "milestones": [
+            {
+              "id": "design",
+              "label": "Engine designed"
+            },
+            {
+              "id": "body",
+              "label": "Body and weight fixed"
+            },
+            {
+              "id": "tests",
+              "label": "Performance tests"
+            },
+            {
+              "id": "measured",
+              "label": "Fuel use measured"
+            }
+          ],
+          "moment_after": "body",
+          "slider": true,
+          "status": "scenario_assumption",
+          "columns": [
+            {
+              "column": "mpg",
+              "name": "mpg",
+              "group": "Outcome",
+              "known_at": "measured",
+              "uncertain": false,
+              "state": "not_feature",
+              "reason": "the target, measured after the moment"
+            },
+            {
+              "column": "cylinders",
+              "name": "cylinders",
+              "group": "Engine",
+              "known_at": "design",
+              "uncertain": false,
+              "state": "kept",
+              "reason": null
+            },
+            {
+              "column": "displacement",
+              "name": "displacement",
+              "group": "Engine",
+              "known_at": "design",
+              "uncertain": false,
+              "state": "kept",
+              "reason": null
+            },
+            {
+              "column": "horsepower",
+              "name": "horsepower",
+              "group": "Engine",
+              "known_at": "design",
+              "uncertain": false,
+              "state": "kept",
+              "reason": null
+            },
+            {
+              "column": "weight",
+              "name": "weight",
+              "group": "Body and performance",
+              "known_at": "body",
+              "uncertain": false,
+              "state": "kept",
+              "reason": null
+            },
+            {
+              "column": "acceleration",
+              "name": "acceleration",
+              "group": "Body and performance",
+              "known_at": null,
+              "uncertain": true,
+              "state": "excluded",
+              "reason": "availability at the prediction moment not documented"
+            },
+            {
+              "column": "model_year",
+              "name": "model year",
+              "group": "Model",
+              "known_at": null,
+              "uncertain": false,
+              "state": "not_feature",
+              "reason": "orders the split, not a variable"
+            },
+            {
+              "column": "origin",
+              "name": "origin",
+              "group": "Model",
+              "known_at": "design",
+              "uncertain": false,
+              "state": "kept",
+              "reason": null
+            },
+            {
+              "column": "car_name",
+              "name": "car name",
+              "group": "Model",
+              "known_at": null,
+              "uncertain": false,
+              "state": "not_feature",
+              "reason": "an identifier: a name does not carry over to another row"
+            }
+          ],
+          "positions": [
+            {
+              "after": "design",
+              "kept": [
+                "cylinders",
+                "displacement",
+                "horsepower",
+                "origin"
+              ],
+              "dropped": [
+                "weight"
+              ],
+              "uncertain": [
+                "acceleration"
+              ]
+            },
+            {
+              "after": "body",
+              "kept": [
+                "cylinders",
+                "displacement",
+                "horsepower",
+                "weight",
+                "origin"
+              ],
+              "dropped": [],
+              "uncertain": [
+                "acceleration"
+              ]
+            },
+            {
+              "after": "tests",
+              "kept": [
+                "cylinders",
+                "displacement",
+                "horsepower",
+                "weight",
+                "origin"
+              ],
+              "dropped": [],
+              "uncertain": [
+                "acceleration"
+              ]
+            }
+          ]
         }
       },
       "sealed_draw": {
