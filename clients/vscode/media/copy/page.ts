@@ -24,6 +24,10 @@
       sources: 'the changed sources', integrity: 'a result that failed its integrity check',
     },
     drawers: { data: 'The data', whatif: 'What if? (without deciding)', notions: 'My notions', deliverables: 'Deliverables' },
+    deliveryFileOpen: 'Open file',
+    deliveryFileLabel: (name: string) => `Open file ${name}`,
+    deliveryUpToDate: 'up to date',
+    deliveryOutOfDate: (sequence: string) => `out of date since write ${sequence}`,
 
     // --- the sticky region (§6.1, §6.2) -------------------------------------------------------
     reading: 'Reading the study...',

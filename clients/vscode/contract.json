@@ -5,6 +5,7 @@
   "figures_arguments": ["figures", "--study={path}", "--json"],
   "profile_arguments": ["profile", "--study={path}", "--json"],
   "journey_arguments": ["journey", "--study={path}", "--part=pause", "--step=current", "--lang=en", "--json"],
+  "delivery_file_arguments": ["journey", "--study={path}", "--part=delivery-file", "--receipt={receipt}", "--file-name={name}", "--json"],
   "lesson_arguments": ["lesson", "--study={path}", "--json"],
   "lesson_track_arguments": ["lesson", "--track={track}", "--json"],
   "reads": ["status", "figures", "profile", "lesson"],
