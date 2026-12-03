@@ -1774,6 +1774,7 @@ def _journey_advance(args) -> int:
 
 def _advance_journey_steps(args, *, automatic_progress=False):
     from hypotrail.core import study as layout, write_journal
+    from hypotrail.ml.partitions import DEV
     from hypotrail.ml.tabular.development import PIN_ENV
     from hypotrail.ml.tabular.exploration_records import TRAIN_EXPLORATIONS, training_progress
 
@@ -1838,7 +1839,7 @@ def _advance_journey_steps(args, *, automatic_progress=False):
                 plan, exploration=exploration[index] if exploration is not None else None,
                 final=current.get("step") == "final_test" and (pause or {}).get("id") in (None, "final_test"),
             )
-            if automatic_progress and values.get("--partition") not in (None, "dev"):
+            if automatic_progress and values.get("--partition") not in (None, DEV):
                 raise _advance_refusal("PUBLIC_CHECK_REFUSED", "Automatic mode only advances Development work.")
             command = prefix[0]
             if command in ("run", "explore"):
