@@ -45,7 +45,7 @@ The tool runs only these commands, each with only the options its row lists. An 
 | `assess` | none | `--observations`, `--scorer`, `--references` | passed |
 | `compare` | none | `--control`, `--candidate`, `--factor` | passed |
 | `profile` | none | none | not passed |
-| `report` | none | `--out` | passed |
+| `report` | none | `--out`, `--lesson`, `--handoff` | passed |
 | `explore` | none | `--analysis`, `--column`, `--request-id` | passed |
 
 For `run agent`, the only value of `--mode` the tool passes is `scripted_fixture`.
