@@ -9,6 +9,7 @@ from _study_helpers import run_json
 from test_final_test_gate import _development_study, command, sequence
 
 from hypotrail.core import canonical, exposure
+from hypotrail.core import study as layout
 
 
 def test_a_handoff_keeps_the_persons_words_and_publishes_both_files(tmp_path, monkeypatch):
@@ -35,6 +36,29 @@ def test_a_handoff_keeps_the_persons_words_and_publishes_both_files(tmp_path, mo
     code, refused, _ = run_json("report", "--study", study, "--handoff", "--out", output, "--read-sequence", str(after))
     assert code != 0 and refused["error"]["code"] == "REPORT_OUTPUT_INVALID"
     assert sequence(study) == after
+
+
+def test_the_handoff_includes_a_recorded_decision_without_a_journey_question_id(tmp_path, monkeypatch):
+    study, _ = _development_study(tmp_path, monkeypatch)
+    spec = layout.read_spec(study)
+    workload = layout.tabular_workload_ref(spec)
+    workload_id = next(item["artifact_id"] for item in spec["artifacts"] if item["ref"] == workload)
+    question = "Should the Study retain a data note?\nKeep the second line of the question."
+    words = "  Yes, preserve the note.\nThese are my words.  "
+    decision = command(
+        "decide", "--study", study, "--question", question, "--option", "Retain the note", "--author", "human",
+        "--artifact", workload_id, "--words", words, "--request-id", "record-data-note",
+        "--read-sequence", str(sequence(study)),
+    )["decision"]
+    output = tmp_path / "handoff"
+    command("report", "--study", study, "--handoff", "--out", output, "--read-sequence", str(sequence(study)))
+    [exported] = json.loads((output / "handoff.json").read_bytes())["decisions"]
+    assert exported["decision_id"] == decision["decision_id"]
+    assert exported["question_id"] is None and exported["question"] == question
+    assert exported["level"] == "relayed" and exported["words"]["texts"] == [words]
+    markdown = (output / "handoff.md").read_text()
+    assert decision["decision_id"] in markdown and "relayed" in markdown
+    assert question in markdown and words in markdown
 
 
 def test_handoff_includes_automatic_options_and_cites_interval_ends_and_derived_bound():
