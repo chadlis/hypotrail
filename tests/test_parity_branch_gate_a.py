@@ -143,38 +143,16 @@ def test_every_offered_value_read_at_current_gives_its_adoption_pause(walks):
 # --- the pause, read both ways, and every answer it offers ---------------------------------------------------------------------
 
 
-# #504 item 1, pinned: what the read with the step named gives instead of the pause at `current`. The named read leaves out
-# the pause's texts, counts the completed steps from one, or refuses a step that waits. The fix of #504 item 1 empties it.
-NAMED_READ_DIFFERS = {
-    "discover_data": ["position"],
-    "prediction_time": "refused",
-    "feature_availability": ["digest", "explain", "position", "proposal", "then"],
-    "split": "refused",
-    "error_metric": ["digest", "position", "proposal"],
-    "success_criterion": ["digest", "explain", "position", "recommended"],
-    **{f"success_criterion = {share}": ["explain", "position", "proposal"] for share in ("0.05", "0.1", "0.2")},
-}
-
-
+# Keep the historical name required by the frozen test manifest.
 def test_the_pause_read_with_the_step_named_is_the_pause_at_current_but_for_the_listed_differences(walks):
     for name in ("default", "alternatives"):
-        found = {}
-        for event in walks[name][1]["events"]:
-            if event["same"]:
-                continue
-            if not event["named"]["ok"]:
-                found[event["step"]] = "refused"
-                continue
-            current, named = event["pause"], event["named"]["pause"]
-            found[event["step"]] = sorted(key for key in set(current) | set(named) if current.get(key) != named.get(key))
-        for event in walks[name][1]["events"]:
+        events = walks[name][1]["events"]
+        assert [event["step"] for event in events] == list(GATE_A), name
+        for event in events:
+            assert event["named"]["ok"] and event["same"], (name, event["step"])
             for look in event["values"]:
-                if look["current"]["ok"] and not look["same"]:
-                    current, named = look["current"]["pause"], look["named"]["pause"]
-                    found[f"{event['step']} = {look['value']}"] = sorted(
-                        key for key in set(current) | set(named) if current.get(key) != named.get(key)
-                    )
-        assert found == NAMED_READ_DIFFERS, name
+                if look["current"]["ok"]:
+                    assert look["named"]["ok"] and look["same"], (name, event["step"], look["value"])
 
 
 def test_explain_first_and_change_something_record_nothing_and_say_what_the_guide_does_next(walks):
@@ -291,7 +269,7 @@ def test_decide_refuses_a_value_the_guide_restates(walks):
 # keeps those words within 150, and the engine's relayed texts stay whole.
 LISTED = {
     "over_150_words": {"default: success_criterion", "alternatives: success_criterion"},
-    "no_position": {'alternatives: feature_availability = keep:["acceleration"]', "alternatives: error_metric = rmse"},
+    "no_position": set(),
 }
 
 
