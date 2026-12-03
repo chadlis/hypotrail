@@ -1,5 +1,7 @@
 """Lesson publication from a sealed Study records a receipt without opening a dataset."""
 
+import pytest
+
 from _parity_late_walk import answer, read_pause
 from _study_helpers import run_json
 from test_final_test_gate import _development_study, command, sequence
@@ -45,6 +47,26 @@ def test_a_lesson_after_the_opening_records_one_exposure_without_final_values(tm
     assert published["report"]["exposure"] == {"recorded": True, "entry_id": entries[0]["entry_id"]}
     assert entries[0]["comparison_ids"] == []
     assert output.is_file()
+
+
+@pytest.mark.parametrize("warning", ["Conclusion: exploratory", "criterion revised after the final test was opened"])
+def test_the_lesson_carries_the_late_criterion_warning_without_replacing_the_conclusion(warning):
+    from hypotrail.ml.tabular.journey import lesson_catalog
+    from hypotrail.report.lesson import render
+
+    conclusion = {"text": "The original conclusion."}
+    journey = {"cards": {"steps": []}, "claims": {"conclusion": conclusion}}
+    copy = lesson_catalog()
+    before, _ = render(journey, copy)
+    assert b"The original conclusion." in before and warning.encode() not in before
+
+    journey["claims"]["conclusion"] = {**conclusion, "status": "exploratory"}
+    journey["criterion_revision"] = {
+        "note": "criterion revised after the final test was opened", "status": "exploratory",
+    }
+    after, _ = render(journey, copy)
+    assert b"The original conclusion." in after
+    assert warning.encode() in after
 
 
 def test_the_four_kept_walk_stages_publish_guided_figures_without_accessing_rows(tmp_path, monkeypatch):
