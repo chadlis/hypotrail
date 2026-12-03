@@ -4229,7 +4229,7 @@ def test_the_journey_answer_table_lists_exactly_the_parser_flags_and_semantic_re
     optional = words(row["data-optional"])
     flags = {flag for action in answer._actions for flag in action.option_strings} - {"-h", "--help"}
     assert required == {"--study", "--pause", "--option", "--channel", "--read-sequence", "--request-id"}
-    assert optional == {"--value", "--words", "--restatement", "--moment-message", "--json"}
+    assert optional == {"--value", "--words", "--restatement", "--moment-message", "--delegated", "--json"}
     assert required | optional == flags
     # The handler checks required values after Study and Track validation.
     assert not any(action.required for action in answer._actions)
@@ -5862,7 +5862,7 @@ def test_the_copilot_tools_table_of_chapter_18_equals_the_manifest_both_ways(pag
     tools = {(row["data-tool"], row["data-reference"], row["data-activation"]) for row in rows if "data-reference" in row}
     inputs = {(row["data-tool"], row["data-input"], row["data-required"]) for row in rows if "data-input" in row}
     expected_tools, expected_inputs = copilot_rows_of_the_manifest()
-    assert len(expected_tools) == 7 and len(expected_inputs) == 42
+    assert len(expected_tools) == 7 and len(expected_inputs) == 44
     assert sorted(tools - expected_tools) == [] and sorted(expected_tools - tools) == []
     assert sorted(inputs - expected_inputs) == [] and sorted(expected_inputs - inputs) == []
     assert len(rows) == len(tools) + len(inputs)

@@ -74,7 +74,7 @@ After a recording, relay the "Recorded" card the tool returns, with its level, w
 
 A closed picker or cancelled answer confirmation follows the reopening rule above. Do not repeat the same option menu on consecutive turns: after a reply that decides nothing, ask a single question.
 
-When the person hands you the decision ("go with your recommendation"), say that this version records only an answer they pick or type themselves, state your recommended default, and ask them to pick or type their answer. Never record "adopt" from such a sentence: it is not their answer. The opening of the final test, the model choice and the conclusion are never delegated. A bare "ok" or silence is never a delegation. An illustrative stand-in figure is not a value to confirm.
+When the person hands you the decision ("go with your recommendation"), say that it will be recorded as delegated, and record it only if the read says `delegable` is true. Read the pause with `delegation: true`, then use `hypotrail_answer` with `delegated: true`, `option_id: adopt` and the person’s whole messages as `words`. The opening of the final test, the model choice and the conclusion are never delegated. Ask the person, stating the default. A bare "ok" or silence is never a delegation. An illustrative stand-in figure is not a value to confirm.
 
 ## 6. After a refusal
 

@@ -22,6 +22,7 @@ type ReadInput = {
   fold?: unknown;
   at_sequence?: unknown;
   since?: unknown;
+  delegation?: unknown;
 };
 
 type DecideInput = {
@@ -353,13 +354,16 @@ function chatCards(cards: unknown): unknown {
 
 export const packReadTool = (chatVisits: ThemeStore | undefined): vscode.LanguageModelTool<ReadInput> => ({
   async invoke(options, token) {
-    const { study, track, step, value, station, fields, fold, at_sequence, since } = options.input;
+    const { study, track, step, value, station, fields, fold, at_sequence, since, delegation } = options.input;
     const requested = options.input.part;
     const part = requested === undefined ? (track === undefined ? "pause" : "lesson") : requested;
     if (!isReadPart(part)) return readText("Choose pause, cards, path, glossary, status, lesson, fold or resume.");
     if ((part === "resume") !== (since !== undefined)
         || (since !== undefined && (typeof since !== "number" || !Number.isSafeInteger(since) || since < 0))) {
       return readText("For a resumed read, give part resume and the Write sequence of the previous visit as since.");
+    }
+    if (delegation !== undefined && (typeof delegation !== "boolean" || part !== "pause")) {
+      return readText("Use delegation only when reading a Journey pause.");
     }
     if ((part === "fold") !== (fold !== undefined) || (part === "fold") !== (at_sequence !== undefined)
         || (fold !== undefined && !isFold(fold)) || (at_sequence !== undefined && !(Number.isSafeInteger(at_sequence) && (at_sequence as number) >= 0))) {
@@ -409,7 +413,8 @@ export const packReadTool = (chatVisits: ThemeStore | undefined): vscode.Languag
       }
       return readResult(line, result);
     }
-    const outcome = await readJourney(ROOT, resolved.study, part, step ?? (part === "pause" || part === "cards" ? "current" : undefined), value);
+    const currentStep = step ?? (part === "pause" || part === "cards" ? "current" : undefined);
+    const outcome = await readJourney(ROOT, resolved.study, part, currentStep, value, undefined, delegation === true);
     if (outcome.outcome !== "success") {
       if (part === "pause" && step === undefined && value === undefined && outcome.outcome === "refusal"
           && (outcome.error as { code?: unknown } | null)?.code === "UNSUPPORTED_CAPABILITY") {
