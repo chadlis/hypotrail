@@ -375,7 +375,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     journey = commands.add_parser("journey", help="read the accompanied journey of a tabular Study")
     journey.add_argument("--study", type=Path, metavar="DIR", help="the Study to read")
-    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "preparation-quality", "data-card", "data", "evidence", "all"), default="all")
+    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "preparation-quality", "data-card", "data", "evidence", "delivery-file", "all"), default="all")
+    journey.add_argument("--receipt", metavar="SHA256", help="read the file named by a verified completed delivery receipt")
+    journey.add_argument("--file-name", metavar="NAME", help="the exact file name in the delivery receipt")
     journey.add_argument("--quality-part", choices=("first", "second"))
     journey.add_argument("--at-sequence", type=_read_sequence_value, metavar="N")
     journey.add_argument("--step", default="current", metavar="ID|current")
@@ -1234,6 +1236,18 @@ def _journey(args) -> int:
         )
     if args.opening_history and args.part != "all":
         args.journey_parser.error("Read opening history with --part all.")
+    if args.part == "delivery-file":
+        from hypotrail.core import deliverables
+
+        if not args.json or not args.receipt or not args.file_name or any(
+            value is not None for value in (args.value, args.since, args.quality_part, args.at_sequence)
+        ) or args.step != "current":
+            args.journey_parser.error("Read a delivery file with --receipt, --file-name and --json.")
+        file = deliverables.open_file(args.study, args.receipt, args.file_name)
+        _emit({"ok": True, "file": file}, True, "")
+        return EXIT_OK
+    if args.receipt is not None or args.file_name is not None:
+        args.journey_parser.error("Select --part delivery-file to read a file by its receipt.")
     quality_read = args.part == journey.PREPARATION_QUALITY_PART
     card_read = args.part == journey.DATA_CARD_PART
     if quality_read:

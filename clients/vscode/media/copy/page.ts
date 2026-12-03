@@ -1,4 +1,4 @@
-// The companion's media/copy/page.js at 4ef4925, as a classic script; its texts are unchanged.
+// The companion's media/copy/page.js at 4ef4925, with additions marked by their source.
 // Copy of the one page (ADR 0004 decision 13; COMPANION-ADVANCED §4, §6, §13; approved mockup
 // docs/plans/mockups/panel-synthesis-fr.html). Panel-owned English strings: no digit outside
 // placeholders filled from the engine's values or counts, no exclamation mark, no suggested
@@ -24,6 +24,12 @@
       sources: 'the changed sources', integrity: 'a result that failed its integrity check',
     },
     drawers: { data: 'The data', whatif: 'What if? (without deciding)', notions: 'My notions', deliverables: 'Deliverables' },
+    // Legacy media/copy/overview.js:155, also named in Parity v1 §5.7.
+    deliveryFileOpen: 'Open file',
+    // Receipt states from the owner-approved Parity v1 spec §5.7 (D-278 and D-905).
+    deliveryUpToDate: 'up to date',
+    deliveryStale: 'out of date', // Legacy media/copy/overview.js:151.
+    deliveryOutOfDate: (sequence: string) => `out of date since write ${sequence}`,
 
     // --- the sticky region (§6.1, §6.2) -------------------------------------------------------
     reading: 'Reading the study...',

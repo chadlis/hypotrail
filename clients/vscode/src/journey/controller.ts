@@ -18,7 +18,10 @@ export function studyKey(study: string): string {
 // Where the panel theme is kept: the extension's global state (spec 5.4), this panel only.
 export const THEME_KEY = "hypotrail.panelTheme";
 export type ThemeStore = { get(key: string): unknown; update(key: string, value: unknown): Thenable<void> | Promise<void> | void };
-export type JourneyOptions = { study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void> };
+export type JourneyOptions = {
+  study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void>;
+  openDelivery?: (receipt: string, fileName: string) => Promise<boolean>;
+};
 const THEMES = ["auto", "dark", "light"];
 
 export type JourneyReceiver = ((message: unknown) => void) & { refresh(): Promise<void> };
@@ -27,7 +30,7 @@ export function journeyReceiver(
   first: Outcome,
   read: (since?: number) => Promise<Outcome>,
   post: (message: PanelMessage) => void,
-  { study, themes, clipboard }: JourneyOptions = {},
+  { study, themes, clipboard, openDelivery }: JourneyOptions = {},
 ): JourneyReceiver {
   let result = first;
   let previousSequence = sequenceOf(first);
@@ -106,6 +109,18 @@ export function journeyReceiver(
           text: notice, politeness: "polite", copied: notice === COPIED ? `${about.kind}:${about.id}` : undefined,
         });
       });
+    } else if (message?.type === "open_delivery" && openDelivery && result.outcome === "success") {
+      const { receipt, fileName } = message;
+      if (typeof receipt !== "string" || typeof fileName !== "string") return;
+      const shown = result.object.deliverables;
+      if (!Array.isArray(shown) || !shown.some((item) => item?.locator === receipt
+          && Array.isArray(item.files) && item.files.some((file: unknown) =>
+            typeof file === "object" && file !== null && "name" in file && file.name === fileName))) return;
+      const current = result;
+      const unavailable = () => {
+        if (result === current) send("notice", { text: "The verified delivery file is unavailable.", politeness: "assertive" });
+      };
+      void openDelivery(receipt, fileName).then((opened) => { if (!opened) unavailable(); }, unavailable);
     } else if (message?.type === "set_theme") {
       void themes?.update(THEME_KEY, message.theme === "auto" ? undefined : message.theme);
     }

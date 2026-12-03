@@ -443,6 +443,39 @@
       : null;
   }
 
+  function deliveryState(ctx: any, receipt: any) {
+    const c = C();
+    if (receipt.status === 'current') return c.deliveryUpToDate;
+    return Number.isSafeInteger(receipt.stale_since_sequence)
+      ? c.deliveryOutOfDate(ctx.format.number(receipt.stale_since_sequence, 'int')) : c.deliveryStale;
+  }
+
+  function deliveryFiles(ctx: any) {
+    const receipts = Array.isArray(ctx.snapshot.deliverables) ? ctx.snapshot.deliverables : [];
+    if (!receipts.length && !ctx.snapshot.deliverables_empty) return null;
+    const c = C();
+    const drawer = ctx.fold('t-deliverables', {
+      summary: c.drawers.deliverables, className: 'ht-drawer ht-p',
+      attrs: { 'data-drawer': 'deliverables', 'data-anchor': 'tools:deliverables' },
+    }, () => receipts.length ? el('ul', {}, receipts.map((receipt: any) => el('li', { 'data-deliverable': receipt.name }, [
+        ...arr(receipt.files).flatMap((file: any, index: number) => {
+          const label = `t-delivery-${receipt.name}-${index}`;
+          return [
+            el('p', { id: label, text: file.name, title: file.sha256 }),
+            typeof receipt.locator === 'string'
+              ? el('button', { text: c.deliveryFileOpen, 'aria-describedby': label,
+                  onclick: () => ctx.send({ type: 'open_delivery', receipt: receipt.locator, fileName: file.name }) })
+              : null,
+          ];
+        }),
+        el('p', { text: deliveryState(ctx, receipt) }),
+        el('p', { text: c.askInChat }),
+      ]))) : el('p', { text: ctx.snapshot.deliverables_empty ?? c.notGeneratedYet }));
+    return el('section', { className: 'ht-tools', 'data-block': 'tools', 'aria-labelledby': 'ht-tools-h' }, [
+      el('h2', { id: 'ht-tools-h', text: c.tools }), drawer,
+    ]);
+  }
+
   function render(snapshot: any, ctx: any) {
     const page = ctx.page;
     // Lot P (R51): the read-only What if? editor tab draws What if? only.
@@ -455,7 +488,7 @@
   }
 
   // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
-  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, criterionRevision];
+  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, criterionRevision, deliveryFiles];
 
   HT.register('page', { stage: 'v0', render });
 })(Hypotrail);
