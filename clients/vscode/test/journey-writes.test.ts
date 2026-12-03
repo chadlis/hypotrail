@@ -52,9 +52,9 @@ test("the webview puts the chart and deliveries in their tools and shows each re
     receive({ type: "init", stage: "v3", reviewer: false, writesAvailable: true, learningLayer: true, chatInsert: false, task: "regression" });
     receive({ type: "snapshot", revision: 8, model: ${JSON.stringify(study.object)} });
     document.querySelector('[data-anchor="tools:data"] summary').click();
-    document.querySelector('[data-anchor="tools:deliverables"] summary').click();
   `);
   assert.equal(await evaluate(`document.querySelector('[data-anchor="tools:data"] [data-write="W4"]').textContent`), "Run another chart");
+  await evaluate(`document.querySelector('[data-anchor="tools:deliverables"] summary').click()`);
   assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-anchor="tools:deliverables"] [data-write]')].map(button => button.textContent)`),
     ["Regenerate", "Export the handoff pack"]);
   await evaluate(`
