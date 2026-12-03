@@ -45,7 +45,8 @@ test("the end's Tools drawer shows delivery state and opens only a locatable fil
   });
   const empty = await page.send("Runtime.evaluate", {
     expression: `
-      receive({type: "snapshot", revision: 9, model: {...${JSON.stringify(model)}, write_sequence: 9, deliverables: []}});
+      receive({type: "snapshot", revision: 9, model: {...${JSON.stringify(model)}, write_sequence: 9, deliverables: [],
+        deliverables_empty: "Not generated yet: the study produces them later in the journey."}});
       drawer().textContent;
     `, returnByValue: true,
   });

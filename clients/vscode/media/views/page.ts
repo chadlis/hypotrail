@@ -437,7 +437,7 @@
 
   function deliveryFiles(ctx: any) {
     const receipts = Array.isArray(ctx.snapshot.deliverables) ? ctx.snapshot.deliverables : [];
-    if (!receipts.length && ctx.snapshot.steps?.current !== null && !ctx.snapshot.deliverables_empty) return null;
+    if (!receipts.length && !ctx.snapshot.deliverables_empty) return null;
     const c = C();
     const drawer = ctx.fold('t-deliverables', {
       summary: c.drawers.deliverables, className: 'ht-drawer ht-p',
