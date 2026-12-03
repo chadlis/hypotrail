@@ -303,6 +303,12 @@ def test_a_decision_uses_one_quoted_restatement_and_only_the_closed_question():
         "When a decision has a separate `pause.proposal`, relay it word for word before opening the picker. "
         "Keep it out of the picker's question and ask only the closed question there."
     ) in instructions
+    _, proposal, picker = json.loads((TWIN / "02-prediction_time.chat.json").read_text(encoding="utf-8"))
+    assert proposal["t"] == "agent"
+    assert any(part.get("text", "").startswith("Proposal on the prediction moment:") for part in proposal["parts"])
+    assert picker["t"] == "picker"
+    assert picker["question"].splitlines()[-1] == "Do you adopt this decision?"
+    assert "The picker has one quoted restatement, even if the separate proposal also states it." in instructions
 
 
 def test_a_typed_continue_at_an_action_pause_preserves_the_persons_words():
@@ -412,9 +418,17 @@ def test_the_data_card_preserves_a_counted_look_at_the_target():
 
 
 def test_the_data_card_fold_is_shown_before_the_picker():
+    _, presentation, picker = json.loads((TWIN / "01-discover_data.chat.json").read_text(encoding="utf-8"))
+    _, recap, digest, fold = presentation["parts"]
+    assert presentation["t"] == "agent"
+    assert recap["text"].startswith("The plan, in order:")
+    assert digest["text"].startswith("Step 0, discover the data.")
+    assert fold["fold"] and fold["pre"]
+    assert (picker["t"], picker["kind"]) == ("picker", "action")
     assert (
-        "At Data, show the complete fold under its returned title in the first-step presentation before opening the picker. "
-        "Keep the Data pause's digest in the picker question only."
+        "At the first Data pause, present the panel line if supplied, the plan recap, the digest, and the data card in that order. "
+        "Show the complete fold under its returned title with the data card before opening the picker. "
+        "Do not repeat the first-step presentation in the picker question."
     ) in guide()
 
 
