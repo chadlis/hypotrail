@@ -948,6 +948,8 @@ def _data_card_fold(spec, workload, declaration, copy, facts) -> dict:
     No record holds the development rows' per-column counts, repeated groups or sample before the step's Continue, and
     the Workload declares no column description: the card leaves out those lines and the descriptions after each name.
     """
+    from .step_cards import column_count
+
     card = copy["data_card_text"]
     labels = card["labels"]
     columns = declaration["columns"]
@@ -955,7 +957,7 @@ def _data_card_fold(spec, workload, declaration, copy, facts) -> dict:
     workload_id = next(entry["artifact_id"] for entry in spec["artifacts"] if entry["ref"] == workload)
     values = {
         **_declared_counts(spec, workload, declaration),
-        "columns": CitedValue(len(columns), "derived.columns", workload_id, "int"),
+        "columns": column_count(declaration, workload_id),
     }
     unit = {"value": facts["observation_unit"]} if facts else {}
     lines: list[list[Segment]] = [
