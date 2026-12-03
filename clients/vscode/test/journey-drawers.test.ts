@@ -22,12 +22,12 @@ test("the end's Tools drawer shows delivery state and opens only a locatable fil
       const receive = (data) => window.dispatchEvent(new MessageEvent("message", { data: { v: 2, ...data } }));
       receive({type: "init", stage: "v3", reviewer: false, learningLayer: true, chatInsert: false, task: "regression"});
       receive({type: "snapshot", revision: 8, model: ${JSON.stringify(model)}});
-      const drawer = document.querySelector('[data-block="tools"] [data-drawer="deliverables"]');
-      drawer.querySelector('summary').click();
-      const buttons = drawer.querySelectorAll('button');
+      const drawer = () => document.querySelector('[data-block="tools"] [data-drawer="deliverables"]');
+      drawer().querySelector('summary').click();
+      const buttons = drawer().querySelectorAll('button');
       buttons[0].click();
-      ({ count: buttons.length, title: drawer.querySelector('summary').textContent,
-        status: [...drawer.querySelectorAll('p')].map(node => node.textContent),
+      ({ count: buttons.length, title: drawer().querySelector('summary').textContent,
+        status: [...drawer().querySelectorAll('p')].map(node => node.textContent),
         messages: window.posted.filter(message => message.type === "open_delivery") });
     `, returnByValue: true,
   });
