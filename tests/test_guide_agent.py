@@ -300,8 +300,9 @@ def test_a_decision_uses_one_quoted_restatement_and_only_the_closed_question():
         "the closed question. Leave all earlier lines of `question` out of the message."
     ) in instructions
     assert (
-        "When a decision has a separate `pause.proposal`, relay it word for word before opening the picker. "
-        "Keep it out of the picker's question and ask only the closed question there."
+        "When a decision has a separate `pause.proposal`, present the panel line if supplied, position, digest, "
+        "evidence and recommendation in their existing order in chat. Then relay the proposal word for word "
+        "and open the picker with the quoted restatement and the closed question."
     ) in instructions
     _, proposal, picker = json.loads((TWIN / "02-prediction_time.chat.json").read_text(encoding="utf-8"))
     assert proposal["t"] == "agent"
@@ -434,9 +435,10 @@ def test_the_data_card_fold_is_shown_before_the_picker():
 
 def test_a_typed_adoption_can_restate_the_same_prediction_moment():
     assert (
-        "A reply that explicitly adopts the offered prediction moment may repeat it in the person's own words. "
-        "Pass the complete reply as `words` and omit `restatement` and `moment_message` only when it clearly agrees with the offered moment. "
-        "Use the custom moment rule below for a proposed change. If the reply is ambiguous, ask which moment they mean before recording anything."
+        "When your last question offered the engine's declared prediction moment, an explicit adoption may repeat it in the person's own words. "
+        "For that adoption, pass the complete reply as `words` and omit `restatement` and `moment_message`. "
+        "If the reply is ambiguous, ask which moment they mean before recording anything. "
+        "Follow the separate confirmation rule below for a moment proposed by the person."
     ) in guide()
 
 
