@@ -16,6 +16,18 @@ AUTOMATION_SOURCE = "journey default"
 AUTOMATION_ADOPTION_SOURCE = "adopted: journey default"
 AUTOMATION_CHANGE_SOURCE = "changed: journey default"
 AUTOMATION_ANSWER_SOURCES = (AUTOMATION_ADOPTION_SOURCE, AUTOMATION_CHANGE_SOURCE)
+DELEGATED_SOURCE = "delegated: journey default"
+CONDITION_SOURCE = "journey condition"
+PERSON_ONLY_STEPS = ("model_choice", "final_test", "conclusion")
+
+
+def can_delegate(pause: Mapping) -> bool:
+    """Offer delegation only where the Track has a default to adopt."""
+    if pause.get("id") in PERSON_ONLY_STEPS or pause.get("automatic_review"):
+        return False
+    if pause.get("kind") == "decision":
+        return bool((pause.get("value") or {}).get("id"))
+    return pause.get("kind") == "choice" and any(item.get("recommended") for item in pause.get("choice_options", ()))
 
 
 def automation_mode(study: Path, spec: Mapping) -> str | None:
@@ -153,7 +165,7 @@ def recorded_decision(step_name: str, record: Mapping, value: Mapping | str, cop
     basis = decision_basis(record, value)
     return copy["card"].format(
         step_name=step_name, restatement=restatement, words=messages,
-        basis=copy[basis], mode=copy["picked" if picked else "typed"],
+        basis=copy.get(basis, basis), mode=copy["picked" if picked else "typed"],
     )
 
 
@@ -162,6 +174,8 @@ def decision_basis(record: Mapping, value: Mapping | str) -> str:
     (OLD commands.py:1666-1683)."""
     from hypotrail.core.journey_words import restates
 
+    if record.get("source") == DELEGATED_SOURCE:
+        return "delegated"
     words = record["words"]
     if words["channel"] == "chat_choice":
         return "endorsed"

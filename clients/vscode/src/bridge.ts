@@ -35,12 +35,13 @@ export function readStudy(root: string, study: string, since?: number): Promise<
 
 export type JourneyPart = "pause" | "cards" | "path" | "glossary" | "all";
 
-export function readJourney(root: string, study: string, part: JourneyPart, step?: string, value?: string, since?: number): Promise<Outcome> {
+export function readJourney(root: string, study: string, part: JourneyPart, step?: string, value?: string, since?: number, delegation = false): Promise<Outcome> {
   const args = ["journey", `--study=${study}`, `--part=${part}`];
   if (step !== undefined) args.push(`--step=${step}`);
   if (value !== undefined) args.push(`--value=${value}`);
   if (part === "all") args.push("--opening-history");
   if (since !== undefined) args.push(`--since=${since}`);
+  if (delegation) args.push("--delegation");
   args.push("--json");
   return start(root, args, contract.read_timeout_ms);
 }
@@ -196,6 +197,7 @@ type JourneyAnswer = {
   words?: string[];
   restatement?: string;
   momentMessage?: string;
+  delegated?: boolean;
   requestId: string;
   readSequence: number;
 };
@@ -207,6 +209,7 @@ export async function answerJourney(root: string, study: string, answer: Journey
     ...(answer.words ?? []).map((message) => `--words=${message}`),
     ...(answer.restatement === undefined ? [] : [`--restatement=${answer.restatement}`]),
     ...(answer.momentMessage === undefined ? [] : [`--moment-message=${answer.momentMessage}`]),
+    ...(answer.delegated ? ["--delegated"] : []),
     `--channel=${answer.words === undefined ? "chat_choice" : "chat_relayed"}`,
     `--request-id=${answer.requestId}`, `--read-sequence=${answer.readSequence}`, "--json",
   ], contract.write_timeout_ms);

@@ -19,6 +19,7 @@ type ReadInput = {
   fields?: unknown;
   fold?: unknown;
   at_sequence?: unknown;
+  delegation?: unknown;
 };
 
 type DecideInput = {
@@ -350,10 +351,13 @@ function chatCards(cards: unknown): unknown {
 
 export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
   async invoke(options) {
-    const { study, track, step, value, station, fields, fold, at_sequence } = options.input;
+    const { study, track, step, value, station, fields, fold, at_sequence, delegation } = options.input;
     const requested = options.input.part;
     const part = requested === undefined ? (track === undefined ? "pause" : "lesson") : requested;
     if (!isReadPart(part)) return readText("Choose pause, cards, path, glossary, status, lesson or fold.");
+    if (delegation !== undefined && (typeof delegation !== "boolean" || part !== "pause")) {
+      return readText("Use delegation only when reading a Journey pause.");
+    }
     if ((part === "fold") !== (fold !== undefined) || (part === "fold") !== (at_sequence !== undefined)
         || (fold !== undefined && !isFold(fold)) || (at_sequence !== undefined && !(Number.isSafeInteger(at_sequence) && (at_sequence as number) >= 0))) {
       return readText("For a fold read, give part fold, the fold (data_card, quality_first or quality_second) and the fold's write_sequence as at_sequence.");
@@ -386,7 +390,8 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
       const outcome = await readStudy(ROOT, resolved.study);
       return outcome.outcome === "success" ? statusPart(outcome.object, fields) : readRefusal(outcome);
     }
-    const outcome = await readJourney(ROOT, resolved.study, part, step ?? (part === "pause" || part === "cards" ? "current" : undefined), value);
+    const currentStep = step ?? (part === "pause" || part === "cards" ? "current" : undefined);
+    const outcome = await readJourney(ROOT, resolved.study, part, currentStep, value, undefined, delegation === true);
     if (outcome.outcome !== "success") {
       if (part === "pause" && step === undefined && value === undefined && outcome.outcome === "refusal"
           && (outcome.error as { code?: unknown } | null)?.code === "UNSUPPORTED_CAPABILITY") {

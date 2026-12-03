@@ -384,6 +384,7 @@ def build_parser() -> argparse.ArgumentParser:
     journey.add_argument("--value", metavar="ID")
     journey.add_argument("--since", type=_read_sequence_value, metavar="N")
     journey.add_argument("--opening-history", action="store_true", help="include the recorded final-test opening and later Study changes with --part all")
+    journey.add_argument("--delegation", action="store_true", help="show whether the offered default can be delegated")
     journey.add_argument("--lang", choices=("en",), default="en")
     journey.add_argument("--json", action="store_true", help="print one JSON object")
     journey.set_defaults(handler=_journey, journey_parser=journey)
@@ -396,6 +397,7 @@ def build_parser() -> argparse.ArgumentParser:
     journey_answer.add_argument("--value", nargs="?", const="", metavar="ID")
     journey_answer.add_argument("--words", nargs="?", const="", action="append", default=[], metavar="TEXT")
     journey_answer.add_argument("--channel", nargs="?", metavar="C")
+    journey_answer.add_argument("--delegated", action="store_true", help="adopt the offered default with the person's relayed words")
     journey_answer.add_argument(
         "--restatement", nargs="?", const="", metavar="TEXT",
         help="the guide's restatement, shown to the person, for a value the read marks restatement_by guide",
@@ -1236,6 +1238,8 @@ def _journey(args) -> int:
         )
     if args.opening_history and args.part != "all":
         args.journey_parser.error("Read opening history with --part all.")
+    if args.delegation and args.part not in ("pause", "all"):
+        args.journey_parser.error("Read delegation with --part pause or all.")
     if args.part == "delivery-file":
         from hypotrail.core import deliverables
 
@@ -1298,6 +1302,7 @@ def _journey(args) -> int:
         args.study, spec, workload, part=args.part, since=args.since, language=args.lang,
         step=args.step, value=args.value, quality_part=args.quality_part, at_sequence=args.at_sequence,
         opening_history=args.opening_history, marked_preparation=marked_preparation,
+        **({"delegation": True} if args.delegation else {}),
     )
     if args.part in ("data", "evidence"):
         # The panel's views of the registered values (#306): a JSON object, never a chat answer.
@@ -1418,6 +1423,10 @@ def _journey_answer(args) -> int:
         raise invalid from None
     if read_sequence < 0:
         raise invalid
+    if args.delegated and (args.pause in guide.PERSON_ONLY_STEPS or args.option != "adopt"
+                           or args.channel != decisions.CHAT_RELAYED or not any(text.strip() for text in args.words)
+                           or args.value is not None or args.restatement is not None):
+        raise _advance_refusal("DELEGATION_REFUSED", "Delegate an offered default in your own words. Model choice, final test and conclusion stay yours.")
 
     if args.moment_message is not None and (
         args.pause != "prediction_time" or args.restatement is None
@@ -1450,6 +1459,8 @@ def _journey_answer(args) -> int:
         question_id = f"journey:{args.pause}"
         option_id = args.option
         if recorded is not None and recorded.get("source") in guide.AUTOMATION_ANSWER_SOURCES:
+            if args.delegated:
+                raise requests.conflict_between_decisions(args.request_id, recorded["decision_id"], ["source"])
             history = decisions.history(args.study, question_id=question_id)
             proxy = next((row for row in history if row["decision_id"] in recorded["cited_ids"]
                           and row.get("source") == guide.AUTOMATION_SOURCE), None)
@@ -1457,7 +1468,24 @@ def _journey_answer(args) -> int:
         if recorded is None:
             current_read = read_pause()
             pause = current_read["pause"]
+            if any(row.get("holds") for row in current_read["steps"]["list"]):
+                raise _advance_refusal("PAUSE_NOT_WAITING", "This pause is no longer waiting. Read the Study again.")
             pending = (current_read.get("automation") or {}).get("to_review", ())
+            if args.delegated:
+                selection = _automatic_choice(args.study, spec, pause) if (
+                    not pending and pause is not None and pause["id"] == args.pause and guide.can_delegate(pause)
+                ) else None
+                if selection is None:
+                    raise _advance_refusal("DELEGATION_REFUSED", "This pause does not offer a default to delegate.")
+                question = selection["question"]
+                if isinstance(question, list):
+                    question = "".join(segment["text"] for segment in question)
+                return {
+                    "question": question, "option": selection["option"], "author": "human",
+                    "source": guide.DELEGATED_SOURCE, "cited_ids": sorted(set(selection["cited_ids"])),
+                    "question_id": question_id, "option_id": selection["option_id"],
+                    "words": {"texts": args.words, "channel": args.channel, "by": None, "authenticated": False},
+                }
             if pending:
                 identifier = pending[0]["decision_id"]
                 proxy = next((row for row in decisions.history(args.study, question_id=question_id)
@@ -1518,6 +1546,11 @@ def _journey_answer(args) -> int:
                 if pause["id"] == "conclusion":
                     option = args.restatement  # the conclusion's text (spec v2 §4.2), as for the verdicts without one
         else:
+            if args.delegated:
+                if recorded.get("source") != guide.DELEGATED_SOURCE or recorded["question_id"] != question_id:
+                    raise requests.conflict_between_decisions(args.request_id, recorded["decision_id"], ["source", "question_id"])
+                return {**{key: recorded.get(key) for key in decisions.IDENTITY_FIELDS},
+                        "words": {"texts": args.words, "channel": args.channel, "by": None, "authenticated": False}}
             option_id = _replayed_journey_option(args, recorded)
             if option_id is None:
                 raise requests.conflict_between_decisions(args.request_id, recorded["decision_id"], ["option_id"])
