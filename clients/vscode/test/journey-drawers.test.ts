@@ -14,7 +14,7 @@ test("the end's Tools drawer shows delivery state and opens only a locatable fil
     schema_version: "journey/1", write_sequence: 8, steps: { current: null, total: 14, list: [] },
     deliverables: [
       { name: "lesson", status: "current", completed_sequence: 8, locator: "a".repeat(64), files: [{ name: "lesson\t{path}.html" }] },
-      { name: "handoff", status: "stale", completed_sequence: 4, files: [{ name: "handoff.md" }] },
+      { name: "handoff", status: "stale", stale_since_sequence: 5, files: [{ name: "handoff.md" }] },
     ],
   };
   const opened = await page.send("Runtime.evaluate", {

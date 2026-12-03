@@ -72,8 +72,10 @@ def states(study: Path, journal: Sequence[Mapping]) -> list[dict]:
     current = {}
     for completed, identifier, found in _completed_receipts(study, journal):
         directory = found.pop("directory")
+        stale_since = completed + 1 if completed < len(journal) else None
         current[found["name"]] = {
-            **found, "completed_sequence": completed, "status": "current" if completed == len(journal) else "stale",
+            **found, "completed_sequence": completed, "status": "current" if stale_since is None else "stale",
+            **({"stale_since_sequence": stale_since} if stale_since is not None else {}),
             **({"locator": identifier} if directory is not None else {}),
         }
     return [current[kind] for kind in KINDS if kind in current]
