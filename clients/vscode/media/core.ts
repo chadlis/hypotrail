@@ -552,7 +552,7 @@
       atLeast, modal, tooltip, navigate, fold, isOpen, setFold,
       language, theme, highContrast, setTheme, setLanguage, refreshAll, ageText,
       popover: () => state.popover, togglePopover, closePopover,
-      copied: () => state.copied, markCopied: (id: string) => { state.copied = id; },
+      copied: () => state.copied,
       loadError: () => state.loadError, lastRead: () => state.lastRead,
       placeholder: () => el("p", { className: "muted", "data-placeholder": view ? view.name : "", text: C().notAvailable }),
       rerender: () => render(),
@@ -721,7 +721,10 @@
         if (m.target) state.outcomes[m.target] = m;
         state.notice = null;
         break;
-      case "notice": state.notice = { text: m.text, politeness: m.politeness }; break;
+      case "notice":
+        state.notice = { text: m.text, politeness: m.politeness };
+        state.copied = m.copied ?? null;
+        break;
       case "navigate": navigate(m as { anchor: string }); redraw = false; break;
       default: break;
     }

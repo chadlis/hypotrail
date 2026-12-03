@@ -291,9 +291,9 @@ function interruptedRuns(todo: unknown) {
 }
 
 function pauseResult(read: Record<string, unknown>): vscode.LanguageModelToolResult {
-  const { write_sequence, steps, pause } = read;
+  const { write_sequence, steps, pause, revisable_criterion } = read;
   const line = summaryOf(read);
-  const body = { write_sequence, steps, pause };
+  const body = { write_sequence, steps, pause, revisable_criterion };
   const runs = interruptedRuns(read.todo);
   if (!runs.length) return readResult(line, body);
   const full = renderRead(line, { ...body, todo: [{ kind: "execution", runs }] });
@@ -304,12 +304,12 @@ function pauseResult(read: Record<string, unknown>): vscode.LanguageModelToolRes
   for (const fields of [
     { ...body, todo: [{ ...marker, runs: compact }] },
     { ...body, todo: [{ ...marker, runs: compact.slice(0, 1) }] },
-    { write_sequence, todo: [{ ...marker, runs: compact.slice(0, 1) }] },
+    { write_sequence, revisable_criterion, todo: [{ ...marker, runs: compact.slice(0, 1) }] },
   ]) {
     const text = renderRead(line, fields);
     if (Buffer.byteLength(text) <= READ_LIMIT) return answer(text);
   }
-  return readResult(line, { write_sequence, todo: [marker] });
+  return readResult(line, { write_sequence, revisable_criterion, todo: [marker] });
 }
 
 function statusPart(read: Record<string, unknown>, fields: string[] | undefined): vscode.LanguageModelToolResult {
@@ -397,11 +397,11 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
       return readRefusal(outcome);
     }
 
-    const { write_sequence, steps, cards, glossary, ledger } = outcome.object;
+    const { write_sequence, steps, cards, glossary, ledger, criterion_revision } = outcome.object;
     switch (part) {
       case "pause": return pauseResult(outcome.object);
       case "cards": return readResult("Study cards.", { write_sequence, cards: chatCards(cards) });
-      case "path": return readResult("Study path.", { write_sequence, steps, ledger });
+      case "path": return readResult("Study path.", { write_sequence, steps, ledger, criterion_revision });
       case "glossary": return readResult("Study glossary.", { write_sequence, glossary });
     }
   },
