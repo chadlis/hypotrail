@@ -29,8 +29,9 @@ def test_record_a_killed_fit_then_resume_and_retry_in_a_later_turn(tmp_path, mon
 
     words = ["Please record the stopped fit as interrupted. ", "  Keep it as “interrupted”.\nThanks."]
     recovered = the_tool(tmp_path, {
-        "study": str(study), "attempt": stopped["execution_id"], "words": words, "read_sequence": before["write_sequence"],
-    }, tool="hypotrail_recover")
+        "study": str(study), "command": "recover", "read_sequence": before["write_sequence"],
+        "arguments": [f"--attempt={stopped['execution_id']}", f"--words={json.dumps(words, ensure_ascii=False)}"],
+    })
     assert all(word in recovered["confirmation"] for word in words)
     assert json.loads(recovered["text"])["attempt"]["technical_status"] == "interrupted"
     commands = [argv[0] for argv in recovered["calls"]]

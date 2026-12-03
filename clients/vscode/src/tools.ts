@@ -6,7 +6,7 @@
 import * as vscode from "vscode";
 import * as path from "node:path";
 import contract from "../contract.json";
-import { checkoutRoot, isLessonTrack, missingInputs, newRequestId, readJourney, readJourneyFold, readLesson, readStudy, readTrackLesson, recordDecision, runCommand, type Outcome } from "./bridge";
+import { checkoutRoot, isLessonTrack, missingInputs, newRequestId, readJourney, readJourneyFold, readLesson, readStudy, readTrackLesson, recordDecision, recordInterruption, runCommand, type Outcome } from "./bridge";
 import { findStudies, workspaceFolders } from "./studies";
 import type { ThemeStore } from "./journey/controller";
 import { changesAfterVisit, isVisitSequence, previousDaySequence, rememberVisit } from "./journey/visits";
@@ -460,6 +460,7 @@ export const RUN_COMMANDS = [
   { command: "profile", track: null, options: [], read_sequence: false },
   { command: "report", track: null, options: ["--out", "--lesson", "--handoff"], read_sequence: true },
   { command: "explore", track: null, options: ["--analysis", "--column", "--request-id"], read_sequence: true },
+  { command: "recover", track: null, options: ["--attempt", "--words"], read_sequence: true },
 ];
 
 // The refusal codes of each rule, in the order the rules are checked.
@@ -479,7 +480,7 @@ export const RUN_REFUSALS = [
   ["PUBLIC_CHECK_REFUSED"],
 ];
 
-const COMMANDS = ["run", "import", "assess", "compare", "profile", "report", "explore"];
+const COMMANDS = ["run", "import", "assess", "compare", "profile", "report", "explore", "recover"];
 // The options that only the Mode llm_live of `run agent` takes, and the one Mode the tool passes.
 const LIVE_ONLY = ["--partition", "--repeats", "--model", "--cases", "--episode-cost-limit-usd", "--price-list"];
 const FIXTURE = "scripted_fixture";
@@ -487,7 +488,8 @@ const FIXTURE = "scripted_fixture";
 const READ_FIRST = ["assess", "compare", "report"];
 
 type Refusal = { code: string; reason: string };
-type Built = { args: string[] } | { refusal: Refusal };
+type Recovery = { attempt: string; words: string[]; sequence: number };
+type Built = { args: string[] } | { recovery: Recovery } | { refusal: Refusal };
 
 // An argument with its case, white space, "-" and "_" taken away, as the two scans read it.
 const bare = (text: string): string => text.toLowerCase().replace(/[\s_-]/g, "");
@@ -520,6 +522,22 @@ function parsed(list: string[], allowed: string[]): { options: [string, string |
 const modes = (list: string[]): string[] =>
   list.flatMap((argument, index) => (argument === "--mode" ? [list[index + 1] ?? ""] : argument.startsWith("--mode=") ? [argument.slice("--mode=".length)] : []));
 
+function buildRecovery(list: string[], sequence: unknown, names: string[]): Built {
+  const parsedOptions = parsed(list, names);
+  if ("refusal" in parsedOptions) return parsedOptions;
+  const options = new Map(parsedOptions.options);
+  const attempt = options.get("--attempt");
+  let words: unknown;
+  try { words = JSON.parse(options.get("--words") ?? "null"); } catch { words = null; }
+  if (!attempt?.trim() || !Array.isArray(words) || !words.length
+      || !words.every((word) => typeof word === "string" && word.trim())
+      || words.reduce((count, word) => count + [...word].length, 0) > contract.words_limit_characters) {
+    return refused("ARGUMENTS_NOT_VALID", "Give --attempt and the person's exact messages as a JSON list in --words.");
+  }
+  if (!isVisitSequence(sequence)) return refused("READ_SEQUENCE_MISSING", "Give the Write sequence of the current Study read.");
+  return { recovery: { attempt, words, sequence } };
+}
+
 // The checks of the contract that need no read, in its order, and the arguments the command would be started with.
 function built(study: string, input: RunInput): Built {
   const command = input.command;
@@ -532,6 +550,7 @@ function built(study: string, input: RunInput): Built {
   const agent = command === "run" && list[0] === "agent";
   const row = RUN_COMMANDS.find((each) => each.command === command && (each.track === null || each.track === list[0]));
   const names = (row?.options ?? []) as string[];
+  if (command === "recover") return buildRecovery(list, input.read_sequence, names);
   for (const argument of list as string[]) {
     const name = nameOf(argument.trim()).toLowerCase();
     const live = agent && argument.startsWith("-") && !names.includes(nameOf(argument)) && LIVE_ONLY.some((option) => option.startsWith(name));
@@ -580,11 +599,23 @@ function publicTouched(args: string[], read: Record<string, unknown>): string[] 
 
 // Every check of the contract, in its order: the Study, the input, and for assess, compare and report a read of the Study. Otherwise
 // the arguments the command is started with.
-async function runChecked(input: RunInput): Promise<{ study: string; args: string[] } | { refusal: Refusal }> {
+async function runChecked(input: RunInput): Promise<
+  { study: string; args: string[] } | { study: string; recovery: Recovery; text: string } | { refusal: Refusal }
+> {
   const resolved = typeof input.study === "string" && input.study !== "" ? await studyOf(input.study, RUN) : { refusal: await noStudyGivenTo(RUN) };
   if ("refusal" in resolved) return refused("STUDY_NOT_FOUND", resolved.refusal);
   const result = built(resolved.study, input);
   if ("refusal" in result) return result;
+  if ("recovery" in result) {
+    const read = await readJourney(ROOT, resolved.study, "pause", "current");
+    if (read.outcome !== "success") return refused("STATUS_UNREADABLE", "The Study's current recovery list could not be read.");
+    if (read.object.write_sequence !== result.recovery.sequence) {
+      return refused("STUDY_CHANGED", "Read the Study again before recovering.");
+    }
+    const found = interruptedRuns(read.object.todo).find((attempt) => attempt.execution_id === result.recovery.attempt && attempt.recoverable);
+    if (!found) return refused("ATTEMPT_NOT_RECOVERABLE", "The current Study does not list this Attempt for recovery.");
+    return { study: resolved.study, recovery: result.recovery, text: found.text };
+  }
   if (!READ_FIRST.includes(result.args[0])) return { study: resolved.study, args: result.args };
   const read = await readStudy(ROOT, resolved.study);
   if (read.outcome === "refusal" && (read.error as { code?: unknown } | null)?.code === RANKING_HELD_OUT_REFUSED) {
@@ -625,6 +656,12 @@ export const runTool: vscode.LanguageModelTool<RunInput> = {
   async prepareInvocation(options) {
     const checked = await runChecked(options.input);
     if ("refusal" in checked) throw new Error(refusalText(checked.refusal));
+    if ("recovery" in checked) {
+      return { confirmationMessages: {
+        title: "Record this Attempt as interrupted?",
+        message: [checked.text, ...checked.recovery.words].join("\n"),
+      } };
+    }
     const message = [
       `Study folder: ${json(checked.study)}`,
       "Arguments, each as one string:",
@@ -636,9 +673,17 @@ export const runTool: vscode.LanguageModelTool<RunInput> = {
     return { confirmationMessages: { title: "Run this command on the Hypotrail Study?", message } };
   },
   // Runs the checks again, whether or not a confirmation came first, then starts the command once.
-  async invoke(options) {
+  async invoke(options, token) {
     const checked = await runChecked(options.input);
     if ("refusal" in checked) return answer(refusalText(checked.refusal));
+    if ("recovery" in checked) {
+      if (token?.isCancellationRequested) return answer(refusalText({ code: "CANCELLED", reason: "The recovery was cancelled." }));
+      const { attempt, sequence, words } = checked.recovery;
+      const outcome = await recordInterruption(ROOT, checked.study, attempt, sequence, words);
+      if (outcome.outcome !== "success") return answer(runAnswer(["recover"], outcome));
+      const recorded = outcome.object.attempt as Record<string, unknown> | undefined;
+      return answer(json({ ok: true, attempt: { attempt_id: recorded?.attempt_id, technical_status: recorded?.technical_status } }));
+    }
     return answer(runAnswer(checked.args, await runCommand(ROOT, checked.args)));
   },
 };

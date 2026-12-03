@@ -16,7 +16,7 @@ The corpus of command cases is `clients/vscode/test/run-tool-corpus/cases.jsonl`
     },
     "command": {
       "type": "string",
-      "enum": ["run", "import", "assess", "compare", "profile", "report", "explore"],
+      "enum": ["run", "import", "assess", "compare", "profile", "report", "explore", "recover"],
       "description": "The command of the CLI to run. import is always refused: a person runs an Import through the CLI."
     },
     "arguments": {
@@ -27,7 +27,7 @@ The corpus of command cases is `clients/vscode/test/run-tool-corpus/cases.jsonl`
     "read_sequence": {
       "type": "integer",
       "minimum": 0,
-      "description": "The write_sequence of the Study as last read. Required for run, assess, compare, report and explore; profile writes nothing and does not take it."
+      "description": "The write_sequence of the Study as last read. Required for run, assess, compare, report, explore and recover; profile writes nothing and does not take it."
     }
   },
   "required": ["study", "command", "arguments"]
@@ -47,10 +47,11 @@ The tool runs only these commands, each with only the options its row lists. An 
 | `profile` | none | none | not passed |
 | `report` | none | `--out`, `--lesson`, `--handoff` | passed |
 | `explore` | none | `--analysis`, `--column`, `--request-id` | passed |
+| `recover` | none | `--attempt`, `--words` | passed |
 
-For `run agent`, the only value of `--mode` the tool passes is `scripted_fixture`. The separate guide recovery command also carries the run tool marker. The CLI then requires the current Write sequence, an interrupted Development fit and the person’s words on standard input. The public `hypotrail_run` command list stays as shown above.
+For `run agent`, the only value of `--mode` the tool passes is `scripted_fixture`. For `recover`, the tool parses `--words` as one JSON list of the person’s whole messages and passes the list on standard input. The tool checks the current pause for a recoverable Attempt at the supplied Write sequence and presents the messages for confirmation. The marked CLI command checks Development fit bounds and the Write sequence inside the writer lock. It records only the interruption. The ordinary `run` command and a later retry have their own confirmation and request.
 
-The tool starts the CLI with the program and first arguments of `contract.json` (`program`, `first_arguments`), from the checkout root, with no shell. The arguments after them are, in this order:
+For commands other than the recovery input described above, the tool starts the CLI with the program and first arguments of `contract.json` (`program`, `first_arguments`), from the checkout root, with no shell. The arguments after them are, in this order:
 
 1. the command, then the Track for `run`;
 2. `--study=<the Study's absolute path>`;
@@ -86,7 +87,7 @@ For the scans of live Mode and protected Partitions, an argument or Partition va
 | Code | When |
 |---|---|
 | `STUDY_NOT_FOUND` | `study` is not the absolute path of one of the Studies the walk finds in the workspace. |
-| `COMMAND_NOT_ALLOWED` | `command` is not exactly one of the seven commands of the input: `decide`, `deviation`, `init`, `recover`, `status`, `figures`, `data` and `spike` included, and any other spelling. |
+| `COMMAND_NOT_ALLOWED` | `command` is not exactly one of the eight commands of the input: `decide`, `deviation`, `init`, `status`, `figures`, `data` and `spike` included, and any other spelling. |
 | `IMPORT_REFUSED` | `command` is `import`: a person runs an Import through the CLI, since no read gives the Partition of an Import's population before it is recorded. |
 | `ARGUMENTS_NOT_VALID` | `arguments` is not a list of strings. |
 | `LIVE_MODE_REFUSED` | An argument holds `llmlive` once normalized. Or, for `run` with `agent` first, an option name that is not exactly one of its row's names is a prefix, in any case, of an option that only `llm_live` takes: `--partition`, `--repeats`, `--model`, `--cases`, `--episode-cost-limit-usd` or `--price-list`. Or the value of `--mode` is not `scripted_fixture`. |

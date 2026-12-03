@@ -13,7 +13,7 @@ TWIN = ROOT / "tests" / "fixtures" / "parity" / "reference-en"
 TRANSLATED = ROOT / "docs" / "parity" / "translated.md"
 BUILT_INS = {"read", "search", "todo", "vscode/askQuestions"}
 GUIDE_TOOL_IDS = {
-    "hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_run", "hypotrail_check_text", "hypotrail_recover",
+    "hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_run", "hypotrail_check_text",
 }
 # The tools that record a Decision. The guide reaches exactly one of them.
 ACT_WRITERS = {"hypotrail_answer", "hypotrail_decide"}
@@ -346,7 +346,8 @@ def test_an_interrupted_write_stops_automatic_advance_even_when_the_plan_has_com
     ) in instructions
     assert "A count alone does not identify an interrupted execution." in instructions
     assert "Never do both in the same turn." in instructions
-    assert "call `hypotrail_recover` with the recoverable Attempt’s ID, the current Write sequence and their unchanged words." in instructions
+    assert "call `hypotrail_run` with command `recover`, the current Write sequence" in instructions
+    assert "`--attempt=<the recoverable Attempt’s ID>` and `--words=<a JSON list of the person’s unchanged messages>`" in instructions
     assert "Re-read the Study after it records the interruption. Ask about running it again in a later turn." in instructions
 
 

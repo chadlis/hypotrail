@@ -26,7 +26,7 @@ const { lastDocument, legacyStudy, panelOf, runCommand }: typeof PanelHarness = 
 type Given = {
   folder: string;
   input: Record<string, unknown>;
-  tool?: "hypotrail_read_study" | "hypotrail_run" | "hypotrail_check_text" | "hypotrail_answer" | "hypotrail_advance" | "hypotrail_recover";
+  tool?: "hypotrail_read_study" | "hypotrail_run" | "hypotrail_check_text" | "hypotrail_answer" | "hypotrail_advance";
   panelRecord?: boolean | "ranking_review";
   panelRead?: boolean | "legacy_fallback";
   invokeAlone?: boolean;

@@ -16,8 +16,7 @@
     "onLanguageModelTool:hypotrail_run",
     "onLanguageModelTool:hypotrail_check_text",
     "onLanguageModelTool:hypotrail_answer",
-    "onLanguageModelTool:hypotrail_advance",
-    "onLanguageModelTool:hypotrail_recover"
+    "onLanguageModelTool:hypotrail_advance"
   ],
   "contributes": {
     "commands": [
@@ -173,8 +172,8 @@
         "name": "hypotrail_run",
         "toolReferenceName": "hypotrailRun",
         "displayName": "Run a Hypotrail command",
-        "userDescription": "Runs one command of the Hypotrail CLI on a Study of this workspace (run, assess, compare, profile, report or explore), after you confirm it, unless you chose \"Always Allow\" for this tool. It may write records; it never records a Decision.",
-        "modelDescription": "Runs one command of the Hypotrail CLI on a Study of this workspace, once the user has confirmed it in VS Code, unless the user chose \"Always Allow\" for this tool. Give study, the absolute path of the folder of the Study; command, one of run, assess, compare, profile, report and explore; arguments, the arguments after the command, one string each (for run, the Track ml or agent first), without --study, --read-sequence or --json; and read_sequence, the write_sequence of the Study as you last read it, for every command but profile. For explore, give --analysis, --request-id and --column when the analysis takes one. These are Hypotrail's own commands and no kit status is needed to run them. It may write records and advance the Write sequence. It refuses before any start: any other command, decide and deviation included; import, which a person runs through the CLI; the Mode llm_live and every option only it takes; and any public_check read, including assess, compare and report on an Attempt on public_check. A refusal gives its code and starts nothing. A command the CLI refuses, or that gets no answer, is reported and never started again by this tool: read the Study before any other write.",
+        "userDescription": "Runs one command of the Hypotrail CLI on a Study of this workspace (run, assess, compare, profile, report, explore or recover), after you confirm it, unless you chose \"Always Allow\" for this tool. It may write records; it never records a Decision.",
+        "modelDescription": "Runs one command of the Hypotrail CLI on a Study of this workspace, once the user has confirmed it in VS Code, unless the user chose \"Always Allow\" for this tool. Give study, the absolute path of the folder of the Study; command, one of run, assess, compare, profile, report, explore and recover; arguments, the arguments after the command, one string each (for run, the Track ml or agent first), without --study, --read-sequence or --json; and read_sequence, the write_sequence of the Study as you last read it, for every command but profile. For explore, give --analysis, --request-id and --column when the analysis takes one. For recover, give --attempt and --words as a JSON list of the person’s unchanged messages, only when they ask to record a recoverable Development fit. These are Hypotrail's own commands and no kit status is needed to run them. It may write records and advance the Write sequence. It refuses before any start: any other command, decide and deviation included; import, which a person runs through the CLI; the Mode llm_live and every option only it takes; and any public_check read, including assess, compare and report on an Attempt on public_check. A refusal gives its code and starts nothing. A command the CLI refuses, or that gets no answer, is reported and never started again by this tool: read the Study before any other write.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
@@ -192,7 +191,8 @@
                 "compare",
                 "profile",
                 "report",
-                "explore"
+                "explore",
+                "recover"
               ],
               "description": "The command of the CLI to run. import is always refused: a person runs an Import through the CLI."
             },
@@ -206,7 +206,7 @@
             "read_sequence": {
               "type": "integer",
               "minimum": 0,
-              "description": "The write_sequence of the Study as last read. Required for run, assess, compare, report and explore; profile writes nothing and does not take it."
+              "description": "The write_sequence of the Study as last read. Required for run, assess, compare, report, explore and recover; profile writes nothing and does not take it."
             }
           },
           "required": [
@@ -327,47 +327,6 @@
             "option_id",
             "read_sequence"
           ]
-        }
-      },
-      {
-        "name": "hypotrail_recover",
-        "toolReferenceName": "hypotrailRecover",
-        "displayName": "Record an interrupted Hypotrail Attempt",
-        "userDescription": "Records a stopped Development fit as interrupted under the Study lock. Does not restart it.",
-        "modelDescription": "Use only after the person explicitly asks to record a recoverable Development Attempt under To handle as interrupted. Send the unchanged messages, the execution_id as attempt and the current Write sequence. This records the interruption only. Ask about trying again in a later turn.",
-        "canBeReferencedInPrompt": true,
-        "inputSchema": {
-          "type": "object",
-          "properties": {
-            "study": {
-              "type": "string",
-              "description": "The absolute path of the Study in this workspace."
-            },
-            "attempt": {
-              "type": "string",
-              "description": "The execution_id of the recoverable Attempt in To handle."
-            },
-            "words": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "minItems": 1,
-              "description": "The person’s exact messages requesting the interruption."
-            },
-            "read_sequence": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "The Write sequence of the current Study read."
-            }
-          },
-          "required": [
-            "study",
-            "attempt",
-            "words",
-            "read_sequence"
-          ],
-          "additionalProperties": false
         }
       }
     ]

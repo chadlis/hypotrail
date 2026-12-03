@@ -14,7 +14,7 @@ import { openDocument, startChrome } from "./chrome";
 import { renderHtml } from "../src/journey/html";
 import { previousDaySequence, rememberVisit } from "../src/journey/visits";
 
-const RECOVER = "hypotrail_recover";
+const RUN = "hypotrail_run";
 const READ = "hypotrail_read_study";
 const attempt = "one-interrupted-development-fit";
 const words = ["Record the baseline run as interrupted, please."];
@@ -28,13 +28,26 @@ const preview = exit(0, JSON.stringify({
 test("recovery confirms the person's exact words and starts only the recover writer", async (t) => {
   const { studies: [study] } = workspace(t, ["study"]);
   const calls = recorder(t, preview, preview, exit(0, JSON.stringify({ ok: true, attempt: { attempt_id: attempt, technical_status: "interrupted" } })));
-  const input = { study, attempt, words, read_sequence: 8 };
-  const prepared = await toolOf(RECOVER).prepareInvocation!({ input }, {}) as { confirmationMessages: { message: string } };
+  const input = { study, command: "recover", arguments: [`--attempt=${attempt}`, `--words=${JSON.stringify(words)}`], read_sequence: 8 };
+  const prepared = await toolOf(RUN).prepareInvocation!({ input }, {}) as { confirmationMessages: { message: string } };
   assert.ok(prepared.confirmationMessages.message.includes(words[0]));
   assert.ok(prepared.confirmationMessages.message.includes(stopped));
-  assert.equal(JSON.parse(await invokeAlone(RECOVER, input)).attempt.technical_status, "interrupted");
+  assert.equal(JSON.parse(await invokeAlone(RUN, input)).attempt.technical_status, "interrupted");
   assert.equal(calls.length, 3);
   assert.deepEqual(calls[2].args, [...FIRST, "recover", `--study=${study}`, `--attempt=${attempt}`, "--read-sequence=8", "--words-stdin", "--json"]);
+});
+
+test("recovery refuses a stale confirmation before starting the writer", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const calls = recorder(t, preview);
+  const input = {
+    study, command: "recover",
+    arguments: [`--attempt=${attempt}`, `--words=${JSON.stringify(words)}`],
+    read_sequence: 7,
+  };
+  assert.match(await invokeAlone(RUN, input), /^Refused \(STUDY_CHANGED\)/);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].args[FIRST.length], "journey");
 });
 
 test("a resumed read keeps the previous visit private and returns recap and changes together", async (t) => {
@@ -82,7 +95,7 @@ test("a later-day panel opens with the recap and keeps Since in its place", asyn
   const address = await startChrome(t);
   assert.ok(address);
   const page = await openDocument(t, address, renderHtml(), 600, 900, `
-    window.acquireVsCodeApi = () => ({postMessage() {}, getState: () => undefined, setState() {}});
+    window.acquireVsCodeApi = () => ({postMessage() {}, getState: () => ({folds: {since: false}}), setState() {}});
   `);
   const result = await page.send("Runtime.evaluate", {
     expression: `
@@ -95,13 +108,16 @@ test("a later-day panel opens with the recap and keeps Since in its place", asyn
       const recap = document.querySelector('main [data-block="since"] [data-resumed-recap]')?.textContent;
       const headerHasRecap = Boolean(document.querySelector('header [data-resumed-recap]'));
       const since = document.querySelector('main [data-block="since"] > summary')?.textContent;
-      receive({type: "snapshot", revision: 11, model: {...model, write_sequence: 11, resumed: false}});
-      ({recap, since, headerHasRecap, ordinaryHasRecap: Boolean(document.querySelector('[data-resumed-recap]'))});
+      receive({type: "snapshot", revision: 11, model: {...model, write_sequence: 11, since: []}});
+      const recapWithNoChanges = document.querySelector('main details[open][data-block="since"] [data-resumed-recap]')?.textContent;
+      receive({type: "snapshot", revision: 12, model: {...model, write_sequence: 12, resumed: false, since: []}});
+      ({recap, since, headerHasRecap, recapWithNoChanges, ordinaryHasSince: Boolean(document.querySelector('[data-block="since"]'))});
     `, returnByValue: true,
   });
   assert.equal(result.exceptionDetails, undefined);
   assert.deepEqual(result.result.value, {
-    recap: "The plan, in order.", since: "Since your last visit1 change", headerHasRecap: false, ordinaryHasRecap: false,
+    recap: "The plan, in order.", since: "Since your last visit1 change", headerHasRecap: false,
+    recapWithNoChanges: "The plan, in order.", ordinaryHasSince: false,
   });
 });
 

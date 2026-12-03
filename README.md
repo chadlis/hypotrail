@@ -85,12 +85,12 @@ Then open the checkout, or a Study's folder, and run the command "Hypotrail: Ope
 
 Use "Hypotrail: Open the Study in Reviewer Mode" for a read-only journey panel. The header's More menu also lets you switch Studies or open "How this panel works".
 
-The extension also gives Copilot chat in VS Code seven tools: `hypotrail_read_study` reads one part of the Study, starting with the journey pause, or lists the stations of a selected Track before a Study exists, and `hypotrail_decide` records a Decision through `decide` once you confirm it in VS Code (unless you chose "Always Allow" for the tool). Given your own messages as `words`, it records them whole on the Decision as relayed by Copilot (`chat_relayed`), and its confirmation shows them.
+The extension also gives Copilot chat in VS Code six tools: `hypotrail_read_study` reads one part of the Study, starting with the journey pause, or lists the stations of a selected Track before a Study exists, and `hypotrail_decide` records a Decision through `decide` once you confirm it in VS Code (unless you chose "Always Allow" for the tool). Given your own messages as `words`, it records them whole on the Decision as relayed by Copilot (`chat_relayed`), and its confirmation shows them.
 `hypotrail_run` can run `run`, `assess`, `compare`, `profile`, `report` and `explore` on the Study once you confirm it. It refuses other commands, the paid Mode `llm_live` and reads of `public_check` Items. The CLI checks the Partition again under the Study's lock before opening the payloads of a guarded Assessment, Comparison or report. See `clients/vscode/run-tool.contract.md` for the command and refusal lists.
 
 `hypotrail_advance` confirms the journey’s planned work and relays its progress up to the next pause.
 
-`hypotrail_recover` records a stopped Development fit as interrupted and keeps your messages unchanged after you confirm. A later visit opens with the Study recap and changes since the earlier read.
+The `recover` command of `hypotrail_run` records a stopped Development fit as interrupted and keeps your messages unchanged after you confirm. A later visit opens with the Study recap and changes since the earlier read.
 
 `hypotrail_check_text` checks a draft for figures the Study or the person's words do not support. It needs no confirmation.
 
