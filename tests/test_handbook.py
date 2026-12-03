@@ -2854,6 +2854,18 @@ def test_the_readme_and_chapters_05_and_12_say_a_report_exists():
         assert 'href="#report"' in text and "nothing summarises them yet" not in text and "are issue #10" not in text, name
 
 
+def test_the_journey_delivery_docs_explain_the_required_sequence_and_exposures():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "report --study DIR --lesson --out lesson.html --read-sequence N" in readme
+    assert "report --study DIR --handoff --out NEW_DIR --read-sequence N" in readme
+    report = chapter_text("14-report.html")
+    assert "A direct lesson report records an Exposure if the final test has opened or the lesson cites the final Comparison." in report
+    assert "A direct handoff records an Exposure when it cites the final Comparison." in report
+    assert "the lesson labels the conclusion exploratory and the handoff carries the warning under Limits" in report
+    study = chapter_text("04-study-and-attempts.html")
+    assert "<code>--lesson</code> and <code>--handoff</code> require the current Write sequence." in study
+
+
 def _chinook_page(tmp_path):
     """(page document, Attempt of a native llm_live execution, the cell lines of one matrix cell) of a Chinook Study rendered by `report`."""
     from _chinook_helpers import init_chinook

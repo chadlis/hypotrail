@@ -1495,6 +1495,12 @@ def evidence(x: Evidence) -> dict:
         record, configuration = final
         by_id[record["comparison_id"]] = {"tabular": record["tabular"], "configuration": configuration}
         by_slot["final_test.evaluation"] = record["comparison_id"]
+        if x.criterion is not None:
+            metric = x.criterion["metric"].removesuffix("_reduction")
+            for compared in filter(None, (comparisons.get(configuration), record)):
+                reference = compared["tabular"]["models"]["control"][metric]
+                bound = reference * (1 - x.criterion["min_share"])
+                _derived(x, compared["comparison_id"], "criterion_bound", bound, "f2")
     # The frozen Workload declaration: the counts, folds and brief that cards and lines cite.
     by_id[x.workload_id] = {key: x.declaration[key] for key in ("memberships", "brief", "columns") if key in x.declaration}
     # The frozen feature availability snapshot that the Available variables digest cites: counts only.
