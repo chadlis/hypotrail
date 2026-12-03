@@ -1,6 +1,7 @@
 """Publish the two handoff formats with the exact words and one delivery receipt."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -8,7 +9,7 @@ from _parity_late_walk import answer, read_pause
 from _study_helpers import run_json
 from test_final_test_gate import _development_study, command, sequence
 
-from hypotrail.core import canonical, exposure
+from hypotrail.core import artifacts, canonical, exposure, write_journal
 from hypotrail.core import study as layout
 
 
@@ -56,9 +57,34 @@ def test_the_handoff_includes_a_recorded_decision_without_a_journey_question_id(
     assert exported["decision_id"] == decision["decision_id"]
     assert exported["question_id"] is None and exported["question"] == question
     assert exported["level"] == "relayed" and exported["words"]["texts"] == [words]
+    assert exported["author"] == "human" and exported["cited_ids"] == [workload_id]
     markdown = (output / "handoff.md").read_text()
     assert decision["decision_id"] in markdown and "relayed" in markdown
-    assert question in markdown and words in markdown
+    assert question in markdown and words in markdown and workload_id in markdown
+
+
+@pytest.mark.parametrize("competing_file", [False, True])
+def test_handoff_refuses_a_directory_created_during_publication(tmp_path, monkeypatch, competing_file):
+    study, _ = _development_study(tmp_path, monkeypatch)
+    output = tmp_path / "handoff"
+    replace = artifacts.replace_atomically
+    exists = Path.exists
+
+    def stage_and_compete(path, data):
+        replace(path, data)
+        if path.name == "handoff.md":
+            output.mkdir()
+            if competing_file:
+                (output / "existing.txt").write_text("Preserve the other writer's file.")
+
+    monkeypatch.setattr(artifacts, "replace_atomically", stage_and_compete)
+    # All preliminary observations are stale by the time publication starts.
+    monkeypatch.setattr(Path, "exists", lambda path: path != output and exists(path))
+    code, refused, _ = run_json("report", "--study", study, "--handoff", "--out", output, "--read-sequence", str(sequence(study)))
+    assert code != 0 and refused["error"]["code"] == "REPORT_OUTPUT_INVALID"
+    assert sorted(path.name for path in output.iterdir()) == (["existing.txt"] if competing_file else [])
+    assert write_journal.entries(study)[-1]["outcome"] == "refused"
+    assert command("journey", "--study", study, "--part", "path")["deliverables"] == []
 
 
 def test_handoff_includes_automatic_options_and_cites_interval_ends_and_derived_bound():
