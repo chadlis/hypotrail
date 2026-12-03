@@ -1,4 +1,4 @@
-"""Read delivery receipts from completed report Writes without opening the generated files."""
+"""Project completed delivery receipts and open one verified file on request."""
 
 from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
@@ -12,6 +12,7 @@ from .errors import HypotrailError, InvalidInputError
 KINDS = ("lesson", "handoff")
 DIRECTORY = "deliverables"
 _SHA256 = re.compile(r"[0-9a-f]{64}")
+MAX_PREVIEW_BYTES = 2 * 1024 * 1024
 
 
 def receipt_path(digest: str) -> str:
@@ -110,12 +111,13 @@ def open_file(study: Path, digest: str, name: str) -> dict:
         try:
             descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
             with os.fdopen(descriptor, "rb") as stream:
-                if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                metadata = os.fstat(stream.fileno())
+                if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > MAX_PREVIEW_BYTES:
                     raise unavailable
-                data = stream.read()
+                data = stream.read(MAX_PREVIEW_BYTES + 1)
         finally:
             os.close(parent)
-        if canonical.sha256_hex(data) != file["sha256"]:
+        if len(data) > MAX_PREVIEW_BYTES or canonical.sha256_hex(data) != file["sha256"]:
             raise unavailable
         content = data.decode("utf-8")
     except (OSError, UnicodeError):

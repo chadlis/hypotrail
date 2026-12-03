@@ -72,9 +72,9 @@ test("the bridge's exports are the test's list and the run tool's starter, both 
       assert.deepEqual(calls[before].args, [...FIRST, "journey", `--study=${STUDY}`, "--part=pause", "--step=current", "--json"]);
     } else if (name === "readDeliveryFile") {
       const receipt = "a".repeat(64);
-      await exported[name](ROOT, STUDY, receipt, "handoff.md");
+      await exported[name](ROOT, STUDY, receipt, "lesson\t{path}.html");
       assert.deepEqual(calls[before].args, [
-        ...FIRST, "journey", `--study=${STUDY}`, "--part=delivery-file", `--receipt=${receipt}`, "--file-name=handoff.md", "--json",
+        ...FIRST, "journey", `--study=${STUDY}`, "--part=delivery-file", `--receipt=${receipt}`, "--file-name=lesson\t{path}.html", "--json",
       ]);
     } else if (name === "readJourneyFold") {
       await exported[name](ROOT, STUDY, "data_card", 3);

@@ -437,14 +437,27 @@
 
   function deliveryFiles(ctx: any) {
     const receipts = Array.isArray(ctx.snapshot.deliverables) ? ctx.snapshot.deliverables : [];
-    const files = receipts.flatMap((receipt: any) => typeof receipt?.locator === 'string' && Array.isArray(receipt.files)
-      ? receipt.files.map((file: any) => el('li', {}, [el('span', { text: file.name }),
-          el('button', { text: 'Open file', 'aria-label': `Open file ${file.name}`,
-            onclick: () => ctx.send({ type: 'open_delivery', receipt: receipt.locator, fileName: file.name }) })]))
-      : []);
-    return files.length ? el('section', { 'data-block': 'delivery-files' }, [
-      el('h2', { text: C().drawers.deliverables }), el('ul', {}, files),
-    ]) : null;
+    if (!receipts.length) return null;
+    const c = C();
+    const drawer = ctx.fold('t-deliverables', {
+      summary: c.drawers.deliverables, className: 'ht-drawer ht-p',
+      attrs: { 'data-drawer': 'deliverables', 'data-anchor': 'tools:deliverables' },
+    }, () => el('div', { className: 'ht-drawer-body' }, receipts.map((receipt: any) =>
+      el('section', { 'data-deliverable': receipt.name }, [
+        el('h3', { text: receipt.name }),
+        el('p', { text: receipt.status === 'current' ? c.deliveryUpToDate
+          : c.deliveryOutOfDate(ctx.format.number(receipt.completed_sequence + 1, 'int')) }),
+        el('ul', {}, arr(receipt.files).map((file: any) => el('li', {}, [
+          el('span', { text: file.name }),
+          typeof receipt.locator === 'string'
+            ? el('button', { text: c.deliveryFileOpen, 'aria-label': c.deliveryFileLabel(file.name),
+                onclick: () => ctx.send({ type: 'open_delivery', receipt: receipt.locator, fileName: file.name }) })
+            : null,
+        ]))),
+      ]))));
+    return el('section', { className: 'ht-tools', 'data-block': 'tools', 'aria-labelledby': 'ht-tools-h' }, [
+      el('h2', { id: 'ht-tools-h', text: c.tools }), drawer,
+    ]);
   }
 
   function render(snapshot: any, ctx: any) {
