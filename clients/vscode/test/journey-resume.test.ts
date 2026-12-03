@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { exit, recorder } from "./recorder";
 import { FIRST, invokeAlone, toolOf, workspace } from "./tools-harness";
+import { previousDaySequence, rememberVisit } from "../src/journey/visits";
 
 const RECOVER = "hypotrail_recover";
 const READ = "hypotrail_read_study";
@@ -38,4 +39,16 @@ test("a resumed read carries the prior Write sequence and returns recap and Sinc
   const result = JSON.parse(answer.split("\n")[1]);
   assert.equal(result.recap, "The plan, in order.");
   assert.deepEqual(result.since, [{ kind: "run_interrupted", text: stopped }]);
+});
+
+test("the panel resumes from the Write sequence shown on the previous day for this Study", async () => {
+  const cache = new Map<string, unknown>();
+  const store = { get: (key: string) => cache.get(key), update: async (key: string, value: unknown) => { cache.set(key, value); } };
+  const firstDay = new Date(2026, 11, 2, 12);
+  const nextDay = new Date(2026, 11, 3, 12);
+  await rememberVisit(store, "/workspace/first", 8, firstDay);
+  assert.equal(previousDaySequence(store, "/workspace/first", 10, firstDay), undefined);
+  assert.equal(previousDaySequence(store, "/workspace/first", 10, nextDay), 8);
+  assert.equal(previousDaySequence(store, "/workspace/second", 10, nextDay), undefined);
+  assert.equal(previousDaySequence(store, "/workspace/first", 6, nextDay), undefined);
 });

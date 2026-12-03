@@ -17,6 +17,7 @@ import { journeyReceiver, servesLegacyPanel, type JourneyReceiver, type ThemeSto
 import { renderHtml } from "./journey/html";
 import { writeChart, writeDelivery } from "./journey/handlers/writes";
 import { watchStudy, type StudyWatch } from "./journey/watch";
+import { previousDaySequence, rememberVisit } from "./journey/visits";
 import { chooseStudy } from "./studies";
 
 export type Target = { study: string; decision?: string; reviewer?: boolean };
@@ -113,7 +114,13 @@ export async function openStudyRoute(next: Target): Promise<void> {
   const openWatch = () => watchStudy(next.study, () => refresh());
   const watch = status.outcome === "success" ? openWatch() : undefined;
   try {
-    const result = await readPanel(status);
+    const previousVisit = status.outcome === "success"
+      ? previousDaySequence(themes, next.study, status.object.write_sequence)
+      : undefined;
+    const read = await readPanel(status, previousVisit);
+    const result = read.outcome === "success" && previousVisit !== undefined
+      ? { ...read, object: { ...read.object, resumed: true } }
+      : read;
     if (request !== opening) return;
     if (status.outcome === "success" && servesLegacyPanel(result)) {
       if (next.reviewer) {
@@ -127,7 +134,13 @@ export async function openStudyRoute(next: Target): Promise<void> {
     const opened = panel!;
     opened.title = `Hypotrail · ${path.basename(next.study)}`;
     const receiver = journeyReceiver(result, async (since) => readPanel(await readStatus(), since), (message) => {
-      if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
+      if (panel !== opened || journey !== receiver) return;
+      void opened.webview.postMessage(message).then(async (shown) => {
+        if (shown && message.type === "snapshot" && typeof message.revision === "number"
+            && panel === opened && journey === receiver) {
+          await rememberVisit(themes, next.study, message.revision);
+        }
+      });
     }, { study: next.study, themes, reviewer: next.reviewer, clipboard: (text) => vscode.env.clipboard.writeText(text),
       openDelivery: (receipt, name) => previewDelivery(next.study, receipt, name, () => panel === opened && journey === receiver),
       switchStudy: async () => {

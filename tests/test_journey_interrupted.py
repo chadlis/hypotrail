@@ -33,7 +33,7 @@ def test_record_a_killed_fit_then_resume_and_retry_in_a_later_turn(tmp_path, mon
     }, tool="hypotrail_recover")
     assert words in recovered["confirmation"]
     assert json.loads(recovered["text"])["attempt"]["technical_status"] == "interrupted"
-    commands = [argv[argv.index("hypotrail") + 1] for argv in recovered["calls"]]
+    commands = [argv[0] for argv in recovered["calls"]]
     assert commands == ["journey", "journey", "recover"]
 
     resumed = the_tool(tmp_path, {

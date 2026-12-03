@@ -364,6 +364,13 @@
     () => (PARTS('overview').since ? PARTS('overview').since(ctx) : sinceLines(ctx)));
   }
 
+  function resumedRecap(ctx: any) {
+    const recap = ctx.snapshot.steps?.recap;
+    return ctx.snapshot.resumed === true && typeof recap === 'string'
+      ? el('p', { 'data-block': 'resumed-recap', text: recap })
+      : null;
+  }
+
   function sinceLines(ctx: any) {
     const c = C();
     const items = arr(ctx.snapshot.since);
@@ -477,7 +484,7 @@
   }
 
   // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
-  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, criterionRevision, deliveryFiles, studyWrites];
+  const PAGE_BLOCKS: any[] = [resumedRecap, todoBlock, sinceBlock, criterionRevision, deliveryFiles, studyWrites];
 
   HT.register('page', { stage: 'v0', render });
 })(Hypotrail);
