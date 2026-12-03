@@ -26,7 +26,7 @@ const { lastDocument, legacyStudy, panelOf, runCommand }: typeof PanelHarness = 
 type Given = {
   folder: string;
   input: Record<string, unknown>;
-  tool?: "hypotrail_read_study" | "hypotrail_run" | "hypotrail_check_text" | "hypotrail_answer" | "hypotrail_advance";
+  tool?: "hypotrail_read_study" | "hypotrail_run" | "hypotrail_check_text" | "hypotrail_answer" | "hypotrail_advance" | "hypotrail_recover";
   panelRecord?: boolean | "ranking_review";
   panelRead?: boolean | "legacy_fallback";
   invokeAlone?: boolean;
@@ -135,7 +135,7 @@ async function main(): Promise<void> {
       text = await recordInPanel(given.input.words, given.panelRecord);
     } else {
       const tool = given.tool ?? "hypotrail_run";
-      if (tool !== "hypotrail_read_study" && tool !== "hypotrail_run" && tool !== "hypotrail_check_text" && tool !== "hypotrail_answer" && tool !== "hypotrail_advance") throw new Error(`Tool outside the guide: ${tool}`);
+      if (tool !== "hypotrail_read_study" && tool !== "hypotrail_run" && tool !== "hypotrail_check_text" && tool !== "hypotrail_answer" && tool !== "hypotrail_advance" && tool !== "hypotrail_recover") throw new Error(`Tool outside the guide: ${tool}`);
       const registered = stub.state.tools.find((each) => each.name === tool)!;
       const prepared = given.invokeAlone ? undefined : await registered.tool.prepareInvocation?.({ input: given.input }, {});
       confirmation = (prepared as { confirmationMessages?: { message?: unknown } } | undefined)?.confirmationMessages?.message;
