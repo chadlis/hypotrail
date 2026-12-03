@@ -70,7 +70,12 @@ test("the chat tool confirms and records a person's change to an automatic choic
     value: { id: "linear", words: [{ text: "Linear regression" }] },
     choice_options: [{ id: "mean_baseline", label: "Keep the baseline", review_restatement: "Choose the mean baseline." }],
   });
-  const calls = recorder(t, review, review, review, success);
+  const proposal = read({
+    id: "model_choice", automatic_review: true,
+    position: { step_id: "model_choice", n: 12, total: 14 },
+    value: { id: "mean_baseline", words: [{ text: "Choose the mean baseline." }] },
+  });
+  const calls = recorder(t, review, review, proposal, review, proposal, success);
   const words = ["I want to keep the baseline."];
   const args = { study, pause_id: "model_choice", option_id: "adopt", value_id: "mean_baseline", read_sequence: 8, words };
   assert.match(await invokeAlone(TOOL, { ...args, option_id: "change" }), /OPTION_RECORDS_NOTHING/);
@@ -78,10 +83,14 @@ test("the chat tool confirms and records a person's change to an automatic choic
   const prepared = await toolOf(TOOL).prepareInvocation!({ input: args }, {}) as { confirmationMessages: { message: string } };
   assert.match(prepared.confirmationMessages.message, /Choose the mean baseline\./);
   assert.deepEqual(JSON.parse(await invokeAlone(TOOL, args)), answered);
-  assert.equal(calls.length, 4);
-  assert.ok(calls[3].args.includes("--option=adopt"));
-  assert.ok(calls[3].args.includes("--value=mean_baseline"));
-  assert.ok(calls[3].args.includes(`--words=${words[0]}`));
+  assert.equal(calls.length, 6);
+  for (const index of [2, 4]) {
+    assert.ok(calls[index].args.includes("--step=current"));
+    assert.ok(calls[index].args.includes("--value=mean_baseline"));
+  }
+  assert.ok(calls[5].args.includes("--option=adopt"));
+  assert.ok(calls[5].args.includes("--value=mean_baseline"));
+  assert.ok(calls[5].args.includes(`--words=${words[0]}`));
 });
 
 for (const words of [undefined, ["  Yes, keep that exact split.\n", "--A second message 🚲."]] as const) {

@@ -866,6 +866,25 @@ def read(
                 templates = {"value": {"id": proxy["option_id"], "words": recorded}}
                 pause = guide.enrich(guide.pause({**steps, "current": review_row}, revision_id, review), templates, lambda *_: None)
                 pause["automatic_review"] = True
+            elif part == "pause" and step == step_ids[0] and value is not None:
+                proxy = waiting[0]
+                if step == _MODEL_CHOICE:
+                    alternatives = _automatic_review_alternatives(study, spec, declaration, journal, proxy, copy)
+                    choice = next((option for option in alternatives.get("alternatives", ()) if option["id"] == value), None)
+                    pause = None
+                    if choice is not None:
+                        if restatement := choice.get("review_restatement"):
+                            context = {"restatement": restatement, "review": True, "cited_ids": proxy["cited_ids"]}
+                            templates = {"value": {"id": value, "words": restatement}}
+                        else:
+                            context, templates = _guide_restated(value, proxy["cited_ids"])
+                        row = next(step_row for step_row in steps["list"] if step_row["step"] == step)
+                        pause = guide.enrich(guide.pause({**steps, "current": row}, spec["revision"], context), templates, lambda *_: None)
+                if pause and pause["kind"] == "decision":
+                    pause["automatic_review"] = True
+                    pause["cited_ids"] = list(dict.fromkeys([*pause["cited_ids"], proxy["decision_id"]]))
+                    for option in pause["options"]:
+                        option["recommended"] = False
         automation["automation"] = {"mode": mode, "to_review": [
             {"step": item, "decision_id": record["decision_id"]} for item, record in zip(step_ids, waiting)
         ], "message": review_message}

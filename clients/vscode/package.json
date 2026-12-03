@@ -285,7 +285,7 @@
             },
             "option_id": {
               "type": "string",
-              "description": "The offered option the person picked. Use change with an offered value_id only when reviewing an automatic decision."
+              "description": "The offered option the person picked. Use adopt to confirm an automatic review choice."
             },
             "value_id": {
               "type": "string",
