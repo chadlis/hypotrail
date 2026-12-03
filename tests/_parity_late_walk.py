@@ -64,17 +64,17 @@ def late_walk_study(tmp_path, monkeypatch, *, bind_final=True):
         writer.writeheader()
         writer.writerows(reversed(rows))
     authorize_export(monkeypatch, export)
-    # The sealed rows follow the same invented law; only the opened final test's fits read them.
-    final = tmp_path / "final.csv"
-    sealed = [
-        {**row, "row_id": f"synthetic-sealed-{index}", "fold": ""}
-        for index, row in enumerate(_rows(seed=11)[index * 10 + 3] for index in range(SEALED))
-    ]
-    with final.open("w", encoding="utf-8", newline="") as target:
-        writer = csv.DictWriter(target, ["row_id", "fold", *declaration["columns"]], lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(sealed)
     if bind_final:
+        # The sealed rows follow the same invented law; only the opened final test's fits read them.
+        final = tmp_path / "final.csv"
+        sealed = [
+            {**row, "row_id": f"synthetic-sealed-{index}", "fold": ""}
+            for index, row in enumerate(_rows(seed=11)[index * 10 + 3] for index in range(SEALED))
+        ]
+        with final.open("w", encoding="utf-8", newline="") as target:
+            writer = csv.DictWriter(target, ["row_id", "fold", *declaration["columns"]], lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(sealed)
         monkeypatch.setenv("HYPOTRAIL_TABULAR_FINAL_FILE", str(final))
         monkeypatch.setenv("HYPOTRAIL_TABULAR_FINAL_SHA256", hashlib.sha256(final.read_bytes()).hexdigest())
     return study

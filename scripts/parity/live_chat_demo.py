@@ -17,10 +17,8 @@ one-hour rate, and the whole demo runs under the budget as Inspect's cost limit.
 client, and Inspect does not start a sample again after an error: a request that fails ends the demo, so at most one request goes
 unmetered, and the reserve of the call it takes the place of covers it.
 
-The Study is always a synthetic Auto MPG Study, built as the chat walk of T25 builds it (`tests/_parity_late_walk.py`). The helper also
-writes an invented final-test file (`work/final.csv`) and names it in this process's environment: the demo removes every variable of
-the Track but the two development ones before any other process starts, so neither this process nor the tool server nor the CLI holds
-a final-test input, and the walk stops at the final test's pause.
+The Study is a synthetic Auto MPG Study built with the Development export from `tests/_parity_late_walk.py`. The demo clears other
+Track bindings before setup, creates no final-test export, and stops at the final test's pause.
 
 Outputs, in `--out` (a new or empty folder): `transcript.json` and `transcript.md`, `findings.json` and `findings.md`, `summary.json`
 (models, budget, limits, spend per role, why the walk stopped) and the Inspect log under `inspect/`. Exit 0 when the demo ran to an

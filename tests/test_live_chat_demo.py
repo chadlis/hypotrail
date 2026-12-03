@@ -525,11 +525,11 @@ def test_a_log_that_cannot_be_read_back_is_reported_not_raised(module, tmp_path,
     assert code == 1 and json.loads(printed)["error"]["code"] == "LOG_NOT_FULLY_SCANNED"
 
 
-def test_the_studys_final_test_file_is_named_in_no_environment_once_the_study_is_built(module, tmp_path):
+def test_the_demo_study_has_only_development_bindings_and_no_final_test_file(module, tmp_path):
     with module.the_study(tmp_path / "work"):
         named = [name for name in os.environ if name.startswith("HYPOTRAIL_TABULAR_")]
         assert sorted(named) == sorted(DEVELOPMENT)
-    assert (tmp_path / "work" / "final.csv").is_file()
+    assert not (tmp_path / "work" / "final.csv").exists()
 
 
 def test_live_demo_setup_never_reads_the_synthetic_final_test_file(module, tmp_path, monkeypatch):
