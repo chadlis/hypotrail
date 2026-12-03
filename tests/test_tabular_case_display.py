@@ -67,7 +67,7 @@ def test_another_availability_declaration_uses_the_recorded_moment():
     assert step_cards.f_split_sealed(evidence)["variant"] == "strata"
 
 
-@pytest.mark.parametrize("moment", [None, "My own prediction moment."])
+@pytest.mark.parametrize("moment", [None, "My own prediction moment.", step_cards.adoption_label()])
 def test_timeline_reads_the_moment_recorded_by_the_study(tmp_path, moment):
     reference = WORKLOAD.parents[2] / "tests" / "fixtures" / "parity" / "reference-en"
     study = tmp_path / "study"

@@ -391,7 +391,13 @@ def f_moment(x: Evidence) -> Fill:
     ):
         decision = (x.rows.get("prediction_time") or {}).get("decision")
         record = x.decision_record("prediction_time")
-        if decision is None or (record is not None and record["option"] == adoption_label()):
+        declared_restatement = x.copy["python"]["prediction_time_pause"]["restatement"]
+        adopted_declared_moment = (
+            record is not None
+            and record["option"] == adoption_label()
+            and record["question"].rsplit("\n\n", 1)[0] == declared_restatement
+        )
+        if decision is None or adopted_declared_moment:
             return _fill(variant="timeline", values=values, chart_data={
                 **timeline["chart"], "decided": decision is not None,
             })
