@@ -182,8 +182,11 @@
           t, (v: any) => ctx.setTheme(v), { 'aria-labelledby': 'ht-theme-l' })]),
       el('button', { type: 'button', className: 'ht-plain', 'data-refresh': true, 'data-focus-id': 'more:refresh', disabled: ctx.busy ? true : null,
         onclick: () => ctx.refreshAll() }, refreshText(ctx)),
+      snap && ctx.init.canSwitch ? el('button', { type: 'button', className: 'ht-plain', 'data-switch-study': true, 'data-stage': 'v1',
+        'data-focus-id': 'more:switch', disabled: ctx.busy ? true : null, text: c.switchStudy(folderName(snap.study)),
+        onclick: () => ctx.send({ type: 'switch_study' }) }) : null,
       el('button', { type: 'button', className: 'ht-plain', 'data-how': true, 'data-focus-id': 'more:how', text: c.howItWorks,
-        onclick: () => ctx.navigate({ anchor: 'tools:how' }) }),
+        onclick: () => ctx.modal({ title: c.howItWorks, body: c.howIntro('v1', 'v2', 'v3').map((text: string) => el('p', { text })) }) }),
       el('p', { className: 'ht-faint ht-stageline', 'data-stage-line': ctx.stage,
         text: c.stageLine(snap && snap.task ? c.tasks[snap.task] : null, ctx.stage) }),
       skew ? el('p', { className: 'ht-faint', 'data-skew': true, text: c.skew }) : null,
@@ -263,6 +266,7 @@
         ]) : null,
       ]),
       page && !ctx.loadError() ? progress(ctx, page) : null,
+      page && !ctx.loadError() ? automaticReview(ctx) : null,
       pop === 'more' ? morePopover(ctx, page) : null,
       pop === 'def' && h ? defensibilityPopover(ctx, h.defensibility) : null,
     ]);
@@ -435,6 +439,93 @@
     ]);
   }
 
+  function automaticReview(ctx: any) {
+    const message = ctx.snapshot.automation?.message;
+    return typeof message === 'string' && message
+      ? el('p', { className: 'card alert', role: 'status', 'data-automation-review': true, text: message })
+      : null;
+  }
+
+  function pathConditions(ctx: any) {
+    const marked = arr(ctx.snapshot.steps?.list)
+      .filter((step: any) => step.decision?.basis === 'delegated' || arr(step.holds).length);
+    if (!marked.length) return null;
+    return el('section', { 'data-anchor': 'path', 'data-block': 'path' }, [
+      el('h2', { text: C().anchors.path }),
+      el('ol', {}, marked.map((step: any) => el('li', { 'data-anchor': `path:${step.step}` }, [
+        el('strong', { text: step.name }),
+        step.decision?.basis === 'delegated' ? el('span', { 'data-basis': 'delegated', text: C().badges.delegated }) : null,
+        ...arr(step.holds).map((hold: any) => el('div', { 'data-condition': hold.declared_deviation_id }, [
+          el('span', { text: C().contents.hold }), el('blockquote', { text: hold.text }),
+        ])),
+      ]))),
+    ]);
+  }
+
+  function deliveryState(ctx: any, receipt: any) {
+    const c = C();
+    if (receipt.status === 'current') return c.deliveryUpToDate;
+    return Number.isSafeInteger(receipt.stale_since_sequence)
+      ? c.deliveryOutOfDate(ctx.format.number(receipt.stale_since_sequence, 'int')) : c.deliveryStale;
+  }
+
+  function deliveryFiles(ctx: any) {
+    const receipts = Array.isArray(ctx.snapshot.deliverables) ? ctx.snapshot.deliverables : [];
+    const canWrite = ctx.init.writesAvailable && !ctx.reviewer;
+    if (!receipts.length && !ctx.snapshot.deliverables_empty && !canWrite) return null;
+    const c = C();
+    const drawer = ctx.fold('t-deliverables', {
+      summary: c.drawers.deliverables, className: 'ht-drawer ht-p',
+      attrs: { 'data-drawer': 'deliverables', 'data-anchor': 'tools:deliverables' },
+    }, () => el('div', { className: 'ht-drawer-body' }, [
+      receipts.length ? el('ul', {}, receipts.map((receipt: any) => el('li', { 'data-deliverable': receipt.name }, [
+        ...arr(receipt.files).flatMap((file: any, index: number) => {
+          const label = `t-delivery-${receipt.name}-${index}`;
+          return [
+            el('p', { id: label, text: file.name, title: file.sha256 }),
+            typeof receipt.locator === 'string'
+              ? el('button', { text: c.deliveryFileOpen, 'aria-describedby': label,
+                  onclick: () => ctx.send({ type: 'open_delivery', receipt: receipt.locator, fileName: file.name }) })
+              : null,
+          ];
+        }),
+        el('p', { text: deliveryState(ctx, receipt) }),
+        canWrite ? null : el('p', { text: c.askInChat }),
+      ]))) : ctx.snapshot.deliverables_empty ? el('p', { text: ctx.snapshot.deliverables_empty }) : null,
+      canWrite ? el('div', { className: 'ht-acts' }, [
+        writeButton(ctx, 'W5', c.regenerate), writeButton(ctx, 'W7', 'Export the handoff pack'),
+      ]) : null,
+    ]));
+    return drawer;
+  }
+
+
+  function writeButton(ctx: any, op: string, label: string) {
+    const outcome = ctx.outcome(op);
+    return [
+      el('button', { type: 'button', text: label, 'data-write': op, disabled: ctx.busy ? true : null,
+        onclick: () => ctx.send({ type: 'run_panel_write', op, revision: ctx.snapshot.write_sequence }) }),
+      op === 'W5' && outcome?.kind === 'ok'
+        ? el('p', { role: 'status', 'data-outcome': 'ok', 'data-op': op, text: 'Regenerated the lesson.' })
+        : ctx.renderOutcome(outcome),
+    ];
+  }
+
+  function chartDrawer(ctx: any) {
+    if (!ctx.init.writesAvailable || ctx.reviewer) return null;
+    const afterSplit = arr(ctx.snapshot.steps?.list).some((step: any) => step.step === 'split' && step.state === 'done');
+    return ctx.fold('tools:data', { summary: C().drawers.data, className: 'ht-drawer ht-p', attrs: { 'data-drawer': 'data', 'data-anchor': 'tools:data' } }, () =>
+      afterSplit ? el('div', { className: 'ht-acts' }, writeButton(ctx, 'W4', 'Run another chart'))
+        : el('p', { text: C().anotherChartLater }));
+  }
+
+  function toolsBlock(ctx: any) {
+    const drawers = [chartDrawer(ctx), deliveryFiles(ctx)].filter(Boolean);
+    return drawers.length ? el('section', { className: 'ht-tools', 'data-block': 'tools', 'aria-labelledby': 'ht-tools-h' }, [
+      el('h2', { id: 'ht-tools-h', text: C().tools }), ...drawers,
+    ]) : null;
+  }
+
   function render(snapshot: any, ctx: any) {
     const page = ctx.page;
     // Lot P (R51): the read-only What if? editor tab draws What if? only.
@@ -447,7 +538,7 @@
   }
 
   // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
-  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, criterionRevision];
+  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, criterionRevision, pathConditions, toolsBlock];
 
-  HT.register('page', { stage: 'v0', render });
+  HT.register('page', { stage: 'v0', outcomes: ['W4', 'W5', 'W7'], render });
 })(Hypotrail);
