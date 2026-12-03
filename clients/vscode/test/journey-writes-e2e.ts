@@ -6,7 +6,7 @@ import { writeChart, writeDelivery, type PanelWrite } from "../src/journey/handl
 import { type PanelMessage } from "../src/journey/protocol";
 
 const ROOT = checkoutRoot(path.resolve(__dirname, "..", ".."));
-const [, , study, destination] = process.argv;
+const [, , study, destination, deliveryOnly] = process.argv;
 
 async function dispatch(first: Outcome, op: PanelWrite, revision: number, out: string): Promise<PanelMessage> {
   const read = () => readJourney(ROOT, study, "all");
@@ -33,6 +33,7 @@ async function dispatch(first: Outcome, op: PanelWrite, revision: number, out: s
 async function main(): Promise<void> {
   const results = [];
   for (const [op, fileName] of [["W4", "unused"], ["W5", "lesson.html"], ["W7", "handoff"]] as const) {
+    if (deliveryOnly === "delivery-only" && op === "W4") continue;
     const before = await readJourney(ROOT, study, "all");
     assert.equal(before.outcome, "success");
     const sequence = Number(before.object.write_sequence);

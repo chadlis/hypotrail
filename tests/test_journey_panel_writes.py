@@ -5,11 +5,14 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from _parity_late_walk import answer, read_pause
 from test_final_test_gate import command, sequence
 from test_tabular_split_pause import _authorize_split, _reach_split
+from test_parity_criterion_revision import opened_study  # noqa: F401 (fixture)
 
-from hypotrail.core import write_journal
+from hypotrail.core import exposure, write_journal
 from hypotrail.ml.tabular import final_test
 from hypotrail.ml.tabular.exploration_records import target_looks
 
@@ -53,3 +56,23 @@ def test_the_panel_writers_keep_the_final_test_sealed_and_refuse_stale_writes(tm
     assert {file.name for file in (tmp_path / "handoff").iterdir()} == {"handoff.json", "handoff.md"}
     assert not (tmp_path / "stale-lesson.html").exists()
     assert not (tmp_path / "stale-handoff").exists()
+
+
+@pytest.mark.parametrize("opened_study", ["event"], indirect=True)
+def test_panel_delivery_uses_an_existing_opening_without_a_final_export(opened_study, tmp_path, monkeypatch):  # noqa: F811
+    for name in ("HP_KEY", "HYPOTRAIL_ANTHROPIC_API_KEY", "HYPOTRAIL_TABULAR_FINAL_FILE", "HYPOTRAIL_TABULAR_FINAL_SHA256"):
+        monkeypatch.delenv(name, raising=False)
+    node = shutil.which("node")
+    assert node is not None and HARNESS.is_file()
+    study, _, _ = opened_study
+    opening = final_test.recorded_opening(write_journal.entries(study))
+    assert opening is not None
+    run = subprocess.run(
+        [node, str(HARNESS), str(study), str(tmp_path), "delivery-only"],
+        cwd=CLIENT, capture_output=True, text=True, timeout=300,
+    )
+    assert run.returncode == 0, run.stderr
+    lesson, handoff = json.loads(run.stdout)
+    assert lesson["success"]["kind"] == handoff["success"]["kind"] == "ok", (lesson, handoff)
+    assert len(exposure.entries(study)) == 1
+    assert final_test.recorded_opening(write_journal.entries(study)) == opening
