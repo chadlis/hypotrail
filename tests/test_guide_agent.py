@@ -583,3 +583,34 @@ def test_the_guide_agent_tools_drive_bike_to_its_pending_decision(tmp_path):
     assert decision["question_id"] == question["question"]["id"]
     assert decision["option_id"] == question["options"][0]["id"]
 
+
+
+@pytest.mark.parametrize(
+    "section, rule",
+    [
+        (
+            "## 2. Every number comes from the engine",
+            "A list of completed commands is not a reported total. "
+            "If the advance result gives only a list of analyses, report the completed exploration without a count.",
+        ),
+        (
+            "## 4. The pause message",
+            "On a re-ask, use the pause's own panel_line, digest, recommendation and comparison option. "
+            "Leave the panel line out when the pause has none. "
+            "A panel reference in the previous advance result belongs with that result.",
+        ),
+        (
+            "## 4. The pause message",
+            "On a retry within this session, give the current step and the pause content. "
+            "Leave tool-call narration out of the retry.",
+        ),
+        (
+            "## 5. Recording the answer",
+            "When returning to the closed engine question at a choice, ask it in the picker. "
+            "Treat a typed adoption as confirmation only if the previous message quoted the restatement and asked the closed adoption question for that value.",
+        ),
+    ],
+)
+def test_the_guide_relays_advance_results_and_reasks_from_their_own_outputs(section, rule):
+    block = guide().split(section, 1)[1].split("\n## ", 1)[0].replace("`", "")
+    assert rule in folded(block)
