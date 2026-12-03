@@ -102,7 +102,9 @@ export async function openStudyRoute(next: Target): Promise<void> {
   const readStatus = () => readStudy(ROOT, next.study, 0);
   const status = await readStatus();
   if (request !== opening) return;
-  const readPanel = (current: Outcome) => current.outcome === "success" ? readJourney(ROOT, next.study, "all") : current;
+  const readPanel = (current: Outcome, since?: number) => current.outcome === "success"
+    ? readJourney(ROOT, next.study, "all", undefined, undefined, since)
+    : current;
   let changedWhileOpening = false;
   let refresh = () => { changedWhileOpening = true; };
   // Subscribe before the first Journey read can miss a newly published journal entry.
@@ -118,9 +120,9 @@ export async function openStudyRoute(next: Target): Promise<void> {
     if (!panelFor(next)) return;
     const opened = panel!;
     opened.title = `Hypotrail · ${path.basename(next.study)}`;
-    const receiver = journeyReceiver(result, async () => readPanel(await readStatus()), (message) => {
+    const receiver = journeyReceiver(result, async (since) => readPanel(await readStatus(), since), (message) => {
       if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
-    }, { study: next.study, themes });
+    }, { study: next.study, themes, clipboard: (text) => vscode.env.clipboard.writeText(text) });
     journey = receiver;
     refresh = () => {
       if (panel === opened && journey === receiver) void receiver.refresh();
