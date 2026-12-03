@@ -318,8 +318,8 @@
         const failed = item.status === 'failed';
         const label = failed ? (item.artifacts.length === 1 ? c.deliverablesFailedOne[item.artifacts[0].name] : c.deliverablesFailedItem)
           : item.artifacts.length === 1 ? c.deliverablesOne[item.artifacts[0].name] : c.deliverablesItem;
-        const o = ctx.outcome('W5');
-        const working = ctx.busy && ctx.busyTarget === 'W5';
+        const o = ctx.outcome('render');
+        const working = ctx.busy && ctx.busyTarget === 'render';
         lis.push(el('li', { 'data-anchor': item.anchor, 'data-todo': 'deliverables',
           title: arr(item.artifacts).map((a: any) => str(a.juniorMessage)).filter(Boolean).join(' ') || null }, [
           el('b', { text: label }), el('br'),
@@ -328,7 +328,7 @@
           el('div', { className: 'ht-acts' }, [item.regenerate && !ctx.reviewer
             ? el('button', { type: 'button', className: 'ht-act', 'data-write': 'render', 'data-stage': 'v1', disabled: ctx.busy ? true : null,
               'aria-busy': working ? 'true' : null, text: working ? HT.copy.core.working : c.regenerate,
-              onclick: () => { if (!ctx.busy) ctx.send({ type: 'run_panel_write', op: 'W5', revision: snap.write_sequence }); } })
+              onclick: () => { if (!ctx.busy) ctx.send({ type: 'render' }); } })
             : el('span', { className: 'ht-off', text: c.askInChat })]),
           o ? (PARTS('overview').renderOutcomeW5 ? PARTS('overview').renderOutcomeW5(o, ctx) : ctx.renderOutcome(o)) : null,
         ]));
@@ -441,28 +441,57 @@
 
   function deliveryFiles(ctx: any) {
     const receipts = Array.isArray(ctx.snapshot.deliverables) ? ctx.snapshot.deliverables : [];
-    const files = receipts.flatMap((receipt: any) => typeof receipt?.locator === 'string' && Array.isArray(receipt.files)
-      ? receipt.files.map((file: any) => el('li', {}, [el('span', { text: file.name }),
-          el('button', { text: 'Open file', 'aria-label': `Open file ${file.name}`,
-            onclick: () => ctx.send({ type: 'open_delivery', receipt: receipt.locator, fileName: file.name }) })]))
-      : []);
-    return files.length ? el('section', { 'data-block': 'delivery-files' }, [
-      el('h2', { text: C().drawers.deliverables }), el('ul', {}, files),
-    ]) : null;
+    const canWrite = ctx.init.writesAvailable && !ctx.reviewer;
+    if (!receipts.length && !ctx.snapshot.deliverables_empty && !canWrite) return null;
+    const c = C();
+    const drawer = ctx.fold('t-deliverables', {
+      summary: c.drawers.deliverables, className: 'ht-drawer ht-p',
+      attrs: { 'data-drawer': 'deliverables', 'data-anchor': 'tools:deliverables' },
+    }, () => el('div', { className: 'ht-drawer-body' }, [
+      receipts.length ? el('ul', {}, receipts.map((receipt: any) => el('li', { 'data-deliverable': receipt.name }, [
+        ...arr(receipt.files).flatMap((file: any) => [
+          el('p', { text: file.name, title: file.sha256 }),
+          typeof receipt.locator === 'string'
+            ? el('button', { text: c.deliveryFileOpen, 'aria-label': c.deliveryFileLabel(file.name),
+                onclick: () => ctx.send({ type: 'open_delivery', receipt: receipt.locator, fileName: file.name }) })
+            : null,
+        ]),
+        el('p', { text: receipt.status === 'current' ? c.deliveryUpToDate
+          : c.deliveryOutOfDate(ctx.format.number(receipt.completed_sequence + 1, 'int')) }),
+        canWrite ? null : el('p', { text: c.askInChat }),
+      ]))) : ctx.snapshot.deliverables_empty ? el('p', { text: ctx.snapshot.deliverables_empty }) : null,
+      canWrite ? el('div', { className: 'ht-acts' }, [
+        writeButton(ctx, 'W5', c.regenerate), writeButton(ctx, 'W7', 'Export the handoff pack'),
+      ]) : null,
+    ]));
+    return drawer;
   }
 
-  function studyWrites(ctx: any) {
-    if (ctx.reviewer) return null;
-    const buttons = [];
-    if (arr(ctx.snapshot.steps?.list).some((step: any) => step.step === 'split' && step.state === 'done')) {
-      buttons.push(['W4', 'Run another chart']);
-    }
-    buttons.push(['W5', C().regenerate], ['W7', 'Export the handoff pack']);
-    return el('div', { className: 'ht-acts' }, buttons.flatMap(([op, label]) => [
+
+  function writeButton(ctx: any, op: string, label: string) {
+    const outcome = ctx.outcome(op);
+    return [
       el('button', { type: 'button', text: label, 'data-write': op, disabled: ctx.busy ? true : null,
         onclick: () => ctx.send({ type: 'run_panel_write', op, revision: ctx.snapshot.write_sequence }) }),
-      ctx.renderOutcome(ctx.outcome(op)),
-    ]));
+      op === 'W5' && outcome?.kind === 'ok'
+        ? el('p', { role: 'status', 'data-outcome': 'ok', 'data-op': op, text: 'Regenerated the lesson.' })
+        : ctx.renderOutcome(outcome),
+    ];
+  }
+
+  function chartDrawer(ctx: any) {
+    if (!ctx.init.writesAvailable || ctx.reviewer) return null;
+    const afterSplit = arr(ctx.snapshot.steps?.list).some((step: any) => step.step === 'split' && step.state === 'done');
+    return ctx.fold('tools:data', { summary: C().drawers.data, className: 'ht-drawer ht-p', attrs: { 'data-drawer': 'data', 'data-anchor': 'tools:data' } }, () =>
+      afterSplit ? el('div', { className: 'ht-acts' }, writeButton(ctx, 'W4', 'Run another chart'))
+        : el('p', { text: C().anotherChartLater }));
+  }
+
+  function toolsBlock(ctx: any) {
+    const drawers = [chartDrawer(ctx), deliveryFiles(ctx)].filter(Boolean);
+    return drawers.length ? el('section', { className: 'ht-tools', 'data-block': 'tools', 'aria-labelledby': 'ht-tools-h' }, [
+      el('h2', { id: 'ht-tools-h', text: C().tools }), ...drawers,
+    ]) : null;
   }
 
   function render(snapshot: any, ctx: any) {
@@ -477,7 +506,7 @@
   }
 
   // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
-  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, criterionRevision, deliveryFiles, studyWrites];
+  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, criterionRevision, toolsBlock];
 
-  HT.register('page', { stage: 'v0', render });
+  HT.register('page', { stage: 'v0', outcomes: ['W4', 'W5', 'W7'], render });
 })(Hypotrail);

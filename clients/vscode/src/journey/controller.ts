@@ -101,7 +101,16 @@ export function journeyReceiver(
         refusal: { code: "REVIEWER_READ_ONLY", engineMessage: "Reviewer, read-only", human: "", reason: null, details: [] } });
       return;
     }
-    if (!write || writing || sequenceOf(result) === undefined) return;
+    if (!write || writing || result.outcome !== "success" || sequenceOf(result) === undefined) return;
+    if (op === "W4") {
+      const steps = (result.object.steps as { list?: unknown } | undefined)?.list;
+      if (!Array.isArray(steps) || !steps.some((step) => step?.step === "split" && step.state === "done")) {
+        send("outcome", { op, target: op, kind: "refused",
+          refusal: { code: "CHART_BEFORE_SPLIT", reason: null, human: "",
+            engineMessage: "Another chart: after the split, on training rows only.", details: [] } });
+        return;
+      }
+    }
     writing = true;
     send("busy", { busy: true, op, target: op });
     try {
@@ -130,7 +139,8 @@ export function journeyReceiver(
     if (message?.type === "ready") {
       // The journey is the companion's last stage (spec 8: "v1 is the old v3").
       send("init", { stage: "v3", reviewer, learningLayer: true, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE,
-        study: study === undefined ? undefined : studyKey(study), theme: theme(), canSwitch: switchStudy === undefined ? undefined : true });
+        study: study === undefined ? undefined : studyKey(study), theme: theme(), canSwitch: switchStudy === undefined ? undefined : true,
+        writesAvailable: write && !reviewer ? true : undefined });
       snapshot();
     } else if (message?.type === "refresh") {
       void refresh();

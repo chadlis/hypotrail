@@ -694,6 +694,7 @@
         state.init = {
           stage: m.stage, reviewer: m.reviewer, learningLayer: m.learningLayer, chatInsert: m.chatInsert, task: m.task,
           canSwitch: m.canSwitch === true,
+          writesAvailable: m.writesAvailable === true,
           marimo: m.marimo || null, language: m.language || "auto",
           panelContract: Number.isInteger(m.panelContract) ? m.panelContract : null,
           surface: m.surface === "whatif" ? "whatif" : "panel",

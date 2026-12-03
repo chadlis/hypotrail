@@ -54,8 +54,9 @@ export function readJourneyFold(root: string, study: string, fold: JourneyFold, 
 }
 
 export function readDeliveryFile(root: string, study: string, receipt: string, fileName: string): Promise<Outcome> {
-  return start(root, ["journey", `--study=${study}`, "--part=delivery-file", `--receipt=${receipt}`, `--file-name=${fileName}`, "--json"],
-    contract.read_timeout_ms);
+  const values: Record<string, string> = { path: study, receipt, name: fileName };
+  const args = contract.delivery_file_arguments.map((arg) => arg.replace(/\{(path|receipt|name)\}/g, (_match, field) => values[field]));
+  return start(root, args, contract.read_timeout_ms);
 }
 
 // The second read: the figures of the Study's Comparisons, with the read's limits. It takes no lock and writes nothing either.
@@ -216,6 +217,23 @@ export async function answerJourney(root: string, study: string, answer: Journey
 export function advanceJourney(root: string, study: string, readSequence: number, requestId: string): Promise<Outcome> {
   const args = ["journey", "advance", `--study=${study}`, `--read-sequence=${readSequence}`, `--request-id=${requestId}`, "--json"];
   return start(root, args, contract.write_timeout_ms, { HYPOTRAIL_RUN_TOOL: "1" }, undefined, true);
+}
+
+// Native report buttons can publish recorded evidence with an Exposure. Give this
+// process only the fixed delivery command and no binding to the final partition.
+export async function publishJourneyDelivery(
+  root: string, study: string, kind: "lesson" | "handoff", out: string, sequence: number,
+): Promise<Outcome> {
+  const outcome = await start(root, [
+    "report", `--study=${study}`, kind === "lesson" ? "--lesson" : "--handoff", `--out=${out}`,
+    `--read-sequence=${sequence}`, "--json",
+  ], contract.write_timeout_ms, {
+    HYPOTRAIL_RUN_TOOL: undefined,
+    HYPOTRAIL_RUN_TOOL_RECEIPT: undefined,
+    HYPOTRAIL_TABULAR_FINAL_FILE: undefined,
+    HYPOTRAIL_TABULAR_FINAL_SHA256: undefined,
+  });
+  return outcome.outcome === "no_answer" ? { ...outcome, note: contract.write_no_answer_words } : outcome;
 }
 
 // Starts one command of the run tool, with the arguments the tool built after the first ones, and the write's limits. One call starts at
