@@ -32,6 +32,21 @@ test("the reviewer host refuses all three forged panel writers", async () => {
   assert.equal(messages.filter(({ type, kind }) => type === "outcome" && kind === "refused").length, 3);
 });
 
+test("the Study switch asks the host to choose a Study without accepting a path from the webview", async () => {
+  const messages: PanelMessage[] = [];
+  let switches = 0;
+  const receiver = journeyReceiver(study, async () => study, (message) => messages.push(message), {
+    reviewer: true,
+    switchStudy: async () => { switches += 1; },
+  });
+  receiver({ v: 2, type: "ready" });
+  assert.equal(messages[0].canSwitch, true);
+  receiver({ v: 2, type: "switch_study", study: "/a/forged/path" });
+  receiver({ v: 2, type: "switch_study" });
+  await setImmediate();
+  assert.equal(switches, 1);
+});
+
 test("the reviewer webview removes every writer and does not send write messages", async (t) => {
   const address = await startChrome(t);
   assert.ok(address);
@@ -57,4 +72,7 @@ test("the reviewer webview removes every writer and does not send write messages
     assert.equal(await evaluate(`Hypotrail.send({type: "run_panel_write", op: "${op}", revision: 8})`), false);
   }
   assert.equal(await evaluate('window.posted.filter(message => message.type === "run_panel_write").length'), 0);
+  await evaluate(`document.querySelector("[data-more]").click(); document.querySelector("[data-how]").click();`);
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll(".ht-modal p")].map(node => node.textContent)`),
+    await evaluate(`Hypotrail.copy.page.howIntro("v1", "v2", "v3")`));
 });

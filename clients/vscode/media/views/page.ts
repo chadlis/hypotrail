@@ -183,7 +183,7 @@
       el('button', { type: 'button', className: 'ht-plain', 'data-refresh': true, 'data-focus-id': 'more:refresh', disabled: ctx.busy ? true : null,
         onclick: () => ctx.refreshAll() }, refreshText(ctx)),
       el('button', { type: 'button', className: 'ht-plain', 'data-how': true, 'data-focus-id': 'more:how', text: c.howItWorks,
-        onclick: () => ctx.navigate({ anchor: 'tools:how' }) }),
+        onclick: () => ctx.modal({ title: c.howItWorks, body: c.howIntro('v1', 'v2', 'v3').map((text: string) => el('p', { text })) }) }),
       el('p', { className: 'ht-faint ht-stageline', 'data-stage-line': ctx.stage,
         text: c.stageLine(snap && snap.task ? c.tasks[snap.task] : null, ctx.stage) }),
       skew ? el('p', { className: 'ht-faint', 'data-skew': true, text: c.skew }) : null,
@@ -248,8 +248,12 @@
     return el('header', { className: 'ht-top', 'data-block': 'header' }, [
       el('h1', { className: 'sr-only', text: c.title }),
       el('div', { className: 'ht-headrow' }, [
-        el('span', { className: 'ht-studyname', title: snap ? snap.study : null, 'data-study-name': true,
-          'aria-busy': snap ? null : 'true', text: name || c.reading }),
+        name && ctx.init.canSwitch
+          ? el('button', { type: 'button', className: 'ht-studyname', title: snap.study, 'data-study-name': true,
+              'data-focus-id': 'switch-study', disabled: ctx.busy ? true : null, text: c.switchStudy(name),
+              onclick: () => ctx.send({ type: 'switch_study' }) })
+          : el('span', { className: 'ht-studyname', title: snap ? snap.study : null, 'data-study-name': true,
+              'aria-busy': snap ? null : 'true', text: name || c.reading }),
         el('span', { className: 'ht-btns' }, [
           el('button', { type: 'button', className: 'ht-ib', 'data-theme-control': t, 'data-focus-id': 'theme', 'aria-label': themeLabel,
             title: c.theme.hover, onclick: () => ctx.setTheme(next) }, [themeIcon(t)]),

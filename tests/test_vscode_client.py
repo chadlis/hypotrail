@@ -953,6 +953,7 @@ def test_the_manifest_contributes_the_study_and_stations_commands_and_their_titl
     commands = read_json(CLIENT / "package.json").get("contributes", {}).get("commands")
     assert commands == [
         {"command": "hypotrail.openPanel", "title": "Hypotrail: Open the Study panel"},
+        {"command": "hypotrail.openReviewer", "title": "Hypotrail: Open the Study in Reviewer Mode"},
         {"command": "hypotrail.showStations", "title": "Hypotrail: Show stations"},
     ]
 
