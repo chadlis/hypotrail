@@ -606,8 +606,8 @@ def test_the_guide_agent_tools_drive_bike_to_its_pending_decision(tmp_path):
         ),
         (
             "## 5. Recording the answer",
-            "When asking a closed question again, follow the normal picker rule. "
-            "If a typed reply decides nothing, ask one focused question before offering the same menu again.",
+            "Do not repeat the same option menu on consecutive turns: after a reply that decides nothing, ask a single question. "
+            "When returning to the closed engine question after that clarification, follow the normal picker rule.",
         ),
     ],
 )
