@@ -60,7 +60,7 @@ LOOP = (
     '- "I adopt this decision" picked: call `hypotrail_answer` with `option_id` "adopt" and no `words`.',
     '- A typed yes to that question ("yes", "ok", "I confirm"): call `hypotrail_answer` with `option_id` "adopt" and `words`, the person\'s message whole and unchanged.',
     "Only when your last message asked that question about this value. "
-    "That message must quote the matching restatement above the closed question.",
+    "That message must show the quoted block for this value above the closed question, in the form this pause requires.",
     '- "Change something": ask "What do you want to change?". When the pause has `choice_options`, offer them again as a choice: a pick records nothing until the adoption.',
     "When it has a `change_note`, relay it word for word.",
     '- "Explain first": relay `explain` word for word, say "Here is the decision again.", then show the block and ask again.',
@@ -591,12 +591,12 @@ def test_the_guide_agent_tools_drive_bike_to_its_pending_decision(tmp_path):
         (
             "## 2. Every number comes from the engine",
             "A list of completed commands is not a reported total. "
-            "Relay the lines the advance result supplies for each analysis, including any target-look note. If the result supplies no total, give no count.",
+            "For Exploration, relay every returned analysis line word for word, including whether it reads the target. Give a total only if the result states one.",
         ),
         (
             "## 4. The pause message",
             "On a re-ask, use the pause's own panel_line, digest, recommendation and comparison option. "
-            "Leave the panel line out when the pause has none. "
+            "Omit the panel line or comparison option when the pause does not supply it. "
             "A panel reference in the previous advance result belongs with that result. Keep the pause order above and relay the comparison option word for word.",
         ),
         (
@@ -606,7 +606,8 @@ def test_the_guide_agent_tools_drive_bike_to_its_pending_decision(tmp_path):
         ),
         (
             "## 5. Recording the answer",
-            "When returning to the closed engine question at a choice, ask it in the picker.",
+            "When asking a closed question again, follow the normal picker rule. "
+            "If a typed reply decides nothing, ask one focused question before offering the same menu again.",
         ),
     ],
 )
