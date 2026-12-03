@@ -378,6 +378,7 @@ def read(
     study: Path, spec: Mapping, workload: Mapping, *, part: str, since: int | None, language: str,
     step: str = "current", value: str | None = None, marked_preparation: bool = False, training_execution: bool = False,
     quality_part: str | None = None, at_sequence: int | None = None, opening_history: bool = False,
+    automatic_progress: bool = False,
 ) -> dict:
     """Read the framing pause from the frozen declaration and the Study's Write journal."""
     card_step = None
@@ -843,10 +844,33 @@ def read(
         }
         if claim is not None:
             claim = {**claim, "conclusion": {**claim["conclusion"], "status": "exploratory"}}
+    automation = {}
+    mode = guide.automation_mode(study, spec) if not automatic_progress and part in ("pause", "path", "all") else None
+    if mode is not None:
+        waiting = guide.automation_review_queue(decisions.history(study))
+        step_ids = [record["question_id"].removeprefix("journey:") for record in waiting]
+        message = None
+        if waiting:
+            words = copy["audience"]["guide_status"]
+            names = copy["audience"]["decision_words"]
+            message = words["automatic_to_review"].format(decisions=", ".join(names.get(item, item) for item in step_ids))
+            if step == "current" and part in ("pause", "all"):
+                review_step = step_ids[0]
+                review_row = next(row for row in steps["list"] if row["step"] == review_step)
+                revision_id = spec["revision"]
+                review = {
+                    "restatement": words["automatic_review"].format(decision=names.get(review_step, review_step)),
+                    "review": True, "cited_ids": [waiting[0]["decision_id"]],
+                }
+                pause = guide.enrich(guide.pause({**steps, "current": review_row}, revision_id, review), {}, lambda *_: None)
+        automation["automation"] = {"mode": mode, "to_review": [
+            {"step": item, "decision_id": record["decision_id"]} for item, record in zip(step_ids, waiting)
+        ], "message": message}
     return {
         "schema_version": "journey/1",
         "language": language,
         "write_sequence": sequence,
+        **automation,
         "steps": steps,
         "pause": pause,
         **({"revisable_criterion": current_criterion} if part == "pause" and step == _SUCCESS_CRITERION and current_criterion else {}),

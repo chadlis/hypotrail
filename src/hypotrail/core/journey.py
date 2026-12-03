@@ -2,10 +2,40 @@
 
 import re
 from collections.abc import Collection, Mapping, Sequence
+from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
+from hypotrail.core import artifacts, canonical
 from hypotrail.core.cite import NamedValue, Resolver, Segment, fill
 from hypotrail.core.errors import InvalidInputError
+
+
+AUTOMATION_MODE = "until_final_test"
+AUTOMATION_ROLE = "journey_automation"
+AUTOMATION_SOURCE = "journey default"
+AUTOMATION_REVIEW_SOURCE = "reviewed: journey default"
+
+
+def automation_mode(study: Path, spec: Mapping) -> str | None:
+    """Read the mode chosen when the accompanied Study was created."""
+    ref = next((item["ref"] for item in spec["artifacts"] if item["ref"]["role"] == AUTOMATION_ROLE), None)
+    return canonical.loads(artifacts.read_verified(study, ref))["mode"] if ref is not None else None
+
+
+def automation_review_queue(history: Sequence[dict]) -> list[dict]:
+    """A default waits until a later human Decision for its step cites it."""
+    defaults = {}
+    for record in sorted(history, key=lambda item: item["write_sequence"]):
+        question = record.get("question_id") or ""
+        if not question.startswith("journey:"):
+            continue
+        if record["author"] == "proxy" and record.get("source") == AUTOMATION_SOURCE:
+            defaults[record["decision_id"]] = record
+        elif record["author"] == "human":
+            for identifier in record["cited_ids"]:
+                if identifier in defaults and defaults[identifier]["question_id"] == question:
+                    del defaults[identifier]
+    return list(defaults.values())
 
 
 class Step(TypedDict):
