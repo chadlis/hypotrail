@@ -1345,7 +1345,17 @@ def _journey(args) -> int:
             current, pause_kind
         ) in {("error_metric", "decision"), ("split", "decision")}:
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["state"] != "upcoming"]}
-        print(json.dumps(payload, separators=(",", ":")))
+        encoded = json.dumps(payload, separators=(",", ":"))
+        if current == "split" and pause and len(encoded.encode("utf-8")) >= 6000:
+            digest = []
+            for segment in pause["digest"]:
+                if digest and digest[-1].keys() == segment.keys() == {"text"}:
+                    digest[-1] = {"text": digest[-1]["text"] + segment["text"]}
+                else:
+                    digest.append(segment)
+            pause["digest"] = digest
+            encoded = json.dumps(payload, separators=(",", ":"))
+        print(encoded)
     else:
         _emit(payload, args.json, read["steps"]["recap"])
     return EXIT_OK
