@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { assertT29AcceptedDifferences, observeT29Differences, type ObservedView } from "./parity-t29-accepted";
+import { assertT29AcceptedDifferences, observeT29Differences, t29PreOpeningViews, type ObservedView } from "./parity-t29-accepted";
 import { type DomRecord } from "./parity-harness";
 
 const empty = { differences: [] };
@@ -127,4 +127,32 @@ test("rejects omission of a compared view with no recorded differences", () => {
   assertT29AcceptedDifferences("now", complete);
   delete complete[name];
   assert.throws(() => assertT29AcceptedDifferences("now", complete), /02-prediction_time review/);
+});
+
+test("aligns the last count with development rows after a reference-only bands count", () => {
+  const count = (text: string) => ({ ...record("data", text), data: ["data-path", "data-result-id", "data-value"] });
+  const lead = record("span", "The split reading.");
+  const bold = record("b", "");
+  const tail = record("p", "What we conclude.");
+  const build = [lead, bold, count("40"), bold, count("400"), tail];
+  const reference = [lead, bold, count("80"), bold, count("5"), bold, count("318"), tail];
+  const { differences } = observeT29Differences("document", build, reference);
+  assert.deepEqual(differences.filter((difference) => difference.check === "number").map(
+    ({ build, reference }) => [build, reference],
+  ), [["40", "80"], ["400", "318"]]);
+  assert.ok(differences.some((difference) => difference.check === "structure" && difference.referenceRecord?.text === "5"));
+});
+
+test("derives coverage from the sealed view states independently of the differences file", () => {
+  assert.equal(t29PreOpeningViews.now.length, 25);
+  assert.equal(t29PreOpeningViews.document.length, 13);
+  assert.ok(t29PreOpeningViews.now.includes("13-final_test current"));
+  assert.ok(!t29PreOpeningViews.now.includes("13-final_test review"));
+  assert.ok(!t29PreOpeningViews.now.includes("14-conclusion current"));
+  assert.ok(!t29PreOpeningViews.document.includes("14-conclusion"));
+  for (const name of ["01-discover_data", "12-model_choice"]) {
+    assert.ok(t29PreOpeningViews.document.includes(name));
+    const document = Object.fromEntries(t29PreOpeningViews.document.filter((key) => key !== name).map((key) => [key, empty]));
+    assert.throws(() => assertT29AcceptedDifferences("document", document), new RegExp(name));
+  }
 });

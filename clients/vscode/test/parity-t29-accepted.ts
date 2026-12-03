@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { label, splitNumbers, type Difference, type DomRecord } from "./parity-harness";
+import { SCREENS, label, splitNumbers, type Difference, type DomRecord } from "./parity-harness";
 
 type Scope = "now" | "document";
 type Position = { index: number | null; buildIndex: number | null; anchor: string | null; buildAnchor?: string | null };
@@ -13,20 +13,43 @@ type ExactDifference =
 export type ObservedView = { differences: ExactDifference[] };
 type Views = Record<string, ObservedView>;
 
+// At state 17 the final test has already been opened. The same state supplies the
+// final-test review and Conclusion current views, so both belong to the owner.
+const openedStates = new Set(["17-conclusion-pause", "18-done"]);
+export const t29PreOpeningViews: Record<Scope, readonly string[]> = {
+  now: SCREENS.flatMap(({ id, state, review }) => [
+    ...(openedStates.has(state) ? [] : [`${id} current`]),
+    ...(openedStates.has(review ?? state) ? [] : [`${id} review`]),
+  ]),
+  document: SCREENS.filter(({ state }) => !openedStates.has(state)).map(({ id }) => id),
+};
+
 const file = join(__dirname, "..", "..", "..", "..", "docs", "parity", "t29-accepted-differences.json");
 const { scopes } = JSON.parse(readFileSync(file, "utf8")) as { scopes: Record<Scope, Views> };
 
-type ProjectedRecord = { record: DomRecord; label: string; structure: string; anchor: string | null; block: string | null };
+type ProjectedRecord = {
+  record: DomRecord;
+  label: string;
+  structure: string;
+  anchor: string | null;
+  block: string | null;
+  inlineContext: string | null;
+};
 
 function project(records: DomRecord[]): ProjectedRecord[] {
   let anchor: string | null = null;
   let block: string | null = null;
-  return records.map((record) => {
+  return records.map((record, index) => {
     anchor = record.values["data-anchor"] ?? anchor;
     block = record.tag === "footer" ? "footer" : record.values["data-block"] ?? block;
     const values = Object.keys(record.values).sort().map((name) => [name, record.values[name]]);
     const structure = JSON.stringify([record.tag, record.classes, record.data, values]);
-    return { record, label: label(record), structure, anchor, block };
+    // Inline counts may have identical DOM attributes. Distinguish the edges of
+    // adjacent bold counts when one variant adds a count between the common ends.
+    const inlineContext = record.tag === "data" && record.data.includes("data-path")
+      ? JSON.stringify([records[index - 2]?.tag, records[index + 1]?.tag])
+      : null;
+    return { record, label: label(record), structure, anchor, block, inlineContext };
   });
 }
 
@@ -43,7 +66,8 @@ function t29Numbers(text: string) {
 function cost(build: ProjectedRecord, reference: ProjectedRecord): number {
   if (build.block !== reference.block) return 2 * GAP_COST + 1;
   if (build.anchor !== reference.anchor || build.structure !== reference.structure) return 3;
-  return build.record.text === reference.record.text ? 0 : 1;
+  if (build.record.text === reference.record.text) return 0;
+  return build.inlineContext === reference.inlineContext ? 1 : 2;
 }
 
 // The shared strict comparator deliberately stops at the first structural mismatch. The T29
@@ -84,7 +108,7 @@ export function observeT29Differences(_scope: Scope, build: DomRecord[], referen
       anchor: b ? b.anchor : a?.anchor ?? null,
     };
     if (a && b && a.anchor !== b.anchor) position.buildAnchor = a.anchor;
-    if (!a || !b || cost(a, b) > 1) {
+    if (!a || !b || cost(a, b) > 2) {
       differences.push({
         ...position, check: "structure", build: a?.label ?? null, reference: b?.label ?? null,
         buildRecord: a?.record ?? null, referenceRecord: b?.record ?? null,
@@ -110,12 +134,13 @@ export function observeT29Differences(_scope: Scope, build: DomRecord[], referen
 
 export function assertT29AcceptedDifferences(scope: Scope, views: Views): void {
   const expected = scopes[scope];
-  const names = new Set([...Object.keys(views), ...Object.keys(expected)]);
+  const required = new Set(t29PreOpeningViews[scope]);
+  const names = new Set([...required, ...Object.keys(views), ...Object.keys(expected)]);
   const changed: string[] = [];
   for (const name of names) {
     const actual = views[name]?.differences;
     const listed = expected[name]?.differences;
-    if (!isDeepStrictEqual(actual, listed)) {
+    if (!required.has(name) || actual === undefined || listed === undefined || !isDeepStrictEqual(actual, listed)) {
       changed.push(`${name} (observed ${actual?.length ?? "absent"}, listed ${listed?.length ?? "absent"})`);
     }
   }
