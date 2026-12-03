@@ -3,12 +3,15 @@
 import json
 
 import pytest
+from _parity_late_walk import answer, read_pause
 from _study_helpers import ROOT, run_cli, run_json
+from test_final_test_gate import _development_study, command, sequence
 from test_tabular_error_metric_pause import _metric_arguments, _reach_error_metric
 from test_tabular_feature_availability import _read
 from test_tabular_split_pause import _advance
 
-from hypotrail.core import decisions, lock, write_journal
+from hypotrail.core import decisions, deviations, lock, write_journal
+from hypotrail.core import journey as guide
 from hypotrail.ml.tabular import journey
 
 
@@ -159,6 +162,43 @@ def test_current_choice_selector_preserves_preflight_and_standalone_review(tmp_p
     assert code != 0 and refusal["error"]["code"] == "INVALID_ARGUMENTS"
     assert write_journal.entries(study) == before
 
+
+def test_a_named_value_preview_cannot_inherit_delegation(tmp_path, monkeypatch):
+    study, _ = _reach_error_metric(tmp_path, monkeypatch)
+    opts = ('journey', '--study', study, '--part', 'pause', '--value', 'mae', '--delegation')
+    current = run_json(*opts, '--step', 'current')
+    named = run_json(*opts, '--step', 'error_metric')
+    assert current[0] == named[0] == 0
+    assert current[1]['pause']['delegable'] is named[1]['pause']['delegable'] is False
+    assert current == named
+
+@pytest.mark.parametrize('selector', ['current', 'feature_availability'])
+def test_a_selected_reply_refuses_an_offer_from_an_earlier_sequence(tmp_path, monkeypatch, selector):
+    study, _ = _development_study(tmp_path, monkeypatch, opens=False)
+    assert answer(study, read_pause(study), option='continue', request_id='review-read-data')[0] == 0
+    chosen = command(
+        'journey', 'answer', '--study', study, '--pause', 'prediction_time', '--option', 'adopt', '--delegated',
+        '--channel', 'chat_relayed', '--words', 'Use your default.', '--read-sequence', str(sequence(study)),
+        '--request-id', 'review-prediction',
+    )['decision']
+    n = sequence(study)
+    original = journey.read
+    with monkeypatch.context() as patch:
+        def read_then_hold(*args, **kwargs):
+            snapshot = original(*args, **kwargs)
+            if kwargs.get('step', 'current') == 'current' and kwargs.get('value') is None and sequence(study) == n:
+                assert snapshot['write_sequence'] == n and snapshot['pause']['id'] == 'feature_availability'
+                deviations.record(study, text='Hold this choice until the cutoff is confirmed.', author='human',
+                                  source=guide.CONDITION_SOURCE, cited_ids=[chosen['decision_id']],
+                                  request_id='review-race-hold', read_sequence=n)
+            return snapshot
+        patch.setattr(journey, 'read', read_then_hold)
+        code, result, _ = run_json('journey', '--study', study, '--part', 'pause', '--step', selector,
+                                   '--value', 'keep:["acceleration"]')
+    current = read_pause(study)
+    assert current['write_sequence'] == n + 2 and current['pause']['kind'] == 'blocked'
+    assert code != 0 and result['error']['code'] == 'STUDY_CHANGED'
+    assert result['error']['details']['write_sequence'] == n + 2
 
 def test_error_measure_chat_replay_refreshes_native_criterion_without_writing(tmp_path, monkeypatch):
     study, _ = _reach_criterion(tmp_path, monkeypatch, "mae")

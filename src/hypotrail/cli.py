@@ -1223,6 +1223,7 @@ def _explore(args) -> int:
 
 def _journey(args) -> int:
     from hypotrail.core import study as layout
+    from hypotrail.core import write_journal
     from hypotrail.ml.tabular import journey
 
     if args.study is None:
@@ -1278,13 +1279,15 @@ def _journey(args) -> int:
     if named_pause:
         if args.step in ("preprocessing", "model_variant") and journey.argument_error(args.step, args.value, part="pause") is None:
             # Validate explicit review evidence before looking through the rest of the Study.
-            prefetched = journey.read(
+            review = journey.read(
                 args.study, spec, workload, part="pause", since=args.since, language=args.lang,
-                step=args.step, value=args.value, delegation=args.delegation,
+                step=args.step, delegation=args.delegation and args.value is None,
             )
+            if args.value is None:
+                prefetched = review
         active = journey.read(
             args.study, spec, workload, part="pause", since=args.since, language=args.lang,
-            delegation=args.delegation,
+            delegation=args.delegation and args.value is None,
         )
         if (active["pause"] or {}).get("id") == args.step:
             args.step = "current"
@@ -1297,6 +1300,7 @@ def _journey(args) -> int:
             step="current", value=None,
             quality_part=None, at_sequence=None,
         )
+        selected_from = current_read
         waiting = current_read["pause"] or {}
         offered = [option["id"] for option in waiting.get("choice_options") or ()]
         shown = (waiting.get("value") or {}).get("id")
@@ -1318,7 +1322,6 @@ def _journey(args) -> int:
             if args.value not in offered and not (waiting.get("choice_max") and args.value.startswith("variants:")):
                 args.journey_parser.error("That value is not offered at this pause")
             picked = args.step = waiting["id"]
-            selected_from = current_read
     if error := journey.argument_error(args.step, args.value, part=args.part):
         args.journey_parser.error(error)
     if args.part in ("data", "evidence") and not args.json:
@@ -1340,10 +1343,14 @@ def _journey(args) -> int:
             print("".join(segment["text"] for segment in read["segments"]))
         return EXIT_OK
     pause = read["pause"] or {}
+    if selected_from is not None and read["write_sequence"] != selected_from["write_sequence"]:
+        sequence = selected_from["write_sequence"]
+        current, writes = write_journal.since(args.study, sequence)
+        raise write_journal.study_changed(sequence, current, writes)
     if picked is not None and (pause.get("id"), pause.get("kind")) != (picked, "decision"):
         # The step read with the value does not propose it (a choice whose comparisons are still pending): nothing takes the value.
         args.journey_parser.error("This pause has no choice value")
-    if selected_from is not None and read["write_sequence"] == selected_from["write_sequence"]:
+    if picked is not None and selected_from is not None:
         pause["position"] = selected_from["pause"]["position"]
         steps = selected_from["steps"]
         read["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == picked]}
@@ -1352,7 +1359,9 @@ def _journey(args) -> int:
     if args.step in ("structural_eda", "train_eda", "model_choice", "conclusion") and not pause:
         args.journey_parser.error("That step is unavailable in this journey")
     payload = {"ok": True, **read}
-    if args.json and args.part == "pause" and args.step in ("current", "structural_eda", "train_eda", "model_choice", "conclusion") and read["steps"]["total"] > 1:
+    if args.json and picked is not None and selected_from is not None:
+        print(json.dumps(payload, separators=(",", ":")))
+    elif args.json and args.part == "pause" and args.step in ("current", "structural_eda", "train_eda", "model_choice", "conclusion") and read["steps"]["total"] > 1:
         steps = read["steps"]
         current = (steps["current"] or {}).get("step")
         pause_kind = pause.get("kind")
