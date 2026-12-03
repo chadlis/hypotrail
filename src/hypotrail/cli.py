@@ -1345,7 +1345,26 @@ def _journey(args) -> int:
             current, pause_kind
         ) in {("error_metric", "decision"), ("split", "decision")}:
             payload["steps"] = {**steps, "list": [row for row in steps["list"] if row["state"] != "upcoming"]}
-        print(json.dumps(payload, separators=(",", ":")))
+        bounded_pause = current in ("split", "model_variant") and bool(pause)
+        encoded = json.dumps(payload, ensure_ascii=not bounded_pause, separators=(",", ":"))
+        if bounded_pause and len(encoded.encode("utf-8")) >= 6000:
+            digest = []
+            for segment in pause["digest"]:
+                if digest and digest[-1].keys() == segment.keys() == {"text"}:
+                    digest[-1] = {"text": digest[-1]["text"] + segment["text"]}
+                else:
+                    digest.append(segment)
+            pause["digest"] = digest
+            if current == "model_variant":
+                # The recap already names every moment. The Path still carries the structured list.
+                payload["steps"]["moments"] = []
+                value = pause.get("value") or {}
+                words = "".join(segment["text"] for segment in value.get("words", []))
+                for option in pause["options"]:
+                    if words and option.get("description") == words:
+                        option.pop("description")
+            encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        print(encoded)
     else:
         _emit(payload, args.json, read["steps"]["recap"])
     return EXIT_OK

@@ -812,6 +812,10 @@ def comparison_walk(tmp_path_factory):
 
         def observe(state, read):
             reads[state] = read
+            if state in ("04-split-pause", "12-model_variant-pause"):
+                code, raw, err = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--json")
+                assert code == 0 and err == "", (state, raw)
+                reads[f"{state}.bounded"] = raw
             if state in KEPT_STATES:
                 kept.update(kept_reads(study, state))
                 for part in ("cards", "glossary", "data", "evidence", "all"):
@@ -1210,6 +1214,18 @@ def test_state_eleven_runs_the_models_after_the_exploration_continue(comparison_
 
 def test_state_twelve_proposes_the_drafted_variants_as_the_twin_does(comparison_walk):
     _, reads, replies, _ = comparison_walk
+    for state in ("04-split-pause", "12-model_variant-pause"):
+        raw = reads[f"{state}.bounded"]
+        assert len(raw.encode("utf-8")) <= 6000, state
+        bounded = json.loads(raw)["pause"]
+        full = json.loads(reads[f"{state}.all"])["pause"]
+        assert _joined(bounded["digest"]) == _joined(full["digest"]), state
+        assert [segment for segment in bounded["digest"] if "record_id" in segment] == [
+            segment for segment in full["digest"] if "record_id" in segment
+        ], state
+        assert {key: bounded[key] for key in ("value", "proposal", "then", "choice_options", "cited_ids")} == {
+            key: full[key] for key in ("value", "proposal", "then", "choice_options", "cited_ids")
+        }, state
     read = reads["12-model_variant-pause"]
     assert _served(read) == _expected_pause("12-model_variant-pause.json", 11)
     pause = read["pause"]
