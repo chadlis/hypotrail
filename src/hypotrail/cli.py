@@ -1915,12 +1915,11 @@ def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_p
 
     if proxy is None:
         raise _advance_refusal("PAUSE_NOT_WAITING", "Review the next recorded default before answering another pause.")
-    if args.channel != decisions.CHAT_RELAYED or not any(text.strip() for text in args.words):
+    if args.option in ("change", "explain"):
+        raise _advance_refusal("OPTION_RECORDS_NOTHING", "Show the recorded choice and the offered alternatives.")
+    if args.option != "adopt" or args.channel != decisions.CHAT_RELAYED or not any(text.strip() for text in args.words):
         raise _advance_refusal("OPTION_NOT_OFFERED", "Review the default in your own words.")
-    adoption = args.option == "adopt" and args.value is None
-    change = args.option == "change" and args.value is not None
-    if not adoption and not change:
-        raise _advance_refusal("OPTION_RECORDS_NOTHING", "Adopt the recorded value or name what you change.")
+    adoption = args.value is None or args.value == proxy["option_id"]
     if recorded is not None:
         same = recorded["option_id"] == proxy["option_id"] if adoption else (
             recorded["option_id"] == args.value or args.pause == "success_criterion"
@@ -1935,7 +1934,9 @@ def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_p
         chosen = next((choice for choice in review_pause["choice_options"] if choice["id"] == args.value), None)
         if chosen is None:
             raise _advance_refusal("OPTION_NOT_OFFERED", "Choose a different value that this step offers.")
-        selection = {**proxy, "option": chosen["label"], "option_id": chosen["id"], "question": review_pause["question"]}
+        restatement = chosen.get("review_restatement", chosen["label"])
+        closed = review_pause["question"].rsplit("\n\n", 1)[-1]
+        selection = {**proxy, "option": chosen["label"], "option_id": chosen["id"], "question": f"{restatement}\n\n{closed}"}
     else:
         named = read_pause(step=args.pause)["pause"]
         chosen = None if named is None else (

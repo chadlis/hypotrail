@@ -942,8 +942,12 @@ def _automatic_review_alternatives(study, spec, declaration, journal, proxy, cop
         if late.LINEAR not in comparisons:
             return {}
         variants = [kind for kind in declaration["variant_kinds"] if kind in comparisons]
+        restatements = copy["comparison_work"]["model_choice"]["restatements"]
         return {"alternatives": [
-            {"id": name, "label": choice_label(name, variants, copy), "value": name}
+            {
+                "id": name, "label": choice_label(name, variants, copy), "value": name,
+                **({"review_restatement": restatements[name]} if name in restatements and name != late.LINEAR else {}),
+            }
             for name in (late.LINEAR, *variants, late.BASELINE) if name != selected
         ]}
     if step == _SUCCESS_CRITERION:
