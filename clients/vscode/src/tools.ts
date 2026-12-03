@@ -253,6 +253,30 @@ function readResult(line: string, object: Record<string, unknown>): vscode.Langu
   return Buffer.byteLength(text) <= READ_LIMIT ? answer(text) : readText(`${json(Object.keys(object))}\n${ASK_FOR_ONE}`);
 }
 
+function resumeResult(write_sequence: number, recap: string, changes: unknown[]): vscode.LanguageModelToolResult {
+  const line = "Study recap and Since your last visit.";
+  const base = { write_sequence, recap };
+  const full = renderRead(line, { ...base, since: changes });
+  if (Buffer.byteLength(full) <= READ_LIMIT) return answer(full);
+
+  const since: { write_sequence: number; kind: string; engine_text: string }[] = [];
+  let page: string | undefined;
+  for (const change of changes) {
+    const item = change as Record<string, unknown> | null;
+    if (!isWriteSequence(item?.write_sequence) || typeof item.kind !== "string" || typeof item.engine_text !== "string") {
+      return readResult(line, { ...base, since, changes_unavailable: true });
+    }
+    const entry = { write_sequence: item.write_sequence, kind: item.kind, engine_text: item.engine_text };
+    const next = renderRead(line, { ...base, since: [...since, entry], next_since: entry.write_sequence });
+    if (Buffer.byteLength(next) > READ_LIMIT) {
+      return page === undefined ? readResult(line, { ...base, since, changes_unavailable: true }) : answer(page);
+    }
+    since.push(entry);
+    page = next;
+  }
+  return readResult(line, { ...base, since });
+}
+
 function readRefusal(outcome: Exclude<Outcome, { outcome: "success" }>): vscode.LanguageModelToolResult {
   if (outcome.outcome === "refusal") {
     const error = outcome.error;
@@ -407,7 +431,7 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
           || typeof steps?.recap !== "string" || !Array.isArray(changes)) {
         return readText("The Study did not return a usable recap and changes. Read it again before continuing.");
       }
-      return readResult("Study recap and Since your last visit.", { write_sequence, recap: steps.recap, since: changes });
+      return resumeResult(write_sequence, steps.recap, changes);
     }
     const currentStep = step ?? (part === "pause" || part === "cards" ? "current" : undefined);
     const outcome = await readJourney(ROOT, resolved.study, part, currentStep, value, undefined, delegation === true);

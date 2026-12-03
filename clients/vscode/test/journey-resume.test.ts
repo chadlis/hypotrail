@@ -82,3 +82,20 @@ test("a refused resume keeps its explicit boundary available for a later read", 
   assert.equal(calls.length, 2);
   assert.ok(calls.every(({ args }) => args.includes("--since=8")));
 });
+
+test("a long resumed digest keeps the recap and offers continuation within the chat byte bound", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const steps = { recap: "The plan, in order." };
+  const changes = Array.from({ length: 40 }, (_, index) => ({
+    write_sequence: 9 + index, kind: "requested", engine_text: `Écart ${index}. ${"é".repeat(130)}`, text: "Summary. ".repeat(30),
+  }));
+  const calls = recorder(t, exit(0, JSON.stringify({ ok: true, write_sequence: 48, steps, since: changes })));
+  const answer = await invokeAlone(READ, { study, part: "resume", since: 8 });
+  assert.ok(Buffer.byteLength(answer) <= 8_000);
+  const page = JSON.parse(answer.split("\n")[1]);
+  assert.equal(page.recap, steps.recap);
+  assert.ok(page.since.length > 0 && page.since.length < changes.length);
+  assert.deepEqual(page.since, changes.slice(0, page.since.length).map(({ write_sequence, kind, engine_text }) => ({ write_sequence, kind, engine_text })));
+  assert.equal(page.next_since, page.since.at(-1).write_sequence);
+  assert.equal(calls.length, 1);
+});
