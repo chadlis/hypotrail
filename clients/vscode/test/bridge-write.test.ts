@@ -47,7 +47,7 @@ test("a success of decide gives back the CLI's object, decision and replayed inc
 });
 
 // Each export of the bridge, marked true when calling it starts a process.
-const EXPORTS: Record<string, boolean> = { checkoutRoot: false, readStudy: true, readJourney: true, readJourneyFold: true, readDeliveryFile: true, checkNumbers: true, advanceJourney: true, answerJourney: true, readFigures: true, readProfile: true, readLesson: true, readTrackLesson: true, isLessonTrack: false, recordDecision: true, publishJourneyDelivery: true, newRequestId: false, missingInputs: false };
+const EXPORTS: Record<string, boolean> = { checkoutRoot: false, readStudy: true, readJourney: true, readJourneyFold: true, readDeliveryFile: true, checkNumbers: true, advanceJourney: true, answerJourney: true, readFigures: true, readProfile: true, readLesson: true, readTrackLesson: true, isLessonTrack: false, recordDecision: true, publishJourneyDelivery: true, recordInterruption: true, newRequestId: false, missingInputs: false };
 // The starter of the run tool, which starts the arguments the tool built: its commands are those of the tool's own contract.
 const RUN_STARTER = "runCommand";
 
@@ -70,6 +70,16 @@ test("the bridge's exports are the test's list and the run tool's starter, both 
       assert.deepEqual(calls[before].args, [
         ...FIRST, "report", `--study=${STUDY}`, "--lesson", "--out=/tmp/lesson.html", "--read-sequence=8", "--json",
       ]);
+    } else if (name === "recordInterruption") {
+      await exported[name](ROOT, STUDY, "interrupted-fit", 8, ["Record the interruption."]);
+      assert.deepEqual(calls[before].args, [
+        ...FIRST, "recover", `--study=${STUDY}`, "--attempt=interrupted-fit", "--read-sequence=8", "--words-stdin", "--json",
+      ]);
+      const env = calls[before].options.env as NodeJS.ProcessEnv;
+      assert.equal(env.HYPOTRAIL_RUN_TOOL, "1");
+      assert.equal(env.HYPOTRAIL_RUN_TOOL_RECEIPT, "1");
+      assert.equal(env.HYPOTRAIL_TABULAR_FINAL_FILE, undefined);
+      assert.equal(env.HYPOTRAIL_TABULAR_FINAL_SHA256, undefined);
     } else if (name === "checkNumbers") {
       await exported[name](ROOT, STUDY, "Synthetic draft.");
       assert.deepEqual(calls[before].args, [...FIRST, "numbers", "check", `--study=${STUDY}`, "--text=-", "--json"]);
@@ -120,7 +130,7 @@ test("the bridge's exports are the test's list and the run tool's starter, both 
     assert.equal(env.HYPOTRAIL_TABULAR_FINAL_SHA256, undefined);
   }
   const commands = new Set(calls.map((call) => call.args[call.args.indexOf("hypotrail") + 1]));
-  assert.deepEqual([...commands].sort(), [...contract.reads, ...contract.writes, "journey", "numbers"].sort());
+  assert.deepEqual([...commands].sort(), [...contract.reads, ...contract.writes, "journey", "numbers", "recover"].sort());
 });
 
 test("the run tool's starter starts the arguments it is given whole, after the first ones, with the write's limits, no shell, and once", async (t) => {

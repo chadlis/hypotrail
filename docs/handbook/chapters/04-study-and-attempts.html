@@ -21,7 +21,7 @@
 <tr data-command="import agent" data-required="--study --source --population --request-id" data-optional="--examples-dir --read-sequence --json"><td><code>import agent</code></td><td><code>--study DIR</code>, <code>--source JSONL</code>, <code>--population FILE</code>, <code>--request-id ID</code></td><td><code>--examples-dir DIR</code>, <code>--read-sequence N</code>, <code>--json</code></td></tr>
 <tr data-command="report" data-required="--study --out" data-optional="--examples-dir --read-sequence --json --lesson --handoff"><td><code>report</code></td><td><code>--study DIR</code>, <code>--out FILE</code></td><td><code>--examples-dir DIR</code>, <code>--read-sequence N</code>, <code>--json</code>, <code>--lesson</code>, <code>--handoff</code></td></tr>
 <tr data-command="status" data-required="--study" data-optional="--since --json"><td><code>status</code></td><td><code>--study DIR</code></td><td><code>--since N</code>, <code>--json</code></td></tr>
-<tr data-command="recover" data-required="--study --attempt" data-optional="--read-sequence --json"><td><code>recover</code></td><td><code>--study DIR</code>, <code>--attempt ATTEMPT_ID</code></td><td><code>--read-sequence N</code>, <code>--json</code></td></tr>
+<tr data-command="recover" data-required="--study --attempt" data-optional="--read-sequence --words-stdin --json"><td><code>recover</code></td><td><code>--study DIR</code>, <code>--attempt ATTEMPT_ID</code></td><td><code>--read-sequence N</code>, <code>--words-stdin</code> (the guide only), <code>--json</code></td></tr>
 </tbody></table></div>
 
 <p class="sub2">Where the Workloads are found</p>
@@ -307,6 +307,10 @@ Study 5d85c1c9-817c-4038-8fc8-7016825a971b (bike_day); a writer is not active
 <tr data-code="REQUEST_CONFLICT" data-exit="6" data-stage="request" data-details="attempt_id decision_id declared_deviation_id differs request_id"><td><code>REQUEST_CONFLICT</code></td><td>The same <code>request_id</code> with another request, or one that names a record of another kind (a Decision or a Declared deviation for <code>run</code> and <code>import</code>, an Attempt or a Declared deviation for <code>decide</code>, an Attempt or a Decision for <code>deviation</code>); nothing is written</td><td>6</td><td><code>request</code></td><td><code>request_id</code>, <code>attempt_id</code>, <code>decision_id</code>, <code>declared_deviation_id</code> (those that do not apply are null), <code>differs</code></td></tr>
 <tr data-code="STUDY_CHANGED" data-exit="6" data-stage="sequence" data-details="read_sequence write_sequence writes_since"><td><code>STUDY_CHANGED</code></td><td><code>--read-sequence</code> lower than the Study's Write sequence: the Study was written to since it was read; nothing is written</td><td>6</td><td><code>sequence</code></td><td><code>read_sequence</code>, <code>write_sequence</code>, <code>writes_since</code> (the journal entries after <code>read_sequence</code>)</td></tr>
 <tr data-code="WRITE_SEQUENCE_AHEAD" data-exit="2" data-stage="sequence" data-details="read_sequence write_sequence"><td><code>WRITE_SEQUENCE_AHEAD</code></td><td><code>--read-sequence</code>, or <code>status --since</code>, higher than the Study's Write sequence; nothing is written</td><td>2</td><td><code>sequence</code></td><td><code>read_sequence</code>, <code>write_sequence</code></td></tr>
+</tbody></table></div>
+
+<div class="tblwrap"><table class="tbl" id="guided-recovery-refusals"><caption>Guided recovery</caption><thead><tr><th>Code</th><th>When</th><th>Exit</th><th>Stage</th><th><code>details</code></th></tr></thead><tbody>
+<tr data-code="RECOVERY_SCOPE" data-exit="2" data-stage="attempt" data-details=""><td><code>RECOVERY_SCOPE</code></td><td>The guided recovery request does not name a tabular Development fit</td><td>2</td><td><code>attempt</code></td><td>None</td></tr>
 </tbody></table></div>
 
 <p class="sub2">How to run it</p>

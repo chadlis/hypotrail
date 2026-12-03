@@ -249,6 +249,14 @@ export async function runCommand(root: string, args: string[]): Promise<Outcome>
   return outcome.outcome === "no_answer" ? { ...outcome, note: contract.write_no_answer_words } : outcome;
 }
 
+export function recordInterruption(root: string, study: string, attempt: string, sequence: number, words: string[]): Promise<Outcome> {
+  const args = ["recover", `--study=${study}`, `--attempt=${attempt}`, `--read-sequence=${sequence}`, "--words-stdin", "--json"];
+  return start(root, args, contract.write_timeout_ms, {
+    HYPOTRAIL_RUN_TOOL: "1", HYPOTRAIL_RUN_TOOL_RECEIPT: "1",
+    HYPOTRAIL_TABULAR_FINAL_FILE: undefined, HYPOTRAIL_TABULAR_FINAL_SHA256: undefined,
+  }, JSON.stringify(words));
+}
+
 const nonEmpty = (value: unknown): boolean => typeof value === "string" && value.length > 0;
 const absentOrText = (value: unknown): boolean => value === undefined || typeof value === "string";
 // Characters are counted as code points, as the CLI's Python counts them; the CLI and the record keep no limit.
