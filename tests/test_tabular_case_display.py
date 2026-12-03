@@ -1,9 +1,13 @@
-"""The Case"s declared display readings use no row data."""
+"""Verify the Case readings with declarations and early Study Decisions."""
 
 import json
 from pathlib import Path
 
 import pytest
+
+from _study_helpers import run_json
+from test_tabular_prediction_time import _continue_from_data_card
+from test_tabular_split_pause import _split_inputs
 
 from hypotrail.ml.tabular import journey, step_cards
 
@@ -31,8 +35,6 @@ def test_prediction_reading_uses_the_declared_timeline_only_for_its_moment():
     assert data["moment_after"] == "body" and data["status"] == "scenario_assumption"
     assert _case_evidence(change_prediction=True).declaration["data_source"] == evidence.declaration["data_source"]
     assert step_cards.f_moment(_case_evidence(change_prediction=True))["variant"] == "no_timeline"
-    evidence.rows["prediction_time"] = {"decision": {"option": "My own prediction moment."}}
-    assert step_cards.f_moment(evidence)["variant"] == "no_timeline"
 
 
 def test_split_reading_uses_only_the_matching_recorded_draw():
@@ -65,9 +67,16 @@ def test_another_availability_declaration_uses_the_recorded_moment():
     assert step_cards.f_split_sealed(evidence)["variant"] == "strata"
 
 
-def test_timeline_preserves_the_pinned_chart_before_and_after_adoption():
+@pytest.mark.parametrize("moment", [None, "My own prediction moment."])
+def test_timeline_reads_the_moment_recorded_by_the_study(tmp_path, moment):
     reference = WORKLOAD.parents[2] / "tests" / "fixtures" / "parity" / "reference-en"
-    evidence = _case_evidence()
+    study = tmp_path / "study"
+    _continue_from_data_card(study, _split_inputs(tmp_path / "inputs"))
+    selectors = ("journey", "--study", study)
+    code, waiting, err = run_json(*selectors, "--part", "pause")
+    assert code == 0 and not err
+    assert waiting["pause"]["id"] == "prediction_time"
+
     for capture in ("02-prediction_time-pause.json", "04-split-pause.json"):
         recorded = json.loads((reference / capture).read_bytes())
         expected, = [
@@ -75,8 +84,23 @@ def test_timeline_preserves_the_pinned_chart_before_and_after_adoption():
             for question in step["questions"] if question["id"] == "moment.when"
         ]
         if expected["decided"]:
-            evidence.rows["prediction_time"] = {"decision": {"option": step_cards.adoption_label()}}
-        assert step_cards.f_moment(evidence)["chart_data"] == expected
+            custom = ("--moment-message", moment, "--restatement", moment) if moment else ()
+            code, adopted, err = run_json(
+                "journey", "answer", "--study", study, "--pause", "prediction_time", "--option", "adopt",
+                "--channel", "chat_choice", "--request-id", "case-timeline-adoption",
+                "--read-sequence", waiting["write_sequence"], *custom,
+            )
+            assert code == 0 and not err, adopted
+        code, result, err = run_json(*selectors, "--part", "cards", "--step", "prediction_time")
+        assert code == 0 and not err, result
+        actual, = [
+            question["chart_data"] for step in result["cards"]["steps"]
+            for question in step["questions"] if question["id"] == "moment.when"
+        ]
+        if expected["decided"] and moment:
+            assert set(actual) == {"columns"}
+        else:
+            assert actual == expected
 
 
 @pytest.mark.parametrize("change", ["order", "group"])

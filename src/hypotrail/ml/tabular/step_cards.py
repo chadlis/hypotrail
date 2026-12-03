@@ -182,6 +182,19 @@ class Evidence:
             self._cache[key] = compute()
         return self._cache[key]
 
+    def decision_record(self, step: str) -> Mapping | None:
+        summary = (self.rows.get(step) or {}).get("decision")
+        if summary is None:
+            return None
+
+        def load():
+            from ...core import decisions
+
+            return next((record for record in decisions.history(self.study, question_id=f"journey:{step}")
+                         if record["decision_id"] == summary["decision_id"]), None)
+
+        return self.cached(f"decision:{step}", load)
+
     def comparisons(self) -> dict[str, dict]:
         """The development Comparisons of Model choice, by candidate Configuration, in their order."""
         def load():
@@ -366,12 +379,9 @@ def f_moment(x: Evidence) -> Fill:
     }
     case = _case_display(x)
     timeline = case.get("timeline")
-    decision = (x.rows.get("prediction_time") or {}).get("decision")
-    at_declared_moment = decision is None or decision["option"] == adoption_label()
     columns = x.declaration["columns"]
     if (
         timeline
-        and at_declared_moment
         and x.declaration["prediction_moment"] == case["prediction_moment"]
         and x.declaration.get("split_order_column") == timeline["split_order_column"]
         and canonical.digest({
@@ -379,9 +389,12 @@ def f_moment(x: Evidence) -> Fill:
             for name, column in columns.items()
         }) == timeline["column_signature"]
     ):
-        return _fill(variant="timeline", values=values, chart_data={
-            **timeline["chart"], "decided": decision is not None,
-        })
+        decision = (x.rows.get("prediction_time") or {}).get("decision")
+        record = x.decision_record("prediction_time")
+        if decision is None or (record is not None and record["option"] == adoption_label()):
+            return _fill(variant="timeline", values=values, chart_data={
+                **timeline["chart"], "decided": decision is not None,
+            })
     return _fill(variant="no_timeline", values=values, chart_data={"columns": [
         {"name": name, "state": "uncertain" if name in uncertain else "kept" if name in kept else "excluded"}
         for name in [*kept, *excluded]
@@ -1085,7 +1098,6 @@ def _question(x: Evidence, spec: Mapping, n: int) -> dict:
 def decision_words(x: Evidence, step: str) -> dict | None:
     """The card's Decision (`DECISION_KEYS`): the person's words, the basis and who decided. A Continue that answers an
     action pause is not a decision of the old cards, which had none for these steps."""
-    from ...core import decisions
     from ...core.journey import decision_basis
     from .journey import proposal_value
 
@@ -1093,8 +1105,7 @@ def decision_words(x: Evidence, step: str) -> dict | None:
     summary = row.get("decision")
     if summary is None or summary["option_id"] == "continue":
         return None
-    record = next((item for item in decisions.history(x.study, question_id=f"journey:{step}")
-                   if item["decision_id"] == summary["decision_id"]), None)
+    record = x.decision_record(step)
     if record is None:
         return None
     words = record.get("words")
