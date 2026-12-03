@@ -11,12 +11,6 @@ import { findStudies, workspaceFolders } from "./studies";
 import type { ThemeStore } from "./journey/controller";
 import { previousDaySequence, rememberVisit } from "./journey/visits";
 
-let chatVisits: ThemeStore | undefined;
-
-export function useChatVisitStore(store: ThemeStore | undefined): void {
-  chatVisits = store;
-}
-
 type ReadInput = {
   study?: unknown;
   track?: unknown;
@@ -357,7 +351,7 @@ function chatCards(cards: unknown): unknown {
   return { ...(cards as Record<string, unknown>), steps };
 }
 
-export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
+export const packReadTool = (chatVisits: ThemeStore | undefined): vscode.LanguageModelTool<ReadInput> => ({
   async invoke(options, token) {
     const { study, track, step, value, station, fields, fold, at_sequence, since } = options.input;
     const requested = options.input.part;
@@ -443,7 +437,7 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
       case "glossary": return readResult("Study glossary.", { write_sequence, glossary });
     }
   },
-};
+});
 
 // --- The run tool ---------------------------------------------------------------------------------------------------------------
 
