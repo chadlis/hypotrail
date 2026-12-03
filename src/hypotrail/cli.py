@@ -1265,11 +1265,34 @@ def _journey(args) -> int:
         args.journey_parser.error("Select --part preparation-quality or data-card to read a fold.")
     picked = None
     prefetched = None
+    selected_from = None
     marked_preparation = False
+    named_pause = args.part == "pause" and args.step in (
+        "discover_data", "train_eda", *_TYPED_PROPOSALS, *_CHOICE_STEPS,
+    )
+    if named_pause and args.step == "success_criterion":
+        from hypotrail.core import decisions
+
+        # A standalone criterion review can be requested before an error measure has been adopted.
+        named_pause = bool(decisions.history(args.study, question_id="journey:error_metric"))
+    if named_pause:
+        if args.step in ("preprocessing", "model_variant") and journey.argument_error(args.step, args.value, part="pause") is None:
+            # Validate explicit review evidence before looking through the rest of the Study.
+            prefetched = journey.read(
+                args.study, spec, workload, part="pause", since=args.since, language=args.lang,
+                step=args.step, value=args.value, delegation=args.delegation,
+            )
+        active = journey.read(
+            args.study, spec, workload, part="pause", since=args.since, language=args.lang,
+            delegation=args.delegation,
+        )
+        if (active["pause"] or {}).get("id") == args.step:
+            args.step = "current"
+            prefetched = active if args.value is None else None
     if args.part == "pause" and args.step == "current" and args.value is not None:
         named = journey.argument_error(args.step, args.value, part=args.part) is not None
         # The waiting pause supplies the offer. An invalid selection never enters the selected-value read.
-        current_read = journey.read(
+        current_read = active if named_pause else journey.read(
             args.study, spec, workload, part="pause", since=args.since if named else None, language=args.lang,
             step="current", value=None,
             quality_part=None, at_sequence=None,
@@ -1295,6 +1318,7 @@ def _journey(args) -> int:
             if args.value not in offered and not (waiting.get("choice_max") and args.value.startswith("variants:")):
                 args.journey_parser.error("That value is not offered at this pause")
             picked = args.step = waiting["id"]
+            selected_from = current_read
     if error := journey.argument_error(args.step, args.value, part=args.part):
         args.journey_parser.error(error)
     if args.part in ("data", "evidence") and not args.json:
@@ -1319,6 +1343,10 @@ def _journey(args) -> int:
     if picked is not None and (pause.get("id"), pause.get("kind")) != (picked, "decision"):
         # The step read with the value does not propose it (a choice whose comparisons are still pending): nothing takes the value.
         args.journey_parser.error("This pause has no choice value")
+    if selected_from is not None and read["write_sequence"] == selected_from["write_sequence"]:
+        pause["position"] = selected_from["pause"]["position"]
+        steps = selected_from["steps"]
+        read["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == picked]}
     if args.step == "current" and args.value is not None and (pause.get("id"), pause.get("kind")) != ("success_criterion", "decision"):
         args.journey_parser.error("This pause has no choice value")
     if args.step in ("structural_eda", "train_eda", "model_choice", "conclusion") and not pause:

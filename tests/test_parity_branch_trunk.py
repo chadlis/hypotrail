@@ -157,30 +157,15 @@ def test_every_offered_value_read_at_current_gives_its_adoption_pause(walks):
     assert len(verdicts) >= 15 and {key: verdict for key, verdict in verdicts.items() if verdict != "adoption"} == {}
 
 
-# #504 item 1, pinned: what the read with the step named gives instead of the pause at `current` (see the Gate A walk).
-NAMED_READ_DIFFERS = {
-    "preprocessing": ["comparison_option", "digest", "explain", "position", "proposal", "quality_fold"],
-    "train_eda": ["digest", "evidence", "explain", "panel_line"],
-    "model_variant": ["digest", "position", "proposal", "then"],
-    "final_test": "refused",
-}
-
-
+# Keep the historical name required by the frozen test manifest.
 def test_the_pause_read_with_the_step_named_is_the_pause_at_current_but_for_the_listed_differences(walks):
-    found = {}
-    for step, event in _trunk_events(walks).items():
-        if "named" not in event:
-            continue
-        if not event["named"]["ok"]:
-            found[step] = "refused"
-        elif not event["same"]:
-            current, named = event["pause"], event["named"]["pause"]
-            found[step] = sorted(key for key in set(current) | set(named) if current.get(key) != named.get(key))
+    events = {step: event for step, event in _trunk_events(walks).items() if "named" in event}
+    assert {"preprocessing", "train_eda", "model_variant", "final_test"} <= events.keys()
+    for step, event in events.items():
+        assert event["named"]["ok"] and event["same"], step
         for look in event.get("values", []):
-            if look["current"]["ok"] and look["named"]["ok"] and not look["same"]:
-                current, named = look["current"]["pause"], look["named"]["pause"]
-                found[f"{step} = {look['value']}"] = sorted(key for key in set(current) | set(named) if current.get(key) != named.get(key))
-    assert found == NAMED_READ_DIFFERS
+            if look["current"]["ok"]:
+                assert look["named"]["ok"] and look["same"], (step, look["value"])
 
 
 def test_each_step_offers_its_answers_and_records_nothing_for_explain_or_change(walks):

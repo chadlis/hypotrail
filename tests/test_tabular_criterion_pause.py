@@ -99,10 +99,10 @@ def test_current_criterion_matches_the_first_english_picker(tmp_path, monkeypatc
     for share, suffix in (("0.1", ""), ("0.2", ".20-percent")):
         previous = json.loads((REFERENCE / f"06-success_criterion-pause{suffix}.json").read_bytes())
         old = previous["summary"]["next_action"]["pause"]
-        selected = _selected(study, share)["pause"]
+        named = _selected(study, share)
+        selected = named["pause"]
         assert selected["kind"] == old["kind"] == "decision"
-        # The standalone T17 review keeps its first-Decision position.
-        assert selected["position"] == {**old["position"], "n": 6, "completed": 1}
+        assert selected["position"] == {**old["position"], "n": 6}
         assert selected["question"] == old["question"]
         assert selected["options"] == [
             {
@@ -118,9 +118,7 @@ def test_current_criterion_matches_the_first_english_picker(tmp_path, monkeypatc
             native = _select_current(study, share)
         assert native["write_sequence"] == read["write_sequence"] and native["steps"] == read["steps"]
         native_pause = native["pause"]
-        assert {**native_pause, "explain": selected["explain"], "proposal": selected["proposal"]} == {
-            **selected, "position": {**old["position"], "n": 6},
-        }
+        assert native == named
         assert _text(native_pause["explain"]) == expected_explanation
         assert _text(native_pause["proposal"]) == previous["summary"]["next_action"]["junior_digest"]
     assert _read(study)["pause"] == pause

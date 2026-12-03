@@ -118,9 +118,7 @@ def test_the_guide_checks_each_of_its_sentences_for_figures(walked):
 # within 150, and the engine's texts it relays are not shortened.
 LISTED = {
     "over_150_words": {"success_criterion", "model_variant"},
-    "no_position": {
-        'feature_availability = keep:["acceleration"]', "error_metric = rmse", "preprocessing = default", f"model_variant = {THREE}",
-    },
+    "no_position": set(),
 }
 
 

@@ -111,9 +111,8 @@ def _adopt_drafted_preparation(tmp_path, monkeypatch, **export_options):
     comparison, = (part["text"] for part in chat[0]["parts"] if part.get("text", "").startswith("Comparison option"))
     assert "".join(segment["text"] for segment in pause["comparison_option"]) == comparison
     assert all(comparison not in segment["text"] for segment in pause["digest"])
-    assert "comparison_option" not in explicit["pause"]
     assert "".join(segment["text"] for segment in pause["explain"]) == explain
-    assert explicit["pause"]["digest"] == [] and explicit["pause"]["proposal"] is None and explicit["pause"]["explain"] == []
+    assert explicit["pause"] == pause
     revision = decisions.records(study)[0]["revision"]
     path_steps = path["steps"]["list"]
     assert len(path_steps) == 14
