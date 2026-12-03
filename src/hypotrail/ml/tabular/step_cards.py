@@ -344,7 +344,13 @@ def _availability(x: Evidence) -> tuple[list[str], list[str], list[str]]:
 
 def _case_display(x: Evidence) -> Mapping:
     case = x.copy.get("case_display", {}).get(x.spec.get("workload"), {})
-    return case if case and x.declaration.get("data_source") == case["data_source"] else {}
+    if (
+        case
+        and x.declaration.get("data_source") == case["data_source"]
+        and x.declaration.get("target_column") == case["target_column"]
+    ):
+        return case
+    return {}
 
 
 def f_moment(x: Evidence) -> Fill:
@@ -362,9 +368,17 @@ def f_moment(x: Evidence) -> Fill:
     timeline = case.get("timeline")
     decision = (x.rows.get("prediction_time") or {}).get("decision")
     at_declared_moment = decision is None or decision["option"] == adoption_label()
-    if timeline and at_declared_moment and x.declaration["prediction_moment"] == case["prediction_moment"]:
+    columns = x.declaration["columns"]
+    if (
+        timeline
+        and at_declared_moment
+        and x.declaration["prediction_moment"] == case["prediction_moment"]
+        and canonical.digest({
+            name: [column["role"], column["availability"]["value"], column["availability"]["status"]]
+            for name, column in columns.items()
+        }) == timeline["column_signature"]
+    ):
         decided = decision is not None
-        columns = x.declaration["columns"]
         return _fill(variant="timeline", values=values, chart_data={
             "milestones": timeline["milestones"], "moment_after": timeline["moment_after"],
             "slider": not decided, "decided": decided, "status": "scenario_assumption",

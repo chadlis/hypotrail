@@ -43,3 +43,21 @@ def test_split_reading_uses_only_the_matching_recorded_draw():
     assert evidence.derived["workload-test"]["derived"]["sealed_draw_bins"] == 5
     other = step_cards.f_split_sealed(_case_evidence(change_assignment=True))
     assert other["variant"] == "recorded" and other["chart_data"]["strata"] is None
+
+
+def test_another_target_uses_neither_case_reading():
+    evidence = _case_evidence()
+    evidence.declaration["target_column"] = "weight"
+    evidence.declaration["columns"]["mpg"]["role"] = "feature"
+    evidence.declaration["columns"]["weight"]["role"] = "target"
+
+    assert step_cards.f_moment(evidence)["variant"] == "no_timeline"
+    assert step_cards.f_split_sealed(evidence)["variant"] == "recorded"
+
+
+def test_another_availability_declaration_uses_the_recorded_moment():
+    evidence = _case_evidence()
+    evidence.declaration["columns"]["horsepower"]["availability"]["value"] = "unknown"
+
+    assert step_cards.f_moment(evidence)["variant"] == "no_timeline"
+    assert step_cards.f_split_sealed(evidence)["variant"] == "strata"
