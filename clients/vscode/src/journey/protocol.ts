@@ -52,6 +52,7 @@ export function protocolFactory() {
         line: optional(integer(1)),
       },
       open_delivery: { receipt: resultId, fileName: text(1, 255, /^(?!\.{1,2}$)[^/\\\u0000-\u001f\u007f]+$/) },
+      run_panel_write: { op: oneOf("W4", "W5", "W7"), revision },
       learn_set: { key: oneOf("seen", "prediction", "prefs", "reset_predictions"), id: text(1, 100, /^[a-z0-9_.:-]+$/), value: optional({}) },
       set_theme: { theme: oneOf("auto", "dark", "light") },
       set_language: { language: oneOf("auto", "en") },

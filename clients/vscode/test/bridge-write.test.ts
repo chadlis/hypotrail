@@ -4,6 +4,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import contract from "../contract.json";
 import * as bridge from "../src/bridge";
+import { writeChart, writeDelivery } from "../src/journey/handlers/writes";
 import { newRequestId, readStudy, recordDecision, type DecisionInput } from "../src/bridge";
 import { kept } from "./kept";
 import { exit, recorder, type Answer } from "./recorder";
@@ -95,6 +96,16 @@ test("the bridge's exports are the test's list and the run tool's starter, both 
     }
     assert.equal(calls.length - before, starts ? 1 : 0, name);
   }
+  const before = calls.length;
+  await writeChart(ROOT, STUDY, 8);
+  await writeDelivery(ROOT, STUDY, "W5", "/tmp/lesson.html", 8);
+  await writeDelivery(ROOT, STUDY, "W7", "/tmp/handoff", 8);
+  assert.match(calls[before].args.find((arg) => arg.startsWith("--request-id=")) ?? "", /^--request-id=[0-9a-f-]{36}$/);
+  assert.deepEqual(calls.slice(before).map((call) => call.args.filter((arg) => !arg.startsWith("--request-id="))), [
+    [...FIRST, "explore", `--study=${STUDY}`, "--analysis=target_summary", "--read-sequence=8", "--json"],
+    [...FIRST, "report", `--study=${STUDY}`, "--lesson", "--out=/tmp/lesson.html", "--read-sequence=8", "--json"],
+    [...FIRST, "report", `--study=${STUDY}`, "--handoff", "--out=/tmp/handoff", "--read-sequence=8", "--json"],
+  ]);
   const commands = new Set(calls.map((call) => call.args[call.args.indexOf("hypotrail") + 1]));
   assert.deepEqual([...commands].sort(), [...contract.reads, ...contract.writes, "journey", "numbers"].sort());
 });

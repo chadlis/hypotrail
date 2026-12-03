@@ -8,7 +8,7 @@
   "lesson_arguments": ["lesson", "--study={path}", "--json"],
   "lesson_track_arguments": ["lesson", "--track={track}", "--json"],
   "reads": ["status", "figures", "profile", "lesson"],
-  "writes": ["decide"],
+  "writes": ["decide", "explore", "report"],
   "decide_options": ["--study", "--question", "--option", "--author", "--source", "--question-id", "--option-id", "--words", "--channel", "--by", "--artifact", "--request-id", "--read-sequence", "--json"],
   "decide_optional_options": ["--source", "--question-id", "--option-id", "--words", "--channel", "--by"],
   "read_timeout_ms": 30000,

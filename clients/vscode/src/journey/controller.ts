@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { COPIED, deliver, labelOf, template, type About } from "./ask";
 import type { Outcome } from "../bridge";
 import { protocol, type PanelMessage } from "./protocol";
+import type { PanelWrite } from "./handlers/writes";
 
 export function servesLegacyPanel(result: Outcome): boolean {
   if (result.outcome !== "refusal" || typeof result.error !== "object" || result.error === null) return false;
@@ -21,6 +22,7 @@ export type ThemeStore = { get(key: string): unknown; update(key: string, value:
 export type JourneyOptions = {
   study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void>;
   openDelivery?: (receipt: string, fileName: string) => Promise<boolean>;
+  write?: (operation: PanelWrite, revision: number) => Promise<Outcome | undefined>;
 };
 const THEMES = ["auto", "dark", "light"];
 
@@ -30,12 +32,13 @@ export function journeyReceiver(
   first: Outcome,
   read: (since?: number) => Promise<Outcome>,
   post: (message: PanelMessage) => void,
-  { study, themes, clipboard, openDelivery }: JourneyOptions = {},
+  { study, themes, clipboard, openDelivery, write }: JourneyOptions = {},
 ): JourneyReceiver {
   let result = first;
   let previousSequence = sequenceOf(first);
   let reading: Promise<void> | null = null;
   let again = false;
+  let writing = false;
 
   function theme(): string {
     const kept = themes?.get(THEME_KEY);
@@ -90,6 +93,31 @@ export function journeyReceiver(
     return reading;
   }
 
+  async function runWrite(op: PanelWrite, revision: number): Promise<void> {
+    if (!write || writing || sequenceOf(result) === undefined) return;
+    writing = true;
+    send("busy", { busy: true, op, target: op });
+    try {
+      const outcome = await write(op, revision);
+      if (outcome === undefined) return;
+      if (outcome.outcome === "refusal") {
+        const error = outcome.error as { code?: string; message?: string };
+        send("outcome", { op, target: op, kind: "refused", exitCode: outcome.exit_code,
+          refusal: { code: error.code ?? "", engineMessage: error.message ?? "", human: "", reason: null, details: [] } });
+      } else if (outcome.outcome === "success") {
+        send("outcome", { op, target: op, kind: "ok" });
+        await refresh();
+      } else {
+        send("outcome", { op, target: op, kind: "failed", message: "The CLI gave no usable answer. Read the Study again." });
+      }
+    } catch {
+      send("outcome", { op, target: op, kind: "failed", message: "The CLI gave no usable answer. Read the Study again." });
+    } finally {
+      writing = false;
+      send("busy", { busy: false, op, target: op });
+    }
+  }
+
   const receive = (value: unknown): void => {
     const message = protocol.validateIncoming(value);
     if (message?.type === "ready") {
@@ -99,6 +127,8 @@ export function journeyReceiver(
       snapshot();
     } else if (message?.type === "refresh") {
       void refresh();
+    } else if (message?.type === "run_panel_write") {
+      void runWrite(message.op as PanelWrite, message.revision as number);
     } else if (message?.type === "ask_agent" && message.mode === "copy") {
       const read = result.outcome === "success" ? result.object : {};
       const about = message.about as About;

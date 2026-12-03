@@ -314,8 +314,8 @@
         const failed = item.status === 'failed';
         const label = failed ? (item.artifacts.length === 1 ? c.deliverablesFailedOne[item.artifacts[0].name] : c.deliverablesFailedItem)
           : item.artifacts.length === 1 ? c.deliverablesOne[item.artifacts[0].name] : c.deliverablesItem;
-        const o = ctx.outcome('render');
-        const working = ctx.busy && ctx.busyTarget === 'render';
+        const o = ctx.outcome('W5');
+        const working = ctx.busy && ctx.busyTarget === 'W5';
         lis.push(el('li', { 'data-anchor': item.anchor, 'data-todo': 'deliverables',
           title: arr(item.artifacts).map((a: any) => str(a.juniorMessage)).filter(Boolean).join(' ') || null }, [
           el('b', { text: label }), el('br'),
@@ -324,7 +324,7 @@
           el('div', { className: 'ht-acts' }, [item.regenerate && !ctx.reviewer
             ? el('button', { type: 'button', className: 'ht-act', 'data-write': 'render', 'data-stage': 'v1', disabled: ctx.busy ? true : null,
               'aria-busy': working ? 'true' : null, text: working ? HT.copy.core.working : c.regenerate,
-              onclick: () => { if (!ctx.busy) ctx.send({ type: 'render' }); } })
+              onclick: () => { if (!ctx.busy) ctx.send({ type: 'run_panel_write', op: 'W5', revision: snap.write_sequence }); } })
             : el('span', { className: 'ht-off', text: c.askInChat })]),
           o ? (PARTS('overview').renderOutcomeW5 ? PARTS('overview').renderOutcomeW5(o, ctx) : ctx.renderOutcome(o)) : null,
         ]));
@@ -447,6 +447,20 @@
     ]) : null;
   }
 
+  function studyWrites(ctx: any) {
+    if (ctx.reviewer) return null;
+    const buttons = [];
+    if (arr(ctx.snapshot.steps?.list).some((step: any) => step.step === 'split' && step.state === 'done')) {
+      buttons.push(['W4', 'Run another chart']);
+    }
+    buttons.push(['W5', C().regenerate], ['W7', 'Export the handoff pack']);
+    return el('div', { className: 'ht-acts' }, buttons.flatMap(([op, label]) => [
+      el('button', { type: 'button', text: label, 'data-write': op, disabled: ctx.busy ? true : null,
+        onclick: () => ctx.send({ type: 'run_panel_write', op, revision: ctx.snapshot.write_sequence }) }),
+      ctx.renderOutcome(ctx.outcome(op)),
+    ]));
+  }
+
   function render(snapshot: any, ctx: any) {
     const page = ctx.page;
     // Lot P (R51): the read-only What if? editor tab draws What if? only.
@@ -459,7 +473,7 @@
   }
 
   // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
-  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, criterionRevision, deliveryFiles];
+  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, criterionRevision, deliveryFiles, studyWrites];
 
   HT.register('page', { stage: 'v0', render });
 })(Hypotrail);
