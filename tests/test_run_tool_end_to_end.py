@@ -173,7 +173,7 @@ def test_t23_corpus_on_the_synthetic_tabular_study(development_study, case):
     study, export = development_study
     before = study_bytes(study)
     sequence = status(study)["write_sequence"]
-    values = {"STUDY": study, "READ_SEQUENCE": sequence}
+    values = {"STUDY": study, "READ_SEQUENCE": sequence, "OUT_DIR": study.parent}
     answer = the_tool(study.parent, filled(case["input"], values))
     text = answer["text"]
     assert "synthetic-final" not in text and str(export) not in text
@@ -182,7 +182,9 @@ def test_t23_corpus_on_the_synthetic_tabular_study(development_study, case):
         assert answer["calls"] == []
         assert study_bytes(study) == before and status(study)["write_sequence"] == sequence
         return
-    assert answer["calls"] == [filled(case["argv"], values)], text
+    read = ["status", f"--study={study}", "--json"]
+    calls = [call for call in answer["calls"] if call != read] if case["input"]["command"] == "report" else answer["calls"]
+    assert calls == [filled(case["argv"], values)], text
     if case["cli"] != "ok":
         assert text.startswith("The CLI refused"), text
         assert after(text, "Its error, as printed:\n")["code"] == case["cli"]
@@ -199,6 +201,10 @@ def test_t23_corpus_on_the_synthetic_tabular_study(development_study, case):
         observation = payload["observation_set_id"]
         assert isinstance(observation, str) and observation
         assert payload["details_line"] == f"Configuration mean_baseline · request rt-tabular · Observation set {observation}"
+    elif case["input"]["command"] == "report":
+        assert payload["details_line"] is None
+        assert payload["report"]["exposure"]["recorded"] is False
+        assert 'id="ch1"' in Path(payload["report"]["out"]).read_text()
     else:
         assert payload["details_line"] is None
         receipt = payload["exploration"]

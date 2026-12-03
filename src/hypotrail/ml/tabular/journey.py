@@ -82,6 +82,12 @@ def _catalog(kind: str) -> dict:
     return json.loads((_CONTENT / f"{kind}.json").read_bytes())["data"]
 
 
+def lesson_catalog() -> dict:
+    """The pinned report and lesson words for rendering a Journey."""
+    verdict = _catalog("texts")["python"]["conclusion_work"]["conclusion"]["text"]
+    return {**_catalog("lesson"), "conclusion_verdict": verdict}
+
+
 def _panel_catalogs() -> dict:
     """The content the panel parts read: the texts, the step cards, the lesson's report words, the glossary, the step
     explanations and the predictions."""
