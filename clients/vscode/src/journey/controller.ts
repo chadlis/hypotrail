@@ -95,7 +95,8 @@ export function journeyReceiver(
 
   async function runWrite(op: PanelWrite, revision: number): Promise<void> {
     if (!write || writing || result.outcome !== "success" || sequenceOf(result) === undefined) return;
-    if (op === "W4") {
+    // A button from an older snapshot must receive the CLI's actual stale-sequence refusal.
+    if (op === "W4" && revision === sequenceOf(result)) {
       const steps = (result.object.steps as { list?: unknown } | undefined)?.list;
       if (!Array.isArray(steps) || !steps.some((step) => step?.step === "split" && step.state === "done")) {
         send("outcome", { op, target: op, kind: "refused",
