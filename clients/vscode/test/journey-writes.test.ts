@@ -4,6 +4,8 @@ import { test } from "node:test";
 import { journeyReceiver, type JourneyOptions } from "../src/journey/controller";
 import { type PanelMessage } from "../src/journey/protocol";
 import { type Outcome } from "../src/bridge";
+import { renderHtml } from "../src/journey/html";
+import { openDocument, startChrome } from "./chrome";
 
 const study: Outcome = {
   outcome: "success",
@@ -32,3 +34,34 @@ for (const op of ["W4", "W5", "W7"]) {
     assert.equal((outcome?.refusal as { engineMessage?: string } | undefined)?.engineMessage, text);
   });
 }
+
+test("the webview puts the chart and deliveries in their tools and shows each result once", async (t) => {
+  const address = await startChrome(t);
+  assert.ok(address);
+  const page = await openDocument(t, address, renderHtml(), 1100, 900, `
+    window.posted = [];
+    window.acquireVsCodeApi = () => ({postMessage: (message) => window.posted.push(message), getState: () => undefined, setState() {}});
+  `);
+  const evaluate = async (expression: string): Promise<unknown> => {
+    const result = await page.send("Runtime.evaluate", { expression, returnByValue: true });
+    assert.equal(result.exceptionDetails, undefined, expression);
+    return result.result.value;
+  };
+  await evaluate(`
+    const receive = (data) => window.dispatchEvent(new MessageEvent("message", { data: { v: 2, ...data } }));
+    receive({ type: "init", stage: "v3", reviewer: false, writesAvailable: true, learningLayer: true, chatInsert: false, task: "regression" });
+    receive({ type: "snapshot", revision: 8, model: ${JSON.stringify(study.object)} });
+    document.querySelector('[data-anchor="tools:data"] summary').click();
+  `);
+  assert.equal(await evaluate(`document.querySelector('[data-anchor="tools:data"] [data-write="W4"]').textContent`), "Run another chart");
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-anchor="tools:deliverables"] [data-write]')].map(button => button.textContent)`),
+    ["Regenerate", "Export the handoff pack"]);
+  await evaluate(`
+    document.querySelector('[data-write="W5"]').click();
+    receive({ type: "outcome", op: "W5", target: "W5", kind: "ok" });
+  `);
+  assert.deepEqual(await evaluate(`window.posted.filter(message => message.type === "run_panel_write")`),
+    [{ v: 2, type: "run_panel_write", op: "W5", revision: 8 }]);
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-outcome][data-op="W5"]')].map(node => node.textContent)`),
+    ["Regenerated the lesson."]);
+});

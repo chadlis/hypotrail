@@ -5,7 +5,9 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from test_final_test_gate import _development_study, sequence
+from _parity_late_walk import answer, read_pause
+from test_final_test_gate import command, sequence
+from test_tabular_split_pause import _authorize_split, _reach_split
 
 from hypotrail.core import write_journal
 from hypotrail.ml.tabular import final_test
@@ -21,7 +23,13 @@ def test_the_panel_writers_keep_the_final_test_sealed_and_refuse_stale_writes(tm
     assert node is not None and HARNESS.is_file(), "Build the VS Code client before testing its CLI writers."
     for name in ("HP_KEY", "HYPOTRAIL_ANTHROPIC_API_KEY", "HYPOTRAIL_TABULAR_FINAL_FILE", "HYPOTRAIL_TABULAR_FINAL_SHA256"):
         monkeypatch.delenv(name, raising=False)
-    study, _ = _development_study(tmp_path, monkeypatch)
+    study, _ = _reach_split(tmp_path)
+    _authorize_split(tmp_path, monkeypatch, target_values=(18, 19, 20, 21, 22))
+    read = read_pause(study)
+    code, split = answer(study, read, option="adopt", request_id="panel-test-confirm-split")
+    assert code == 0, split
+    command("journey", "advance", "--study", study, "--read-sequence", str(split["write_sequence"]),
+            "--request-id", "panel-test-compute-split")
     before = sequence(study)
     run = subprocess.run(
         [node, str(HARNESS), str(study), str(tmp_path)],
