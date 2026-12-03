@@ -17,7 +17,7 @@ import { journeyReceiver, servesLegacyPanel, type JourneyReceiver, type ThemeSto
 import { renderHtml } from "./journey/html";
 import { writeChart, writeDelivery } from "./journey/handlers/writes";
 import { watchStudy, type StudyWatch } from "./journey/watch";
-import { previousDaySequence, rememberVisit } from "./journey/visits";
+import { isVisitSequence, previousDaySequence, rememberVisit } from "./journey/visits";
 import { chooseStudy } from "./studies";
 
 export type Target = { study: string; decision?: string; reviewer?: boolean };
@@ -105,22 +105,29 @@ export async function openStudyRoute(next: Target): Promise<void> {
   const readStatus = () => readStudy(ROOT, next.study, 0);
   const status = await readStatus();
   if (request !== opening) return;
-  const readPanel = (current: Outcome, since?: number) => current.outcome === "success"
-    ? readJourney(ROOT, next.study, "all", undefined, undefined, since)
-    : current;
+  let visitDelivered = false;
+  let recapAwaitingDelivery = false;
+  const readPanel = async (current: Outcome, since?: number): Promise<Outcome> => {
+    if (current.outcome !== "success") return current;
+    const previousVisit = visitDelivered ? undefined : previousDaySequence(themes, next.study, current.object.write_sequence);
+    const read = await readJourney(ROOT, next.study, "all", undefined, undefined, previousVisit ?? since);
+    if (read.outcome !== "success" || previousVisit === undefined) return read;
+    const steps = read.object.steps as { recap?: unknown } | undefined;
+    const revision = read.object.write_sequence;
+    if (read.object.schema_version !== "journey/1" || !isVisitSequence(revision) || revision < previousVisit
+        || typeof steps?.recap !== "string" || !Array.isArray(read.object.since)) {
+      return { outcome: "no_answer", cause: "inconsistent", exit_code: null };
+    }
+    recapAwaitingDelivery = true;
+    return { ...read, object: { ...read.object, resumed: true } };
+  };
   let changedWhileOpening = false;
   let refresh = () => { changedWhileOpening = true; };
   // Subscribe before the first Journey read can miss a newly published journal entry.
   const openWatch = () => watchStudy(next.study, () => refresh());
   const watch = status.outcome === "success" ? openWatch() : undefined;
   try {
-    const previousVisit = status.outcome === "success"
-      ? previousDaySequence(themes, next.study, status.object.write_sequence)
-      : undefined;
-    const read = await readPanel(status, previousVisit);
-    const result = read.outcome === "success" && previousVisit !== undefined
-      ? { ...read, object: { ...read.object, resumed: true } }
-      : read;
+    const result = await readPanel(status);
     if (request !== opening) return;
     if (status.outcome === "success" && servesLegacyPanel(result)) {
       if (next.reviewer) {
@@ -131,21 +138,20 @@ export async function openStudyRoute(next: Target): Promise<void> {
       return;
     }
     if (!panelFor(next)) return;
-    let firstSnapshotDelivered = previousVisit === undefined || result.outcome !== "success";
     const opened = panel!;
     opened.title = `Hypotrail · ${path.basename(next.study)}`;
     const receiver = journeyReceiver(result, async (since) => readPanel(await readStatus(), since), (message) => {
       if (panel !== opened || journey !== receiver) return;
-      void opened.webview.postMessage(message).then(async (shown) => {
+      void Promise.resolve(opened.webview.postMessage(message)).then(async (shown) => {
         if (shown && message.type === "snapshot" && typeof message.revision === "number"
             && panel === opened && journey === receiver) {
-          if (!firstSnapshotDelivered) {
-            firstSnapshotDelivered = true;
-            if (changedWhileOpening) refresh();
-          }
-          await rememberVisit(themes, next.study, message.revision);
+          visitDelivered = true;
+          const refreshAfterRecap = recapAwaitingDelivery && changedWhileOpening;
+          recapAwaitingDelivery = false;
+          await rememberVisit(themes, next.study, message.revision).catch(() => undefined);
+          if (refreshAfterRecap && panel === opened && journey === receiver) refresh();
         }
-      });
+      }).catch(() => undefined);
     }, { study: next.study, themes, reviewer: next.reviewer, clipboard: (text) => vscode.env.clipboard.writeText(text),
       openDelivery: (receipt, name) => previewDelivery(next.study, receipt, name, () => panel === opened && journey === receiver),
       switchStudy: async () => {
@@ -168,7 +174,7 @@ export async function openStudyRoute(next: Target): Promise<void> {
     });
     journey = receiver;
     refresh = () => {
-      if (!firstSnapshotDelivered) {
+      if (recapAwaitingDelivery) {
         changedWhileOpening = true;
         return;
       }

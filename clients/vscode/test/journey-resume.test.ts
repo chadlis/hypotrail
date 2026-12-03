@@ -61,6 +61,11 @@ test("the panel resumes from the Write sequence shown on the previous day for th
   assert.equal(previousDaySequence(store, "/workspace/first", 10, nextDay), 8);
   assert.equal(previousDaySequence(store, "/workspace/second", 10, nextDay), undefined);
   assert.equal(previousDaySequence(store, "/workspace/first", 6, nextDay), undefined);
+  for (const invalid of [8.5, Infinity, NaN, -1]) {
+    assert.equal(previousDaySequence(store, "/workspace/first", invalid, nextDay), undefined);
+    await rememberVisit(store, "/workspace/first", invalid, nextDay);
+    assert.equal(previousDaySequence(store, "/workspace/first", 10, nextDay), 8);
+  }
 });
 
 
@@ -139,4 +144,42 @@ test("a pending watcher refresh leaves the previous-day recap in the first deliv
   assert.equal(snapshots[0]?.model?.resumed, true);
   assert.deepEqual(snapshots[0]?.model?.since, read.since);
   assert.equal(calls.length, 4);
+});
+
+test("a panel retry keeps the previous-day cursor through an initial refusal", async (t) => {
+  for (const stage of ["status", "journey"]) {
+    await t.test(stage, async (t) => {
+      const { studies: [study] } = workspace(t, ["study"]);
+      const stored = new Map<string, unknown>();
+      const globalState = { get: (key: string) => stored.get(key), update: async (key: string, value: unknown) => { stored.set(key, value); } };
+      const previous = new Date(2000, 0, 1);
+      await rememberVisit(globalState, study, 8, previous);
+      activate({ subscriptions: [], globalState } as never);
+      const status = success({ ...keptObject("status-success"), write_sequence: 10 });
+      const refusal = exit(2, JSON.stringify({ ok: false, error: { code: "STUDY_CHANGED" } }));
+      const read = { schema_version: "journey/1", ok: true, write_sequence: 10,
+        steps: { recap: "The plan, in order.", list: [] }, since: [{ kind: "run_interrupted", text: stopped }] };
+      const initial = stage === "status" ? [refusal] : [status, refusal];
+      const calls = recorder(t, ...initial, status, success(read), status, success({ ...read, since: [] }));
+      await runCommand();
+      const panel = panelOf();
+      t.after(() => panel.dispose());
+      panel.send({ v: 2, type: "ready" });
+      await settle();
+      const visitKey = `hypotrail.visit.${studyKey(study)}`;
+      assert.deepEqual(stored.get(visitKey), { day: previous.toDateString(), sequence: 8 });
+      panel.send({ v: 2, type: "refresh" });
+      await settle();
+      panel.send({ v: 2, type: "refresh" });
+      await settle();
+      const reads = calls.filter(({ args }) => args.includes("journey"));
+      assert.ok(reads.at(-2)?.args.includes("--since=8"));
+      assert.ok(reads.at(-1)?.args.includes("--since=10"));
+      const snapshots = (panel.updates as { type: string; model?: Record<string, unknown> }[]).filter((update) => update.type === "snapshot");
+      assert.equal(snapshots[0]?.model?.resumed, true);
+      assert.deepEqual(snapshots[0]?.model?.since, read.since);
+      assert.equal(snapshots[1]?.model?.resumed, undefined);
+      assert.deepEqual(stored.get(visitKey), { day: new Date().toDateString(), sequence: 10 });
+    });
+  }
 });
