@@ -528,6 +528,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="render one self-contained HTML page for a Study, from its records and, for a Bike Study, its data profile (a page that shows public_check Items is an Exposure)",
     )
     report.add_argument("--study", required=True, type=Path, metavar="DIR", help="the Study to report")
+    delivery = report.add_mutually_exclusive_group()
+    delivery.add_argument("--lesson", action="store_true", help="write the accompanied Journey lesson")
+    delivery.add_argument("--handoff", action="store_true", help="write the accompanied Journey handoff pack")
     report.add_argument("--out", required=True, type=Path, metavar="FILE", help="the page to write (an existing file is replaced; not inside the Study)")
     report.add_argument(
         "--examples-dir",
@@ -1005,6 +1008,40 @@ def _compare(args) -> int:
 def _report_command(args) -> int:
     from hypotrail.report import command
 
+    if args.lesson or args.handoff:
+        from hypotrail.core import artifacts, canonical, decisions, write_journal
+        from hypotrail.core import study as layout
+        from hypotrail.ml.tabular import final_test, journey
+        from hypotrail.report import handoff, lesson
+
+        def read_parts(spec):
+            workload = layout.tabular_workload_ref(spec)
+            if workload is None:
+                raise InvalidInputError("UNSUPPORTED_CAPABILITY", "This Study's Track does not serve a journey.", stage="report")
+            opened = final_test.has_opened_before(args.study)
+            if opened and _from_run_tool():
+                raise InvalidInputError("PUBLIC_CHECK_REFUSED", "The run tool cannot report on final-test evidence.", stage="report")
+            reads = {name: journey.read(args.study, spec, workload, part=part, since=None, language="en")
+                     for name, part in (("journey", "all"), ("evidence", "evidence"))}
+            if args.handoff:
+                reads["decisions"] = {"write_sequence": write_journal.write_sequence(args.study),
+                                      "decisions": decisions.history(args.study)}
+            else:
+                reads["journey"]["lesson_opened"] = opened
+            return reads
+
+        def basis(spec):
+            workload = canonical.loads(artifacts.read_verified(args.study, layout.tabular_workload_ref(spec)))
+            return final_test.freeze_basis(args.study, workload)(spec)
+
+        result = command.publish_delivery(
+            args.study, args.out, read_sequence=args.read_sequence, kind="handoff" if args.handoff else "lesson", read=read_parts,
+            render_delivery=handoff.render if args.handoff else lambda reads: lesson.render(reads["journey"], journey.lesson_catalog()),
+            live_basis=basis, run_tool=_from_run_tool(),
+        )
+        _emit_run_tool_write(args, {"ok": True, "report": result}, f"{'Handoff pack' if args.handoff else 'Lesson'} written to {result['out']}")
+        return EXIT_OK
+
     result = command.report(
         args.study, args.out, live_basis=_live_basis(args.examples_dir), read_sequence=args.read_sequence, profile=_profile_read(args.examples_dir), run_tool=_from_run_tool()
     )
@@ -1196,26 +1233,36 @@ def _journey(args) -> int:
     elif args.quality_part is not None or args.at_sequence is not None:
         args.journey_parser.error("Select --part preparation-quality or data-card to read a fold.")
     picked = None
-    if args.part == "pause" and args.step == "current" and args.value is not None and journey.argument_error(
-        args.step, args.value, part=args.part,
-    ):
-        # The journey itself names the pause that waits: a value it offers is read at that step, and any other is refused there.
-        waiting = journey.read(
-            args.study, spec, workload, part="pause", since=None, language=args.lang, step="current", value=None,
+    prefetched = None
+    if args.part == "pause" and args.step == "current" and args.value is not None:
+        named = journey.argument_error(args.step, args.value, part=args.part) is not None
+        # The waiting pause supplies the offer. An invalid selection never enters the selected-value read.
+        current_read = journey.read(
+            args.study, spec, workload, part="pause", since=args.since if named else None, language=args.lang,
+            step="current", value=None,
             quality_part=None, at_sequence=None,
-        )["pause"] or {}
+        )
+        waiting = current_read["pause"] or {}
         offered = [option["id"] for option in waiting.get("choice_options") or ()]
-        if not offered or waiting.get("kind") not in ("choice", "decision"):
-            args.journey_parser.error("This pause has no choice value")
-        # A pause with `choice_max` offers parts that compose one value; its own step checks the composed set.
-        if args.value not in offered and not (waiting.get("choice_max") and args.value.startswith("variants:")):
-            args.journey_parser.error("That value is not offered at this pause")
-        picked = args.step = waiting["id"]
+        shown = (waiting.get("value") or {}).get("id")
+        if not named:
+            if waiting.get("id") != "success_criterion" or args.value not in offered:
+                args.journey_parser.error("This pause has no choice value")
+        elif waiting.get("id") in ("error_metric", "preprocessing") and waiting.get("kind") == "decision" and shown == args.value:
+            prefetched = current_read
+            args.value = None
+        else:
+            if not offered or waiting.get("kind") not in ("choice", "decision"):
+                args.journey_parser.error("This pause has no choice value")
+            # A pause with `choice_max` offers parts that compose one value; its own step checks the composed set.
+            if args.value not in offered and not (waiting.get("choice_max") and args.value.startswith("variants:")):
+                args.journey_parser.error("That value is not offered at this pause")
+            picked = args.step = waiting["id"]
     if error := journey.argument_error(args.step, args.value, part=args.part):
         args.journey_parser.error(error)
     if args.part in ("data", "evidence") and not args.json:
         args.journey_parser.error("The data and evidence parts are read with --json.")
-    read = journey.read(
+    read = prefetched if prefetched is not None else journey.read(
         args.study, spec, workload, part=args.part, since=args.since, language=args.lang,
         step=args.step, value=args.value, quality_part=args.quality_part, at_sequence=args.at_sequence,
         opening_history=args.opening_history,

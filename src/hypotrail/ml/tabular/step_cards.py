@@ -293,11 +293,17 @@ def _serve(x: "Evidence", record_id: str, path: str, value) -> None:
     node[leaf] = value
 
 
-def _derived(x: "Evidence", record_id: str, name: str, value, fmt: str) -> CitedValue:
-    """A value derived at read from one record: cited as `derived.<name>` of that record, and served at that path by the
-    `evidence` part, so that the panel resolves every citation it shows."""
-    _serve(x, record_id, f"derived.{name}", value)
-    return CitedValue(value, f"derived.{name}", record_id, fmt)
+def _derived(x: Evidence | None, record_id: str, name: str, value, fmt: str) -> CitedValue:
+    """Bind a value derived at read and register it when building the Evidence part."""
+    path = f"derived.{name}"
+    if x is not None:
+        _serve(x, record_id, path, value)
+    return CitedValue(value, path, record_id, fmt)
+
+
+def column_count(declaration: Mapping, workload_id: str, *, evidence: Evidence | None = None) -> CitedValue:
+    """The Data card's column count, resolved from the same binding as its Evidence."""
+    return _derived(evidence, workload_id, "columns", len(declaration["columns"]), "int")
 
 
 # --- the fillers, one per question (step_cards.py:218-860) ---------------------------------------------------------------
@@ -305,9 +311,8 @@ def _derived(x: "Evidence", record_id: str, name: str, value, fmt: str) -> Cited
 def f_data_row(x: Evidence) -> Fill:
     from .explore import SAMPLE_ROWS
 
-    columns = x.declaration["columns"]
     return _fill(values={
-        "n_columns": _derived(x, x.workload_id, "columns", len(columns), "int"),
+        "n_columns": column_count(x.declaration, x.workload_id, evidence=x),
         "n_sample": _engine(x, "SAMPLE_ROWS", SAMPLE_ROWS, "int"),
     })
 
@@ -1495,6 +1500,12 @@ def evidence(x: Evidence) -> dict:
         record, configuration = final
         by_id[record["comparison_id"]] = {"tabular": record["tabular"], "configuration": configuration}
         by_slot["final_test.evaluation"] = record["comparison_id"]
+        if x.criterion is not None:
+            metric = x.criterion["metric"].removesuffix("_reduction")
+            for compared in filter(None, (comparisons.get(configuration), record)):
+                reference = compared["tabular"]["models"]["control"][metric]
+                bound = reference * (1 - x.criterion["min_share"])
+                _derived(x, compared["comparison_id"], "criterion_bound", bound, "f2")
     # The frozen Workload declaration: the counts, folds and brief that cards and lines cite.
     by_id[x.workload_id] = {key: x.declaration[key] for key in ("memberships", "brief", "columns") if key in x.declaration}
     # The frozen feature availability snapshot that the Available variables digest cites: counts only.
