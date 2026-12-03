@@ -1468,6 +1468,8 @@ def _journey_answer(args) -> int:
         if recorded is None:
             current_read = read_pause()
             pause = current_read["pause"]
+            if any(row.get("holds") for row in current_read["steps"]["list"]):
+                raise _advance_refusal("PAUSE_NOT_WAITING", "This pause is no longer waiting. Read the Study again.")
             pending = (current_read.get("automation") or {}).get("to_review", ())
             if args.delegated:
                 selection = _automatic_choice(args.study, spec, pause) if (

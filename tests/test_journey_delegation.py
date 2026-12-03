@@ -4,7 +4,8 @@ from _parity_late_walk import answer, read_pause
 from _study_helpers import run_json
 from test_final_test_gate import _development_study, command, sequence
 
-from hypotrail.core import deviations, write_journal
+from hypotrail.cli import _automatic_choice
+from hypotrail.core import decisions, deviations, journey as guide, study as layout, write_journal
 
 
 def test_a_person_can_delegate_an_offered_default_and_hold_the_decision(tmp_path, monkeypatch):
@@ -28,6 +29,14 @@ def test_a_person_can_delegate_an_offered_default_and_hold_the_decision(tmp_path
     assert recorded["author"] == "human" and recorded["source"] == "delegated: journey default"
     assert recorded["words"]["texts"] == [words] and recorded["words"]["channel"] == "chat_relayed"
 
+    current = command("journey", "--study", study, "--part", "pause", "--delegation")["pause"]
+    assert current["id"] == "feature_availability"
+    assert current["value"]["id"] == "keep:[]" and current["delegable"] is True
+    selected = command("journey", "--study", study, "--part", "pause", "--step", "feature_availability",
+                       "--value", 'keep:["acceleration"]', "--delegation")["pause"]
+    assert selected["value"]["id"] == 'keep:["acceleration"]'
+    assert selected["delegable"] is False
+
     conditions = ["Use this moment only once I have confirmed the inventory timing.", "Confirm the calendar before moving on."]
     for index, condition in enumerate(conditions):
         command("deviation", "--study", study, "--text", condition, "--author", "human", "--source", "journey condition",
@@ -50,3 +59,40 @@ def test_a_person_can_delegate_an_offered_default_and_hold_the_decision(tmp_path
         command("deviation", "--study", study, "--text", "I withdraw this condition.", "--author", "human",
                 "--artifact", hold["declared_deviation_id"], "--read-sequence", str(sequence(study)), "--request-id", f"release-{index}")
         assert read_pause(study)["pause"]["kind"] == ("blocked" if index == 0 else "decision")
+
+
+def test_a_condition_blocks_automatic_review_until_withdrawn(tmp_path, monkeypatch):
+    monkeypatch.delenv("HYPOTRAIL_TABULAR_FINAL_FILE", raising=False)
+    monkeypatch.delenv("HYPOTRAIL_TABULAR_FINAL_SHA256", raising=False)
+    study, _ = _development_study(tmp_path, monkeypatch)
+    assert answer(study, read_pause(study), option="continue", request_id="read-data")[0] == 0
+    pause = read_pause(study)["pause"]
+    selected = _automatic_choice(study, layout.read_spec(study), pause)
+    question = selected["question"]
+    if isinstance(question, list):
+        question = "".join(part["text"] for part in question)
+    wanted = {key: selected[key] for key in ("option", "option_id", "cited_ids")}
+    wanted.update(author="proxy", question_id="journey:prediction_time", question=question,
+                  source=guide.AUTOMATION_SOURCE, words=None)
+    proxy, _ = decisions.decide(study, author="proxy", request_id="record-automatic-default", read_sequence=sequence(study),
+                                prepare_answer=lambda _: wanted)
+    monkeypatch.setattr(guide, "automation_mode", lambda *_: guide.AUTOMATION_MODE)
+    condition = command("deviation", "--study", study, "--text", "Check inventory before proceeding.", "--author", "human",
+                        "--source", guide.CONDITION_SOURCE, "--artifact", proxy["decision_id"],
+                        "--read-sequence", str(sequence(study)), "--request-id", "hold-automatic-default")
+    view = read_pause(study)
+    assert view["pause"]["kind"] == "blocked"
+    assert view["automation"]["to_review"][0]["decision_id"] == proxy["decision_id"]
+    review = ("journey", "answer", "--study", study, "--pause", "prediction_time", "--option", "adopt", "--channel",
+              "chat_relayed", "--words", "I adopt the automatic default.", "--request-id", "review-automatic-default")
+    before = write_journal.entries(study)
+    code, refused, _ = run_json(*review, "--read-sequence", str(view["write_sequence"]))
+    assert code != 0 and refused["error"]["code"] == "PAUSE_NOT_WAITING"
+    assert write_journal.entries(study) == before
+
+    command("deviation", "--study", study, "--text", "I withdraw this condition.", "--author", "human",
+            "--artifact", condition["declared_deviation"]["declared_deviation_id"], "--read-sequence", str(sequence(study)),
+            "--request-id", "release-automatic-default")
+    adopted = command(*review, "--read-sequence", str(sequence(study)))["decision"]
+    assert adopted["source"] == guide.AUTOMATION_ADOPTION_SOURCE
+    assert proxy["decision_id"] in adopted["cited_ids"]

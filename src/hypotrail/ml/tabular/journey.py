@@ -913,7 +913,7 @@ def read(
                 frame = guide.pause(steps, spec["revision"], {"availability": "blocked"})
                 pause = guide.enrich(frame, {"digest": [hold_message]}, lambda *_: None)
     if delegation and pause is not None:
-        pause["delegable"] = guide.can_delegate(pause)
+        pause["delegable"] = step == "current" and value is None and guide.can_delegate(pause)
     return {
         "schema_version": "journey/1",
         "language": language,
