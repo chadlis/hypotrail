@@ -23,6 +23,8 @@ export type JourneyOptions = {
   study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void>;
   openDelivery?: (receipt: string, fileName: string) => Promise<boolean>;
   write?: (operation: PanelWrite, revision: number) => Promise<Outcome | undefined>;
+  reviewer?: boolean;
+  switchStudy?: () => Promise<void>;
 };
 const THEMES = ["auto", "dark", "light"];
 
@@ -32,7 +34,7 @@ export function journeyReceiver(
   first: Outcome,
   read: (since?: number) => Promise<Outcome>,
   post: (message: PanelMessage) => void,
-  { study, themes, clipboard, openDelivery, write }: JourneyOptions = {},
+  { study, themes, clipboard, openDelivery, write, reviewer = false, switchStudy }: JourneyOptions = {},
 ): JourneyReceiver {
   let result = first;
   let previousSequence = sequenceOf(first);
@@ -94,6 +96,11 @@ export function journeyReceiver(
   }
 
   async function runWrite(op: PanelWrite, revision: number): Promise<void> {
+    if (reviewer) {
+      send("outcome", { op, target: op, kind: "refused",
+        refusal: { code: "REVIEWER_READ_ONLY", engineMessage: "Reviewer, read-only", human: "", reason: null, details: [] } });
+      return;
+    }
     const visibleSequence = sequenceOf(result);
     if (!write || writing || result.outcome !== "success" || visibleSequence === undefined || revision > visibleSequence) return;
     // A button from an older snapshot must receive the CLI's actual stale-sequence refusal.
@@ -133,13 +140,16 @@ export function journeyReceiver(
     const message = protocol.validateIncoming(value);
     if (message?.type === "ready") {
       // The journey is the companion's last stage (spec 8: "v1 is the old v3").
-      send("init", { stage: "v3", reviewer: false, learningLayer: true, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE,
-        study: study === undefined ? undefined : studyKey(study), theme: theme(), writesAvailable: write ? true : undefined });
+      send("init", { stage: "v3", reviewer, learningLayer: true, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE,
+        study: study === undefined ? undefined : studyKey(study), theme: theme(), canSwitch: switchStudy === undefined ? undefined : true,
+        writesAvailable: write && !reviewer ? true : undefined });
       snapshot();
     } else if (message?.type === "refresh") {
       void refresh();
     } else if (message?.type === "run_panel_write") {
       void runWrite(message.op as PanelWrite, message.revision as number);
+    } else if (message?.type === "switch_study" && !writing) {
+      void switchStudy?.();
     } else if (message?.type === "ask_agent" && message.mode === "copy") {
       const read = result.outcome === "success" ? result.object : {};
       const about = message.about as About;

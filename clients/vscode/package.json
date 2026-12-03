@@ -25,6 +25,10 @@
         "title": "Hypotrail: Open the Study panel"
       },
       {
+        "command": "hypotrail.openReviewer",
+        "title": "Hypotrail: Open the Study in Reviewer Mode"
+      },
+      {
         "command": "hypotrail.showStations",
         "title": "Hypotrail: Show stations"
       }

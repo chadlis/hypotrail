@@ -17,8 +17,9 @@ import { journeyReceiver, servesLegacyPanel, type JourneyReceiver, type ThemeSto
 import { renderHtml } from "./journey/html";
 import { writeChart, writeDelivery } from "./journey/handlers/writes";
 import { watchStudy, type StudyWatch } from "./journey/watch";
+import { chooseStudy } from "./studies";
 
-export type Target = { study: string; decision?: string };
+export type Target = { study: string; decision?: string; reviewer?: boolean };
 
 // What the document's script posts: the name of a message and, for the control that records, the indexes of the
 // pending decision and of the option selected and the text of its box of words; for a control that opens, the kind of the record's part, its index in its listing and
@@ -115,6 +116,10 @@ export async function openStudyRoute(next: Target): Promise<void> {
     const result = await readPanel(status);
     if (request !== opening) return;
     if (status.outcome === "success" && servesLegacyPanel(result)) {
+      if (next.reviewer) {
+        void vscode.window.showInformationMessage("This Study does not serve the Journey reviewer panel.");
+        return;
+      }
       openPanel(next, status);
       return;
     }
@@ -123,8 +128,15 @@ export async function openStudyRoute(next: Target): Promise<void> {
     opened.title = `Hypotrail · ${path.basename(next.study)}`;
     const receiver = journeyReceiver(result, async (since) => readPanel(await readStatus(), since), (message) => {
       if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
-    }, { study: next.study, themes, clipboard: (text) => vscode.env.clipboard.writeText(text),
+    }, { study: next.study, themes, reviewer: next.reviewer, clipboard: (text) => vscode.env.clipboard.writeText(text),
       openDelivery: (receipt, name) => previewDelivery(next.study, receipt, name, () => panel === opened && journey === receiver),
+      switchStudy: async () => {
+        if (panel !== opened || journey !== receiver) return;
+        const study = await chooseStudy();
+        if (study && study !== next.study && panel === opened && journey === receiver) {
+          await openStudyRoute({ study, reviewer: next.reviewer });
+        }
+      },
       write: async (op, sequence) => {
         if (panel !== opened || journey !== receiver) return;
         if (op === "W4") return writeChart(ROOT, next.study, sequence);
