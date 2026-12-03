@@ -69,6 +69,29 @@ def test_the_lesson_carries_the_late_criterion_warning_without_replacing_the_con
     assert warning.encode() in after
 
 
+def test_the_lesson_keeps_the_ported_verdict_and_cites_its_recorded_numbers():
+    import json
+    import re
+    from pathlib import Path
+
+    from hypotrail.ml.tabular.journey import lesson_catalog
+    from hypotrail.report.lesson import render
+
+    kept = Path(__file__).parents[1] / "clients" / "vscode" / "test" / "cli" / "parity-mpg" / "18-done.journey.out"
+    journey = json.loads(kept.read_bytes())
+    recorded = journey["claims"]["conclusion"]["text"]
+    page, cited = render(journey, lesson_catalog())
+    paragraphs = re.findall(r"<p>(.*?)</p>", page.decode())
+    [verdict] = [paragraph for paragraph in paragraphs if re.sub(r"<[^>]+>", "", paragraph) == recorded]
+    assert '<span data-result-id="workload-SHORT" data-path="memberships.public_check">40</span>' in verdict
+    assert '<span data-result-id="UUID" data-path="tabular.models.candidate.mae">5.80</span>' in verdict
+    assert {"workload-SHORT", "UUID"} <= cited
+
+    journey["claims"]["conclusion"]["text"] = "The guide proposed a limit of 123 mpg."
+    page, _ = render(journey, lesson_catalog())
+    assert b"The guide proposed a limit of 123 mpg." not in page
+
+
 def test_the_four_kept_walk_stages_publish_guided_figures_without_accessing_rows(tmp_path, monkeypatch):
     import json
     from pathlib import Path
