@@ -254,9 +254,9 @@ def test_a_variant_set_over_the_slots_left_is_refused(walks):
 
 
 # The pause messages whose read gives no position line: #504 item 1, pinned (a pick is read through the read with the step
-# named). And the whole messages over spec v2 §4.3's "at most 150 words", which are not a defect: by the reading recorded on
-# chadlis/hypotrail#75 (comment 7326443261, D-643), the bound covers the guide's own words, which `message_findings` keeps
-# within 150, and the engine's texts it relays are not shortened.
+# named). The full messages over spec v2 §4.3's "at most 150 words" use an interim reading, pending owner review.
+# D-643 on chadlis/hypotrail#75 (comment 7326443261) applies the bound to the guide's own words. `message_findings`
+# keeps those words within 150, and the engine's relayed texts stay whole.
 LISTED = {"over_150_words": {"preprocessing", "model_variant"}, "no_position": set()}
 
 
@@ -293,17 +293,17 @@ def _sentences(text):
 # Each Debt item: the twin's text no chat tool serves on this head. A guard turns red the day a tool serves any sentence of it:
 # the item then leaves the Debt and the walk compares it.
 DEBT = {
-    "#478: the quality check's fold at step 8": lambda: [p["pre"] for p in _twin_parts("08-preprocessing") if "fold" in p],
-    "#478: the panel lines between the analyses of step 9": lambda: [
+    "#478 Debt bullet 3: the quality check's fold at step 8": lambda: [p["pre"] for p in _twin_parts("08-preprocessing") if "fold" in p],
+    "#478 Debt bullet 4: the panel lines between the analyses of step 9": lambda: [
         p["text"] for p in _twin_parts("09-train_eda") if "text" in p and p["text"].startswith("> 🧭 **Panel** · the path, Quality → ")
     ][:-1],
-    "#478: \"No pause at this step\" at step 10": lambda: [
+    "#478 Debt bullet 5: \"No pause at this step\" at step 10": lambda: [
         p["text"] for p in _twin_parts("10-models") if "text" in p and p["text"].startswith("No pause at this step:")
     ],
-    "#478: the end's \"What comes next\" text": lambda: [
+    "#478 Debt bullet 6: the end's \"What comes next\" text": lambda: [
         p["text"].split(" The chosen model")[0] for p in _twin_parts("15-done") if "text" in p and p["text"].startswith("What comes next:")
     ],
-    "#478: the handoff pack's fold at the end": lambda: [p["pre"] for p in _twin_parts("15-done") if "fold" in p],
+    "#478 Debt bullet 6: the handoff pack's fold at the end": lambda: [p["pre"] for p in _twin_parts("15-done") if "fold" in p],
 }
 
 
@@ -325,7 +325,7 @@ def test_the_model_choices_explanation_states_the_cases_intended_use_as_the_twin
 
 
 def test_the_conclusions_explanation_is_still_not_served_at_its_adoption_picker(walks):
-    """#478 Debt: the adoption read with a picked conclusion carries no `explain`; the twin shows its explanation there."""
+    """#478 Debt bullet 7: the adoption read with a picked conclusion carries no `explain`; the twin shows its explanation there."""
     event = _trunk_events(walks)["conclusion"]
     assert event["pick"]["current"]["pause"]["explain"] in ([], None)
     twin = next(

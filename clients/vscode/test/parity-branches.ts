@@ -44,7 +44,7 @@ export type Event = {
   options: string[];
   choices: string[];
   pause: Json; // the pause read at `current`, as the guide reads it
-  same?: boolean; // the pause read at `current` equals the pause read with the step named
+  same?: boolean; // the full read at `current` equals the read with the step named
   named?: Outcome;
   values: ValueLook[];
   explain?: string;
@@ -209,7 +209,7 @@ export async function walkBranch(call: Call, request: Request): Promise<Branch> 
       if (move.look !== false) {
         const named = await read({ step: pause.id });
         event.named = named;
-        event.same = named.ok && isDeepStrictEqual(named.pause, pause);
+        event.same = named.ok && isDeepStrictEqual(readObject(named), readObject(current));
         // A pause with `choice_max` offers parts of one value: each part is read as the set of that part alone (guide §4).
         const offered = pause.choice_max == null ? choices : choices.map((kind: string) => `variants:${JSON.stringify([kind])}`);
         for (const value of [...offered, ...(move.values ?? [])]) {
@@ -217,7 +217,7 @@ export async function walkBranch(call: Call, request: Request): Promise<Branch> 
           const atStep = await read({ step: pause.id, value });
           event.values.push({
             value, current: atCurrent, named: atStep,
-            same: atCurrent.ok && atStep.ok && isDeepStrictEqual(atCurrent.pause, atStep.pause),
+            same: atCurrent.ok && atStep.ok && isDeepStrictEqual(readObject(atCurrent), readObject(atStep)),
           });
         }
         const base = { pause_id: pause.id, read_sequence: current.sequence };
