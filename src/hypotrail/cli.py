@@ -1511,7 +1511,7 @@ def _journey_answer(args) -> int:
         args.study, author="human", request_id=args.request_id, read_sequence=read_sequence, prepare_answer=prepare,
     )
     view = read_pause()
-    step_id = record["question_id"].removeprefix("journey:")
+    step_id = args.pause if record.get("source") == guide.AUTOMATION_REVIEW_SOURCE else record["question_id"].removeprefix("journey:")
     step_name = next((row["name"] for row in view["steps"]["list"] if row["step"] == step_id), None)
     if step_name is None:
         step_name = journey.step_name(step_id)
@@ -1935,9 +1935,12 @@ def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_p
         if chosen is None or chosen["option_id"] == proxy["option_id"]:
             raise _advance_refusal("OPTION_NOT_OFFERED", "Choose a different value that this step offers.")
         selection = chosen
+    question_id = proxy["question_id"]
+    if adoption:
+        question_id = recorded["question_id"] if recorded is not None else f"{guide.AUTOMATION_REVIEW_PREFIX}{args.pause}"
     return {
         "question": selection["question"], "option": selection["option"], "option_id": selection["option_id"],
-        "question_id": proxy["question_id"], "author": "human", "source": guide.AUTOMATION_REVIEW_SOURCE,
+        "question_id": question_id, "author": "human", "source": guide.AUTOMATION_REVIEW_SOURCE,
         "cited_ids": sorted(set(selection["cited_ids"]) | {proxy["decision_id"]}),
         "words": {"texts": args.words, "channel": args.channel, "by": None, "authenticated": False},
     }
