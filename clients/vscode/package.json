@@ -39,7 +39,7 @@
         "toolReferenceName": "hypotrailStudy",
         "displayName": "Read a Hypotrail Study",
         "userDescription": "Reads one part of a Hypotrail Study or the lessons for one station. The read writes nothing.",
-        "modelDescription": "Reads one part of a Hypotrail Study in the workspace. The default gives the journey pause and a summary. Ask for cards, path, glossary, status or lesson separately. For status, name the top-level fields to read. Without fields it lists the keys and their byte sizes. For lesson, name a station or read the available station titles first. When the pause offers a fold (data_card_fold or quality_fold), read it with part fold, the fold, and the fold's write_sequence as at_sequence. To read a pack before a Study exists, give track and omit study. With several Studies, give the absolute path of one Study in this workspace. Each reply is limited to 8,000 bytes. The read writes nothing.",
+        "modelDescription": "Reads one part of a Hypotrail Study in the workspace. The default gives the journey pause and a summary. Ask for cards, path, glossary, status or lesson separately. For status, name the top-level fields to read. Without fields it lists the keys and their byte sizes. For lesson, name a station or read the available station titles first. When the pause offers a fold (data_card_fold or quality_fold), read it with part fold, the fold, and the fold's write_sequence as at_sequence. To read a pack before a Study exists, give track and omit study. With several Studies, give the absolute path of one Study in this workspace. Each reply is limited to 8,000 bytes. The read writes nothing. When continuing the same chat on a later day, give part resume and the last Write sequence already read for this Study in this conversation as since.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
@@ -55,7 +55,7 @@
             },
             "part": {
               "type": "string",
-              "enum": ["pause", "cards", "path", "glossary", "status", "lesson", "fold"],
+              "enum": ["pause", "cards", "path", "glossary", "status", "lesson", "fold", "resume"],
               "description": "The part to read. Defaults to pause for a Study and lesson for a Track."
             },
             "step": {
@@ -88,6 +88,11 @@
               "type": "array",
               "items": { "type": "string" },
               "description": "The top-level status keys to return. Omit it to list their names and sizes."
+            },
+            "since": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "For part resume, the last Write sequence already read for this Study in this conversation."
             }
           }
         }
@@ -172,8 +177,8 @@
         "name": "hypotrail_run",
         "toolReferenceName": "hypotrailRun",
         "displayName": "Run a Hypotrail command",
-        "userDescription": "Runs one command of the Hypotrail CLI on a Study of this workspace (run, assess, compare, profile, report or explore), after you confirm it, unless you chose \"Always Allow\" for this tool. It may write records; it never records a Decision.",
-        "modelDescription": "Runs one command of the Hypotrail CLI on a Study of this workspace, once the user has confirmed it in VS Code, unless the user chose \"Always Allow\" for this tool. Give study, the absolute path of the folder of the Study; command, one of run, assess, compare, profile, report and explore; arguments, the arguments after the command, one string each (for run, the Track ml or agent first), without --study, --read-sequence or --json; and read_sequence, the write_sequence of the Study as you last read it, for every command but profile. For explore, give --analysis, --request-id and --column when the analysis takes one. These are Hypotrail's own commands and no kit status is needed to run them. It may write records and advance the Write sequence. It refuses before any start: any other command, decide and deviation included; import, which a person runs through the CLI; the Mode llm_live and every option only it takes; and any public_check read, including assess, compare and report on an Attempt on public_check. A refusal gives its code and starts nothing. A command the CLI refuses, or that gets no answer, is reported and never started again by this tool: read the Study before any other write.",
+        "userDescription": "Runs one command of the Hypotrail CLI on a Study of this workspace (run, assess, compare, profile, report, explore or recover), after you confirm it, unless you chose \"Always Allow\" for this tool. It may write records; it never records a Decision.",
+        "modelDescription": "Runs one command of the Hypotrail CLI on a Study of this workspace, once the user has confirmed it in VS Code, unless the user chose \"Always Allow\" for this tool. Give study, the absolute path of the folder of the Study; command, one of run, assess, compare, profile, report, explore and recover; arguments, the arguments after the command, one string each (for run, the Track ml or agent first), without --study, --read-sequence or --json; and read_sequence, the write_sequence of the Study as you last read it, for every command but profile. For explore, give --analysis, --request-id and --column when the analysis takes one. For recover, give --attempt and --words as a JSON list of the person’s unchanged messages, only when they ask to record a recoverable Development fit. These are Hypotrail's own commands and no kit status is needed to run them. It may write records and advance the Write sequence. It refuses before any start: any other command, decide and deviation included; import, which a person runs through the CLI; the Mode llm_live and every option only it takes; and any public_check read, including assess, compare and report on an Attempt on public_check. A refusal gives its code and starts nothing. A command the CLI refuses, or that gets no answer, is reported and never started again by this tool: read the Study before any other write.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
@@ -191,7 +196,8 @@
                 "compare",
                 "profile",
                 "report",
-                "explore"
+                "explore",
+                "recover"
               ],
               "description": "The command of the CLI to run. import is always refused: a person runs an Import through the CLI."
             },
@@ -205,7 +211,7 @@
             "read_sequence": {
               "type": "integer",
               "minimum": 0,
-              "description": "The write_sequence of the Study as last read. Required for run, assess, compare, report and explore; profile writes nothing and does not take it."
+              "description": "The write_sequence of the Study as last read. Required for run, assess, compare, report, explore and recover; profile writes nothing and does not take it."
             }
           },
           "required": [

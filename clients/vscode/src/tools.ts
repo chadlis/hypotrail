@@ -1,12 +1,12 @@
 // The three language-model tools Copilot chat calls: a read of the Study, with no side effect, the write of a Decision, and
 // the run tool, which starts one command of its contract (`run-tool.contract.md`) and may write records, never an act.
-// Each starts its processes through the bridge and holds nothing between calls. The read serves one part.
+// Each starts its processes through the bridge. The read serves one part of the Study.
 // It takes the Study the walk finds, or the folder given as `study` when the walk finds it; the write and the run tool take only
 // the folder given as `study`, when the walk finds it. Otherwise they refuse and start nothing.
 import * as vscode from "vscode";
 import * as path from "node:path";
 import contract from "../contract.json";
-import { checkoutRoot, isLessonTrack, missingInputs, newRequestId, readJourney, readJourneyFold, readLesson, readStudy, readTrackLesson, recordDecision, runCommand, type Outcome } from "./bridge";
+import { checkoutRoot, isLessonTrack, missingInputs, newRequestId, readJourney, readJourneyFold, readLesson, readStudy, readTrackLesson, recordDecision, recordInterruption, runCommand, type Outcome } from "./bridge";
 import { findStudies, workspaceFolders } from "./studies";
 
 type ReadInput = {
@@ -19,6 +19,7 @@ type ReadInput = {
   fields?: unknown;
   fold?: unknown;
   at_sequence?: unknown;
+  since?: unknown;
   delegation?: unknown;
 };
 
@@ -227,7 +228,7 @@ export const decideTool: vscode.LanguageModelTool<DecideInput> = {
 
 const READ_LIMIT = 8_000;
 const ASK_FOR_ONE = "Ask for one part, one step or one station.";
-const READ_PARTS = ["pause", "cards", "path", "glossary", "status", "lesson", "fold"] as const;
+const READ_PARTS = ["pause", "cards", "path", "glossary", "status", "lesson", "fold", "resume"] as const;
 const FOLDS = ["data_card", "quality_first", "quality_second"] as const;
 
 function isFold(value: unknown): value is (typeof FOLDS)[number] {
@@ -250,6 +251,30 @@ function renderRead(line: string, object: Record<string, unknown>): string {
 function readResult(line: string, object: Record<string, unknown>): vscode.LanguageModelToolResult {
   const text = renderRead(line, object);
   return Buffer.byteLength(text) <= READ_LIMIT ? answer(text) : readText(`${json(Object.keys(object))}\n${ASK_FOR_ONE}`);
+}
+
+function resumeResult(write_sequence: number, recap: string, changes: unknown[]): vscode.LanguageModelToolResult {
+  const line = "Study recap and Since your last visit.";
+  const base = { write_sequence, recap };
+  const full = renderRead(line, { ...base, since: changes });
+  if (Buffer.byteLength(full) <= READ_LIMIT) return answer(full);
+
+  const since: { write_sequence: number; kind: string; engine_text: string }[] = [];
+  let page: string | undefined;
+  for (const change of changes) {
+    const item = change as Record<string, unknown> | null;
+    if (!isWriteSequence(item?.write_sequence) || typeof item.kind !== "string" || typeof item.engine_text !== "string") {
+      return readResult(line, { ...base, since, changes_unavailable: true });
+    }
+    const entry = { write_sequence: item.write_sequence, kind: item.kind, engine_text: item.engine_text };
+    const next = renderRead(line, { ...base, since: [...since, entry], next_since: entry.write_sequence });
+    if (Buffer.byteLength(next) > READ_LIMIT) {
+      return page === undefined ? readResult(line, { ...base, since, changes_unavailable: true }) : answer(page);
+    }
+    since.push(entry);
+    page = next;
+  }
+  return readResult(line, { ...base, since });
 }
 
 function readRefusal(outcome: Exclude<Outcome, { outcome: "success" }>): vscode.LanguageModelToolResult {
@@ -278,7 +303,7 @@ function summaryOf(read: Record<string, unknown>): string {
   return `Write sequence ${sequence}. ${count} to handle.`;
 }
 
-function interruptedRuns(todo: unknown) {
+export function interruptedRuns(todo: unknown) {
   if (!Array.isArray(todo)) return [];
   const execution = todo.find((item) => item?.kind === "execution");
   if (!Array.isArray(execution?.runs)) return [];
@@ -349,12 +374,19 @@ function chatCards(cards: unknown): unknown {
   return { ...(cards as Record<string, unknown>), steps };
 }
 
+function isWriteSequence(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
 export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
   async invoke(options) {
-    const { study, track, step, value, station, fields, fold, at_sequence, delegation } = options.input;
+    const { study, track, step, value, station, fields, fold, at_sequence, since, delegation } = options.input;
     const requested = options.input.part;
     const part = requested === undefined ? (track === undefined ? "pause" : "lesson") : requested;
-    if (!isReadPart(part)) return readText("Choose pause, cards, path, glossary, status, lesson or fold.");
+    if (!isReadPart(part)) return readText("Choose pause, cards, path, glossary, status, lesson, fold or resume.");
+    if (part === "resume" ? !isWriteSequence(since) || !nonempty(study) : since !== undefined) {
+      return readText("For a resumed read, give part resume, the Study and its last Write sequence from this conversation as since.");
+    }
     if (delegation !== undefined && (typeof delegation !== "boolean" || part !== "pause")) {
       return readText("Use delegation only when reading a Journey pause.");
     }
@@ -389,6 +421,17 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
     if (part === "status") {
       const outcome = await readStudy(ROOT, resolved.study);
       return outcome.outcome === "success" ? statusPart(outcome.object, fields) : readRefusal(outcome);
+    }
+    if (part === "resume") {
+      const read = await readJourney(ROOT, resolved.study, "path", undefined, undefined, since as number);
+      if (read.outcome !== "success") return readRefusal(read);
+      const steps = read.object.steps as { recap?: unknown } | undefined;
+      const { write_sequence, since: changes } = read.object;
+      if (!isWriteSequence(write_sequence) || !isWriteSequence(since) || write_sequence < since
+          || typeof steps?.recap !== "string" || !Array.isArray(changes)) {
+        return readText("The Study did not return a usable recap and changes. Read it again before continuing.");
+      }
+      return resumeResult(write_sequence, steps.recap, changes);
     }
     const currentStep = step ?? (part === "pause" || part === "cards" ? "current" : undefined);
     const outcome = await readJourney(ROOT, resolved.study, part, currentStep, value, undefined, delegation === true);
@@ -429,6 +472,7 @@ export const RUN_COMMANDS = [
   { command: "profile", track: null, options: [], read_sequence: false },
   { command: "report", track: null, options: ["--out", "--lesson", "--handoff"], read_sequence: true },
   { command: "explore", track: null, options: ["--analysis", "--column", "--request-id"], read_sequence: true },
+  { command: "recover", track: null, options: ["--attempt", "--words"], read_sequence: true },
 ];
 
 // The refusal codes of each rule, in the order the rules are checked.
@@ -443,12 +487,17 @@ export const RUN_REFUSALS = [
   ["ARGUMENTS_NOT_VALID", "OPTION_NOT_ALLOWED"],
   ["OPTION_REPEATED"],
   [RANKING_HELD_OUT_REFUSED],
+  ["ARGUMENTS_NOT_VALID"],
   ["READ_SEQUENCE_MISSING"],
   [RANKING_HELD_OUT_REFUSED, "STATUS_UNREADABLE"],
   ["PUBLIC_CHECK_REFUSED"],
+  ["STATUS_UNREADABLE"],
+  ["STUDY_CHANGED"],
+  ["ATTEMPT_NOT_RECOVERABLE"],
+  ["CANCELLED"],
 ];
 
-const COMMANDS = ["run", "import", "assess", "compare", "profile", "report", "explore"];
+const COMMANDS = ["run", "import", "assess", "compare", "profile", "report", "explore", "recover"];
 // The options that only the Mode llm_live of `run agent` takes, and the one Mode the tool passes.
 const LIVE_ONLY = ["--partition", "--repeats", "--model", "--cases", "--episode-cost-limit-usd", "--price-list"];
 const FIXTURE = "scripted_fixture";
@@ -456,7 +505,8 @@ const FIXTURE = "scripted_fixture";
 const READ_FIRST = ["assess", "compare", "report"];
 
 type Refusal = { code: string; reason: string };
-type Built = { args: string[] } | { refusal: Refusal };
+type Recovery = { attempt: string; words: string[]; sequence: number };
+type Built = { args: string[] } | { recovery: Recovery } | { refusal: Refusal };
 
 // An argument with its case, white space, "-" and "_" taken away, as the two scans read it.
 const bare = (text: string): string => text.toLowerCase().replace(/[\s_-]/g, "");
@@ -489,6 +539,26 @@ function parsed(list: string[], allowed: string[]): { options: [string, string |
 const modes = (list: string[]): string[] =>
   list.flatMap((argument, index) => (argument === "--mode" ? [list[index + 1] ?? ""] : argument.startsWith("--mode=") ? [argument.slice("--mode=".length)] : []));
 
+function buildRecovery(list: string[], sequence: unknown, names: string[]): Built {
+  const parsedOptions = parsed(list, names);
+  if ("refusal" in parsedOptions) return parsedOptions;
+  const options = new Map(parsedOptions.options);
+  const attempt = options.get("--attempt");
+  if (!options.has("--words")) return refused("COMMAND_NOT_ALLOWED", "Recovery through the guide requires the person's exact messages.");
+  const identifier = bare(attempt ?? "");
+  if (identifier.includes("llmlive")) return refused("LIVE_MODE_REFUSED", "The guide never recovers a paid live Attempt.");
+  if (identifier.includes("publiccheck")) return refused("PUBLIC_CHECK_REFUSED", "The guide never recovers an Attempt on the held-out pass.");
+  let words: unknown;
+  try { words = JSON.parse(options.get("--words") ?? "null"); } catch { words = null; }
+  if (!attempt?.trim() || !Array.isArray(words) || !words.length
+      || !words.every((word) => typeof word === "string" && word.trim())
+      || words.reduce((count, word) => count + [...word].length, 0) > contract.words_limit_characters) {
+    return refused("ARGUMENTS_NOT_VALID", "Give --attempt and the person's exact messages as a JSON list in --words.");
+  }
+  if (!isWriteSequence(sequence)) return refused("READ_SEQUENCE_MISSING", "Give the Write sequence of the current Study read.");
+  return { recovery: { attempt, words, sequence } };
+}
+
 // The checks of the contract that need no read, in its order, and the arguments the command would be started with.
 function built(study: string, input: RunInput): Built {
   const command = input.command;
@@ -501,6 +571,7 @@ function built(study: string, input: RunInput): Built {
   const agent = command === "run" && list[0] === "agent";
   const row = RUN_COMMANDS.find((each) => each.command === command && (each.track === null || each.track === list[0]));
   const names = (row?.options ?? []) as string[];
+  if (command === "recover") return buildRecovery(list, input.read_sequence, names);
   for (const argument of list as string[]) {
     const name = nameOf(argument.trim()).toLowerCase();
     const live = agent && argument.startsWith("-") && !names.includes(nameOf(argument)) && LIVE_ONLY.some((option) => option.startsWith(name));
@@ -549,11 +620,23 @@ function publicTouched(args: string[], read: Record<string, unknown>): string[] 
 
 // Every check of the contract, in its order: the Study, the input, and for assess, compare and report a read of the Study. Otherwise
 // the arguments the command is started with.
-async function runChecked(input: RunInput): Promise<{ study: string; args: string[] } | { refusal: Refusal }> {
+async function runChecked(input: RunInput): Promise<
+  { study: string; args: string[] } | { study: string; recovery: Recovery; text: string } | { refusal: Refusal }
+> {
   const resolved = typeof input.study === "string" && input.study !== "" ? await studyOf(input.study, RUN) : { refusal: await noStudyGivenTo(RUN) };
   if ("refusal" in resolved) return refused("STUDY_NOT_FOUND", resolved.refusal);
   const result = built(resolved.study, input);
   if ("refusal" in result) return result;
+  if ("recovery" in result) {
+    const read = await readJourney(ROOT, resolved.study, "pause", "current");
+    if (read.outcome !== "success") return refused("STATUS_UNREADABLE", "The Study's current recovery list could not be read.");
+    if (read.object.write_sequence !== result.recovery.sequence) {
+      return refused("STUDY_CHANGED", "Read the Study again before recovering.");
+    }
+    const found = interruptedRuns(read.object.todo).find((attempt) => attempt.execution_id === result.recovery.attempt && attempt.recoverable);
+    if (!found) return refused("ATTEMPT_NOT_RECOVERABLE", "The current Study does not list this Attempt for recovery.");
+    return { study: resolved.study, recovery: result.recovery, text: found.text };
+  }
   if (!READ_FIRST.includes(result.args[0])) return { study: resolved.study, args: result.args };
   const read = await readStudy(ROOT, resolved.study);
   if (read.outcome === "refusal" && (read.error as { code?: unknown } | null)?.code === RANKING_HELD_OUT_REFUSED) {
@@ -594,6 +677,12 @@ export const runTool: vscode.LanguageModelTool<RunInput> = {
   async prepareInvocation(options) {
     const checked = await runChecked(options.input);
     if ("refusal" in checked) throw new Error(refusalText(checked.refusal));
+    if ("recovery" in checked) {
+      return { confirmationMessages: {
+        title: "Record this Attempt as interrupted?",
+        message: [checked.text, ...checked.recovery.words].join("\n"),
+      } };
+    }
     const message = [
       `Study folder: ${json(checked.study)}`,
       "Arguments, each as one string:",
@@ -605,9 +694,15 @@ export const runTool: vscode.LanguageModelTool<RunInput> = {
     return { confirmationMessages: { title: "Run this command on the Hypotrail Study?", message } };
   },
   // Runs the checks again, whether or not a confirmation came first, then starts the command once.
-  async invoke(options) {
+  async invoke(options, token) {
     const checked = await runChecked(options.input);
     if ("refusal" in checked) return answer(refusalText(checked.refusal));
+    if ("recovery" in checked) {
+      if (token?.isCancellationRequested) return answer(refusalText({ code: "CANCELLED", reason: "The recovery was cancelled." }));
+      const { attempt, sequence, words } = checked.recovery;
+      const outcome = await recordInterruption(ROOT, checked.study, attempt, sequence, words);
+      return answer(runAnswer(["recover", `--attempt=${attempt}`, `--read-sequence=${sequence}`], outcome));
+    }
     return answer(runAnswer(checked.args, await runCommand(ROOT, checked.args)));
   },
 };

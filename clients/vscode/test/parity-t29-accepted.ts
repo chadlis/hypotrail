@@ -26,8 +26,10 @@ export function observeT29Differences(scope: Scope, build: DomRecord[], referenc
   const referenceEnd = scope === "document" ? path(reference) : reference.length;
   assert.ok(referenceEnd >= 0, "the document reference has a Path boundary");
   const buildEnd = scope === "document" ? path(build) : build.length;
-  const differences = compare(build, reference)
-    .filter(({ index }) => index < referenceEnd || scope === "now")
+  // The recorded T29 build had no Path. In that case the full build is the prefix to check.
+  const buildPrefix = buildEnd < 0 ? build : build.slice(0, buildEnd);
+  const referencePrefix = reference.slice(0, referenceEnd);
+  const differences = compare(buildPrefix, referencePrefix)
     .map((difference) => ({ ...difference, build: difference.build ?? null }));
   if (!differences.some(({ check }) => check === "structure")) return { differences };
 
@@ -35,7 +37,7 @@ export function observeT29Differences(scope: Scope, build: DomRecord[], referenc
   // further change within the checked area still fails, even when that first mismatch is unchanged.
   return {
     differences,
-    projection: { build: fingerprint(buildEnd < 0 ? build : build.slice(0, buildEnd)), reference: fingerprint(reference.slice(0, referenceEnd)) },
+    projection: { build: fingerprint(buildPrefix), reference: fingerprint(referencePrefix) },
   };
 }
 

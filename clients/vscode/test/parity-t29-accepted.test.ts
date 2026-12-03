@@ -48,3 +48,13 @@ test("the document comparison stops at Path", () => {
   const build = [before, path, record("p", "Different later.")];
   assert.deepEqual(observeT29Differences("document", build, reference), empty);
 });
+
+test("the document comparison rejects an extra record immediately before Path", () => {
+  const before = record("p", "Before.");
+  const extra = record("p", "An unlisted entry.");
+  const path = record("section", "", { "data-block": "path" });
+  const observed = observeT29Differences("document", [before, extra, path], [before, path]);
+  assert.deepEqual(observed.differences, [
+    { check: "structure", index: 1, anchor: null, build: "p", reference: "(none)" },
+  ]);
+});
