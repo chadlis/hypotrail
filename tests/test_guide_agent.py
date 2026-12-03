@@ -409,9 +409,10 @@ def test_the_data_card_preserves_a_counted_look_at_the_target():
 
 def test_a_typed_adoption_can_restate_the_same_prediction_moment():
     assert (
-        "A reply that explicitly adopts the offered prediction moment may repeat it in the person's own words. "
-        "Pass the complete reply as `words` and omit `restatement` and `moment_message` only when it clearly agrees with the offered moment. "
-        "Use the custom moment rule below for a proposed change. If the reply is ambiguous, ask which moment they mean before recording anything."
+        "When your last question offered the engine's declared prediction moment, an explicit adoption may repeat it in the person's own words. "
+        "For that adoption, pass the complete reply as `words` and omit `restatement` and `moment_message`. "
+        "If the reply is ambiguous, ask which moment they mean before recording anything. "
+        "Follow the separate confirmation rule below for a moment proposed by the person."
     ) in guide()
 
 
