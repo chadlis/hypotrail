@@ -15,6 +15,7 @@ import { bodyOf, cardsOf, packStationsOf, pendingLessonPart, usableFigures, usab
 
 import { journeyReceiver, servesLegacyPanel, type JourneyReceiver, type ThemeStore } from "./journey/controller";
 import { renderHtml } from "./journey/html";
+import { writeChart, writeDelivery } from "./journey/handlers/writes";
 import { watchStudy, type StudyWatch } from "./journey/watch";
 
 export type Target = { study: string; decision?: string };
@@ -124,6 +125,16 @@ export async function openStudyRoute(next: Target): Promise<void> {
       if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
     }, { study: next.study, themes, clipboard: (text) => vscode.env.clipboard.writeText(text),
       openDelivery: (receipt, name) => previewDelivery(next.study, receipt, name, () => panel === opened && journey === receiver),
+      write: async (op, sequence) => {
+        if (panel !== opened || journey !== receiver) return;
+        if (op === "W4") return writeChart(ROOT, next.study, sequence);
+        const destination = await vscode.window.showSaveDialog({
+          title: op === "W5" ? "Regenerate" : "Export the handoff pack",
+          defaultUri: vscode.Uri.file(path.join(path.dirname(next.study), op === "W5" ? "lesson.html" : "handoff")),
+        });
+        if (destination?.scheme !== "file" || panel !== opened || journey !== receiver) return;
+        return writeDelivery(ROOT, next.study, op, destination.fsPath, sequence);
+      },
     });
     journey = receiver;
     refresh = () => {

@@ -932,15 +932,17 @@ def test_the_kept_decide_outputs_are_the_clis_own_once_each_uuid_and_the_scratch
     assert made["decide-invalid-arguments"][2].startswith("usage: ")
 
 
-def test_the_client_reads_and_writes_are_leaf_commands_each_write_requires_the_request_id_and_read_sequence_and_no_other_writer_is_listed():
+def test_the_client_read_and_write_contract_matches_the_cli_leaf_commands():
     contract = read_json(CLIENT / "contract.json")
     leaves = leaf_commands()
-    assert contract["reads"] == ["status", "figures", "profile", "lesson"] and contract["writes"] == ["decide"]
+    assert contract["reads"] == ["status", "figures", "profile", "lesson"] and contract["writes"] == ["decide", "explore", "report"]
     for command in contract["reads"] + contract["writes"]:
         assert command in leaves, command
-    for command in contract["writes"]:
+    for command in ("decide", "explore"):
         assert leaves[command].get("--request-id") is True and leaves[command].get("--read-sequence") is True, command
-    for command in ("report", "assess", "compare", "recover", "init"):
+    assert leaves["report"]["--read-sequence"] is False
+    assert {"--lesson", "--handoff"} <= leaves["report"].keys()
+    for command in ("assess", "compare", "recover", "init"):
         assert command not in contract["reads"] + contract["writes"], command
 
 

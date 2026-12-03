@@ -4,6 +4,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import contract from "../contract.json";
 import * as bridge from "../src/bridge";
+import { writeChart, writeDelivery } from "../src/journey/handlers/writes";
 import { newRequestId, readStudy, recordDecision, type DecisionInput } from "../src/bridge";
 import { kept } from "./kept";
 import { exit, recorder, type Answer } from "./recorder";
@@ -46,7 +47,7 @@ test("a success of decide gives back the CLI's object, decision and replayed inc
 });
 
 // Each export of the bridge, marked true when calling it starts a process.
-const EXPORTS: Record<string, boolean> = { checkoutRoot: false, readStudy: true, readJourney: true, readJourneyFold: true, readDeliveryFile: true, checkNumbers: true, advanceJourney: true, answerJourney: true, readFigures: true, readProfile: true, readLesson: true, readTrackLesson: true, isLessonTrack: false, recordDecision: true, newRequestId: false, missingInputs: false };
+const EXPORTS: Record<string, boolean> = { checkoutRoot: false, readStudy: true, readJourney: true, readJourneyFold: true, readDeliveryFile: true, checkNumbers: true, advanceJourney: true, answerJourney: true, readFigures: true, readProfile: true, readLesson: true, readTrackLesson: true, isLessonTrack: false, recordDecision: true, publishJourneyDelivery: true, newRequestId: false, missingInputs: false };
 // The starter of the run tool, which starts the arguments the tool built: its commands are those of the tool's own contract.
 const RUN_STARTER = "runCommand";
 
@@ -63,6 +64,11 @@ test("the bridge's exports are the test's list and the run tool's starter, both 
       await exported[name](ROOT, STUDY, 12, "advance-request");
       assert.deepEqual(calls[before].args, [
         ...FIRST, "journey", "advance", `--study=${STUDY}`, "--read-sequence=12", "--request-id=advance-request", "--json",
+      ]);
+    } else if (name === "publishJourneyDelivery") {
+      await exported[name](ROOT, STUDY, "lesson", "/tmp/lesson.html", 8);
+      assert.deepEqual(calls[before].args, [
+        ...FIRST, "report", `--study=${STUDY}`, "--lesson", "--out=/tmp/lesson.html", "--read-sequence=8", "--json",
       ]);
     } else if (name === "checkNumbers") {
       await exported[name](ROOT, STUDY, "Synthetic draft.");
@@ -94,6 +100,24 @@ test("the bridge's exports are the test's list and the run tool's starter, both 
       await exported[name](ROOT, STUDY, DECISION);
     }
     assert.equal(calls.length - before, starts ? 1 : 0, name);
+  }
+  const before = calls.length;
+  await writeChart(ROOT, STUDY, 8);
+  await writeDelivery(ROOT, STUDY, "W5", "/tmp/lesson.html", 8);
+  await writeDelivery(ROOT, STUDY, "W7", "/tmp/handoff", 8);
+  assert.match(calls[before].args.find((arg) => arg.startsWith("--request-id=")) ?? "", /^--request-id=[0-9a-f-]{36}$/);
+  assert.deepEqual(calls.slice(before).map((call) => call.args.filter((arg) => !arg.startsWith("--request-id="))), [
+    [...FIRST, "explore", `--study=${STUDY}`, "--analysis=target_summary", "--read-sequence=8", "--json"],
+    [...FIRST, "report", `--study=${STUDY}`, "--lesson", "--out=/tmp/lesson.html", "--read-sequence=8", "--json"],
+    [...FIRST, "report", `--study=${STUDY}`, "--handoff", "--out=/tmp/handoff", "--read-sequence=8", "--json"],
+  ]);
+  assert.equal((calls[before].options.env as NodeJS.ProcessEnv).HYPOTRAIL_RUN_TOOL, "1");
+  for (const call of calls.slice(before + 1)) {
+    const env = call.options.env as NodeJS.ProcessEnv;
+    assert.equal(env.HYPOTRAIL_RUN_TOOL, undefined);
+    assert.equal(env.HYPOTRAIL_RUN_TOOL_RECEIPT, undefined);
+    assert.equal(env.HYPOTRAIL_TABULAR_FINAL_FILE, undefined);
+    assert.equal(env.HYPOTRAIL_TABULAR_FINAL_SHA256, undefined);
   }
   const commands = new Set(calls.map((call) => call.args[call.args.indexOf("hypotrail") + 1]));
   assert.deepEqual([...commands].sort(), [...contract.reads, ...contract.writes, "journey", "numbers"].sort());

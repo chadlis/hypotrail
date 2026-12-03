@@ -468,12 +468,14 @@
 
   function deliveryFiles(ctx: any) {
     const receipts = Array.isArray(ctx.snapshot.deliverables) ? ctx.snapshot.deliverables : [];
-    if (!receipts.length && !ctx.snapshot.deliverables_empty) return null;
+    const canWrite = ctx.init.writesAvailable && !ctx.reviewer;
+    if (!receipts.length && !ctx.snapshot.deliverables_empty && !canWrite) return null;
     const c = C();
     const drawer = ctx.fold('t-deliverables', {
       summary: c.drawers.deliverables, className: 'ht-drawer ht-p',
       attrs: { 'data-drawer': 'deliverables', 'data-anchor': 'tools:deliverables' },
-    }, () => receipts.length ? el('ul', {}, receipts.map((receipt: any) => el('li', { 'data-deliverable': receipt.name }, [
+    }, () => el('div', { className: 'ht-drawer-body' }, [
+      receipts.length ? el('ul', {}, receipts.map((receipt: any) => el('li', { 'data-deliverable': receipt.name }, [
         ...arr(receipt.files).flatMap((file: any, index: number) => {
           const label = `t-delivery-${receipt.name}-${index}`;
           return [
@@ -485,11 +487,40 @@
           ];
         }),
         el('p', { text: deliveryState(ctx, receipt) }),
-        el('p', { text: c.askInChat }),
-      ]))) : el('p', { text: ctx.snapshot.deliverables_empty ?? c.notGeneratedYet }));
-    return el('section', { className: 'ht-tools', 'data-block': 'tools', 'aria-labelledby': 'ht-tools-h' }, [
-      el('h2', { id: 'ht-tools-h', text: c.tools }), drawer,
-    ]);
+        canWrite ? null : el('p', { text: c.askInChat }),
+      ]))) : ctx.snapshot.deliverables_empty ? el('p', { text: ctx.snapshot.deliverables_empty }) : null,
+      canWrite ? el('div', { className: 'ht-acts' }, [
+        writeButton(ctx, 'W5', c.regenerate), writeButton(ctx, 'W7', 'Export the handoff pack'),
+      ]) : null,
+    ]));
+    return drawer;
+  }
+
+
+  function writeButton(ctx: any, op: string, label: string) {
+    const outcome = ctx.outcome(op);
+    return [
+      el('button', { type: 'button', text: label, 'data-write': op, disabled: ctx.busy ? true : null,
+        onclick: () => ctx.send({ type: 'run_panel_write', op, revision: ctx.snapshot.write_sequence }) }),
+      op === 'W5' && outcome?.kind === 'ok'
+        ? el('p', { role: 'status', 'data-outcome': 'ok', 'data-op': op, text: 'Regenerated the lesson.' })
+        : ctx.renderOutcome(outcome),
+    ];
+  }
+
+  function chartDrawer(ctx: any) {
+    if (!ctx.init.writesAvailable || ctx.reviewer) return null;
+    const afterSplit = arr(ctx.snapshot.steps?.list).some((step: any) => step.step === 'split' && step.state === 'done');
+    return ctx.fold('tools:data', { summary: C().drawers.data, className: 'ht-drawer ht-p', attrs: { 'data-drawer': 'data', 'data-anchor': 'tools:data' } }, () =>
+      afterSplit ? el('div', { className: 'ht-acts' }, writeButton(ctx, 'W4', 'Run another chart'))
+        : el('p', { text: C().anotherChartLater }));
+  }
+
+  function toolsBlock(ctx: any) {
+    const drawers = [chartDrawer(ctx), deliveryFiles(ctx)].filter(Boolean);
+    return drawers.length ? el('section', { className: 'ht-tools', 'data-block': 'tools', 'aria-labelledby': 'ht-tools-h' }, [
+      el('h2', { id: 'ht-tools-h', text: C().tools }), ...drawers,
+    ]) : null;
   }
 
   function render(snapshot: any, ctx: any) {
@@ -504,7 +535,7 @@
   }
 
   // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
-  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, criterionRevision, pathConditions, deliveryFiles];
+  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, criterionRevision, pathConditions, toolsBlock];
 
-  HT.register('page', { stage: 'v0', render });
+  HT.register('page', { stage: 'v0', outcomes: ['W4', 'W5', 'W7'], render });
 })(Hypotrail);
