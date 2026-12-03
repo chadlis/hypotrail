@@ -267,6 +267,7 @@
         ]) : null,
       ]),
       page && !ctx.loadError() ? progress(ctx, page) : null,
+      page && !ctx.loadError() ? resumedRecap(ctx) : null,
       pop === 'more' ? morePopover(ctx, page) : null,
       pop === 'def' && h ? defensibilityPopover(ctx, h.defensibility) : null,
     ]);
@@ -367,7 +368,7 @@
   function resumedRecap(ctx: any) {
     const recap = ctx.snapshot.steps?.recap;
     return ctx.snapshot.resumed === true && typeof recap === 'string'
-      ? el('p', { 'data-block': 'resumed-recap', text: recap })
+      ? el('p', { 'data-resumed-recap': true, text: recap })
       : null;
   }
 
@@ -513,7 +514,7 @@
   }
 
   // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
-  const PAGE_BLOCKS: any[] = [resumedRecap, todoBlock, sinceBlock, criterionRevision, toolsBlock];
+  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, criterionRevision, toolsBlock];
 
   HT.register('page', { stage: 'v0', outcomes: ['W4', 'W5', 'W7'], render });
 })(Hypotrail);

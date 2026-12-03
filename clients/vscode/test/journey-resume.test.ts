@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { exit, recorder } from "./recorder";
 import { FIRST, invokeAlone, toolOf, workspace } from "./tools-harness";
+import { openDocument, startChrome } from "./chrome";
+import { renderHtml } from "../src/journey/html";
 import { previousDaySequence, rememberVisit } from "../src/journey/visits";
 
 const RECOVER = "hypotrail_recover";
@@ -51,4 +53,31 @@ test("the panel resumes from the Write sequence shown on the previous day for th
   assert.equal(previousDaySequence(store, "/workspace/first", 10, nextDay), 8);
   assert.equal(previousDaySequence(store, "/workspace/second", 10, nextDay), undefined);
   assert.equal(previousDaySequence(store, "/workspace/first", 6, nextDay), undefined);
+});
+
+
+test("a later-day panel opens with the recap and keeps Since in its place", async (t) => {
+  const address = await startChrome(t);
+  assert.ok(address);
+  const page = await openDocument(t, address, renderHtml(), 600, 900, `
+    window.acquireVsCodeApi = () => ({postMessage() {}, getState: () => undefined, setState() {}});
+  `);
+  const result = await page.send("Runtime.evaluate", {
+    expression: `
+      const receive = (data) => window.dispatchEvent(new MessageEvent("message", {data: {v: 2, ...data}}));
+      const model = {schema_version: 'journey/1', write_sequence: 10, resumed: true,
+        steps: {recap: "The plan, in order.", total: 14, list: [], current: null},
+        since: [{write_sequence: 10, kind: "requested", text: "A chart was computed."}]};
+      receive({type: "init", stage: "v3", reviewer: false, learningLayer: true, chatInsert: false, task: "regression"});
+      receive({type: "snapshot", revision: 10, model});
+      const recap = document.querySelector('header [data-resumed-recap]')?.textContent;
+      const since = document.querySelector('main [data-block="since"] > summary')?.textContent;
+      receive({type: "snapshot", revision: 11, model: {...model, write_sequence: 11, resumed: false}});
+      ({recap, since, ordinaryHasRecap: Boolean(document.querySelector('[data-resumed-recap]'))});
+    `, returnByValue: true,
+  });
+  assert.equal(result.exceptionDetails, undefined);
+  assert.deepEqual(result.result.value, {
+    recap: "The plan, in order.", since: "Since your last visit1 change", ordinaryHasRecap: false,
+  });
 });
