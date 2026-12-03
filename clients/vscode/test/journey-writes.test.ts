@@ -35,6 +35,34 @@ for (const op of ["W4", "W5", "W7"]) {
   });
 }
 
+test("a reopened split preserves the CLI's stale chart refusal", async () => {
+  const reopened: Outcome = {
+    outcome: "success",
+    object: { ...study.object, write_sequence: 10, steps: { list: [{ step: "split", state: "current" }] } },
+  };
+  const writes: number[] = [];
+  const messages: PanelMessage[] = [];
+  const text = "the Study was written to after the write sequence read (8): it is at 10; nothing was written (read it again)";
+  const receive = journeyReceiver(study, async () => reopened, (message) => messages.push(message), {
+    write: async (_, revision) => {
+      writes.push(revision);
+      return { outcome: "refusal", exit_code: 6, error: { code: "STUDY_CHANGED", message: text, stage: "sequence", details: {} } };
+    },
+  });
+  await receive.refresh();
+  receive({ v: 2, type: "run_panel_write", op: "W4", revision: 10 });
+  await setImmediate();
+  assert.deepEqual(writes, []);
+  assert.equal((messages.find(({ type }) => type === "outcome")?.refusal as { code: string }).code, "CHART_BEFORE_SPLIT");
+  messages.length = 0;
+  receive({ v: 2, type: "run_panel_write", op: "W4", revision: 8 });
+  await setImmediate();
+  assert.deepEqual(writes, [8]);
+  const refusal = messages.find(({ type }) => type === "outcome")?.refusal as { code: string; engineMessage: string };
+  assert.equal(refusal.code, "STUDY_CHANGED");
+  assert.equal(refusal.engineMessage, text);
+});
+
 test("the webview puts the chart and deliveries in their tools and shows each result once", async (t) => {
   const address = await startChrome(t);
   assert.ok(address);

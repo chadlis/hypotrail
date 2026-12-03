@@ -3,7 +3,7 @@ import { answerTool } from "./journey-tools";
 import { advanceTool } from "./journey-advance-tool";
 import { recoverTool } from "./journey-recover-tool";
 import { handleLink } from "./links";
-import { openStudyRoute, openStationsPanel, useThemeStore, type Target } from "./panel";
+import { openStudyRoute, openStationsPanel, registerDeliveryPreviews, useThemeStore, type Target } from "./panel";
 import { checkTextTool } from "./number-tool";
 import { chooseStudy } from "./studies";
 import { decideTool, packReadTool as readTool, runTool, useChatVisitStore } from "./tools";
@@ -14,6 +14,7 @@ export function activate(context: vscode.ExtensionContext, openStudy: OpenStudy 
   useThemeStore(context.globalState);
   useChatVisitStore(context.globalState);
   context.subscriptions.push(
+    registerDeliveryPreviews(),
     vscode.commands.registerCommand("hypotrail.openPanel", () => openStudyPanel(openStudy)),
     vscode.commands.registerCommand("hypotrail.openReviewer", () => openStudyPanel(openStudy, true)),
     vscode.commands.registerCommand("hypotrail.showStations", openStationsPanel),
