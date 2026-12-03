@@ -435,6 +435,18 @@
     ]);
   }
 
+  function deliveryFiles(ctx: any) {
+    const receipts = Array.isArray(ctx.snapshot.deliverables) ? ctx.snapshot.deliverables : [];
+    const files = receipts.flatMap((receipt: any) => typeof receipt?.locator === 'string' && Array.isArray(receipt.files)
+      ? receipt.files.map((file: any) => el('li', {}, [el('span', { text: file.name }),
+          el('button', { text: 'Open file', 'aria-label': `Open file ${file.name}`,
+            onclick: () => ctx.send({ type: 'open_delivery', receipt: receipt.locator, fileName: file.name }) })]))
+      : []);
+    return files.length ? el('section', { 'data-block': 'delivery-files' }, [
+      el('h2', { text: C().drawers.deliverables }), el('ul', {}, files),
+    ]) : null;
+  }
+
   function render(snapshot: any, ctx: any) {
     const page = ctx.page;
     // Lot P (R51): the read-only What if? editor tab draws What if? only.
@@ -447,7 +459,7 @@
   }
 
   // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
-  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, criterionRevision];
+  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, criterionRevision, deliveryFiles];
 
   HT.register('page', { stage: 'v0', render });
 })(Hypotrail);

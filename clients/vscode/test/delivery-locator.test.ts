@@ -12,7 +12,7 @@ test("the panel opens only a file named by a receipt in its current Study read",
   const calls: string[][] = [];
   const receive = journeyReceiver(read, async () => read, () => {}, {
     openDelivery: async (receipt: string, name: string) => { calls.push([receipt, name]); return true; },
-  } as never);
+  });
 
   receive(protocol.envelope("open_delivery", { receipt: "c".repeat(64), fileName: "lesson.html" }));
   receive(protocol.envelope("open_delivery", { receipt: locator, fileName: "../lesson.html" }));

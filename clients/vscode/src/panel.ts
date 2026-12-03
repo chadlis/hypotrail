@@ -10,7 +10,7 @@ import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import contract from "../contract.json";
-import { checkoutRoot, isLessonTrack, newRequestId, readFigures, readJourney, readLesson, readProfile, readStudy, readTrackLesson, recordDecision, type DecisionInput, type LessonTrack, type Outcome } from "./bridge";
+import { checkoutRoot, isLessonTrack, newRequestId, readDeliveryFile, readFigures, readJourney, readLesson, readProfile, readStudy, readTrackLesson, recordDecision, type DecisionInput, type LessonTrack, type Outcome } from "./bridge";
 import { bodyOf, cardsOf, packStationsOf, pendingLessonPart, usableFigures, usableLesson, type View } from "./content";
 
 import { journeyReceiver, servesLegacyPanel, type JourneyReceiver, type ThemeStore } from "./journey/controller";
@@ -122,7 +122,9 @@ export async function openStudyRoute(next: Target): Promise<void> {
     opened.title = `Hypotrail · ${path.basename(next.study)}`;
     const receiver = journeyReceiver(result, async (since) => readPanel(await readStatus(), since), (message) => {
       if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
-    }, { study: next.study, themes, clipboard: (text) => vscode.env.clipboard.writeText(text) });
+    }, { study: next.study, themes, clipboard: (text) => vscode.env.clipboard.writeText(text),
+      openDelivery: (receipt, name) => previewDelivery(next.study, receipt, name, () => panel === opened && journey === receiver),
+    });
     journey = receiver;
     refresh = () => {
       if (panel === opened && journey === receiver) void receiver.refresh();
@@ -278,6 +280,21 @@ const RECORD_FILE = contract.open_refs[3];
 // "then runs the command `workbench.action.files.setActiveEditorReadonlyInSession` on that editor, so that the file is shown read-only"
 // (chadlis/hypotrail#227, T1-4).
 const READ_ONLY = "workbench.action.files.setActiveEditorReadonlyInSession";
+
+async function previewDelivery(study: string, receipt: string, name: string, isCurrent: () => boolean): Promise<boolean> {
+  const outcome = await readDeliveryFile(ROOT, study, receipt, name);
+  const value = outcome.outcome === "success" ? outcome.object.file : undefined;
+  if (!isCurrent() || typeof value !== "object" || value === null) return false;
+  const file = value as Record<string, unknown>;
+  const { language, content } = file;
+  if (file.name !== name || typeof content !== "string" || typeof language !== "string"
+      || !["html", "markdown", "json"].includes(language)) return false;
+  const document = await vscode.workspace.openTextDocument({ content, language });
+  if (!isCurrent()) return false;
+  await vscode.window.showTextDocument(document, { preview: true, viewColumn: vscode.ViewColumn.Beside });
+  await vscode.commands.executeCommand(READ_ONLY);
+  return true;
+}
 
 // The folders of the Attempts of the object held that no Assessment cites: "`open` refuses any path under that Attempt's folder" (D-143,
 // correction 1). An Attempt is cited when an Assessment holds the `observation_set_id` the read gives the Attempt.
