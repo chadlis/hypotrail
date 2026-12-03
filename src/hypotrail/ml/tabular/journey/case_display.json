@@ -13,7 +13,8 @@
       "target_column": "mpg",
       "prediction_moment": "When technical characteristics are fixed, before measuring fuel efficiency",
       "timeline": {
-        "column_signature": "dab9cde2add4e204008f76d1be7031101ee44a26f10825750e5463f4cc0677cc",
+        "column_signature": "bfc717f18944ccd35514ef2b1c1435974edb4f76e6f791fcc5a4f2e085323c76",
+        "split_order_column": "model_year",
         "chart": {
           "milestones": [
             {

@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from hypotrail.ml.tabular import journey, step_cards
 
 WORKLOAD = Path(__file__).resolve().parents[1] / "examples" / "auto_mpg" / "workload.json"
@@ -75,3 +77,15 @@ def test_timeline_preserves_the_pinned_chart_before_and_after_adoption():
         if expected["decided"]:
             evidence.rows["prediction_time"] = {"decision": {"option": step_cards.adoption_label()}}
         assert step_cards.f_moment(evidence)["chart_data"] == expected
+
+
+@pytest.mark.parametrize("change", ["order", "group"])
+def test_timeline_falls_back_when_its_ordering_or_groups_change(change):
+    evidence = _case_evidence()
+    if change == "order":
+        evidence.declaration.pop("split_order_column")
+    else:
+        evidence.declaration["columns"]["weight"]["group"] = "A custom group"
+
+    assert step_cards.f_moment(evidence)["variant"] == "no_timeline"
+    assert step_cards.f_split_sealed(evidence)["variant"] == "strata"

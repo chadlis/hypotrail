@@ -373,8 +373,9 @@ def f_moment(x: Evidence) -> Fill:
         timeline
         and at_declared_moment
         and x.declaration["prediction_moment"] == case["prediction_moment"]
+        and x.declaration.get("split_order_column") == timeline["split_order_column"]
         and canonical.digest({
-            name: [column["role"], column["availability"]["value"], column["availability"]["status"]]
+            name: [column["role"], column.get("group"), column["availability"]["value"], column["availability"]["status"]]
             for name, column in columns.items()
         }) == timeline["column_signature"]
     ):
