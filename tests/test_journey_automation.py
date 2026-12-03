@@ -1,0 +1,69 @@
+"""Exercise the automatic tabular Journey using only a Development export."""
+
+import csv
+import json
+
+from _parity_late_walk import FOLDS, _rows
+from _study_helpers import EXAMPLES
+from test_final_test_gate import command
+from test_tabular_run import authorize_export
+
+from hypotrail.core import canonical, decisions, write_journal
+from hypotrail.ml.tabular import final_test
+
+
+def test_an_automatic_walk_stops_sealed_and_each_default_can_be_reviewed(tmp_path, monkeypatch):
+    rows = _rows()
+    examples = tmp_path / "examples"
+    directory = examples / "auto_mpg"
+    directory.mkdir(parents=True)
+    declaration = json.loads((EXAMPLES / "auto_mpg" / "workload.json").read_bytes())
+    roster = ("row_id,partition,fold\n" + "".join(f"{row['row_id']},dev,{row['fold']}\n" for row in rows)
+              + "sealed-a,public_check,\nsealed-b,public_check,\n").encode()
+    assignment = tmp_path / "assignment.csv"
+    assignment.write_bytes(roster)
+    declaration["memberships"] = {"sha256": canonical.sha256_hex(roster), "dev": len(rows), "public_check": 2, "folds": FOLDS}
+    (directory / "workload.json").write_bytes(canonical.dumps(declaration))
+    development = tmp_path / "development.csv"
+    with development.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, ["row_id", "fold", *declaration["columns"]], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    authorize_export(monkeypatch, development)
+    monkeypatch.delenv("HYPOTRAIL_TABULAR_FINAL_FILE", raising=False)
+    monkeypatch.delenv("HYPOTRAIL_TABULAR_FINAL_SHA256", raising=False)
+
+    study = tmp_path / "study"
+    command("init", "--workload", "auto_mpg", "--examples-dir", examples, "--study", study,
+            "--memberships-file", assignment, "--automation", "until_final_test")
+    view = command("journey", "--study", study, "--part", "all")
+    assert view["steps"]["current"]["step"] == "final_test"
+    automated = decisions.history(study)
+    assert len(automated) >= 8
+    assert all(row["author"] == "proxy" and row["source"] == "journey default" for row in automated)
+    assert not any(row["question_id"] in ("journey:final_test", "journey:conclusion") for row in automated)
+    assert final_test.recorded_opening(write_journal.entries(study)) is None
+
+    for index, proxy in enumerate(automated):
+        current = command("journey", "--study", study, "--part", "pause")
+        pause = current["pause"]
+        assert pause["kind"] == "decision"
+        assert proxy["decision_id"] in pause["cited_ids"]
+        assert not any(option["recommended"] for option in pause["options"])
+        words = f"I reviewed the recorded choice for {proxy['question_id']}."
+        arguments = ("--option", "adopt")
+        if proxy["question_id"] == "journey:success_criterion":
+            arguments = ("--option", "change", "--value", "0.2")
+        result = command("journey", "answer", "--study", study, "--pause", pause["id"], *arguments,
+                         "--channel", "chat_relayed", "--words", words, "--request-id", f"review-{index}",
+                         "--read-sequence", str(current["write_sequence"]))
+        record = result["decision"]
+        assert record["author"] == "human" and record["question_id"] == proxy["question_id"]
+        assert record["words"]["texts"] == [words] and proxy["decision_id"] in record["cited_ids"]
+        if arguments[1] == "change":
+            assert record["option_id"] != proxy["option_id"]
+
+    final = command("journey", "--study", study, "--part", "all")
+    assert final["automation"]["to_review"] == []
+    assert final["pills"]["final_test"]["state"] == "sealed"
+    assert final_test.recorded_opening(write_journal.entries(study)) is None
