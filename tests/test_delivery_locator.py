@@ -2,6 +2,7 @@
 
 import pytest
 
+from _parity_late_walk import answer, read_pause
 from _study_helpers import run_json
 from test_final_test_gate import _development_study, command, sequence
 
@@ -46,3 +47,17 @@ def test_the_delivery_locator_checks_receipt_identity_name_digest_and_file_type(
     code, failure, _ = locate()
     assert code != 0 and failure["error"]["code"] == "DELIVERY_FILE_UNAVAILABLE"
     assert write_journal.entries(study) == before
+
+
+def test_the_delivery_state_cites_the_first_later_write(tmp_path, monkeypatch):
+    study, _ = _development_study(tmp_path, monkeypatch)
+    output = tmp_path / "lesson.html"
+    command("report", "--study", study, "--lesson", "--out", output, "--read-sequence", str(sequence(study)))
+    [current] = command("journey", "--study", study, "--part", "path")["deliverables"]
+    assert current["status"] == "current" and "stale_since_sequence" not in current
+    assert answer(study, read_pause(study), option="continue", request_id="later-write")[0] == 0
+    [stale] = command("journey", "--study", study, "--part", "path")["deliverables"]
+    later = stale["stale_since_sequence"]
+    assert stale["status"] == "stale"
+    assert later == current["completed_sequence"] + 1
+    assert write_journal.entries(study)[later - 1]["request_id"] == "later-write"

@@ -39,7 +39,7 @@ def test_deliverables_report_their_source_and_age(tmp_path, monkeypatch):
     handoff = [{"name": "handoff.md", "sha256": canonical.sha256_hex(b"invented handoff")}]
     handoff_completed = plant(study, "handoff", handoff)
     later = path()
-    assert later["deliverables"][0] == {**current, "status": "stale"}
+    assert later["deliverables"][0] == {**current, "status": "stale", "stale_since_sequence": completed + 1}
     assert later["deliverables"][1]["completed_sequence"] == handoff_completed
     assert later["deliverables"][1]["status"] == "current"
     assert later["after"]["handoff"] == later["deliverables"][1]
