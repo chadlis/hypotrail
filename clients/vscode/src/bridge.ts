@@ -219,6 +219,23 @@ export function advanceJourney(root: string, study: string, readSequence: number
   return start(root, args, contract.write_timeout_ms, { HYPOTRAIL_RUN_TOOL: "1" }, undefined, true);
 }
 
+// Native report buttons can publish recorded evidence with an Exposure. Give this
+// process only the fixed delivery command and no binding to the final partition.
+export async function publishJourneyDelivery(
+  root: string, study: string, kind: "lesson" | "handoff", out: string, sequence: number,
+): Promise<Outcome> {
+  const outcome = await start(root, [
+    "report", `--study=${study}`, kind === "lesson" ? "--lesson" : "--handoff", `--out=${out}`,
+    `--read-sequence=${sequence}`, "--json",
+  ], contract.write_timeout_ms, {
+    HYPOTRAIL_RUN_TOOL: undefined,
+    HYPOTRAIL_RUN_TOOL_RECEIPT: undefined,
+    HYPOTRAIL_TABULAR_FINAL_FILE: undefined,
+    HYPOTRAIL_TABULAR_FINAL_SHA256: undefined,
+  });
+  return outcome.outcome === "no_answer" ? { ...outcome, note: contract.write_no_answer_words } : outcome;
+}
+
 // Starts one command of the run tool, with the arguments the tool built after the first ones, and the write's limits. One call starts at
 // most one process, whatever its outcome: the bridge never starts a command again.
 export async function runCommand(root: string, args: string[]): Promise<Outcome> {
