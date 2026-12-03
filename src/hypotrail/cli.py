@@ -1249,26 +1249,36 @@ def _journey(args) -> int:
     elif args.quality_part is not None or args.at_sequence is not None:
         args.journey_parser.error("Select --part preparation-quality or data-card to read a fold.")
     picked = None
-    if args.part == "pause" and args.step == "current" and args.value is not None and journey.argument_error(
-        args.step, args.value, part=args.part,
-    ):
-        # The journey itself names the pause that waits: a value it offers is read at that step, and any other is refused there.
-        waiting = journey.read(
-            args.study, spec, workload, part="pause", since=None, language=args.lang, step="current", value=None,
+    prefetched = None
+    if args.part == "pause" and args.step == "current" and args.value is not None:
+        named = journey.argument_error(args.step, args.value, part=args.part) is not None
+        # The waiting pause supplies the offer. An invalid selection never enters the selected-value read.
+        current_read = journey.read(
+            args.study, spec, workload, part="pause", since=args.since if named else None, language=args.lang,
+            step="current", value=None,
             quality_part=None, at_sequence=None,
-        )["pause"] or {}
+        )
+        waiting = current_read["pause"] or {}
         offered = [option["id"] for option in waiting.get("choice_options") or ()]
-        if not offered or waiting.get("kind") not in ("choice", "decision"):
-            args.journey_parser.error("This pause has no choice value")
-        # A pause with `choice_max` offers parts that compose one value; its own step checks the composed set.
-        if args.value not in offered and not (waiting.get("choice_max") and args.value.startswith("variants:")):
-            args.journey_parser.error("That value is not offered at this pause")
-        picked = args.step = waiting["id"]
+        shown = (waiting.get("value") or {}).get("id")
+        if not named:
+            if waiting.get("id") != "success_criterion" or args.value not in offered:
+                args.journey_parser.error("This pause has no choice value")
+        elif waiting.get("id") in ("error_metric", "preprocessing") and waiting.get("kind") == "decision" and shown == args.value:
+            prefetched = current_read
+            args.value = None
+        else:
+            if not offered or waiting.get("kind") not in ("choice", "decision"):
+                args.journey_parser.error("This pause has no choice value")
+            # A pause with `choice_max` offers parts that compose one value; its own step checks the composed set.
+            if args.value not in offered and not (waiting.get("choice_max") and args.value.startswith("variants:")):
+                args.journey_parser.error("That value is not offered at this pause")
+            picked = args.step = waiting["id"]
     if error := journey.argument_error(args.step, args.value, part=args.part):
         args.journey_parser.error(error)
     if args.part in ("data", "evidence") and not args.json:
         args.journey_parser.error("The data and evidence parts are read with --json.")
-    read = journey.read(
+    read = prefetched if prefetched is not None else journey.read(
         args.study, spec, workload, part=args.part, since=args.since, language=args.lang,
         step=args.step, value=args.value, quality_part=args.quality_part, at_sequence=args.at_sequence,
         opening_history=args.opening_history,
@@ -1428,7 +1438,7 @@ def _journey_answer(args) -> int:
     def prepare(recorded):
         question_id = f"journey:{args.pause}"
         option_id = args.option
-        if recorded is not None and recorded.get("source") == guide.AUTOMATION_REVIEW_SOURCE:
+        if recorded is not None and recorded.get("source") in guide.AUTOMATION_ANSWER_SOURCES:
             if args.delegated:
                 raise requests.conflict_between_decisions(args.request_id, recorded["decision_id"], ["source"])
             history = decisions.history(args.study, question_id=question_id)
@@ -1542,7 +1552,7 @@ def _journey_answer(args) -> int:
         args.study, author="human", request_id=args.request_id, read_sequence=read_sequence, prepare_answer=prepare,
     )
     view = read_pause()
-    step_id = args.pause if record.get("source") == guide.AUTOMATION_REVIEW_SOURCE else record["question_id"].removeprefix("journey:")
+    step_id = record["question_id"].removeprefix("journey:")
     step_name = next((row["name"] for row in view["steps"]["list"] if row["step"] == step_id), None)
     if step_name is None:
         step_name = journey.step_name(step_id)
@@ -1936,12 +1946,11 @@ def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_p
 
     if proxy is None:
         raise _advance_refusal("PAUSE_NOT_WAITING", "Review the next recorded default before answering another pause.")
-    if args.channel != decisions.CHAT_RELAYED or not any(text.strip() for text in args.words):
+    if args.option in ("change", "explain"):
+        raise _advance_refusal("OPTION_RECORDS_NOTHING", "Show the recorded choice and the offered alternatives.")
+    if args.option != "adopt" or args.channel != decisions.CHAT_RELAYED or not any(text.strip() for text in args.words):
         raise _advance_refusal("OPTION_NOT_OFFERED", "Review the default in your own words.")
-    adoption = args.option == "adopt" and args.value is None
-    change = args.option == "change" and args.value is not None
-    if not adoption and not change:
-        raise _advance_refusal("OPTION_RECORDS_NOTHING", "Adopt the recorded value or name what you change.")
+    adoption = args.value is None or args.value == proxy["option_id"]
     if recorded is not None:
         same = recorded["option_id"] == proxy["option_id"] if adoption else (
             recorded["option_id"] == args.value or args.pause == "success_criterion"
@@ -1956,7 +1965,9 @@ def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_p
         chosen = next((choice for choice in review_pause["choice_options"] if choice["id"] == args.value), None)
         if chosen is None:
             raise _advance_refusal("OPTION_NOT_OFFERED", "Choose a different value that this step offers.")
-        selection = {**proxy, "option": chosen["label"], "option_id": chosen["id"], "question": review_pause["question"]}
+        restatement = chosen.get("review_restatement", chosen["label"])
+        closed = review_pause["question"].rsplit("\n\n", 1)[-1]
+        selection = {**proxy, "option": chosen["label"], "option_id": chosen["id"], "question": f"{restatement}\n\n{closed}"}
     else:
         named = read_pause(step=args.pause)["pause"]
         chosen = None if named is None else (
@@ -1966,12 +1977,10 @@ def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_p
         if chosen is None or chosen["option_id"] == proxy["option_id"]:
             raise _advance_refusal("OPTION_NOT_OFFERED", "Choose a different value that this step offers.")
         selection = chosen
-    question_id = proxy["question_id"]
-    if adoption:
-        question_id = recorded["question_id"] if recorded is not None else f"{guide.AUTOMATION_REVIEW_PREFIX}{args.pause}"
     return {
         "question": selection["question"], "option": selection["option"], "option_id": selection["option_id"],
-        "question_id": question_id, "author": "human", "source": guide.AUTOMATION_REVIEW_SOURCE,
+        "question_id": proxy["question_id"], "author": "human",
+        "source": guide.AUTOMATION_ADOPTION_SOURCE if adoption else guide.AUTOMATION_CHANGE_SOURCE,
         "cited_ids": sorted(set(selection["cited_ids"]) | {proxy["decision_id"]}),
         "words": {"texts": args.words, "channel": args.channel, "by": None, "authenticated": False},
     }
@@ -2235,7 +2244,7 @@ def _journey_choice(study, spec, pause, option_id):
 def _decide(args) -> int:
     from hypotrail.core import decisions, journey as guide
 
-    if args.source in (guide.AUTOMATION_SOURCE, guide.AUTOMATION_REVIEW_SOURCE):
+    if args.source in (guide.AUTOMATION_SOURCE, *guide.AUTOMATION_ANSWER_SOURCES):
         raise _advance_refusal("OPTION_NOT_OFFERED", "Record automatic defaults and their review through the Journey.")
 
     record, replayed = decisions.decide(

@@ -22,6 +22,7 @@ test("the Journey panel warns when automatic Decisions still need review", async
   assert.ok(address);
   const page = await livePage(t, address, panel, panel.documents[0], 420, 700);
   await until(page.evaluate, `document.querySelector('[data-block="progress"]')`);
-  assert.equal(await page.evaluate(`document.querySelector('[data-block="automation-review"]')?.textContent`), warning);
+  assert.equal(await page.evaluate(`document.querySelector('[data-block="header"] [role="status"][data-automation-review]')?.textContent`), warning);
+  assert.equal(await page.evaluate(`document.querySelector('main [data-automation-review], main [data-block="automation-review"]') === null`), true);
   page.stop();
 });

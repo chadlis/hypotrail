@@ -179,17 +179,19 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   if (pause.automatic_review === true) {
     const option = records(pause.options).find((candidate) => candidate.id === option_id);
     const alternative = records(pause.choice_options).find((candidate) => candidate.id === value_id);
-    if (option_id === "explain" || (option_id === "change" && value_id === undefined)) {
+    if (option_id === "explain" || option_id === "change") {
       return { code: "OPTION_RECORDS_NOTHING", message: "Show the recorded choice and the offered alternatives." };
     }
-    let reviewLabel = nonempty(alternative?.label) ? alternative.label : undefined;
+    let reviewLabel = nonempty(alternative?.review_restatement) ? alternative.review_restatement
+      : nonempty(alternative?.label) ? alternative.label : undefined;
     if (reviewLabel === undefined && value_id !== undefined && composed(pause, value_id)) {
       const selected: string[] = JSON.parse(value_id.slice("variants:".length));
       reviewLabel = records(pause.choice_options).filter((choice) => selected.includes(String(choice.id)))
         .map((choice) => String(choice.label)).join(", ");
     }
     if (!nonempty(option?.label) || !words?.some((word) => stripSpaces(word) !== "") || restatement !== undefined || moment_message !== undefined
-        || (option_id === "adopt" ? value_id !== undefined : option_id !== "change" || !nonempty(reviewLabel))) {
+        || option_id !== "adopt"
+        || (value_id !== undefined && value_id !== object(pause.value)?.id && !nonempty(reviewLabel))) {
       return unoffered;
     }
     return {

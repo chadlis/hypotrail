@@ -68,18 +68,20 @@ test("the chat tool confirms and records a person's change to an automatic choic
     id: "model_choice", automatic_review: true,
     position: { step_id: "model_choice", n: 12, total: 14 },
     value: { id: "linear", words: [{ text: "Linear regression" }] },
-    choice_options: [{ id: "mean_baseline", label: "Keep the baseline" }],
+    choice_options: [{ id: "mean_baseline", label: "Keep the baseline", review_restatement: "Choose the mean baseline." }],
   });
-  const calls = recorder(t, review, review, success);
+  const calls = recorder(t, review, review, review, success);
   const words = ["I want to keep the baseline."];
-  const args = { study, pause_id: "model_choice", option_id: "change", value_id: "mean_baseline", read_sequence: 8, words };
+  const args = { study, pause_id: "model_choice", option_id: "adopt", value_id: "mean_baseline", read_sequence: 8, words };
+  assert.match(await invokeAlone(TOOL, { ...args, option_id: "change" }), /OPTION_RECORDS_NOTHING/);
+  assert.equal(calls.length, 1);
   const prepared = await toolOf(TOOL).prepareInvocation!({ input: args }, {}) as { confirmationMessages: { message: string } };
-  assert.match(prepared.confirmationMessages.message, /Keep the baseline/);
+  assert.match(prepared.confirmationMessages.message, /Choose the mean baseline\./);
   assert.deepEqual(JSON.parse(await invokeAlone(TOOL, args)), answered);
-  assert.equal(calls.length, 3);
-  assert.ok(calls[2].args.includes("--option=change"));
-  assert.ok(calls[2].args.includes("--value=mean_baseline"));
-  assert.ok(calls[2].args.includes(`--words=${words[0]}`));
+  assert.equal(calls.length, 4);
+  assert.ok(calls[3].args.includes("--option=adopt"));
+  assert.ok(calls[3].args.includes("--value=mean_baseline"));
+  assert.ok(calls[3].args.includes(`--words=${words[0]}`));
 });
 
 for (const words of [undefined, ["  Yes, keep that exact split.\n", "--A second message 🚲."]] as const) {
