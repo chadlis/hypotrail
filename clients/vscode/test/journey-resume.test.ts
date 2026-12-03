@@ -6,7 +6,7 @@ import { FIRST, invokeAlone, toolOf, workspace } from "./tools-harness";
 const RUN = "hypotrail_run";
 const READ = "hypotrail_read_study";
 const attempt = "one-interrupted-development-fit";
-const words = ["Record the baseline run as interrupted, please."];
+const words = ["Record the baseline fit as interrupted, please.", "Keep public_check sealed."];
 const stopped = "The mean baseline stopped before it finished: its outcome is unknown.";
 const preview = exit(0, JSON.stringify({
   ok: true, write_sequence: 8, todo: [{ kind: "execution", runs: [
@@ -24,6 +24,18 @@ test("recovery confirms the person's exact words and starts only the recover wri
   assert.equal(JSON.parse((await invokeAlone(RUN, input)).split("\n").at(-1)!).attempt.technical_status, "interrupted");
   assert.equal(calls.length, 3);
   assert.deepEqual(calls[2].args, [...FIRST, "recover", `--study=${study}`, `--attempt=${attempt}`, "--read-sequence=8", "--words-stdin", "--json"]);
+});
+
+test("recovery keeps the live and held-out refusals on the Attempt identifier", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const calls = recorder(t);
+  for (const [id, code] of [["hold-public_check", "PUBLIC_CHECK_REFUSED"], ["external-llm_live", "LIVE_MODE_REFUSED"]]) {
+    const text = await invokeAlone(RUN, {
+      study, command: "recover", arguments: [`--attempt=${id}`, `--words=${JSON.stringify(words)}`], read_sequence: 8,
+    });
+    assert.ok(text.startsWith(`Refused (${code}):`), text);
+  }
+  assert.equal(calls.length, 0);
 });
 
 test("recovery refuses a stale confirmation before starting the writer", async (t) => {

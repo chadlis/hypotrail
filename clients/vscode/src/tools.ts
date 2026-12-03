@@ -544,6 +544,10 @@ function buildRecovery(list: string[], sequence: unknown, names: string[]): Buil
   if ("refusal" in parsedOptions) return parsedOptions;
   const options = new Map(parsedOptions.options);
   const attempt = options.get("--attempt");
+  if (!options.has("--words")) return refused("COMMAND_NOT_ALLOWED", "Recovery through the guide requires the person's exact messages.");
+  const identifier = bare(attempt ?? "");
+  if (identifier.includes("llmlive")) return refused("LIVE_MODE_REFUSED", "The guide never recovers a paid live Attempt.");
+  if (identifier.includes("publiccheck")) return refused("PUBLIC_CHECK_REFUSED", "The guide never recovers an Attempt on the held-out pass.");
   let words: unknown;
   try { words = JSON.parse(options.get("--words") ?? "null"); } catch { words = null; }
   if (!attempt?.trim() || !Array.isArray(words) || !words.length

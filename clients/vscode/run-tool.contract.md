@@ -87,16 +87,16 @@ For the scans of live Mode and protected Partitions, an argument or Partition va
 | Code | When |
 |---|---|
 | `STUDY_NOT_FOUND` | `study` is not the absolute path of one of the Studies the walk finds in the workspace. |
-| `COMMAND_NOT_ALLOWED` | `command` is not exactly one of the eight commands of the input: `decide`, `deviation`, `init`, `status`, `figures`, `data` and `spike` included, and any other spelling. |
+| `COMMAND_NOT_ALLOWED` | `command` is not exactly one of the eight commands of the input: `decide`, `deviation`, `init`, `status`, `figures`, `data` and `spike` included, and any other spelling. Guided recovery without the person’s messages also has this refusal. |
 | `IMPORT_REFUSED` | `command` is `import`: a person runs an Import through the CLI, since no read gives the Partition of an Import's population before it is recorded. |
 | `ARGUMENTS_NOT_VALID` | `arguments` is not a list of strings. |
-| `LIVE_MODE_REFUSED` | For commands other than `recover`, an argument holds `llmlive` once normalized. Or, for `run` with `agent` first, an option name that is not exactly one of its row's names is a prefix, in any case, of an option that only `llm_live` takes: `--partition`, `--repeats`, `--model`, `--cases`, `--episode-cost-limit-usd` or `--price-list`. Or the value of `--mode` is not `scripted_fixture`. |
-| `PUBLIC_CHECK_REFUSED` | For commands other than `recover`, an argument holds `publiccheck` once normalized. |
+| `LIVE_MODE_REFUSED` | An argument holds `llmlive` once normalized. For `recover` the scan applies to the Attempt id. Or, for `run` with `agent` first, an option name that is not exactly one of its row's names is a prefix, in any case, of an option that only `llm_live` takes: `--partition`, `--repeats`, `--model`, `--cases`, `--episode-cost-limit-usd` or `--price-list`. Or the value of `--mode` is not `scripted_fixture`. |
+| `PUBLIC_CHECK_REFUSED` | An argument holds `publiccheck` once normalized. For `recover` the scan applies to the Attempt id. |
 | `ARGUMENTS_NOT_VALID` | For `run`, the first argument is neither `ml` nor `agent`. |
 | `ARGUMENTS_NOT_VALID`, `OPTION_NOT_ALLOWED` | The options are read in the order given, and the first that fails gives its code. An argument that is not an option stands where no value is taken, or an option of its command's row has no value: `ARGUMENTS_NOT_VALID`. An option is not one of its command's row: `OPTION_NOT_ALLOWED`, with `--study`, `--json`, `--read-sequence`, `--examples-dir`, `--help`, `-h` and every shortened name included. |
 | `OPTION_REPEATED` | An option is given more than once. |
 | `RANKING_HELD_OUT_REFUSED` | The value of `--partition` is `heldout` once normalized. |
-| `ARGUMENTS_NOT_VALID` | Recovery is missing an Attempt id or a valid list of the person’s messages. |
+| `ARGUMENTS_NOT_VALID` | Recovery is missing an Attempt id or its message list is malformed. |
 | `READ_SEQUENCE_MISSING` | The command is not `profile`, and `read_sequence` is not an integer of 0 or more. |
 | `RANKING_HELD_OUT_REFUSED`, `STATUS_UNREADABLE` | For `assess`, `compare` and `report`, the read of the Study did not succeed. A protected ranking refusal keeps its code. Other unsuccessful reads give `STATUS_UNREADABLE`. |
 | `PUBLIC_CHECK_REFUSED` | For `assess`, `compare` and `report`, an Attempt the command would touch has the Partition `public_check` (D-174 item 4; D-165 item 3: "The chat is allowed at every station except the held-out pass."). |
