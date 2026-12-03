@@ -1446,7 +1446,7 @@ def _journey_answer(args) -> int:
                 identifier = pending[0]["decision_id"]
                 proxy = next((row for row in decisions.history(args.study, question_id=question_id)
                               if row["decision_id"] == identifier), None)
-                return _automatic_review_answer(args, read_pause, proxy)
+                return _automatic_review_answer(args, read_pause, proxy, review_pause=pause)
             criterion = None
             if (
                 args.pause == "success_criterion" and args.option == "adopt" and args.value is not None
@@ -1914,7 +1914,7 @@ def _automatic_choice(study, spec, pause):
     return selected
 
 
-def _automatic_review_answer(args, read_pause, proxy, recorded=None):
+def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_pause=None):
     from hypotrail.core import decisions, journey as guide, requests
 
     if proxy is None:
@@ -1934,23 +1934,19 @@ def _automatic_review_answer(args, read_pause, proxy, recorded=None):
         selection = recorded
     elif adoption:
         selection = proxy
-    elif args.pause == "model_choice":
-        proposal = read_pause(step=args.pause, value=args.value)["pause"]
-        if not proposal or not proposal.get("automatic_review") or (proposal.get("value") or {}).get("id") != args.value:
+    else:
+        offered = {option["id"] for option in review_pause.get("choice_options", ())}
+        composed = args.pause == "model_variant" and review_pause.get("choice_max") and _typed_proposal(args.pause, args.value)
+        if args.value not in offered and not composed:
+            raise _advance_refusal("OPTION_NOT_OFFERED", "Choose a different value that this step offers.")
+        proposal = read_pause(step=args.pause, value=args.value, marked_preparation=args.pause == "preprocessing")["pause"]
+        selected = ((proposal or {}).get("value") or {}).get("id")
+        if not selected or selected == proxy["option_id"] or not proposal.get("automatic_review"):
             raise _advance_refusal("OPTION_NOT_OFFERED", "Choose a different value that this step offers.")
         selection = {
-            "question": proposal["question"], "option": guide.adoption_label(), "option_id": args.value,
+            "question": proposal["question"], "option": guide.adoption_label(), "option_id": selected,
             "cited_ids": proposal["cited_ids"], "restatement_by": proposal.get("restatement_by"),
         }
-    else:
-        named = read_pause(step=args.pause)["pause"]
-        chosen = None if named is None else (
-            _criterion_reply(named, args.value, read_pause) if named["kind"] == "choice"
-            else _verified_journey_proposal(named, args.value, read_pause)
-        )
-        if chosen is None or chosen["option_id"] == proxy["option_id"]:
-            raise _advance_refusal("OPTION_NOT_OFFERED", "Choose a different value that this step offers.")
-        selection = chosen
     question = selection["question"]
     if recorded is None and selection.get("restatement_by") == "guide":
         if args.restatement is None:
