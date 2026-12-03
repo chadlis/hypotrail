@@ -87,6 +87,12 @@ def render(reads: dict) -> tuple[dict[str, bytes], set[str]]:
     limits = [
         item["text"] for item in journey["pills"]["defensible"].get("items", ()) if item.get("text")
     ]
+    conclusion = (journey.get("claims") or {}).get("conclusion") or {}
+    revision = journey.get("criterion_revision") or {}
+    if conclusion.get("status") == "exploratory" or revision.get("status") == "exploratory":
+        limits.append("Conclusion: exploratory")
+        if note := revision.get("note"):
+            limits.append(note)
     pack = {"write_sequence": journey["write_sequence"], "decisions": decisions,
             "citations": list(citations.values()), "limits": limits}
 
