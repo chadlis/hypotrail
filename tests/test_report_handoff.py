@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from _parity_late_walk import answer, read_pause
 from _study_helpers import run_json
 from test_final_test_gate import _development_study, command, sequence
@@ -59,3 +61,31 @@ def test_handoff_includes_automatic_options_and_cites_interval_ends_and_derived_
     assert citations == {"tabular.models.candidate.mae": 3, "tabular.models.candidate.intervals.mae.low": 2.5,
                          "tabular.models.candidate.intervals.mae.high": 3.5, "derived.criterion_bound": 4}
     assert cited == {record_id}
+
+
+@pytest.mark.parametrize("warning", ["Conclusion: exploratory", "criterion revised after the final test was opened"])
+def test_handoff_keeps_the_late_criterion_limits_in_both_formats(warning):
+    from hypotrail.report.handoff import render
+
+    words = "Keep the conclusion as I wrote it."
+    journey = {"write_sequence": 30, "steps": {"list": []}, "cards": {"steps": []},
+               "pills": {"defensible": {"items": [{"text": "Existing limit."}]}}}
+    reads = {
+        "journey": journey, "evidence": {"values": {"byId": {}}},
+        "decisions": {"decisions": [{"decision_id": "decision-1", "question_id": "journey:conclusion",
+                                    "level": "relayed", "words": {"texts": [words]}}]},
+    }
+    files, _ = render(reads)
+    assert json.loads(files["handoff.json"])["limits"] == ["Existing limit."]
+    assert warning.encode() not in files["handoff.md"]
+
+    journey["claims"] = {"conclusion": {"status": "exploratory"}}
+    journey["criterion_revision"] = {
+        "note": "criterion revised after the final test was opened", "status": "exploratory",
+    }
+    files, _ = render(reads)
+    pack = json.loads(files["handoff.json"])
+    assert pack["decisions"][0]["words"]["texts"] == [words]
+    assert words.encode() in files["handoff.md"]
+    assert warning in pack["limits"]
+    assert warning.encode() in files["handoff.md"]
