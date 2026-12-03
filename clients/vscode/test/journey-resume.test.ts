@@ -101,12 +101,18 @@ test("a fresh next-day chat discovers the Study's earlier chat read", async (t) 
     get: (key: string) => store.get(key), update: async (key: string, value: unknown) => { store.set(key, value); },
   } } as never);
   const pause = success({ ok: true, write_sequence: 10, steps: { recap: "The plan, in order.", list: [] }, pause: null });
-  const calls = recorder(t, pause, pause);
-  const first = JSON.parse((await invokeAlone(READ, { study })).split("\n")[1]);
-  assert.equal(first.resume_from, 8);
-  const later = JSON.parse((await invokeAlone(READ, { study })).split("\n")[1]);
-  assert.equal(later.resume_from, undefined);
-  assert.equal(calls.length, 2);
+  const refused = exit(2, JSON.stringify({ ok: false, error: { code: "STUDY_CHANGED" } }));
+  const recap = success({ ok: true, write_sequence: 10, steps: { recap: "The plan, in order.", list: [] },
+    since: [{ kind: "run_interrupted", text: stopped }] });
+  const calls = recorder(t, pause, pause, refused, pause, recap, pause);
+  const current = async () => JSON.parse((await invokeAlone(READ, { study })).split("\n")[1]);
+  assert.equal((await current()).resume_from, 8);
+  assert.equal((await current()).resume_from, 8);
+  assert.match(await invokeAlone(READ, { study, part: "resume", since: 8 }), /STUDY_CHANGED/);
+  assert.equal((await current()).resume_from, 8);
+  assert.match(await invokeAlone(READ, { study, part: "resume", since: 8 }), /The plan, in order/);
+  assert.equal((await current()).resume_from, undefined);
+  assert.equal(calls.length, 6);
 });
 
 test("a pending watcher refresh leaves the previous-day recap in the first delivered snapshot", async (t) => {

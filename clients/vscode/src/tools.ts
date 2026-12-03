@@ -358,7 +358,7 @@ function chatCards(cards: unknown): unknown {
 }
 
 export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
-  async invoke(options) {
+  async invoke(options, token) {
     const { study, track, step, value, station, fields, fold, at_sequence, since } = options.input;
     const requested = options.input.part;
     const part = requested === undefined ? (track === undefined ? "pause" : "lesson") : requested;
@@ -403,9 +403,17 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
       const read = await readJourney(ROOT, resolved.study, "all", undefined, undefined, since as number);
       if (read.outcome !== "success") return readRefusal(read);
       const steps = read.object.steps as { recap?: unknown } | undefined;
-      return readResult("Study recap and Since your last visit.", {
-        write_sequence: read.object.write_sequence, recap: steps?.recap, since: read.object.since,
-      });
+      const { write_sequence, since: changes } = read.object;
+      const now = new Date();
+      const line = "Study recap and Since your last visit.";
+      const result = { write_sequence, recap: steps?.recap, since: changes };
+      // Keep the prior day's cursor through a failed, cancelled or oversized recap read.
+      if (typeof write_sequence === "number" && previousDaySequence(chatVisits, resolved.study, write_sequence, now, "chat") === since
+          && typeof steps?.recap === "string" && Array.isArray(changes)
+          && !token?.isCancellationRequested && Buffer.byteLength(renderRead(line, result)) <= READ_LIMIT) {
+        await rememberVisit(chatVisits, resolved.study, write_sequence, now, "chat").catch(() => undefined);
+      }
+      return readResult(line, result);
     }
     const outcome = await readJourney(ROOT, resolved.study, part, step ?? (part === "pause" || part === "cards" ? "current" : undefined), value);
     if (outcome.outcome !== "success") {
@@ -425,7 +433,9 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
             || !Number.isSafeInteger(write_sequence) || write_sequence < 0) return pauseResult(outcome.object);
         const now = new Date();
         const previous = previousDaySequence(chatVisits, resolved.study, write_sequence, now, "chat");
-        await rememberVisit(chatVisits, resolved.study, write_sequence, now, "chat").catch(() => undefined);
+        if (previous === undefined && !token?.isCancellationRequested) {
+          await rememberVisit(chatVisits, resolved.study, write_sequence, now, "chat").catch(() => undefined);
+        }
         return pauseResult(outcome.object, previous);
       }
       case "cards": return readResult("Study cards.", { write_sequence, cards: chatCards(cards) });
