@@ -1246,6 +1246,7 @@ def _journey(args) -> int:
         args.journey_parser.error("Select --part preparation-quality or data-card to read a fold.")
     picked = None
     prefetched = None
+    marked_preparation = False
     if args.part == "pause" and args.step == "current" and args.value is not None:
         named = journey.argument_error(args.step, args.value, part=args.part) is not None
         # The waiting pause supplies the offer. An invalid selection never enters the selected-value read.
@@ -1261,6 +1262,7 @@ def _journey(args) -> int:
             if args.value not in offered and not (waiting.get("choice_max") and args.value.startswith("variants:")):
                 args.journey_parser.error("That value is not offered at this pause")
             picked = args.step = waiting["id"]
+            marked_preparation = picked == "preprocessing"
         elif not named:
             if waiting.get("id") != "success_criterion" or args.value not in offered:
                 args.journey_parser.error("This pause has no choice value")
@@ -1281,7 +1283,7 @@ def _journey(args) -> int:
     read = prefetched if prefetched is not None else journey.read(
         args.study, spec, workload, part=args.part, since=args.since, language=args.lang,
         step=args.step, value=args.value, quality_part=args.quality_part, at_sequence=args.at_sequence,
-        opening_history=args.opening_history,
+        opening_history=args.opening_history, marked_preparation=marked_preparation,
     )
     if args.part in ("data", "evidence"):
         # The panel's views of the registered values (#306): a JSON object, never a chat answer.
