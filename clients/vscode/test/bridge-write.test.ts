@@ -130,7 +130,7 @@ test("the bridge's exports are the test's list and the run tool's starter, both 
     assert.equal(env.HYPOTRAIL_TABULAR_FINAL_SHA256, undefined);
   }
   const commands = new Set(calls.map((call) => call.args[call.args.indexOf("hypotrail") + 1]));
-  assert.deepEqual([...commands].sort(), [...contract.reads, ...contract.writes, "journey", "numbers"].sort());
+  assert.deepEqual([...commands].sort(), [...contract.reads, ...contract.writes, "journey", "numbers", "recover"].sort());
 });
 
 test("the run tool's starter starts the arguments it is given whole, after the first ones, with the write's limits, no shell, and once", async (t) => {
