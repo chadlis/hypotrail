@@ -321,6 +321,7 @@ def test_a_closed_picker_or_cancelled_confirmation_reopens_the_same_picker():
         "In both cases, put that sentence once inside the reopened picker's visible question, "
         "after the panel line if present and before the rest of the pause."
     ) in instructions
+    assert "The limit on repeating an option menu applies to a typed reply that decides nothing." in instructions
 
 
 def test_planned_work_without_a_pause_does_not_ask_for_another_reply():
@@ -409,8 +410,8 @@ def test_the_data_card_preserves_a_counted_look_at_the_target():
 
 def test_the_data_card_fold_is_shown_before_the_picker():
     assert (
-        "Show the complete Data card fold under its returned title before opening the Data picker. "
-        "The brief first-step presentation does not replace the fold."
+        "At Data, show the complete fold under its returned title in the first-step presentation before opening the picker. "
+        "Keep the Data pause's digest in the picker question only."
     ) in guide()
 
 
