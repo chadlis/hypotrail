@@ -869,7 +869,13 @@ def read(
     hold_message = None
     if part in ("path", "all", "pause"):
         delegated = {record["decision_id"] for record in decisions.records(study) if record.get("source") == guide.DELEGATED_SOURCE}
-        holds = {item["cited_ids"][0]: item for item in deviations.in_force(study) if item.get("source") == guide.CONDITION_SOURCE}
+        holds = {}
+        for item in deviations.in_force(study):
+            if item.get("source") == guide.CONDITION_SOURCE:
+                holds.setdefault(item["cited_ids"][0], []).append({
+                    "label": "your condition on hold", "text": item["text"],
+                    "declared_deviation_id": item["declared_deviation_id"],
+                })
         held_names = []
         for row in steps["list"]:
             decision = row.get("decision") or {}
@@ -877,9 +883,7 @@ def read(
             if identifier in delegated:
                 decision["basis"] = "delegated"
             if identifier in holds:
-                condition = holds[identifier]
-                row["hold"] = {"label": "your condition on hold", "text": condition["text"],
-                               "declared_deviation_id": condition["declared_deviation_id"]}
+                row["holds"] = holds[identifier]
                 held_names.append(row["name"])
         if held_names:
             hold_message = copy["audience"]["guide_status"]["open_holds"].format(decisions=", ".join(held_names))

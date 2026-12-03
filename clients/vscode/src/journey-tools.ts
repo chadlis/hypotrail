@@ -220,8 +220,9 @@ function confirmation(ready: Ready): string {
   const where = position && nonempty(name) ? `Step ${position.n}/${position.total} · ${name}` : "Current step";
   const statement = ready.restatement ?? (text(object(ready.pause.value)?.words) || text(ready.pause.question));
   const mode = ready.words === undefined ? "picked" : "typed";
+  const recordedAs = ready.delegated ? "your delegated decision" : "your decision";
   return [where, statement, ...(ready.guided ? [GUIDE_PROVENANCE] : []), ...(ready.words ?? [ready.label]),
-    `Recorded as: your decision, ${mode} in the chat and relayed by the guide · not authenticated`].join("\n");
+    `Recorded as: ${recordedAs}, ${mode} in the chat and relayed by the guide · not authenticated`].join("\n");
 }
 
 export const answerTool: vscode.LanguageModelTool<AnswerInput> = {

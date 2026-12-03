@@ -442,6 +442,21 @@
       : null;
   }
 
+  function pathConditions(ctx: any) {
+    const marked = arr(ctx.snapshot.steps?.list)
+      .filter((step: any) => step.decision?.basis === 'delegated' || arr(step.holds).length);
+    if (!marked.length) return null;
+    return el('section', { 'data-anchor': 'path', 'data-block': 'path' }, [
+      el('h2', { text: C().anchors.path }),
+      el('ol', {}, marked.map((step: any) => el('li', { 'data-anchor': `path:${step.step}` }, [
+        el('strong', { text: step.name }),
+        step.decision?.basis === 'delegated' ? el('span', { 'data-basis': 'delegated', text: C().badges.delegated }) : null,
+        ...arr(step.holds).map((hold: any) => el('div', { 'data-condition': hold.declared_deviation_id }, [
+          el('span', { text: C().contents.hold }), el('blockquote', { text: hold.text }),
+        ])),
+      ]))),
+    ]);
+  }
   function render(snapshot: any, ctx: any) {
     const page = ctx.page;
     // Lot P (R51): the read-only What if? editor tab draws What if? only.
@@ -454,7 +469,7 @@
   }
 
   // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
-  const PAGE_BLOCKS: any[] = [automaticReview, todoBlock, sinceBlock, criterionRevision];
+  const PAGE_BLOCKS: any[] = [automaticReview, todoBlock, sinceBlock, criterionRevision, pathConditions];
 
   HT.register('page', { stage: 'v0', render });
 })(Hypotrail);

@@ -163,7 +163,7 @@ def recorded_decision(step_name: str, record: Mapping, value: Mapping | str, cop
     basis = decision_basis(record, value)
     return copy["card"].format(
         step_name=step_name, restatement=restatement, words=messages,
-        basis=copy[basis], mode=copy["picked" if picked else "typed"],
+        basis=copy.get(basis, basis), mode=copy["picked" if picked else "typed"],
     )
 
 
@@ -172,6 +172,8 @@ def decision_basis(record: Mapping, value: Mapping | str) -> str:
     (OLD commands.py:1666-1683)."""
     from hypotrail.core.journey_words import restates
 
+    if record.get("source") == DELEGATED_SOURCE:
+        return "delegated"
     words = record["words"]
     if words["channel"] == "chat_choice":
         return "endorsed"
