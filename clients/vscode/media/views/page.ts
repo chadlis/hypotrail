@@ -263,6 +263,7 @@
         ]) : null,
       ]),
       page && !ctx.loadError() ? progress(ctx, page) : null,
+      page && !ctx.loadError() ? automaticReview(ctx) : null,
       pop === 'more' ? morePopover(ctx, page) : null,
       pop === 'def' && h ? defensibilityPopover(ctx, h.defensibility) : null,
     ]);
@@ -438,7 +439,7 @@
   function automaticReview(ctx: any) {
     const message = ctx.snapshot.automation?.message;
     return typeof message === 'string' && message
-      ? el('p', { className: 'card alert', role: 'status', 'data-block': 'automation-review', text: message })
+      ? el('p', { className: 'card alert', role: 'status', 'data-automation-review': true, text: message })
       : null;
   }
 
@@ -454,7 +455,7 @@
   }
 
   // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
-  const PAGE_BLOCKS: any[] = [automaticReview, todoBlock, sinceBlock, criterionRevision];
+  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, criterionRevision];
 
   HT.register('page', { stage: 'v0', render });
 })(Hypotrail);
