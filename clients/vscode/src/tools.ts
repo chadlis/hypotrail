@@ -1,6 +1,6 @@
 // The three language-model tools Copilot chat calls: a read of the Study, with no side effect, the write of a Decision, and
 // the run tool, which starts one command of its contract (`run-tool.contract.md`) and may write records, never an act.
-// Each starts its processes through the bridge. The read serves one part and remembers the previous chat visit locally.
+// Each starts its processes through the bridge. The read serves one part of the Study.
 // It takes the Study the walk finds, or the folder given as `study` when the walk finds it; the write and the run tool take only
 // the folder given as `study`, when the walk finds it. Otherwise they refuse and start nothing.
 import * as vscode from "vscode";
@@ -8,8 +8,6 @@ import * as path from "node:path";
 import contract from "../contract.json";
 import { checkoutRoot, isLessonTrack, missingInputs, newRequestId, readJourney, readJourneyFold, readLesson, readStudy, readTrackLesson, recordDecision, recordInterruption, runCommand, type Outcome } from "./bridge";
 import { findStudies, workspaceFolders } from "./studies";
-import type { ThemeStore } from "./journey/controller";
-import { changesAfterVisit, isVisitSequence, previousDaySequence, rememberVisit } from "./journey/visits";
 
 type ReadInput = {
   study?: unknown;
@@ -21,6 +19,7 @@ type ReadInput = {
   fields?: unknown;
   fold?: unknown;
   at_sequence?: unknown;
+  since?: unknown;
   delegation?: unknown;
 };
 
@@ -293,10 +292,10 @@ export function interruptedRuns(todo: unknown) {
   });
 }
 
-function pauseResult(read: Record<string, unknown>, resume_available?: true): vscode.LanguageModelToolResult {
+function pauseResult(read: Record<string, unknown>): vscode.LanguageModelToolResult {
   const { write_sequence, steps, pause, revisable_criterion } = read;
   const line = summaryOf(read);
-  const body = { write_sequence, steps, pause, revisable_criterion, resume_available };
+  const body = { write_sequence, steps, pause, revisable_criterion };
   const runs = interruptedRuns(read.todo);
   if (!runs.length) return readResult(line, body);
   const full = renderRead(line, { ...body, todo: [{ kind: "execution", runs }] });
@@ -307,12 +306,12 @@ function pauseResult(read: Record<string, unknown>, resume_available?: true): vs
   for (const fields of [
     { ...body, todo: [{ ...marker, runs: compact }] },
     { ...body, todo: [{ ...marker, runs: compact.slice(0, 1) }] },
-    { write_sequence, revisable_criterion, resume_available, todo: [{ ...marker, runs: compact.slice(0, 1) }] },
+    { write_sequence, revisable_criterion, todo: [{ ...marker, runs: compact.slice(0, 1) }] },
   ]) {
     const text = renderRead(line, fields);
     if (Buffer.byteLength(text) <= READ_LIMIT) return answer(text);
   }
-  return readResult(line, { write_sequence, revisable_criterion, resume_available, todo: [marker] });
+  return readResult(line, { write_sequence, revisable_criterion, todo: [marker] });
 }
 
 function statusPart(read: Record<string, unknown>, fields: string[] | undefined): vscode.LanguageModelToolResult {
@@ -351,12 +350,19 @@ function chatCards(cards: unknown): unknown {
   return { ...(cards as Record<string, unknown>), steps };
 }
 
-export const packReadTool = (chatVisits: ThemeStore | undefined): vscode.LanguageModelTool<ReadInput> => ({
-  async invoke(options, token) {
-    const { study, track, step, value, station, fields, fold, at_sequence, delegation } = options.input;
+function isWriteSequence(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
+  async invoke(options) {
+    const { study, track, step, value, station, fields, fold, at_sequence, since, delegation } = options.input;
     const requested = options.input.part;
     const part = requested === undefined ? (track === undefined ? "pause" : "lesson") : requested;
     if (!isReadPart(part)) return readText("Choose pause, cards, path, glossary, status, lesson, fold or resume.");
+    if (part === "resume" ? !isWriteSequence(since) || !nonempty(study) : since !== undefined) {
+      return readText("For a resumed read, give part resume, the Study and its last Write sequence from this conversation as since.");
+    }
     if (delegation !== undefined && (typeof delegation !== "boolean" || part !== "pause")) {
       return readText("Use delegation only when reading a Journey pause.");
     }
@@ -393,24 +399,15 @@ export const packReadTool = (chatVisits: ThemeStore | undefined): vscode.Languag
       return outcome.outcome === "success" ? statusPart(outcome.object, fields) : readRefusal(outcome);
     }
     if (part === "resume") {
-      const read = await readJourney(ROOT, resolved.study, "all", undefined, undefined, 0);
+      const read = await readJourney(ROOT, resolved.study, "path", undefined, undefined, since as number);
       if (read.outcome !== "success") return readRefusal(read);
       const steps = read.object.steps as { recap?: unknown } | undefined;
       const { write_sequence, since: changes } = read.object;
-      const now = new Date();
-      const previous = previousDaySequence(chatVisits, resolved.study, write_sequence, now, "chat");
-      if (previous === undefined) return readText("This Study has no earlier chat visit to resume.");
-      const since = changesAfterVisit(changes, previous);
-      if (!isVisitSequence(write_sequence) || typeof steps?.recap !== "string" || since === undefined) {
+      if (!isWriteSequence(write_sequence) || !isWriteSequence(since) || write_sequence < since
+          || typeof steps?.recap !== "string" || !Array.isArray(changes)) {
         return readText("The Study did not return a usable recap and changes. Read it again before continuing.");
       }
-      const line = "Study recap and Since your last visit.";
-      const result = { write_sequence, recap: steps.recap, since };
-      // Keep the prior day's cursor through a failed, cancelled or oversized recap read.
-      if (!token?.isCancellationRequested && Buffer.byteLength(renderRead(line, result)) <= READ_LIMIT) {
-        await rememberVisit(chatVisits, resolved.study, write_sequence, now, "chat").catch(() => undefined);
-      }
-      return readResult(line, result);
+      return readResult("Study recap and Since your last visit.", { write_sequence, recap: steps.recap, since: changes });
     }
     const currentStep = step ?? (part === "pause" || part === "cards" ? "current" : undefined);
     const outcome = await readJourney(ROOT, resolved.study, part, currentStep, value, undefined, delegation === true);
@@ -426,22 +423,13 @@ export const packReadTool = (chatVisits: ThemeStore | undefined): vscode.Languag
 
     const { write_sequence, steps, cards, glossary, ledger, criterion_revision } = outcome.object;
     switch (part) {
-      case "pause": {
-        if (step !== undefined || value !== undefined || typeof write_sequence !== "number"
-            || !Number.isSafeInteger(write_sequence) || write_sequence < 0) return pauseResult(outcome.object);
-        const now = new Date();
-        const previous = previousDaySequence(chatVisits, resolved.study, write_sequence, now, "chat");
-        if (previous === undefined && !token?.isCancellationRequested) {
-          await rememberVisit(chatVisits, resolved.study, write_sequence, now, "chat").catch(() => undefined);
-        }
-        return pauseResult(outcome.object, previous === undefined ? undefined : true);
-      }
+      case "pause": return pauseResult(outcome.object);
       case "cards": return readResult("Study cards.", { write_sequence, cards: chatCards(cards) });
       case "path": return readResult("Study path.", { write_sequence, steps, ledger, criterion_revision });
       case "glossary": return readResult("Study glossary.", { write_sequence, glossary });
     }
   },
-});
+};
 
 // --- The run tool ---------------------------------------------------------------------------------------------------------------
 
@@ -475,6 +463,7 @@ export const RUN_REFUSALS = [
   ["ARGUMENTS_NOT_VALID", "OPTION_NOT_ALLOWED"],
   ["OPTION_REPEATED"],
   [RANKING_HELD_OUT_REFUSED],
+  ["ARGUMENTS_NOT_VALID"],
   ["READ_SEQUENCE_MISSING"],
   [RANKING_HELD_OUT_REFUSED, "STATUS_UNREADABLE"],
   ["PUBLIC_CHECK_REFUSED"],
@@ -538,7 +527,7 @@ function buildRecovery(list: string[], sequence: unknown, names: string[]): Buil
       || words.reduce((count, word) => count + [...word].length, 0) > contract.words_limit_characters) {
     return refused("ARGUMENTS_NOT_VALID", "Give --attempt and the person's exact messages as a JSON list in --words.");
   }
-  if (!isVisitSequence(sequence)) return refused("READ_SEQUENCE_MISSING", "Give the Write sequence of the current Study read.");
+  if (!isWriteSequence(sequence)) return refused("READ_SEQUENCE_MISSING", "Give the Write sequence of the current Study read.");
   return { recovery: { attempt, words, sequence } };
 }
 

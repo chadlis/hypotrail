@@ -57,8 +57,12 @@ def test_record_a_killed_fit_then_resume_and_retry_in_a_later_turn(tmp_path, mon
     assert json.loads(messages) == words
     assert receipt["attempt"] == manifest
 
-    returned = command("journey", "--study", study, "--part", "all", "--since", str(before["write_sequence"]))
-    assert returned["steps"]["recap"] == before["steps"]["recap"]
+    resumed = the_tool(tmp_path, {
+        "study": str(study), "part": "resume", "since": before["write_sequence"],
+    }, tool="hypotrail_read_study")
+    assert resumed["text"].startswith("Study recap and Since your last visit.")
+    returned = json.loads(resumed["text"].split("\n")[1])
+    assert returned["recap"] == before["steps"]["recap"]
     assert [(change["kind"], change["engine_text"]) for change in returned["since"]] == [
         ("run_interrupted", "The mean baseline stopped before it finished: its outcome is unknown."),
     ]

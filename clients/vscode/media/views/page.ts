@@ -356,17 +356,12 @@
 
   function sinceBlock(ctx: any, page: any) {
     if (!page.since) return null;
-    const recap = ctx.snapshot.resumed === true ? ctx.snapshot.steps?.recap : null;
-    const hasRecap = typeof recap === 'string';
     const c = C();
     // The read's changes since the panel's previous read (journey `since`), one per line.
     const n = arr(ctx.snapshot.since).length;
-    const fold = ctx.fold('since', { summary: [c.since, el('span', { className: 'ht-count', text: c.sinceCount(n, num(ctx, n)) })],
+    return ctx.fold('since', { summary: [c.since, el('span', { className: 'ht-count', text: c.sinceCount(n, num(ctx, n)) })],
       className: 'ht-since ht-p', attrs: { 'data-block': 'since', 'data-stage': 'v1' } },
-    () => n ? (PARTS('overview').since ? PARTS('overview').since(ctx) : sinceLines(ctx)) : null);
-    return hasRecap
-      ? el('div', { 'data-resumed-visit': true }, [el('p', { 'data-resumed-recap': true, text: recap }), fold])
-      : fold;
+    () => (PARTS('overview').since ? PARTS('overview').since(ctx) : sinceLines(ctx)));
   }
 
   function sinceLines(ctx: any) {

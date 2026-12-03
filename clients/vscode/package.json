@@ -39,7 +39,7 @@
         "toolReferenceName": "hypotrailStudy",
         "displayName": "Read a Hypotrail Study",
         "userDescription": "Reads one part of a Hypotrail Study or the lessons for one station. The read writes nothing.",
-        "modelDescription": "Reads one part of a Hypotrail Study in the workspace. The default gives the journey pause and a summary. Ask for cards, path, glossary, status or lesson separately. For status, name the top-level fields to read. Without fields it lists the keys and their byte sizes. For lesson, name a station or read the available station titles first. When the pause offers a fold (data_card_fold or quality_fold), read it with part fold, the fold, and the fold's write_sequence as at_sequence. To read a pack before a Study exists, give track and omit study. With several Studies, give the absolute path of one Study in this workspace. Each reply is limited to 8,000 bytes. The read writes nothing. When the default pause returns resume_available, read part resume for the recap and changes.",
+        "modelDescription": "Reads one part of a Hypotrail Study in the workspace. The default gives the journey pause and a summary. Ask for cards, path, glossary, status or lesson separately. For status, name the top-level fields to read. Without fields it lists the keys and their byte sizes. For lesson, name a station or read the available station titles first. When the pause offers a fold (data_card_fold or quality_fold), read it with part fold, the fold, and the fold's write_sequence as at_sequence. To read a pack before a Study exists, give track and omit study. With several Studies, give the absolute path of one Study in this workspace. Each reply is limited to 8,000 bytes. The read writes nothing. When continuing the same chat on a later day, give part resume and the last Write sequence already read for this Study in this conversation as since.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
@@ -88,6 +88,11 @@
               "type": "array",
               "items": { "type": "string" },
               "description": "The top-level status keys to return. Omit it to list their names and sizes."
+            },
+            "since": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "For part resume, the last Write sequence already read for this Study in this conversation."
             }
           }
         }

@@ -973,6 +973,7 @@ TOOLS = {
             "value": {"type": "string"},
             "fold": {"type": "string", "enum": ["data_card", "quality_first", "quality_second"]},
             "at_sequence": {"type": "integer", "minimum": 0},
+            "since": {"type": "integer", "minimum": 0},
             "station": {"type": "string"},
             "fields": {"type": "array", "items": {"type": "string"}},
         },

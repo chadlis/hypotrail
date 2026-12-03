@@ -161,8 +161,8 @@ export function pageModelFactory() {
       progress: progressOf(s, moments, progressStep),
       current,
       todo: todoOf(s),
-      // An ordinary read needs a change. On a later-day resumption the same fold also carries the recap.
-      since: STAGES.indexOf(opts.stage) >= 1 && (arr(s.since).length > 0 || (s.resumed === true && typeof obj(s.steps).recap === "string")),
+      // "Since your last visit" (C-2) only when the read lists a write since the panel's previous read.
+      since: STAGES.indexOf(opts.stage) >= 1 && arr(s.since).length > 0,
     };
   }
 

@@ -5,7 +5,7 @@ import { handleLink } from "./links";
 import { openStudyRoute, openStationsPanel, registerDeliveryPreviews, useThemeStore, type Target } from "./panel";
 import { checkTextTool } from "./number-tool";
 import { chooseStudy } from "./studies";
-import { decideTool, packReadTool, runTool } from "./tools";
+import { decideTool, packReadTool as readTool, runTool } from "./tools";
 
 type OpenStudy = (target: Target) => void | Promise<void>;
 
@@ -17,7 +17,7 @@ export function activate(context: vscode.ExtensionContext, openStudy: OpenStudy 
     vscode.commands.registerCommand("hypotrail.openReviewer", () => openStudyPanel(openStudy, true)),
     vscode.commands.registerCommand("hypotrail.showStations", openStationsPanel),
     vscode.window.registerUriHandler({ handleUri: (uri) => handleLink(uri) }),
-    vscode.lm.registerTool("hypotrail_read_study", packReadTool(context.globalState)),
+    vscode.lm.registerTool("hypotrail_read_study", readTool),
     vscode.lm.registerTool("hypotrail_decide", decideTool),
     vscode.lm.registerTool("hypotrail_run", runTool),
     vscode.lm.registerTool("hypotrail_advance", advanceTool),
