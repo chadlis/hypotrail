@@ -16,7 +16,7 @@ from test_tabular_init import initialize, inputs
 from test_tabular_split_pause import _advance, _authorize_split, _split_inputs
 
 from hypotrail import cli
-from hypotrail.core import decisions, explorations, lock, study_write, write_journal
+from hypotrail.core import decisions, explorations, lock, study as layout, study_write, write_journal
 from hypotrail.core.errors import IntegrityError
 from hypotrail.ml.tabular import journey
 
@@ -431,7 +431,12 @@ def test_native_quality_runs_without_a_picker_and_refreshes_to_preparation(tmp_p
     code, explicit, err = run_cli(*selector, "--json")
     assert code == 0 and err == ""
     explicit_read = json.loads(explicit)
-    assert explicit_read["pause"]["proposal"] is None and explicit_read["pause"]["explain"] == []
+    assert explicit_read["pause"] == preparation_read["pause"]
+    spec = layout.read_spec(study)
+    standalone = journey.read(
+        study, spec, layout.tabular_workload_ref(spec), part="pause", since=None, language="en",
+        step="preprocessing", value="draft",
+    )
     code, refused, _ = _advance(study, advanced["write_sequence"], "synthetic-repeat-quality")
     assert code != 0 and refused["error"]["code"] == "NOTHING_TO_ADVANCE"
     assert write_journal.entries(study) == committed
@@ -458,7 +463,7 @@ def test_native_quality_runs_without_a_picker_and_refreshes_to_preparation(tmp_p
     assert code == 0 and routed["pause"] is None and routed["steps"]["current"]["step"] == "train_eda"
     code, explicit_off_current, err = run_cli(*selector, "--json")
     assert code == 0 and err == ""
-    assert json.loads(explicit_off_current) == {**explicit_read, "write_sequence": routed["write_sequence"]}
+    assert json.loads(explicit_off_current) == {"ok": True, **standalone, "write_sequence": routed["write_sequence"]}
     code, path, err = run_json("journey", "--study", study, "--part", "path")
     assert code == 0 and err == "" and path["steps"]["list"][7]["decision"]["decision_id"] == preparation["decision"]["decision_id"]
     assert len(routed["steps"]["current"]["work"]["commands"]) == 12

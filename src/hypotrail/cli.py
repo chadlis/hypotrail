@@ -1277,6 +1277,7 @@ def _journey(args) -> int:
         # A standalone criterion review can be requested before an error measure has been adopted.
         named_pause = bool(decisions.history(args.study, question_id="journey:error_metric"))
     if named_pause:
+        review = None
         if args.step in ("preprocessing", "model_variant") and journey.argument_error(args.step, args.value, part="pause") is None:
             # Validate explicit review evidence before looking through the rest of the Study.
             review = journey.read(
@@ -1289,7 +1290,12 @@ def _journey(args) -> int:
             args.study, spec, workload, part="pause", since=args.since, language=args.lang,
             delegation=args.delegation and args.value is None,
         )
-        if (active["pause"] or {}).get("id") == args.step:
+        active_pause = active["pause"] or {}
+        # A standalone Preparation preview can have separate historical evidence that the waiting pause cannot use.
+        historical_review = args.step == "preprocessing" and review is not None and (
+            (review["pause"] or {}).get("cited_ids") != active_pause.get("cited_ids")
+        )
+        if active_pause.get("id") == args.step and not historical_review:
             args.step = "current"
             prefetched = active if args.value is None else None
     if args.part == "pause" and args.step == "current" and args.value is not None:
