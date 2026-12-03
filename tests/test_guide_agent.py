@@ -299,7 +299,10 @@ def test_a_decision_uses_one_quoted_restatement_and_only_the_closed_question():
         "For a `decision`, quote the restatement exactly once. Use only the last line of `question` for "
         "the closed question. Leave all earlier lines of `question` out of the message."
     ) in instructions
-    assert "Leave the separate `pause.proposal` out of a decision picker, even when it contains an open question." in instructions
+    assert (
+        "When a decision has a separate `pause.proposal`, relay it word for word before opening the picker. "
+        "Keep it out of the picker's question and ask only the closed question there."
+    ) in instructions
 
 
 def test_a_typed_continue_at_an_action_pause_preserves_the_persons_words():
@@ -417,9 +420,9 @@ def test_the_data_card_fold_is_shown_before_the_picker():
 
 def test_a_typed_adoption_can_restate_the_same_prediction_moment():
     assert (
-        "A typed agreement that paraphrases the same offered prediction moment is an adoption. "
-        "Pass the complete reply as `words` and omit `restatement` and `moment_message`. "
-        "Use the custom moment rule below when the person proposes a different moment."
+        "A reply that explicitly adopts the offered prediction moment may repeat it in the person's own words. "
+        "Pass the complete reply as `words` and omit `restatement` and `moment_message` only when it clearly agrees with the offered moment. "
+        "Use the custom moment rule below for a proposed change. If the reply is ambiguous, ask which moment they mean before recording anything."
     ) in guide()
 
 
