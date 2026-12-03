@@ -1,6 +1,8 @@
 {
   "row": "G-34",
-  "ownerDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7379919424",
+  "ownerDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7382366847",
+  "priorOwnerDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7379919424",
+  "variantSelectionFollowup": "https://github.com/chadlis/hypotrail/issues/549",
   "source": {
     "head": "c0203530cf9e894027d0285923c9cfe1f063c724",
     "clientJob": 144062392097
