@@ -33,10 +33,17 @@ def test_record_a_killed_fit_then_resume_and_retry_in_a_later_turn(tmp_path, mon
         "arguments": [f"--attempt={stopped['execution_id']}", f"--words={json.dumps(words, ensure_ascii=False)}"],
     })
     assert all(word in recovered["confirmation"] for word in words)
-    assert json.loads(recovered["text"])["attempt"]["technical_status"] == "interrupted"
+    receipt = json.loads(recovered["text"].split("\n")[-1])
+    assert receipt["attempt"]["technical_status"] == "interrupted"
+    assert "panel_line" in receipt and receipt["details_line"] is None
     commands = [argv[0] for argv in recovered["calls"]]
     assert commands == ["journey", "journey", "recover"]
-    assert layout.read_manifest(study, stopped["execution_id"])["recovery_words"] == words
+    manifest = layout.read_manifest(study, stopped["execution_id"])
+    technical_reason, provenance, messages = manifest["reason"].split("\n", 2)
+    assert technical_reason.startswith("the writer ended before the terminal manifest")
+    assert provenance == "Words relayed through Copilot (unverified)"
+    assert json.loads(messages) == words
+    assert receipt["attempt"] == manifest
 
     returned = command("journey", "--study", study, "--part", "all", "--since", str(before["write_sequence"]))
     assert returned["steps"]["recap"] == before["steps"]["recap"]

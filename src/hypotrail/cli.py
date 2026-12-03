@@ -2347,7 +2347,7 @@ def _recover(args) -> int:
             raise study_write.invalid_arguments("Give the person's words as a JSON list on standard input.", study_write.RECOVER)
     manifest = state.recover(args.study, args.attempt, read_sequence=args.read_sequence, guide_fit_bounds=guide_fit_bounds, words=words)
     human = f"Attempt {manifest['attempt_id']} recorded as interrupted (partial artifacts kept; to make it again, record a new Attempt with a new --request-id and --retry-of)"
-    _emit({"ok": True, "attempt": manifest}, args.json, human)
+    _emit_run_tool_write(args, {"ok": True, "attempt": manifest}, human)
     return EXIT_OK
 
 

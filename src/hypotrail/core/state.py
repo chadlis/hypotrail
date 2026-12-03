@@ -216,13 +216,15 @@ def recover(
             not isinstance(words, list) or not words or not all(isinstance(word, str) and word.strip() for word in words)
         ):
             raise study_write.invalid_arguments("Give the person's exact words requesting the interruption.", study_write.RECOVER)
+        reason = RECOVER_REASON
+        if words is not None:
+            reason += "\nWords relayed through Copilot (unverified)\n" + canonical.dumps(words).decode("utf-8")
         interrupted = {
             **manifest,
             "technical_status": "interrupted",
             "finished_at": now(),
-            "reason": RECOVER_REASON,
+            "reason": reason,
             "outcome_unknown": manifest["outcome_unknown"] or manifest["mode"] in PROVIDER_MODES,
-            **({"recovery_words": words} if words is not None else {}),
         }
         contracts.validate(interrupted)
         write.begin()

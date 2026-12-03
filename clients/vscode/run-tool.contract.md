@@ -49,7 +49,7 @@ The tool runs only these commands, each with only the options its row lists. An 
 | `explore` | none | `--analysis`, `--column`, `--request-id` | passed |
 | `recover` | none | `--attempt`, `--words` | passed |
 
-For `run agent`, the only value of `--mode` the tool passes is `scripted_fixture`. For `recover`, the tool parses `--words` as one JSON list of the person’s whole messages and passes the list on standard input. The tool checks the current pause for a recoverable Attempt at the supplied Write sequence and presents the messages for confirmation. The marked CLI command checks Development fit bounds and the Write sequence inside the writer lock. It records only the interruption. The ordinary `run` command and a later retry have their own confirmation and request.
+For `run agent`, the only value of `--mode` the tool passes is `scripted_fixture`. For `recover`, the tool parses `--words` as one JSON list of the person’s whole messages and passes the list on standard input. The tool checks the current pause for a recoverable Attempt at the supplied Write sequence and presents the messages for confirmation. The marked CLI command checks Development fit bounds and the Write sequence inside the writer lock. It records the interruption and keeps the original messages as an unverified relay in the existing reason. The ordinary `run` command and a later retry have their own confirmation and request.
 
 For commands other than the recovery input described above, the tool starts the CLI with the program and first arguments of `contract.json` (`program`, `first_arguments`), from the checkout root, with no shell. The arguments after them are, in this order:
 
@@ -99,6 +99,10 @@ For the scans of live Mode and protected Partitions, an argument or Partition va
 | `READ_SEQUENCE_MISSING` | The command is not `profile`, and `read_sequence` is not an integer of 0 or more. |
 | `RANKING_HELD_OUT_REFUSED`, `STATUS_UNREADABLE` | For `assess`, `compare` and `report`, the read of the Study did not succeed. A protected ranking refusal keeps its code. Other unsuccessful reads give `STATUS_UNREADABLE`. |
 | `PUBLIC_CHECK_REFUSED` | For `assess`, `compare` and `report`, an Attempt the command would touch has the Partition `public_check` (D-174 item 4; D-165 item 3: "The chat is allowed at every station except the held-out pass."). |
+| `STATUS_UNREADABLE` | The current Journey pause could not be read for recovery. |
+| `STUDY_CHANGED` | The current pause gives a different Write sequence from the requested recovery. |
+| `ATTEMPT_NOT_RECOVERABLE` | The current pause does not list the requested Attempt for recovery. |
+| `CANCELLED` | The recovery request was cancelled before the writer started. |
 
 `decide` and `deviation` are refused because they are act writers: "The chat prepares and relays." (ADR 0006, Decision 1). `llm_live` is refused because it is a paid live run (D-174 item 4). A `public_check` read is refused because there is no chat at the held-out pass (D-165 item 3). The opened final test of a tabular Study (D-280, OD-2) is not started by this tool: the tool's scan above is unchanged, and the opening's writes run in the CLI under its gate.
 

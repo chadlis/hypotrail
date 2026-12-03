@@ -251,7 +251,10 @@ export async function runCommand(root: string, args: string[]): Promise<Outcome>
 
 export function recordInterruption(root: string, study: string, attempt: string, sequence: number, words: string[]): Promise<Outcome> {
   const args = ["recover", `--study=${study}`, `--attempt=${attempt}`, `--read-sequence=${sequence}`, "--words-stdin", "--json"];
-  return start(root, args, contract.write_timeout_ms, { HYPOTRAIL_RUN_TOOL: "1" }, JSON.stringify(words));
+  return start(root, args, contract.write_timeout_ms, {
+    HYPOTRAIL_RUN_TOOL: "1", HYPOTRAIL_RUN_TOOL_RECEIPT: "1",
+    HYPOTRAIL_TABULAR_FINAL_FILE: undefined, HYPOTRAIL_TABULAR_FINAL_SHA256: undefined,
+  }, JSON.stringify(words));
 }
 
 const nonEmpty = (value: unknown): boolean => typeof value === "string" && value.length > 0;

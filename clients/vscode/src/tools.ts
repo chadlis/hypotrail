@@ -478,6 +478,10 @@ export const RUN_REFUSALS = [
   ["READ_SEQUENCE_MISSING"],
   [RANKING_HELD_OUT_REFUSED, "STATUS_UNREADABLE"],
   ["PUBLIC_CHECK_REFUSED"],
+  ["STATUS_UNREADABLE"],
+  ["STUDY_CHANGED"],
+  ["ATTEMPT_NOT_RECOVERABLE"],
+  ["CANCELLED"],
 ];
 
 const COMMANDS = ["run", "import", "assess", "compare", "profile", "report", "explore", "recover"];
@@ -680,9 +684,7 @@ export const runTool: vscode.LanguageModelTool<RunInput> = {
       if (token?.isCancellationRequested) return answer(refusalText({ code: "CANCELLED", reason: "The recovery was cancelled." }));
       const { attempt, sequence, words } = checked.recovery;
       const outcome = await recordInterruption(ROOT, checked.study, attempt, sequence, words);
-      if (outcome.outcome !== "success") return answer(runAnswer(["recover"], outcome));
-      const recorded = outcome.object.attempt as Record<string, unknown> | undefined;
-      return answer(json({ ok: true, attempt: { attempt_id: recorded?.attempt_id, technical_status: recorded?.technical_status } }));
+      return answer(runAnswer(["recover", `--attempt=${attempt}`, `--read-sequence=${sequence}`], outcome));
     }
     return answer(runAnswer(checked.args, await runCommand(ROOT, checked.args)));
   },

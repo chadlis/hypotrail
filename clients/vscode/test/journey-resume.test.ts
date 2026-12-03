@@ -32,7 +32,7 @@ test("recovery confirms the person's exact words and starts only the recover wri
   const prepared = await toolOf(RUN).prepareInvocation!({ input }, {}) as { confirmationMessages: { message: string } };
   assert.ok(prepared.confirmationMessages.message.includes(words[0]));
   assert.ok(prepared.confirmationMessages.message.includes(stopped));
-  assert.equal(JSON.parse(await invokeAlone(RUN, input)).attempt.technical_status, "interrupted");
+  assert.equal(JSON.parse((await invokeAlone(RUN, input)).split("\n").at(-1)!).attempt.technical_status, "interrupted");
   assert.equal(calls.length, 3);
   assert.deepEqual(calls[2].args, [...FIRST, "recover", `--study=${study}`, `--attempt=${attempt}`, "--read-sequence=8", "--words-stdin", "--json"]);
 });
