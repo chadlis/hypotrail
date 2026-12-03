@@ -168,14 +168,20 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
     if (option_id === "explain" || (option_id === "change" && value_id === undefined)) {
       return { code: "OPTION_RECORDS_NOTHING", message: "Show the recorded choice and the offered alternatives." };
     }
+    let reviewLabel = nonempty(alternative?.label) ? alternative.label : undefined;
+    if (reviewLabel === undefined && value_id !== undefined && composed(pause, value_id)) {
+      const selected: string[] = JSON.parse(value_id.slice("variants:".length));
+      reviewLabel = records(pause.choice_options).filter((choice) => selected.includes(String(choice.id)))
+        .map((choice) => String(choice.label)).join(", ");
+    }
     if (!nonempty(option?.label) || !words?.length || restatement !== undefined || moment_message !== undefined
-        || (option_id === "adopt" ? value_id !== undefined : option_id !== "change" || !nonempty(alternative?.label))) {
+        || (option_id === "adopt" ? value_id !== undefined : option_id !== "change" || !nonempty(reviewLabel))) {
       return unoffered;
     }
     return {
       study, pause, steps: records(object(current.object.steps)?.list), label: option.label, pauseId: pause_id,
       optionId: option_id, valueId: value_id, words, guided: false, readSequence: read_sequence,
-      reviewLabel: nonempty(alternative?.label) ? alternative.label : undefined,
+      reviewLabel,
     };
   }
   if (option_id === "change") return { code: "OPTION_RECORDS_NOTHING", message: "What do you want to change?" };

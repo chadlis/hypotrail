@@ -31,7 +31,7 @@ def automation_review_queue(history: Sequence[dict]) -> list[dict]:
             continue
         if record["author"] == "proxy" and record.get("source") == AUTOMATION_SOURCE:
             defaults[record["decision_id"]] = record
-        elif record["author"] == "human":
+        elif record["author"] == "human" and record.get("source") == AUTOMATION_REVIEW_SOURCE and record.get("words"):
             for identifier in record["cited_ids"]:
                 if identifier in defaults and defaults[identifier]["question_id"] == question:
                     del defaults[identifier]

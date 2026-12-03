@@ -54,7 +54,7 @@ def test_an_automatic_walk_stops_sealed_and_each_default_can_be_reviewed(tmp_pat
         words = f"I reviewed the recorded choice for {proxy['question_id']}."
         arguments = ("--option", "adopt")
         if proxy["question_id"] == "journey:prediction_time":
-            question = "".join(segment["text"] for segment in pause["question"])
+            question = pause["question"]
             code, refusal, _ = run_json(
                 "decide", "--study", study, "--question", question, "--option", pause["options"][0]["label"],
                 "--author", "human", "--question-id", proxy["question_id"], "--option-id", pause["value"]["id"],

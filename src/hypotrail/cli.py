@@ -2184,6 +2184,9 @@ def _journey_choice(study, spec, pause, option_id):
     from hypotrail.core import study as layout
     from hypotrail.ml.tabular import journey
 
+    if pause.get("automatic_review"):
+        return None
+
     def read_pause(*, step, value, **proof):
         return journey.read(
             study, spec, layout.tabular_workload_ref(spec), part="pause", since=None, language="en",

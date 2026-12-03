@@ -603,11 +603,7 @@ def read(
     elif step in _REVIEW_POSITIONS:
         review = {**steps, "current": {"step": step, "n": _REVIEW_POSITIONS[step]}, "total": len(content["engine"])}
         if step == _SUCCESS_CRITERION:
-            measure_history = decisions.history(study, question_id=f"journey:{_ERROR_METRIC}")
-            _, applied = guide.step_decisions(measure_history)
-            spoken = applied.get(_ERROR_METRIC)
-            measure = error_measure(declaration, spoken["option_id"] if spoken is not None else None)
-            context, templates = _criterion_pause(declaration, measure, value)
+            context, templates = _criterion_pause(declaration, _review_measure(study, declaration), value)
         elif step == _FEATURE_AVAILABILITY:
             context, templates = _feature_review(spec, declaration, value)
         elif step == _ERROR_METRIC:
@@ -862,9 +858,11 @@ def read(
                 alternatives = _automatic_review_alternatives(study, spec, declaration, journal, proxy, copy)
                 review = {
                     "restatement": words["automatic_review"].format(decision=names.get(review_step, review_step)),
-                    "review": True, "cited_ids": [proxy["decision_id"]], "alternatives": alternatives,
+                    "review": True, "cited_ids": [proxy["decision_id"]], **alternatives,
                 }
                 recorded = proxy["question"].rsplit("\n\n", 1)[0]
+                if proxy["option"] != guide.adoption_label():
+                    recorded = proxy["option"]
                 templates = {"value": {"id": proxy["option_id"], "words": recorded}}
                 pause = guide.enrich(guide.pause({**steps, "current": review_row}, revision_id, review), templates, lambda *_: None)
                 pause["automatic_review"] = True
@@ -920,7 +918,14 @@ def _guide_restated(value_id: str, cited_ids: Sequence[str] = ()) -> tuple[guide
     return {"restatement_by": "guide", "cited_ids": list(cited_ids)}, {"value": {"id": value_id, "words": ""}}
 
 
-def _automatic_review_alternatives(study, spec, declaration, journal, proxy, copy) -> list[guide.Choice]:
+def _review_measure(study, declaration) -> str:
+    history = decisions.history(study, question_id=f"journey:{_ERROR_METRIC}")
+    _, applied = guide.step_decisions(history)
+    spoken = applied.get(_ERROR_METRIC)
+    return error_measure(declaration, spoken["option_id"] if spoken is not None else None)
+
+
+def _automatic_review_alternatives(study, spec, declaration, journal, proxy, copy) -> guide.PauseContext:
     step = proxy["question_id"].removeprefix("journey:")
     selected = proxy["option_id"]
     if step == _MODEL_CHOICE:
@@ -935,24 +940,31 @@ def _automatic_review_alternatives(study, spec, declaration, journal, proxy, cop
             and entry.get("tabular", {}).get("models", {}).get("control", {}).get("configuration") == late.BASELINE
         }
         if late.LINEAR not in comparisons:
-            return []
+            return {}
         variants = [kind for kind in declaration["variant_kinds"] if kind in comparisons]
-        return [
+        return {"alternatives": [
             {"id": name, "label": choice_label(name, variants, copy), "value": name}
             for name in (late.LINEAR, *variants, late.BASELINE) if name != selected
-        ]
+        ]}
     if step == _SUCCESS_CRITERION:
-        measure = error_measure(declaration, selected.split("_reduction:", 1)[0])
-        return [choice for choice in criterion_choices(declaration, measure) if criterion_id(choice["value"]) != selected]
+        measure = _review_measure(study, declaration)
+        return {"alternatives": [
+            choice for choice in criterion_choices(declaration, measure) if criterion_id(choice["value"]) != selected
+        ]}
     if step == _ERROR_METRIC:
         context, _ = _measure_review(declaration, selected)
     elif step == _FEATURE_AVAILABILITY:
         context, _ = _feature_review(spec, declaration)
     elif step == _PREPARATION:
         context, _ = _preparation_review(study, spec, declaration, journal, None, marked_only=True)
+    elif step == _MODEL_VARIANT:
+        context, _ = _variant_review(study, spec, declaration)
     else:
-        return []
-    return [choice for choice in context.get("alternatives", []) if choice["id"] != selected]
+        return {}
+    return {
+        "alternatives": [choice for choice in context.get("alternatives", []) if choice["id"] != selected],
+        **({"choice_max": context["choice_max"]} if "choice_max" in context else {}),
+    }
 
 
 def _feature_review(spec, workload, value: str | None = None) -> tuple[guide.PauseContext, guide.PauseTemplates]:
