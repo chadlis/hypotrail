@@ -1,0 +1,47 @@
+"""Pass real client writes through the sealed tabular Study CLI."""
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+from test_final_test_gate import _development_study, sequence
+
+from hypotrail.core import write_journal
+from hypotrail.ml.tabular import final_test
+from hypotrail.ml.tabular.exploration_records import target_looks
+
+
+CLIENT = Path(__file__).resolve().parents[1] / "clients" / "vscode"
+HARNESS = CLIENT / "out" / "test" / "journey-writes-e2e.js"
+
+
+def test_the_panel_writers_keep_the_final_test_sealed_and_refuse_stale_writes(tmp_path, monkeypatch):
+    node = shutil.which("node")
+    assert node is not None and HARNESS.is_file(), "Build the VS Code client before testing its CLI writers."
+    for name in ("HP_KEY", "HYPOTRAIL_ANTHROPIC_API_KEY", "HYPOTRAIL_TABULAR_FINAL_FILE", "HYPOTRAIL_TABULAR_FINAL_SHA256"):
+        monkeypatch.delenv(name, raising=False)
+    study, _ = _development_study(tmp_path, monkeypatch)
+    before = sequence(study)
+    run = subprocess.run(
+        [node, str(HARNESS), str(study), str(tmp_path)],
+        cwd=CLIENT, capture_output=True, text=True, timeout=300,
+    )
+    assert run.returncode == 0, run.stderr
+    results = json.loads(run.stdout)
+    assert len(results) == 3
+    for offset, (op, result) in enumerate(zip(("W4", "W5", "W7"), results, strict=True)):
+        seen = before + offset * 2
+        assert result["sequence"] == seen
+        assert (result["success"]["op"], result["success"]["kind"]) == (op, "ok")
+        refusal = result["refusal"]
+        assert (refusal["op"], refusal["kind"], refusal["refusal"]["code"]) == (op, "refused", "STUDY_CHANGED")
+        assert refusal["refusal"]["engineMessage"] == write_journal.study_changed(seen, seen + 2, []).message
+    assert sequence(study) == before + 6
+    entries = write_journal.entries(study)
+    assert target_looks(study, entries) == 1
+    assert final_test.recorded_opening(entries) is None
+    assert (tmp_path / "lesson.html").is_file()
+    assert {file.name for file in (tmp_path / "handoff").iterdir()} == {"handoff.json", "handoff.md"}
+    assert not (tmp_path / "stale-lesson.html").exists()
+    assert not (tmp_path / "stale-handoff").exists()
