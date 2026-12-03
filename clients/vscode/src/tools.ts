@@ -19,6 +19,7 @@ type ReadInput = {
   fields?: unknown;
   fold?: unknown;
   at_sequence?: unknown;
+  since?: unknown;
 };
 
 type DecideInput = {
@@ -226,7 +227,7 @@ export const decideTool: vscode.LanguageModelTool<DecideInput> = {
 
 const READ_LIMIT = 8_000;
 const ASK_FOR_ONE = "Ask for one part, one step or one station.";
-const READ_PARTS = ["pause", "cards", "path", "glossary", "status", "lesson", "fold"] as const;
+const READ_PARTS = ["pause", "cards", "path", "glossary", "status", "lesson", "fold", "resume"] as const;
 const FOLDS = ["data_card", "quality_first", "quality_second"] as const;
 
 function isFold(value: unknown): value is (typeof FOLDS)[number] {
@@ -277,7 +278,7 @@ function summaryOf(read: Record<string, unknown>): string {
   return `Write sequence ${sequence}. ${count} to handle.`;
 }
 
-function interruptedRuns(todo: unknown) {
+export function interruptedRuns(todo: unknown) {
   if (!Array.isArray(todo)) return [];
   const execution = todo.find((item) => item?.kind === "execution");
   if (!Array.isArray(execution?.runs)) return [];
@@ -350,10 +351,14 @@ function chatCards(cards: unknown): unknown {
 
 export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
   async invoke(options) {
-    const { study, track, step, value, station, fields, fold, at_sequence } = options.input;
+    const { study, track, step, value, station, fields, fold, at_sequence, since } = options.input;
     const requested = options.input.part;
     const part = requested === undefined ? (track === undefined ? "pause" : "lesson") : requested;
-    if (!isReadPart(part)) return readText("Choose pause, cards, path, glossary, status, lesson or fold.");
+    if (!isReadPart(part)) return readText("Choose pause, cards, path, glossary, status, lesson, fold or resume.");
+    if ((part === "resume") !== (since !== undefined)
+        || (since !== undefined && (typeof since !== "number" || !Number.isSafeInteger(since) || since < 0))) {
+      return readText("For a resumed read, give part resume and the Write sequence of the previous visit as since.");
+    }
     if ((part === "fold") !== (fold !== undefined) || (part === "fold") !== (at_sequence !== undefined)
         || (fold !== undefined && !isFold(fold)) || (at_sequence !== undefined && !(Number.isSafeInteger(at_sequence) && (at_sequence as number) >= 0))) {
       return readText("For a fold read, give part fold, the fold (data_card, quality_first or quality_second) and the fold's write_sequence as at_sequence.");
@@ -385,6 +390,14 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
     if (part === "status") {
       const outcome = await readStudy(ROOT, resolved.study);
       return outcome.outcome === "success" ? statusPart(outcome.object, fields) : readRefusal(outcome);
+    }
+    if (part === "resume") {
+      const read = await readJourney(ROOT, resolved.study, "all", undefined, undefined, since as number);
+      if (read.outcome !== "success") return readRefusal(read);
+      const steps = read.object.steps as { recap?: unknown } | undefined;
+      return readResult("Study recap and Since your last visit.", {
+        write_sequence: read.object.write_sequence, recap: steps?.recap, since: read.object.since,
+      });
     }
     const outcome = await readJourney(ROOT, resolved.study, part, step ?? (part === "pause" || part === "cards" ? "current" : undefined), value);
     if (outcome.outcome !== "success") {

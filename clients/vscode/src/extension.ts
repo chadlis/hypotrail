@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { answerTool } from "./journey-tools";
 import { advanceTool } from "./journey-advance-tool";
+import { recoverTool } from "./journey-recover-tool";
 import { handleLink } from "./links";
 import { openStudyRoute, openStationsPanel, useThemeStore, type Target } from "./panel";
 import { checkTextTool } from "./number-tool";
@@ -20,6 +21,7 @@ export function activate(context: vscode.ExtensionContext, openStudy: OpenStudy 
     vscode.lm.registerTool("hypotrail_decide", decideTool),
     vscode.lm.registerTool("hypotrail_run", runTool),
     vscode.lm.registerTool("hypotrail_advance", advanceTool),
+    vscode.lm.registerTool("hypotrail_recover", recoverTool),
     vscode.lm.registerTool("hypotrail_check_text", checkTextTool),
     vscode.lm.registerTool("hypotrail_answer", answerTool),
   );

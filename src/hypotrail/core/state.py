@@ -183,12 +183,15 @@ def status(study, since: int | None = None) -> dict:
     }
 
 
-def recover(study, attempt_id: str, *, read_sequence: int | None = None) -> dict:
+def recover(study, attempt_id: str, *, read_sequence: int | None = None, run_tool: bool = False) -> dict:
     """Record the Attempt `attempt_id`, running with no live writer, as interrupted; return its manifest."""
     study = Path(study)
     study_write.check_read_sequence(study_write.RECOVER, read_sequence)
     layout.read_spec(study)
-    with study_write.locked(study, study_write.RECOVER, read_sequence=read_sequence) as write:
+    if run_tool and read_sequence is None:
+        raise study_write.invalid_arguments("Give the Write sequence of the interrupted run.", study_write.RECOVER)
+    with study_write.locked(study, study_write.RECOVER, read_sequence=read_sequence,
+                            evaluator_stage="attempt" if run_tool else None, run_tool=run_tool) as write:
         write.require_current()
         if attempt_id not in layout.attempt_ids(study):
             raise InvalidInputError(
@@ -198,6 +201,11 @@ def recover(study, attempt_id: str, *, read_sequence: int | None = None) -> dict
                 details={"attempt_id": attempt_id},
             )
         manifest = layout.read_manifest(study, attempt_id)
+        if run_tool and (
+            layout.tabular_workload_ref(layout.read_spec(study)) is None
+            or (manifest.get("effective_config") or {}).get("bounds") != {"fit_partition": "dev", "validation": "out_of_fold"}
+        ):
+            raise InvalidInputError("RECOVERY_SCOPE", "The guide can record only an interrupted Development fit.", stage="attempt")
         if manifest["technical_status"] != "running":
             raise artifacts.terminal_attempt(attempt_id, manifest["technical_status"], layout.attempt_manifest_path(attempt_id))
         interrupted = {

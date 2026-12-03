@@ -2117,7 +2117,7 @@ def _deviation(args) -> int:
 def _recover(args) -> int:
     from hypotrail.core import state
 
-    manifest = state.recover(args.study, args.attempt, read_sequence=args.read_sequence)
+    manifest = state.recover(args.study, args.attempt, read_sequence=args.read_sequence, run_tool=_from_run_tool())
     human = f"Attempt {manifest['attempt_id']} recorded as interrupted (partial artifacts kept; to make it again, record a new Attempt with a new --request-id and --retry-of)"
     _emit({"ok": True, "attempt": manifest}, args.json, human)
     return EXIT_OK
