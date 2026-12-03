@@ -7,11 +7,11 @@ import pytest
 
 from _parity_late_walk import FOLDS, _rows
 from _study_helpers import EXAMPLES, run_json
-from test_final_test_gate import command
+from test_final_test_gate import _development_study, command
 from test_tabular_run import authorize_export
 
 from hypotrail.core import canonical, decisions, write_journal
-from hypotrail.ml.tabular import final_test
+from hypotrail.ml.tabular import final_test, journey
 
 
 @pytest.mark.parametrize("changes", [False, True])
@@ -106,3 +106,19 @@ def test_an_automatic_walk_stops_sealed_and_each_default_can_be_reviewed(tmp_pat
         assert final["steps"]["current"]["step"] == "final_test"
     assert final["pills"]["final_test"]["state"] == "sealed"
     assert final_test.recorded_opening(write_journal.entries(study)) is None
+
+
+def test_automatic_preparation_selection_reads_the_evidence_the_writer_can_use(tmp_path, monkeypatch):
+    study, _ = _development_study(tmp_path, monkeypatch)
+    calls = []
+
+    def read(_study, _spec, _workload, *, step, value, marked_preparation=False, **_kwargs):
+        calls.append((step, value, marked_preparation))
+        return {"steps": {"recap": "", "total": 14}, "pause": {
+            "id": "preprocessing", "kind": "decision", "automatic_review": True,
+            "choice_options": [{"id": "default"}], "value": {"id": value or "draft"},
+        }}
+
+    monkeypatch.setattr(journey, "read", read)
+    command("journey", "--study", study, "--part", "pause", "--step", "current", "--value", "default")
+    assert calls == [("current", None, False), ("preprocessing", "default", True)]

@@ -54,6 +54,12 @@ export function readJourneyFold(root: string, study: string, fold: JourneyFold, 
   return start(root, ["journey", `--study=${study}`, ...part, `--at-sequence=${atSequence}`, "--json"], contract.read_timeout_ms);
 }
 
+export function readDeliveryFile(root: string, study: string, receipt: string, fileName: string): Promise<Outcome> {
+  const values: Record<string, string> = { path: study, receipt, name: fileName };
+  const args = contract.delivery_file_arguments.map((arg) => arg.replace(/\{(path|receipt|name)\}/g, (_match, field) => values[field]));
+  return start(root, args, contract.read_timeout_ms);
+}
+
 // The second read: the figures of the Study's Comparisons, with the read's limits. It takes no lock and writes nothing either.
 export function readFigures(root: string, study: string): Promise<Outcome> {
   const args = contract.figures_arguments.map((argument) => argument.replace("{path}", study));

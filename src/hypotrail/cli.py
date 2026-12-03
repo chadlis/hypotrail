@@ -375,7 +375,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     journey = commands.add_parser("journey", help="read the accompanied journey of a tabular Study")
     journey.add_argument("--study", type=Path, metavar="DIR", help="the Study to read")
-    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "preparation-quality", "data-card", "data", "evidence", "all"), default="all")
+    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "preparation-quality", "data-card", "data", "evidence", "delivery-file", "all"), default="all")
+    journey.add_argument("--receipt", metavar="SHA256", help="read the file named by a verified completed delivery receipt")
+    journey.add_argument("--file-name", metavar="NAME", help="the exact file name in the delivery receipt")
     journey.add_argument("--quality-part", choices=("first", "second"))
     journey.add_argument("--at-sequence", type=_read_sequence_value, metavar="N")
     journey.add_argument("--step", default="current", metavar="ID|current")
@@ -1238,6 +1240,18 @@ def _journey(args) -> int:
         args.journey_parser.error("Read opening history with --part all.")
     if args.delegation and args.part not in ("pause", "all"):
         args.journey_parser.error("Read delegation with --part pause or all.")
+    if args.part == "delivery-file":
+        from hypotrail.core import deliverables
+
+        if not args.json or not args.receipt or not args.file_name or any(
+            value is not None for value in (args.value, args.since, args.quality_part, args.at_sequence)
+        ) or args.step != "current":
+            args.journey_parser.error("Read a delivery file with --receipt, --file-name and --json.")
+        file = deliverables.open_file(args.study, args.receipt, args.file_name)
+        _emit({"ok": True, "file": file}, True, "")
+        return EXIT_OK
+    if args.receipt is not None or args.file_name is not None:
+        args.journey_parser.error("Select --part delivery-file to read a file by its receipt.")
     quality_read = args.part == journey.PREPARATION_QUALITY_PART
     card_read = args.part == journey.DATA_CARD_PART
     if quality_read:
@@ -1250,6 +1264,7 @@ def _journey(args) -> int:
         args.journey_parser.error("Select --part preparation-quality or data-card to read a fold.")
     picked = None
     prefetched = None
+    marked_preparation = False
     if args.part == "pause" and args.step == "current" and args.value is not None:
         named = journey.argument_error(args.step, args.value, part=args.part) is not None
         # The waiting pause supplies the offer. An invalid selection never enters the selected-value read.
@@ -1265,6 +1280,7 @@ def _journey(args) -> int:
             if args.value not in offered and not (waiting.get("choice_max") and args.value.startswith("variants:")):
                 args.journey_parser.error("That value is not offered at this pause")
             picked = args.step = waiting["id"]
+            marked_preparation = picked == "preprocessing"
         elif not named:
             if waiting.get("id") != "success_criterion" or args.value not in offered:
                 args.journey_parser.error("This pause has no choice value")
@@ -1285,7 +1301,7 @@ def _journey(args) -> int:
     read = prefetched if prefetched is not None else journey.read(
         args.study, spec, workload, part=args.part, since=args.since, language=args.lang,
         step=args.step, value=args.value, quality_part=args.quality_part, at_sequence=args.at_sequence,
-        opening_history=args.opening_history,
+        opening_history=args.opening_history, marked_preparation=marked_preparation,
         **({"delegation": True} if args.delegation else {}),
     )
     if args.part in ("data", "evidence"):
@@ -1472,7 +1488,7 @@ def _journey_answer(args) -> int:
                 identifier = pending[0]["decision_id"]
                 proxy = next((row for row in decisions.history(args.study, question_id=question_id)
                               if row["decision_id"] == identifier), None)
-                return _automatic_review_answer(args, read_pause, proxy)
+                return _automatic_review_answer(args, read_pause, proxy, review_pause=pause)
             criterion = None
             if (
                 args.pause == "success_criterion" and args.option == "adopt" and args.value is not None
@@ -1945,7 +1961,7 @@ def _automatic_choice(study, spec, pause):
     return selected
 
 
-def _automatic_review_answer(args, read_pause, proxy, recorded=None):
+def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_pause=None):
     from hypotrail.core import decisions, journey as guide, requests
 
     if proxy is None:
@@ -1965,23 +1981,19 @@ def _automatic_review_answer(args, read_pause, proxy, recorded=None):
         selection = recorded
     elif adoption:
         selection = proxy
-    elif args.pause == "model_choice":
-        proposal = read_pause(step=args.pause, value=args.value)["pause"]
-        if not proposal or not proposal.get("automatic_review") or (proposal.get("value") or {}).get("id") != args.value:
+    else:
+        offered = {option["id"] for option in review_pause.get("choice_options", ())}
+        composed = args.pause == "model_variant" and review_pause.get("choice_max") and _typed_proposal(args.pause, args.value)
+        if args.value not in offered and not composed:
+            raise _advance_refusal("OPTION_NOT_OFFERED", "Choose a different value that this step offers.")
+        proposal = read_pause(step=args.pause, value=args.value, marked_preparation=args.pause == "preprocessing")["pause"]
+        selected = ((proposal or {}).get("value") or {}).get("id")
+        if not selected or selected == proxy["option_id"] or not proposal.get("automatic_review"):
             raise _advance_refusal("OPTION_NOT_OFFERED", "Choose a different value that this step offers.")
         selection = {
-            "question": proposal["question"], "option": guide.adoption_label(), "option_id": args.value,
+            "question": proposal["question"], "option": guide.adoption_label(), "option_id": selected,
             "cited_ids": proposal["cited_ids"], "restatement_by": proposal.get("restatement_by"),
         }
-    else:
-        named = read_pause(step=args.pause)["pause"]
-        chosen = None if named is None else (
-            _criterion_reply(named, args.value, read_pause) if named["kind"] == "choice"
-            else _verified_journey_proposal(named, args.value, read_pause)
-        )
-        if chosen is None or chosen["option_id"] == proxy["option_id"]:
-            raise _advance_refusal("OPTION_NOT_OFFERED", "Choose a different value that this step offers.")
-        selection = chosen
     question = selection["question"]
     if recorded is None and selection.get("restatement_by") == "guide":
         if args.restatement is None:

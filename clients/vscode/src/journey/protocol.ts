@@ -51,6 +51,7 @@ export function protocolFactory() {
         resultId: optional(resultId),
         line: optional(integer(1)),
       },
+      open_delivery: { receipt: resultId, fileName: text(1, 255, /^(?!\.{1,2}$)[^/\\\u0000]+$/) },
       learn_set: { key: oneOf("seen", "prediction", "prefs", "reset_predictions"), id: text(1, 100, /^[a-z0-9_.:-]+$/), value: optional({}) },
       set_theme: { theme: oneOf("auto", "dark", "light") },
       set_language: { language: oneOf("auto", "en") },
