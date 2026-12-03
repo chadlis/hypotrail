@@ -71,8 +71,8 @@ def render(reads: dict) -> tuple[dict[str, bytes], set[str]]:
     journey = reads["journey"]
     records = reads["evidence"]["values"]["byId"]
     decisions = [
-        {key: row.get(key) for key in ("decision_id", "question_id", "option_id", "option", "level", "source", "words", "applies")}
-        for row in reads["decisions"]["decisions"] if (row.get("question_id") or "").startswith("journey:")
+        {key: row.get(key) for key in ("decision_id", "question_id", "question", "option_id", "option", "level", "source", "words", "applies")}
+        for row in reads["decisions"]["decisions"]
     ]
     citations = {}
     relevant_steps = [step["value_words"] for step in journey["steps"]["list"]]
@@ -98,7 +98,10 @@ def render(reads: dict) -> tuple[dict[str, bytes], set[str]]:
 
     chapters = ["# Handoff pack", "## Decisions"]
     for row in decisions:
-        chapters.append(f'### {row["question_id"]}\n\n{row["level"] or "—"} · {row["decision_id"]}')
+        heading = row["question_id"] or "Decision"
+        chapters.append(f'### {heading}\n\n{row["level"] or "—"} · {row["decision_id"]}')
+        if not row["question_id"] and row["question"]:
+            chapters.append(_code_block(row["question"]))
         option = [value for value in dict.fromkeys((row["option"], row["option_id"])) if value]
         if option:
             chapters.append(_code_block("\n".join(option)))
