@@ -38,7 +38,7 @@ test("the end's Tools drawer shows delivery state and opens only a locatable fil
   });
   assert.equal(result.exceptionDetails, undefined);
   assert.deepEqual(result.result.value, {
-    count: 1, title: "Deliverables", status: ["up to date", "out of date since write 5"],
+    count: 1, title: "Deliverables", status: ["up to date", "out of date since write 5", "Ask for it in the chat."],
     messages: [{ v: 2, type: "open_delivery", receipt: "a".repeat(64), fileName: "lesson\t{path}.html" }],
   });
 });

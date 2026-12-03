@@ -442,8 +442,8 @@
     const drawer = ctx.fold('t-deliverables', {
       summary: c.drawers.deliverables, className: 'ht-drawer ht-p',
       attrs: { 'data-drawer': 'deliverables', 'data-anchor': 'tools:deliverables' },
-    }, () => el('div', { className: 'ht-drawer-body' }, receipts.map((receipt: any) =>
-      el('section', { 'data-deliverable': receipt.name }, [
+    }, () => el('div', { className: 'ht-drawer-body' }, [
+      ...receipts.map((receipt: any) => el('section', { 'data-deliverable': receipt.name }, [
         el('h3', { text: receipt.name }),
         el('p', { text: receipt.status === 'current' ? c.deliveryUpToDate
           : c.deliveryOutOfDate(ctx.format.number(receipt.completed_sequence + 1, 'int')) }),
@@ -454,7 +454,9 @@
                 onclick: () => ctx.send({ type: 'open_delivery', receipt: receipt.locator, fileName: file.name }) })
             : null,
         ]))),
-      ]))));
+      ])),
+      el('p', { text: c.askInChat }),
+    ]));
     return el('section', { className: 'ht-tools', 'data-block': 'tools', 'aria-labelledby': 'ht-tools-h' }, [
       el('h2', { id: 'ht-tools-h', text: c.tools }), drawer,
     ]);
