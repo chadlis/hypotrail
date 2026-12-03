@@ -512,6 +512,10 @@ def decide(
 
 
 def _decision_input(study, question, option, author, source, cited_ids, question_id, option_id, words, channel, by):
+    from .journey import DELEGATED_SOURCE
+
+    if source == DELEGATED_SOURCE:
+        raise _invalid("Record a delegated default with journey answer --delegated.")
     if not cited_ids:
         raise _invalid("a decision cites at least one id: --artifact is required")
     for field, value in (("question", question), ("option", option)):

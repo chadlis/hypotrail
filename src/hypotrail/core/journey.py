@@ -14,6 +14,18 @@ AUTOMATION_MODE = "until_final_test"
 AUTOMATION_ROLE = "journey_automation"
 AUTOMATION_SOURCE = "journey default"
 AUTOMATION_REVIEW_SOURCE = "reviewed: journey default"
+DELEGATED_SOURCE = "delegated: journey default"
+CONDITION_SOURCE = "journey condition"
+PERSON_ONLY_STEPS = ("model_choice", "final_test", "conclusion")
+
+
+def can_delegate(pause: Mapping) -> bool:
+    """Offer delegation only where the Track has a default to adopt."""
+    if pause.get("id") in PERSON_ONLY_STEPS:
+        return False
+    if pause.get("kind") == "decision":
+        return bool((pause.get("value") or {}).get("id"))
+    return pause.get("kind") == "choice" and any(item.get("recommended") for item in pause.get("choice_options", ()))
 
 
 def automation_mode(study: Path, spec: Mapping) -> str | None:

@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
-from ...core import artifacts, canonical, decisions, deliverables as delivery, explorations, journey as guide, study_write, write_journal
+from ...core import artifacts, canonical, decisions, deliverables as delivery, deviations, explorations, journey as guide, study_write, write_journal
 from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fill, fmt_number, parse_path
 from ...core.errors import IntegrityError, InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
@@ -378,7 +378,7 @@ def read(
     study: Path, spec: Mapping, workload: Mapping, *, part: str, since: int | None, language: str,
     step: str = "current", value: str | None = None, marked_preparation: bool = False, training_execution: bool = False,
     quality_part: str | None = None, at_sequence: int | None = None, opening_history: bool = False,
-    automatic_progress: bool = False,
+    automatic_progress: bool = False, delegation: bool = False,
 ) -> dict:
     """Read the framing pause from the frozen declaration and the Study's Write journal."""
     card_step = None
@@ -866,6 +866,28 @@ def read(
         automation["automation"] = {"mode": mode, "to_review": [
             {"step": item, "decision_id": record["decision_id"]} for item, record in zip(step_ids, waiting)
         ], "message": review_message}
+    hold_message = None
+    if part in ("path", "all", "pause"):
+        delegated = {record["decision_id"] for record in decisions.records(study) if record.get("source") == guide.DELEGATED_SOURCE}
+        holds = {item["cited_ids"][0]: item for item in deviations.in_force(study) if item.get("source") == guide.CONDITION_SOURCE}
+        held_names = []
+        for row in steps["list"]:
+            decision = row.get("decision") or {}
+            identifier = decision.get("decision_id")
+            if identifier in delegated:
+                decision["basis"] = "delegated"
+            if identifier in holds:
+                condition = holds[identifier]
+                row["hold"] = {"label": "your condition on hold", "text": condition["text"],
+                               "declared_deviation_id": condition["declared_deviation_id"]}
+                held_names.append(row["name"])
+        if held_names:
+            hold_message = copy["audience"]["guide_status"]["open_holds"].format(decisions=", ".join(held_names))
+            if step == "current" and part in ("pause", "all"):
+                frame = guide.pause(steps, spec["revision"], {"availability": "blocked"})
+                pause = guide.enrich(frame, {"digest": [hold_message]}, lambda *_: None)
+    if delegation and pause is not None:
+        pause["delegable"] = guide.can_delegate(pause)
     return {
         "schema_version": "journey/1",
         "language": language,
@@ -893,7 +915,7 @@ def read(
         "pills": {
             # The chat's read (`--part pause`) keeps its bound: the limits and points come with the path's parts.
             "defensible": claims.defensible(steps, declaration, final_pill, copy, detailed=part in ("path", "all"),
-                                            automatic_review=review_message),
+                                            automatic_review=review_message, held_conditions=hold_message),
             "mode": "guided",
             "final_test": final_pill,
         },

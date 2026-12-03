@@ -95,7 +95,18 @@ def _record_locked(study: Path, write, wanted: dict, request_id: str, read_seque
     recorded = write.replay_deviation(check_recorded)
     if recorded is not None:
         return recorded, True
-    _check_cited(study, wanted["cited_ids"])
+    from . import journey
+
+    if wanted["source"] == journey.CONDITION_SOURCE:
+        cited = wanted["cited_ids"]
+        _, applicable = journey.step_decisions(decisions.history(study))
+        decision = next((record for record in applicable.values() if record["decision_id"] in cited), None)
+        question = (decision or {}).get("question_id") or ""
+        if (wanted["author"] != "human" or len(cited) != 1 or not decision or not decision["applies"]
+                or not question.startswith("journey:") or question.removeprefix("journey:") in journey.PERSON_ONLY_STEPS):
+            raise _invalid("A person puts a recorded Journey decision on hold by citing that decision alone.")
+    else:
+        _check_cited(study, wanted["cited_ids"])
     spec = layout.read_spec(study)  # read under the lock, after the stale check
     declared_deviation_id = str(uuid.uuid4())
     written = {
