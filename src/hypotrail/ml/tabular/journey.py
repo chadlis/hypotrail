@@ -84,7 +84,8 @@ def _catalog(kind: str) -> dict:
 
 def lesson_catalog() -> dict:
     """The pinned report and lesson words for rendering a Journey."""
-    return _catalog("lesson")
+    verdict = _catalog("texts")["python"]["conclusion_work"]["conclusion"]["text"]
+    return {**_catalog("lesson"), "conclusion_verdict": verdict}
 
 
 def _panel_catalogs() -> dict:
