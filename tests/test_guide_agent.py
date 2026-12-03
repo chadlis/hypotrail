@@ -12,7 +12,9 @@ TEMPLATE = CLIENT / "copilot-instructions.md"
 TWIN = ROOT / "tests" / "fixtures" / "parity" / "reference-en"
 TRANSLATED = ROOT / "docs" / "parity" / "translated.md"
 BUILT_INS = {"read", "search", "todo", "vscode/askQuestions"}
-GUIDE_TOOL_IDS = {"hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_run", "hypotrail_check_text"}
+GUIDE_TOOL_IDS = {
+    "hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_run", "hypotrail_check_text", "hypotrail_recover",
+}
 # The tools that record a Decision. The guide reaches exactly one of them.
 ACT_WRITERS = {"hypotrail_answer", "hypotrail_decide"}
 # The sentences spec v2 §4.3 marks ▸, word for word.
@@ -343,6 +345,9 @@ def test_an_interrupted_write_stops_automatic_advance_even_when_the_plan_has_com
         "follow the interrupted-run rule even when the plan has commands. Do not call `hypotrail_advance` in that state."
     ) in instructions
     assert "A count alone does not identify an interrupted execution." in instructions
+    assert "Never do both in the same turn." in instructions
+    assert "call `hypotrail_recover` with the recoverable run’s ID, the current Write sequence and their unchanged words." in instructions
+    assert "Re-read the Study after it records the interruption. Ask about running it again in a later turn." in instructions
 
 
 def test_a_cancelled_advance_does_not_reopen_the_recorded_decision():
