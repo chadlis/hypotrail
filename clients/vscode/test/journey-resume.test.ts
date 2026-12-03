@@ -95,7 +95,7 @@ test("a later-day panel opens with the recap and keeps Since in its place", asyn
   const address = await startChrome(t);
   assert.ok(address);
   const page = await openDocument(t, address, renderHtml(), 600, 900, `
-    window.acquireVsCodeApi = () => ({postMessage() {}, getState: () => ({folds: {since: false}}), setState() {}});
+    window.acquireVsCodeApi = () => ({postMessage() {}, getState: () => ({folds: {since: false, 'since-resume': false}}), setState() {}});
   `);
   const result = await page.send("Runtime.evaluate", {
     expression: `
@@ -105,11 +105,11 @@ test("a later-day panel opens with the recap and keeps Since in its place", asyn
         since: [{write_sequence: 10, kind: "requested", text: "A chart was computed."}]};
       receive({type: "init", stage: "v3", reviewer: false, learningLayer: true, chatInsert: false, task: "regression"});
       receive({type: "snapshot", revision: 10, model});
-      const recap = document.querySelector('main [data-block="since"] [data-resumed-recap]')?.textContent;
+      const recap = document.querySelector('main [data-resumed-recap] + [data-block="since"]')?.previousElementSibling?.textContent;
       const headerHasRecap = Boolean(document.querySelector('header [data-resumed-recap]'));
       const since = document.querySelector('main [data-block="since"] > summary')?.textContent;
       receive({type: "snapshot", revision: 11, model: {...model, write_sequence: 11, since: []}});
-      const recapWithNoChanges = document.querySelector('main details[open][data-block="since"] [data-resumed-recap]')?.textContent;
+      const recapWithNoChanges = document.querySelector('main [data-resumed-recap] + details:not([open])[data-block="since"]')?.previousElementSibling?.textContent;
       receive({type: "snapshot", revision: 12, model: {...model, write_sequence: 12, resumed: false, since: []}});
       ({recap, since, headerHasRecap, recapWithNoChanges, ordinaryHasSince: Boolean(document.querySelector('[data-block="since"]'))});
     `, returnByValue: true,

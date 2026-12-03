@@ -361,12 +361,12 @@
     const c = C();
     // The read's changes since the panel's previous read (journey `since`), one per line.
     const n = arr(ctx.snapshot.since).length;
-    return ctx.fold(hasRecap ? 'since-resume' : 'since', { summary: [c.since, el('span', { className: 'ht-count', text: c.sinceCount(n, num(ctx, n)) })],
-      open: hasRecap, className: 'ht-since ht-p', attrs: { 'data-block': 'since', 'data-stage': 'v1' } },
-    () => {
-      const changes = n ? (PARTS('overview').since ? PARTS('overview').since(ctx) : sinceLines(ctx)) : null;
-      return hasRecap ? [el('p', { 'data-resumed-recap': true, text: recap }), changes] : changes;
-    });
+    const fold = ctx.fold('since', { summary: [c.since, el('span', { className: 'ht-count', text: c.sinceCount(n, num(ctx, n)) })],
+      className: 'ht-since ht-p', attrs: { 'data-block': 'since', 'data-stage': 'v1' } },
+    () => n ? (PARTS('overview').since ? PARTS('overview').since(ctx) : sinceLines(ctx)) : null);
+    return hasRecap
+      ? el('div', { 'data-resumed-visit': true }, [el('p', { 'data-resumed-recap': true, text: recap }), fold])
+      : fold;
   }
 
   function sinceLines(ctx: any) {
