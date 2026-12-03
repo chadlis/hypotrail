@@ -836,6 +836,7 @@ def test_chapter_04_says_where_the_write_sequence_is_kept_what_an_entry_holds_an
 
     chapter = (HANDBOOK / "chapters" / "04-study-and-attempts.html").read_text(encoding="utf-8")
     assert f"<code>{write_journal.JOURNAL_DIR}/SEQ.json</code>" in chapter
+    assert "<code>status --json</code> and <code>journey --json</code> show it as the top-level key <code>write_sequence</code>" in chapter
     for outcome in (write_journal.COMPLETED, write_journal.REFUSED, write_journal.FAILED):
         assert f"<code>{outcome}</code>" in chapter, outcome
     assert "may gain values" in chapter and "shows <code>write_sequence</code> 0" in chapter
@@ -4216,7 +4217,7 @@ def test_the_tabular_journey_read_explains_the_opening_history_flag(page):
 def test_the_handbook_explains_a_success_criterion_revision_after_opening(page):
     chapter = re.search(r'<section id="tabular-regression-track".*?</section>', page, re.S)
     assert chapter
-    assert "criterion revised after the final test was opened" in chapter[0]
+    assert '"criterion revised after the final test was opened"' in chapter[0]
     assert "The recorded evaluation keeps the original criterion." in chapter[0]
     assert "labels the conclusion exploratory" in chapter[0]
 
