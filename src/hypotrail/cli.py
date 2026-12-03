@@ -528,6 +528,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="render one self-contained HTML page for a Study, from its records and, for a Bike Study, its data profile (a page that shows public_check Items is an Exposure)",
     )
     report.add_argument("--study", required=True, type=Path, metavar="DIR", help="the Study to report")
+    delivery = report.add_mutually_exclusive_group()
+    delivery.add_argument("--lesson", action="store_true", help="write the accompanied Journey lesson")
+    delivery.add_argument("--handoff", action="store_true", help="write the accompanied Journey handoff pack")
     report.add_argument("--out", required=True, type=Path, metavar="FILE", help="the page to write (an existing file is replaced; not inside the Study)")
     report.add_argument(
         "--examples-dir",
@@ -1005,6 +1008,40 @@ def _compare(args) -> int:
 def _report_command(args) -> int:
     from hypotrail.report import command
 
+    if args.lesson or args.handoff:
+        from hypotrail.core import artifacts, canonical, decisions, write_journal
+        from hypotrail.core import study as layout
+        from hypotrail.ml.tabular import final_test, journey
+        from hypotrail.report import handoff, lesson
+
+        def read_parts(spec):
+            workload = layout.tabular_workload_ref(spec)
+            if workload is None:
+                raise InvalidInputError("UNSUPPORTED_CAPABILITY", "This Study's Track does not serve a journey.", stage="report")
+            opened = final_test.has_opened_before(args.study)
+            if opened and _from_run_tool():
+                raise InvalidInputError("PUBLIC_CHECK_REFUSED", "The run tool cannot report on final-test evidence.", stage="report")
+            reads = {name: journey.read(args.study, spec, workload, part=part, since=None, language="en")
+                     for name, part in (("journey", "all"), ("evidence", "evidence"))}
+            if args.handoff:
+                reads["decisions"] = {"write_sequence": write_journal.write_sequence(args.study),
+                                      "decisions": decisions.history(args.study)}
+            else:
+                reads["journey"]["lesson_opened"] = opened
+            return reads
+
+        def basis(spec):
+            workload = canonical.loads(artifacts.read_verified(args.study, layout.tabular_workload_ref(spec)))
+            return final_test.freeze_basis(args.study, workload)(spec)
+
+        result = command.publish_delivery(
+            args.study, args.out, read_sequence=args.read_sequence, kind="handoff" if args.handoff else "lesson", read=read_parts,
+            render_delivery=handoff.render if args.handoff else lambda reads: lesson.render(reads["journey"], journey.lesson_catalog()),
+            live_basis=basis, run_tool=_from_run_tool(),
+        )
+        _emit_run_tool_write(args, {"ok": True, "report": result}, f"{'Handoff pack' if args.handoff else 'Lesson'} written to {result['out']}")
+        return EXIT_OK
+
     result = command.report(
         args.study, args.out, live_basis=_live_basis(args.examples_dir), read_sequence=args.read_sequence, profile=_profile_read(args.examples_dir), run_tool=_from_run_tool()
     )
@@ -1375,6 +1412,15 @@ def _journey_answer(args) -> int:
         option_id = args.option
         if recorded is None:
             pause = read_pause()["pause"]
+            criterion = None
+            if (
+                args.pause == "success_criterion" and args.option == "adopt" and args.value is not None
+                and (pause is None or pause["id"] != args.pause)
+            ):
+                named = read_pause(step=args.pause)
+                criterion = named.get("revisable_criterion")
+                if criterion is not None:
+                    pause = named["pause"]
             if pause is None:
                 raise InvalidInputError("PAUSE_NOT_WAITING", "This pause is no longer waiting. Read the Study again.", stage="journey")
             selection = None
@@ -1386,6 +1432,10 @@ def _journey_answer(args) -> int:
                         selection = _verified_journey_proposal(pause, selected, read_pause)
                 elif args.value is not None:
                     selection = _criterion_reply(pause, args.value, read_pause)
+            if criterion is not None and (selection is None or selection["option_id"] == criterion):
+                raise InvalidInputError(
+                    "PAUSE_NOT_WAITING", "Choose a different offered success criterion to revise it.", stage="journey",
+                )
             if selection is None:
                 option = guide.answer_option(pause, args.pause, args.option, args.value)
                 question, citations = pause["question"], pause["cited_ids"]

@@ -127,5 +127,20 @@ uv run python -m hypotrail report --study runs/chinook --out runs/chinook-report
 
 <p class="sub2">Which ADR explains what</p>
 <div class="tblwrap"><table class="tbl" id="adr-map-report"><thead><tr><th>ADR</th><th>What it explains here</th></tr></thead><tbody>
-<tr><td><a href="../adr/0004-panel-cli-contract.md">0004</a></td><td>Why <code>report</code> compares <code>--read-sequence</code> only when its page shows <code>public_check</code> Items and so records an Exposure: a page of <code>dev</code> Items only writes nothing.</td></tr>
+<tr><td><a href="../adr/0004-panel-cli-contract.md">0004</a></td><td>Why the ordinary direct <code>report</code> compares <code>--read-sequence</code> only when its page shows <code>public_check</code> Items and so records an Exposure: a page of <code>dev</code> Items only writes nothing.</td></tr>
 </tbody></table></div>
+
+<p class="sub2">Lesson report for an accompanied Journey</p>
+<div class="prose">
+<p>The lesson uses the Study's recorded Journey and cited evidence at the requested Write sequence. The output is a self-contained HTML page with the guided reading. Held-out evidence comes from recorded aggregates. A direct lesson report records an Exposure if the final test has opened or the lesson cites the final Comparison. The guarded run tool refuses a delivery from an opened final test.</p>
+<pre><code>uv run python -m hypotrail report --study DIR --lesson --out FILE --read-sequence N</code></pre>
+<p>Keep the output outside the Study. A successful Write records the lesson's file name and digest in its delivery receipt.</p>
+</div>
+
+<p class="sub2">Handoff pack for an accompanied Journey</p>
+<div class="prose">
+<p>The handoff pack keeps the recorded Decisions, their provenance, cited results and the remaining limits. Both files appear together in a fresh directory outside the Study. The receipt gives their digests from the same Write sequence. A direct handoff records an Exposure when it cites the final Comparison. Both delivery options require the current Write sequence and check it under the writer lock before gathering evidence.</p>
+<p>Publishing a handoff requires an exclusive directory rename on the target filesystem. If another process creates the destination during publication, the command refuses it and leaves the directory intact.</p>
+<p>If the success criterion was revised after the final test opened, the lesson labels the conclusion exploratory and the handoff carries the warning under Limits.</p>
+<pre><code>uv run python -m hypotrail report --study DIR --handoff --out NEW_DIR --read-sequence N</code></pre>
+</div>
