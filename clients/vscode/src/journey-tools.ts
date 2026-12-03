@@ -130,7 +130,6 @@ type Ready = {
   restatement?: string;
   momentMessage?: string;
   guided: boolean;
-  reviewLabel?: string;
   readSequence: number;
 };
 
@@ -162,29 +161,9 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
     }
   }
   if (!pause || pause.id !== pause_id || !["action", "decision", "choice"].includes(String(pause.kind))) return stalePause;
-  if (pause.automatic_review === true) {
-    const option = records(pause.options).find((candidate) => candidate.id === option_id);
-    const alternative = records(pause.choice_options).find((candidate) => candidate.id === value_id);
-    if (option_id === "explain" || option_id === "change") {
-      return { code: "OPTION_RECORDS_NOTHING", message: "Show the recorded choice and the offered alternatives." };
-    }
-    let reviewLabel = nonempty(alternative?.review_restatement) ? alternative.review_restatement
-      : nonempty(alternative?.label) ? alternative.label : undefined;
-    if (reviewLabel === undefined && value_id !== undefined && composed(pause, value_id)) {
-      const selected: string[] = JSON.parse(value_id.slice("variants:".length));
-      reviewLabel = records(pause.choice_options).filter((choice) => selected.includes(String(choice.id)))
-        .map((choice) => String(choice.label)).join(", ");
-    }
-    if (!nonempty(option?.label) || !words?.some((word) => stripSpaces(word) !== "") || restatement !== undefined || moment_message !== undefined
-        || option_id !== "adopt"
-        || (value_id !== undefined && value_id !== object(pause.value)?.id && !nonempty(reviewLabel))) {
-      return unoffered;
-    }
-    return {
-      study, pause, steps: records(object(current.object.steps)?.list), label: option.label, pauseId: pause_id,
-      optionId: option_id, valueId: value_id, words, guided: false, readSequence: read_sequence,
-      reviewLabel,
-    };
+  const automaticReview = pause.automatic_review === true;
+  if (automaticReview && option_id === "adopt" && (!words?.some((word) => stripSpaces(word) !== "") || moment_message !== undefined)) {
+    return unoffered;
   }
   if (option_id === "change") return { code: "OPTION_RECORDS_NOTHING", message: "What do you want to change?" };
   if (option_id === "explain") return { code: "OPTION_RECORDS_NOTHING", message: "Show the explanation, then offer the pause again." };
@@ -193,10 +172,11 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   let selected = false;
   if (value_id !== undefined && value_id !== object(pause.value)?.id) {
     if (!records(pause.choice_options).some((choice) => choice.id === value_id) && !composed(pause, value_id)) return unoffered;
-    const reread = await readJourney(ROOT, study, "pause", pause_id, value_id);
+    const reread = await readJourney(ROOT, study, "pause", automaticReview ? "current" : pause_id, value_id);
     if (reread.outcome !== "success") return fromCli(reread, false);
     pause = object(reread.object.pause);
-    if (!pause || pause.id !== pause_id || pause.kind !== "decision") return stalePause;
+    if (!pause || pause.id !== pause_id || pause.kind !== "decision"
+        || (automaticReview && pause.automatic_review !== true)) return stalePause;
     if (revisedFrom !== undefined && object(pause.value)?.id === revisedFrom) return unoffered;
     selected = true;
   }
@@ -229,7 +209,7 @@ function confirmation(ready: Ready): string {
   const position = object(ready.pause.position);
   const name = ready.steps.find((step) => step.step === ready.pauseId)?.name;
   const where = position && nonempty(name) ? `Step ${position.n}/${position.total} · ${name}` : "Current step";
-  const statement = ready.reviewLabel ?? ready.restatement ?? (text(object(ready.pause.value)?.words) || text(ready.pause.question));
+  const statement = ready.restatement ?? (text(object(ready.pause.value)?.words) || text(ready.pause.question));
   const mode = ready.words === undefined ? "picked" : "typed";
   return [where, statement, ...(ready.guided ? [GUIDE_PROVENANCE] : []), ...(ready.words ?? [ready.label]),
     `Recorded as: your decision, ${mode} in the chat and relayed by the guide · not authenticated`].join("\n");

@@ -83,6 +83,11 @@ def test_an_automatic_walk_stops_sealed_and_each_default_can_be_reviewed(tmp_pat
         if len(arguments) > 2:
             code, refusal, _ = run_json(*before, "--option", "change", *arguments[2:], *confirmation, "--request-id", f"pick-{index}")
             assert code != 0 and refusal["error"]["code"] == "OPTION_RECORDS_NOTHING"
+            selected = command("journey", "--study", study, "--part", "pause", "--step", "current", "--value", arguments[-1])
+            assert selected["write_sequence"] == current["write_sequence"]
+            assert selected["pause"]["kind"] == "decision" and selected["pause"]["automatic_review"]
+            assert not any(option["recommended"] for option in selected["pause"]["options"])
+            assert proxy["decision_id"] in selected["pause"]["cited_ids"]
         result = command(*before, *arguments, *confirmation, "--request-id", f"review-{index}")
         record = result["decision"]
         assert record["author"] == "human" and record["question_id"] == proxy["question_id"]

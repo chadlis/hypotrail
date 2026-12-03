@@ -1257,7 +1257,11 @@ def _journey(args) -> int:
         waiting = current_read["pause"] or {}
         offered = [option["id"] for option in waiting.get("choice_options") or ()]
         shown = (waiting.get("value") or {}).get("id")
-        if not named:
+        if waiting.get("automatic_review"):
+            if args.value not in offered and not (waiting.get("choice_max") and args.value.startswith("variants:")):
+                args.journey_parser.error("That value is not offered at this pause")
+            picked = args.step = waiting["id"]
+        elif not named:
             if waiting.get("id") != "success_criterion" or args.value not in offered:
                 args.journey_parser.error("This pause has no choice value")
         elif waiting.get("id") in ("error_metric", "preprocessing") and waiting.get("kind") == "decision" and shown == args.value:
@@ -1442,7 +1446,7 @@ def _journey_answer(args) -> int:
                 identifier = pending[0]["decision_id"]
                 proxy = next((row for row in decisions.history(args.study, question_id=question_id)
                               if row["decision_id"] == identifier), None)
-                return _automatic_review_answer(args, read_pause, proxy, review_pause=pause)
+                return _automatic_review_answer(args, read_pause, proxy)
             criterion = None
             if (
                 args.pause == "success_criterion" and args.option == "adopt" and args.value is not None
@@ -1910,7 +1914,7 @@ def _automatic_choice(study, spec, pause):
     return selected
 
 
-def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_pause=None):
+def _automatic_review_answer(args, read_pause, proxy, recorded=None):
     from hypotrail.core import decisions, journey as guide, requests
 
     if proxy is None:
@@ -1931,12 +1935,13 @@ def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_p
     elif adoption:
         selection = proxy
     elif args.pause == "model_choice":
-        chosen = next((choice for choice in review_pause["choice_options"] if choice["id"] == args.value), None)
-        if chosen is None:
+        proposal = read_pause(step=args.pause, value=args.value)["pause"]
+        if not proposal or not proposal.get("automatic_review") or (proposal.get("value") or {}).get("id") != args.value:
             raise _advance_refusal("OPTION_NOT_OFFERED", "Choose a different value that this step offers.")
-        restatement = chosen.get("review_restatement", chosen["label"])
-        closed = review_pause["question"].rsplit("\n\n", 1)[-1]
-        selection = {**proxy, "option": chosen["label"], "option_id": chosen["id"], "question": f"{restatement}\n\n{closed}"}
+        selection = {
+            "question": proposal["question"], "option": guide.adoption_label(), "option_id": args.value,
+            "cited_ids": proposal["cited_ids"], "restatement_by": proposal.get("restatement_by"),
+        }
     else:
         named = read_pause(step=args.pause)["pause"]
         chosen = None if named is None else (
@@ -1946,8 +1951,17 @@ def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_p
         if chosen is None or chosen["option_id"] == proxy["option_id"]:
             raise _advance_refusal("OPTION_NOT_OFFERED", "Choose a different value that this step offers.")
         selection = chosen
+    question = selection["question"]
+    if recorded is None and selection.get("restatement_by") == "guide":
+        if args.restatement is None:
+            raise _advance_refusal("RESTATEMENT_REQUIRED", "Give the guide's restatement as shown to the person.")
+        question = f"{args.restatement}\n\n{question}"
+    elif recorded is None and args.restatement is not None:
+        raise _advance_refusal("RESTATEMENT_NOT_ACCEPTED", "Give no restatement for a value the Journey restates.")
+    if recorded is not None and args.restatement is not None and question.rsplit("\n\n", 1)[0] != args.restatement:
+        raise requests.conflict_between_decisions(args.request_id, recorded["decision_id"], ["question"])
     return {
-        "question": selection["question"], "option": selection["option"], "option_id": selection["option_id"],
+        "question": question, "option": selection["option"], "option_id": selection["option_id"],
         "question_id": proxy["question_id"], "author": "human",
         "source": guide.AUTOMATION_ADOPTION_SOURCE if adoption else guide.AUTOMATION_CHANGE_SOURCE,
         "cited_ids": sorted(set(selection["cited_ids"]) | {proxy["decision_id"]}),
