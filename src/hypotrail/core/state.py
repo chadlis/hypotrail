@@ -192,6 +192,8 @@ def recover(
     study_write.check_read_sequence(study_write.RECOVER, read_sequence)
     layout.read_spec(study)
     run_tool = guide_fit_bounds is not None
+    if words is not None and not run_tool:
+        raise study_write.invalid_arguments("The recovery words option is reserved for the guide.", study_write.RECOVER)
     if run_tool and read_sequence is None:
         raise study_write.invalid_arguments("Give the Write sequence of the interrupted Attempt.", study_write.RECOVER)
     with study_write.locked(study, study_write.RECOVER, read_sequence=read_sequence,

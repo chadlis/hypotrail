@@ -13,7 +13,10 @@ from hypotrail.ml.tabular import final_test
 
 
 def test_record_a_killed_fit_then_resume_and_retry_in_a_later_turn(tmp_path, monkeypatch):
-    for name in ("HP_KEY", "HYPOTRAIL_ANTHROPIC_API_KEY", "HYPOTRAIL_TABULAR_FINAL_FILE", "HYPOTRAIL_TABULAR_FINAL_SHA256"):
+    for name in (
+        "HP_KEY", "HYPOTRAIL_ANTHROPIC_API_KEY", "HYPOTRAIL_TABULAR_FINAL_FILE",
+        "HYPOTRAIL_TABULAR_FINAL_SHA256", "HYPOTRAIL_RUN_TOOL", "HYPOTRAIL_RUN_TOOL_RECEIPT",
+    ):
         monkeypatch.delenv(name, raising=False)
     study, _ = _development_study(tmp_path, monkeypatch)
     sequence_before = sequence(study)
@@ -28,6 +31,15 @@ def test_record_a_killed_fit_then_resume_and_retry_in_a_later_turn(tmp_path, mon
     assert stopped["state"] == "suspected" and stopped["recoverable"]
 
     words = ["Please record the stopped fit as interrupted. ", "  Keep it as “interrupted”.\nThanks."]
+    direct = subprocess.run(
+        [sys.executable, "-B", "-m", "hypotrail", "recover", f"--study={study}",
+         f"--attempt={stopped['execution_id']}", "--words-stdin", "--json"],
+        input=json.dumps(words), capture_output=True, text=True, timeout=30,
+    )
+    assert direct.returncode == 2
+    assert json.loads(direct.stdout)["error"]["code"] == "INVALID_ARGUMENTS"
+    assert sequence(study) == before["write_sequence"]
+    assert layout.read_manifest(study, stopped["execution_id"])["technical_status"] == "running"
     recovered = the_tool(tmp_path, {
         "study": str(study), "command": "recover", "read_sequence": before["write_sequence"],
         "arguments": [f"--attempt={stopped['execution_id']}", f"--words={json.dumps(words, ensure_ascii=False)}"],
