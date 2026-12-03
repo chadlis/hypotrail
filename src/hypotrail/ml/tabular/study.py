@@ -131,7 +131,7 @@ def _read_memberships(path: Path, pin: dict) -> bytes:
     return raw
 
 
-def init_study(workload: str, study: Path, examples: Path, memberships_file: Path | None) -> dict:
+def init_study(workload: str, study: Path, examples: Path, memberships_file: Path | None, *, automation: str | None = None) -> dict:
     """Check the declaration and private input before creating revision one."""
     if memberships_file is None:
         raise study_write.invalid_arguments("Give --memberships-file for the tabular Workload.", study_write.INIT)
@@ -193,6 +193,13 @@ def init_study(workload: str, study: Path, examples: Path, memberships_file: Pat
                 media_type="application/json", role=FEATURE_AVAILABILITY_ROLE,
             ),
         ]
+        if automation is not None:
+            from ...core.journey import AUTOMATION_ROLE
+
+            spec["artifacts"].append(revisions.artifact_entry(
+                study, "automation", None, "artifacts/journey-automation.json", canonical.dumps({"mode": automation}),
+                media_type="application/json", role=AUTOMATION_ROLE,
+            ))
         spec["revision"] = canonical.digest({key: value for key, value in spec.items() if key not in ("revision", "study_id")})
         contracts.validate(spec)
         artifacts.publish_record(study, layout.STUDY_FILE, spec, role="study_spec")

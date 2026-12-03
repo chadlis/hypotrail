@@ -964,6 +964,7 @@ TOOLS = {
     "hypotrail_read_study": {
         "toolReferenceName": "hypotrailStudy",
         "properties": {
+            "delegation": {"type": "boolean"},
             "study": {"type": "string"},
             "track": {"type": "string", "enum": ["temporal_regression", "tool_using_agent"]},
             "part": {"type": "string", "enum": ["pause", "cards", "path", "glossary", "status", "lesson", "fold"]},
@@ -1013,6 +1014,7 @@ TOOLS = {
     "hypotrail_answer": {
         "toolReferenceName": "hypotrailAnswer",
         "properties": {
+            "delegated": {"type": "boolean"},
             "study": {"type": "string"},
             "pause_id": {"type": "string"},
             "option_id": {"type": "string"},

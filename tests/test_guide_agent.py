@@ -248,15 +248,15 @@ def test_every_built_in_tool_granted_is_used_by_the_instructions():
         assert f"`{tool}`" in instructions, tool
 
 
-def test_a_delegation_is_never_recorded_as_the_person_s_own_answer():
-    """`delegable` is false in the core and `hypotrail_answer` carries no basis: delegation is T43's."""
+def test_the_guide_records_only_an_eligible_explicit_delegation_as_delegated():
     instructions = guide()
-    assert "recorded as delegated" not in instructions and "delegable" not in instructions
-    assert (
-        'When the person hands you the decision ("go with your recommendation"), say that this version records only an answer they pick or type '
-        "themselves, state your recommended default, and ask them to pick or type their answer. Never record \"adopt\" from such a sentence: it is "
-        "not their answer."
-    ) in instructions
+    paragraph = next(block for block in instructions.split("\n\n") if block.startswith("When the person hands you the decision"))
+    assert '"go with your recommendation"' in paragraph
+    assert "say that it will be recorded as delegated, and record it only if the read says `delegable` is true." in paragraph
+    assert "Read the pause with `delegation: true`, then use `hypotrail_answer` with `delegated: true`, `option_id: adopt`" in paragraph
+    assert "the person’s whole messages as `words`" in paragraph
+    assert "The opening of the final test, the model choice and the conclusion are never delegated." in paragraph
+    assert 'A bare "ok" or silence is never a delegation.' in paragraph
 
 
 def test_the_word_bound_applies_to_the_guide_s_own_words_and_never_to_the_engine_s_texts():
