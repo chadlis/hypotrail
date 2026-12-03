@@ -63,15 +63,19 @@ test("the reviewer webview removes every writer and does not send write messages
     Hypotrail.register("export-probe", { stage: "v0", render: (snapshot, ctx) =>
       ctx.el("button", { "data-write": "export", text: "Export probe" }) });
     window.dispatchEvent(new MessageEvent("message", { data: { v: 2, type: "init", stage: "v3",
-      reviewer: true, learningLayer: true, chatInsert: false, task: "regression" } }));
+      reviewer: true, canSwitch: true, learningLayer: true, chatInsert: false, task: "regression" } }));
     window.dispatchEvent(new MessageEvent("message", { data: { v: 2, type: "snapshot", revision: 8,
-      model: ${JSON.stringify(study.object)} } }));
+      model: ${JSON.stringify({ ...study.object, study: "/workspace/selected-study" })} } }));
   `);
   assert.equal(await evaluate('document.querySelectorAll("[data-write]").length'), 0);
   for (const op of ["W4", "W5", "W7"]) {
     assert.equal(await evaluate(`Hypotrail.send({type: "run_panel_write", op: "${op}", revision: 8})`), false);
   }
   assert.equal(await evaluate('window.posted.filter(message => message.type === "run_panel_write").length'), 0);
+  assert.equal(await evaluate(`document.querySelector('[data-focus-id="switch-study"]').textContent`), "Change study: selected-study ▾");
+  await evaluate(`document.querySelector('[data-focus-id="switch-study"]').click();`);
+  assert.deepEqual(await evaluate(`window.posted.filter(message => message.type === "switch_study")`),
+    [{ v: 2, type: "switch_study" }]);
   await evaluate(`document.querySelector("[data-more]").click(); document.querySelector("[data-how]").click();`);
   assert.deepEqual(await evaluate(`[...document.querySelectorAll(".ht-modal p")].map(node => node.textContent)`),
     await evaluate(`Hypotrail.copy.page.howIntro("v1", "v2", "v3")`));

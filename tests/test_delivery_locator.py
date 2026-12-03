@@ -1,14 +1,17 @@
 """Open only the bytes identified by a verified, completed delivery receipt."""
 
+import pytest
+
 from _study_helpers import run_json
 from test_final_test_gate import _development_study, command, sequence
 
-from hypotrail.core import write_journal
+from hypotrail.core import deliverables, write_journal
+from hypotrail.core.errors import InvalidInputError
 
 
 def test_the_delivery_locator_checks_receipt_identity_name_digest_and_file_type(tmp_path, monkeypatch):
     study, _ = _development_study(tmp_path, monkeypatch)
-    output = tmp_path / "lesson.html"
+    output = tmp_path / "lesson\t{path}.html"
     write = command("report", "--study", study, "--lesson", "--out", output, "--read-sequence", str(sequence(study)))
     receipt = write["report"]["receipt"]
     before = write_journal.entries(study)
@@ -23,6 +26,10 @@ def test_the_delivery_locator_checks_receipt_identity_name_digest_and_file_type(
     [projected] = command("journey", "--study", study, "--part", "path")["deliverables"]
     assert projected["locator"] == receipt
     assert str(tmp_path) not in str(projected)
+    with monkeypatch.context() as bounds:
+        bounds.setattr(deliverables, "MAX_PREVIEW_BYTES", len(contents.encode("utf-8")) - 1)
+        with pytest.raises(InvalidInputError, match="The verified delivery file is unavailable"):
+            deliverables.open_file(study, receipt, output.name)
 
     for identifier, name in (("0" * 64, output.name), (receipt, "../lesson.html")):
         code, failure, _ = locate(identifier, name)
