@@ -2717,7 +2717,7 @@ def recorded_proposal(study: Path, step_name: str, record: Mapping) -> str:
 
 def proposal_value(study: Path, record: Mapping, copy: Mapping) -> object:
     """The value a recorded journey Decision adopted, as the receipt's basis compares the person's words with it."""
-    step = record["question_id"].removeprefix("journey:")
+    step = record["question_id"].removeprefix("journey:").removeprefix(guide.AUTOMATION_REVIEW_PREFIX)
     if step == _SUCCESS_CRITERION:
         return _criterion_value(study, record)
     guided = record.get("source") == decisions.GUIDE_RESTATEMENT_SOURCE and step in (
