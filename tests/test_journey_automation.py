@@ -65,7 +65,7 @@ def test_an_automatic_walk_stops_sealed_and_each_default_can_be_reviewed(tmp_pat
         if proxy["question_id"] == "journey:error_metric":
             arguments = ("--option", "change", "--value", "rmse")
         if proxy["question_id"] == "journey:success_criterion":
-            assert {choice["value"]["metric"] for choice in pause["choice_options"]} == {"rmse"}
+            assert {choice["value"]["metric"] for choice in pause["choice_options"]} == {"rmse_reduction"}
             arguments = ("--option", "change", "--value", "0.2")
         if proxy["question_id"] == "journey:model_choice":
             arguments = ("--option", "change", "--value", "mean_baseline")
