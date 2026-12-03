@@ -4,7 +4,7 @@ import csv
 import json
 
 from _parity_late_walk import FOLDS, _rows
-from _study_helpers import EXAMPLES
+from _study_helpers import EXAMPLES, run_json
 from test_final_test_gate import command
 from test_tabular_run import authorize_export
 
@@ -53,7 +53,19 @@ def test_an_automatic_walk_stops_sealed_and_each_default_can_be_reviewed(tmp_pat
         assert not any(option["recommended"] for option in pause["options"])
         words = f"I reviewed the recorded choice for {proxy['question_id']}."
         arguments = ("--option", "adopt")
+        if proxy["question_id"] == "journey:prediction_time":
+            question = "".join(segment["text"] for segment in pause["question"])
+            code, refusal, _ = run_json(
+                "decide", "--study", study, "--question", question, "--option", pause["options"][0]["label"],
+                "--author", "human", "--question-id", proxy["question_id"], "--option-id", pause["value"]["id"],
+                "--request-id", "untyped-automatic-review", "--read-sequence", str(current["write_sequence"]),
+                *(argument for identifier in pause["cited_ids"] for argument in ("--artifact", identifier)),
+            )
+            assert code != 0 and refusal["error"]["code"] == "INVALID_ARGUMENTS"
+        if proxy["question_id"] == "journey:error_metric":
+            arguments = ("--option", "change", "--value", "rmse")
         if proxy["question_id"] == "journey:success_criterion":
+            assert {choice["value"]["metric"] for choice in pause["choice_options"]} == {"rmse"}
             arguments = ("--option", "change", "--value", "0.2")
         if proxy["question_id"] == "journey:model_choice":
             arguments = ("--option", "change", "--value", "mean_baseline")
