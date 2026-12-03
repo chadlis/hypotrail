@@ -62,6 +62,10 @@
               "type": "string",
               "description": "A choice value ID to read at a pause."
             },
+            "delegation": {
+              "type": "boolean",
+              "description": "For a pause read after the person asks to delegate, show whether the Journey offers a delegable default."
+            },
             "fold": {
               "type": "string",
               "enum": ["data_card", "quality_first", "quality_second"],
@@ -286,6 +290,10 @@
             "value_id": {
               "type": "string",
               "description": "The ID of the alternative value the person selected, when applicable."
+            },
+            "delegated": {
+              "type": "boolean",
+              "description": "True only when the person asks to delegate an offered default. Give adopt and the person's exact words. Omit value_id and restatement."
             },
             "words": {
               "type": "array",

@@ -13,6 +13,7 @@ type AnswerInput = {
   restatement?: unknown;
   moment_message?: unknown;
   read_sequence?: unknown;
+  delegated?: unknown;
 };
 
 type Refusal = { code: string; message: string };
@@ -130,6 +131,7 @@ type Ready = {
   restatement?: string;
   momentMessage?: string;
   guided: boolean;
+  delegated?: boolean;
   readSequence: number;
 };
 
@@ -140,7 +142,9 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   if (!study || !(await findStudies(workspaceFolders())).includes(study)) {
     return { code: "STUDY_NOT_FOUND", message: "Give the absolute path of a Study in this workspace." };
   }
-  const current = await readJourney(ROOT, study, "pause", "current");
+  const { delegated } = input;
+  if (delegated !== undefined && typeof delegated !== "boolean") return badArgument;
+  const current = await readJourney(ROOT, study, "pause", "current", undefined, undefined, delegated === true);
   if (current.outcome !== "success") return fromCli(current, false);
   const { pause_id, option_id, value_id, words, restatement, moment_message, read_sequence } = input;
   if (!nonempty(pause_id) || !nonempty(option_id) || (value_id !== undefined && !nonempty(value_id))
@@ -151,6 +155,16 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
     return badArgument;
   }
   let pause = object(current.object.pause);
+  if (delegated) {
+    if (pause?.id !== pause_id || pause.delegable !== true || option_id !== "adopt" || !words?.length
+        || value_id !== undefined || restatement !== undefined || moment_message !== undefined) {
+      return { code: "DELEGATION_REFUSED", message: "Delegate an offered default in your own words. Model choice, final test and conclusion stay yours." };
+    }
+    return {
+      study, pause, steps: records(object(current.object.steps)?.list), label: "Delegate the offered default",
+      pauseId: pause_id, optionId: option_id, words, guided: false, delegated, readSequence: read_sequence,
+    };
+  }
   let revisedFrom: string | undefined;
   if (pause?.id !== pause_id && pause_id === "success_criterion" && option_id === "adopt" && value_id !== undefined) {
     const named = await readJourney(ROOT, study, "pause", pause_id);
@@ -237,7 +251,7 @@ export const answerTool: vscode.LanguageModelTool<AnswerInput> = {
     }
     const outcome = await answerJourney(ROOT, ready.study, {
       pauseId: ready.pauseId, optionId: ready.optionId, valueId: ready.valueId, words: ready.words, restatement: ready.restatement,
-      momentMessage: ready.momentMessage,
+      momentMessage: ready.momentMessage, delegated: ready.delegated,
       requestId: newRequestId(), readSequence: ready.readSequence,
     });
     if (outcome.outcome === "no_answer") {
