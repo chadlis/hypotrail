@@ -79,7 +79,7 @@ export function protocolFactory() {
       },
       learn_state: { prefs: model, seen: model, predictions: model },
       navigate: { anchor: text(1, 200, ANCHOR), kind: optional(oneOf(...NAV_KINDS)), id: optional(text(1, 100)) },
-      notice: { text: text(), politeness: oneOf("polite", "assertive") },
+      notice: { text: text(), politeness: oneOf("polite", "assertive"), copied: optional(text(1, 120)) },
     },
   };
 

@@ -1163,20 +1163,21 @@ def test_each_citation_of_the_data_card_resolves_in_the_evidence_part(tmp_path, 
     assert len(cited) == 3 and unresolved == []
 
 
-def test_the_data_card_is_refused_while_a_write_is_in_progress_and_once_the_study_moved_on(tmp_path, monkeypatch):
-    study = late_walk_study(tmp_path, monkeypatch)
+def test_the_data_card_is_refused_while_a_write_is_in_progress_and_once_the_study_moved_on(first_pause):
+    study, read = first_pause
+    sequence = read["pause"]["data_card_fold"]["write_sequence"]
+    with study_write.locked(study, study_write.EXPLORE, "synthetic-in-progress") as write:
+        write.begin()
+        current = write_journal.write_sequence(study)
+        assert current == sequence + 1
+        code, raw, _ = _card_read(study, sequence)
+        assert code != 0 and json.loads(raw)["error"]["code"] == "STUDY_CHANGED", raw
+        code, raw, _ = _card_read(study, current)
+        assert code != 0 and json.loads(raw)["error"]["code"] == "NO_DATA_CARD", raw
+        assert write_journal.write_sequence(study) == current
+
     read = read_pause(study)
     sequence = read["pause"]["data_card_fold"]["write_sequence"]
-    since = write_journal.since
-
-    def begun(*args, **kwargs):
-        current, journal = since(*args, **kwargs)
-        return current, [*journal, {"phase": write_journal.BEGIN, "command": "explore", "request_id": "synthetic-in-progress"}]
-
-    with monkeypatch.context() as patch:
-        patch.setattr(write_journal, "since", begun)
-        code, raw, _ = _card_read(study, sequence)
-    assert code != 0 and json.loads(raw)["error"]["code"] == "NO_DATA_CARD", raw
     code, _ = late_answer(study, read, option="continue", request_id="synthetic-card-continue")
     assert code == 0
     code, raw, _ = _card_read(study, sequence)
