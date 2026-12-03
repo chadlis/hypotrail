@@ -174,7 +174,7 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
       reviewLabel = records(pause.choice_options).filter((choice) => selected.includes(String(choice.id)))
         .map((choice) => String(choice.label)).join(", ");
     }
-    if (!nonempty(option?.label) || !words?.length || restatement !== undefined || moment_message !== undefined
+    if (!nonempty(option?.label) || !words?.some((word) => stripSpaces(word) !== "") || restatement !== undefined || moment_message !== undefined
         || (option_id === "adopt" ? value_id !== undefined : option_id !== "change" || !nonempty(reviewLabel))) {
       return unoffered;
     }

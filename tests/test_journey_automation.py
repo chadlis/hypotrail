@@ -62,6 +62,12 @@ def test_an_automatic_walk_stops_sealed_and_each_default_can_be_reviewed(tmp_pat
                 *(argument for identifier in pause["cited_ids"] for argument in ("--artifact", identifier)),
             )
             assert code != 0 and refusal["error"]["code"] == "INVALID_ARGUMENTS"
+            code, refusal, _ = run_json(
+                "journey", "answer", "--study", study, "--pause", pause["id"], "--option", "adopt",
+                "--channel", "chat_relayed", "--words", " \t\n", "--request-id", "blank-automatic-review",
+                "--read-sequence", str(current["write_sequence"]),
+            )
+            assert code != 0 and refusal["error"]["code"] == "OPTION_NOT_OFFERED"
         if proxy["question_id"] == "journey:error_metric":
             arguments = ("--option", "change", "--value", "rmse")
         if proxy["question_id"] == "journey:success_criterion":

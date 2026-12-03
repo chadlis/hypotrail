@@ -1905,7 +1905,7 @@ def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_p
 
     if proxy is None:
         raise _advance_refusal("PAUSE_NOT_WAITING", "Review the next recorded default before answering another pause.")
-    if args.channel != decisions.CHAT_RELAYED or not args.words:
+    if args.channel != decisions.CHAT_RELAYED or not any(text.strip() for text in args.words):
         raise _advance_refusal("OPTION_NOT_OFFERED", "Review the default in your own words.")
     adoption = args.option == "adopt" and args.value is None
     change = args.option == "change" and args.value is not None
