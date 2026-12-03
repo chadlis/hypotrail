@@ -299,6 +299,7 @@ def test_a_decision_uses_one_quoted_restatement_and_only_the_closed_question():
         "For a `decision`, quote the restatement exactly once. Use only the last line of `question` for "
         "the closed question. Leave all earlier lines of `question` out of the message."
     ) in instructions
+    assert "Leave the separate `pause.proposal` out of a decision picker, even when it contains an open question." in instructions
 
 
 def test_a_typed_continue_at_an_action_pause_preserves_the_persons_words():
@@ -316,6 +317,10 @@ def test_a_closed_picker_or_cancelled_confirmation_reopens_the_same_picker():
         'say "Nothing is recorded yet: here is the decision again." once, then reopen the same picker.'
     ) in instructions
     assert "Do not ask for a typed answer in either case." in instructions
+    assert (
+        "In both cases, put that sentence once inside the reopened picker's visible question, "
+        "after the panel line if present and before the rest of the pause."
+    ) in instructions
 
 
 def test_planned_work_without_a_pause_does_not_ask_for_another_reply():
@@ -358,6 +363,7 @@ def test_a_cancelled_advance_does_not_reopen_the_recorded_decision():
         "planned work did not start. Do not retry it without the person asking to continue."
     ) in instructions
     assert "Keep any Decision already recorded and do not reopen its picker." in instructions
+    assert "Give that sentence in visible chat and ask one question about what the person wants to do next." in instructions
 
 
 @pytest.mark.parametrize("name", ["07-structural_eda", "10-models"])
@@ -380,6 +386,7 @@ def test_a_pause_omits_a_recommendation_line_when_none_is_supplied_or_the_digest
     instructions = guide()
     assert "If `recommended` is null, omit the recommendation line without explaining its absence." in instructions
     assert 'If `digest` already contains "Recommended:" text, keep it in place and do not add another recommendation.' in instructions
+    assert "Never compose a separate recommendation line from the digest, evidence, or options." in instructions
 
 
 def test_a_decision_picker_keeps_the_cores_recommendation_on_the_option_it_marks():
@@ -397,6 +404,21 @@ def test_the_data_card_preserves_a_counted_look_at_the_target():
     assert (
         "When the data card describes its sample as a counted look at the target, say that it reads the target "
         'and that the look is counted. Never describe that sample as "without the target".'
+    ) in guide()
+
+
+def test_the_data_card_fold_is_shown_before_the_picker():
+    assert (
+        "Show the complete Data card fold under its returned title before opening the Data picker. "
+        "The brief first-step presentation does not replace the fold."
+    ) in guide()
+
+
+def test_a_typed_adoption_can_restate_the_same_prediction_moment():
+    assert (
+        "A typed agreement that paraphrases the same offered prediction moment is an adoption. "
+        "Pass the complete reply as `words` and omit `restatement` and `moment_message`. "
+        "Use the custom moment rule below when the person proposes a different moment."
     ) in guide()
 
 
