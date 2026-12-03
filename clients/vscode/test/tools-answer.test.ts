@@ -41,6 +41,27 @@ const answered = {
 };
 const success = exit(0, JSON.stringify({ ok: true, ...answered, decision: { signature: "omitted from the answer" } }));
 
+test("the chat tool records delegation only for an offered default with the person's words", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const words = ["Please use the Journey default."];
+  const calls = recorder(t, read({ delegable: true }), success);
+  const result = await invokeAlone(TOOL, { study, ...input, words, delegated: true });
+  assert.deepEqual(JSON.parse(result), answered);
+  assert.ok(calls[0].args.includes("--delegation"));
+  assert.ok(calls[1].args.includes("--delegated"));
+  assert.ok(calls[1].args.includes(`--words=${words[0]}`));
+});
+
+test("the chat tool refuses to delegate Model choice before it starts a writer", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const calls = recorder(t, read({ id: "model_choice", delegable: false }));
+  const result = await invokeAlone(TOOL, {
+    study, ...input, pause_id: "model_choice", words: ["Pick for me."], delegated: true,
+  });
+  assert.match(result, /DELEGATION_REFUSED/);
+  assert.equal(calls.length, 1);
+});
+
 for (const words of [undefined, ["  Yes, keep that exact split.\n", "--A second message 🚲."]] as const) {
   const channel = words === undefined ? "chat_choice" : "chat_relayed";
   test(`the journey answer gives the writer unchanged words on ${channel} and relays the core receipt`, async (t) => {
