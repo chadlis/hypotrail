@@ -2126,8 +2126,10 @@ def _deviation(args) -> int:
 
 def _recover(args) -> int:
     from hypotrail.core import state
+    from hypotrail.ml.partitions import DEV
 
-    manifest = state.recover(args.study, args.attempt, read_sequence=args.read_sequence, run_tool=_from_run_tool())
+    guide_fit_bounds = {"fit_partition": DEV, "validation": "out_of_fold"} if _from_run_tool() else None
+    manifest = state.recover(args.study, args.attempt, read_sequence=args.read_sequence, guide_fit_bounds=guide_fit_bounds)
     human = f"Attempt {manifest['attempt_id']} recorded as interrupted (partial artifacts kept; to make it again, record a new Attempt with a new --request-id and --retry-of)"
     _emit({"ok": True, "attempt": manifest}, args.json, human)
     return EXIT_OK
