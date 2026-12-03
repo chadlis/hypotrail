@@ -97,16 +97,8 @@ def _record_locked(study: Path, write, wanted: dict, request_id: str, read_seque
         return recorded, True
     from . import journey
 
-    if wanted["source"] == journey.CONDITION_SOURCE:
-        cited = wanted["cited_ids"]
-        _, applicable = journey.step_decisions(decisions.history(study))
-        decision = next((record for record in applicable.values() if record["decision_id"] in cited), None)
-        question = (decision or {}).get("question_id") or ""
-        if (wanted["author"] != "human" or len(cited) != 1 or not decision or not decision["applies"]
-                or not question.startswith("journey:") or question.removeprefix("journey:") in journey.PERSON_ONLY_STEPS):
-            raise _invalid("A person puts a recorded Journey decision on hold by citing that decision alone.")
-    else:
-        _check_cited(study, wanted["cited_ids"])
+    condition_author = wanted["author"] if wanted["source"] == journey.CONDITION_SOURCE else None
+    _check_cited(study, wanted["cited_ids"], condition_author=condition_author)
     spec = layout.read_spec(study)  # read under the lock, after the stale check
     declared_deviation_id = str(uuid.uuid4())
     written = {
@@ -167,12 +159,22 @@ def references_sets(study) -> dict:
     }
 
 
-def _check_cited(study: Path, cited: list) -> None:
+def _check_cited(study: Path, cited: list, *, condition_author: str | None = None) -> None:
     """Refuse the ids a record cites on the first check that fails, in the order of D-072 on chadlis/hypotrail#75, item 3.
 
     "an ID the Study does not hold;" | "mix: a Declared deviation ID cited with any other held ID;" | "several Declared deviations;" |
     "citing a withdrawal;" | "a kind that cannot be cited;" | "already withdrawn."
     """
+    if condition_author is not None:
+        from . import journey
+
+        _, applicable = journey.step_decisions(decisions.history(study))
+        decision = next((record for record in applicable.values() if record["decision_id"] in cited), None)
+        question = (decision or {}).get("question_id") or ""
+        if (condition_author != "human" or len(cited) != 1 or not decision or not decision["applies"]
+                or not question.startswith("journey:") or question.removeprefix("journey:") in journey.PERSON_ONLY_STEPS):
+            raise _invalid("A person puts a recorded Journey decision on hold by citing that decision alone.")
+        return
     unknown = sorted(set(cited) - decisions.held_ids(study))
     if unknown:
         raise _refuse("CITED_ID_NOT_FOUND", f"the Study holds no record with the id {', '.join(map(repr, unknown))}", ids=unknown)
