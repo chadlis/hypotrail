@@ -2702,7 +2702,7 @@ def _criterion_pause(
     value = next(choice["value"] for choice in criterion_options(workload, measure) if str(choice["value"]["min_share"]) == selected)
     words = copy["criterion"]
     metric = words[f"{measure}_term"].split(" (", 1)[0].lower()
-    proposal = "default_proposal" if value["min_share"] == 0.1 else "alternate_proposal"
+    proposal = "default_proposal" if measure == "rmse" or value["min_share"] == 0.1 else "alternate_proposal"
     bar = value.get("business_max_error")
     business = "" if bar is None else words[f"{proposal}_business"].format(
         business_bar=fmt_number(bar, "f1"), unit=workload["target_unit"],
