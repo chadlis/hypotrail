@@ -1291,9 +1291,12 @@ def _journey(args) -> int:
             delegation=args.delegation and args.value is None,
         )
         active_pause = active["pause"] or {}
-        # A standalone Preparation preview can have separate historical evidence that the waiting pause cannot use.
-        historical_review = args.step == "preprocessing" and review is not None and (
-            (review["pause"] or {}).get("cited_ids") != active_pause.get("cited_ids")
+        # A guided Preparation preview can inspect other evidence. An automatic review cites the proxy Decision.
+        historical_review = (
+            args.step == "preprocessing"
+            and review is not None
+            and not active_pause.get("automatic_review")
+            and (review["pause"] or {}).get("cited_ids") != active_pause.get("cited_ids")
         )
         if active_pause.get("id") == args.step and not historical_review:
             args.step = "current"

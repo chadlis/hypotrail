@@ -114,14 +114,23 @@ def test_automatic_preparation_selection_reads_the_evidence_the_writer_can_use(t
     study, _ = _development_study(tmp_path, monkeypatch)
     calls = []
 
-    def read(_study, _spec, _workload, *, step, value, marked_preparation=False, **_kwargs):
+    def read(_study, _spec, _workload, *, step="current", value=None, marked_preparation=False, **_kwargs):
         calls.append((step, value, marked_preparation))
-        return {"write_sequence": 0, "steps": {"recap": "", "total": 14, "list": [{"step": "preprocessing"}]}, "pause": {
-            "id": "preprocessing", "kind": "decision", "automatic_review": True,
+        row = {"step": "preprocessing"}
+        return {"write_sequence": 0, "steps": {"recap": "", "total": 14, "current": row, "list": [row]}, "pause": {
+            "id": "preprocessing", "kind": "decision", "automatic_review": step == "current" or marked_preparation,
+            "cited_ids": ["reviewed-decision"] if step == "current" else ["quality", "distribution"],
             "choice_options": [{"id": "default"}], "value": {"id": value or "draft"},
             "position": {"step_id": "preprocessing", "n": 8, "total": 14, "completed": 7},
         }}
 
     monkeypatch.setattr(journey, "read", read)
-    command("journey", "--study", study, "--part", "pause", "--step", "current", "--value", "default")
+    selectors = ("journey", "--study", study, "--part", "pause")
+    current = command(*selectors, "--step", "current")
+    assert command(*selectors, "--step", "preprocessing") == current
+    calls.clear()
+    selected = command(*selectors, "--step", "current", "--value", "default")
     assert calls == [("current", None, False), ("preprocessing", "default", True)]
+    calls.clear()
+    assert command(*selectors, "--step", "preprocessing", "--value", "default") == selected
+    assert calls == [("preprocessing", None, False), ("current", None, False), ("preprocessing", "default", True)]
