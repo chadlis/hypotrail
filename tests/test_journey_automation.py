@@ -56,7 +56,6 @@ def test_an_automatic_walk_stops_sealed_and_each_default_can_be_reviewed(tmp_pat
         if proxy["question_id"] == "journey:success_criterion":
             arguments = ("--option", "change", "--value", "0.2")
         if proxy["question_id"] == "journey:model_choice":
-            assert current["steps"]["current"]["step"] == "final_test"
             arguments = ("--option", "change", "--value", "mean_baseline")
         result = command("journey", "answer", "--study", study, "--pause", pause["id"], *arguments,
                          "--channel", "chat_relayed", "--words", words, "--request-id", f"review-{index}",

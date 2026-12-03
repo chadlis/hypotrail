@@ -687,6 +687,12 @@ def _init(args) -> int:
             f"protocol {spec['protocol_digest'][:12]}..., study_id {spec['study_id']}"
         )
         automation = _automatic_journey(args.study) if args.automation is not None else {}
+        if automation:
+            status = automation["automation"]
+            if status["stopped_at"] is not None:
+                human += f"\nAutomatic Journey stopped at {status['stopped_at']}."
+            if "error" in status:
+                human += f"\n{status['error']['message']}"
         _emit({"ok": True, "study": spec, **automation}, args.json, human)
         return EXIT_OK
     if args.memberships_file is not None:
@@ -1426,7 +1432,7 @@ def _journey_answer(args) -> int:
                 identifier = pending[0]["decision_id"]
                 proxy = next((row for row in decisions.history(args.study, question_id=question_id)
                               if row["decision_id"] == identifier), None)
-                return _automatic_review_answer(args, read_pause, proxy)
+                return _automatic_review_answer(args, read_pause, proxy, review_pause=pause)
             criterion = None
             if (
                 args.pause == "success_criterion" and args.option == "adopt" and args.value is not None
@@ -1894,7 +1900,7 @@ def _automatic_choice(study, spec, pause):
     return selected
 
 
-def _automatic_review_answer(args, read_pause, proxy, recorded=None):
+def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_pause=None):
     from hypotrail.core import decisions, journey as guide, requests
 
     if proxy is None:
@@ -1915,6 +1921,11 @@ def _automatic_review_answer(args, read_pause, proxy, recorded=None):
         selection = recorded
     elif adoption:
         selection = proxy
+    elif args.pause == "model_choice":
+        chosen = next((choice for choice in review_pause["choice_options"] if choice["id"] == args.value), None)
+        if chosen is None:
+            raise _advance_refusal("OPTION_NOT_OFFERED", "Choose a different value that this step offers.")
+        selection = {**proxy, "option": chosen["label"], "option_id": chosen["id"], "question": review_pause["question"]}
     else:
         named = read_pause(step=args.pause)["pause"]
         chosen = None if named is None else (
@@ -2185,7 +2196,10 @@ def _journey_choice(study, spec, pause, option_id):
 
 
 def _decide(args) -> int:
-    from hypotrail.core import decisions
+    from hypotrail.core import decisions, journey as guide
+
+    if args.source in (guide.AUTOMATION_SOURCE, guide.AUTOMATION_REVIEW_SOURCE):
+        raise _advance_refusal("OPTION_NOT_OFFERED", "Record automatic defaults and their review through the Journey.")
 
     record, replayed = decisions.decide(
         args.study,

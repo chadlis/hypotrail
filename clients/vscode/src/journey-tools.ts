@@ -130,6 +130,7 @@ type Ready = {
   restatement?: string;
   momentMessage?: string;
   guided: boolean;
+  reviewLabel?: string;
   readSequence: number;
 };
 
@@ -161,6 +162,22 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
     }
   }
   if (!pause || pause.id !== pause_id || !["action", "decision", "choice"].includes(String(pause.kind))) return stalePause;
+  if (pause.automatic_review === true) {
+    const option = records(pause.options).find((candidate) => candidate.id === option_id);
+    const alternative = records(pause.choice_options).find((candidate) => candidate.id === value_id);
+    if (option_id === "explain" || (option_id === "change" && value_id === undefined)) {
+      return { code: "OPTION_RECORDS_NOTHING", message: "Show the recorded choice and the offered alternatives." };
+    }
+    if (!nonempty(option?.label) || !words?.length || restatement !== undefined || moment_message !== undefined
+        || (option_id === "adopt" ? value_id !== undefined : option_id !== "change" || !nonempty(alternative?.label))) {
+      return unoffered;
+    }
+    return {
+      study, pause, steps: records(object(current.object.steps)?.list), label: option.label, pauseId: pause_id,
+      optionId: option_id, valueId: value_id, words, guided: false, readSequence: read_sequence,
+      reviewLabel: nonempty(alternative?.label) ? alternative.label : undefined,
+    };
+  }
   if (option_id === "change") return { code: "OPTION_RECORDS_NOTHING", message: "What do you want to change?" };
   if (option_id === "explain") return { code: "OPTION_RECORDS_NOTHING", message: "Show the explanation, then offer the pause again." };
 
@@ -204,7 +221,7 @@ function confirmation(ready: Ready): string {
   const position = object(ready.pause.position);
   const name = ready.steps.find((step) => step.step === ready.pauseId)?.name;
   const where = position && nonempty(name) ? `Step ${position.n}/${position.total} · ${name}` : "Current step";
-  const statement = ready.restatement ?? (text(object(ready.pause.value)?.words) || text(ready.pause.question));
+  const statement = ready.reviewLabel ?? ready.restatement ?? (text(object(ready.pause.value)?.words) || text(ready.pause.question));
   const mode = ready.words === undefined ? "picked" : "typed";
   return [where, statement, ...(ready.guided ? [GUIDE_PROVENANCE] : []), ...(ready.words ?? [ready.label]),
     `Recorded as: your decision, ${mode} in the chat and relayed by the guide · not authenticated`].join("\n");

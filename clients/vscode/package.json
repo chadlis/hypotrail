@@ -266,7 +266,7 @@
         "toolReferenceName": "hypotrailAnswer",
         "displayName": "Answer a Hypotrail journey pause",
         "userDescription": "Records your answer to the current journey pause through the CLI. The final test always requires its own confirmation.",
-        "modelDescription": "Relays the person's answer to the current journey pause through the CLI. Give the pause and option IDs, the value ID if one was selected, and the Write sequence of the read. Use adopt or continue only for a choice the person made. For a picked label omit words; for a typed answer give the person's messages whole and unchanged. When the pause's restatement_by is guide, give the restatement you showed the person. At the prediction moment, a moment the person restated is given as restatement, with their change message, whole and unchanged, as moment_message; words are their adoption only. For several alternatives picked together, give value_id variants:[...] with the picked IDs in the offered order. The final test always requires separate confirmation.",
+        "modelDescription": "Relays the person's answer to the current journey pause through the CLI. Give the pause and option IDs, the value ID if one was selected, and the Write sequence of the read. Use adopt or continue only for a choice the person made. For a picked label omit words; for a typed answer give the person's messages whole and unchanged. When the pause's restatement_by is guide, give the restatement you showed the person. At the prediction moment, a moment the person restated is given as restatement, with their change message, whole and unchanged, as moment_message; words are their adoption only. For several alternatives picked together, give value_id variants:[...] with the picked IDs in the offered order. At an automatic_review pause, relay the person’s exact words. Use adopt to keep the recorded value, or change with an offered value_id. The final test always requires separate confirmation.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
@@ -281,7 +281,7 @@
             },
             "option_id": {
               "type": "string",
-              "description": "The offered option the person picked, adopt or continue."
+              "description": "The offered option the person picked. Use change with an offered value_id only when reviewing an automatic decision."
             },
             "value_id": {
               "type": "string",
