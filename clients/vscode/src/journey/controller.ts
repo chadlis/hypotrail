@@ -101,9 +101,10 @@ export function journeyReceiver(
         refusal: { code: "REVIEWER_READ_ONLY", engineMessage: "Reviewer, read-only", human: "", reason: null, details: [] } });
       return;
     }
-    if (!write || writing || result.outcome !== "success" || sequenceOf(result) === undefined) return;
+    const visibleSequence = sequenceOf(result);
+    if (!write || writing || result.outcome !== "success" || visibleSequence === undefined || revision > visibleSequence) return;
     // A button from an older snapshot must receive the CLI's actual stale-sequence refusal.
-    if (op === "W4" && revision === sequenceOf(result)) {
+    if (op === "W4" && revision === visibleSequence) {
       const steps = (result.object.steps as { list?: unknown } | undefined)?.list;
       if (!Array.isArray(steps) || !steps.some((step) => step?.step === "split" && step.state === "done")) {
         send("outcome", { op, target: op, kind: "refused",
