@@ -1233,17 +1233,24 @@ def _journey(args) -> int:
     elif args.quality_part is not None or args.at_sequence is not None:
         args.journey_parser.error("Select --part preparation-quality or data-card to read a fold.")
     picked = None
+    prefetched = None
     if args.part == "pause" and args.step == "current" and args.value is not None:
         named = journey.argument_error(args.step, args.value, part=args.part) is not None
         # The waiting pause supplies the offer. An invalid selection never enters the selected-value read.
-        waiting = journey.read(
-            args.study, spec, workload, part="pause", since=None, language=args.lang, step="current", value=None,
+        current_read = journey.read(
+            args.study, spec, workload, part="pause", since=args.since if named else None, language=args.lang,
+            step="current", value=None,
             quality_part=None, at_sequence=None,
-        )["pause"] or {}
+        )
+        waiting = current_read["pause"] or {}
         offered = [option["id"] for option in waiting.get("choice_options") or ()]
+        shown = (waiting.get("value") or {}).get("id")
         if not named:
             if waiting.get("id") != "success_criterion" or args.value not in offered:
                 args.journey_parser.error("This pause has no choice value")
+        elif waiting.get("id") in ("error_metric", "preprocessing") and waiting.get("kind") == "decision" and shown == args.value:
+            prefetched = current_read
+            args.value = None
         else:
             if not offered or waiting.get("kind") not in ("choice", "decision"):
                 args.journey_parser.error("This pause has no choice value")
@@ -1255,7 +1262,7 @@ def _journey(args) -> int:
         args.journey_parser.error(error)
     if args.part in ("data", "evidence") and not args.json:
         args.journey_parser.error("The data and evidence parts are read with --json.")
-    read = journey.read(
+    read = prefetched if prefetched is not None else journey.read(
         args.study, spec, workload, part=args.part, since=args.since, language=args.lang,
         step=args.step, value=args.value, quality_part=args.quality_part, at_sequence=args.at_sequence,
         opening_history=args.opening_history,
