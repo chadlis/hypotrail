@@ -2864,7 +2864,7 @@ def test_the_journey_delivery_docs_explain_the_required_sequence_and_exposures()
     assert "A direct handoff records an Exposure when it cites the final Comparison." in report
     assert "the lesson labels the conclusion exploratory and the handoff carries the warning under Limits" in report
     study = chapter_text("04-study-and-attempts.html")
-    assert "<code>--lesson</code> and <code>--handoff</code> require the current Write sequence." in study
+    assert "The lesson and handoff options require the current Write sequence." in study
 
 
 def _chinook_page(tmp_path):
