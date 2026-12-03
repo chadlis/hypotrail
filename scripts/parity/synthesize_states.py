@@ -1,10 +1,9 @@
 """Derive synthetic `journey/1` states from committed captures made before the final test opened.
 
 Each output is built from one capture in `tests/fixtures/parity/reference-en/<state>.json`
-(the old `status --summary --digest` of the English twin's walk). It holds aggregates only and
-copies every value from that capture. It lets wave-4 panel tickets render a view before
-T19b keeps the real reads. It is never an acceptance read: a panel state without a kept read
-is not accepted (D-136).
+(the old `status --summary --digest` of the English twin's walk). It copies presentation
+data from that capture, including any Development examples the panel shows. It lets wave-4
+panel tickets build views. The harness requires a kept read for acceptance (D-136).
 
     python -I scripts/parity/synthesize_states.py            # write the local fixtures
     python -I scripts/parity/synthesize_states.py --check    # exit 1 when a generated fixture drifted
@@ -27,7 +26,8 @@ STATES = (
 )
 NOTE = (
     "Synthetic journey/1 states derived from English captures made before the final test opened. "
-    "They are inputs for building panel views, never kept reads; T19b replaces them. "
+    "They are inputs for building panel views. T19b supplies kept reads for acceptance. "
+    "The pause holds the captured question and picker labels. Chat-only evidence and recommendations are placeholders. "
     "As in the capture, steps.current lags pause.position at 10-train_eda-read and 11-models-run "
     "(Exploration current, the Models pause waiting); a new read derives both from one source."
 )
@@ -141,8 +141,8 @@ def journey(capture: dict) -> dict:
                 "points": [{"id": item["id"], "done": item["done"]} for item in digest["defensibility"]["checklist"]],
             },
             "mode": "guided",
-            # The old count of openings stands in for the Exposure count until T18 and T19c (G-7).
-            "final_test": {"state": final["status"], "rows": final["rows"], "exposures": digest["ledger"]["final_test"]["openings"]},
+            # A sealed test has no final-test Exposures.
+            "final_test": {"state": final["status"], "rows": final["rows"], "exposures": 0},
         },
         "glossary": {},
         "predictions": [],
