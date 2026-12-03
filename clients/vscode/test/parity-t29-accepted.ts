@@ -8,7 +8,7 @@ type Scope = "now" | "document";
 type Position = { index: number | null; buildIndex: number | null; anchor: string | null; buildAnchor?: string | null };
 type ExactDifference =
   | (Position & { check: "structure"; build: string | null; reference: string | null;
-      buildText: string | null; referenceText: string | null })
+      buildRecord: DomRecord | null; referenceRecord: DomRecord | null })
   | (Position & Pick<Difference, "build" | "reference"> & ({ check: "text" } | { check: "number"; numberIndex: number }));
 export type ObservedView = { differences: ExactDifference[] };
 type Views = Record<string, ObservedView>;
@@ -16,7 +16,7 @@ type Views = Record<string, ObservedView>;
 const file = join(__dirname, "..", "..", "..", "..", "docs", "parity", "t29-accepted-differences.json");
 const { scopes } = JSON.parse(readFileSync(file, "utf8")) as { scopes: Record<Scope, Views> };
 
-type ProjectedRecord = { label: string; text: string; anchor: string | null; block: string | null };
+type ProjectedRecord = { record: DomRecord; label: string; structure: string; anchor: string | null; block: string | null };
 
 function project(records: DomRecord[]): ProjectedRecord[] {
   let anchor: string | null = null;
@@ -24,7 +24,9 @@ function project(records: DomRecord[]): ProjectedRecord[] {
   return records.map((record) => {
     anchor = record.values["data-anchor"] ?? anchor;
     block = record.tag === "footer" ? "footer" : record.values["data-block"] ?? block;
-    return { label: label(record), text: record.text, anchor, block };
+    const values = Object.keys(record.values).sort().map((name) => [name, record.values[name]]);
+    const structure = JSON.stringify([record.tag, record.classes, record.data, values]);
+    return { record, label: label(record), structure, anchor, block };
   });
 }
 
@@ -32,10 +34,16 @@ function project(records: DomRecord[]): ProjectedRecord[] {
 // the same structure with different text, then a replacement over reporting it as two omissions.
 const GAP_COST = 2;
 
+// The shared tokenizer replaces numbers with "#". Escape literal markers first so text using
+// a number sign cannot equal the placeholder or move it to a different position.
+function t29Numbers(text: string) {
+  return splitNumbers(text.replace(/[#\\]/g, (character) => character === "#" ? "\\h" : "\\\\"));
+}
+
 function cost(build: ProjectedRecord, reference: ProjectedRecord): number {
   if (build.block !== reference.block) return 2 * GAP_COST + 1;
-  if (build.anchor !== reference.anchor || build.label !== reference.label) return 3;
-  return build.text === reference.text ? 0 : 1;
+  if (build.anchor !== reference.anchor || build.structure !== reference.structure) return 3;
+  return build.record.text === reference.record.text ? 0 : 1;
 }
 
 // The shared strict comparator deliberately stops at the first structural mismatch. The T29
@@ -79,13 +87,13 @@ export function observeT29Differences(_scope: Scope, build: DomRecord[], referen
     if (!a || !b || cost(a, b) > 1) {
       differences.push({
         ...position, check: "structure", build: a?.label ?? null, reference: b?.label ?? null,
-        buildText: a?.text ?? null, referenceText: b?.text ?? null,
+        buildRecord: a?.record ?? null, referenceRecord: b?.record ?? null,
       });
-    } else if (a.text !== b.text) {
-      const shown = splitNumbers(a.text);
-      const expected = splitNumbers(b.text);
+    } else if (a.record.text !== b.record.text) {
+      const shown = t29Numbers(a.record.text);
+      const expected = t29Numbers(b.record.text);
       if (shown.skeleton !== expected.skeleton) {
-        differences.push({ ...position, check: "text", build: a.text, reference: b.text });
+        differences.push({ ...position, check: "text", build: a.record.text, reference: b.record.text });
       } else {
         expected.numbers.forEach((value, slot) => {
           if (shown.numbers[slot] !== value) {
@@ -105,9 +113,11 @@ export function assertT29AcceptedDifferences(scope: Scope, views: Views): void {
   const names = new Set([...Object.keys(views), ...Object.keys(expected)]);
   const changed: string[] = [];
   for (const name of names) {
-    const actual = views[name]?.differences ?? [];
-    const listed = expected[name]?.differences ?? [];
-    if (!isDeepStrictEqual(actual, listed)) changed.push(`${name} (observed ${actual.length}, listed ${listed.length})`);
+    const actual = views[name]?.differences;
+    const listed = expected[name]?.differences;
+    if (!isDeepStrictEqual(actual, listed)) {
+      changed.push(`${name} (observed ${actual?.length ?? "absent"}, listed ${listed?.length ?? "absent"})`);
+    }
   }
   assert.ok(changed.length === 0, `T29 ${scope} differences must match the owner's exact list: ${changed.join(", ")}`);
 }

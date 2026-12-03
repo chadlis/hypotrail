@@ -37,7 +37,7 @@ test("reports the changed element and text after the structural mismatch", () =>
   assert.deepEqual(observeT29Differences("now", build, reference).differences, [
     {
       check: "structure", index: 0, buildIndex: 0, anchor: null,
-      reference: "span", build: "div", referenceText: "Old element.", buildText: "New element.",
+      reference: "span", build: "div", referenceRecord: reference[0], buildRecord: build[0],
     },
     { check: "text", index: 1, buildIndex: 1, anchor: null, reference: "Reference text.", build: "Build text." },
   ]);
@@ -63,15 +63,15 @@ test("aligns surviving records after a deletion and itemizes missing Path and ta
   assert.deepEqual(observeT29Differences("document", build, reference).differences, [
     {
       check: "structure", index: 1, buildIndex: null, anchor: null,
-      reference: "aside", build: null, referenceText: "Unavailable.", buildText: null,
+      reference: "aside", build: null, referenceRecord: reference[1], buildRecord: null,
     },
     {
       check: "structure", index: 3, buildIndex: null, anchor: "path",
-      reference: "section[data-block=path][data-anchor=path]", build: null, referenceText: "", buildText: null,
+      reference: "section[data-block=path][data-anchor=path]", build: null, referenceRecord: reference[3], buildRecord: null,
     },
     {
       check: "structure", index: 4, buildIndex: null, anchor: "path",
-      reference: "p", build: null, referenceText: "Path text.", buildText: null,
+      reference: "p", build: null, referenceRecord: reference[4], buildRecord: null,
     },
   ]);
 });
@@ -83,7 +83,7 @@ test("reports an extra record without shifting the aligned number comparison", (
   assert.deepEqual(observeT29Differences("document", build, reference).differences, [
     {
       check: "structure", index: null, buildIndex: 1, anchor: null,
-      reference: null, build: "aside", referenceText: null, buildText: "An extra record.",
+      reference: null, build: "aside", referenceRecord: null, buildRecord: build[1],
     },
     { check: "number", index: 1, buildIndex: 2, anchor: null, numberIndex: 0, reference: "318", build: "400" },
   ]);
@@ -96,4 +96,35 @@ test("distinguishes an identical numeric difference in two different slots", () 
   const second = observeT29Differences("document", view("Samples: 318, 400."), reference);
   assert.equal(first.differences[0].check === "number" && first.differences[0].numberIndex, 0);
   assert.equal(second.differences[0].check === "number" && second.differences[0].numberIndex, 1);
+});
+
+test("keeps literal number markers distinct from displayed numbers", () => {
+  for (const [build, reference] of [["Run 1", "Run #"], ["Pair #, 1", "Pair 1, #"]]) {
+    const { differences } = observeT29Differences("document", [record("p", build)], [record("p", reference)]);
+    assert.deepEqual(differences, [{ check: "text", index: 0, buildIndex: 0, anchor: null, build, reference }]);
+  }
+});
+
+test("distinguishes DOM structures that share a display label", () => {
+  const withOneClass = { ...record("p", ""), classes: ["a.b"] };
+  const withTwoClasses = { ...record("p", ""), classes: ["a", "b"] };
+  const withOneAttribute = record("p", "", { "data-chart": "chart][data-slot" });
+  const withTwoAttributes = { ...record("p", "", { "data-chart": "chart" }), data: ["data-chart", "data-slot"] };
+  for (const [build, reference] of [[withOneClass, withTwoClasses], [withOneAttribute, withTwoAttributes]]) {
+    const { differences } = observeT29Differences("document", [build], [reference]);
+    assert.equal(differences.length, 1);
+    const [difference] = differences;
+    assert.equal(difference.check, "structure");
+    assert.equal(difference.build, difference.reference);
+    assert.deepEqual(difference.buildRecord, build);
+    assert.deepEqual(difference.referenceRecord, reference);
+  }
+});
+
+test("rejects omission of a compared view with no recorded differences", () => {
+  const name = "02-prediction_time review";
+  const complete: Record<string, ObservedView> = { ...baseline, [name]: empty };
+  assertT29AcceptedDifferences("now", complete);
+  delete complete[name];
+  assert.throws(() => assertT29AcceptedDifferences("now", complete), /02-prediction_time review/);
 });

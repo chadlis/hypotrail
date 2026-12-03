@@ -29,8 +29,28 @@
             "check": "structure",
             "build": "p.sc-pending[data-status]",
             "reference": "div.sc-readx[data-reading]",
-            "buildText": "Not computed yet.",
-            "referenceText": ""
+            "buildRecord": {
+              "tag": "p",
+              "classes": [
+                "sc-pending"
+              ],
+              "data": [
+                "data-status"
+              ],
+              "values": {},
+              "text": "Not computed yet."
+            },
+            "referenceRecord": {
+              "tag": "div",
+              "classes": [
+                "sc-readx"
+              ],
+              "data": [
+                "data-reading"
+              ],
+              "values": {},
+              "text": ""
+            }
           }
         ]
       },
@@ -89,6 +109,12 @@
             "reference": "These milestones are a hypothesis of the scenario, not a fact of the data; the timeline does not prove when each column was known."
           }
         ]
+      },
+      "02-prediction_time review": {
+        "differences": []
+      },
+      "03-feature_availability current": {
+        "differences": []
       },
       "03-feature_availability review": {
         "differences": [
@@ -152,8 +178,14 @@
             "check": "structure",
             "build": null,
             "reference": "b",
-            "buildText": null,
-            "referenceText": ""
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "b",
+              "classes": [],
+              "data": [],
+              "values": {},
+              "text": ""
+            }
           },
           {
             "index": 56,
@@ -162,8 +194,18 @@
             "check": "structure",
             "build": null,
             "reference": "data[data-path][data-result-id][data-value]",
-            "buildText": null,
-            "referenceText": "318"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "data",
+              "classes": [],
+              "data": [
+                "data-path",
+                "data-result-id",
+                "data-value"
+              ],
+              "values": {},
+              "text": "318"
+            }
           },
           {
             "index": 59,
@@ -263,8 +305,14 @@
             "check": "structure",
             "build": null,
             "reference": "b",
-            "buildText": null,
-            "referenceText": ""
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "b",
+              "classes": [],
+              "data": [],
+              "values": {},
+              "text": ""
+            }
           },
           {
             "index": 56,
@@ -273,8 +321,18 @@
             "check": "structure",
             "build": null,
             "reference": "data[data-path][data-result-id][data-value]",
-            "buildText": null,
-            "referenceText": "318"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "data",
+              "classes": [],
+              "data": [
+                "data-path",
+                "data-result-id",
+                "data-value"
+              ],
+              "values": {},
+              "text": "318"
+            }
           },
           {
             "index": 59,
@@ -311,6 +369,12 @@
             "reference": "80"
           }
         ]
+      },
+      "04-split review": {
+        "differences": []
+      },
+      "05-error_metric current": {
+        "differences": []
       },
       "05-error_metric review": {
         "differences": [
@@ -353,8 +417,21 @@
             "check": "structure",
             "build": null,
             "reference": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "buildText": null,
-            "referenceText": ""
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-p"
+              ],
+              "data": [
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {},
+              "text": ""
+            }
           }
         ]
       },
@@ -399,8 +476,21 @@
             "check": "structure",
             "build": null,
             "reference": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "buildText": null,
-            "referenceText": ""
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-p"
+              ],
+              "data": [
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {},
+              "text": ""
+            }
           }
         ]
       },
@@ -987,8 +1077,16 @@
             "check": "structure",
             "build": "li[data-option]",
             "reference": null,
-            "buildText": "The mean baseline",
-            "referenceText": null
+            "buildRecord": {
+              "tag": "li",
+              "classes": [],
+              "data": [
+                "data-option"
+              ],
+              "values": {},
+              "text": "The mean baseline"
+            },
+            "referenceRecord": null
           },
           {
             "index": 49,
@@ -1100,8 +1198,16 @@
             "check": "structure",
             "build": "p.ht-who",
             "reference": null,
-            "buildText": "The chat waits for",
-            "referenceText": null
+            "buildRecord": {
+              "tag": "p",
+              "classes": [
+                "ht-who"
+              ],
+              "data": [],
+              "values": {},
+              "text": "The chat waits for"
+            },
+            "referenceRecord": null
           },
           {
             "index": null,
@@ -1110,8 +1216,20 @@
             "check": "structure",
             "build": "h3.ht-question[data-question=]",
             "reference": null,
-            "buildText": "",
-            "referenceText": null
+            "buildRecord": {
+              "tag": "h3",
+              "classes": [
+                "ht-question"
+              ],
+              "data": [
+                "data-question"
+              ],
+              "values": {
+                "data-question": ""
+              },
+              "text": ""
+            },
+            "referenceRecord": null
           },
           {
             "index": null,
@@ -1120,8 +1238,16 @@
             "check": "structure",
             "build": "span[data-verbatim]",
             "reference": null,
-            "buildText": "Do you adopt this decision?",
-            "referenceText": null
+            "buildRecord": {
+              "tag": "span",
+              "classes": [],
+              "data": [
+                "data-verbatim"
+              ],
+              "values": {},
+              "text": "Do you adopt this decision?"
+            },
+            "referenceRecord": null
           },
           {
             "index": null,
@@ -1130,8 +1256,18 @@
             "check": "structure",
             "build": "ul.ht-opts[data-options]",
             "reference": null,
-            "buildText": "",
-            "referenceText": null
+            "buildRecord": {
+              "tag": "ul",
+              "classes": [
+                "ht-opts"
+              ],
+              "data": [
+                "data-options"
+              ],
+              "values": {},
+              "text": ""
+            },
+            "referenceRecord": null
           },
           {
             "index": null,
@@ -1140,8 +1276,16 @@
             "check": "structure",
             "build": "li.ht-opts-lead",
             "reference": null,
-            "buildText": "Answers offered in the chat:",
-            "referenceText": null
+            "buildRecord": {
+              "tag": "li",
+              "classes": [
+                "ht-opts-lead"
+              ],
+              "data": [],
+              "values": {},
+              "text": "Answers offered in the chat:"
+            },
+            "referenceRecord": null
           },
           {
             "index": null,
@@ -1150,8 +1294,16 @@
             "check": "structure",
             "build": "li[data-option]",
             "reference": null,
-            "buildText": "I adopt this decision",
-            "referenceText": null
+            "buildRecord": {
+              "tag": "li",
+              "classes": [],
+              "data": [
+                "data-option"
+              ],
+              "values": {},
+              "text": "I adopt this decision"
+            },
+            "referenceRecord": null
           },
           {
             "index": null,
@@ -1160,8 +1312,16 @@
             "check": "structure",
             "build": "li[data-option]",
             "reference": null,
-            "buildText": "Change something",
-            "referenceText": null
+            "buildRecord": {
+              "tag": "li",
+              "classes": [],
+              "data": [
+                "data-option"
+              ],
+              "values": {},
+              "text": "Change something"
+            },
+            "referenceRecord": null
           },
           {
             "index": null,
@@ -1170,8 +1330,16 @@
             "check": "structure",
             "build": "li[data-option]",
             "reference": null,
-            "buildText": "Explain first",
-            "referenceText": null
+            "buildRecord": {
+              "tag": "li",
+              "classes": [],
+              "data": [
+                "data-option"
+              ],
+              "values": {},
+              "text": "Explain first"
+            },
+            "referenceRecord": null
           },
           {
             "index": 39,
@@ -1372,8 +1540,28 @@
             "check": "structure",
             "build": "p.sc-pending[data-status]",
             "reference": "div.sc-readx[data-reading]",
-            "buildText": "Not computed yet.",
-            "referenceText": ""
+            "buildRecord": {
+              "tag": "p",
+              "classes": [
+                "sc-pending"
+              ],
+              "data": [
+                "data-status"
+              ],
+              "values": {},
+              "text": "Not computed yet."
+            },
+            "referenceRecord": {
+              "tag": "div",
+              "classes": [
+                "sc-readx"
+              ],
+              "data": [
+                "data-reading"
+              ],
+              "values": {},
+              "text": ""
+            }
           }
         ]
       },
@@ -1516,8 +1704,28 @@
             "check": "structure",
             "build": "p.sc-pending[data-status]",
             "reference": "div.sc-readx[data-reading]",
-            "buildText": "Not computed yet.",
-            "referenceText": ""
+            "buildRecord": {
+              "tag": "p",
+              "classes": [
+                "sc-pending"
+              ],
+              "data": [
+                "data-status"
+              ],
+              "values": {},
+              "text": "Not computed yet."
+            },
+            "referenceRecord": {
+              "tag": "div",
+              "classes": [
+                "sc-readx"
+              ],
+              "data": [
+                "data-reading"
+              ],
+              "values": {},
+              "text": ""
+            }
           }
         ]
       }
@@ -1532,8 +1740,25 @@
             "check": "structure",
             "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "buildText": null,
-            "referenceText": ""
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
           },
           {
             "index": 39,
@@ -1542,8 +1767,16 @@
             "check": "structure",
             "build": null,
             "reference": "summary[data-focus-id]",
-            "buildText": null,
-            "referenceText": "Since your last visit"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
           },
           {
             "index": 40,
@@ -1552,8 +1785,16 @@
             "check": "structure",
             "build": null,
             "reference": "span.ht-count",
-            "buildText": null,
-            "referenceText": "1 change"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "1 change"
+            }
           },
           {
             "index": 86,
@@ -1590,8 +1831,25 @@
             "check": "structure",
             "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "buildText": null,
-            "referenceText": ""
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
           },
           {
             "index": 39,
@@ -1600,8 +1858,16 @@
             "check": "structure",
             "build": null,
             "reference": "summary[data-focus-id]",
-            "buildText": null,
-            "referenceText": "Since your last visit"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
           },
           {
             "index": 40,
@@ -1610,8 +1876,16 @@
             "check": "structure",
             "build": null,
             "reference": "span.ht-count",
-            "buildText": null,
-            "referenceText": "3 changes"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "3 changes"
+            }
           }
         ]
       },
@@ -1624,8 +1898,25 @@
             "check": "structure",
             "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "buildText": null,
-            "referenceText": ""
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
           },
           {
             "index": 39,
@@ -1634,8 +1925,16 @@
             "check": "structure",
             "build": null,
             "reference": "summary[data-focus-id]",
-            "buildText": null,
-            "referenceText": "Since your last visit"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
           },
           {
             "index": 40,
@@ -1644,8 +1943,16 @@
             "check": "structure",
             "build": null,
             "reference": "span.ht-count",
-            "buildText": null,
-            "referenceText": "5 changes"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "5 changes"
+            }
           },
           {
             "index": 50,
@@ -1707,8 +2014,14 @@
             "check": "structure",
             "build": null,
             "reference": "b",
-            "buildText": null,
-            "referenceText": ""
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "b",
+              "classes": [],
+              "data": [],
+              "values": {},
+              "text": ""
+            }
           },
           {
             "index": 97,
@@ -1717,8 +2030,18 @@
             "check": "structure",
             "build": null,
             "reference": "data[data-path][data-result-id][data-value]",
-            "buildText": null,
-            "referenceText": "318"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "data",
+              "classes": [],
+              "data": [
+                "data-path",
+                "data-result-id",
+                "data-value"
+              ],
+              "values": {},
+              "text": "318"
+            }
           },
           {
             "index": 100,
@@ -1765,8 +2088,25 @@
             "check": "structure",
             "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "buildText": null,
-            "referenceText": ""
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
           },
           {
             "index": 39,
@@ -1775,8 +2115,16 @@
             "check": "structure",
             "build": null,
             "reference": "summary[data-focus-id]",
-            "buildText": null,
-            "referenceText": "Since your last visit"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
           },
           {
             "index": 40,
@@ -1785,8 +2133,16 @@
             "check": "structure",
             "build": null,
             "reference": "span.ht-count",
-            "buildText": null,
-            "referenceText": "8 changes"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "8 changes"
+            }
           }
         ]
       },
@@ -1799,8 +2155,25 @@
             "check": "structure",
             "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "buildText": null,
-            "referenceText": ""
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
           },
           {
             "index": 39,
@@ -1809,8 +2182,16 @@
             "check": "structure",
             "build": null,
             "reference": "summary[data-focus-id]",
-            "buildText": null,
-            "referenceText": "Since your last visit"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
           },
           {
             "index": 40,
@@ -1819,8 +2200,16 @@
             "check": "structure",
             "build": null,
             "reference": "span.ht-count",
-            "buildText": null,
-            "referenceText": "10 changes"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "10 changes"
+            }
           },
           {
             "index": 64,
@@ -1861,8 +2250,21 @@
             "check": "structure",
             "build": null,
             "reference": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "buildText": null,
-            "referenceText": ""
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-p"
+              ],
+              "data": [
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {},
+              "text": ""
+            }
           }
         ]
       },
@@ -1875,8 +2277,25 @@
             "check": "structure",
             "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "buildText": null,
-            "referenceText": ""
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
           },
           {
             "index": 39,
@@ -1885,8 +2304,16 @@
             "check": "structure",
             "build": null,
             "reference": "summary[data-focus-id]",
-            "buildText": null,
-            "referenceText": "Since your last visit"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
           },
           {
             "index": 40,
@@ -1895,8 +2322,16 @@
             "check": "structure",
             "build": null,
             "reference": "span.ht-count",
-            "buildText": null,
-            "referenceText": "11 changes"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "11 changes"
+            }
           },
           {
             "index": 75,
@@ -1918,8 +2353,25 @@
             "check": "structure",
             "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "buildText": null,
-            "referenceText": ""
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
           },
           {
             "index": 39,
@@ -1928,8 +2380,16 @@
             "check": "structure",
             "build": null,
             "reference": "summary[data-focus-id]",
-            "buildText": null,
-            "referenceText": "Since your last visit"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
           },
           {
             "index": 40,
@@ -1938,8 +2398,16 @@
             "check": "structure",
             "build": null,
             "reference": "span.ht-count",
-            "buildText": null,
-            "referenceText": "14 changes"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "14 changes"
+            }
           },
           {
             "index": 83,
@@ -1988,8 +2456,25 @@
             "check": "structure",
             "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "buildText": null,
-            "referenceText": ""
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
           },
           {
             "index": 39,
@@ -1998,8 +2483,16 @@
             "check": "structure",
             "build": null,
             "reference": "summary[data-focus-id]",
-            "buildText": null,
-            "referenceText": "Since your last visit"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
           },
           {
             "index": 40,
@@ -2008,8 +2501,16 @@
             "check": "structure",
             "build": null,
             "reference": "span.ht-count",
-            "buildText": null,
-            "referenceText": "27 changes"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "27 changes"
+            }
           },
           {
             "index": 87,
@@ -2182,8 +2683,25 @@
             "check": "structure",
             "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "buildText": null,
-            "referenceText": ""
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
           },
           {
             "index": 39,
@@ -2192,8 +2710,16 @@
             "check": "structure",
             "build": null,
             "reference": "summary[data-focus-id]",
-            "buildText": null,
-            "referenceText": "Since your last visit"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
           },
           {
             "index": 40,
@@ -2202,8 +2728,16 @@
             "check": "structure",
             "build": null,
             "reference": "span.ht-count",
-            "buildText": null,
-            "referenceText": "31 changes"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "31 changes"
+            }
           },
           {
             "index": 90,
@@ -2269,8 +2803,25 @@
             "check": "structure",
             "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "buildText": null,
-            "referenceText": ""
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
           },
           {
             "index": 39,
@@ -2279,8 +2830,16 @@
             "check": "structure",
             "build": null,
             "reference": "summary[data-focus-id]",
-            "buildText": null,
-            "referenceText": "Since your last visit"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
           },
           {
             "index": 40,
@@ -2289,8 +2848,16 @@
             "check": "structure",
             "build": null,
             "reference": "span.ht-count",
-            "buildText": null,
-            "referenceText": "31 changes"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "31 changes"
+            }
           },
           {
             "index": 90,
@@ -2356,8 +2923,25 @@
             "check": "structure",
             "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "buildText": null,
-            "referenceText": ""
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
           },
           {
             "index": 39,
@@ -2366,8 +2950,16 @@
             "check": "structure",
             "build": null,
             "reference": "summary[data-focus-id]",
-            "buildText": null,
-            "referenceText": "Since your last visit"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
           },
           {
             "index": 40,
@@ -2376,8 +2968,16 @@
             "check": "structure",
             "build": null,
             "reference": "span.ht-count",
-            "buildText": null,
-            "referenceText": "40 changes"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "40 changes"
+            }
           },
           {
             "index": 50,
@@ -2426,8 +3026,25 @@
             "check": "structure",
             "build": null,
             "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
-            "buildText": null,
-            "referenceText": ""
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
           },
           {
             "index": 39,
@@ -2436,8 +3053,16 @@
             "check": "structure",
             "build": null,
             "reference": "summary[data-focus-id]",
-            "buildText": null,
-            "referenceText": "Since your last visit"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
           },
           {
             "index": 40,
@@ -2446,8 +3071,16 @@
             "check": "structure",
             "build": null,
             "reference": "span.ht-count",
-            "buildText": null,
-            "referenceText": "44 changes"
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "44 changes"
+            }
           },
           {
             "index": 71,
@@ -2586,8 +3219,28 @@
             "check": "structure",
             "build": "p.sc-pending[data-status]",
             "reference": "div.sc-readx[data-reading]",
-            "buildText": "Not computed yet.",
-            "referenceText": ""
+            "buildRecord": {
+              "tag": "p",
+              "classes": [
+                "sc-pending"
+              ],
+              "data": [
+                "data-status"
+              ],
+              "values": {},
+              "text": "Not computed yet."
+            },
+            "referenceRecord": {
+              "tag": "div",
+              "classes": [
+                "sc-readx"
+              ],
+              "data": [
+                "data-reading"
+              ],
+              "values": {},
+              "text": ""
+            }
           }
         ]
       }
