@@ -845,15 +845,15 @@ def read(
         if claim is not None:
             claim = {**claim, "conclusion": {**claim["conclusion"], "status": "exploratory"}}
     automation = {}
+    review_message = None
     mode = guide.automation_mode(study, spec) if not automatic_progress and part in ("pause", "path", "all") else None
     if mode is not None:
         waiting = guide.automation_review_queue(decisions.history(study))
         step_ids = [record["question_id"].removeprefix("journey:") for record in waiting]
-        message = None
         if waiting:
             words = copy["audience"]["guide_status"]
             names = copy["audience"]["decision_words"]
-            message = words["automatic_to_review"].format(decisions=", ".join(names.get(item, item) for item in step_ids))
+            review_message = words["automatic_to_review"].format(decisions=", ".join(names.get(item, item) for item in step_ids))
             if step == "current" and part in ("pause", "all"):
                 review_step = step_ids[0]
                 review_row = next(row for row in steps["list"] if row["step"] == review_step)
@@ -865,7 +865,7 @@ def read(
                 pause = guide.enrich(guide.pause({**steps, "current": review_row}, revision_id, review), {}, lambda *_: None)
         automation["automation"] = {"mode": mode, "to_review": [
             {"step": item, "decision_id": record["decision_id"]} for item, record in zip(step_ids, waiting)
-        ], "message": message}
+        ], "message": review_message}
     return {
         "schema_version": "journey/1",
         "language": language,
@@ -892,7 +892,8 @@ def read(
         **delivery_empty,
         "pills": {
             # The chat's read (`--part pause`) keeps its bound: the limits and points come with the path's parts.
-            "defensible": claims.defensible(steps, declaration, final_pill, copy, detailed=part in ("path", "all")),
+            "defensible": claims.defensible(steps, declaration, final_pill, copy, detailed=part in ("path", "all"),
+                                            automatic_review=review_message),
             "mode": "guided",
             "final_test": final_pill,
         },

@@ -38,6 +38,7 @@ def test_an_automatic_walk_stops_sealed_and_each_default_can_be_reviewed(tmp_pat
             "--memberships-file", assignment, "--automation", "until_final_test")
     view = command("journey", "--study", study, "--part", "all")
     assert view["steps"]["current"]["step"] == "final_test"
+    assert any(item["id"] == "automatic_decisions_to_review" for item in view["pills"]["defensible"]["items"])
     automated = decisions.history(study)
     assert len(automated) >= 8
     assert all(row["author"] == "proxy" and row["source"] == "journey default" for row in automated)

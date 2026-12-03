@@ -27,3 +27,5 @@ The reason is what a revision does to the Decisions of a Study. A Decision no lo
 ## Dated lines
 
 - 2026-11-28: until the Plan record exists, the accompanied journey (ADR 0010; D-278 on chadlis/hypotrail#75) carries three things that belong to the Plan, each outside the Protocol digest: the variant budget of the tabular regression Track (at most three variants per revision, refused at `run` with `VARIANT_BUDGET_EXHAUSTED`); the automatic mode chosen at `init --automation`; and a delegation, written in the `source` of the Decision it produces. When the Plan is built they move into its `budget`, `rule` and `delegation`. The journey's ordered steps are called its step order, never a plan.
+
+- 2026-12-03: `init --automation until_final_test` records the mode in a Study artifact outside the Protocol digest. The automatic runner records the Journey's defaults as proxy Decisions and runs Development work. It stops before the final test. A later human Decision of the same step cites the default it reviews and records the person's own words.

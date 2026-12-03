@@ -69,12 +69,15 @@ def _join(words: Sequence[str]) -> str:
     return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
 
 
-def _limits(steps: Mapping, declaration: Mapping, final_test: Mapping, copy: Mapping) -> list[dict]:
+def _limits(steps: Mapping, declaration: Mapping, final_test: Mapping, copy: Mapping,
+            automatic_review: str | None = None) -> list[dict]:
     """The limits, in the order `state.not_yet_defensible` then `view._governance_limits` give them."""
     rows = {row["step"]: row for row in steps["list"]}
     texts = copy["defensibility"]["limits"]
     status = copy["audience"]["guide_status"]
     items = []
+    if automatic_review is not None:
+        items.append({"id": "automatic_decisions_to_review", "text": automatic_review})
     unconfirmed = [step for step in DECISIONS if step in rows and rows[step]["decision"] is None]
     if unconfirmed:
         # Blocking when one of them was reopened (`panel_digest._severity`): it waits for a new answer.
@@ -126,13 +129,14 @@ def _severity(item: Mapping) -> str:
     return LIMIT_SEVERITY.get(item["id"], CAVEAT)
 
 
-def defensible(steps: Mapping, declaration: Mapping, final_test: Mapping, copy: Mapping, *, detailed: bool = True) -> dict:
+def defensible(steps: Mapping, declaration: Mapping, final_test: Mapping, copy: Mapping, *,
+               detailed: bool = True, automatic_review: str | None = None) -> dict:
     """`pills.defensible`: `{state, count, items, points}` from the step view, the Workload and the final-test pill.
 
     `state` is `warn` while a limit blocks, `limits` once every step is done, `pending` before; `count` counts the
     caveats at the end, else every limit that is not context. Without `detailed`, `items` and `points` are empty.
     """
-    limits = _limits(steps, declaration, final_test, copy)
+    limits = _limits(steps, declaration, final_test, copy, automatic_review)
     items = [{"id": item["id"], "severity": _severity(item), "text": item["text"]} for item in limits]
     severities = [item["severity"] for item in items]
     state = "warn" if BLOCKING in severities else "limits" if steps["current"] is None else "pending"

@@ -435,6 +435,13 @@
     ]);
   }
 
+  function automaticReview(ctx: any) {
+    const message = ctx.snapshot.automation?.message;
+    return typeof message === 'string' && message
+      ? el('p', { className: 'card alert', role: 'status', 'data-block': 'automation-review', text: message })
+      : null;
+  }
+
   function render(snapshot: any, ctx: any) {
     const page = ctx.page;
     // Lot P (R51): the read-only What if? editor tab draws What if? only.
@@ -447,7 +454,7 @@
   }
 
   // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
-  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, criterionRevision];
+  const PAGE_BLOCKS: any[] = [automaticReview, todoBlock, sinceBlock, criterionRevision];
 
   HT.register('page', { stage: 'v0', render });
 })(Hypotrail);
