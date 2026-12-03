@@ -3,8 +3,10 @@
 import csv
 import json
 
+import pytest
+
 from _parity_late_walk import FOLDS, _rows
-from _study_helpers import EXAMPLES
+from _study_helpers import EXAMPLES, run_json
 from test_final_test_gate import command
 from test_tabular_run import authorize_export
 
@@ -12,7 +14,8 @@ from hypotrail.core import canonical, decisions, write_journal
 from hypotrail.ml.tabular import final_test
 
 
-def test_an_automatic_walk_stops_sealed_and_each_default_can_be_reviewed(tmp_path, monkeypatch):
+@pytest.mark.parametrize("changes", [False, True])
+def test_an_automatic_walk_stops_sealed_and_each_default_can_be_reviewed(tmp_path, monkeypatch, changes):
     rows = _rows()
     examples = tmp_path / "examples"
     directory = examples / "auto_mpg"
@@ -53,18 +56,45 @@ def test_an_automatic_walk_stops_sealed_and_each_default_can_be_reviewed(tmp_pat
         assert not any(option["recommended"] for option in pause["options"])
         words = f"I reviewed the recorded choice for {proxy['question_id']}."
         arguments = ("--option", "adopt")
-        if proxy["question_id"] == "journey:success_criterion":
+        if proxy["question_id"] == "journey:prediction_time":
+            question = pause["question"]
+            code, refusal, _ = run_json(
+                "decide", "--study", study, "--question", question, "--option", pause["options"][0]["label"],
+                "--author", "human", "--question-id", proxy["question_id"], "--option-id", pause["value"]["id"],
+                "--request-id", "untyped-automatic-review", "--read-sequence", str(current["write_sequence"]),
+                *(argument for identifier in pause["cited_ids"] for argument in ("--artifact", identifier)),
+            )
+            assert code != 0 and refusal["error"]["code"] == "INVALID_ARGUMENTS"
+            code, refusal, _ = run_json(
+                "journey", "answer", "--study", study, "--pause", pause["id"], "--option", "adopt",
+                "--channel", "chat_relayed", "--words", " \t\n", "--request-id", "blank-automatic-review",
+                "--read-sequence", str(current["write_sequence"]),
+            )
+            assert code != 0 and refusal["error"]["code"] == "OPTION_NOT_OFFERED"
+        if changes and proxy["question_id"] == "journey:error_metric":
+            arguments = ("--option", "change", "--value", "rmse")
+        if changes and proxy["question_id"] == "journey:success_criterion":
+            assert {choice["value"]["metric"] for choice in pause["choice_options"]} == {"rmse_reduction"}
             arguments = ("--option", "change", "--value", "0.2")
+        if changes and proxy["question_id"] == "journey:model_choice":
+            arguments = ("--option", "change", "--value", "mean_baseline")
         result = command("journey", "answer", "--study", study, "--pause", pause["id"], *arguments,
                          "--channel", "chat_relayed", "--words", words, "--request-id", f"review-{index}",
                          "--read-sequence", str(current["write_sequence"]))
         record = result["decision"]
-        assert record["author"] == "human" and record["question_id"] == proxy["question_id"]
+        expected_question = proxy["question_id"] if arguments[1] == "change" else f"journey_review:{pause['id']}"
+        assert record["author"] == "human" and record["question_id"] == expected_question
         assert record["words"]["texts"] == [words] and proxy["decision_id"] in record["cited_ids"]
         if arguments[1] == "change":
             assert record["option_id"] != proxy["option_id"]
+        if changes and proxy["question_id"] == "journey:model_choice":
+            assert record["option_id"] == "mean_baseline"
+            assert pause["value"]["id"] == proxy["option_id"]
+            assert "mean_baseline" in {choice["id"] for choice in pause["choice_options"]}
 
     final = command("journey", "--study", study, "--part", "all")
     assert final["automation"]["to_review"] == []
+    if not changes:
+        assert final["steps"]["current"]["step"] == "final_test"
     assert final["pills"]["final_test"]["state"] == "sealed"
     assert final_test.recorded_opening(write_journal.entries(study)) is None

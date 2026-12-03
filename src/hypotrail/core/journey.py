@@ -14,6 +14,7 @@ AUTOMATION_MODE = "until_final_test"
 AUTOMATION_ROLE = "journey_automation"
 AUTOMATION_SOURCE = "journey default"
 AUTOMATION_REVIEW_SOURCE = "reviewed: journey default"
+AUTOMATION_REVIEW_PREFIX = "journey_review:"
 DELEGATED_SOURCE = "delegated: journey default"
 CONDITION_SOURCE = "journey condition"
 PERSON_ONLY_STEPS = ("model_choice", "final_test", "conclusion")
@@ -39,13 +40,14 @@ def automation_review_queue(history: Sequence[dict]) -> list[dict]:
     defaults = {}
     for record in sorted(history, key=lambda item: item["write_sequence"]):
         question = record.get("question_id") or ""
-        if not question.startswith("journey:"):
+        if not question.startswith(("journey:", AUTOMATION_REVIEW_PREFIX)):
             continue
         if record["author"] == "proxy" and record.get("source") == AUTOMATION_SOURCE:
             defaults[record["decision_id"]] = record
-        elif record["author"] == "human":
+        elif record["author"] == "human" and record.get("source") == AUTOMATION_REVIEW_SOURCE and record.get("words"):
             for identifier in record["cited_ids"]:
-                if identifier in defaults and defaults[identifier]["question_id"] == question:
+                original = f"journey:{question.removeprefix(AUTOMATION_REVIEW_PREFIX)}" if question.startswith(AUTOMATION_REVIEW_PREFIX) else question
+                if identifier in defaults and defaults[identifier]["question_id"] == original:
                     del defaults[identifier]
     return list(defaults.values())
 

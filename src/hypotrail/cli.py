@@ -689,6 +689,12 @@ def _init(args) -> int:
             f"protocol {spec['protocol_digest'][:12]}..., study_id {spec['study_id']}"
         )
         automation = _automatic_journey(args.study) if args.automation is not None else {}
+        if automation:
+            status = automation["automation"]
+            if status["stopped_at"] is not None:
+                human += f"\nAutomatic Journey stopped at {status['stopped_at']}."
+            if "error" in status:
+                human += f"\n{status['error']['message']}"
         _emit({"ok": True, "study": spec, **automation}, args.json, human)
         return EXIT_OK
     if args.memberships_file is not None:
@@ -1452,7 +1458,7 @@ def _journey_answer(args) -> int:
                 identifier = pending[0]["decision_id"]
                 proxy = next((row for row in decisions.history(args.study, question_id=question_id)
                               if row["decision_id"] == identifier), None)
-                return _automatic_review_answer(args, read_pause, proxy)
+                return _automatic_review_answer(args, read_pause, proxy, review_pause=pause)
             criterion = None
             if (
                 args.pause == "success_criterion" and args.option == "adopt" and args.value is not None
@@ -1536,7 +1542,7 @@ def _journey_answer(args) -> int:
         args.study, author="human", request_id=args.request_id, read_sequence=read_sequence, prepare_answer=prepare,
     )
     view = read_pause()
-    step_id = record["question_id"].removeprefix("journey:")
+    step_id = args.pause if record.get("source") == guide.AUTOMATION_REVIEW_SOURCE else record["question_id"].removeprefix("journey:")
     step_name = next((row["name"] for row in view["steps"]["list"] if row["step"] == step_id), None)
     if step_name is None:
         step_name = journey.step_name(step_id)
@@ -1925,12 +1931,12 @@ def _automatic_choice(study, spec, pause):
     return selected
 
 
-def _automatic_review_answer(args, read_pause, proxy, recorded=None):
+def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_pause=None):
     from hypotrail.core import decisions, journey as guide, requests
 
     if proxy is None:
         raise _advance_refusal("PAUSE_NOT_WAITING", "Review the next recorded default before answering another pause.")
-    if args.channel != decisions.CHAT_RELAYED or not args.words:
+    if args.channel != decisions.CHAT_RELAYED or not any(text.strip() for text in args.words):
         raise _advance_refusal("OPTION_NOT_OFFERED", "Review the default in your own words.")
     adoption = args.option == "adopt" and args.value is None
     change = args.option == "change" and args.value is not None
@@ -1946,6 +1952,11 @@ def _automatic_review_answer(args, read_pause, proxy, recorded=None):
         selection = recorded
     elif adoption:
         selection = proxy
+    elif args.pause == "model_choice":
+        chosen = next((choice for choice in review_pause["choice_options"] if choice["id"] == args.value), None)
+        if chosen is None:
+            raise _advance_refusal("OPTION_NOT_OFFERED", "Choose a different value that this step offers.")
+        selection = {**proxy, "option": chosen["label"], "option_id": chosen["id"], "question": review_pause["question"]}
     else:
         named = read_pause(step=args.pause)["pause"]
         chosen = None if named is None else (
@@ -1955,9 +1966,12 @@ def _automatic_review_answer(args, read_pause, proxy, recorded=None):
         if chosen is None or chosen["option_id"] == proxy["option_id"]:
             raise _advance_refusal("OPTION_NOT_OFFERED", "Choose a different value that this step offers.")
         selection = chosen
+    question_id = proxy["question_id"]
+    if adoption:
+        question_id = recorded["question_id"] if recorded is not None else f"{guide.AUTOMATION_REVIEW_PREFIX}{args.pause}"
     return {
         "question": selection["question"], "option": selection["option"], "option_id": selection["option_id"],
-        "question_id": proxy["question_id"], "author": "human", "source": guide.AUTOMATION_REVIEW_SOURCE,
+        "question_id": question_id, "author": "human", "source": guide.AUTOMATION_REVIEW_SOURCE,
         "cited_ids": sorted(set(selection["cited_ids"]) | {proxy["decision_id"]}),
         "words": {"texts": args.words, "channel": args.channel, "by": None, "authenticated": False},
     }
@@ -2204,6 +2218,9 @@ def _journey_choice(study, spec, pause, option_id):
     from hypotrail.core import study as layout
     from hypotrail.ml.tabular import journey
 
+    if pause.get("automatic_review"):
+        return None
+
     def read_pause(*, step, value, **proof):
         return journey.read(
             study, spec, layout.tabular_workload_ref(spec), part="pause", since=None, language="en",
@@ -2216,7 +2233,10 @@ def _journey_choice(study, spec, pause, option_id):
 
 
 def _decide(args) -> int:
-    from hypotrail.core import decisions
+    from hypotrail.core import decisions, journey as guide
+
+    if args.source in (guide.AUTOMATION_SOURCE, guide.AUTOMATION_REVIEW_SOURCE):
+        raise _advance_refusal("OPTION_NOT_OFFERED", "Record automatic defaults and their review through the Journey.")
 
     record, replayed = decisions.decide(
         args.study,
