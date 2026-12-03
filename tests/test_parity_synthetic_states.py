@@ -59,3 +59,14 @@ def test_synthetic_generation_refuses_metadata_that_records_a_final_test_opening
     assert result.returncode == 2
     assert "capture records a final-test opening" in result.stderr
     assert not destination.exists()
+
+
+def test_synthetic_generation_refuses_a_mixed_destination(tmp_path):
+    destination = tmp_path / "synthetic"
+    destination.mkdir()
+    extra = destination / "extra.json"
+    extra.write_text("{}")
+    result = synthesize("--out", destination)
+    assert result.returncode == 2
+    assert "SYNTHETIC_OUTPUT_NOT_CLEAN: extra.json" in result.stderr
+    assert list(destination.iterdir()) == [extra]

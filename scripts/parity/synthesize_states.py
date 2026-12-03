@@ -184,16 +184,19 @@ def main(argv: list | None = None) -> int:
     except (Refusal, KeyError, ValueError) as error:
         print(f"SYNTHETIC_INPUT_INVALID: {error}", file=sys.stderr)
         return 2
+    present = {path.name for path in options.out.iterdir()} if options.out.is_dir() else set()
+    extra = sorted(present - set(files))
     if options.check:
-        present = {path.name for path in options.out.iterdir()} if options.out.is_dir() else set()
         drifted = sorted(name for name, text in files.items()
                          if name not in present or (options.out / name).read_text(encoding="utf-8") != text)
-        extra = sorted(present - set(files))
         if drifted or extra:
             print(f"SYNTHETIC_DRIFT: {', '.join(drifted + extra)}", file=sys.stderr)
             return 1
         print(f"SYNTHETIC_MATCH {len(STATES)}")
         return 0
+    if extra:
+        print(f"SYNTHETIC_OUTPUT_NOT_CLEAN: {', '.join(extra)}", file=sys.stderr)
+        return 2
     options.out.mkdir(parents=True, exist_ok=True)
     for name, text in files.items():
         (options.out / name).write_text(text, encoding="utf-8")
