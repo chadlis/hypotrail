@@ -3,6 +3,8 @@
 from html import escape
 from math import isfinite
 
+from hypotrail.core.cite import CitedValue, Unavailable, fill
+
 
 # Chapter assignments in the pinned regression narrative (render_narrative.py).
 _STEPS = (
@@ -220,6 +222,27 @@ def _figures(card: dict, labels: dict, cited: set[str]) -> str:
     return f'<section><h3>{escape(card["name"])}</h3>{"".join(figures)}</section>'
 
 
+def _verdict(claim: dict, cards: dict, template: str, cited: set[str]) -> str:
+    conclusion = claim.get("conclusion") or {}
+    text = conclusion.get("text") or ""
+    if conclusion.get("verdict") == "adopt_model" and claim.get("metric") == "mae":
+        sealed = next((cell for question in cards.get("final_test", {}).get("questions", ())
+                       if question["id"] == "final.what" for cell in question["cites"]
+                       if cell["path"] == "memberships.public_check"), None)
+        final = next((row["final"] for row in claim.get("configurations", ())
+                      if row["chosen"] and row["configuration"] == "linear"), None)
+        if sealed and final:
+            words = fill(template, lambda *_: Unavailable.MISSING, values={
+                "sealed_rows": CitedValue(sealed["value"], sealed["path"], sealed["result_id"], "int"),
+                "final_mae": CitedValue(final["value"], final["path"], final["record_id"], "f2"),
+            })
+            if "".join(part["text"] for part in words) == text:
+                return segments(words, cited)
+    # A free-form verdict can contain figures with no known source. The cited
+    # chart readings already summarize the recorded results in that case.
+    return "" if any(char.isdecimal() for char in text) else escape(text)
+
+
 def render(journey: dict, copy: dict) -> tuple[bytes, set[str]]:
     """Use the English lesson narrative and the evidence available at the captured Write sequence."""
     lesson = copy["lesson"]
@@ -235,8 +258,16 @@ def render(journey: dict, copy: dict) -> tuple[bytes, set[str]]:
         figures = "".join(_figures(cards[step], labels, cited) for step in steps if step in cards)
         chapters.append(f'<section id="{chapter}"><h2>{heading}</h2><p>{intro}</p>{figures}</section>')
     title = escape(labels["h1"]["en"])
-    conclusion = (journey.get("claims") or {}).get("conclusion") or {}
-    text = escape(conclusion.get("text") or "")
+    claim = journey.get("claims") or {}
+    conclusion = claim.get("conclusion") or {}
+    revision = journey.get("criterion_revision") or {}
+    warning = ""
+    if conclusion.get("status") == "exploratory" or revision.get("status") == "exploratory":
+        warning = "<p><strong>Conclusion: exploratory</strong></p>"
+        if note := revision.get("note"):
+            warning += f"<p>{escape(note)}</p>"
+    verdict = _verdict(claim, cards, copy["conclusion_verdict"], cited)
+    closing = warning + (f"<p>{verdict}</p>" if verdict else "")
     content = "".join(chapters)
     document = (
         '<!doctype html><html lang="en"><meta charset="utf-8">'
@@ -246,6 +277,6 @@ def render(journey: dict, copy: dict) -> tuple[bytes, set[str]]:
         'figure{margin:1.5rem 0}svg{width:100%;height:auto;max-height:24rem}svg rect,.model-error{fill:#31766f}'
         '.reference-error{fill:#f2a65a;stroke:#583015}.validation{fill:#b48631}.training{fill:#9ca5a6}svg line{stroke:currentColor}svg text{font-size:.85rem}'
         'table{border-collapse:collapse}th,td{border-bottom:1px solid;padding:.25rem .75rem;text-align:left}</style>'
-        f'<main><h1>{title}</h1>{content}<p>{text}</p></main></html>'
+        f'<main><h1>{title}</h1>{content}{closing}</main></html>'
     )
     return document.encode("utf-8"), cited
