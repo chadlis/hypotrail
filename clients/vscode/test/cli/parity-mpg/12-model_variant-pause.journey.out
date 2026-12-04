@@ -3841,7 +3841,38 @@
     "questions": [
      {
       "chart": "residual_by_feature",
-      "chart_data": null,
+      "chart_data": {
+       "column": "weight",
+       "groups": [
+        {
+         "mean_residual": 3.44593,
+         "n": 80,
+         "value": "(1499.999, 1521.221]"
+        },
+        {
+         "mean_residual": -1.70874,
+         "n": 80,
+         "value": "(1521.221, 1540.073]"
+        },
+        {
+         "mean_residual": -3.51789,
+         "n": 80,
+         "value": "(1540.073, 1558.927]"
+        },
+        {
+         "mean_residual": -1.70301,
+         "n": 80,
+         "value": "(1558.927, 1577.779]"
+        },
+        {
+         "mean_residual": 3.48371,
+         "n": 80,
+         "value": "(1577.779, 1599.0]"
+        }
+       ],
+       "result_id": "UUID",
+       "unit": "mpg"
+      },
       "cites": [
        {
         "name": "low",

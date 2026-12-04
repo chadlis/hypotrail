@@ -422,6 +422,23 @@ def test_the_bias_by_period_reads_its_first_and_last_large_bands():
     assert step_cards._large(diagnostics["residuals_by"][0]["groups"][0]) == {"value": "70", "n_rows": 5, "small_count": True}
 
 
+def test_the_residual_chart_data_carries_the_widest_columns_groups_and_only_the_count_of_a_small_one():
+    """The chart of variants.shape draws from its own chart data until the Evidence is read: the column the reading names,
+    its unit and each group's mean residual, a group under the small-cell bound keeping its count only."""
+    def group(value, residual, small=False):
+        return {"value": value, "n": 4 if small else 60, "mean_residual": residual, "mae": 2.0, "small_cell": small}
+    diagnostics = {"unit": "mpg", "by_feature": [
+        {"column": "weight", "binned": True, "groups": [group("a", -0.5), group("b", 0.4)]},
+        {"column": "horsepower", "binned": True, "groups": [group("low", 9.0, small=True), group("mid", -2.4), group("high", 2.0)]},
+    ]}
+    served = _question_of(_Planted(diagnostics=diagnostics), "variants.shape")
+    assert served["chart_data"] == {"column": "horsepower", "unit": "mpg", "result_id": "linear-assessment", "groups": [
+        {"value": "low", "n": 4, "small_cell": True},
+        {"value": "mid", "n": 60, "mean_residual": -2.4},
+        {"value": "high", "n": 60, "mean_residual": 2.0},
+    ]}
+
+
 def test_the_evidence_keeps_only_the_count_of_a_small_non_linearity_bin():
     from hypotrail.ml.tabular import step_cards
 

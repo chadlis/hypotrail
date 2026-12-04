@@ -41,6 +41,15 @@ type StepchartsNamespace = {
   const C = () => HT.copy.stepcard;
   const ok = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
+  const obj = (x: any) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+  /** A model's name in words (the study's variants by their family), capitalised. */
+  function mname(ctx: any, slot: any) {
+    const J = (HT.copy as StepchartsData).junior || {};
+    // The panel's task comes with `init`; a journey/1 read carries none, the companion's snapshot did.
+    const n = J.modelName ? J.modelName(slot, ctx.task || (ctx.snapshot && ctx.snapshot.task)) : null;
+    return n ? n.charAt(0).toUpperCase() + n.slice(1) : String(slot || '');
+  }
+
   // --- SVG helpers --------------------------------------------------------------------------
 
   type TextOptions = { fs?: number; a?: string; c?: string; w?: number; st?: string; op?: number; tr?: string };
@@ -649,6 +658,7 @@ type StepchartsNamespace = {
     if (kind === 'target') return ok(d.min) && ok(d.max) ? d : null;
     if (kind === 'trend') return arr(d.groups).length ? { ...d, partition: 'dev' } : null;
     if (kind === 'correlation') return arr(d.columns).length ? d : null;
+    if (kind === 'residual') return arr(d.groups).length ? { diagnostics: { unit: d.unit, by_feature: [{ column: d.column, groups: d.groups }] } } : null;
     return null;
   }
 
@@ -820,8 +830,160 @@ type StepchartsNamespace = {
     return h ? [h] : [unavailable()];
   }
 
+  // --- block 3 charts of steps 10 and 11, read from the registered values -------------------------------------
+
+  /** Per-fold errors of the reference and the linear model, mean marked (models.beat). */
+  function modelDots(ctx: any, q: any) {
+    const c = C().dots;
+    const fits = ['fit.baseline', 'fit.linear'];
+    const chart = q.chartData;
+    const metric = ['mae', 'rmse'].includes(chart?.measure) ? chart.measure : metricOf(ctx);
+    const recorded = arr(chart?.folds);
+    const rows = fits.map((slot: string) => {
+      if (recorded.length) {
+        const key = slot === 'fit.baseline' ? 'reference' : 'linear';
+        const perFold = recorded.map((fold) => fold[key]).filter(ok);
+        if (perFold.length !== recorded.length) return null;
+        const mean = perFold.reduce((sum, value) => sum + value, 0) / perFold.length;
+        return { slot, label: mname(ctx, slot), perFold, mean, rid: null };
+      }
+      const v = valuesOf(ctx, null, slot);
+      const cv = v && v.cross_validation;
+      if (!cv) return null;
+      const pf = arr(cv.per_fold).map((f: any) => f[metric]).filter(ok);
+      const sp = cv.spread && cv.spread[metric];
+      return { slot, label: mname(ctx, slot), perFold: pf, mean: sp && ok(sp.mean) ? sp.mean : null, rid: idOf(ctx, slot) };
+    }).filter(Boolean);
+    if (!rows.length) return [unavailable('reading')];
+    const all = rows.flatMap((r: any) => r.perFold);
+    const lo = Math.floor(Math.min(...all));
+    const hi = Math.ceil(Math.max(...all));
+    const X = (v: any) => 12 + ((v - lo) / (hi - lo || 1)) * 276;
+    const kids: any[] = [];
+    ticks(lo, hi, 5).list.forEach((t: any) => kids.push(Ln(X(t), 14, X(t), 18 + rows.length * 42, 'grid'), T(X(t), 30 + rows.length * 42, ctx.format.number(t, 'auto'), { a: 'middle' })));
+    rows.forEach((r: any, i: any) => {
+      const y = 38 + i * 42;
+      kids.push(T(12, y - 20, r.label, { fs: 10.5, c: 'ink', w: 600 }));
+      r.perFold.forEach((v: any) => kids.push(Ci(X(v), y - 8, 3, 'none', { s: 'muted', sw: 1.3, mark: 'fold' })));
+      if (ok(r.mean)) kids.push(Ci(X(r.mean), y + 6, 4.5, 'ink', { mark: 'mean' }), T(X(r.mean) + (X(r.mean) > 240 ? -8 : 8), y + 10, ctx.format.number(r.mean, 'f2'), { fs: 10.5, a: X(r.mean) > 240 ? 'end' : 'start', c: 'ink', w: 600 }));
+    });
+    const yb = 46 + rows.length * 42;
+    kids.push(T(160, yb, c.axis(C().measures[metric] || metric), { a: 'middle' }),
+      Ci(6, yb + 14, 3, 'none', { s: 'muted', sw: 1.3 }), T(13, yb + 18, c.fold, { fs: 10.5 }), Ci(140, yb + 14, 4, 'ink'), T(148, yb + 18, c.mean, { fs: 10.5 }));
+    return [box(300, yb + 24, c.aria, kids, { 'data-model-dots': String(rows.length) })];
+  }
+
+  function metricOf(ctx: any) {
+    const snap = ctx.snapshot || {};
+    const em = snap.decisions && snap.decisions.error_metric;
+    let m = null;
+    try { m = em && em.value ? (typeof em.value === 'string' ? JSON.parse(em.value) : em.value).metric : null; } catch (_) { m = null; }
+    if (m === 'rmse' || m === 'mae') return m;
+    const cc = snap.criterionConfigurations;
+    return cc && cc.metric === 'rmse_reduction' ? 'rmse' : 'mae';
+  }
+
+  /** PA-10 (R62): a square plot, the same range and ticks on both axes, the diagonal y = x. */
+  function observedPredicted(ctx: any, q: any) {
+    const c = C().obsPred;
+    const slot = q.source.slot || 'diag.regression';
+    const v = valuesOf(ctx, q.resultId, slot);
+    if (!v) return [unavailable('reading')];
+    const models = obj(v.models);
+    const fit = models['fit.linear'] ? 'fit.linear' : Object.keys(models)[0];
+    const sc = fit ? models[fit].scatter : null;
+    const pts = sc ? arr(sc.points).filter((p: any) => ok(p.prediction) && ok(p.observed)) : [];
+    if (!pts.length) return [unavailable()];
+    const unit = v.unit || '';
+    let lo;
+    let hi;
+    if (sc.axis && ok(sc.axis.min) && ok(sc.axis.max)) { lo = sc.axis.min; hi = sc.axis.max; } else {
+      // The common range of observed and predicted values, rounded outward (PA-10, §8 cut of EN-15).
+      const all = pts.flatMap((p: any) => [p.prediction, p.observed]);
+      const tk0 = ticks(Math.min(...all), Math.max(...all), 4);
+      lo = Math.floor(Math.min(...all) / tk0.step) * tk0.step;
+      hi = Math.ceil(Math.max(...all) / tk0.step) * tk0.step;
+    }
+    const P0 = 46;
+    const PS = 228;
+    const X = (x: any) => P0 + ((x - lo) / (hi - lo || 1)) * PS;
+    const Y = (y: any) => 12 + PS - ((y - lo) / (hi - lo || 1)) * PS;
+    const tk = ticks(lo, hi, 4).list;
+    const kids = [Rc(P0, 12, PS, PS, 'plot', { s: 'grid' })];
+    tk.forEach((t: any) => kids.push(Ln(X(t), 12, X(t), 12 + PS, 'grid'), Ln(P0, Y(t), P0 + PS, Y(t), 'grid'),
+      T(X(t), 12 + PS + 14, ctx.format.number(t, 'auto'), { a: 'middle' }), T(P0 - 5, Y(t) + 4, ctx.format.number(t, 'auto'), { a: 'end' })));
+    const dm = lo + (hi - lo) * 0.7;
+    kids.push(Ln(X(lo), Y(lo), X(hi), Y(hi), 'leaf', 1.6, '5 3'),
+      T(X(dm), Y(dm) - 6, c.perfect, { fs: 10.5, c: 'leaf', tr: `rotate(-45 ${r2(X(dm))} ${r2(Y(dm) - 6)})` }));
+    const final = slot === 'diag.final_test';
+    pts.forEach((p: any) => kids.push(Ci(X(p.prediction), Y(p.observed), pts.length > 100 ? 2.2 : 2.8, final ? 'pen' : 'ink', { op: final ? 0.75 : 0.5 })));
+    kids.push(T(P0, 8, c.y(unit), { fs: 10.5, c: 'ink' }), T(P0 + PS, 12 + PS + 30, c.x(unit), { fs: 10.5, a: 'end', c: 'ink' }));
+    const fmt0 = (x: any) => ctx.format.number(x, 'auto');
+    const out: Node[] = [box(300, 12 + PS + 36, c.aria(mname(ctx, fit), fmt0(lo), fmt0(hi)), kids,
+      { 'data-observed-predicted': fit, 'data-x-domain': `${lo},${hi}`, 'data-y-domain': `${lo},${hi}` })];
+    if (ok(sc.n_shown) && ok(sc.n_rows)) out.push(note(c.shown(ctx.format.number(sc.n_shown, 'int'), ctx.format.number(sc.n_rows, 'int'))));
+    return out;
+  }
+
+  /** Residuals of the linear model along one column (variants.shape), zero line marked. */
+  function residualByFeature(ctx: any, q: any) {
+    const c = C().resid;
+    const [slot, feature] = (q.source.slot || 'diag.regression').split('#');
+    // An "Other charts" entry names its column in its slot and has no aggregates of its own in the question's chart data.
+    const v = valuesOf(ctx, q.resultId, slot) || (feature ? null : directValues(q, 'residual'));
+    if (!v) return [unavailable('reading')];
+    const diagnostics = v.diagnostics;
+    const m = diagnostics || obj(obj(v.models)['fit.linear']);
+    const feats = arr(m.by_feature).filter((f: any) => arr(f.groups).length > 1);
+    const want = feature || q.chartData?.column;
+    const f = feats.find((x: any) => x.column === want) || feats.find((x: any) => x.column === 'horsepower')
+      || feats.find((x: any) => x.binned) || feats[0];
+    if (!f) return [unavailable()];
+    const g = arr(f.groups).filter((group) => ok(group.mean_residual)
+      && (!diagnostics || (group.n >= 30 && !group.small_cell)));
+    const lim = Math.max(...g.map((x: any) => Math.abs(x.mean_residual)), 0.5) * 1.2;
+    const Y = (e: any) => 80 - (e / lim) * 62;
+    const X = (i: any) => 46 + ((i + 0.5) * 244) / g.length;
+    const kids = [Ln(40, Y(0), 292, Y(0), 'ink', 1.2), T(290, Y(0) - 4, c.zero, { a: 'end', c: 'ink', fs: 10 })];
+    let d = '';
+    g.forEach((x: any, i: any) => {
+      kids.push(Ci(X(i), Y(x.mean_residual), 3.6, 'ink'), T(X(i), 160, String(i + 1), { fs: 9.5, a: 'middle' }));
+      d += `${d ? 'L' : 'M'}${r2(X(i))},${r2(Y(x.mean_residual))}`;
+    });
+    kids.push(P(d, 'orange', { w: 2.2 }), T(40, 12, c.y(m.unit || v.unit || ''), { c: 'ink' }), T(166, 174, colName(ctx, f.column), { a: 'middle' }));
+    return [box(300, 178, c.aria(colName(ctx, f.column)), kids, { 'data-residual-feature': f.column })];
+  }
+
+  /** The mean bias per period (variants.period), sides labelled (PA-11). */
+  function biasByPeriod(ctx: any, q: any) {
+    const c = C().bias;
+    let groups = q.chartData && arr(q.chartData.groups);
+    let unit = q.chartData ? q.chartData.unit : '';
+    if (!groups || !groups.length) {
+      const v = valuesOf(ctx, q.resultId, q.source.slot || 'diag.regression');
+      const bp = v && obj(obj(v.models)['fit.linear']).by_period;
+      groups = bp ? arr(bp.groups) : [];
+      unit = v ? v.unit : '';
+    }
+    groups = groups.filter((x: any) => ok(x.mean_residual));
+    if (!groups.length) return [unavailable()];
+    const lim = Math.max(...groups.map((x: any) => Math.abs(x.mean_residual)), 0.5) * 1.25;
+    const X = (e: any) => 150 + (e / lim) * 120;
+    const kids = [Ln(X(0), 10, X(0), 18 + groups.length * 22, 'ink', 1.2)];
+    groups.forEach((x: any, i: any) => {
+      const y = 22 + i * 22;
+      kids.push(T(56, y + 4, x.label || x.value, { fs: 11, a: 'end', c: 'ink' }),
+        Rc(Math.min(X(0), X(x.mean_residual)), y - 7, Math.abs(X(x.mean_residual) - X(0)), 14, x.mean_residual > 0 ? 'orange' : 'pen', { op: 0.85 }),
+        T(x.mean_residual > 0 ? X(x.mean_residual) + 4 : X(x.mean_residual) - 4, y + 4, `${x.mean_residual > 0 ? '+' : ''}${ctx.format.number(x.mean_residual, 'f2')}`,
+          { fs: 11, a: x.mean_residual > 0 ? 'start' : 'end', c: 'ink' }));
+    });
+    const yb = 34 + groups.length * 22;
+    kids.push(T(150, yb, c.sides(unit || ''), { a: 'middle', fs: 10 }));
+    return [box(300, yb + 6, c.aria, kids, { 'data-bias-period': String(groups.length) })];
+  }
+
   type StepchartsChart = (ctx: StepchartsContext, q: StepchartsQuestion) => (Node | null)[] | null;
-  // The chart kinds of steps 1 to 6; the kinds of steps 7 to 14 join this table with their tickets.
+  // The chart kinds of steps 1 to 11; the kinds of steps 12 to 14 join this table with their ticket.
   const CHARTS: Record<string, StepchartsChart> = {
     sample_table: (ctx) => sampleTable(ctx),
     structure_bars: (ctx, q) => structureBars(ctx, q),
@@ -840,13 +1002,18 @@ type StepchartsNamespace = {
     histogram: targetSummary,
     trend_by_bins: (ctx: any, q: any) => trendByBins(ctx, q),
     correlation,
+    // Steps 10 and 11.
+    model_dots: modelDots,
+    observed_predicted: observedPredicted,
+    residual_by_feature: residualByFeature,
+    bias_by_period: biasByPeriod,
   };
 
-  const PORTED_THROUGH_STEP = 9;
+  const PORTED_THROUGH_STEP = 11;
 
   /** One chart of a question; `kind` defaults to the question's main chart. */
   function stepChart(ctx: StepchartsContext, q: StepchartsQuestion, card?: { n?: unknown } | null, kind: string | null = null, slot: string | null = null): Node[] {
-    // The charts of a card after step 9 join with their tickets (T33a and T33b); until then their slot stays empty.
+    // The charts of a card after step 11 join with their ticket (T33b); until then their slot stays empty.
     if (card && typeof card.n === "number" && card.n > PORTED_THROUGH_STEP) return [];
     const k = kind || q.chart || "";
     const fn = Object.hasOwn(CHARTS, k) ? CHARTS[k] : null;

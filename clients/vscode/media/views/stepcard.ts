@@ -120,7 +120,7 @@
     if (!others.length) return null;
     return ctx.fold(`${id}-o`, { summary: C().others(ctx.format.number(others.length, 'int')), className: 'sc-f' }, () => el('div', {},
       others.map((o: any) => el('div', { className: 'sc-other', 'data-other-chart': o.slot || o.chart }, [
-        o.slot ? el('p', { className: 'sc-ct', text: drawn('stepColName', (_: any, column: any) => column)(ctx, String(o.slot).split(':')[1] || o.slot) }) : null,
+        o.slot ? el('p', { className: 'sc-ct', text: drawn('stepColName', (_: any, column: any) => column)(ctx, String(o.slot).split('#')[1] || String(o.slot).split(':')[1] || o.slot) }) : null,
         ...drawn('stepChart', () => [])(ctx, { ...q, chart: o.chart, resultId: o.resultId, source: { ...q.source, slot: o.slot } }, card, o.chart, o.slot),
       ]))));
   }
@@ -345,5 +345,5 @@
   }
 
   HT.parts = HT.parts || {};
-  HT.parts.stepcard = { now, questions, path, cardFor, cards, review, statusLine, otherCharts, pause };
+  HT.parts.stepcard = { now, questions, path, cardFor, cards, review, statusLine, otherCharts, pause, budget };
 })(Hypotrail);

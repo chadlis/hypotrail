@@ -1,4 +1,4 @@
-// T29: Now in its four blocks (C-3), with the charts of steps 1 to 6 (T31) only: block 0 at step 1, "The step in one picture" with its caption and
+// T29: Now in its four blocks (C-3), with the charts of steps 1 to 11 (T31, T32, T33a) only: block 0 at step 1, "The step in one picture" with its caption and
 // "Read more", "What the step must establish" with the chat's question, the options as plain text and the copy button, "To
 // answer, look" with each question's frame line, three-part reading and folds, and "What it does not say · Next". On every
 // sealed screen of the twin, the Now region and the whole document differ from the reference's only by the accepted list.

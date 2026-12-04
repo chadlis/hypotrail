@@ -8,7 +8,8 @@
 // The context keeps the old panel's shape (`snapshot`, `data("evidence").model.values`, `components`, `fold`, `format`),
 // because the chart kinds are ported unchanged; the status line, the "Other charts" fold, the pause note and the cited
 // number are the step card view's (T29). The harness still carries the lazy fold and the page's pass that names focusable
-// elements, copied from the old panel's core.js, because the document's own are bound to its kept state.
+// elements, copied from the old panel's core.js, because the document's own are bound to its kept state, and the page's
+// naming of the Study's variants (`views/figures.js`), which the journey page does not set yet.
 import type { TestContext } from "node:test";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -78,7 +79,19 @@ window.ChartHarness = (() => {
       return node;
     };
   }
+  // views/figures.js:37-44 at 4ef4925: the page names the Study's variants for the model names of the copy.
+  function variants(snap) {
+    const parse = (raw) => {
+      if (raw && typeof raw === "object") return raw;
+      try { return JSON.parse(String(raw || "")); } catch (_) { return null; }
+    };
+    const d = snap && snap.decisions && snap.decisions.model_variant;
+    const open = snap ? (Array.isArray(snap.proposals) ? snap.proposals : []).find((p) => p.decisionId === "model_variant") : null;
+    const v = parse(d && d.value) || parse(open && open.value);
+    HT.studyVariants = v && Array.isArray(v.variants) ? v.variants : v && v.kind ? [v] : [];
+  }
   function context(chartState, open = []) {
+    variants(chartState.snapshot);
     return {
       snapshot: { ...chartState.snapshot, nextAction: chartState.nextAction },
       format: HT.format,
@@ -86,8 +99,9 @@ window.ChartHarness = (() => {
       want() {},
       data: (view) => (view === "evidence" ? { model: { values: chartState.values } } : null),
       components: HT.components,
-      // The page model's pause (src/journey/models/page.ts), from the chart state's next action.
-      page: { now: { readExploration: Boolean(chartState.nextAction && chartState.nextAction.kind === "read_exploration") } },
+      // The page model's pause and variant budget (src/journey/models/page.ts), from the chart state's next action and ledger.
+      page: { now: { readExploration: Boolean(chartState.nextAction && chartState.nextAction.kind === "read_exploration") },
+        variants: (chartState.snapshot && chartState.snapshot.ledger && chartState.snapshot.ledger.variants) || null },
       fold: fold(open),
     };
   }
