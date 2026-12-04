@@ -15,6 +15,8 @@ const CONTENT = path.join(ROOT, "src", "hypotrail", "ml", "tabular", "journey");
 
 // The Track's whole glossary, each entry's cited example unfilled.
 export const CATALOG: Record<string, Record<string, any>> = JSON.parse(fs.readFileSync(path.join(CONTENT, "glossary.json"), "utf8")).data.terms;
+// The Track's predictions (learn.json), each reveal a template the core fills.
+export const LEARN: { predictions: Record<string, any>[] } = JSON.parse(fs.readFileSync(path.join(CONTENT, "learn.json"), "utf8")).data;
 
 // The names of the 18 kept states of the walk, in their order.
 export const STATES: string[] = fs.readdirSync(KEPT_READS).filter((name) => name.endsWith(".journey.out"))

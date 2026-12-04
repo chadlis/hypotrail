@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { BLOCKS, excluding, hasClass, keptState, region, type DomRecord, type JourneyState, type Span } from "./parity-harness";
+import { BLOCKS, excluding, keptState, region, type DomRecord, type JourneyState, type Span } from "./parity-harness";
 
 const CAPTURES = path.join(__dirname, "..", "..", "..", "..", "tests", "fixtures", "parity", "reference-en");
 
@@ -23,10 +23,8 @@ export function nowRegion(records: DomRecord[]): DomRecord[] {
   return excluding(end < 0 ? now : now.slice(0, end), [BRIEF]);
 }
 
-// The use-case brief of block 0 (T11 gives the Workload's brief), and "Predict before you look" (T36), which the Now
-// comparison sets apart in the twin only: on the build, the T29 checker refuses it while T36 has not landed.
+// The use-case brief of block 0 (T11 gives the Workload's brief).
 export const BRIEF: Span = { from: (record) => record.values["data-block"] === "brief", until: (record) => record.values["data-block"] === "picture" };
-export const PREDICT: Span = { from: hasClass("ht-predict-now"), until: (record) => record.tag === "details" || record.values["data-block"] === "path" };
 
 // G-2 applied to the twin: the counter the person saw, "revision N", is shown as "write N (Write sequence)".
 export const writeSequence = (records: DomRecord[]): DomRecord[] =>

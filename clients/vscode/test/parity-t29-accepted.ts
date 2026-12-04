@@ -48,13 +48,12 @@ export function t29ReplayLoader(
 
 type ChartRegion = "Charts of steps 1 to 6" | "Charts of steps 7 to 9" | "Charts of steps 10 and 11" | "Charts of steps 12 to 14";
 type Region = "Discovery reading" | ChartRegion | "Path" | "Tools frame" | "My notions" | "How this panel works"
-  | "Predict before you look" | "What if?" | "The data" | "Deliverables";
+  | "What if?" | "The data" | "Deliverables";
 
 // Each owning PR removes its entry when its region joins the strict comparison.
 const excludedRegions: Readonly<Partial<Record<Region, string>>> = {
   "Discovery reading": "T31 (#445)",
   Path: "T34 (#530)",
-  "Predict before you look": "T36 (#529)",
   "What if?": "T37 (#531)",
   "The data": "T38 (#532)",
   Deliverables: "T38 (#532)",
@@ -128,7 +127,6 @@ function scopeRegions(records: DomRecord[], discoveryCurrent: boolean): Map<numb
   const regions = new Map<number, Region>();
   let path = false;
   let drawer: Region | undefined;
-  let prediction = false;
   let discoveryCard = false;
   let discoveryReading = false;
   for (const [index, record] of records.entries()) {
@@ -146,14 +144,6 @@ function scopeRegions(records: DomRecord[], discoveryCurrent: boolean): Map<numb
       if (records[index + 1]?.tag === "h2") regions.set(index + 1, "Tools frame");
     }
     if (drawer) regions.set(index, drawer);
-
-    if (block || record.tag === "footer" || record.tag === "details") prediction = false;
-    if (record.classes.includes("ht-predict-now") || record.classes.includes("ht-predict")
-      || record.data.includes("data-predict-now") || record.data.includes("data-prediction")) prediction = true;
-    if (prediction) {
-      regions.set(index, "Predict before you look");
-      if (record.data.includes("data-kept-local")) prediction = false;
-    }
 
     if (!discoveryCurrent) continue;
     if (block || record.classes.includes("sc-ev")) {

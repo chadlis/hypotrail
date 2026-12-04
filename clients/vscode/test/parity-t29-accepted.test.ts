@@ -234,16 +234,6 @@ test("the T31 scope keeps the discovery question and pending record observable",
   assert.deepEqual(observeT29ScopedDifferences("now", review, reference, reference), empty);
 });
 
-test("prediction exclusion ends before the effects fold", () => {
-  const wrapper = { ...record("div", ""), classes: ["ht-predict-now"] };
-  const kept = record("p", "Kept on this computer only.", { "data-kept-local": "" });
-  const fold = record("details", "");
-  const reference = [wrapper, record("p", "A prediction"), kept, fold];
-  assert.deepEqual(observeT29ScopedDifferences("document", "12-model_choice", [fold], reference), empty);
-  assert.equal(observeT29ScopedDifferences("document", "12-model_choice", [], reference).differences[0].index, 3);
-  assert.throws(() => observeT29ScopedDifferences("document", "12-model_choice", reference, reference), /T36.*#529/);
-});
-
 test("document 12 uses the matched history and the Now views keep their ordinary input", () => {
   const calls: string[] = [];
   const sources = {
