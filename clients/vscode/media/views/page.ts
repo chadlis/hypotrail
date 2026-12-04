@@ -1,6 +1,6 @@
 // The companion's media/views/page.js at 4ef4925, as a classic script; its texts are unchanged. T27 ports the sticky region
 // (the header, its popovers and the progress line) and the frame of the page; T28 "To handle" and "Since your last visit";
-// the other blocks of `main` come with later tickets.
+// T29 Now in its four blocks; the other blocks of `main` come with later tickets.
 // On the journey: the language menu lists English only (G-9), the study switch is a wave-5 control and is not drawn, and the
 // final-test pill's hover adds the count of Exposures (G-7).
 // The one page (ADR 0004 decision 13; COMPANION-ADVANCED §4, §6; approved mockup
@@ -398,6 +398,104 @@
 
   // --- Now (§6.5) -----------------------------------------------------------------------------------
 
+  function heading(now?: any, c?: any) {
+    if (now.kind === 'done') return c.claim;
+    if (now.kind === 'review') return c.nowReview;
+    const title = now.title || '';
+    return now.first ? c.nowFirst(title) : c.now(title);
+  }
+
+  /** The question, the engine's options as plain text, their note, the copy button (parts 2-5). */
+  function questionParts(ctx?: any, now?: any) {
+    const c = C();
+    const about = { kind: now.kind === 'review' || now.kind === 'reopened' ? 'decision' : 'step', id: now.step || 'done' };
+    const copy = el('div', { className: 'ht-acts' }, [copyButton(ctx, about, askQuestion(now.step, now.kind, now.title, ctx.snapshot.task))]);
+    // HON-9: an engine without the question (P1 §17.2.3) still gets "Copy the question", with
+    // the panel's own question for the step.
+    if (!now.question && !now.options.length) return now.step || now.kind === 'done' ? [copy] : [];
+    return [
+      now.question ? el('p', { className: 'ht-who', text: c.waitsFor }) : null,
+      now.question ? el('h3', { className: 'ht-question', 'data-question': true }, [engine(now.question)]) : null,
+      now.options.length ? el('ul', { className: 'ht-opts', 'data-options': true, 'aria-label': c.optionsLead,
+        lang: now.optionsLang !== ctx.language() ? now.optionsLang : null }, [
+        el('li', { className: 'ht-opts-lead', 'aria-hidden': 'true', text: c.optionsLead }),
+        ...now.options.map((o: any) => el('li', { 'data-option': o.id, text: o.label }))]) : null,
+      now.optionsNote ? el('p', { className: 'ht-opts-note', 'data-options-note': true }, [engine(now.optionsNote)]) : null,
+      copy,
+    ];
+  }
+
+  function limitLine(ctx?: any, now?: any) {
+    const c = C();
+    if (!now.limit) return null;
+    const text = now.limit.kind === 'step1' ? c.limitStep1 : now.limit.kind === 'review' ? c.limitReview
+      : now.limit.kind === 'step' ? (FIG() ? FIG().limits[now.limit.step] : null) || null : null;
+    if (now.limit.kind === 'step' && !text) return null;
+    return el('p', { className: 'ht-limit', 'data-limit': now.limit.kind }, [text || engine({ text: now.limit.text, lang: now.limit.lang })]);
+  }
+
+  function nextLine(now?: any) {
+    const c = C();
+    if (!now.next) return null;
+    const why = c.whyNext[now.next.id] || '';
+    const [a, b] = c.next(now.next.title, why);
+    return el('p', { className: 'ht-next', 'data-next': now.next.id }, [el('b', { text: a }), b]);
+  }
+
+
+  // The fold's body is the decisions view's preview of a proposal's effects (a later ticket); until it is ported, an open fold
+  // of a proposal shows nothing rather than the sentence of a review or a reopened step.
+  function effectsFold(ctx: any, now: any) {
+    const c = C();
+    if (!now.effects) return null;
+    return ctx.fold('effects', { summary: c.effects, className: 'ht-p', attrs: { 'data-stage': 'v1' } }, () => {
+      if (now.effects.proposalId && now.kind !== 'review' && PARTS('decisions').effects) return PARTS('decisions').effects(ctx, now.proposal);
+      if (now.kind === 'proposal') return null;
+      return el('p', { 'data-effects-fixed': now.kind, text: now.kind === 'review' ? c.effectsReview : c.effectsReopened });
+    });
+  }
+
+  // Lot 2026-10-28 (PA-1, PA-2): the kinds of Now drawn as the step card's four blocks when the
+  // digest carries step cards; the others (a review, a reopened step, a hold, an interrupted
+  // run, the end) keep their own card.
+  const CARD_KINDS = ['proposal', 'question', 'choice', 'run', 'data_card', 'blocked'];
+
+  function nowBlock(ctx?: any, page?: any) {
+    const c = C();
+    const now = page.now;
+    // "What the study can claim", the end's table and "And after" come with T38.
+    if (now.kind === 'done') return PARTS('done').block ? PARTS('done').block(ctx, page) : [];
+    const learn = PARTS('learn');
+    const sc = PARTS('stepcard');
+    if (ctx.atLeast('v2') && sc.now && CARD_KINDS.includes(now.kind) && sc.cardFor(ctx, now.step)) {
+      const four = sc.now(ctx, page, { questionParts: () => questionParts(ctx, now), extras: [
+        ctx.atLeast('v3') && ctx.learningLayer && learn.prediction ? learn.prediction(ctx, now.step) : null,
+        effectsFold(ctx, now)] });
+      if (four) return four;
+    }
+    return [el('section', { className: 'ht-now', 'data-block': 'now', 'data-anchor': 'now', 'data-now': now.kind,
+      'data-now-step': now.step || '', 'aria-labelledby': 'ht-now-h' }, [
+      el('h2', { id: 'ht-now-h', text: heading(now, c) }),
+      ...questionParts(ctx, now),
+      // §5 (lot 2026-10-28): before the figures' stage, block 2's questions as text.
+      !ctx.atLeast('v2') && sc.questions ? sc.questions(ctx, now.step) : null,
+      // The contexts of a review, a reopened step, a hold and an interrupted run come with later tickets (T34, wave 5).
+      // R39-R45, R53 (lot P): the figures behind the step, inline, from v2.
+      ctx.atLeast('v2') && PARTS('figures').nowFigures ? PARTS('figures').nowFigures(ctx, now) : null,
+      // NOW-7, EV-7: at the opening of the final test, its card (sealed rows, what must be
+      // confirmed first, "a chat act"), from v2; it holds no control.
+      now.step === 'final_test' && ctx.atLeast('v2') && PARTS('evidence').finalTest ? PARTS('evidence').finalTest(ctx) : null,
+      ctx.atLeast('v3') && ctx.learningLayer && learn.prediction ? learn.prediction(ctx, now.step) : null,
+      effectsFold(ctx, now),
+      ctx.atLeast('v1') && ctx.snapshot.mode && PARTS('decisions').mode && ['proposal', 'choice', 'review', 'reopened'].includes(now.kind)
+        ? ctx.fold('answer-rules', { summary: c.answerRules, className: 'ht-p', attrs: { 'data-stage': 'v1' } }, () => PARTS('decisions').mode(ctx))
+        : null,
+      limitLine(ctx, now),
+      nextLine(now),
+    ])];
+  }
+
+
   // --- the page ----------------------------------------------------------------------------------------
 
   function loadingMain() {
@@ -538,7 +636,7 @@
   }
 
   // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
-  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, criterionRevision, pathConditions, toolsBlock];
+  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, nowBlock, criterionRevision, pathConditions, toolsBlock];
 
   HT.register('page', { stage: 'v0', outcomes: ['W4', 'W5', 'W7'], render });
 })(Hypotrail);
