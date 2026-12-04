@@ -268,30 +268,154 @@
      "data": {
       "columns": [
        {
+        "column": "mpg",
+        "group": "Outcome",
+        "known_at": "measured",
+        "name": "mpg",
+        "reason": "the target, measured after the moment",
+        "state": "not_feature",
+        "uncertain": false
+       },
+       {
+        "column": "cylinders",
+        "group": "Engine",
+        "known_at": "design",
         "name": "cylinders",
-        "state": "kept"
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
        },
        {
+        "column": "displacement",
+        "group": "Engine",
+        "known_at": "design",
         "name": "displacement",
-        "state": "kept"
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
        },
        {
+        "column": "horsepower",
+        "group": "Engine",
+        "known_at": "design",
         "name": "horsepower",
-        "state": "kept"
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
        },
        {
-        "name": "origin",
-        "state": "kept"
-       },
-       {
+        "column": "weight",
+        "group": "Body and performance",
+        "known_at": "body",
         "name": "weight",
-        "state": "kept"
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
        },
        {
+        "column": "acceleration",
+        "group": "Body and performance",
+        "known_at": null,
         "name": "acceleration",
-        "state": "uncertain"
+        "reason": "availability at the prediction moment not documented",
+        "state": "excluded",
+        "uncertain": true
+       },
+       {
+        "column": "model_year",
+        "group": "Model",
+        "known_at": null,
+        "name": "model year",
+        "reason": "orders the split, not a variable",
+        "state": "not_feature",
+        "uncertain": false
+       },
+       {
+        "column": "origin",
+        "group": "Model",
+        "known_at": "design",
+        "name": "origin",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "car_name",
+        "group": "Model",
+        "known_at": null,
+        "name": "car name",
+        "reason": "an identifier: a name does not carry over to another row",
+        "state": "not_feature",
+        "uncertain": false
        }
-      ]
+      ],
+      "decided": true,
+      "milestones": [
+       {
+        "id": "design",
+        "label": "Engine designed"
+       },
+       {
+        "id": "body",
+        "label": "Body and weight fixed"
+       },
+       {
+        "id": "tests",
+        "label": "Performance tests"
+       },
+       {
+        "id": "measured",
+        "label": "Fuel use measured"
+       }
+      ],
+      "moment_after": "body",
+      "positions": [
+       {
+        "after": "design",
+        "dropped": [
+         "weight"
+        ],
+        "kept": [
+         "cylinders",
+         "displacement",
+         "horsepower",
+         "origin"
+        ],
+        "uncertain": [
+         "acceleration"
+        ]
+       },
+       {
+        "after": "body",
+        "dropped": [],
+        "kept": [
+         "cylinders",
+         "displacement",
+         "horsepower",
+         "weight",
+         "origin"
+        ],
+        "uncertain": [
+         "acceleration"
+        ]
+       },
+       {
+        "after": "tests",
+        "dropped": [],
+        "kept": [
+         "cylinders",
+         "displacement",
+         "horsepower",
+         "weight",
+         "origin"
+        ],
+        "uncertain": [
+         "acceleration"
+        ]
+       }
+      ],
+      "slider": true,
+      "status": "scenario_assumption"
      },
      "illustrative": true,
      "kind": "moment_timeline",
@@ -304,30 +428,154 @@
       "chart_data": {
        "columns": [
         {
+         "column": "mpg",
+         "group": "Outcome",
+         "known_at": "measured",
+         "name": "mpg",
+         "reason": "the target, measured after the moment",
+         "state": "not_feature",
+         "uncertain": false
+        },
+        {
+         "column": "cylinders",
+         "group": "Engine",
+         "known_at": "design",
          "name": "cylinders",
-         "state": "kept"
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
         },
         {
+         "column": "displacement",
+         "group": "Engine",
+         "known_at": "design",
          "name": "displacement",
-         "state": "kept"
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
         },
         {
+         "column": "horsepower",
+         "group": "Engine",
+         "known_at": "design",
          "name": "horsepower",
-         "state": "kept"
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
         },
         {
-         "name": "origin",
-         "state": "kept"
-        },
-        {
+         "column": "weight",
+         "group": "Body and performance",
+         "known_at": "body",
          "name": "weight",
-         "state": "kept"
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
         },
         {
+         "column": "acceleration",
+         "group": "Body and performance",
+         "known_at": null,
          "name": "acceleration",
-         "state": "uncertain"
+         "reason": "availability at the prediction moment not documented",
+         "state": "excluded",
+         "uncertain": true
+        },
+        {
+         "column": "model_year",
+         "group": "Model",
+         "known_at": null,
+         "name": "model year",
+         "reason": "orders the split, not a variable",
+         "state": "not_feature",
+         "uncertain": false
+        },
+        {
+         "column": "origin",
+         "group": "Model",
+         "known_at": "design",
+         "name": "origin",
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
+        },
+        {
+         "column": "car_name",
+         "group": "Model",
+         "known_at": null,
+         "name": "car name",
+         "reason": "an identifier: a name does not carry over to another row",
+         "state": "not_feature",
+         "uncertain": false
         }
-       ]
+       ],
+       "decided": true,
+       "milestones": [
+        {
+         "id": "design",
+         "label": "Engine designed"
+        },
+        {
+         "id": "body",
+         "label": "Body and weight fixed"
+        },
+        {
+         "id": "tests",
+         "label": "Performance tests"
+        },
+        {
+         "id": "measured",
+         "label": "Fuel use measured"
+        }
+       ],
+       "moment_after": "body",
+       "positions": [
+        {
+         "after": "design",
+         "dropped": [
+          "weight"
+         ],
+         "kept": [
+          "cylinders",
+          "displacement",
+          "horsepower",
+          "origin"
+         ],
+         "uncertain": [
+          "acceleration"
+         ]
+        },
+        {
+         "after": "body",
+         "dropped": [],
+         "kept": [
+          "cylinders",
+          "displacement",
+          "horsepower",
+          "weight",
+          "origin"
+         ],
+         "uncertain": [
+          "acceleration"
+         ]
+        },
+        {
+         "after": "tests",
+         "dropped": [],
+         "kept": [
+          "cylinders",
+          "displacement",
+          "horsepower",
+          "weight",
+          "origin"
+         ],
+         "uncertain": [
+          "acceleration"
+         ]
+        }
+       ],
+       "slider": true,
+       "status": "scenario_assumption"
       },
       "cites": [
        {
@@ -357,11 +605,11 @@
       "n": 1,
       "other_charts": [],
       "reading": {
-       "cannot": "The case declares the availability; nothing in the data proves it.",
-       "conclude": "The moment fixes the list of allowed columns; a column known after it would be a leak.",
+       "cannot": "These milestones are a hypothesis of the scenario, not a fact of the data; the timeline does not prove when each column was known.",
+       "conclude": "The moment fixes the list of allowed columns; a column known after it would be a leak, information the model would not have when it serves.",
        "see": [
         {
-         "text": "By the case's availability, known columns: "
+         "text": "At the proposed moment, known columns: "
         },
         {
          "format": "int",
@@ -371,7 +619,7 @@
          "value": 5
         },
         {
-         "text": "; undocumented columns: "
+         "text": "; columns of the question-mark lane: "
         },
         {
          "format": "int",
@@ -381,7 +629,7 @@
          "value": 1
         },
         {
-         "text": "."
+         "text": ". The target is measured only at the last milestone."
         }
        ]
       },
@@ -419,42 +667,154 @@
      "data": {
       "columns": [
        {
-        "name": "cylinders",
-        "state": "kept"
-       },
-       {
-        "name": "displacement",
-        "state": "kept"
-       },
-       {
-        "name": "horsepower",
-        "state": "kept"
-       },
-       {
-        "name": "origin",
-        "state": "kept"
-       },
-       {
-        "name": "weight",
-        "state": "kept"
-       },
-       {
-        "name": "acceleration",
-        "state": "excluded"
-       },
-       {
-        "name": "car_name",
-        "state": "not_feature"
-       },
-       {
-        "name": "model_year",
-        "state": "not_feature"
-       },
-       {
+        "column": "mpg",
+        "group": "Outcome",
+        "known_at": "measured",
         "name": "mpg",
-        "state": "not_feature"
+        "reason": "the target, measured after the moment",
+        "state": "not_feature",
+        "uncertain": false
+       },
+       {
+        "column": "cylinders",
+        "group": "Engine",
+        "known_at": "design",
+        "name": "cylinders",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "displacement",
+        "group": "Engine",
+        "known_at": "design",
+        "name": "displacement",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "horsepower",
+        "group": "Engine",
+        "known_at": "design",
+        "name": "horsepower",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "weight",
+        "group": "Body and performance",
+        "known_at": "body",
+        "name": "weight",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "acceleration",
+        "group": "Body and performance",
+        "known_at": null,
+        "name": "acceleration",
+        "reason": "availability at the prediction moment not documented",
+        "state": "excluded",
+        "uncertain": true
+       },
+       {
+        "column": "model_year",
+        "group": "Model",
+        "known_at": null,
+        "name": "model year",
+        "reason": "orders the split, not a variable",
+        "state": "not_feature",
+        "uncertain": false
+       },
+       {
+        "column": "origin",
+        "group": "Model",
+        "known_at": "design",
+        "name": "origin",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "car_name",
+        "group": "Model",
+        "known_at": null,
+        "name": "car name",
+        "reason": "an identifier: a name does not carry over to another row",
+        "state": "not_feature",
+        "uncertain": false
        }
-      ]
+      ],
+      "decided": true,
+      "milestones": [
+       {
+        "id": "design",
+        "label": "Engine designed"
+       },
+       {
+        "id": "body",
+        "label": "Body and weight fixed"
+       },
+       {
+        "id": "tests",
+        "label": "Performance tests"
+       },
+       {
+        "id": "measured",
+        "label": "Fuel use measured"
+       }
+      ],
+      "moment_after": "body",
+      "positions": [
+       {
+        "after": "design",
+        "dropped": [
+         "weight"
+        ],
+        "kept": [
+         "cylinders",
+         "displacement",
+         "horsepower",
+         "origin"
+        ],
+        "uncertain": [
+         "acceleration"
+        ]
+       },
+       {
+        "after": "body",
+        "dropped": [],
+        "kept": [
+         "cylinders",
+         "displacement",
+         "horsepower",
+         "weight",
+         "origin"
+        ],
+        "uncertain": [
+         "acceleration"
+        ]
+       },
+       {
+        "after": "tests",
+        "dropped": [],
+        "kept": [
+         "cylinders",
+         "displacement",
+         "horsepower",
+         "weight",
+         "origin"
+        ],
+        "uncertain": [
+         "acceleration"
+        ]
+       }
+      ],
+      "slider": false,
+      "status": "scenario_assumption"
      },
      "illustrative": false,
      "kind": "variables_board",
@@ -467,42 +827,154 @@
       "chart_data": {
        "columns": [
         {
-         "name": "cylinders",
-         "state": "kept"
-        },
-        {
-         "name": "displacement",
-         "state": "kept"
-        },
-        {
-         "name": "horsepower",
-         "state": "kept"
-        },
-        {
-         "name": "origin",
-         "state": "kept"
-        },
-        {
-         "name": "weight",
-         "state": "kept"
-        },
-        {
-         "name": "acceleration",
-         "state": "excluded"
-        },
-        {
-         "name": "car_name",
-         "state": "not_feature"
-        },
-        {
-         "name": "model_year",
-         "state": "not_feature"
-        },
-        {
+         "column": "mpg",
+         "group": "Outcome",
+         "known_at": "measured",
          "name": "mpg",
-         "state": "not_feature"
+         "reason": "the target, measured after the moment",
+         "state": "not_feature",
+         "uncertain": false
+        },
+        {
+         "column": "cylinders",
+         "group": "Engine",
+         "known_at": "design",
+         "name": "cylinders",
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
+        },
+        {
+         "column": "displacement",
+         "group": "Engine",
+         "known_at": "design",
+         "name": "displacement",
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
+        },
+        {
+         "column": "horsepower",
+         "group": "Engine",
+         "known_at": "design",
+         "name": "horsepower",
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
+        },
+        {
+         "column": "weight",
+         "group": "Body and performance",
+         "known_at": "body",
+         "name": "weight",
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
+        },
+        {
+         "column": "acceleration",
+         "group": "Body and performance",
+         "known_at": null,
+         "name": "acceleration",
+         "reason": "availability at the prediction moment not documented",
+         "state": "excluded",
+         "uncertain": true
+        },
+        {
+         "column": "model_year",
+         "group": "Model",
+         "known_at": null,
+         "name": "model year",
+         "reason": "orders the split, not a variable",
+         "state": "not_feature",
+         "uncertain": false
+        },
+        {
+         "column": "origin",
+         "group": "Model",
+         "known_at": "design",
+         "name": "origin",
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
+        },
+        {
+         "column": "car_name",
+         "group": "Model",
+         "known_at": null,
+         "name": "car name",
+         "reason": "an identifier: a name does not carry over to another row",
+         "state": "not_feature",
+         "uncertain": false
         }
-       ]
+       ],
+       "decided": true,
+       "milestones": [
+        {
+         "id": "design",
+         "label": "Engine designed"
+        },
+        {
+         "id": "body",
+         "label": "Body and weight fixed"
+        },
+        {
+         "id": "tests",
+         "label": "Performance tests"
+        },
+        {
+         "id": "measured",
+         "label": "Fuel use measured"
+        }
+       ],
+       "moment_after": "body",
+       "positions": [
+        {
+         "after": "design",
+         "dropped": [
+          "weight"
+         ],
+         "kept": [
+          "cylinders",
+          "displacement",
+          "horsepower",
+          "origin"
+         ],
+         "uncertain": [
+          "acceleration"
+         ]
+        },
+        {
+         "after": "body",
+         "dropped": [],
+         "kept": [
+          "cylinders",
+          "displacement",
+          "horsepower",
+          "weight",
+          "origin"
+         ],
+         "uncertain": [
+          "acceleration"
+         ]
+        },
+        {
+         "after": "tests",
+         "dropped": [],
+         "kept": [
+          "cylinders",
+          "displacement",
+          "horsepower",
+          "weight",
+          "origin"
+         ],
+         "uncertain": [
+          "acceleration"
+         ]
+        }
+       ],
+       "slider": false,
+       "status": "scenario_assumption"
       },
       "cites": [
        {
@@ -991,7 +1463,7 @@
         36
        ],
        "unit": "mpg",
-       "unit_note": null
+       "unit_note": "25 mpg ≈ 9.4 L/100 km"
       },
       "cites": [
        {
@@ -1553,6 +2025,41 @@
       "chart_data": {
        "columns": [
         {
+         "changed": true,
+         "checks": [
+          {
+           "exceeds": false,
+           "path": "missing.2.share",
+           "rule": "missing_indicator",
+           "threshold": 0.05,
+           "value": 0.0,
+           "words": "missing"
+          },
+          {
+           "exceeds": true,
+           "path": "ranges.2.skewness",
+           "rule": "signed_log",
+           "threshold": 1.0,
+           "value": 1.08335,
+           "words": "skewness"
+          },
+          {
+           "exceeds": false,
+           "path": "ranges.2.max",
+           "rule": "cap_extreme_tail",
+           "threshold": 2307.0,
+           "value": 769,
+           "words": "extreme tail"
+          }
+         ],
+         "column": "horsepower",
+         "kept": true,
+         "parameters": [
+          "log_transform"
+         ],
+         "text": "The distribution of horsepower is strongly skewed (a long tail of large values): a signed log brings its scale closer to the others."
+        },
+        {
          "changed": false,
          "checks": [
           {
@@ -1619,41 +2126,6 @@
          "text": null
         },
         {
-         "changed": true,
-         "checks": [
-          {
-           "exceeds": false,
-           "path": "missing.2.share",
-           "rule": "missing_indicator",
-           "threshold": 0.05,
-           "value": 0.0,
-           "words": "missing"
-          },
-          {
-           "exceeds": true,
-           "path": "ranges.2.skewness",
-           "rule": "signed_log",
-           "threshold": 1.0,
-           "value": 1.08335,
-           "words": "skewness"
-          },
-          {
-           "exceeds": false,
-           "path": "ranges.2.max",
-           "rule": "cap_extreme_tail",
-           "threshold": 2307.0,
-           "value": 769,
-           "words": "extreme tail"
-          }
-         ],
-         "column": "horsepower",
-         "kept": true,
-         "parameters": [
-          "log_transform"
-         ],
-         "text": "The distribution of horsepower is strongly skewed (a long tail of large values): a signed log brings its scale closer to the others."
-        },
-        {
          "changed": false,
          "checks": [
           {
@@ -1682,6 +2154,31 @@
           }
          ],
          "column": "weight",
+         "kept": true,
+         "parameters": [],
+         "text": null
+        },
+        {
+         "changed": false,
+         "checks": [
+          {
+           "exceeds": false,
+           "path": "missing.6.share",
+           "rule": "missing_indicator",
+           "threshold": 0.05,
+           "value": 0.0,
+           "words": "missing"
+          },
+          {
+           "exceeds": false,
+           "path": "cardinality.0.n_rare",
+           "rule": "rare_categories",
+           "threshold": 30,
+           "value": 0,
+           "words": "rarest category"
+          }
+         ],
+         "column": "origin",
          "kept": true,
          "parameters": [],
          "text": null
@@ -1741,31 +2238,6 @@
          ],
          "column": "model_year",
          "kept": false,
-         "parameters": [],
-         "text": null
-        },
-        {
-         "changed": false,
-         "checks": [
-          {
-           "exceeds": false,
-           "path": "missing.6.share",
-           "rule": "missing_indicator",
-           "threshold": 0.05,
-           "value": 0.0,
-           "words": "missing"
-          },
-          {
-           "exceeds": false,
-           "path": "cardinality.0.n_rare",
-           "rule": "rare_categories",
-           "threshold": 30,
-           "value": 0,
-           "words": "rarest category"
-          }
-         ],
-         "column": "origin",
-         "kept": true,
          "parameters": [],
          "text": null
         },
@@ -2094,6 +2566,41 @@
       "chart_data": {
        "columns": [
         {
+         "changed": true,
+         "checks": [
+          {
+           "exceeds": false,
+           "path": "missing.2.share",
+           "rule": "missing_indicator",
+           "threshold": 0.05,
+           "value": 0.0,
+           "words": "missing"
+          },
+          {
+           "exceeds": true,
+           "path": "ranges.2.skewness",
+           "rule": "signed_log",
+           "threshold": 1.0,
+           "value": 1.08335,
+           "words": "skewness"
+          },
+          {
+           "exceeds": false,
+           "path": "ranges.2.max",
+           "rule": "cap_extreme_tail",
+           "threshold": 2307.0,
+           "value": 769,
+           "words": "extreme tail"
+          }
+         ],
+         "column": "horsepower",
+         "kept": true,
+         "parameters": [
+          "log_transform"
+         ],
+         "text": "The distribution of horsepower is strongly skewed (a long tail of large values): a signed log brings its scale closer to the others."
+        },
+        {
          "changed": false,
          "checks": [
           {
@@ -2160,41 +2667,6 @@
          "text": null
         },
         {
-         "changed": true,
-         "checks": [
-          {
-           "exceeds": false,
-           "path": "missing.2.share",
-           "rule": "missing_indicator",
-           "threshold": 0.05,
-           "value": 0.0,
-           "words": "missing"
-          },
-          {
-           "exceeds": true,
-           "path": "ranges.2.skewness",
-           "rule": "signed_log",
-           "threshold": 1.0,
-           "value": 1.08335,
-           "words": "skewness"
-          },
-          {
-           "exceeds": false,
-           "path": "ranges.2.max",
-           "rule": "cap_extreme_tail",
-           "threshold": 2307.0,
-           "value": 769,
-           "words": "extreme tail"
-          }
-         ],
-         "column": "horsepower",
-         "kept": true,
-         "parameters": [
-          "log_transform"
-         ],
-         "text": "The distribution of horsepower is strongly skewed (a long tail of large values): a signed log brings its scale closer to the others."
-        },
-        {
          "changed": false,
          "checks": [
           {
@@ -2223,6 +2695,31 @@
           }
          ],
          "column": "weight",
+         "kept": true,
+         "parameters": [],
+         "text": null
+        },
+        {
+         "changed": false,
+         "checks": [
+          {
+           "exceeds": false,
+           "path": "missing.6.share",
+           "rule": "missing_indicator",
+           "threshold": 0.05,
+           "value": 0.0,
+           "words": "missing"
+          },
+          {
+           "exceeds": false,
+           "path": "cardinality.0.n_rare",
+           "rule": "rare_categories",
+           "threshold": 30,
+           "value": 0,
+           "words": "rarest category"
+          }
+         ],
+         "column": "origin",
          "kept": true,
          "parameters": [],
          "text": null
@@ -2282,31 +2779,6 @@
          ],
          "column": "model_year",
          "kept": false,
-         "parameters": [],
-         "text": null
-        },
-        {
-         "changed": false,
-         "checks": [
-          {
-           "exceeds": false,
-           "path": "missing.6.share",
-           "rule": "missing_indicator",
-           "threshold": 0.05,
-           "value": 0.0,
-           "words": "missing"
-          },
-          {
-           "exceeds": false,
-           "path": "cardinality.0.n_rare",
-           "rule": "rare_categories",
-           "threshold": 30,
-           "value": 0,
-           "words": "rarest category"
-          }
-         ],
-         "column": "origin",
-         "kept": true,
          "parameters": [],
          "text": null
         },
@@ -2432,10 +2904,12 @@
        "median": 38.5835,
        "min": 15.931,
        "n": 400,
+       "n_rows": 400,
        "q25": 30.482,
        "q75": 47.761,
        "result_id": "exploration-SHA256",
        "sd": 12.5264,
+       "target": "mpg",
        "unit": "mpg"
       },
       "cites": [
@@ -2629,29 +3103,60 @@
      {
       "chart": "trend_by_bins",
       "chart_data": {
+       "binned": true,
        "column": "horsepower",
        "groups": [
         {
+         "interval": {
+          "high": 33.904,
+          "level": 0.95,
+          "low": 30.0408,
+          "method": "t"
+         },
          "mean": 31.9724,
          "n_rows": 80,
          "value": "40 to 42.9 horsepower (assumed)"
         },
         {
+         "interval": {
+          "high": 34.3667,
+          "level": 0.95,
+          "low": 30.3457,
+          "method": "t"
+         },
          "mean": 32.3562,
          "n_rows": 80,
          "value": "46.8 to 76.5 horsepower (assumed)"
         },
         {
+         "interval": {
+          "high": 38.3529,
+          "level": 0.95,
+          "low": 34.3513,
+          "method": "t"
+         },
          "mean": 36.3521,
          "n_rows": 80,
          "value": "94.4 to 181 horsepower (assumed)"
         },
         {
+         "interval": {
+          "high": 45.9549,
+          "level": 0.95,
+          "low": 41.8678,
+          "method": "t"
+         },
          "mean": 43.9113,
          "n_rows": 80,
          "value": "224 to 399 horsepower (assumed)"
         },
         {
+         "interval": {
+          "high": 56.9956,
+          "level": 0.95,
+          "low": 52.6766,
+          "method": "t"
+         },
          "mean": 54.8361,
          "n_rows": 80,
          "value": "475 to 769 horsepower (assumed)"
@@ -2664,7 +3169,10 @@
         "outside": true,
         "statistic": "spread between the largest and the smallest group value among groups of at least 30 training rows"
        },
-       "result_id": "exploration-SHA256"
+       "overall_mean": 39.8856,
+       "result_id": "exploration-SHA256",
+       "target": "mpg",
+       "unit": "mpg"
       },
       "cites": [
        {
@@ -2789,6 +3297,32 @@
      {
       "chart": "correlation",
       "chart_data": {
+       "columns": [
+        {
+         "kind": "numeric",
+         "name": "cylinders"
+        },
+        {
+         "kind": "numeric",
+         "name": "displacement"
+        },
+        {
+         "kind": "numeric",
+         "name": "horsepower"
+        },
+        {
+         "kind": "numeric",
+         "name": "weight"
+        },
+        {
+         "kind": "numeric",
+         "name": "acceleration"
+        },
+        {
+         "kind": "categorical",
+         "name": "origin"
+        }
+       ],
        "level": 0.8,
        "order": [
         "cylinders",
@@ -4046,6 +4580,12 @@
    "hypotrail_term": "Comparison",
    "term": "Paired difference"
   },
+  "proposal": {
+   "cited_example": null,
+   "definition": "A restated choice waiting for the user's answer. It is not a decision until it is confirmed.",
+   "hypotrail_term": null,
+   "term": "Proposal"
+  },
   "rmse": {
    "cited_example": [
     {
@@ -4125,28 +4665,7 @@
  "ok": true,
  "pause": {
   "change_note": null,
-  "choice_options": [
-   {
-    "id": "linear",
-    "label": "The linear model",
-    "value": "linear"
-   },
-   {
-    "id": "ridge_nested_cv",
-    "label": "The first variant · penalty chosen by nested cross-validation",
-    "value": "ridge_nested_cv"
-   },
-   {
-    "id": "ebm",
-    "label": "The second variant · an Explainable Boosting Machine",
-    "value": "ebm"
-   },
-   {
-    "id": "mean_baseline",
-    "label": "The mean baseline",
-    "value": "mean_baseline"
-   }
-  ],
+  "choice_options": [],
   "cited_ids": [
    "SHA256",
    "UUID",
@@ -4154,11 +4673,7 @@
    "UUID"
   ],
   "delegable": false,
-  "digest": [
-   {
-    "text": "Model choice: keep the mean baseline or adopt the linear model, read on the mean absolute error (MAE) and its paired interval. The success criterion is met on the development set."
-   }
-  ],
+  "digest": [],
   "evidence": [],
   "explain": [
    {
@@ -4250,27 +4765,23 @@
    }
   ],
   "id": "model_choice",
-  "kind": "choice",
+  "kind": "decision",
   "limitations": [],
   "options": [
    {
-    "id": "linear",
-    "label": "The linear model",
+    "description": "You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows.",
+    "id": "adopt",
+    "label": "I adopt this decision",
+    "recommended": true
+   },
+   {
+    "id": "change",
+    "label": "Change something",
     "recommended": false
    },
    {
-    "id": "ridge_nested_cv",
-    "label": "The first variant · penalty chosen by nested cross-validation",
-    "recommended": false
-   },
-   {
-    "id": "ebm",
-    "label": "The second variant · an Explainable Boosting Machine",
-    "recommended": false
-   },
-   {
-    "id": "mean_baseline",
-    "label": "The mean baseline",
+    "id": "explain",
+    "label": "Explain first",
     "recommended": false
    }
   ],
@@ -4281,12 +4792,23 @@
    "step_id": "model_choice",
    "total": 14
   },
-  "proposal": null,
-  "question": "Which model do you choose, given the errors and their intervals?",
+  "proposal": [
+   {
+    "text": "Proposal on the model choice: \"You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows.\" If it suits you, say that you adopt it; otherwise say what you change."
+   }
+  ],
+  "question": "You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows.\n\nDo you adopt this decision?",
   "recommended": null,
   "schema_version": "journey-pause/1",
   "then": null,
-  "value": null
+  "value": {
+   "id": "linear",
+   "words": [
+    {
+     "text": "You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows."
+    }
+   ]
+  }
  },
  "pills": {
   "defensible": {

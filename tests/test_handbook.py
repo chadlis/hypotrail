@@ -836,6 +836,7 @@ def test_chapter_04_says_where_the_write_sequence_is_kept_what_an_entry_holds_an
 
     chapter = (HANDBOOK / "chapters" / "04-study-and-attempts.html").read_text(encoding="utf-8")
     assert f"<code>{write_journal.JOURNAL_DIR}/SEQ.json</code>" in chapter
+    assert "<code>status --json</code> and <code>journey --json</code> show it as the top-level key <code>write_sequence</code>" in chapter
     for outcome in (write_journal.COMPLETED, write_journal.REFUSED, write_journal.FAILED):
         assert f"<code>{outcome}</code>" in chapter, outcome
     assert "may gain values" in chapter and "shows <code>write_sequence</code> 0" in chapter
@@ -2854,6 +2855,18 @@ def test_the_readme_and_chapters_05_and_12_say_a_report_exists():
         assert 'href="#report"' in text and "nothing summarises them yet" not in text and "are issue #10" not in text, name
 
 
+def test_the_journey_delivery_docs_explain_the_required_sequence_and_exposures():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "report --study DIR --lesson --out lesson.html --read-sequence N" in readme
+    assert "report --study DIR --handoff --out NEW_DIR --read-sequence N" in readme
+    report = chapter_text("14-report.html")
+    assert "A direct lesson report records an Exposure if the final test has opened or the lesson cites the final Comparison." in report
+    assert "A direct handoff records an Exposure when it cites the final Comparison." in report
+    assert "the lesson labels the conclusion exploratory and the handoff carries the warning under Limits" in report
+    study = chapter_text("04-study-and-attempts.html")
+    assert "The lesson and handoff options require the current Write sequence." in study
+
+
 def _chinook_page(tmp_path):
     """(page document, Attempt of a native llm_live execution, the cell lines of one matrix cell) of a Chinook Study rendered by `report`."""
     from _chinook_helpers import init_chinook
@@ -4193,6 +4206,22 @@ def test_the_commands_the_parser_defines_equal_the_rows_of_the_commands_index_an
         assert f"hypotrail {command}" in section.group(0), (command, row["data-chapter"])
 
 
+def test_the_tabular_journey_read_explains_the_opening_history_flag(page):
+    chapter = re.search(r'<section id="tabular-regression-track".*?</section>', page, re.S)
+    assert chapter
+    assert "journey --study /path/to/private/study --part=all --opening-history --json" in chapter[0]
+    assert "first authorized access" in chapter[0]
+    assert "does not read the final-test export" in chapter[0]
+
+
+def test_the_handbook_explains_a_success_criterion_revision_after_opening(page):
+    chapter = re.search(r'<section id="tabular-regression-track".*?</section>', page, re.S)
+    assert chapter
+    assert '"criterion revised after the final test was opened"' in chapter[0]
+    assert "The recorded evaluation keeps the original criterion." in chapter[0]
+    assert "labels the conclusion exploratory" in chapter[0]
+
+
 def test_the_journey_answer_table_lists_exactly_the_parser_flags_and_semantic_requirements(page):
     answer = _command_parser(["journey", "answer"])
     [row] = attrs_of(page, "journey-answer-command", "data-command").values()
@@ -4200,7 +4229,7 @@ def test_the_journey_answer_table_lists_exactly_the_parser_flags_and_semantic_re
     optional = words(row["data-optional"])
     flags = {flag for action in answer._actions for flag in action.option_strings} - {"-h", "--help"}
     assert required == {"--study", "--pause", "--option", "--channel", "--read-sequence", "--request-id"}
-    assert optional == {"--value", "--words", "--restatement", "--moment-message", "--json"}
+    assert optional == {"--value", "--words", "--restatement", "--moment-message", "--delegated", "--json"}
     assert required | optional == flags
     # The handler checks required values after Study and Track validation.
     assert not any(action.required for action in answer._actions)
@@ -5833,7 +5862,7 @@ def test_the_copilot_tools_table_of_chapter_18_equals_the_manifest_both_ways(pag
     tools = {(row["data-tool"], row["data-reference"], row["data-activation"]) for row in rows if "data-reference" in row}
     inputs = {(row["data-tool"], row["data-input"], row["data-required"]) for row in rows if "data-input" in row}
     expected_tools, expected_inputs = copilot_rows_of_the_manifest()
-    assert len(expected_tools) == 6 and len(expected_inputs) == 37
+    assert len(expected_tools) == 6 and len(expected_inputs) == 40
     assert sorted(tools - expected_tools) == [] and sorted(expected_tools - tools) == []
     assert sorted(inputs - expected_inputs) == [] and sorted(expected_inputs - inputs) == []
     assert len(rows) == len(tools) + len(inputs)

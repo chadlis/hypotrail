@@ -1,0 +1,209 @@
+{
+  "sources": {
+    "timeline": "tests/fixtures/parity/reference-en/02-prediction_time-pause.json",
+    "sealed_draw": "tests/fixtures/parity/reference-en/04-split-pause.json",
+    "unit_note": "tests/fixtures/parity/reference-en/05-error_metric-pause.json"
+  },
+  "data": {
+    "auto_mpg": {
+      "data_source": {
+        "dataset_id": "uci-auto-mpg-v1",
+        "sha256": "48b830e11feee5572525f8f1691ddb9d38d3d7b7063edcd8fca672c2a5e17d8d",
+        "row_id": "source_line"
+      },
+      "target_column": "mpg",
+      "prediction_moment": "When technical characteristics are fixed, before measuring fuel efficiency",
+      "timeline": {
+        "column_signature": "bfc717f18944ccd35514ef2b1c1435974edb4f76e6f791fcc5a4f2e085323c76",
+        "split_order_column": "model_year",
+        "chart": {
+          "milestones": [
+            {
+              "id": "design",
+              "label": "Engine designed"
+            },
+            {
+              "id": "body",
+              "label": "Body and weight fixed"
+            },
+            {
+              "id": "tests",
+              "label": "Performance tests"
+            },
+            {
+              "id": "measured",
+              "label": "Fuel use measured"
+            }
+          ],
+          "moment_after": "body",
+          "slider": true,
+          "status": "scenario_assumption",
+          "columns": [
+            {
+              "column": "mpg",
+              "name": "mpg",
+              "group": "Outcome",
+              "known_at": "measured",
+              "uncertain": false,
+              "state": "not_feature",
+              "reason": "the target, measured after the moment"
+            },
+            {
+              "column": "cylinders",
+              "name": "cylinders",
+              "group": "Engine",
+              "known_at": "design",
+              "uncertain": false,
+              "state": "kept",
+              "reason": null
+            },
+            {
+              "column": "displacement",
+              "name": "displacement",
+              "group": "Engine",
+              "known_at": "design",
+              "uncertain": false,
+              "state": "kept",
+              "reason": null
+            },
+            {
+              "column": "horsepower",
+              "name": "horsepower",
+              "group": "Engine",
+              "known_at": "design",
+              "uncertain": false,
+              "state": "kept",
+              "reason": null
+            },
+            {
+              "column": "weight",
+              "name": "weight",
+              "group": "Body and performance",
+              "known_at": "body",
+              "uncertain": false,
+              "state": "kept",
+              "reason": null
+            },
+            {
+              "column": "acceleration",
+              "name": "acceleration",
+              "group": "Body and performance",
+              "known_at": null,
+              "uncertain": true,
+              "state": "excluded",
+              "reason": "availability at the prediction moment not documented"
+            },
+            {
+              "column": "model_year",
+              "name": "model year",
+              "group": "Model",
+              "known_at": null,
+              "uncertain": false,
+              "state": "not_feature",
+              "reason": "orders the split, not a variable"
+            },
+            {
+              "column": "origin",
+              "name": "origin",
+              "group": "Model",
+              "known_at": "design",
+              "uncertain": false,
+              "state": "kept",
+              "reason": null
+            },
+            {
+              "column": "car_name",
+              "name": "car name",
+              "group": "Model",
+              "known_at": null,
+              "uncertain": false,
+              "state": "not_feature",
+              "reason": "an identifier: a name does not carry over to another row"
+            }
+          ],
+          "positions": [
+            {
+              "after": "design",
+              "kept": [
+                "cylinders",
+                "displacement",
+                "horsepower",
+                "origin"
+              ],
+              "dropped": [
+                "weight"
+              ],
+              "uncertain": [
+                "acceleration"
+              ]
+            },
+            {
+              "after": "body",
+              "kept": [
+                "cylinders",
+                "displacement",
+                "horsepower",
+                "weight",
+                "origin"
+              ],
+              "dropped": [],
+              "uncertain": [
+                "acceleration"
+              ]
+            },
+            {
+              "after": "tests",
+              "kept": [
+                "cylinders",
+                "displacement",
+                "horsepower",
+                "weight",
+                "origin"
+              ],
+              "dropped": [],
+              "uncertain": [
+                "acceleration"
+              ]
+            }
+          ]
+        }
+      },
+      "sealed_draw": {
+        "memberships_sha256": "ec223971ce4043073db7900e49666d76aa42b2769b5177ad55ab6c07afcf1db9",
+        "method": "quantile_stratified",
+        "bins": 5,
+        "strata": [
+          {
+            "development": 70,
+            "sealed": 17,
+            "stratum": 1
+          },
+          {
+            "development": 58,
+            "sealed": 15,
+            "stratum": 2
+          },
+          {
+            "development": 64,
+            "sealed": 16,
+            "stratum": 3
+          },
+          {
+            "development": 67,
+            "sealed": 17,
+            "stratum": 4
+          },
+          {
+            "development": 59,
+            "sealed": 15,
+            "stratum": 5
+          }
+        ]
+      },
+      "unit_note": {
+        "unit": "mpg",
+        "text": "25 mpg ≈ 9.4 L/100 km"
+      }
+    }
+  }
+}

@@ -28,8 +28,10 @@ test("the live charts request the current aggregate Evidence and bind its regist
   const address = await startChrome(t);
   assert.ok(address);
   const page = await livePage(t, address, panel, panel.documents[0], 500, 900);
-  await until(page.evaluate, `document.querySelector('[data-target-summary="${id}"]')`);
+  // The summary first draws the read's chart data, then the registered values once the Evidence is read.
+  const summaryText = `(document.querySelector('[data-target-summary="${id}"]')?.textContent ?? "")`;
+  await until(page.evaluate, `${summaryText}.includes("median 10")`);
   assert.equal(calls.filter(({args}) => args.includes(`--study=${study}`) && args.includes("--part=evidence")).length, 1);
   assert.equal(JSON.stringify(panel.updates).includes("do-not-forward-the-unrelated-comparison"), false);
-  assert.match(await page.evaluate(`document.querySelector('[data-target-summary="${id}"]').textContent`), /10/);
+  assert.match(await page.evaluate(summaryText), /· 6 rows$/);
 });

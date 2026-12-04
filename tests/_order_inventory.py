@@ -19,6 +19,7 @@ AGENT_ASSESS = "hypotrail.agentic.assess:assess"
 COMPARE = "hypotrail.core.comparison:compare"
 RECOVER = "hypotrail.core.state:recover"
 REPORT = "hypotrail.report.command:report"
+REPORT_DELIVERY = "hypotrail.report.command:publish_delivery"
 DECIDE = "hypotrail.core.decisions:decide"
 DEVIATION = "hypotrail.core.deviations:record"
 REVIEW_IMPORT = "hypotrail.core.ranking_reviews:import_receipt"
@@ -99,6 +100,7 @@ ENTERS = {
     "recover Attempt": RECOVER,
     "report Exposure": REPORT,
     "report examples": REPORT,
+    "report lesson Workload artifact": REPORT_DELIVERY,
     "decide replay": DECIDE,
     "decide request conflict": DECIDE,
     "decide request_id of an Attempt": DECIDE,
@@ -173,6 +175,7 @@ LOCKED_PATHS = {
     },
     RECOVER: {"writer": "recover", "reads_sequence": True, "lock_held": "recover", "after": "recover Attempt"},
     REPORT: {"writer": "report", "reads_sequence": True, "lock_held": "report", "after": "report examples"},
+    REPORT_DELIVERY: {"writer": "report", "reads_sequence": True, "lock_held": "report lesson", "after": "report lesson Workload artifact"},
     DECIDE: {
         "writer": "decide", "reads_sequence": True, "lock_held": "decide", "after": "decide cited id", "stale_check_in": "_decide_locked",
     },
@@ -223,6 +226,10 @@ SKIPPED_CALLS = {
     "report examples": ("exposure.record", {
         "gather.load": "it reads again the records the page read and verified before the lock",
         "gather.touched": "it lists what the model just loaded shows",
+    }),
+    "report lesson Workload artifact": ("read", {
+        "layout.read_spec": SPEC_READ,
+        "gather.verify_report_scope": "this probe uses the ordinary CLI rather than the run tool",
     }),
     "decide cited id": ("held_ids", {"layout.read_spec": SPEC_READ}),
     "deviation cited id": ("_check_cited", {}),

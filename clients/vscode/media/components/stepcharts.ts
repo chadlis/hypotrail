@@ -9,8 +9,7 @@
 // panel reads; the panel computes no figure of its own. A kind the panel does not draw yet, or a chart whose values are not read
 // yet, says so in one line. The timeline's slider is display only: it moves a marker, sends nothing and records nothing.
 //
-// SVG colours are classes (`sc-f-<role>` fill, `sc-s-<role>` stroke) mapped to the theme's tokens in media/css/stepcard.css, which
-// lands with the step card view (T29): until then a drawing has its marks but not their colours;
+// SVG colours are classes (`sc-f-<role>` fill, `sc-s-<role>` stroke) mapped to the theme's tokens in media/css/stepcard.css;
 // sizes are attributes; study text is a text node.
 type StepchartsAttributes = Record<string, string | number | boolean | null | undefined>;
 type StepchartsChild = Node | string | number | null | undefined | false | StepchartsChild[];
@@ -25,8 +24,8 @@ type StepchartsContext = {
   language?(): string;
 };
 type StepchartsQuestion = { id: string; chart?: string | null; chartData?: StepchartsData | null };
-type StepchartsFold = (id: string, summary: string, body: () => Node) => Node;
 type StepchartsPicture = { kind?: string; data?: Record<string, unknown> | null } | null | undefined;
+type StepchartsFold = (id: string, summary: string, body: () => Node) => Node;
 type StepchartsNamespace = {
   svg(tag: string, attrs?: StepchartsAttributes, children?: StepchartsChild[]): SVGElement;
   el(tag: string, attrs?: StepchartsAttributes, children?: StepchartsChild[]): HTMLElement;
@@ -647,12 +646,30 @@ type StepchartsNamespace = {
     return ev && ev.values ? ev.values.bySlot[slot] || null : null;
   };
 
-  /** A value cited to its result and path (hover), as the other figures cite. */
-  function cite(ctx: any, text: any, resultId: any, path: any, value: any) {
+  /**
+   * The registered aggregates a journey/1 question carries in its `chart_data`, in the shape the evidence view gives, for a
+   * chart whose evidence is not read; null without them. The evidence view serves Development explorations only, hence
+   * `partition`. Nothing the aggregates leave out (a band, an interval, a statistic) is made up.
+   */
+  function directValues(q: any, kind: string) {
+    const d = q && q.chartData;
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+    if (kind === 'distribution') return arr(d.bins).length ? { column: d.column, numeric: { bins: d.bins } } : null;
+    if (kind === 'target') return ok(d.min) && ok(d.max) ? d : null;
+    if (kind === 'trend') return arr(d.groups).length ? { ...d, partition: 'dev' } : null;
+    if (kind === 'correlation') return arr(d.columns).length ? d : null;
+    return null;
+  }
+
+  /**
+   * A value cited to its result and path (hover), as the other figures cite. A path of a question's `chart_data` (`direct`)
+   * is relative to the exploration record's `values`, as the reading's cites are.
+   */
+  function cite(ctx: any, text: any, resultId: any, path: any, value: any, direct = false) {
     const record = typeof path === "string" && !path.startsWith("values.") ? evidence(ctx)?.values?.byId?.[resultId] : null;
     const pathValue = (item: any) => path.split('.').reduce((parent: any, key: string) => parent?.[key], item);
-    const registeredPath = record?.analysis && pathValue(record) === undefined && pathValue(record.values) !== undefined
-      ? `values.${path}` : path;
+    const registeredPath = (direct && typeof path === "string" && !path.startsWith("values."))
+      || (record?.analysis && pathValue(record) === undefined && pathValue(record.values) !== undefined) ? `values.${path}` : path;
     return resultId ? ctx.components.cited(text, { resultId, path: registeredPath, value }) : text;
   }
 
@@ -682,7 +699,8 @@ type StepchartsNamespace = {
   function verdictsTable(ctx: any, q: any, which: any = 'all') {
     const c = C().verdicts;
     // A journey/1 read carries the verdicts in the question's chart data; the companion's snapshot carried them beside the cards.
-    const qv = verdictsOf(q && q.chartData) || (ctx.snapshot && ctx.snapshot.qualityVerdicts);
+    const direct = verdictsOf(q && q.chartData);
+    const qv = direct || (ctx.snapshot && ctx.snapshot.qualityVerdicts);
     if (!qv || !arr(qv.columns).length) return [unavailable()];
     let cols = arr(qv.columns);
     if (which === 'unchanged') cols = cols.filter((x: any) => !x.changed);
@@ -692,7 +710,7 @@ type StepchartsNamespace = {
       for (const k of arr(col.checks)) {
         rows.push(el('tr', { className: col.changed ? 'sc-chosen' : null, 'data-verdict-column': col.column }, [
           el('td', { text: colName(ctx, col.column) }), el('td', { text: c.rules[k.rule] || k.rule }),
-          el('td', { className: 'sc-n' }, [cite(ctx, ok(k.value) ? ctx.format.number(k.value, 'auto') : '', qv.resultId, k.path, k.value), ' · ',
+          el('td', { className: 'sc-n' }, [cite(ctx, ok(k.value) ? ctx.format.number(k.value, 'auto') : '', qv.resultId, k.path, k.value, Boolean(direct)), ' · ',
             ok(k.threshold) ? ctx.format.number(k.threshold, 'auto') : '']),
           el('td', {}, [el('span', { className: `sc-chip ${k.exceeds ? 'sc-chip-over' : 'sc-chip-under'}`, text: which === 'unchanged' ? c.noChange : k.exceeds ? c.over : c.under })]),
         ]));
@@ -721,7 +739,7 @@ type StepchartsNamespace = {
   /** The target's summary (no bins are registered): its range, quartiles and median on one scale. */
   function targetSummary(ctx: any, q: any) {
     const c = C().summary;
-    const v = valuesOf(ctx, q.resultId, q.source.slot || 'eda.target_summary');
+    const v = valuesOf(ctx, q.resultId, q.source.slot || 'eda.target_summary') || directValues(q, 'target');
     if (!v) return [unavailable('reading')];
     if (arr(v.bins).length) return [histogramOf(ctx, v, q.resultId, 'bins', c.aria, 'pen', v.unit || '')];
     const rid = q.resultId || idOf(ctx, 'eda.target_summary');
@@ -739,7 +757,10 @@ type StepchartsNamespace = {
   function trendByBins(ctx: any, q: any, slot: any = null) {
     const c = C().trend;
     const s = slot || q.source.slot;
-    const v = valuesOf(ctx, q.resultId, s);
+    // An "Other charts" entry has no aggregates of its own in the question's chart data.
+    // An "Other charts" entry reads its own slot's record, not the question's.
+    const registered = valuesOf(ctx, slot ? null : q.resultId, s);
+    const v = registered || (slot ? null : directValues(q, 'trend'));
     if (!v) return [unavailable('reading')];
     const g = arr(v.groups).map((group, sourceIndex) => ({ ...group, sourceIndex })).filter((x: any) =>
       ok(x.mean) && (v.partition !== 'dev' || (x.n_rows >= 30 && !x.small_cell)));
@@ -766,14 +787,14 @@ type StepchartsNamespace = {
     kids.push(T(166, 158, c.axis(colName(ctx, v.column || ''), v.binned ? ctx.format.number(g.length, 'int') : ''), { a: 'middle' }));
     const out: Node[] = [box(300, 162, c.aria(colName(ctx, v.column || '')), kids, { 'data-trend': s })];
     out.push(el('ol', { className: 'sc-binlist' }, g.map((x: any, i: any) => el('li', {}, [`${i + 1} · ${x.value} · `,
-      cite(ctx, ctx.format.number(x.mean, 'f2'), q.resultId || idOf(ctx, s), `groups.${x.sourceIndex}.mean`, x.mean)]))));
+      cite(ctx, ctx.format.number(x.mean, 'f2'), q.resultId || idOf(ctx, s), `groups.${x.sourceIndex}.mean`, x.mean, !registered)]))));
     return out;
   }
 
   /** The predictor correlation matrix, with the case's short names (ST-12). */
   function correlation(ctx: any, q: any) {
     const c = C().corr;
-    const v = valuesOf(ctx, q.resultId, q.source.slot || 'eda.correlation');
+    const v = valuesOf(ctx, q.resultId, q.source.slot || 'eda.correlation') || directValues(q, 'correlation');
     if (!v) return [unavailable('reading')];
     const names = arr(v.columns).filter((x: any) => x.kind === 'numeric').map((x: any) => x.name);
     const pair = (a: any, b: any) => arr(v.pairs).find((p: any) => (p.a === a && p.b === b) || (p.a === b && p.b === a));
@@ -801,7 +822,8 @@ type StepchartsNamespace = {
   function distributionBeforeAfter(ctx: any, q: any) {
     const c = C().distribution;
     const slot = q.source.slot && q.source.slot.startsWith('eda.distribution') ? q.source.slot : 'eda.distribution:horsepower';
-    const v = valuesOf(ctx, q.resultId, slot);
+    const registered = valuesOf(ctx, q.resultId, slot);
+    const v = registered && registered.numeric ? registered : directValues(q, 'distribution');
     if (!v || !v.numeric) return [unavailable('reading')];
     const h = histogramOf(ctx, v.numeric, q.resultId || idOf(ctx, slot), 'numeric.bins', c.aria(colName(ctx, v.column)), 'pen', colName(ctx, v.column));
     return h ? [h] : [unavailable()];
@@ -988,8 +1010,12 @@ type StepchartsNamespace = {
     bias_by_period: biasByPeriod,
   };
 
+  const PORTED_THROUGH_STEP = 9;
+
   /** One chart of a question; `kind` defaults to the question's main chart. */
-  function stepChart(ctx: StepchartsContext, q: StepchartsQuestion, _card?: unknown, kind: string | null = null, slot: string | null = null): Node[] {
+  function stepChart(ctx: StepchartsContext, q: StepchartsQuestion, card?: { n?: unknown } | null, kind: string | null = null, slot: string | null = null): Node[] {
+    // The charts of a card after step 9 join with their tickets (T33a and T33b); until then their slot stays empty.
+    if (card && typeof card.n === "number" && card.n > PORTED_THROUGH_STEP) return [];
     const k = kind || q.chart || "";
     const fn = Object.hasOwn(CHARTS, k) ? CHARTS[k] : null;
     if (!fn) return [unavailable()];

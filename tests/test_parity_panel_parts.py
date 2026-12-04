@@ -27,9 +27,8 @@ NUMBER = re.compile(r"[-\u2212]?\d+(?:,\d{3})*(?:\.\d+)?%?")
 GAPS = {
     # The old data card read the rows' repeated groups at step 1; no exploration records them.
     "data.structure": ("pending", None),
-    # The Workload declares no timeline of milestones (the old case display file): the availability reading is served.
-    "moment.when": ("answered", "no_timeline"),
-    # The Workload records the draw's counts, not its bands of the target.
+    # The synthetic walk's assignment is not the pinned Case's recorded draw, whose bands of the target the strata
+    # reading needs.
     "split.sealed": ("answered", "recorded"),
     # The largest absolute error on the final rows is not recorded (the final diagnostics read of T18).
     "conclusion.where": ("pending", None),
@@ -577,3 +576,65 @@ def test_the_evidence_part_serves_no_small_statistic_of_its_recorded_exploration
     for statistic in ("26.4", "25.0", "12.0", "18.0"):
         assert statistic not in served, statistic
     assert records[mean_by_id]["values"]["other"]["mean"] == 12.0  # the records themselves are untouched
+
+
+def test_the_quality_verdicts_put_the_changed_columns_first_then_the_kept_ones(monkeypatch):
+    """The order of the old digest's verdicts, which the verdicts table keeps: changed, then kept, then the others, each
+    group in the quality check's order."""
+    from hypotrail.ml.tabular import journey, step_cards
+
+    def missing(column):
+        return {"column": column, "n_missing": 0, "share": 0.0}
+    quality = {"n_rows": 318, "missing": [missing(name) for name in ("cylinders", "horsepower", "acceleration", "origin")],
+               "ranges": [], "cardinality": [], "preparation_rules": {"missing_min_share": 0.05, "skew_log_min": 1.0}}
+
+    class Quality(_Planted):
+        declaration = {"uncertain_columns": ["acceleration"]}
+
+        def explored_all(self, step, analysis):
+            return []
+
+        def exploration(self, identifier):
+            return {"values": quality}
+
+        def cached(self, key, compute):
+            return compute()
+    monkeypatch.setattr(step_cards, "_availability", lambda x: (["cylinders", "horsepower", "origin"], [], []))
+    monkeypatch.setattr(journey, "preprocessing_draft", lambda *args, **kwargs: {
+        "reasons": [{"column": "origin", "parameter": "rare_category_min_rows", "text": "Origin."}]})
+    columns = step_cards.quality_verdicts(Quality(quality=quality))["columns"]
+    assert [(column["column"], column["changed"], column["kept"]) for column in columns] == [
+        ("origin", True, True), ("cylinders", False, True), ("horsepower", False, True), ("acceleration", False, False),
+    ]
+
+
+def test_the_exploration_charts_data_carry_what_the_old_charts_draw():
+    """The target summary's axis, the trend's intervals, overall mean, bins and target, and the kinds of the correlation's
+    columns, as the registered records give them; a small group keeps its count only."""
+    def group(value, mean, small=False):
+        return {"value": value, "n_rows": 4 if small else 60, "mean": mean, "sd": 1.0, "small_count": small,
+                "interval": {"low": mean - 1, "high": mean + 1, "level": 0.95, "method": "t"}}
+    summary = {"min": 9.0, "max": 46.6, "median": 23.0, "q25": 17.1, "q75": 29.0, "mean": 23.5, "sd": 7.8, "n": 318,
+               "n_rows": 318, "target": "mpg", "unit": "mpg"}
+    trend = {"column": "weight", "groups": [group("a", 40.0, small=True), group("b", 33.2), group("c", 20.0)],
+             "null_band": {"chart": {"observed": 5.0, "outside": True}}, "overall_mean": 23.5, "binned": True,
+             "target": "mpg", "unit": "mpg"}
+    columns = [{"name": "weight", "kind": "numeric"}, {"name": "origin", "kind": "categorical"}]
+    correlation = {"level": 0.8, "order": ["origin", "weight"], "columns": columns, "flagged": [],
+                   "pairs": [{"a": "weight", "b": "origin", "measure": "eta", "value": 0.6, "flag": False}]}
+
+    class Explored(_Planted):
+        def explored(self, step, analysis, column=None):
+            found = {"target_summary": summary, "correlation": correlation}.get(analysis)
+            return ("exploration-" + "3" * 64, found) if found else None
+
+        def explored_all(self, step, analysis):
+            return [("exploration-" + "4" * 64, trend)] if analysis == "mean_by" else []
+
+    target = _question_of(Explored(), "explore.target")["chart_data"]
+    assert (target.get("target"), target.get("n_rows"), target["unit"]) == ("mpg", 318, "mpg")
+    features = _question_of(Explored(), "explore.features")["chart_data"]
+    assert [features.get(key) for key in ("overall_mean", "binned", "target", "unit")] == [23.5, True, "mpg", "mpg"]
+    assert features["groups"][0] == {"value": "a", "n_rows": 4}
+    assert features["groups"][1].get("interval") == {"low": 32.2, "high": 34.2, "level": 0.95, "method": "t"}
+    assert _question_of(Explored(), "explore.redundant")["chart_data"].get("columns") == columns
