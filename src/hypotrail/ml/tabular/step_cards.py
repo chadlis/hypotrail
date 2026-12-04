@@ -1486,9 +1486,16 @@ def _template(x: Evidence, template: str | None, extra: Mapping[str, str] | None
     return filled
 
 
+def _glossary_entry(x: Evidence, term: str, entry: Mapping) -> dict:
+    example = _template(x, entry.get("cited_example"))
+    return {"term": entry["term"], "definition": entry["definition"], "cited_example": _plain(example) if example else None,
+            "hypotrail_term": HYPOTRAIL_TERMS.get(term)}
+
+
 def glossary(x: Evidence, pause: Mapping | None) -> dict:
-    """The terms the current screen marks (D-627 item 4): the step's concept, the panel copy's marked places on Now and
-    on the path's ledger, and the proposal of a decision pause; each with its filled example and its GLOSSARY.md term."""
+    """The glossary entries of the current screen: the step's concept, the places the companion's copy marks for that step
+    and for the path's ledger, and the proposal of a decision pause; each with its filled example and its GLOSSARY.md term.
+    The journey panel marks only the concept card's term; the panel's notions list shows every entry."""
     terms = x.copy["glossary"]["terms"]
     step = now_step(x.steps)
     wanted: list[str] = []
@@ -1499,15 +1506,23 @@ def glossary(x: Evidence, pause: Mapping | None) -> dict:
     if pause and pause.get("proposal"):
         wanted.append("proposal")
     wanted += list(_LEDGER_TERMS)
-    out = {}
-    for term in dict.fromkeys(wanted):
-        entry = terms.get(term)
-        if entry is None:
+    return {term: _glossary_entry(x, term, terms[term]) for term in dict.fromkeys(wanted) if term in terms}
+
+
+def notions(x: Evidence, current_glossary: Mapping) -> list[dict]:
+    """The panel's terms in first-seen step order, alongside the current screen's glossary."""
+    terms = x.copy["glossary"]["terms"]
+    wanted = []
+    for step, row in x.rows.items():
+        if row["state"] not in ("done", "current"):
             continue
-        example = _template(x, entry.get("cited_example"))
-        out[term] = {"term": entry["term"], "definition": entry["definition"], "cited_example": _plain(example) if example else None,
-                     "hypotrail_term": HYPOTRAIL_TERMS.get(term)}
-    return out
+        concept = x.copy["steps"]["steps"].get(step, {}).get("concept")
+        if concept:
+            wanted.append(concept)
+        wanted.extend(_MARKED.get(step, ()))
+    wanted.extend(current_glossary)
+    return [{"id": term, **(current_glossary[term] if term in current_glossary else _glossary_entry(x, term, terms[term]))}
+            for term in dict.fromkeys(wanted) if term in terms]
 
 
 def predictions(x: Evidence) -> list[dict]:

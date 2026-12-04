@@ -834,7 +834,7 @@ def read(
         cards = step_cards.build(evidence, select=select, data_card=row_card)
     else:
         cards["current"] = step_cards.build(evidence, select="none")["current"]
-    on_screen = part in ("glossary", "all")
+    screen_glossary = step_cards.glossary(evidence, pause) if part in ("glossary", "all") else {}
     claim = claims.claims(study, steps, declaration, comparison) if path_read else None
     revision = {}
     if path_read and revised_criterion is not None:
@@ -949,7 +949,8 @@ def read(
             "mode": "guided",
             "final_test": final_pill,
         },
-        "glossary": step_cards.glossary(evidence, pause) if on_screen else {},
+        "glossary": screen_glossary,
+        **({"notions": step_cards.notions(evidence, screen_glossary)} if part == "all" and opening_history else {}),
         "predictions": step_cards.predictions(evidence) if part == "all" else [],
         **({"brief": step_cards.brief(evidence) if step_cards.now_step(steps) == _DISCOVER_DATA else None} if part == "all" else {}),
         "whatif": None,

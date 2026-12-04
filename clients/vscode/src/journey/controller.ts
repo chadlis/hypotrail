@@ -28,6 +28,7 @@ export type JourneyOptions = {
   write?: (operation: PanelWrite, revision: number) => Promise<Outcome | undefined>;
   reviewer?: boolean;
   switchStudy?: () => Promise<void>;
+  learningLayer?: boolean;
 };
 const THEMES = ["auto", "dark", "light"];
 
@@ -37,8 +38,9 @@ export function journeyReceiver(
   first: Outcome,
   read: (since?: number) => Promise<Outcome>,
   post: (message: PanelMessage) => void,
-  { study, themes, clipboard, readView, openDelivery, write, reviewer = false, switchStudy }: JourneyOptions = {},
+  { study, themes, clipboard, readView, openDelivery, write, reviewer = false, switchStudy, learningLayer: layer }: JourneyOptions = {},
 ): JourneyReceiver {
+  const learningLayer = layer !== false;
   let result = first;
   let previousSequence = sequenceOf(first);
   let reading: Promise<void> | null = null;
@@ -161,7 +163,7 @@ export function journeyReceiver(
     const message = protocol.validateIncoming(value);
     if (message?.type === "ready") {
       // The journey is the companion's last stage (spec 8: "v1 is the old v3").
-      send("init", { stage: "v3", reviewer, learningLayer: true, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE,
+      send("init", { stage: "v3", reviewer, learningLayer, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE,
         study: study === undefined ? undefined : studyKey(study), theme: theme(), canSwitch: switchStudy === undefined ? undefined : true,
         writesAvailable: write && !reviewer ? true : undefined });
       snapshot();

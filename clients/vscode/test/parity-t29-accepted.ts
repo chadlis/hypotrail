@@ -54,9 +54,6 @@ type Region = "Discovery reading" | ChartRegion | "Path" | "Tools frame" | "My n
 const excludedRegions: Readonly<Partial<Record<Region, string>>> = {
   "Discovery reading": "T31 (#445)",
   Path: "T34 (#530)",
-  "Tools frame": "T35 (#528)",
-  "My notions": "T35 (#528)",
-  "How this panel works": "T35 (#528)",
   "Predict before you look": "T36 (#529)",
   "What if?": "T37 (#531)",
   "The data": "T38 (#532)",
