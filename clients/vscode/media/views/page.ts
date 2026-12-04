@@ -617,11 +617,26 @@
         : el('p', { text: C().anotherChartLater }));
   }
 
-  function toolsBlock(ctx: any) {
-    const drawers = [chartDrawer(ctx), deliveryFiles(ctx)].filter(Boolean);
-    return drawers.length ? el('section', { className: 'ht-tools', 'data-block': 'tools', 'aria-labelledby': 'ht-tools-h' }, [
+  // The companion's page model lists the notions drawer from v3 with the learning layer on (lib/models/page.js).
+  function notionsDrawer(ctx: any, page: any) {
+    if (!ctx.atLeast('v3') || ctx.learningLayer === false) return null;
+    return ctx.fold('t-notions', { summary: C().drawers.notions, className: 'ht-drawer ht-p',
+      attrs: { 'data-drawer': 'notions', 'data-anchor': 'tools:notions', 'data-stage': 'v3' } },
+    () => (PARTS('learn').notions ? PARTS('learn').notions(ctx, page) : null));
+  }
+
+  function howItWorks(ctx: any) {
+    const c = C();
+    return ctx.fold('t-how', { summary: c.howItWorks, className: 'ht-drawer ht-p', attrs: { 'data-anchor': 'tools:how', 'data-how-panel': true } },
+      () => el('div', { className: 'ht-drawer-body' }, c.howIntro('v1', 'v2', 'v3').map((t: any) => el('p', { text: t }))));
+  }
+
+  // The companion's order of the drawers: The data, My notions, Deliverables, then "How this panel works".
+  function toolsBlock(ctx: any, page: any) {
+    const drawers = [chartDrawer(ctx), notionsDrawer(ctx, page), deliveryFiles(ctx), howItWorks(ctx)].filter(Boolean);
+    return el('section', { className: 'ht-tools', 'data-block': 'tools', 'aria-labelledby': 'ht-tools-h' }, [
       el('h2', { id: 'ht-tools-h', text: C().tools }), ...drawers,
-    ]) : null;
+    ]);
   }
 
   function render(snapshot: any, ctx: any) {

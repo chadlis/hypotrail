@@ -35,6 +35,7 @@ export const calls: Call[] = [];
 
 export const state = {
   folders: [] as string[],
+  settings: {} as Record<string, unknown>,
   pick: (items: readonly string[]): string | undefined => items[0],
   informationChoice: undefined as string | undefined,
   warningChoice: undefined as string | undefined,
@@ -50,6 +51,7 @@ export const state = {
 export function reset(): void {
   calls.length = 0;
   state.folders = [];
+  state.settings = {};
   state.pick = (items) => items[0];
   state.informationChoice = undefined;
   state.warningChoice = undefined;
@@ -79,6 +81,10 @@ export const Uri = {
 };
 
 export const workspace = {
+  // The settings a test sets, by their full name; a setting not set gives its default.
+  getConfiguration(section: string) {
+    return { get: <T>(key: string, fallback: T): T => (Object.hasOwn(state.settings, `${section}.${key}`) ? state.settings[`${section}.${key}`] as T : fallback) };
+  },
   registerTextDocumentContentProvider(scheme: string, provider: StubTextProvider) {
     state.textProviders.set(scheme, provider);
     return { dispose() { state.textProviders.delete(scheme); } };

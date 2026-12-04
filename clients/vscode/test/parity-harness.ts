@@ -182,7 +182,8 @@ export const BLOCKS: Record<"header" | "progress" | "todo" | "since" | "now" | "
   progress: { from: block("progress"), until: tag("main") },
   todo: { from: block("todo"), until: any(block("since"), block("now")) },
   since: { from: block("since"), until: any(block("todo"), block("now")) },
-  now: { from: block("now"), until: block("path") },
+  // Until the path is ported (T34), the Tools block follows Now on the build.
+  now: { from: block("now"), until: any(block("path"), block("tools")) },
   path: { from: block("path"), until: block("tools") },
   tools: { from: block("tools"), until: () => false },
 };

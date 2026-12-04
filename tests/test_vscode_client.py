@@ -71,8 +71,13 @@ def test_the_client_tracks_its_lockfile_tsconfig_contract_sources_and_tests_and_
     assert others == []
 
 
-def test_the_manifest_contributes_no_setting():
-    assert "configuration" not in read_json(CLIENT / "package.json").get("contributes", {})
+def test_the_manifest_contributes_one_setting_the_learning_layer_on_by_default():
+    """Spec 5.5 of Parity v1: "With the setting `hypotrail.learningLayer` off (the old `hypotrail.companion.learningLayer`), hovers,
+    cards and predictions are absent." It is the only setting."""
+    properties = read_json(CLIENT / "package.json")["contributes"]["configuration"]["properties"]
+    assert list(properties) == ["hypotrail.learningLayer"]
+    assert properties["hypotrail.learningLayer"]["type"] == "boolean"
+    assert properties["hypotrail.learningLayer"]["default"] is True
 
 
 # --- CI --------------------------------------------------------------------------------------------------------------------------
