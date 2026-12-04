@@ -113,3 +113,37 @@ def test_timeline_falls_back_when_its_ordering_or_groups_change(change):
 
     assert step_cards.f_moment(evidence)["variant"] == "no_timeline"
     assert step_cards.f_split_sealed(evidence)["variant"] == "strata"
+
+
+def test_variables_reading_uses_the_declared_timeline_without_its_slider():
+    evidence = _case_evidence()
+    timeline = step_cards.f_moment(evidence)["chart_data"]
+    data = step_cards.f_variables(evidence)["chart_data"]
+    assert data == {**timeline, "slider": False, "decided": False}
+    assert set(step_cards.f_variables(_case_evidence(change_prediction=True))["chart_data"]) == {"columns"}
+
+
+def test_variables_reading_is_decided_once_the_kept_variables_are(monkeypatch):
+    evidence = _case_evidence()
+    # The kept lists and the counts read the Decision's record, which this Study-less evidence does not hold.
+    declared = step_cards._availability(evidence)
+    monkeypatch.setattr(step_cards, "_availability", lambda x: declared)
+    monkeypatch.setattr(step_cards, "_derived", lambda *args: None)
+    evidence.rows["feature_availability"] = {"step": "feature_availability", "decision": {"decision_id": "decision-test"}}
+    assert step_cards.f_variables(evidence)["chart_data"]["decided"] is True
+
+
+def test_metric_example_gives_the_case_unit_note_only_for_its_unit():
+    reference = WORKLOAD.parents[2] / "tests" / "fixtures" / "parity" / "reference-en" / "05-error_metric-pause.json"
+    recorded, = [
+        question["chart_data"]["unit_note"]
+        for step in json.loads(reference.read_bytes())["digest"]["texts"]["en"]["step_cards"]["steps"]
+        for question in step["questions"] if question["id"] == "metric.weigh"
+    ]
+    assert step_cards.f_metric(_case_evidence())["chart_data"]["unit_note"] == recorded
+    other = _case_evidence()
+    other.unit = "km/l"
+    assert step_cards.f_metric(other)["chart_data"]["unit_note"] is None
+    other = _case_evidence()
+    other.declaration["target_column"] = "weight"
+    assert step_cards.f_metric(other)["chart_data"]["unit_note"] is None

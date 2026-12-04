@@ -1,0 +1,811 @@
+{
+ "source": "The old panel's inputs on the English twin (notes/vision/parity-v1/reference-en/index.html, sha256 d44421bf0aad8e9e50e1bf71a160a1a7e598014304223906bb642c64ae9b2932): each screen's last snapshot (stepCards.en current card, caseDisplay, dataStructure, finalTest) and the data view. Extracted once; values unchanged.",
+ "screens": {
+  "01-discover_data": {
+   "questions": [
+    {
+     "id": "data.row",
+     "n": 1,
+     "chart": "sample_table",
+     "chartData": null
+    },
+    {
+     "id": "data.structure",
+     "n": 2,
+     "chart": "structure_bars",
+     "chartData": null
+    }
+   ],
+   "snapshot": {
+    "caseDisplay": {
+     "columns": {
+      "acceleration": {
+       "en": "acceleration"
+      },
+      "car_name": {
+       "en": "car name"
+      },
+      "cylinders": {
+       "en": "cylinders"
+      },
+      "displacement": {
+       "en": "displacement"
+      },
+      "horsepower": {
+       "en": "horsepower"
+      },
+      "model_year": {
+       "en": "model year"
+      },
+      "mpg": {
+       "en": "mpg"
+      },
+      "origin": {
+       "en": "origin"
+      },
+      "weight": {
+       "en": "weight"
+      }
+     }
+    },
+    "dataStructure": {
+     "duplicates": {
+      "identicalFeatureRows": 0,
+      "rows": 0
+     },
+     "groups": [
+      {
+       "column": "car_name",
+       "groups": 254,
+       "rowsInRepeatedGroups": 107
+      }
+     ]
+    },
+    "finalTest": {
+     "developmentRows": 318
+    }
+   },
+   "data": {
+    "rows": {
+     "columns": [
+      "mpg",
+      "cylinders",
+      "displacement",
+      "horsepower",
+      "weight",
+      "acceleration",
+      "model_year",
+      "origin",
+      "car_name"
+     ],
+     "items": [
+      {
+       "cells": [
+        "18",
+        "4",
+        "121",
+        "112",
+        "2933",
+        "14.5",
+        "72",
+        "2",
+        "volvo 145e (sw)"
+       ],
+       "rowKey": "L77"
+      },
+      {
+       "cells": [
+        "12",
+        "8",
+        "350",
+        "180",
+        "4499",
+        "12.5",
+        "73",
+        "1",
+        "oldsmobile vista cruiser"
+       ],
+       "rowKey": "L107"
+      },
+      {
+       "cells": [
+        "15",
+        "8",
+        "350",
+        "145",
+        "4440",
+        "14",
+        "75",
+        "1",
+        "chevrolet bel air"
+       ],
+       "rowKey": "L158"
+      },
+      {
+       "cells": [
+        "26.5",
+        "4",
+        "140",
+        "72",
+        "2565",
+        "13.6",
+        "76",
+        "1",
+        "ford pinto"
+       ],
+       "rowKey": "L207"
+      },
+      {
+       "cells": [
+        "19",
+        "6",
+        "225",
+        "100",
+        "3630",
+        "17.7",
+        "77",
+        "1",
+        "plymouth volare custom"
+       ],
+       "rowKey": "L228"
+      },
+      {
+       "cells": [
+        "30",
+        "4",
+        "135",
+        "84",
+        "2385",
+        "12.9",
+        "81",
+        "1",
+        "plymouth reliant"
+       ],
+       "rowKey": "L343"
+      },
+      {
+       "cells": [
+        "37",
+        "4",
+        "85",
+        "65",
+        "1975",
+        "19.4",
+        "81",
+        "3",
+        "datsun 210 mpg"
+       ],
+       "rowKey": "L348"
+      },
+      {
+       "cells": [
+        "37",
+        "4",
+        "91",
+        "68",
+        "2025",
+        "18.2",
+        "82",
+        "3",
+        "mazda glc custom l"
+       ],
+       "rowKey": "L377"
+      }
+     ]
+    },
+    "target": {
+     "column": "mpg"
+    },
+    "development": {
+     "rows": 318
+    },
+    "groups": [
+     {
+      "group": "Outcome",
+      "variables": [
+       {
+        "name": "mpg",
+        "description": "Miles per gallon: higher values mean lower fuel consumption.",
+        "nMissing": 0
+       }
+      ]
+     },
+     {
+      "group": "Engine",
+      "variables": [
+       {
+        "name": "cylinders",
+        "description": "Number of cylinders.",
+        "nMissing": 0
+       },
+       {
+        "name": "displacement",
+        "description": "Engine displacement.",
+        "nMissing": 0
+       },
+       {
+        "name": "horsepower",
+        "description": "Engine horsepower.",
+        "nMissing": 6
+       }
+      ]
+     },
+     {
+      "group": "Body and performance",
+      "variables": [
+       {
+        "name": "weight",
+        "description": "Vehicle weight.",
+        "nMissing": 0
+       },
+       {
+        "name": "acceleration",
+        "description": "Acceleration time; not used by models in this exercise.",
+        "nMissing": 0
+       }
+      ]
+     },
+     {
+      "group": "Model",
+      "variables": [
+       {
+        "name": "model_year",
+        "description": "Model year, coded 70 to 82 (read as 1970 to 1982).",
+        "nMissing": 0
+       },
+       {
+        "name": "origin",
+        "description": "Origin code 1, 2, or 3.",
+        "nMissing": 0
+       },
+       {
+        "name": "car_name",
+        "description": "Car model name. The documentation states that it is unique for each instance, but some names occur in several rows.",
+        "nMissing": 0
+       }
+      ]
+     }
+    ],
+    "specialRows": {
+     "nRows": 6,
+     "columns": [
+      "cylinders",
+      "displacement",
+      "horsepower",
+      "weight",
+      "acceleration",
+      "model_year",
+      "origin",
+      "car_name"
+     ],
+     "items": [
+      {
+       "rowKey": "L33",
+       "cells": [
+        "4",
+        "98",
+        null,
+        "2046",
+        "19",
+        "71",
+        "1",
+        "ford pinto"
+       ]
+      },
+      {
+       "rowKey": "L127",
+       "cells": [
+        "6",
+        "200",
+        null,
+        "2875",
+        "17",
+        "74",
+        "1",
+        "ford maverick"
+       ]
+      },
+      {
+       "rowKey": "L331",
+       "cells": [
+        "4",
+        "85",
+        null,
+        "1835",
+        "17.3",
+        "80",
+        "2",
+        "renault lecar deluxe"
+       ]
+      },
+      {
+       "rowKey": "L337",
+       "cells": [
+        "4",
+        "140",
+        null,
+        "2905",
+        "14.3",
+        "80",
+        "1",
+        "ford mustang cobra"
+       ]
+      },
+      {
+       "rowKey": "L355",
+       "cells": [
+        "4",
+        "100",
+        null,
+        "2320",
+        "15.8",
+        "81",
+        "2",
+        "renault 18i"
+       ]
+      },
+      {
+       "rowKey": "L375",
+       "cells": [
+        "4",
+        "151",
+        null,
+        "3035",
+        "20.5",
+        "82",
+        "1",
+        "amc concord dl"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "02-prediction_time": {
+   "questions": [
+    {
+     "id": "moment.when",
+     "n": 1,
+     "chart": "moment_timeline",
+     "chartData": {
+      "columns": [
+       {
+        "column": "mpg",
+        "group": "Outcome",
+        "known_at": "measured",
+        "name": "mpg",
+        "reason": "the target, measured after the moment",
+        "state": "not_feature",
+        "uncertain": false
+       },
+       {
+        "column": "cylinders",
+        "group": "Engine",
+        "known_at": "design",
+        "name": "cylinders",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "displacement",
+        "group": "Engine",
+        "known_at": "design",
+        "name": "displacement",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "horsepower",
+        "group": "Engine",
+        "known_at": "design",
+        "name": "horsepower",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "weight",
+        "group": "Body and performance",
+        "known_at": "body",
+        "name": "weight",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "acceleration",
+        "group": "Body and performance",
+        "known_at": null,
+        "name": "acceleration",
+        "reason": "availability at the prediction moment not documented",
+        "state": "excluded",
+        "uncertain": true
+       },
+       {
+        "column": "model_year",
+        "group": "Model",
+        "known_at": null,
+        "name": "model year",
+        "reason": "orders the split, not a variable",
+        "state": "not_feature",
+        "uncertain": false
+       },
+       {
+        "column": "origin",
+        "group": "Model",
+        "known_at": "design",
+        "name": "origin",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "car_name",
+        "group": "Model",
+        "known_at": null,
+        "name": "car name",
+        "reason": "an identifier: a name does not carry over to another row",
+        "state": "not_feature",
+        "uncertain": false
+       }
+      ],
+      "decided": false,
+      "milestones": [
+       {
+        "id": "design",
+        "label": "Engine designed"
+       },
+       {
+        "id": "body",
+        "label": "Body and weight fixed"
+       },
+       {
+        "id": "tests",
+        "label": "Performance tests"
+       },
+       {
+        "id": "measured",
+        "label": "Fuel use measured"
+       }
+      ],
+      "moment_after": "body",
+      "positions": [
+       {
+        "after": "design",
+        "dropped": [
+         "weight"
+        ],
+        "kept": [
+         "cylinders",
+         "displacement",
+         "horsepower",
+         "origin"
+        ],
+        "uncertain": [
+         "acceleration"
+        ]
+       },
+       {
+        "after": "body",
+        "dropped": [],
+        "kept": [
+         "cylinders",
+         "displacement",
+         "horsepower",
+         "weight",
+         "origin"
+        ],
+        "uncertain": [
+         "acceleration"
+        ]
+       },
+       {
+        "after": "tests",
+        "dropped": [],
+        "kept": [
+         "cylinders",
+         "displacement",
+         "horsepower",
+         "weight",
+         "origin"
+        ],
+        "uncertain": [
+         "acceleration"
+        ]
+       }
+      ],
+      "slider": true,
+      "status": "scenario_assumption"
+     }
+    }
+   ]
+  },
+  "03-feature_availability": {
+   "questions": [
+    {
+     "id": "variables.kept",
+     "n": 1,
+     "chart": "variables_board",
+     "chartData": {
+      "columns": [
+       {
+        "column": "mpg",
+        "group": "Outcome",
+        "known_at": "measured",
+        "name": "mpg",
+        "reason": "the target, measured after the moment",
+        "state": "not_feature",
+        "uncertain": false
+       },
+       {
+        "column": "cylinders",
+        "group": "Engine",
+        "known_at": "design",
+        "name": "cylinders",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "displacement",
+        "group": "Engine",
+        "known_at": "design",
+        "name": "displacement",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "horsepower",
+        "group": "Engine",
+        "known_at": "design",
+        "name": "horsepower",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "weight",
+        "group": "Body and performance",
+        "known_at": "body",
+        "name": "weight",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "acceleration",
+        "group": "Body and performance",
+        "known_at": null,
+        "name": "acceleration",
+        "reason": "availability at the prediction moment not documented",
+        "state": "excluded",
+        "uncertain": true
+       },
+       {
+        "column": "model_year",
+        "group": "Model",
+        "known_at": null,
+        "name": "model year",
+        "reason": "orders the split, not a variable",
+        "state": "not_feature",
+        "uncertain": false
+       },
+       {
+        "column": "origin",
+        "group": "Model",
+        "known_at": "design",
+        "name": "origin",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "car_name",
+        "group": "Model",
+        "known_at": null,
+        "name": "car name",
+        "reason": "an identifier: a name does not carry over to another row",
+        "state": "not_feature",
+        "uncertain": false
+       }
+      ],
+      "decided": false,
+      "milestones": [
+       {
+        "id": "design",
+        "label": "Engine designed"
+       },
+       {
+        "id": "body",
+        "label": "Body and weight fixed"
+       },
+       {
+        "id": "tests",
+        "label": "Performance tests"
+       },
+       {
+        "id": "measured",
+        "label": "Fuel use measured"
+       }
+      ],
+      "moment_after": "body",
+      "positions": [
+       {
+        "after": "design",
+        "dropped": [
+         "weight"
+        ],
+        "kept": [
+         "cylinders",
+         "displacement",
+         "horsepower",
+         "origin"
+        ],
+        "uncertain": [
+         "acceleration"
+        ]
+       },
+       {
+        "after": "body",
+        "dropped": [],
+        "kept": [
+         "cylinders",
+         "displacement",
+         "horsepower",
+         "weight",
+         "origin"
+        ],
+        "uncertain": [
+         "acceleration"
+        ]
+       },
+       {
+        "after": "tests",
+        "dropped": [],
+        "kept": [
+         "cylinders",
+         "displacement",
+         "horsepower",
+         "weight",
+         "origin"
+        ],
+        "uncertain": [
+         "acceleration"
+        ]
+       }
+      ],
+      "slider": false,
+      "status": "scenario_assumption"
+     }
+    }
+   ]
+  },
+  "04-split": {
+   "questions": [
+    {
+     "id": "split.sealed",
+     "n": 1,
+     "chart": "partition_strata",
+     "chartData": {
+      "bins": 5,
+      "development": 318,
+      "method": "quantile_stratified",
+      "opened": false,
+      "sealed": 80,
+      "strata": [
+       {
+        "development": 70,
+        "sealed": 17,
+        "stratum": 1
+       },
+       {
+        "development": 58,
+        "sealed": 15,
+        "stratum": 2
+       },
+       {
+        "development": 64,
+        "sealed": 16,
+        "stratum": 3
+       },
+       {
+        "development": 67,
+        "sealed": 17,
+        "stratum": 4
+       },
+       {
+        "development": 59,
+        "sealed": 15,
+        "stratum": 5
+       }
+      ],
+      "total": 398
+     }
+    },
+    {
+     "id": "split.folds",
+     "n": 2,
+     "chart": "folds",
+     "chartData": {
+      "blocks": null,
+      "illustrative": true,
+      "k": 5,
+      "n_rows": 318,
+      "order_column": "model year",
+      "sealed": 80
+     }
+    }
+   ]
+  },
+  "05-error_metric": {
+   "questions": [
+    {
+     "id": "metric.weigh",
+     "n": 1,
+     "chart": "metric_bars",
+     "chartData": {
+      "errors": [
+       1,
+       1,
+       1,
+       1,
+       6
+      ],
+      "illustrative": true,
+      "mae": 2,
+      "mean_square": 8,
+      "rmse": 2.8284271247461903,
+      "squares": [
+       1,
+       1,
+       1,
+       1,
+       36
+      ],
+      "unit": "mpg",
+      "unit_note": "25 mpg ≈ 9.4 L/100 km"
+     }
+    }
+   ]
+  },
+  "06-success_criterion": {
+   "questions": [
+    {
+     "id": "criterion.bar",
+     "n": 1,
+     "chart": "criterion_example",
+     "chartData": {
+      "bars": [
+       {
+        "id": "reference",
+        "source": "example",
+        "value": 7
+       },
+       {
+        "id": "minimum",
+        "source": "example",
+        "value": 6.3
+       },
+       {
+        "id": "current_method",
+        "source": "brief",
+        "value": 4.5
+       },
+       {
+        "id": "target",
+        "source": "brief",
+        "value": 3.5
+       }
+      ],
+      "illustrative": true,
+      "min_share": 0.1,
+      "unit": "mpg"
+     }
+    }
+   ]
+  }
+ }
+}

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { BLOCKS, CHARTS, SCREENS, excluding, keptState, label, splitNumbers, type Difference, type DomRecord, type JourneyState } from "./parity-harness";
+import { BLOCKS, CHARTS, SCREENS, keptState, label, splitNumbers, type Difference, type DomRecord, type JourneyState } from "./parity-harness";
 import { withSince } from "./journey-states";
 
 type Scope = "now" | "document";
@@ -53,7 +53,6 @@ type Region = "Discovery reading" | ChartRegion | "Path" | "Tools frame" | "My n
 // Each owning PR removes its entry when its region joins the strict comparison.
 const excludedRegions: Readonly<Partial<Record<Region, string>>> = {
   "Discovery reading": "T31 (#445)",
-  "Charts of steps 1 to 6": "T31 (#445)",
   "Charts of steps 7 to 9": "T32 (#441)",
   "Charts of steps 10 and 11": "T33a (#443)",
   "Charts of steps 12 to 14": "T33b (#444)",
@@ -108,6 +107,27 @@ function drawnLater(records: DomRecord[], view: string): Set<Region> {
     inside = CHARTS.from(record);
   }
   return drawn;
+}
+
+// The records outside every chart whose region is still excluded. A chart outside a numbered Now step is set apart too:
+// no region owns it.
+function withoutExcludedDrawings(records: DomRecord[]): DomRecord[] {
+  const kept: DomRecord[] = [];
+  let inside = false;
+  let cut = false;
+  let step: number | undefined;
+  for (const record of records) {
+    const block = record.values["data-block"];
+    if (record.tag === "footer" || (block && block in BLOCKS && block !== "now")) step = undefined;
+    step = stepOf(record) ?? step;
+    if (inside && CHARTS.until(record)) inside = false;
+    if (!inside) {
+      inside = CHARTS.from(record);
+      cut = inside && (step === undefined || excludedRegions[chartsOf(step, "")] !== undefined);
+    }
+    if (!inside || !cut) kept.push(record);
+  }
+  return kept;
 }
 
 function scopeRegions(records: DomRecord[], discoveryCurrent: boolean): Map<number, Region> {
@@ -173,8 +193,8 @@ export function observeT29ScopedDifferences(
   scope: Scope, view: string, withCharts: DomRecord[], referenceWithCharts: DomRecord[],
 ): ObservedView {
   assert.ok(t29PreOpeningViews[scope].includes(view), `T29 comparison requires a sealed view: ${view}`);
-  const build = excluding(withCharts, [CHARTS]);
-  const reference = excluding(referenceWithCharts, [CHARTS]);
+  const build = withoutExcludedDrawings(withCharts);
+  const reference = withoutExcludedDrawings(referenceWithCharts);
   const discoveryCurrent = view === (scope === "now" ? "01-discover_data current" : "01-discover_data");
   for (const region of new Set([...drawnLater(withCharts, view), ...scopeRegions(build, discoveryCurrent).values()])) {
     assert.ok(!excludedRegions[region], `${view}: ${region} is rendered while excluded for ${excludedRegions[region]}`);

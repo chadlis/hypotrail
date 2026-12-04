@@ -1,7 +1,8 @@
 {
   "sources": {
     "timeline": "tests/fixtures/parity/reference-en/02-prediction_time-pause.json",
-    "sealed_draw": "tests/fixtures/parity/reference-en/04-split-pause.json"
+    "sealed_draw": "tests/fixtures/parity/reference-en/04-split-pause.json",
+    "unit_note": "tests/fixtures/parity/reference-en/05-error_metric-pause.json"
   },
   "data": {
     "auto_mpg": {
@@ -198,6 +199,10 @@
             "stratum": 5
           }
         ]
+      },
+      "unit_note": {
+        "unit": "mpg",
+        "text": "25 mpg ≈ 9.4 L/100 km"
       }
     }
   }

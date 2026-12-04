@@ -366,6 +366,32 @@ def _case_display(x: Evidence) -> Mapping:
     return {}
 
 
+def _declared_timeline(x: Evidence) -> Mapping | None:
+    """The Case's timeline chart, while the Study keeps its declared moment, ordering and columns; None otherwise."""
+    case = _case_display(x)
+    timeline = case.get("timeline")
+    columns = x.declaration["columns"]
+    if not (
+        timeline
+        and x.declaration["prediction_moment"] == case["prediction_moment"]
+        and x.declaration.get("split_order_column") == timeline["split_order_column"]
+        and canonical.digest({
+            name: [column["role"], column.get("group"), column["availability"]["value"], column["availability"]["status"]]
+            for name, column in columns.items()
+        }) == timeline["column_signature"]
+    ):
+        return None
+    decision = (x.rows.get("prediction_time") or {}).get("decision")
+    record = x.decision_record("prediction_time")
+    declared_restatement = x.copy["python"]["prediction_time_pause"]["restatement"]
+    adopted_declared_moment = (
+        record is not None
+        and record["option"] == adoption_label()
+        and record["question"].rsplit("\n\n", 1)[0] == declared_restatement
+    )
+    return timeline["chart"] if decision is None or adopted_declared_moment else None
+
+
 def f_moment(x: Evidence) -> Fill:
     kept, excluded, not_features = _availability(x)
     uncertain = [
@@ -377,30 +403,10 @@ def f_moment(x: Evidence) -> Fill:
         "n_kept": _derived(x, x.workload_id, "known_columns", len(known), "int"),
         "n_uncertain": _derived(x, x.workload_id, "uncertain_columns", len(uncertain), "int"),
     }
-    case = _case_display(x)
-    timeline = case.get("timeline")
-    columns = x.declaration["columns"]
-    if (
-        timeline
-        and x.declaration["prediction_moment"] == case["prediction_moment"]
-        and x.declaration.get("split_order_column") == timeline["split_order_column"]
-        and canonical.digest({
-            name: [column["role"], column.get("group"), column["availability"]["value"], column["availability"]["status"]]
-            for name, column in columns.items()
-        }) == timeline["column_signature"]
-    ):
-        decision = (x.rows.get("prediction_time") or {}).get("decision")
-        record = x.decision_record("prediction_time")
-        declared_restatement = x.copy["python"]["prediction_time_pause"]["restatement"]
-        adopted_declared_moment = (
-            record is not None
-            and record["option"] == adoption_label()
-            and record["question"].rsplit("\n\n", 1)[0] == declared_restatement
-        )
-        if decision is None or adopted_declared_moment:
-            return _fill(variant="timeline", values=values, chart_data={
-                **timeline["chart"], "decided": decision is not None,
-            })
+    timeline = _declared_timeline(x)
+    if timeline is not None:
+        decided = (x.rows.get("prediction_time") or {}).get("decision") is not None
+        return _fill(variant="timeline", values=values, chart_data={**timeline, "decided": decided})
     return _fill(variant="no_timeline", values=values, chart_data={"columns": [
         {"name": name, "state": "uncertain" if name in uncertain else "kept" if name in kept else "excluded"}
         for name in [*kept, *excluded]
@@ -415,10 +421,18 @@ def f_variables(x: Evidence) -> Fill:
         "n_kept": _derived(x, source, "kept_columns", len(kept), "int"),
         "n_excluded": _derived(x, source, "excluded_columns", len(excluded), "int"),
         "n_not_feature": _derived(x, x.workload_id, "not_feature_columns", len(not_features), "int"),
-    }, chart_data={"columns": [
+    }, chart_data=_variables_chart(x, kept, excluded, not_features, decided=decision is not None))
+
+
+def _variables_chart(x: Evidence, kept, excluded, not_features, *, decided: bool) -> dict:
+    timeline = _declared_timeline(x)
+    if timeline is not None:
+        # The old step 3 board draws the step 2 timeline as fixed: no slider, decided with the kept variables.
+        return {**timeline, "slider": False, "decided": decided}
+    return {"columns": [
         *({"name": name, "state": "kept"} for name in kept), *({"name": name, "state": "excluded"} for name in excluded),
         *({"name": name, "state": "not_feature"} for name in not_features),
-    ]})
+    ]}
 
 
 def _strata(x: Evidence) -> dict:
@@ -488,8 +502,13 @@ def f_metric(x: Evidence) -> Fill:
         sum_square=_engine(x, f"{name}:sum_square", sum(squares), "int"),
     )
     data = {"illustrative": True, "errors": errors, "squares": squares, "mae": mae, "mean_square": mean_square,
-            "rmse": rmse, "unit": x.unit, "unit_note": None}
+            "rmse": rmse, "unit": x.unit, "unit_note": _unit_note(x)}
     return _fill(values=values, words={"unit": x.unit}, chart_data=data)
+
+
+def _unit_note(x: Evidence) -> str | None:
+    note = _case_display(x).get("unit_note")
+    return note["text"] if note and note["unit"] == x.unit else None
 
 
 def f_criterion(x: Evidence) -> Fill:

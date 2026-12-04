@@ -286,7 +286,6 @@ test("a drawn chart is rejected on the build with the ticket that owns it", () =
   const heading = (step: number) => ({ ...record("h2", `Now · Step ${step}/14`), classes: ["sc-nowh"] });
   const reference = [wrapper, drawn, reading, line];
   for (const [view, step, owner] of [
-    ["04-split current", 4, /Charts of steps 1 to 6.*T31 \(#445\)/],
     ["08-preprocessing review", 9, /Charts of steps 7 to 9.*T32 \(#441\)/],
     ["11-model_variant current", 11, /Charts of steps 10 and 11.*T33a \(#443\)/],
     ["13-final_test current", 13, /Charts of steps 12 to 14.*T33b \(#444\)/],
@@ -294,6 +293,11 @@ test("a drawn chart is rejected on the build with the ticket that owns it", () =
     const shown = [heading(step), ...reference];
     assert.throws(() => observeT29ScopedDifferences("now", view, shown, shown), owner);
   }
+  // The charts of steps 1 to 6 have landed (T31): a chart of step 4 is compared like any other record.
+  const split = [heading(4), ...reference];
+  assert.deepEqual(observeT29ScopedDifferences("now", "04-split current", split, split), empty);
+  assert.deepEqual(observeT29ScopedDifferences("now", "04-split current", [heading(4), wrapper, reading, line], split).differences
+    .map(({ check, build, reference }) => ({ check, build, reference })), [{ check: "structure", build: null, reference: "svg.sc-svg" }]);
   const document = [heading(12), ...reference];
   assert.throws(() => observeT29ScopedDifferences("document", "12-model_choice", document, document), /T33b \(#444\)/);
   assert.throws(() => observeT29ScopedDifferences("now", "04-split current", reference, reference), /outside a numbered Now step/);
@@ -337,7 +341,7 @@ test("a drawn chart is owned by the step of the Now card that shows it, not by t
 
 test("the #555 and #561 product gaps stay on their ticket paths and out of the owner-slice list", () => {
   const gaps = manifest.provisionalProductGaps ?? [];
-  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555, 561]);
+  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555, 561, 561]);
   const counts = { now: {} as Record<string, number>, document: {} as Record<string, number> };
   for (const scope of ["now", "document"] as const) {
     for (const { observations } of gaps) {
@@ -349,10 +353,12 @@ test("the #555 and #561 product gaps stay on their ticket paths and out of the o
     }
   }
   assert.deepEqual(counts, {
-    now: { "03-feature_availability review": 2, "04-split current": 2, "12-model_choice review": 12, "13-final_test current": 2 },
-    document: { "04-split": 2, "13-final_test": 2 },
+    now: { "03-feature_availability review": 31, "04-split current": 31, "12-model_choice review": 12, "13-final_test current": 2,
+      "01-discover_data current": 120 },
+    document: { "04-split": 31, "13-final_test": 2, "01-discover_data": 120 },
   });
-  assert.throws(() => assertT29FinalScope(), /#555: 2 provisional product observations, #555: 8 provisional product observations, #561: 12 provisional product observations/);
+  assert.throws(() => assertT29FinalScope(), new RegExp("#555: 2 provisional product observations, #555: 8 provisional product observations, "
+    + "#561: 12 provisional product observations, #561: 327 provisional product observations"));
 });
 
 test("a #555 record keeps its order within its own list when merged with the listed records of its view", () => {

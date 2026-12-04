@@ -20,6 +20,7 @@ export function studyKey(study: string): string {
 export const THEME_KEY = "hypotrail.panelTheme";
 export type ThemeStore = { get(key: string): unknown; update(key: string, value: unknown): Thenable<void> | Promise<void> | void };
 export type JourneyOptions = {
+  readData?: () => Promise<Outcome>;
   study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void>;
   openDelivery?: (receipt: string, fileName: string) => Promise<boolean>;
   write?: (operation: PanelWrite, revision: number) => Promise<Outcome | undefined>;
@@ -34,7 +35,7 @@ export function journeyReceiver(
   first: Outcome,
   read: (since?: number) => Promise<Outcome>,
   post: (message: PanelMessage) => void,
-  { study, themes, clipboard, openDelivery, write, reviewer = false, switchStudy }: JourneyOptions = {},
+  { study, themes, clipboard, readData, openDelivery, write, reviewer = false, switchStudy }: JourneyOptions = {},
 ): JourneyReceiver {
   let result = first;
   let previousSequence = sequenceOf(first);
@@ -95,6 +96,23 @@ export function journeyReceiver(
     return reading;
   }
 
+  async function loadData(): Promise<void> {
+    const revision = sequenceOf(result);
+    if (revision === undefined || !readData) return;
+    let answer: Outcome | undefined;
+    try {
+      answer = await readData();
+    } catch {
+      // Report a read failure only if this is still the active snapshot.
+    }
+    if (revision !== sequenceOf(result)) return;
+    if (answer?.outcome === "success" && sequenceOf(answer) === revision) {
+      send("view_data", { view: "data", revision, model: answer.object });
+    } else {
+      send("load_error", { view: "data", message: "The Data preview could not be read.", detail: "" });
+    }
+  }
+
   async function runWrite(op: PanelWrite, revision: number): Promise<void> {
     if (reviewer) {
       send("outcome", { op, target: op, kind: "refused",
@@ -144,6 +162,8 @@ export function journeyReceiver(
         study: study === undefined ? undefined : studyKey(study), theme: theme(), canSwitch: switchStudy === undefined ? undefined : true,
         writesAvailable: write && !reviewer ? true : undefined });
       snapshot();
+    } else if (message?.type === "load" && message.view === "data") {
+      void loadData();
     } else if (message?.type === "refresh") {
       void refresh();
     } else if (message?.type === "run_panel_write") {
