@@ -310,6 +310,11 @@
     },
     delegatedScope: (scope: any) => ` (${scope})`,
     yourWords: 'Your words: ',
+    // G-3 of docs/parity/table.md: "picked in the chat, relayed by the guide · not authenticated".
+    levels: {
+      chat_choice: 'picked in the chat, relayed by the guide · not authenticated',
+      chat_relayed: 'typed in the chat, relayed by the guide · not authenticated',
+    },
     noReason: '(no reason given)',
     reasonGiven: 'Reason: ',
     source: 'Source: ',

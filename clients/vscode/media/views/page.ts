@@ -496,6 +496,84 @@
   }
 
 
+  // --- the path (§6.6) -------------------------------------------------------------------------------
+
+  // The ledger line as the companion composed it (media/views/page.js, ledgerLine, at 4ef4925).
+  function ledgerLine(ctx: any, page: any) {
+    const c = C().ledger;
+    const ledger = page.path.ledger;
+    if (!ledger) return [c.absent];
+    const looks = ledger.targetLooks?.total ?? 0;
+    const tried = ledger.configurations?.tried ?? 0;
+    return [el('b', { text: c.label }),
+      ledger.finalTest ? c.finalTest(num(ctx, ledger.finalTest.openings), num(ctx, ledger.finalTest.max)) : c.noFinalTest, ' · ',
+      c.looks(looks, num(ctx, looks)), ledger.targetLooks?.sample > 0 && looks > 0 ? c.preview : '',
+      tried > 0 ? c.tried(num(ctx, tried)) : '',
+      tried > 0 && ledger.configurations.reference ? c.reference : ''];
+  }
+
+  function ledgerBlock(ctx: any, page: any) {
+    return ctx.fold('ledger', { summary: ledgerLine(ctx, page), className: 'ht-ledger ht-p',
+      attrs: { 'data-anchor': 'path', 'data-ledger': true }, summaryAttrs: { 'data-ledger-line': true } },
+    () => el('div', { className: 'ht-ledger-body' }, [el('p', { className: 'ht-faint', text: C().ledger.split })]));
+  }
+
+  // The old engine gave Data and Models no headline, so the companion drew its fallback words for them
+  // (media/views/page.js, stepValue, at 4ef4925). The core's value words carry those same words.
+  const FALLBACK_HEADLINES = new Set(['discover_data', 'models']);
+
+  // The step's line joins the value's segments as one text; their citations stay in the read.
+  function stepValue(line: any) {
+    const value = line.value;
+    const text = Array.isArray(value) ? value.map((segment: any) => str(segment?.text)).join('') : str(value);
+    if (!text) return '';
+    return FALLBACK_HEADLINES.has(line.id) ? el('span', { 'data-headline-fallback': line.id, text }) : engine({ text });
+  }
+
+  // The companion's badge of a step that is not plainly done (media/views/page.js, stepBadge, at 4ef4925).
+  function stepBadge(line: any) {
+    const kind = ['auto', 'computed', 'again', 'stale', 'held', 'delegated'].includes(line.state) ? line.state : null;
+    return kind ? el('span', { className: `ht-b ht-b-${kind}`, 'data-badge': kind, text: C().badges[kind] }) : null;
+  }
+
+  // The recorded Decision of a step, in its review form: the person's words, their basis and the Decision's level.
+  function recordedDecision(line: any) {
+    const c = C();
+    const decision = line.decision;
+    if (!decision) return null;
+    const basis = decision.basis ? c.basis[decision.basis] ?? c.badges[decision.basis] : null;
+    const level = decision.level === 'relayed' && c.levels[decision.channel] ? c.levels[decision.channel] : decision.level;
+    return el('div', { className: 'ht-recorded', 'data-recorded-decision': line.id }, [
+      decision.words ? el('p', {}, [c.yourWords, el('q', { 'data-user-words': line.id, text: decision.words })]) : null,
+      basis ? el('p', { 'data-basis': decision.basis, text: basis }) : null,
+      level ? el('p', { className: 'ht-faint', 'data-decision-level': decision.level, text: level }) : null,
+    ]);
+  }
+
+  // The review form ends with the companion's question to the agent about the step (media/views/page.js, stepExtras, at 4ef4925).
+  function askAbout(ctx: any, line: any) {
+    if (!ctx.atLeast('v1') || !HT.askButton) return null;
+    return el('p', { className: 'ht-small-links' }, [HT.askButton(ctx, { kind: 'step', id: line.id }, line.title,
+      { label: C().askStep, stage: 'v1', attrs: { 'data-ask-step': line.id } })]);
+  }
+
+  function heldConditions(line: any) {
+    return line.holds.map((hold: any) => el('div', { 'data-condition': hold.declared_deviation_id }, [
+      el('span', { text: C().contents.hold }), el('blockquote', { text: hold.text })]));
+  }
+
+  const drawsPath = (ctx: any, page: any) => page.path.phases.length > 0 && Boolean(PARTS('stepcard').cards?.(ctx));
+
+  function pathBlock(ctx: any, page: any) {
+    if (!drawsPath(ctx, page)) return null;
+    return PARTS('stepcard').path(ctx, page, {
+      stepValue,
+      stepBadge,
+      stepExtras: (line: any) => [recordedDecision(line), ...heldConditions(line), askAbout(ctx, line)],
+      ledger: () => ledgerBlock(ctx, page),
+    });
+  }
+
   // --- the page ----------------------------------------------------------------------------------------
 
   function loadingMain() {
@@ -544,7 +622,9 @@
       : null;
   }
 
-  function pathConditions(ctx: any) {
+  // A read without moments or step cards draws no Path: delegation and held conditions are listed on their own.
+  function pathConditions(ctx: any, page: any) {
+    if (drawsPath(ctx, page)) return null;
     const marked = arr(ctx.snapshot.steps?.list)
       .filter((step: any) => step.decision?.basis === 'delegated' || arr(step.holds).length);
     if (!marked.length) return null;
@@ -651,7 +731,7 @@
   }
 
   // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
-  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, nowBlock, criterionRevision, pathConditions, toolsBlock];
+  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, nowBlock, pathBlock, criterionRevision, pathConditions, toolsBlock];
 
   HT.register('page', { stage: 'v0', outcomes: ['W4', 'W5', 'W7'], render });
 })(Hypotrail);

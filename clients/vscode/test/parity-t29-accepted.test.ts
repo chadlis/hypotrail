@@ -178,24 +178,26 @@ test("keeps the identical footer strict after different preceding anchors", () =
     .differences.some((difference) => difference.check === "text" && difference.build === "Changed footer."));
 });
 
-test("the owning-slice comparison defers Path but keeps Since, Now, and the footer strict", () => {
+test("the owning-slice comparison keeps Path, Since, Now, and the footer strict", () => {
   const name = "12-model_choice";
   const since = record("details", "", { "data-block": "since" });
   const now = record("section", "", { "data-block": "now" });
   const path = record("section", "", { "data-block": "path" });
+  const heading = record("h2", "The path");
   const footer = record("footer", "");
   const line = record("p", "Panel and engine versions.");
-  const reference = [since, now, path, record("h2", "The path"), footer, line];
+  const reference = [since, now, path, heading, footer, line];
 
-  assert.deepEqual(observeT29ScopedDifferences("document", name, [since, now, footer, line], reference), empty);
+  assert.deepEqual(observeT29ScopedDifferences("document", name, reference, reference), empty);
+  const withoutPath = observeT29ScopedDifferences("document", name, [since, now, footer, line], reference);
+  assert.deepEqual(withoutPath.differences.map((difference) => difference.reference), ["section[data-block=path]", "h2"]);
   const changed = observeT29ScopedDifferences(
-    "document", name, [now, footer, record("p", "A different footer.")], reference,
+    "document", name, [now, path, record("h2", "Another path"), footer, record("p", "A different footer.")], reference,
   );
-  assert.equal(changed.differences.length, 2);
+  assert.equal(changed.differences.length, 3);
   assert.ok(changed.differences.some((difference) => difference.reference === "details[data-block=since]"));
+  assert.ok(changed.differences.some((difference) => difference.reference === heading.text && difference.index === 3));
   assert.ok(changed.differences.some((difference) => difference.reference === line.text && difference.index === 5));
-
-  assert.throws(() => observeT29ScopedDifferences("document", name, reference, reference), /Path.*T34.*#530/);
 });
 
 test("declared drawers are rejected on the build and unrecognized drawers stay strict", () => {
@@ -213,7 +215,7 @@ test("declared drawers are rejected on the build and unrecognized drawers stay s
 
 test("scoping refuses post-opening views and the final walk refuses outstanding exclusions", () => {
   assert.throws(() => observeT29ScopedDifferences("document", "14-conclusion", [], []), /sealed/);
-  assert.throws(() => assertT29FinalScope(), /T31.*T34/);
+  assert.throws(() => assertT29FinalScope(), /T31.*T37/);
 });
 
 test("the T31 scope keeps the discovery question and pending record observable", () => {
