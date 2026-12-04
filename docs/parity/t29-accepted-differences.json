@@ -13802,7 +13802,7 @@
           "12-model_choice": [
             {
               "index": 232,
-              "buildIndex": 219,
+              "buildIndex": 228,
               "anchor": "path",
               "check": "text",
               "build": "final test 0/1 opening · 9 looks at the target · 3 configurations tried + the reference",
@@ -13810,7 +13810,7 @@
             },
             {
               "index": 244,
-              "buildIndex": 231,
+              "buildIndex": 240,
               "anchor": "path:discover_data",
               "check": "number",
               "numberIndex": 0,
@@ -13819,7 +13819,7 @@
             },
             {
               "index": 244,
-              "buildIndex": 231,
+              "buildIndex": 240,
               "anchor": "path:discover_data",
               "check": "number",
               "numberIndex": 1,
@@ -13828,7 +13828,7 @@
             },
             {
               "index": 244,
-              "buildIndex": 231,
+              "buildIndex": 240,
               "anchor": "path:discover_data",
               "check": "number",
               "numberIndex": 2,
@@ -13837,7 +13837,7 @@
             },
             {
               "index": 305,
-              "buildIndex": 292,
+              "buildIndex": 301,
               "anchor": "path:structural_eda",
               "check": "number",
               "numberIndex": 0,
@@ -13846,7 +13846,7 @@
             },
             {
               "index": 325,
-              "buildIndex": 312,
+              "buildIndex": 321,
               "anchor": "path:train_eda",
               "check": "number",
               "numberIndex": 0,
