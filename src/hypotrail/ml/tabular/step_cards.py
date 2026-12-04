@@ -182,6 +182,19 @@ class Evidence:
             self._cache[key] = compute()
         return self._cache[key]
 
+    def decision_record(self, step: str) -> Mapping | None:
+        summary = (self.rows.get(step) or {}).get("decision")
+        if summary is None:
+            return None
+
+        def load():
+            from ...core import decisions
+
+            return next((record for record in decisions.history(self.study, question_id=f"journey:{step}")
+                         if record["decision_id"] == summary["decision_id"]), None)
+
+        return self.cached(f"decision:{step}", load)
+
     def comparisons(self) -> dict[str, dict]:
         """The development Comparisons of Model choice, by candidate Configuration, in their order."""
         def load():
@@ -342,18 +355,53 @@ def _availability(x: Evidence) -> tuple[list[str], list[str], list[str]]:
     return [name for name in features if name in keep], excluded, not_features
 
 
+def _case_display(x: Evidence) -> Mapping:
+    case = x.copy.get("case_display", {}).get(x.spec.get("workload"), {})
+    if (
+        case
+        and x.declaration.get("data_source") == case["data_source"]
+        and x.declaration.get("target_column") == case["target_column"]
+    ):
+        return case
+    return {}
+
+
 def f_moment(x: Evidence) -> Fill:
-    kept, excluded, _ = _availability(x)
+    kept, excluded, not_features = _availability(x)
     uncertain = [
         name for name, column in x.declaration["columns"].items()
         if column["role"] == "feature" and column["availability"]["value"] in ("unknown", "uncertain")
     ]
     known = [name for name in kept if name not in uncertain]
-    # The Workload declares no timeline of milestones (the old case display): the reading is the case's availability.
-    return _fill(variant="no_timeline", values={
+    values = {
         "n_kept": _derived(x, x.workload_id, "known_columns", len(known), "int"),
         "n_uncertain": _derived(x, x.workload_id, "uncertain_columns", len(uncertain), "int"),
-    }, chart_data={"columns": [
+    }
+    case = _case_display(x)
+    timeline = case.get("timeline")
+    columns = x.declaration["columns"]
+    if (
+        timeline
+        and x.declaration["prediction_moment"] == case["prediction_moment"]
+        and x.declaration.get("split_order_column") == timeline["split_order_column"]
+        and canonical.digest({
+            name: [column["role"], column.get("group"), column["availability"]["value"], column["availability"]["status"]]
+            for name, column in columns.items()
+        }) == timeline["column_signature"]
+    ):
+        decision = (x.rows.get("prediction_time") or {}).get("decision")
+        record = x.decision_record("prediction_time")
+        declared_restatement = x.copy["python"]["prediction_time_pause"]["restatement"]
+        adopted_declared_moment = (
+            record is not None
+            and record["option"] == adoption_label()
+            and record["question"].rsplit("\n\n", 1)[0] == declared_restatement
+        )
+        if decision is None or adopted_declared_moment:
+            return _fill(variant="timeline", values=values, chart_data={
+                **timeline["chart"], "decided": decision is not None,
+            })
+    return _fill(variant="no_timeline", values=values, chart_data={"columns": [
         {"name": name, "state": "uncertain" if name in uncertain else "kept" if name in kept else "excluded"}
         for name in [*kept, *excluded]
     ]})
@@ -381,9 +429,15 @@ def _strata(x: Evidence) -> dict:
 
 
 def f_split_sealed(x: Evidence) -> Fill:
-    # The Workload records the draw's counts, not its bands of the target: the old "recorded" reading.
-    return _fill(variant="recorded", values={"sealed": x.sealed_value(), "development": x.dev_value()},
-                 chart_data=_strata(x))
+    values = {"sealed": x.sealed_value(), "development": x.dev_value()}
+    data = _strata(x)
+    draw = _case_display(x).get("sealed_draw")
+    # A replay can use the same Case with another assignment. The declared draw describes only its pinned assignment.
+    if draw and draw["memberships_sha256"] == x.declaration["memberships"]["sha256"]:
+        values["bins"] = _derived(x, x.workload_id, "sealed_draw_bins", draw["bins"], "int")
+        data.update(method=draw["method"], bins=draw["bins"], strata=draw["strata"])
+        return _fill(variant="strata", values=values, chart_data=data)
+    return _fill(variant="recorded", values=values, chart_data=data)
 
 
 def f_split_folds(x: Evidence) -> Fill:
@@ -1050,7 +1104,6 @@ def _question(x: Evidence, spec: Mapping, n: int) -> dict:
 def decision_words(x: Evidence, step: str) -> dict | None:
     """The card's Decision (`DECISION_KEYS`): the person's words, the basis and who decided. A Continue that answers an
     action pause is not a decision of the old cards, which had none for these steps."""
-    from ...core import decisions
     from ...core.journey import decision_basis
     from .journey import proposal_value
 
@@ -1058,8 +1111,7 @@ def decision_words(x: Evidence, step: str) -> dict | None:
     summary = row.get("decision")
     if summary is None or summary["option_id"] == "continue":
         return None
-    record = next((item for item in decisions.history(x.study, question_id=f"journey:{step}")
-                   if item["decision_id"] == summary["decision_id"]), None)
+    record = x.decision_record(step)
     if record is None:
         return None
     words = record.get("words")

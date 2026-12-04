@@ -263,30 +263,154 @@
      "data": {
       "columns": [
        {
+        "column": "mpg",
+        "group": "Outcome",
+        "known_at": "measured",
+        "name": "mpg",
+        "reason": "the target, measured after the moment",
+        "state": "not_feature",
+        "uncertain": false
+       },
+       {
+        "column": "cylinders",
+        "group": "Engine",
+        "known_at": "design",
         "name": "cylinders",
-        "state": "kept"
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
        },
        {
+        "column": "displacement",
+        "group": "Engine",
+        "known_at": "design",
         "name": "displacement",
-        "state": "kept"
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
        },
        {
+        "column": "horsepower",
+        "group": "Engine",
+        "known_at": "design",
         "name": "horsepower",
-        "state": "kept"
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
        },
        {
-        "name": "origin",
-        "state": "kept"
-       },
-       {
+        "column": "weight",
+        "group": "Body and performance",
+        "known_at": "body",
         "name": "weight",
-        "state": "kept"
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
        },
        {
+        "column": "acceleration",
+        "group": "Body and performance",
+        "known_at": null,
         "name": "acceleration",
-        "state": "uncertain"
+        "reason": "availability at the prediction moment not documented",
+        "state": "excluded",
+        "uncertain": true
+       },
+       {
+        "column": "model_year",
+        "group": "Model",
+        "known_at": null,
+        "name": "model year",
+        "reason": "orders the split, not a variable",
+        "state": "not_feature",
+        "uncertain": false
+       },
+       {
+        "column": "origin",
+        "group": "Model",
+        "known_at": "design",
+        "name": "origin",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "car_name",
+        "group": "Model",
+        "known_at": null,
+        "name": "car name",
+        "reason": "an identifier: a name does not carry over to another row",
+        "state": "not_feature",
+        "uncertain": false
        }
-      ]
+      ],
+      "decided": false,
+      "milestones": [
+       {
+        "id": "design",
+        "label": "Engine designed"
+       },
+       {
+        "id": "body",
+        "label": "Body and weight fixed"
+       },
+       {
+        "id": "tests",
+        "label": "Performance tests"
+       },
+       {
+        "id": "measured",
+        "label": "Fuel use measured"
+       }
+      ],
+      "moment_after": "body",
+      "positions": [
+       {
+        "after": "design",
+        "dropped": [
+         "weight"
+        ],
+        "kept": [
+         "cylinders",
+         "displacement",
+         "horsepower",
+         "origin"
+        ],
+        "uncertain": [
+         "acceleration"
+        ]
+       },
+       {
+        "after": "body",
+        "dropped": [],
+        "kept": [
+         "cylinders",
+         "displacement",
+         "horsepower",
+         "weight",
+         "origin"
+        ],
+        "uncertain": [
+         "acceleration"
+        ]
+       },
+       {
+        "after": "tests",
+        "dropped": [],
+        "kept": [
+         "cylinders",
+         "displacement",
+         "horsepower",
+         "weight",
+         "origin"
+        ],
+        "uncertain": [
+         "acceleration"
+        ]
+       }
+      ],
+      "slider": true,
+      "status": "scenario_assumption"
      },
      "illustrative": true,
      "kind": "moment_timeline",
@@ -299,30 +423,154 @@
       "chart_data": {
        "columns": [
         {
+         "column": "mpg",
+         "group": "Outcome",
+         "known_at": "measured",
+         "name": "mpg",
+         "reason": "the target, measured after the moment",
+         "state": "not_feature",
+         "uncertain": false
+        },
+        {
+         "column": "cylinders",
+         "group": "Engine",
+         "known_at": "design",
          "name": "cylinders",
-         "state": "kept"
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
         },
         {
+         "column": "displacement",
+         "group": "Engine",
+         "known_at": "design",
          "name": "displacement",
-         "state": "kept"
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
         },
         {
+         "column": "horsepower",
+         "group": "Engine",
+         "known_at": "design",
          "name": "horsepower",
-         "state": "kept"
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
         },
         {
-         "name": "origin",
-         "state": "kept"
-        },
-        {
+         "column": "weight",
+         "group": "Body and performance",
+         "known_at": "body",
          "name": "weight",
-         "state": "kept"
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
         },
         {
+         "column": "acceleration",
+         "group": "Body and performance",
+         "known_at": null,
          "name": "acceleration",
-         "state": "uncertain"
+         "reason": "availability at the prediction moment not documented",
+         "state": "excluded",
+         "uncertain": true
+        },
+        {
+         "column": "model_year",
+         "group": "Model",
+         "known_at": null,
+         "name": "model year",
+         "reason": "orders the split, not a variable",
+         "state": "not_feature",
+         "uncertain": false
+        },
+        {
+         "column": "origin",
+         "group": "Model",
+         "known_at": "design",
+         "name": "origin",
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
+        },
+        {
+         "column": "car_name",
+         "group": "Model",
+         "known_at": null,
+         "name": "car name",
+         "reason": "an identifier: a name does not carry over to another row",
+         "state": "not_feature",
+         "uncertain": false
         }
-       ]
+       ],
+       "decided": false,
+       "milestones": [
+        {
+         "id": "design",
+         "label": "Engine designed"
+        },
+        {
+         "id": "body",
+         "label": "Body and weight fixed"
+        },
+        {
+         "id": "tests",
+         "label": "Performance tests"
+        },
+        {
+         "id": "measured",
+         "label": "Fuel use measured"
+        }
+       ],
+       "moment_after": "body",
+       "positions": [
+        {
+         "after": "design",
+         "dropped": [
+          "weight"
+         ],
+         "kept": [
+          "cylinders",
+          "displacement",
+          "horsepower",
+          "origin"
+         ],
+         "uncertain": [
+          "acceleration"
+         ]
+        },
+        {
+         "after": "body",
+         "dropped": [],
+         "kept": [
+          "cylinders",
+          "displacement",
+          "horsepower",
+          "weight",
+          "origin"
+         ],
+         "uncertain": [
+          "acceleration"
+         ]
+        },
+        {
+         "after": "tests",
+         "dropped": [],
+         "kept": [
+          "cylinders",
+          "displacement",
+          "horsepower",
+          "weight",
+          "origin"
+         ],
+         "uncertain": [
+          "acceleration"
+         ]
+        }
+       ],
+       "slider": true,
+       "status": "scenario_assumption"
       },
       "cites": [
        {
@@ -352,11 +600,11 @@
       "n": 1,
       "other_charts": [],
       "reading": {
-       "cannot": "The case declares the availability; nothing in the data proves it.",
-       "conclude": "The moment fixes the list of allowed columns; a column known after it would be a leak.",
+       "cannot": "These milestones are a hypothesis of the scenario, not a fact of the data; the timeline does not prove when each column was known.",
+       "conclude": "The moment fixes the list of allowed columns; a column known after it would be a leak, information the model would not have when it serves.",
        "see": [
         {
-         "text": "By the case's availability, known columns: "
+         "text": "At the proposed moment, known columns: "
         },
         {
          "format": "int",
@@ -366,7 +614,7 @@
          "value": 5
         },
         {
-         "text": "; undocumented columns: "
+         "text": "; columns of the question-mark lane: "
         },
         {
          "format": "int",
@@ -376,7 +624,7 @@
          "value": 1
         },
         {
-         "text": "."
+         "text": ". The target is measured only at the last milestone."
         }
        ]
       },
