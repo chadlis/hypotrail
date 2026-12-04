@@ -59,60 +59,10 @@
         ]
       },
       "01-discover_data review": {
-        "differences": [
-          {
-            "index": 45,
-            "buildIndex": 45,
-            "anchor": "now",
-            "check": "text",
-            "build": "By the case's availability, known columns: ; undocumented columns: .",
-            "reference": "At the proposed moment, known columns: ; columns of the question-mark lane: . The target is measured only at the last milestone."
-          },
-          {
-            "index": 52,
-            "buildIndex": 52,
-            "anchor": "now",
-            "check": "text",
-            "build": "The moment fixes the list of allowed columns; a column known after it would be a leak.",
-            "reference": "The moment fixes the list of allowed columns; a column known after it would be a leak, information the model would not have when it serves."
-          },
-          {
-            "index": 55,
-            "buildIndex": 55,
-            "anchor": "now",
-            "check": "text",
-            "build": "The case declares the availability; nothing in the data proves it.",
-            "reference": "These milestones are a hypothesis of the scenario, not a fact of the data; the timeline does not prove when each column was known."
-          }
-        ]
+        "differences": []
       },
       "02-prediction_time current": {
-        "differences": [
-          {
-            "index": 45,
-            "buildIndex": 45,
-            "anchor": "now",
-            "check": "text",
-            "build": "By the case's availability, known columns: ; undocumented columns: .",
-            "reference": "At the proposed moment, known columns: ; columns of the question-mark lane: . The target is measured only at the last milestone."
-          },
-          {
-            "index": 52,
-            "buildIndex": 52,
-            "anchor": "now",
-            "check": "text",
-            "build": "The moment fixes the list of allowed columns; a column known after it would be a leak.",
-            "reference": "The moment fixes the list of allowed columns; a column known after it would be a leak, information the model would not have when it serves."
-          },
-          {
-            "index": 55,
-            "buildIndex": 55,
-            "anchor": "now",
-            "check": "text",
-            "build": "The case declares the availability; nothing in the data proves it.",
-            "reference": "These milestones are a hypothesis of the scenario, not a fact of the data; the timeline does not prove when each column was known."
-          }
-        ]
+        "differences": []
       },
       "02-prediction_time review": {
         "differences": []
@@ -1192,30 +1142,6 @@
               "values": {},
               "text": "1 change"
             }
-          },
-          {
-            "index": 86,
-            "buildIndex": 83,
-            "anchor": "now",
-            "check": "text",
-            "build": "By the case's availability, known columns: ; undocumented columns: .",
-            "reference": "At the proposed moment, known columns: ; columns of the question-mark lane: . The target is measured only at the last milestone."
-          },
-          {
-            "index": 93,
-            "buildIndex": 90,
-            "anchor": "now",
-            "check": "text",
-            "build": "The moment fixes the list of allowed columns; a column known after it would be a leak.",
-            "reference": "The moment fixes the list of allowed columns; a column known after it would be a leak, information the model would not have when it serves."
-          },
-          {
-            "index": 96,
-            "buildIndex": 93,
-            "anchor": "now",
-            "check": "text",
-            "build": "The case declares the availability; nothing in the data proves it.",
-            "reference": "These milestones are a hypothesis of the scenario, not a fact of the data; the timeline does not prove when each column was known."
           }
         ]
       },
@@ -2618,7 +2544,7 @@
               "buildIndex": 38,
               "anchor": "now",
               "check": "text",
-              "build": "The first variant · penalty chosen by nested cross-validation",
+              "build": "The first variant \u00b7 penalty chosen by nested cross-validation",
               "reference": "Change something"
             },
             {
@@ -2626,7 +2552,7 @@
               "buildIndex": 39,
               "anchor": "now",
               "check": "text",
-              "build": "The second variant · an Explainable Boosting Machine",
+              "build": "The second variant \u00b7 an Explainable Boosting Machine",
               "reference": "Explain first"
             },
             {
@@ -2824,7 +2750,7 @@
               "buildIndex": 79,
               "anchor": "now",
               "check": "text",
-              "build": "The first variant · penalty chosen by nested cross-validation",
+              "build": "The first variant \u00b7 penalty chosen by nested cross-validation",
               "reference": "Change something"
             },
             {
@@ -2832,7 +2758,7 @@
               "buildIndex": 80,
               "anchor": "now",
               "check": "text",
-              "build": "The second variant · an Explainable Boosting Machine",
+              "build": "The second variant \u00b7 an Explainable Boosting Machine",
               "reference": "Explain first"
             },
             {
