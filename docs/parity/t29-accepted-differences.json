@@ -28,8 +28,8 @@
       "01-discover_data current": {
         "differences": [
           {
-            "index": 41,
-            "buildIndex": 41,
+            "index": 50,
+            "buildIndex": 50,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -38,7 +38,7 @@
           },
           {
             "index": null,
-            "buildIndex": 69,
+            "buildIndex": 78,
             "anchor": "now",
             "check": "structure",
             "build": "p.sc-pending[data-status]",
@@ -73,8 +73,8 @@
       "03-feature_availability review": {
         "differences": [
           {
-            "index": 9,
-            "buildIndex": 9,
+            "index": 16,
+            "buildIndex": 16,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -82,8 +82,8 @@
             "reference": "80"
           },
           {
-            "index": 9,
-            "buildIndex": 9,
+            "index": 16,
+            "buildIndex": 16,
             "anchor": "now",
             "check": "number",
             "numberIndex": 1,
@@ -91,8 +91,8 @@
             "reference": "318"
           },
           {
-            "index": 42,
-            "buildIndex": 42,
+            "index": 49,
+            "buildIndex": 49,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -100,16 +100,16 @@
             "reference": "318"
           },
           {
-            "index": 50,
-            "buildIndex": 50,
+            "index": 57,
+            "buildIndex": 57,
             "anchor": "now",
             "check": "text",
             "build": "The  sealed rows were drawn when the study was created; the  others are the development rows. The draw is recorded, not drawn here.",
             "reference": "The  sealed rows were drawn at random within  bands of the target; the  others are the development rows."
           },
           {
-            "index": 52,
-            "buildIndex": 52,
+            "index": 59,
+            "buildIndex": 59,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -117,7 +117,7 @@
             "reference": "80"
           },
           {
-            "index": 54,
+            "index": 61,
             "buildIndex": null,
             "anchor": "now",
             "check": "structure",
@@ -137,7 +137,7 @@
             }
           },
           {
-            "index": 55,
+            "index": 62,
             "buildIndex": null,
             "anchor": "now",
             "check": "structure",
@@ -153,8 +153,8 @@
             }
           },
           {
-            "index": 56,
-            "buildIndex": 54,
+            "index": 63,
+            "buildIndex": 61,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -162,24 +162,24 @@
             "reference": "318"
           },
           {
-            "index": 59,
-            "buildIndex": 57,
+            "index": 66,
+            "buildIndex": 64,
             "anchor": "now",
             "check": "text",
             "build": "No step of the study has read the sealed rows; they stay aside for the final test.",
             "reference": "The final test covers the whole range of the target; its figure will not come from an easy corner of the data."
           },
           {
-            "index": 62,
-            "buildIndex": 60,
+            "index": 69,
+            "buildIndex": 67,
             "anchor": "now",
             "check": "text",
             "build": "The record does not show the counts per band of the target.",
             "reference": "The sealed rows come from the same period as the others and say nothing of later rows. The drawing shows no target value."
           },
           {
-            "index": 77,
-            "buildIndex": 75,
+            "index": 84,
+            "buildIndex": 82,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -187,8 +187,8 @@
             "reference": "318"
           },
           {
-            "index": 81,
-            "buildIndex": 79,
+            "index": 88,
+            "buildIndex": 86,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -200,8 +200,8 @@
       "04-split current": {
         "differences": [
           {
-            "index": 9,
-            "buildIndex": 9,
+            "index": 16,
+            "buildIndex": 16,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -209,8 +209,8 @@
             "reference": "80"
           },
           {
-            "index": 9,
-            "buildIndex": 9,
+            "index": 16,
+            "buildIndex": 16,
             "anchor": "now",
             "check": "number",
             "numberIndex": 1,
@@ -218,8 +218,8 @@
             "reference": "318"
           },
           {
-            "index": 42,
-            "buildIndex": 42,
+            "index": 49,
+            "buildIndex": 49,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -227,16 +227,16 @@
             "reference": "318"
           },
           {
-            "index": 50,
-            "buildIndex": 50,
+            "index": 57,
+            "buildIndex": 57,
             "anchor": "now",
             "check": "text",
             "build": "The  sealed rows were drawn when the study was created; the  others are the development rows. The draw is recorded, not drawn here.",
             "reference": "The  sealed rows were drawn at random within  bands of the target; the  others are the development rows."
           },
           {
-            "index": 52,
-            "buildIndex": 52,
+            "index": 59,
+            "buildIndex": 59,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -244,7 +244,7 @@
             "reference": "80"
           },
           {
-            "index": 54,
+            "index": 61,
             "buildIndex": null,
             "anchor": "now",
             "check": "structure",
@@ -264,7 +264,7 @@
             }
           },
           {
-            "index": 55,
+            "index": 62,
             "buildIndex": null,
             "anchor": "now",
             "check": "structure",
@@ -280,8 +280,8 @@
             }
           },
           {
-            "index": 56,
-            "buildIndex": 54,
+            "index": 63,
+            "buildIndex": 61,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -289,24 +289,24 @@
             "reference": "318"
           },
           {
-            "index": 59,
-            "buildIndex": 57,
+            "index": 66,
+            "buildIndex": 64,
             "anchor": "now",
             "check": "text",
             "build": "No step of the study has read the sealed rows; they stay aside for the final test.",
             "reference": "The final test covers the whole range of the target; its figure will not come from an easy corner of the data."
           },
           {
-            "index": 62,
-            "buildIndex": 60,
+            "index": 69,
+            "buildIndex": 67,
             "anchor": "now",
             "check": "text",
             "build": "The record does not show the counts per band of the target.",
             "reference": "The sealed rows come from the same period as the others and say nothing of later rows. The drawing shows no target value."
           },
           {
-            "index": 77,
-            "buildIndex": 75,
+            "index": 84,
+            "buildIndex": 82,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -314,8 +314,8 @@
             "reference": "318"
           },
           {
-            "index": 81,
-            "buildIndex": 79,
+            "index": 88,
+            "buildIndex": 86,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -339,8 +339,8 @@
       "06-success_criterion review": {
         "differences": [
           {
-            "index": 34,
-            "buildIndex": 34,
+            "index": 47,
+            "buildIndex": 47,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -352,8 +352,8 @@
       "07-structural_eda current": {
         "differences": [
           {
-            "index": 34,
-            "buildIndex": 34,
+            "index": 47,
+            "buildIndex": 47,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -365,8 +365,8 @@
       "07-structural_eda review": {
         "differences": [
           {
-            "index": 42,
-            "buildIndex": 42,
+            "index": 63,
+            "buildIndex": 63,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -374,8 +374,8 @@
             "reference": "318"
           },
           {
-            "index": 52,
-            "buildIndex": 52,
+            "index": 73,
+            "buildIndex": 73,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -383,8 +383,8 @@
             "reference": "1.05"
           },
           {
-            "index": 61,
-            "buildIndex": 61,
+            "index": 82,
+            "buildIndex": 82,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -392,8 +392,8 @@
             "reference": "17"
           },
           {
-            "index": 82,
-            "buildIndex": 82,
+            "index": 103,
+            "buildIndex": 103,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -405,8 +405,8 @@
       "08-preprocessing current": {
         "differences": [
           {
-            "index": 42,
-            "buildIndex": 42,
+            "index": 63,
+            "buildIndex": 63,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -414,8 +414,8 @@
             "reference": "318"
           },
           {
-            "index": 52,
-            "buildIndex": 52,
+            "index": 73,
+            "buildIndex": 73,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -423,8 +423,8 @@
             "reference": "1.05"
           },
           {
-            "index": 61,
-            "buildIndex": 61,
+            "index": 82,
+            "buildIndex": 82,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -432,8 +432,8 @@
             "reference": "17"
           },
           {
-            "index": 82,
-            "buildIndex": 82,
+            "index": 103,
+            "buildIndex": 103,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -445,8 +445,8 @@
       "08-preprocessing review": {
         "differences": [
           {
-            "index": 37,
-            "buildIndex": 37,
+            "index": 53,
+            "buildIndex": 53,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -454,8 +454,8 @@
             "reference": "318"
           },
           {
-            "index": 37,
-            "buildIndex": 37,
+            "index": 53,
+            "buildIndex": 53,
             "anchor": "now",
             "check": "number",
             "numberIndex": 1,
@@ -467,51 +467,6 @@
       "09-train_eda current": {
         "differences": [
           {
-            "index": 46,
-            "buildIndex": 46,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "400",
-            "reference": "318"
-          },
-          {
-            "index": 46,
-            "buildIndex": 46,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 1,
-            "build": "7",
-            "reference": "8"
-          },
-          {
-            "index": 56,
-            "buildIndex": 56,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "15.9",
-            "reference": "9.0"
-          },
-          {
-            "index": 58,
-            "buildIndex": 58,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "84.8",
-            "reference": "46.6"
-          },
-          {
-            "index": 60,
-            "buildIndex": 60,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "38.6",
-            "reference": "23.0"
-          },
-          {
             "index": 62,
             "buildIndex": 62,
             "anchor": "now",
@@ -521,8 +476,53 @@
             "reference": "318"
           },
           {
-            "index": 67,
-            "buildIndex": 67,
+            "index": 62,
+            "buildIndex": 62,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "8"
+          },
+          {
+            "index": 72,
+            "buildIndex": 72,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "15.9",
+            "reference": "9.0"
+          },
+          {
+            "index": 74,
+            "buildIndex": 74,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "84.8",
+            "reference": "46.6"
+          },
+          {
+            "index": 76,
+            "buildIndex": 76,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "38.6",
+            "reference": "23.0"
+          },
+          {
+            "index": 78,
+            "buildIndex": 78,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 83,
+            "buildIndex": 83,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -530,8 +530,8 @@
             "reference": "17.1"
           },
           {
-            "index": 69,
-            "buildIndex": 69,
+            "index": 85,
+            "buildIndex": 85,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -539,8 +539,8 @@
             "reference": "29.0"
           },
           {
-            "index": 71,
-            "buildIndex": 71,
+            "index": 87,
+            "buildIndex": 87,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -548,8 +548,8 @@
             "reference": "23.5"
           },
           {
-            "index": 75,
-            "buildIndex": 75,
+            "index": 91,
+            "buildIndex": 91,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -557,16 +557,16 @@
             "reference": "21"
           },
           {
-            "index": 89,
-            "buildIndex": 89,
+            "index": 105,
+            "buildIndex": 105,
             "anchor": "now",
             "check": "text",
             "build": "Along horsepower, the mean of mpg goes from  in the lowest band to  in the highest.",
             "reference": "Along weight, the mean of mpg goes from  in the lowest band to  in the highest."
           },
           {
-            "index": 91,
-            "buildIndex": 91,
+            "index": 107,
+            "buildIndex": 107,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -574,8 +574,8 @@
             "reference": "33.2"
           },
           {
-            "index": 93,
-            "buildIndex": 93,
+            "index": 109,
+            "buildIndex": 109,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -583,8 +583,8 @@
             "reference": "14.3"
           },
           {
-            "index": 100,
-            "buildIndex": 100,
+            "index": 116,
+            "buildIndex": 116,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -592,16 +592,16 @@
             "reference": "31"
           },
           {
-            "index": 114,
-            "buildIndex": 114,
+            "index": 130,
+            "buildIndex": 130,
             "anchor": "now",
             "check": "text",
             "build": " pairs of predictors reach  or more in absolute value; the strongest, cylinders and origin, reach .",
             "reference": " pairs of predictors reach  or more in absolute value; the strongest, displacement and weight, reach ."
           },
           {
-            "index": 116,
-            "buildIndex": 116,
+            "index": 132,
+            "buildIndex": 132,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -609,8 +609,8 @@
             "reference": "6"
           },
           {
-            "index": 120,
-            "buildIndex": 120,
+            "index": 136,
+            "buildIndex": 136,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -618,8 +618,8 @@
             "reference": "0.94"
           },
           {
-            "index": 127,
-            "buildIndex": 127,
+            "index": 143,
+            "buildIndex": 143,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -631,8 +631,8 @@
       "09-train_eda review": {
         "differences": [
           {
-            "index": 49,
-            "buildIndex": 49,
+            "index": 65,
+            "buildIndex": 65,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -640,8 +640,8 @@
             "reference": "318"
           },
           {
-            "index": 49,
-            "buildIndex": 49,
+            "index": 65,
+            "buildIndex": 65,
             "anchor": "now",
             "check": "number",
             "numberIndex": 1,
@@ -649,16 +649,16 @@
             "reference": "9"
           },
           {
-            "index": 57,
-            "buildIndex": 57,
+            "index": 73,
+            "buildIndex": 73,
             "anchor": "now",
             "check": "text",
             "build": "Along weight, the mean residual by band goes from  to  mpg.",
             "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
           },
           {
-            "index": 59,
-            "buildIndex": 59,
+            "index": 75,
+            "buildIndex": 75,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -666,8 +666,8 @@
             "reference": "-2.4"
           },
           {
-            "index": 61,
-            "buildIndex": 61,
+            "index": 77,
+            "buildIndex": 77,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -675,8 +675,8 @@
             "reference": "2.0"
           },
           {
-            "index": 70,
-            "buildIndex": 70,
+            "index": 86,
+            "buildIndex": 86,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -688,8 +688,8 @@
       "10-models current": {
         "differences": [
           {
-            "index": 49,
-            "buildIndex": 49,
+            "index": 65,
+            "buildIndex": 65,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -697,8 +697,8 @@
             "reference": "318"
           },
           {
-            "index": 49,
-            "buildIndex": 49,
+            "index": 65,
+            "buildIndex": 65,
             "anchor": "now",
             "check": "number",
             "numberIndex": 1,
@@ -706,16 +706,16 @@
             "reference": "9"
           },
           {
-            "index": 57,
-            "buildIndex": 57,
+            "index": 73,
+            "buildIndex": 73,
             "anchor": "now",
             "check": "text",
             "build": "Along weight, the mean residual by band goes from  to  mpg.",
             "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
           },
           {
-            "index": 59,
-            "buildIndex": 59,
+            "index": 75,
+            "buildIndex": 75,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -723,8 +723,8 @@
             "reference": "-2.4"
           },
           {
-            "index": 61,
-            "buildIndex": 61,
+            "index": 77,
+            "buildIndex": 77,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -732,8 +732,8 @@
             "reference": "2.0"
           },
           {
-            "index": 70,
-            "buildIndex": 70,
+            "index": 86,
+            "buildIndex": 86,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -745,8 +745,8 @@
       "10-models review": {
         "differences": [
           {
-            "index": 49,
-            "buildIndex": 49,
+            "index": 65,
+            "buildIndex": 65,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -754,8 +754,8 @@
             "reference": "318"
           },
           {
-            "index": 49,
-            "buildIndex": 49,
+            "index": 65,
+            "buildIndex": 65,
             "anchor": "now",
             "check": "number",
             "numberIndex": 1,
@@ -763,16 +763,16 @@
             "reference": "9"
           },
           {
-            "index": 57,
-            "buildIndex": 57,
+            "index": 73,
+            "buildIndex": 73,
             "anchor": "now",
             "check": "text",
             "build": "Along weight, the mean residual by band goes from  to  mpg.",
             "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
           },
           {
-            "index": 59,
-            "buildIndex": 59,
+            "index": 75,
+            "buildIndex": 75,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -780,8 +780,8 @@
             "reference": "-2.4"
           },
           {
-            "index": 61,
-            "buildIndex": 61,
+            "index": 77,
+            "buildIndex": 77,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -789,8 +789,8 @@
             "reference": "2.0"
           },
           {
-            "index": 70,
-            "buildIndex": 70,
+            "index": 86,
+            "buildIndex": 86,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -802,8 +802,8 @@
       "11-model_variant current": {
         "differences": [
           {
-            "index": 49,
-            "buildIndex": 49,
+            "index": 65,
+            "buildIndex": 65,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -811,8 +811,8 @@
             "reference": "318"
           },
           {
-            "index": 49,
-            "buildIndex": 49,
+            "index": 65,
+            "buildIndex": 65,
             "anchor": "now",
             "check": "number",
             "numberIndex": 1,
@@ -820,16 +820,16 @@
             "reference": "9"
           },
           {
-            "index": 57,
-            "buildIndex": 57,
+            "index": 73,
+            "buildIndex": 73,
             "anchor": "now",
             "check": "text",
             "build": "Along weight, the mean residual by band goes from  to  mpg.",
             "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
           },
           {
-            "index": 59,
-            "buildIndex": 59,
+            "index": 75,
+            "buildIndex": 75,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -837,8 +837,8 @@
             "reference": "-2.4"
           },
           {
-            "index": 61,
-            "buildIndex": 61,
+            "index": 77,
+            "buildIndex": 77,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -846,8 +846,8 @@
             "reference": "2.0"
           },
           {
-            "index": 70,
-            "buildIndex": 70,
+            "index": 86,
+            "buildIndex": 86,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -859,8 +859,8 @@
       "11-model_variant review": {
         "differences": [
           {
-            "index": 41,
-            "buildIndex": 41,
+            "index": 54,
+            "buildIndex": 54,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -868,8 +868,8 @@
             "reference": "318"
           },
           {
-            "index": 41,
-            "buildIndex": 41,
+            "index": 54,
+            "buildIndex": 54,
             "anchor": "now",
             "check": "number",
             "numberIndex": 1,
@@ -881,8 +881,8 @@
       "12-model_choice current": {
         "differences": [
           {
-            "index": 49,
-            "buildIndex": 49,
+            "index": 62,
+            "buildIndex": 62,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -890,8 +890,8 @@
             "reference": "318"
           },
           {
-            "index": 49,
-            "buildIndex": 49,
+            "index": 62,
+            "buildIndex": 62,
             "anchor": "now",
             "check": "number",
             "numberIndex": 1,
@@ -899,8 +899,8 @@
             "reference": "10"
           },
           {
-            "index": 59,
-            "buildIndex": 59,
+            "index": 72,
+            "buildIndex": 72,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -908,8 +908,8 @@
             "reference": "3.40"
           },
           {
-            "index": 61,
-            "buildIndex": 61,
+            "index": 74,
+            "buildIndex": 74,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -917,8 +917,8 @@
             "reference": "3.70"
           },
           {
-            "index": 70,
-            "buildIndex": 70,
+            "index": 83,
+            "buildIndex": 83,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -926,8 +926,8 @@
             "reference": "0.04"
           },
           {
-            "index": 71,
-            "buildIndex": 71,
+            "index": 84,
+            "buildIndex": 84,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -935,8 +935,8 @@
             "reference": "57"
           },
           {
-            "index": 87,
-            "buildIndex": 87,
+            "index": 100,
+            "buildIndex": 100,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -944,8 +944,8 @@
             "reference": "4.01"
           },
           {
-            "index": 89,
-            "buildIndex": 89,
+            "index": 102,
+            "buildIndex": 102,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -953,8 +953,8 @@
             "reference": "0.61"
           },
           {
-            "index": 99,
-            "buildIndex": 99,
+            "index": 112,
+            "buildIndex": 112,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -966,8 +966,8 @@
       "12-model_choice review": {
         "differences": [
           {
-            "index": 9,
-            "buildIndex": 9,
+            "index": 17,
+            "buildIndex": 17,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -975,8 +975,8 @@
             "reference": "318"
           },
           {
-            "index": 9,
-            "buildIndex": 9,
+            "index": 17,
+            "buildIndex": 17,
             "anchor": "now",
             "check": "number",
             "numberIndex": 1,
@@ -984,8 +984,8 @@
             "reference": "80"
           },
           {
-            "index": 39,
-            "buildIndex": 47,
+            "index": 47,
+            "buildIndex": 55,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -993,8 +993,8 @@
             "reference": "80"
           },
           {
-            "index": 47,
-            "buildIndex": 55,
+            "index": 55,
+            "buildIndex": 63,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1006,8 +1006,8 @@
       "13-final_test current": {
         "differences": [
           {
-            "index": 9,
-            "buildIndex": 9,
+            "index": 17,
+            "buildIndex": 17,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1015,8 +1015,8 @@
             "reference": "318"
           },
           {
-            "index": 9,
-            "buildIndex": 9,
+            "index": 17,
+            "buildIndex": 17,
             "anchor": "now",
             "check": "number",
             "numberIndex": 1,
@@ -1024,8 +1024,8 @@
             "reference": "80"
           },
           {
-            "index": 47,
-            "buildIndex": 47,
+            "index": 55,
+            "buildIndex": 55,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1033,8 +1033,8 @@
             "reference": "80"
           },
           {
-            "index": 55,
-            "buildIndex": 55,
+            "index": 63,
+            "buildIndex": 63,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1048,8 +1048,8 @@
       "01-discover_data": {
         "differences": [
           {
-            "index": 107,
-            "buildIndex": 107,
+            "index": 116,
+            "buildIndex": 116,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1058,7 +1058,7 @@
           },
           {
             "index": null,
-            "buildIndex": 135,
+            "buildIndex": 144,
             "anchor": "now",
             "check": "structure",
             "build": "p.sc-pending[data-status]",
@@ -1278,8 +1278,8 @@
             }
           },
           {
-            "index": 50,
-            "buildIndex": 47,
+            "index": 57,
+            "buildIndex": 54,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1287,8 +1287,8 @@
             "reference": "80"
           },
           {
-            "index": 50,
-            "buildIndex": 47,
+            "index": 57,
+            "buildIndex": 54,
             "anchor": "now",
             "check": "number",
             "numberIndex": 1,
@@ -1296,8 +1296,8 @@
             "reference": "318"
           },
           {
-            "index": 83,
-            "buildIndex": 80,
+            "index": 90,
+            "buildIndex": 87,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1305,16 +1305,16 @@
             "reference": "318"
           },
           {
-            "index": 91,
-            "buildIndex": 88,
+            "index": 98,
+            "buildIndex": 95,
             "anchor": "now",
             "check": "text",
             "build": "The  sealed rows were drawn when the study was created; the  others are the development rows. The draw is recorded, not drawn here.",
             "reference": "The  sealed rows were drawn at random within  bands of the target; the  others are the development rows."
           },
           {
-            "index": 93,
-            "buildIndex": 90,
+            "index": 100,
+            "buildIndex": 97,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1322,7 +1322,7 @@
             "reference": "80"
           },
           {
-            "index": 95,
+            "index": 102,
             "buildIndex": null,
             "anchor": "now",
             "check": "structure",
@@ -1342,7 +1342,7 @@
             }
           },
           {
-            "index": 96,
+            "index": 103,
             "buildIndex": null,
             "anchor": "now",
             "check": "structure",
@@ -1358,8 +1358,8 @@
             }
           },
           {
-            "index": 97,
-            "buildIndex": 92,
+            "index": 104,
+            "buildIndex": 99,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1367,24 +1367,24 @@
             "reference": "318"
           },
           {
-            "index": 100,
-            "buildIndex": 95,
+            "index": 107,
+            "buildIndex": 102,
             "anchor": "now",
             "check": "text",
             "build": "No step of the study has read the sealed rows; they stay aside for the final test.",
             "reference": "The final test covers the whole range of the target; its figure will not come from an easy corner of the data."
           },
           {
-            "index": 103,
-            "buildIndex": 98,
+            "index": 110,
+            "buildIndex": 105,
             "anchor": "now",
             "check": "text",
             "build": "The record does not show the counts per band of the target.",
             "reference": "The sealed rows come from the same period as the others and say nothing of later rows. The drawing shows no target value."
           },
           {
-            "index": 118,
-            "buildIndex": 113,
+            "index": 125,
+            "buildIndex": 120,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1392,8 +1392,8 @@
             "reference": "318"
           },
           {
-            "index": 122,
-            "buildIndex": 117,
+            "index": 129,
+            "buildIndex": 124,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1602,8 +1602,8 @@
             }
           },
           {
-            "index": 75,
-            "buildIndex": 72,
+            "index": 88,
+            "buildIndex": 85,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1678,8 +1678,8 @@
             }
           },
           {
-            "index": 83,
-            "buildIndex": 80,
+            "index": 104,
+            "buildIndex": 101,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1687,8 +1687,8 @@
             "reference": "318"
           },
           {
-            "index": 93,
-            "buildIndex": 90,
+            "index": 114,
+            "buildIndex": 111,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1696,8 +1696,8 @@
             "reference": "1.05"
           },
           {
-            "index": 102,
-            "buildIndex": 99,
+            "index": 123,
+            "buildIndex": 120,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1705,8 +1705,8 @@
             "reference": "17"
           },
           {
-            "index": 123,
-            "buildIndex": 120,
+            "index": 144,
+            "buildIndex": 141,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1781,51 +1781,6 @@
             }
           },
           {
-            "index": 87,
-            "buildIndex": 84,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "400",
-            "reference": "318"
-          },
-          {
-            "index": 87,
-            "buildIndex": 84,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 1,
-            "build": "7",
-            "reference": "8"
-          },
-          {
-            "index": 97,
-            "buildIndex": 94,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "15.9",
-            "reference": "9.0"
-          },
-          {
-            "index": 99,
-            "buildIndex": 96,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "84.8",
-            "reference": "46.6"
-          },
-          {
-            "index": 101,
-            "buildIndex": 98,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "38.6",
-            "reference": "23.0"
-          },
-          {
             "index": 103,
             "buildIndex": 100,
             "anchor": "now",
@@ -1835,8 +1790,53 @@
             "reference": "318"
           },
           {
-            "index": 108,
-            "buildIndex": 105,
+            "index": 103,
+            "buildIndex": 100,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "8"
+          },
+          {
+            "index": 113,
+            "buildIndex": 110,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "15.9",
+            "reference": "9.0"
+          },
+          {
+            "index": 115,
+            "buildIndex": 112,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "84.8",
+            "reference": "46.6"
+          },
+          {
+            "index": 117,
+            "buildIndex": 114,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "38.6",
+            "reference": "23.0"
+          },
+          {
+            "index": 119,
+            "buildIndex": 116,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 124,
+            "buildIndex": 121,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1844,8 +1844,8 @@
             "reference": "17.1"
           },
           {
-            "index": 110,
-            "buildIndex": 107,
+            "index": 126,
+            "buildIndex": 123,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1853,8 +1853,8 @@
             "reference": "29.0"
           },
           {
-            "index": 112,
-            "buildIndex": 109,
+            "index": 128,
+            "buildIndex": 125,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1862,8 +1862,8 @@
             "reference": "23.5"
           },
           {
-            "index": 116,
-            "buildIndex": 113,
+            "index": 132,
+            "buildIndex": 129,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1871,16 +1871,16 @@
             "reference": "21"
           },
           {
-            "index": 130,
-            "buildIndex": 127,
+            "index": 146,
+            "buildIndex": 143,
             "anchor": "now",
             "check": "text",
             "build": "Along horsepower, the mean of mpg goes from  in the lowest band to  in the highest.",
             "reference": "Along weight, the mean of mpg goes from  in the lowest band to  in the highest."
           },
           {
-            "index": 132,
-            "buildIndex": 129,
+            "index": 148,
+            "buildIndex": 145,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1888,8 +1888,8 @@
             "reference": "33.2"
           },
           {
-            "index": 134,
-            "buildIndex": 131,
+            "index": 150,
+            "buildIndex": 147,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1897,8 +1897,8 @@
             "reference": "14.3"
           },
           {
-            "index": 141,
-            "buildIndex": 138,
+            "index": 157,
+            "buildIndex": 154,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1906,16 +1906,16 @@
             "reference": "31"
           },
           {
-            "index": 155,
-            "buildIndex": 152,
+            "index": 171,
+            "buildIndex": 168,
             "anchor": "now",
             "check": "text",
             "build": " pairs of predictors reach  or more in absolute value; the strongest, cylinders and origin, reach .",
             "reference": " pairs of predictors reach  or more in absolute value; the strongest, displacement and weight, reach ."
           },
           {
-            "index": 157,
-            "buildIndex": 154,
+            "index": 173,
+            "buildIndex": 170,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1923,8 +1923,8 @@
             "reference": "6"
           },
           {
-            "index": 161,
-            "buildIndex": 158,
+            "index": 177,
+            "buildIndex": 174,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1932,8 +1932,8 @@
             "reference": "0.94"
           },
           {
-            "index": 168,
-            "buildIndex": 165,
+            "index": 184,
+            "buildIndex": 181,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2008,8 +2008,8 @@
             }
           },
           {
-            "index": 90,
-            "buildIndex": 87,
+            "index": 106,
+            "buildIndex": 103,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2017,8 +2017,8 @@
             "reference": "318"
           },
           {
-            "index": 90,
-            "buildIndex": 87,
+            "index": 106,
+            "buildIndex": 103,
             "anchor": "now",
             "check": "number",
             "numberIndex": 1,
@@ -2026,16 +2026,16 @@
             "reference": "9"
           },
           {
-            "index": 98,
-            "buildIndex": 95,
+            "index": 114,
+            "buildIndex": 111,
             "anchor": "now",
             "check": "text",
             "build": "Along weight, the mean residual by band goes from  to  mpg.",
             "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
           },
           {
-            "index": 100,
-            "buildIndex": 97,
+            "index": 116,
+            "buildIndex": 113,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2043,8 +2043,8 @@
             "reference": "-2.4"
           },
           {
-            "index": 102,
-            "buildIndex": 99,
+            "index": 118,
+            "buildIndex": 115,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2052,8 +2052,8 @@
             "reference": "2.0"
           },
           {
-            "index": 111,
-            "buildIndex": 108,
+            "index": 127,
+            "buildIndex": 124,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2128,8 +2128,8 @@
             }
           },
           {
-            "index": 90,
-            "buildIndex": 87,
+            "index": 106,
+            "buildIndex": 103,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2137,8 +2137,8 @@
             "reference": "318"
           },
           {
-            "index": 90,
-            "buildIndex": 87,
+            "index": 106,
+            "buildIndex": 103,
             "anchor": "now",
             "check": "number",
             "numberIndex": 1,
@@ -2146,16 +2146,16 @@
             "reference": "9"
           },
           {
-            "index": 98,
-            "buildIndex": 95,
+            "index": 114,
+            "buildIndex": 111,
             "anchor": "now",
             "check": "text",
             "build": "Along weight, the mean residual by band goes from  to  mpg.",
             "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
           },
           {
-            "index": 100,
-            "buildIndex": 97,
+            "index": 116,
+            "buildIndex": 113,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2163,8 +2163,8 @@
             "reference": "-2.4"
           },
           {
-            "index": 102,
-            "buildIndex": 99,
+            "index": 118,
+            "buildIndex": 115,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2172,8 +2172,8 @@
             "reference": "2.0"
           },
           {
-            "index": 111,
-            "buildIndex": 108,
+            "index": 127,
+            "buildIndex": 124,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2185,8 +2185,8 @@
       "12-model_choice": {
         "differences": [
           {
-            "index": 90,
-            "buildIndex": 90,
+            "index": 103,
+            "buildIndex": 103,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2194,8 +2194,8 @@
             "reference": "318"
           },
           {
-            "index": 90,
-            "buildIndex": 90,
+            "index": 103,
+            "buildIndex": 103,
             "anchor": "now",
             "check": "number",
             "numberIndex": 1,
@@ -2203,8 +2203,8 @@
             "reference": "10"
           },
           {
-            "index": 100,
-            "buildIndex": 100,
+            "index": 113,
+            "buildIndex": 113,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2212,8 +2212,8 @@
             "reference": "3.40"
           },
           {
-            "index": 102,
-            "buildIndex": 102,
+            "index": 115,
+            "buildIndex": 115,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2221,8 +2221,8 @@
             "reference": "3.70"
           },
           {
-            "index": 111,
-            "buildIndex": 111,
+            "index": 124,
+            "buildIndex": 124,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2230,8 +2230,8 @@
             "reference": "0.04"
           },
           {
-            "index": 112,
-            "buildIndex": 112,
+            "index": 125,
+            "buildIndex": 125,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2239,8 +2239,8 @@
             "reference": "57"
           },
           {
-            "index": 128,
-            "buildIndex": 128,
+            "index": 141,
+            "buildIndex": 141,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2248,8 +2248,8 @@
             "reference": "4.01"
           },
           {
-            "index": 130,
-            "buildIndex": 130,
+            "index": 143,
+            "buildIndex": 143,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2257,8 +2257,8 @@
             "reference": "0.61"
           },
           {
-            "index": 140,
-            "buildIndex": 140,
+            "index": 153,
+            "buildIndex": 153,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2333,8 +2333,8 @@
             }
           },
           {
-            "index": 50,
-            "buildIndex": 47,
+            "index": 58,
+            "buildIndex": 55,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2342,8 +2342,8 @@
             "reference": "318"
           },
           {
-            "index": 50,
-            "buildIndex": 47,
+            "index": 58,
+            "buildIndex": 55,
             "anchor": "now",
             "check": "number",
             "numberIndex": 1,
@@ -2351,8 +2351,8 @@
             "reference": "80"
           },
           {
-            "index": 88,
-            "buildIndex": 85,
+            "index": 96,
+            "buildIndex": 93,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2360,8 +2360,8 @@
             "reference": "80"
           },
           {
-            "index": 96,
-            "buildIndex": 93,
+            "index": 104,
+            "buildIndex": 101,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2383,7 +2383,7 @@
           "12-model_choice review": [
             {
               "index": null,
-              "buildIndex": 67,
+              "buildIndex": 75,
               "anchor": "now",
               "check": "structure",
               "build": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
@@ -2406,7 +2406,7 @@
             },
             {
               "index": null,
-              "buildIndex": 68,
+              "buildIndex": 76,
               "anchor": "now",
               "check": "structure",
               "build": "summary[data-focus-id]",
@@ -2438,7 +2438,7 @@
           "12-model_choice review": [
             {
               "index": null,
-              "buildIndex": 21,
+              "buildIndex": 29,
               "anchor": "now",
               "check": "structure",
               "build": "p.ht-who",
@@ -2456,7 +2456,7 @@
             },
             {
               "index": null,
-              "buildIndex": 22,
+              "buildIndex": 30,
               "anchor": "now",
               "check": "structure",
               "build": "h3.ht-question[data-question=]",
@@ -2478,7 +2478,7 @@
             },
             {
               "index": null,
-              "buildIndex": 23,
+              "buildIndex": 31,
               "anchor": "now",
               "check": "structure",
               "build": "span[data-verbatim]",
@@ -2496,7 +2496,7 @@
             },
             {
               "index": null,
-              "buildIndex": 24,
+              "buildIndex": 32,
               "anchor": "now",
               "check": "structure",
               "build": "ul.ht-opts[data-options]",
@@ -2516,7 +2516,7 @@
             },
             {
               "index": null,
-              "buildIndex": 25,
+              "buildIndex": 33,
               "anchor": "now",
               "check": "structure",
               "build": "li.ht-opts-lead",
@@ -2534,7 +2534,7 @@
             },
             {
               "index": null,
-              "buildIndex": 26,
+              "buildIndex": 34,
               "anchor": "now",
               "check": "structure",
               "build": "li[data-option]",
@@ -2552,7 +2552,7 @@
             },
             {
               "index": null,
-              "buildIndex": 27,
+              "buildIndex": 35,
               "anchor": "now",
               "check": "structure",
               "build": "li[data-option]",
@@ -2570,7 +2570,7 @@
             },
             {
               "index": null,
-              "buildIndex": 28,
+              "buildIndex": 36,
               "anchor": "now",
               "check": "structure",
               "build": "li[data-option]",
@@ -2589,6 +2589,138 @@
           ]
         },
         "document": {}
+      }
+    },
+    {
+      "ticket": 561,
+      "ownerDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7382366847",
+      "provisionalDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586",
+      "reason": "The partition and sealed pictures of block 1 draw the read's declared memberships, 400 development and 40 sealed rows, where the twin draws the pinned Case's 318 and 80: the synthetic walk writes its own memberships. Accepted under option C where these counts appear in text; in the pictures, provisional, owner sign-off at final review (D-974).",
+      "observations": {
+        "now": {
+          "03-feature_availability review": [
+            {
+              "index": 10,
+              "buildIndex": 10,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 12,
+              "buildIndex": 12,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "80"
+            }
+          ],
+          "04-split current": [
+            {
+              "index": 10,
+              "buildIndex": 10,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 12,
+              "buildIndex": 12,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "80"
+            }
+          ],
+          "12-model_choice review": [
+            {
+              "index": 10,
+              "buildIndex": 10,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 12,
+              "buildIndex": 12,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "80"
+            }
+          ],
+          "13-final_test current": [
+            {
+              "index": 10,
+              "buildIndex": 10,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 12,
+              "buildIndex": 12,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "80"
+            }
+          ]
+        },
+        "document": {
+          "04-split": [
+            {
+              "index": 51,
+              "buildIndex": 48,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 53,
+              "buildIndex": 50,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "80"
+            }
+          ],
+          "13-final_test": [
+            {
+              "index": 51,
+              "buildIndex": 48,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 53,
+              "buildIndex": 50,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "80"
+            }
+          ]
+        }
       }
     }
   ]

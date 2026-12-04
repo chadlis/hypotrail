@@ -12,7 +12,7 @@ import { pageModel } from "../src/journey/models/page";
 import * as stub from "./vscode-stub";
 import { hasChrome, startChrome } from "./chrome";
 import { livePage, until } from "./journey-live";
-import { BRIEF, PREDICT, nowRegion, withoutNoPicture, writeSequence } from "./journey-states";
+import { BRIEF, PREDICT, nowRegion, writeSequence } from "./journey-states";
 import { KEPT_READS, SCREENS, compare, excluding, renderScreen, keptState, region, twin } from "./parity-harness";
 import { assertT29AcceptedDifferences, observeT29ScopedDifferences, t29PreOpeningViews, t29ReplayLoader, type ObservedView } from "./parity-t29-accepted";
 import { keptObject, panelOf, runCommand, success, workspace } from "./panel-harness";
@@ -83,7 +83,7 @@ test("a value the chat picks at the waiting choice reaches the panel's next read
 });
 
 // The sealed screens before the final test opens, through Path and the end of each capture, against the exact list of
-// accepted differences. Charts and the picture are passed in: the checker refuses one drawn before its ticket.
+// accepted differences. Charts are passed in: the checker refuses one drawn before its ticket. The picture is compared.
 test("on every sealed screen of the twin, Now differs from the reference's only by the accepted list, current and review", async (t) => {
   if (!hasChrome(t, "The Now check")) return;
   const address = await startChrome(t);
@@ -111,7 +111,7 @@ test("on every sealed screen, the whole document differs from the twin's only by
     if (!t29PreOpeningViews.document.includes(screen.id)) continue;
     const reference = writeSequence(twin(screen.id).current);
     assert.ok(reference.some((record) => record.values["data-block"] === "path"), screen.id);
-    const build = withoutNoPicture(await renderScreen(t, chrome, screen, "current", t29ReplayLoader("document", screen.id)));
+    const build = await renderScreen(t, chrome, screen, "current", t29ReplayLoader("document", screen.id));
     views[screen.id] = observeT29ScopedDifferences("document", screen.id, build, reference);
   }
   assertT29AcceptedDifferences("document", views);

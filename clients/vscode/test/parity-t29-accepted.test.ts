@@ -278,7 +278,7 @@ test("the model-choice comparison rejects a changed last observation", () => {
   }), /12-model_choice current/);
 });
 
-test("a drawn chart or picture is rejected on the build with the ticket that owns it", () => {
+test("a drawn chart is rejected on the build with the ticket that owns it", () => {
   const wrapper = { ...record("div", "", { "data-chart": "folds" }), classes: ["sc-chart"] };
   const drawn = { ...record("svg", ""), classes: ["sc-svg"] };
   const reading = { ...record("div", ""), classes: ["sc-readx"], data: ["data-reading"] };
@@ -298,18 +298,29 @@ test("a drawn chart or picture is rejected on the build with the ticket that own
   assert.throws(() => observeT29ScopedDifferences("document", "12-model_choice", document, document), /T33b \(#444\)/);
   assert.throws(() => observeT29ScopedDifferences("now", "04-split current", reference, reference), /outside a numbered Now step/);
 
-  const idea = { ...record("div", ""), data: ["data-picture"] };
-  const picture = { ...record("svg", ""), classes: ["sc-svg", "sc-pic"] };
-  const caption = record("div", "");
-  const withPicture = [idea, picture, record("text", "318 development"), caption, line];
-  assert.throws(() => observeT29ScopedDifferences("now", "04-split current", withPicture, withPicture), /Picture.*T30 \(#440\)/);
-
-  // The empty chart slot and the missing picture are what the build draws until those tickets land.
+  // The empty chart slot is what the build draws until those tickets land.
   assert.deepEqual(observeT29ScopedDifferences("now", "04-split current", [wrapper, reading, line], reference), empty);
-  assert.deepEqual(observeT29ScopedDifferences("now", "04-split current", [idea, caption, line], withPicture), empty);
   const changed = observeT29ScopedDifferences("now", "04-split current", [wrapper, reading, record("p", "Changed.")], reference);
   assert.deepEqual(changed.differences, [
     { check: "text", index: 1, buildIndex: 1, anchor: null, build: "Changed.", reference: "What we see." },
+  ]);
+});
+
+test("the picture of block 1 is compared with the twin's, record by record", () => {
+  const idea = { ...record("div", ""), data: ["data-picture"] };
+  const picture = { ...record("svg", ""), classes: ["sc-svg", "sc-pic"] };
+  const caption = record("div", "");
+  const line = record("p", "What we see.");
+  const withPicture = [idea, picture, record("text", "318 development"), caption, line];
+  assert.deepEqual(observeT29ScopedDifferences("now", "04-split current", withPicture, withPicture), empty);
+  const counted = [idea, picture, record("text", "400 development"), caption, line];
+  assert.deepEqual(observeT29ScopedDifferences("now", "04-split current", counted, withPicture).differences, [
+    { check: "number", numberIndex: 0, index: 2, buildIndex: 2, anchor: null, build: "400", reference: "318" },
+  ]);
+  const missing = observeT29ScopedDifferences("now", "04-split current", [idea, caption, line], withPicture).differences;
+  assert.deepEqual(missing.map(({ check, build, reference }) => [check, build, reference]), [
+    ["structure", null, "svg.sc-svg.sc-pic"],
+    ["structure", null, "text"],
   ]);
 });
 
@@ -324,9 +335,9 @@ test("a drawn chart is owned by the step of the Now card that shows it, not by t
   assert.throws(() => observeT29ScopedDifferences("now", "09-train_eda current", current, current), /Charts of steps 7 to 9.*T32 \(#441\)/);
 });
 
-test("the #555 and #556 product gaps stay on their ticket paths and out of the owner-slice list", () => {
+test("the #555 and #561 product gaps stay on their ticket paths and out of the owner-slice list", () => {
   const gaps = manifest.provisionalProductGaps ?? [];
-  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555]);
+  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555, 561]);
   const counts = { now: {} as Record<string, number>, document: {} as Record<string, number> };
   for (const scope of ["now", "document"] as const) {
     for (const { observations } of gaps) {
@@ -337,8 +348,11 @@ test("the #555 and #556 product gaps stay on their ticket paths and out of the o
       }
     }
   }
-  assert.deepEqual(counts, { now: { "12-model_choice review": 10 }, document: {} });
-  assert.throws(() => assertT29FinalScope(), /#555: 2 provisional product observations, #555: 8 provisional product observations/);
+  assert.deepEqual(counts, {
+    now: { "03-feature_availability review": 2, "04-split current": 2, "12-model_choice review": 12, "13-final_test current": 2 },
+    document: { "04-split": 2, "13-final_test": 2 },
+  });
+  assert.throws(() => assertT29FinalScope(), /#555: 2 provisional product observations, #555: 8 provisional product observations, #561: 12 provisional product observations/);
 });
 
 test("a #555 record keeps its order within its own list when merged with the listed records of its view", () => {
