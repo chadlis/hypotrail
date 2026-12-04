@@ -50,7 +50,7 @@ test("compares Path and the document tail", () => {
   const build = [before, marker, record("p", "Different later."), record("footer", "Three limits.")];
   assert.deepEqual(observeT29Differences("document", build, reference).differences, [
     { check: "text", index: 2, buildIndex: 2, anchor: "path", reference: "Later.", build: "Different later." },
-    { check: "text", index: 3, buildIndex: 3, anchor: "path", reference: "Two limits.", build: "Three limits." },
+    { check: "text", index: 3, buildIndex: 3, anchor: null, reference: "Two limits.", build: "Three limits." },
   ]);
 });
 
@@ -155,4 +155,19 @@ test("derives coverage from the sealed view states independently of the differen
     const document = Object.fromEntries(t29PreOpeningViews.document.filter((key) => key !== name).map((key) => [key, empty]));
     assert.throws(() => assertT29AcceptedDifferences("document", document), new RegExp(name));
   }
+});
+
+test("keeps the identical footer strict after different preceding anchors", () => {
+  const marker = record("article", "", { "data-anchor": "now" });
+  const drawer = record("details", "", { "data-anchor": "tools:how" });
+  const footer = record("footer", "");
+  const line = record("p", "Panel and engine versions.");
+  const reference = [marker, drawer, footer, line];
+  const build = [marker, footer, line];
+  assert.deepEqual(observeT29Differences("document", build, reference).differences, [{
+    index: 1, buildIndex: null, anchor: "tools:how", check: "structure",
+    build: null, reference: "details[data-anchor=tools:how]", buildRecord: null, referenceRecord: drawer,
+  }]);
+  assert.ok(observeT29Differences("document", [...build.slice(0, -1), record("p", "Changed footer.")], reference)
+    .differences.some((difference) => difference.check === "text" && difference.build === "Changed footer."));
 });

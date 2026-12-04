@@ -40,8 +40,12 @@ function project(records: DomRecord[]): ProjectedRecord[] {
   let anchor: string | null = null;
   let block: string | null = null;
   return records.map((record, index) => {
+    if (record.tag === "footer") {
+      anchor = null;
+      block = "footer";
+    }
     anchor = record.values["data-anchor"] ?? anchor;
-    block = record.tag === "footer" ? "footer" : record.values["data-block"] ?? block;
+    block = record.values["data-block"] ?? block;
     const values = Object.keys(record.values).sort().map((name) => [name, record.values[name]]);
     const structure = JSON.stringify([record.tag, record.classes, record.data, values]);
     // Inline counts may have identical DOM attributes. Distinguish the edges of
