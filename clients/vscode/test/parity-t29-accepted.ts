@@ -53,7 +53,6 @@ type Region = "Discovery reading" | ChartRegion | "Path" | "Tools frame" | "My n
 // Each owning PR removes its entry when its region joins the strict comparison.
 const excludedRegions: Readonly<Partial<Record<Region, string>>> = {
   "Discovery reading": "T31 (#445)",
-  "What if?": "T37 (#531)",
   "The data": "T38 (#532)",
   Deliverables: "T38 (#532)",
 };

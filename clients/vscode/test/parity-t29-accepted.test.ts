@@ -201,13 +201,13 @@ test("the owning-slice comparison keeps Path, Since, Now, and the footer strict"
 });
 
 test("declared drawers are rejected on the build and unrecognized drawers stay strict", () => {
-  const known = record("details", "", { "data-anchor": "tools:whatif" });
-  const arrived = record("summary", "What if?");
+  const known = record("details", "", { "data-anchor": "tools:deliverables" });
+  const arrived = record("summary", "Deliverables");
   const unknown = record("details", "", { "data-anchor": "tools:unexpected" });
   const footer = record("footer", "");
   const name = "12-model_choice";
   const reference = [known, arrived, unknown, footer];
-  assert.throws(() => observeT29ScopedDifferences("document", name, [known, arrived, footer], reference), /T37.*#531/);
+  assert.throws(() => observeT29ScopedDifferences("document", name, [known, arrived, footer], reference), /T38.*#532/);
   const observed = observeT29ScopedDifferences("document", name, [footer], reference);
   assert.equal(observed.differences.length, 1);
   assert.equal(observed.differences[0].reference, "details[data-anchor=tools:unexpected]");
@@ -215,7 +215,7 @@ test("declared drawers are rejected on the build and unrecognized drawers stay s
 
 test("scoping refuses post-opening views and the final walk refuses outstanding exclusions", () => {
   assert.throws(() => observeT29ScopedDifferences("document", "14-conclusion", [], []), /sealed/);
-  assert.throws(() => assertT29FinalScope(), /T31.*T37/);
+  assert.throws(() => assertT29FinalScope(), /T31.*T38/);
 });
 
 test("the T31 scope keeps the discovery question and pending record observable", () => {
