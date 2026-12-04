@@ -59,7 +59,8 @@ LOOP = (
     "A pick records nothing: read the pause again with that `value`, then ask the adoption question about it.",
     '- "I adopt this decision" picked: call `hypotrail_answer` with `option_id` "adopt" and no `words`.',
     '- A typed yes to that question ("yes", "ok", "I confirm"): call `hypotrail_answer` with `option_id` "adopt" and `words`, the person\'s message whole and unchanged.',
-    "Only when your last message asked that question about this value.",
+    "Only when your last message asked that question about this value. "
+    "That message must show the quoted block for this value above the closed question, in the form this pause requires.",
     '- "Change something": ask "What do you want to change?". When the pause has `choice_options`, offer them again as a choice: a pick records nothing until the adoption.',
     "When it has a `change_note`, relay it word for word.",
     '- "Explain first": relay `explain` word for word, say "Here is the decision again.", then show the block and ask again.',
@@ -583,3 +584,33 @@ def test_the_guide_agent_tools_drive_bike_to_its_pending_decision(tmp_path):
     assert decision["question_id"] == question["question"]["id"]
     assert decision["option_id"] == question["options"][0]["id"]
 
+
+@pytest.mark.parametrize(
+    "section, rule",
+    [
+        (
+            "## 2. Every number comes from the engine",
+            "A list of completed commands is not a reported total. "
+            "For Exploration, relay every returned analysis line word for word, including whether it reads the target. Give a total only if the result states one.",
+        ),
+        (
+            "## 4. The pause message",
+            "On a re-ask, use the pause's own panel_line, digest, recommendation and comparison option. "
+            "Omit the panel line or comparison option when the pause does not supply it. "
+            "A panel reference in the previous advance result belongs with that result. Keep the pause order above and relay the comparison option word for word.",
+        ),
+        (
+            "## 4. The pause message",
+            "On a retry within this session, give the current step and the pause content. "
+            "Leave tool-call narration out of the retry.",
+        ),
+        (
+            "## 5. Recording the answer",
+            "Do not repeat the same option menu on consecutive turns: after a reply that decides nothing, ask a single question. "
+            "When returning to the closed engine question after that clarification, follow the normal picker rule.",
+        ),
+    ],
+)
+def test_the_guide_relays_advance_results_and_reasks_from_their_own_outputs(section, rule):
+    block = guide().split(section, 1)[1].split("\n## ", 1)[0].replace("`", "")
+    assert rule in folded(block)
