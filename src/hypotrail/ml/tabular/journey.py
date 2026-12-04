@@ -1553,9 +1553,7 @@ def _final_test_pause(spec, workload, declaration, offer, copy):
     if offer["configuration"] != late.LINEAR:
         # The fixed sentence names the linear model: another chosen model is restated by the guide (owner decision "A").
         context, guided = _guide_restated(FINAL_TEST_VALUE, [offer["attempt"]])
-        # No option is recommended for the guide's sentence, so the digest gives no "Recommended: …" line either.
-        digest = [guide_copy["decision_summary"][_FINAL_TEST]]
-        return context, {**templates, **guided, "digest": digest, "proposal": None}, values
+        return context, {**templates, **guided, "proposal": None}, values
     return {"restatement": restatement, "cited_ids": [offer["attempt"]]}, templates, values
 
 
@@ -2702,7 +2700,7 @@ def _criterion_pause(
     value = next(choice["value"] for choice in criterion_options(workload, measure) if str(choice["value"]["min_share"]) == selected)
     words = copy["criterion"]
     metric = words[f"{measure}_term"].split(" (", 1)[0].lower()
-    proposal = "default_proposal" if value["min_share"] == 0.1 else "alternate_proposal"
+    proposal = "default_proposal" if measure == "rmse" or value["min_share"] == 0.1 else "alternate_proposal"
     bar = value.get("business_max_error")
     business = "" if bar is None else words[f"{proposal}_business"].format(
         business_bar=fmt_number(bar, "f1"), unit=workload["target_unit"],
