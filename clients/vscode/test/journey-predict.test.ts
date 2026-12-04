@@ -136,7 +136,8 @@ function host(state: JourneyState, m: ReturnType<typeof memento>, learningLayer 
   return { posted, receive, last };
 }
 
-test("the host keeps a prediction, a sighting and the preference in globalState only, and refuses an item the read does not list", async () => {
+test("the host keeps a prediction, a sighting and the preference in globalState only, and refuses an item the read does not list", async (t) => {
+  const warned = t.mock.method(console, "warn", () => {});
   const m = memento();
   const { receive, last, posted } = host(predicting("14-model_choice-pause"), m);
   receive({ v: 2, type: "ready" });
@@ -154,7 +155,16 @@ test("the host keeps a prediction, a sighting and the preference in globalState 
   ]) receive({ v: 2, type: "learn_set", ...message });
   await settle();
   assert.equal(m.updates.length, n);
-  assert.equal(last("notice")!.text, "The learning layer does not know that item. Nothing was stored.");
+  // A refusal shows the person nothing: the host answers with the kept state unchanged and logs the refused key alone.
+  assert.ok(!posted.some((message) => message.type === "notice"));
+  assert.deepEqual(last("learn_state")!.predictions, { "regression.model_choice.beats_mean": "not_sure" });
+  assert.deepEqual(warned.mock.calls.map((call) => call.arguments.join(" ")), [
+    "Hypotrail: a learn_set for prediction was refused; nothing was stored.",
+    "Hypotrail: a learn_set for prediction was refused; nothing was stored.",
+    "Hypotrail: a learn_set for seen was refused; nothing was stored.",
+    "Hypotrail: a learn_set for seen was refused; nothing was stored.",
+    "Hypotrail: a learn_set for seen was refused; nothing was stored.",
+  ]);
   // A card counts once per panel session; the count survives a new panel.
   receive({ v: 2, type: "learn_set", key: "seen", id: "regression:model_choice" });
   receive({ v: 2, type: "learn_set", key: "seen", id: "regression:model_choice" });
@@ -173,9 +183,9 @@ test("the host keeps a prediction, a sighting and the preference in globalState 
   assert.deepEqual(last("learn_state")!.predictions, {});
   assertWhitelisted(m);
   assert.ok(!posted.some((message) => message.type === "outcome" || message.type === "busy"), "not a write");
-  // An id the protocol takes and the store refuses gets the notice, and nothing is stored.
+  // An id the protocol takes and the store refuses is refused the same way, and nothing is stored.
   const before = m.updates.length;
-  const notices = posted.filter((message) => message.type === "notice").length;
+  const logged = warned.mock.callCount();
   receive({ v: 2, type: "learn_set", key: "seen", id: "regression:model_choice:extra" });
   await settle();
   const odd = host(predicting("14-model_choice-pause", (state) => {
@@ -184,8 +194,9 @@ test("the host keeps a prediction, a sighting and the preference in globalState 
   odd.receive({ v: 2, type: "learn_set", key: "prediction", id: "9.starts_with_a_digit", value: "yes" });
   await settle();
   assert.equal(m.updates.length, before);
-  assert.equal(posted.filter((message) => message.type === "notice").length, notices + 1);
-  assert.equal(odd.last("notice")!.text, "The learning layer does not know that item. Nothing was stored.");
+  assert.ok(!posted.some((message) => message.type === "notice") && !odd.posted.some((message) => message.type === "notice"));
+  assert.equal(warned.mock.callCount(), logged + 2);
+  assert.deepEqual(odd.last("learn_state")!.predictions, {});
   // One folder written two ways is one Study.
   assert.equal(store.studyKey("/studies/auto mpg/"), store.studyKey("/studies/./auto mpg"));
 });
@@ -199,6 +210,16 @@ test("with the learning layer off the host sends no learn_state and stores nothi
   await settle();
   assert.equal(m.updates.length, 0);
   assert.ok(!posted.some((message) => message.type === "learn_state"));
+});
+
+test("the panel's kept state and the learning store name a Study written with a trailing slash by one key", () => {
+  const posted: PanelMessage[] = [];
+  const outcome: Outcome = { outcome: "success", object: predicting("14-model_choice-pause") };
+  const receive = journeyReceiver(outcome, async () => outcome, (message) => posted.push(message), { study: `${OTHER}/`, store: store.createStore(memento(), `${OTHER}/`) });
+  receive({ v: 2, type: "ready" });
+  const init = posted.find((message) => message.type === "init") as Record<string, any>;
+  assert.equal(init.study, store.studyKey(OTHER));
+  assert.equal(store.createStore(null, `${OTHER}/`).studyKey, store.studyKey(OTHER));
 });
 
 // --- the prediction block, against the twin ---------------------------------------------------------------------------------
@@ -287,6 +308,23 @@ test("an answer is sent to the host only; once kept, the answer and What the stu
   await later.page.evaluate("window.mountLearn()");
   assert.deepEqual(await later.page.evaluate(`[document.querySelector("[data-reveal]").getAttribute("data-reveal"), document.querySelector("[data-reveal] p:last-child").textContent]`),
     ["later", "The answer appears once the engine has computed it."]);
+});
+
+test("the webview's kept state names the focused prediction control without the answer", async (t) => {
+  const address = await chrome(t);
+  const page = await learnPage(t, address, predicting("14-model_choice-pause"), { mount: false });
+  const question = "regression.model_choice.beats_mean";
+  assert.ok(await page.evaluate(`new Promise((resolve) => { let n = 0; const tick = () => {
+    if (document.querySelector('[data-choice="no"]') || ++n > 100) resolve(true); else setTimeout(tick, 20); }; tick(); })`));
+  await page.evaluate(`(() => { const button = document.querySelector('[data-prediction="${question}"] [data-choice="no"]'); button.focus(); button.click(); })()`);
+  await page.deliver([{ v: 2, type: "learn_state", prefs: { hideCards: false }, seen: {}, predictions: { [question]: "no" } }]);
+  const kept: string[] = await page.evaluate("window.kept");
+  const focused = kept.map((value) => JSON.parse(value).focus).filter((focus) => typeof focus === "string" && focus.startsWith("predict:"));
+  assert.ok(focused.length > 0, "the choice's focus is kept");
+  for (const value of kept) {
+    assert.ok(!value.includes(`${question}:`), value);
+    assert.ok(!/"no"|:no\b/.test(value), value);
+  }
 });
 
 // --- the leak test of spec 5.6 ----------------------------------------------------------------------------------------------

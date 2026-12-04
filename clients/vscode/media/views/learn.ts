@@ -184,9 +184,10 @@
       return el('section', { className: 'ht-predict', 'data-prediction': q.id, 'aria-label': c.predictTag }, [
         el('p', { className: 'ht-tag', text: c.predictTag }),
         el('p', { className: 'ht-question', text: q.question }),
+        // A choice's focus id, which the webview keeps across reloads, names the question and never the choice.
         answer ? el('p', { 'data-answer': answer, text: c.yourAnswer(chosen ? chosen.label : answer) })
           : el('div', { className: 'ht-row', role: 'group', 'aria-label': q.question }, q.choices.map((x) => el('button', {
-            type: 'button', className: 'secondary', 'data-choice': x.id, 'data-focus-id': `predict:${q.id}:${x.id}`, text: x.label,
+            type: 'button', className: 'secondary', 'data-choice': x.id, 'data-focus-id': `predict:${q.id}`, text: x.label,
             onclick: () => send(ctx, { type: 'learn_set', key: 'prediction', id: q.id, value: x.id }) }))),
         answer ? el('div', { className: 'ht-reveal', 'data-reveal': reveal ? 'shown' : 'later' }, [
           el('p', { className: 'ht-tag', text: c.revealTitle }),
