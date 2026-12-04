@@ -27,7 +27,98 @@ export const t29PreOpeningViews: Record<Scope, readonly string[]> = {
 const file = join(__dirname, "..", "..", "..", "..", "docs", "parity", "t29-accepted-differences.json");
 const { scopes } = JSON.parse(readFileSync(file, "utf8")) as { scopes: Record<Scope, Views> };
 
+type Region = "Discovery reading" | "Path" | "Tools frame" | "My notions" | "How this panel works"
+  | "Predict before you look" | "What if?" | "The data" | "Deliverables";
+
+// Each owning PR removes its entry when its region joins the strict comparison.
+const excludedRegions: Readonly<Partial<Record<Region, string>>> = {
+  "Discovery reading": "T31 (#445)",
+  Path: "T34 (#530)",
+  "Tools frame": "T35 (#528)",
+  "My notions": "T35 (#528)",
+  "How this panel works": "T35 (#528)",
+  "Predict before you look": "T36 (#529)",
+  "What if?": "T37 (#531)",
+  "The data": "T38 (#532)",
+  Deliverables: "T38 (#532)",
+};
+
+const drawers: Record<string, Region> = {
+  "tools:notions": "My notions",
+  "tools:how": "How this panel works",
+  "tools:whatif": "What if?",
+  "tools:data": "The data",
+  "tools:deliverables": "Deliverables",
+};
+
+function scopeRegions(records: DomRecord[], discoveryCurrent: boolean): Map<number, Region> {
+  const regions = new Map<number, Region>();
+  let path = false;
+  let drawer: Region | undefined;
+  let prediction = false;
+  let discoveryCard = false;
+  let discoveryReading = false;
+  for (const [index, record] of records.entries()) {
+    const block = record.values["data-block"];
+    const anchor = record.values["data-anchor"] ?? "";
+    if (block === "path" || anchor === "path") path = true;
+    if (record.tag === "footer" || block === "tools" || anchor.startsWith("tools:")) path = false;
+    if (path) {
+      regions.set(index, "Path");
+      continue;
+    }
+    if (record.tag === "footer" || block || anchor.startsWith("tools:")) drawer = drawers[anchor];
+    if (block === "tools") {
+      regions.set(index, "Tools frame");
+      if (records[index + 1]?.tag === "h2") regions.set(index + 1, "Tools frame");
+    }
+    if (drawer) regions.set(index, drawer);
+
+    if (block || record.tag === "footer" || record.tag === "details") prediction = false;
+    if (record.classes.includes("ht-predict-now") || record.classes.includes("ht-predict")
+      || record.data.includes("data-predict-now") || record.data.includes("data-prediction")) prediction = true;
+    if (prediction) {
+      regions.set(index, "Predict before you look");
+      if (record.data.includes("data-kept-local")) prediction = false;
+    }
+
+    if (!discoveryCurrent) continue;
+    if (block || record.classes.includes("sc-ev")) {
+      discoveryCard = false;
+      discoveryReading = false;
+    }
+    if (record.classes.includes("sc-qn")) discoveryCard = record.text === "Q2";
+    if (discoveryCard && record.classes.includes("sc-readx")) discoveryReading = true;
+    if (discoveryReading) regions.set(index, "Discovery reading");
+    if (record.tag === "summary" && records[index - 1]?.classes.includes("sc-f")
+      && (record.text === "The 9 columns and their meaning" || record.text === 'The 6 rows with "?", without the target')) {
+      regions.set(index - 1, "Discovery reading");
+      regions.set(index, "Discovery reading");
+    }
+  }
+  return regions;
+}
+
+export function assertT29FinalScope(): void {
+  const remaining = Object.entries(excludedRegions).map(([region, owner]) => `${region}: ${owner}`);
+  assert.ok(remaining.length === 0, `The final walk has outstanding exclusions: ${remaining.join(", ")}`);
+}
+
+export function observeT29ScopedDifferences(
+  scope: Scope, view: string, build: DomRecord[], reference: DomRecord[],
+): ObservedView {
+  assert.ok(t29PreOpeningViews[scope].includes(view), `T29 comparison requires a sealed view: ${view}`);
+  const discoveryCurrent = view === (scope === "now" ? "01-discover_data current" : "01-discover_data");
+  for (const region of new Set(scopeRegions(build, discoveryCurrent).values())) {
+    assert.ok(!excludedRegions[region], `${view}: ${region} is rendered while excluded for ${excludedRegions[region]}`);
+  }
+  const omitted = new Set([...scopeRegions(reference, discoveryCurrent)]
+    .filter(([, region]) => excludedRegions[region]).map(([index]) => index));
+  return compareProjected(project(build), project(reference, omitted));
+}
+
 type ProjectedRecord = {
+  index: number;
   record: DomRecord;
   label: string;
   structure: string;
@@ -36,10 +127,11 @@ type ProjectedRecord = {
   inlineContext: string | null;
 };
 
-function project(records: DomRecord[]): ProjectedRecord[] {
+function project(records: DomRecord[], omitted?: ReadonlySet<number>): ProjectedRecord[] {
   let anchor: string | null = null;
   let block: string | null = null;
-  return records.map((record, index) => {
+  return records.flatMap((record, index) => {
+    if (omitted?.has(index)) return [];
     if (record.tag === "footer") {
       anchor = null;
       block = "footer";
@@ -53,7 +145,7 @@ function project(records: DomRecord[]): ProjectedRecord[] {
     const inlineContext = record.tag === "data" && record.data.includes("data-path")
       ? JSON.stringify([records[index - 2]?.tag, records[index + 1]?.tag])
       : null;
-    return { record, label: label(record), structure, anchor, block, inlineContext };
+    return { index, record, label: label(record), structure, anchor, block, inlineContext };
   });
 }
 
@@ -77,8 +169,10 @@ function cost(build: ProjectedRecord, reference: ProjectedRecord): number {
 // The shared strict comparator deliberately stops at the first structural mismatch. The T29
 // replay needs an explicit record for every change, including the full contents of unmatched elements.
 export function observeT29Differences(_scope: Scope, build: DomRecord[], reference: DomRecord[]): ObservedView {
-  const ours = project(build);
-  const theirs = project(reference);
+  return compareProjected(project(build), project(reference));
+}
+
+function compareProjected(ours: ProjectedRecord[], theirs: ProjectedRecord[]): ObservedView {
   const distance = Array.from({ length: ours.length + 1 }, () => new Uint32Array(theirs.length + 1));
   for (let i = ours.length; i >= 0; i--) {
     distance[i][theirs.length] = (ours.length - i) * GAP_COST;
@@ -107,8 +201,8 @@ export function observeT29Differences(_scope: Scope, build: DomRecord[], referen
     const a = takeBuild ? ours[i] : undefined;
     const b = takeReference ? theirs[j] : undefined;
     const position: Position = {
-      index: takeReference ? j : null,
-      buildIndex: takeBuild ? i : null,
+      index: b?.index ?? null,
+      buildIndex: a?.index ?? null,
       anchor: b ? b.anchor : a?.anchor ?? null,
     };
     if (a && b && a.anchor !== b.anchor) position.buildAnchor = a.anchor;

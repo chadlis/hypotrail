@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { assertT29AcceptedDifferences, observeT29Differences, t29PreOpeningViews, type ObservedView } from "./parity-t29-accepted";
+import { assertT29AcceptedDifferences, assertT29FinalScope, observeT29ScopedDifferences, observeT29Differences, t29PreOpeningViews, type ObservedView } from "./parity-t29-accepted";
 import { type DomRecord } from "./parity-harness";
 
 const empty = { differences: [] };
@@ -170,4 +170,70 @@ test("keeps the identical footer strict after different preceding anchors", () =
   }]);
   assert.ok(observeT29Differences("document", [...build.slice(0, -1), record("p", "Changed footer.")], reference)
     .differences.some((difference) => difference.check === "text" && difference.build === "Changed footer."));
+});
+
+test("the owning-slice comparison defers Path but keeps Since, Now, and the footer strict", () => {
+  const name = "12-model_choice";
+  const since = record("details", "", { "data-block": "since" });
+  const now = record("section", "", { "data-block": "now" });
+  const path = record("section", "", { "data-block": "path" });
+  const footer = record("footer", "");
+  const line = record("p", "Panel and engine versions.");
+  const reference = [since, now, path, record("h2", "The path"), footer, line];
+
+  assert.deepEqual(observeT29ScopedDifferences("document", name, [since, now, footer, line], reference), empty);
+  const changed = observeT29ScopedDifferences(
+    "document", name, [now, footer, record("p", "A different footer.")], reference,
+  );
+  assert.equal(changed.differences.length, 2);
+  assert.ok(changed.differences.some((difference) => difference.reference === "details[data-block=since]"));
+  assert.ok(changed.differences.some((difference) => difference.reference === line.text && difference.index === 5));
+
+  assert.throws(() => observeT29ScopedDifferences("document", name, reference, reference), /Path.*T34.*#530/);
+});
+
+test("declared drawers are rejected on the build and unrecognized drawers stay strict", () => {
+  const known = record("details", "", { "data-anchor": "tools:whatif" });
+  const arrived = record("summary", "What if?");
+  const unknown = record("details", "", { "data-anchor": "tools:unexpected" });
+  const footer = record("footer", "");
+  const name = "12-model_choice";
+  const reference = [known, arrived, unknown, footer];
+  assert.throws(() => observeT29ScopedDifferences("document", name, [known, arrived, footer], reference), /T37.*#531/);
+  const observed = observeT29ScopedDifferences("document", name, [footer], reference);
+  assert.equal(observed.differences.length, 1);
+  assert.equal(observed.differences[0].reference, "details[data-anchor=tools:unexpected]");
+});
+
+test("scoping refuses post-opening views and the final walk refuses outstanding exclusions", () => {
+  assert.throws(() => observeT29ScopedDifferences("document", "14-conclusion", [], []), /sealed/);
+  assert.throws(() => assertT29FinalScope(), /T31.*T34/);
+});
+
+test("the T31 scope keeps the discovery question and pending record observable", () => {
+  const name = "01-discover_data current";
+  const evidence = { ...record("div", ""), classes: ["card", "sc-ev"] };
+  const question = { ...record("span", "Q2"), classes: ["sc-qn"] };
+  const heading = record("h4", "Could a split separate a row from its twin?");
+  const reading = { ...record("div", ""), classes: ["sc-readx"] };
+  const pending = { ...record("p", "Not computed yet."), classes: ["sc-pending"] };
+  const limit = record("section", "", { "data-block": "limit" });
+  const reference = [evidence, question, heading, reading, record("p", "Reading."), limit];
+  const build = [evidence, question, heading, pending, limit];
+  const { differences } = observeT29ScopedDifferences("now", name, build, reference);
+  assert.equal(differences.length, 1);
+  assert.ok(differences[0].check === "structure" && differences[0].buildRecord === pending);
+  assert.throws(() => observeT29ScopedDifferences("now", name, reference, reference), /T31.*#445/);
+  const review = "01-discover_data review";
+  assert.deepEqual(observeT29ScopedDifferences("now", review, reference, reference), empty);
+});
+
+test("prediction exclusion ends before the effects fold", () => {
+  const wrapper = { ...record("div", ""), classes: ["ht-predict-now"] };
+  const kept = record("p", "Kept on this computer only.", { "data-kept-local": "" });
+  const fold = record("details", "");
+  const reference = [wrapper, record("p", "A prediction"), kept, fold];
+  assert.deepEqual(observeT29ScopedDifferences("document", "12-model_choice", [fold], reference), empty);
+  assert.equal(observeT29ScopedDifferences("document", "12-model_choice", [], reference).differences[0].index, 3);
+  assert.throws(() => observeT29ScopedDifferences("document", "12-model_choice", reference, reference), /T36.*#529/);
 });

@@ -37,12 +37,12 @@
             "reference": "318"
           },
           {
-            "index": 69,
+            "index": null,
             "buildIndex": 69,
             "anchor": "now",
             "check": "structure",
             "build": "p.sc-pending[data-status]",
-            "reference": "div.sc-readx[data-reading]",
+            "reference": null,
             "buildRecord": {
               "tag": "p",
               "classes": [
@@ -54,17 +54,7 @@
               "values": {},
               "text": "Not computed yet."
             },
-            "referenceRecord": {
-              "tag": "div",
-              "classes": [
-                "sc-readx"
-              ],
-              "data": [
-                "data-reading"
-              ],
-              "values": {},
-              "text": ""
-            }
+            "referenceRecord": null
           }
         ]
       },
@@ -1465,12 +1455,12 @@
             "reference": "318"
           },
           {
-            "index": 139,
+            "index": null,
             "buildIndex": 135,
             "anchor": "now",
             "check": "structure",
             "build": "p.sc-pending[data-status]",
-            "reference": "div.sc-readx[data-reading]",
+            "reference": null,
             "buildRecord": {
               "tag": "p",
               "classes": [
@@ -1482,17 +1472,7 @@
               "values": {},
               "text": "Not computed yet."
             },
-            "referenceRecord": {
-              "tag": "div",
-              "classes": [
-                "sc-readx"
-              ],
-              "data": [
-                "data-reading"
-              ],
-              "values": {},
-              "text": ""
-            }
+            "referenceRecord": null
           }
         ]
       },
@@ -2936,5 +2916,6 @@
         ]
       }
     }
-  }
+  },
+  "owningSliceDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7402103926"
 }
