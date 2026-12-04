@@ -1,11 +1,10 @@
 // T36: "Predict before you look" (spec 5.6). The learning layer's local store (the companion's test/localstore.test.js at 4ef4925,
-// ported), the host's answer to `learn_set`, the prediction block against the twin's elements, and the leak test: a planted answer
-// is found in the extension's globalState and nowhere in the CLI's process arguments or the Study folder.
+// ported), the host's answer to `learn_set`, and the prediction block against the twin's elements. The leak test of spec 5.6 runs
+// the real CLI on a real Study: tests/test_journey_predict_leak.py with test/predict-leak-e2e.ts.
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
-import * as path from "node:path";
 import type { Outcome } from "../src/bridge";
 import { journeyReceiver } from "../src/journey/controller";
 import * as store from "../src/journey/localstore";
@@ -136,7 +135,8 @@ function host(state: JourneyState, m: ReturnType<typeof memento>, learningLayer 
   return { posted, receive, last };
 }
 
-test("the host keeps a prediction, a sighting and the preference in globalState only, and refuses an item the read does not list", async () => {
+test("the host keeps a prediction, a sighting and the preference in globalState only, and refuses an item the read does not list", async (t) => {
+  const warned = t.mock.method(console, "warn", () => {});
   const m = memento();
   const { receive, last, posted } = host(predicting("14-model_choice-pause"), m);
   receive({ v: 2, type: "ready" });
@@ -154,7 +154,16 @@ test("the host keeps a prediction, a sighting and the preference in globalState 
   ]) receive({ v: 2, type: "learn_set", ...message });
   await settle();
   assert.equal(m.updates.length, n);
-  assert.equal(last("notice")!.text, "The learning layer does not know that item. Nothing was stored.");
+  // A refusal shows the person nothing: the host answers with the kept state unchanged and logs the refused key alone.
+  assert.ok(!posted.some((message) => message.type === "notice"));
+  assert.deepEqual(last("learn_state")!.predictions, { "regression.model_choice.beats_mean": "not_sure" });
+  assert.deepEqual(warned.mock.calls.map((call) => call.arguments.join(" ")), [
+    "Hypotrail: a learn_set for prediction was refused; nothing was stored.",
+    "Hypotrail: a learn_set for prediction was refused; nothing was stored.",
+    "Hypotrail: a learn_set for seen was refused; nothing was stored.",
+    "Hypotrail: a learn_set for seen was refused; nothing was stored.",
+    "Hypotrail: a learn_set for seen was refused; nothing was stored.",
+  ]);
   // A card counts once per panel session; the count survives a new panel.
   receive({ v: 2, type: "learn_set", key: "seen", id: "regression:model_choice" });
   receive({ v: 2, type: "learn_set", key: "seen", id: "regression:model_choice" });
@@ -173,9 +182,9 @@ test("the host keeps a prediction, a sighting and the preference in globalState 
   assert.deepEqual(last("learn_state")!.predictions, {});
   assertWhitelisted(m);
   assert.ok(!posted.some((message) => message.type === "outcome" || message.type === "busy"), "not a write");
-  // An id the protocol takes and the store refuses gets the notice, and nothing is stored.
+  // An id the protocol takes and the store refuses is refused the same way, and nothing is stored.
   const before = m.updates.length;
-  const notices = posted.filter((message) => message.type === "notice").length;
+  const logged = warned.mock.callCount();
   receive({ v: 2, type: "learn_set", key: "seen", id: "regression:model_choice:extra" });
   await settle();
   const odd = host(predicting("14-model_choice-pause", (state) => {
@@ -184,8 +193,9 @@ test("the host keeps a prediction, a sighting and the preference in globalState 
   odd.receive({ v: 2, type: "learn_set", key: "prediction", id: "9.starts_with_a_digit", value: "yes" });
   await settle();
   assert.equal(m.updates.length, before);
-  assert.equal(posted.filter((message) => message.type === "notice").length, notices + 1);
-  assert.equal(odd.last("notice")!.text, "The learning layer does not know that item. Nothing was stored.");
+  assert.ok(!posted.some((message) => message.type === "notice") && !odd.posted.some((message) => message.type === "notice"));
+  assert.equal(warned.mock.callCount(), logged + 2);
+  assert.deepEqual(odd.last("learn_state")!.predictions, {});
   // One folder written two ways is one Study.
   assert.equal(store.studyKey("/studies/auto mpg/"), store.studyKey("/studies/./auto mpg"));
 });
@@ -199,6 +209,16 @@ test("with the learning layer off the host sends no learn_state and stores nothi
   await settle();
   assert.equal(m.updates.length, 0);
   assert.ok(!posted.some((message) => message.type === "learn_state"));
+});
+
+test("the panel's kept state and the learning store name a Study written with a trailing slash by one key", () => {
+  const posted: PanelMessage[] = [];
+  const outcome: Outcome = { outcome: "success", object: predicting("14-model_choice-pause") };
+  const receive = journeyReceiver(outcome, async () => outcome, (message) => posted.push(message), { study: `${OTHER}/`, store: store.createStore(memento(), `${OTHER}/`) });
+  receive({ v: 2, type: "ready" });
+  const init = posted.find((message) => message.type === "init") as Record<string, any>;
+  assert.equal(init.study, store.studyKey(OTHER));
+  assert.equal(store.createStore(null, `${OTHER}/`).studyKey, store.studyKey(OTHER));
 });
 
 // --- the prediction block, against the twin ---------------------------------------------------------------------------------
@@ -289,44 +309,21 @@ test("an answer is sent to the host only; once kept, the answer and What the stu
     ["later", "The answer appears once the engine has computed it."]);
 });
 
-// --- the leak test of spec 5.6 ----------------------------------------------------------------------------------------------
-
-function filesUnder(folder: string): string[] {
-  return fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(folder, entry.name);
-    return entry.isDirectory() ? filesUnder(full) : [full];
-  });
-}
-
-test("a planted answer is kept in globalState and found in no process argument of the CLI and in no file of the Study", async (t) => {
-  const planted = { question: "regression.model_choice.zq_planted_question", choice: "zq_planted_answer" };
-  const state = predicting("14-model_choice-pause", (s) => {
-    s.predictions.push({ id: planted.question, step: "model_choice", question: "A planted question?", reveal: null, available: false,
-      choices: [{ id: planted.choice, label: "Planted" }, { id: "not_sure", label: "Not sure" }] });
-  });
-  const [study] = workspace(t, ["auto_mpg"]);
-  const m = memento();
-  useLearnMemento(m);
-  t.after(() => useLearnMemento(null));
-  const calls = recorder(t, success(state), success(state), success(state));
-  await openStudyRoute({ study });
-  await settle();
-  const panel = panelOf();
-  panel.send({ v: 2, type: "ready" });
-  panel.send({ v: 2, type: "learn_set", key: "prediction", id: planted.question, value: planted.choice });
-  await settle();
-  panel.send({ v: 2, type: "refresh" });
-  await settle();
-  const states = panel.updates.filter((message: any) => message.type === "learn_state") as Record<string, any>[];
-  assert.deepEqual(states.at(-1)!.predictions, { [planted.question]: planted.choice });
-  assert.deepEqual(m.get(store.KEYS.predictions, {}), { [store.studyKey(study)]: { [planted.question]: planted.choice } });
-  assert.ok(calls.length >= 2, "the panel read the Study again");
-  for (const call of calls) {
-    const argv = [call.program, ...call.args].join(" ");
-    assert.ok(!argv.includes("zq_planted"), argv);
+test("the webview's kept state names the focused prediction control without the answer", async (t) => {
+  const address = await chrome(t);
+  const page = await learnPage(t, address, predicting("14-model_choice-pause"), { mount: false });
+  const question = "regression.model_choice.beats_mean";
+  assert.ok(await page.evaluate(`new Promise((resolve) => { let n = 0; const tick = () => {
+    if (document.querySelector('[data-choice="no"]') || ++n > 100) resolve(true); else setTimeout(tick, 20); }; tick(); })`));
+  await page.evaluate(`(() => { const button = document.querySelector('[data-prediction="${question}"] [data-choice="no"]'); button.focus(); button.click(); })()`);
+  await page.deliver([{ v: 2, type: "learn_state", prefs: { hideCards: false }, seen: {}, predictions: { [question]: "no" } }]);
+  const kept: string[] = await page.evaluate("window.kept");
+  const focused = kept.map((value) => JSON.parse(value).focus).filter((focus) => typeof focus === "string" && focus.startsWith("predict:"));
+  assert.ok(focused.length > 0, "the choice's focus is kept");
+  for (const value of kept) {
+    assert.ok(!value.includes(`${question}:`), value);
+    assert.ok(!/"no"|:no\b/.test(value), value);
   }
-  for (const file of filesUnder(study)) assert.ok(!fs.readFileSync(file, "utf8").includes("zq_planted"), file);
-  assert.ok(!JSON.stringify(m.updates).includes(study), "no path is stored");
 });
 
 test("the page view's Now draws the prediction block of the step that waits, as the twin places it, and none with the layer off", async (t) => {

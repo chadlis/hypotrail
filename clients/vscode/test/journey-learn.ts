@@ -55,13 +55,14 @@ export const project = (selector = "#app") => `(() => {
 export type LearnPage = { evaluate: (expression: string) => Promise<any>; sent: PanelMessage[]; deliver: (messages: unknown[]) => Promise<void> };
 
 // The real document, given a state through the real host receiver (`init`, then `snapshot`), as the harness renders it. The page's
-// own posts are kept in `window.posted`; `deliver` sends further host messages. `mountLearn()` in the page draws a part of the
+// own posts are kept in `window.posted`, each webview state it keeps in `window.kept`; `deliver` sends further host messages. `mountLearn()` in the page draws a part of the
 // page as a view would: a "Now" section whose copy marks each term of the map, then "Tools" with the "My notions" drawer, open.
 // With `mount: false` the page stays as the document's own views drew it (the page view's Tools block and Now).
 export async function learnPage(t: TestContext, address: string, state: JourneyState, options: { learningLayer?: boolean; width?: number; mount?: boolean } = {}): Promise<LearnPage> {
   const page = await openDocument(t, address, renderHtml(), options.width ?? 600, 1000, `
     window.posted = [];
-    window.acquireVsCodeApi = () => ({ postMessage: (message) => window.posted.push(message), getState() {}, setState() {} });
+    window.kept = [];
+    window.acquireVsCodeApi = () => ({ postMessage: (message) => window.posted.push(message), getState() {}, setState(value) { window.kept.push(JSON.stringify(value)); } });
   `);
   const evaluate = async (expression: string): Promise<any> => {
     const answer = await page.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
