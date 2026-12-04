@@ -16,7 +16,7 @@ The corpus of command cases is `clients/vscode/test/run-tool-corpus/cases.jsonl`
     },
     "command": {
       "type": "string",
-      "enum": ["run", "import", "assess", "compare", "profile", "report", "explore"],
+      "enum": ["run", "import", "assess", "compare", "profile", "report", "explore", "recover"],
       "description": "The command of the CLI to run. import is always refused: a person runs an Import through the CLI."
     },
     "arguments": {
@@ -27,7 +27,7 @@ The corpus of command cases is `clients/vscode/test/run-tool-corpus/cases.jsonl`
     "read_sequence": {
       "type": "integer",
       "minimum": 0,
-      "description": "The write_sequence of the Study as last read. Required for run, assess, compare, report and explore; profile writes nothing and does not take it."
+      "description": "The write_sequence of the Study as last read. Required for run, assess, compare, report, explore and recover; profile writes nothing and does not take it."
     }
   },
   "required": ["study", "command", "arguments"]
@@ -45,12 +45,13 @@ The tool runs only these commands, each with only the options its row lists. An 
 | `assess` | none | `--observations`, `--scorer`, `--references` | passed |
 | `compare` | none | `--control`, `--candidate`, `--factor` | passed |
 | `profile` | none | none | not passed |
-| `report` | none | `--out` | passed |
+| `report` | none | `--out`, `--lesson`, `--handoff` | passed |
 | `explore` | none | `--analysis`, `--column`, `--request-id` | passed |
+| `recover` | none | `--attempt`, `--words` | passed |
 
-For `run agent`, the only value of `--mode` the tool passes is `scripted_fixture`.
+For `run agent`, the only value of `--mode` the tool passes is `scripted_fixture`. For `recover`, the tool parses `--words` as one JSON list of the person’s whole messages and passes the list on standard input. The command accepts only an Attempt id and the relayed messages. The scope check is against the actual Attempt in the Study. The tool checks the current pause for a recoverable Attempt at the supplied Write sequence and presents the messages for confirmation. The marked CLI command checks Development fit bounds and the Write sequence inside the writer lock. It records the interruption and keeps the original messages as an unverified relay in the existing reason. The ordinary `run` command and a later retry have their own confirmation and request.
 
-The tool starts the CLI with the program and first arguments of `contract.json` (`program`, `first_arguments`), from the checkout root, with no shell. The arguments after them are, in this order:
+For commands other than the recovery input described above, the tool starts the CLI with the program and first arguments of `contract.json` (`program`, `first_arguments`), from the checkout root, with no shell. The arguments after them are, in this order:
 
 1. the command, then the Track for `run`;
 2. `--study=<the Study's absolute path>`;
@@ -86,18 +87,23 @@ For the scans of live Mode and protected Partitions, an argument or Partition va
 | Code | When |
 |---|---|
 | `STUDY_NOT_FOUND` | `study` is not the absolute path of one of the Studies the walk finds in the workspace. |
-| `COMMAND_NOT_ALLOWED` | `command` is not exactly one of the seven commands of the input: `decide`, `deviation`, `init`, `recover`, `status`, `figures`, `data` and `spike` included, and any other spelling. |
+| `COMMAND_NOT_ALLOWED` | `command` is not exactly one of the eight commands of the input: `decide`, `deviation`, `init`, `status`, `figures`, `data` and `spike` included, and any other spelling. Guided recovery without the person’s messages also has this refusal. |
 | `IMPORT_REFUSED` | `command` is `import`: a person runs an Import through the CLI, since no read gives the Partition of an Import's population before it is recorded. |
 | `ARGUMENTS_NOT_VALID` | `arguments` is not a list of strings. |
-| `LIVE_MODE_REFUSED` | An argument holds `llmlive` once normalized. Or, for `run` with `agent` first, an option name that is not exactly one of its row's names is a prefix, in any case, of an option that only `llm_live` takes: `--partition`, `--repeats`, `--model`, `--cases`, `--episode-cost-limit-usd` or `--price-list`. Or the value of `--mode` is not `scripted_fixture`. |
-| `PUBLIC_CHECK_REFUSED` | An argument holds `publiccheck` once normalized. |
+| `LIVE_MODE_REFUSED` | An argument holds `llmlive` once normalized. For `recover` the scan applies to the Attempt id. Or, for `run` with `agent` first, an option name that is not exactly one of its row's names is a prefix, in any case, of an option that only `llm_live` takes: `--partition`, `--repeats`, `--model`, `--cases`, `--episode-cost-limit-usd` or `--price-list`. Or the value of `--mode` is not `scripted_fixture`. |
+| `PUBLIC_CHECK_REFUSED` | An argument holds `publiccheck` once normalized. For `recover` the scan applies to the Attempt id. |
 | `ARGUMENTS_NOT_VALID` | For `run`, the first argument is neither `ml` nor `agent`. |
 | `ARGUMENTS_NOT_VALID`, `OPTION_NOT_ALLOWED` | The options are read in the order given, and the first that fails gives its code. An argument that is not an option stands where no value is taken, or an option of its command's row has no value: `ARGUMENTS_NOT_VALID`. An option is not one of its command's row: `OPTION_NOT_ALLOWED`, with `--study`, `--json`, `--read-sequence`, `--examples-dir`, `--help`, `-h` and every shortened name included. |
 | `OPTION_REPEATED` | An option is given more than once. |
 | `RANKING_HELD_OUT_REFUSED` | The value of `--partition` is `heldout` once normalized. |
+| `ARGUMENTS_NOT_VALID` | Recovery is missing an Attempt id or its message list is malformed. |
 | `READ_SEQUENCE_MISSING` | The command is not `profile`, and `read_sequence` is not an integer of 0 or more. |
 | `RANKING_HELD_OUT_REFUSED`, `STATUS_UNREADABLE` | For `assess`, `compare` and `report`, the read of the Study did not succeed. A protected ranking refusal keeps its code. Other unsuccessful reads give `STATUS_UNREADABLE`. |
 | `PUBLIC_CHECK_REFUSED` | For `assess`, `compare` and `report`, an Attempt the command would touch has the Partition `public_check` (D-174 item 4; D-165 item 3: "The chat is allowed at every station except the held-out pass."). |
+| `STATUS_UNREADABLE` | The current Journey pause could not be read for recovery. |
+| `STUDY_CHANGED` | The current pause gives a different Write sequence from the requested recovery. |
+| `ATTEMPT_NOT_RECOVERABLE` | The current pause does not list the requested Attempt for recovery. |
+| `CANCELLED` | The recovery request was cancelled before the writer started. |
 
 `decide` and `deviation` are refused because they are act writers: "The chat prepares and relays." (ADR 0006, Decision 1). `llm_live` is refused because it is a paid live run (D-174 item 4). A `public_check` read is refused because there is no chat at the held-out pass (D-165 item 3). The opened final test of a tabular Study (D-280, OD-2) is not started by this tool: the tool's scan above is unchanged, and the opening's writes run in the CLI under its gate.
 

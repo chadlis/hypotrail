@@ -9,8 +9,7 @@
 // panel reads; the panel computes no figure of its own. A kind the panel does not draw yet, or a chart whose values are not read
 // yet, says so in one line. The timeline's slider is display only: it moves a marker, sends nothing and records nothing.
 //
-// SVG colours are classes (`sc-f-<role>` fill, `sc-s-<role>` stroke) mapped to the theme's tokens in media/css/stepcard.css, which
-// lands with the step card view (T29): until then a drawing has its marks but not their colours;
+// SVG colours are classes (`sc-f-<role>` fill, `sc-s-<role>` stroke) mapped to the theme's tokens in media/css/stepcard.css;
 // sizes are attributes; study text is a text node.
 type StepchartsAttributes = Record<string, string | number | boolean | null | undefined>;
 type StepchartsChild = Node | string | number | null | undefined | false | StepchartsChild[];
@@ -25,8 +24,8 @@ type StepchartsContext = {
   language?(): string;
 };
 type StepchartsQuestion = { id: string; chart?: string | null; chartData?: StepchartsData | null };
-type StepchartsFold = (id: string, summary: string, body: () => Node) => Node;
 type StepchartsPicture = { kind?: string; data?: Record<string, unknown> | null } | null | undefined;
+type StepchartsFold = (id: string, summary: string, body: () => Node) => Node;
 type StepchartsNamespace = {
   svg(tag: string, attrs?: StepchartsAttributes, children?: StepchartsChild[]): SVGElement;
   el(tag: string, attrs?: StepchartsAttributes, children?: StepchartsChild[]): HTMLElement;
@@ -820,8 +819,12 @@ type StepchartsNamespace = {
     correlation,
   };
 
+  const PORTED_THROUGH_STEP = 9;
+
   /** One chart of a question; `kind` defaults to the question's main chart. */
-  function stepChart(ctx: StepchartsContext, q: StepchartsQuestion, _card?: unknown, kind: string | null = null, slot: string | null = null): Node[] {
+  function stepChart(ctx: StepchartsContext, q: StepchartsQuestion, card?: { n?: unknown } | null, kind: string | null = null, slot: string | null = null): Node[] {
+    // The charts of a card after step 9 join with their tickets (T33a and T33b); until then their slot stays empty.
+    if (card && typeof card.n === "number" && card.n > PORTED_THROUGH_STEP) return [];
     const k = kind || q.chart || "";
     const fn = Object.hasOwn(CHARTS, k) ? CHARTS[k] : null;
     if (!fn) return [unavailable()];

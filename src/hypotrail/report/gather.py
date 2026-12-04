@@ -133,7 +133,8 @@ def _partition_metadata_valid(partition) -> bool:
     return partition is None or (isinstance(partition, str) and bool(partition.strip()))
 
 
-def _verify_report_scope(study) -> None:
+def verify_report_scope(study) -> None:
+    """Refuse an unverified scope before a guarded report gathers evidence."""
     manifests = [layout.read_manifest(study, attempt_id) for attempt_id in layout.attempt_ids(study)]
     for manifest in manifests:
         exposure.refuse_public_check(PUBLIC_CHECK, manifest["effective_config"].get("partition"))
@@ -179,7 +180,7 @@ def load(study, *, guarded: bool = False, profile=None) -> dict:
         return ranking.aggregates(study)
     evaluator.refuse_protected(spec, stage="report")
     if guarded:
-        _verify_report_scope(study)
+        verify_report_scope(study)
     reader = Reader(study)
     if spec["domain"] == RANKING:
         return _load_ranking(study, spec, reader)

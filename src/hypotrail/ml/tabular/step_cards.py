@@ -21,7 +21,7 @@ import math
 import re
 import statistics
 
-from ...core import artifacts, canonical, explorations
+from ...core import canonical, explorations
 from ...core import study as layout
 from ...core.cite import CitedValue, NamedValue, Segment, Unavailable, fill, fmt_number, parse_path
 from ...core.errors import InvalidInputError
@@ -111,11 +111,10 @@ def _filled(template: str, values: Mapping[str, NamedValue]) -> str | list[Segme
 class Evidence:
     """What the cards read, gathered once per journey read from the records the steps cite."""
 
-    def __init__(self, study, spec, declaration, workload_id, steps, journal, comparison, measure, criterion, looks, copy, *, panel_display=False):
+    def __init__(self, study, spec, declaration, workload_id, steps, journal, comparison, measure, criterion, looks, copy):
         self.study, self.spec, self.declaration, self.workload_id = study, spec, declaration, workload_id
         self.steps, self.journal, self.comparison = steps, journal, comparison or {}
         self.measure, self.criterion, self.looks, self.copy = measure, criterion, looks, copy
-        self.panel_display = panel_display
         self.rows = {row["step"]: row for row in steps["list"]}
         self.unit = declaration["target_unit"]
         self.target = declaration["target_column"]
@@ -195,6 +194,19 @@ class Evidence:
             # A failed check of a record is the Study's integrity, not a value still to come: it refuses the read.
             self._cache[key] = compute()
         return self._cache[key]
+
+    def decision_record(self, step: str) -> Mapping | None:
+        summary = (self.rows.get(step) or {}).get("decision")
+        if summary is None:
+            return None
+
+        def load():
+            from ...core import decisions
+
+            return next((record for record in decisions.history(self.study, question_id=f"journey:{step}")
+                         if record["decision_id"] == summary["decision_id"]), None)
+
+        return self.cached(f"decision:{step}", load)
 
     def comparisons(self) -> dict[str, dict]:
         """The development Comparisons of Model choice, by candidate Configuration, in their order."""
@@ -307,11 +319,17 @@ def _serve(x: "Evidence", record_id: str, path: str, value) -> None:
     node[leaf] = value
 
 
-def _derived(x: "Evidence", record_id: str, name: str, value, fmt: str) -> CitedValue:
-    """A value derived at read from one record: cited as `derived.<name>` of that record, and served at that path by the
-    `evidence` part, so that the panel resolves every citation it shows."""
-    _serve(x, record_id, f"derived.{name}", value)
-    return CitedValue(value, f"derived.{name}", record_id, fmt)
+def _derived(x: Evidence | None, record_id: str, name: str, value, fmt: str) -> CitedValue:
+    """Bind a value derived at read and register it when building the Evidence part."""
+    path = f"derived.{name}"
+    if x is not None:
+        _serve(x, record_id, path, value)
+    return CitedValue(value, path, record_id, fmt)
+
+
+def column_count(declaration: Mapping, workload_id: str, *, evidence: Evidence | None = None) -> CitedValue:
+    """The Data card's column count, resolved from the same binding as its Evidence."""
+    return _derived(evidence, workload_id, "columns", len(declaration["columns"]), "int")
 
 
 # --- the fillers, one per question (step_cards.py:218-860) ---------------------------------------------------------------
@@ -319,9 +337,8 @@ def _derived(x: "Evidence", record_id: str, name: str, value, fmt: str) -> Cited
 def f_data_row(x: Evidence) -> Fill:
     from .explore import SAMPLE_ROWS
 
-    columns = x.declaration["columns"]
     return _fill(values={
-        "n_columns": _derived(x, x.workload_id, "columns", len(columns), "int"),
+        "n_columns": column_count(x.declaration, x.workload_id, evidence=x),
         "n_sample": _engine(x, "SAMPLE_ROWS", SAMPLE_ROWS, "int"),
     })
 
@@ -351,111 +368,59 @@ def _availability(x: Evidence) -> tuple[list[str], list[str], list[str]]:
     return [name for name in features if name in keep], excluded, not_features
 
 
-# Auto MPG display definitions from use-cases/auto-mpg/{case,case-display}.yaml at 4ef4925.
-_AUTO_MPG_MILESTONES = {
-    "design": "Engine designed", "body": "Body and weight fixed", "tests": "Performance tests",
-    "measured": "Fuel use measured",
-}
-_AUTO_MPG_DISPLAY = (
-    ("mpg", "Outcome", "measured", "the target, measured after the moment"),
-    ("cylinders", "Engine", "design", None),
-    ("displacement", "Engine", "design", None),
-    ("horsepower", "Engine", "design", None),
-    ("weight", "Body and performance", "body", None),
-    ("acceleration", "Body and performance", None, "availability at the prediction moment not documented"),
-    ("model_year", "Model", None, "orders the split, not a variable"),
-    ("origin", "Model", "design", None),
-    ("car_name", "Model", None, "an identifier: a name does not carry over to another row"),
-)
+def _case_display(x: Evidence) -> Mapping:
+    case = x.copy.get("case_display", {}).get(x.spec.get("workload"), {})
+    if (
+        case
+        and x.declaration.get("data_source") == case["data_source"]
+        and x.declaration.get("target_column") == case["target_column"]
+    ):
+        return case
+    return {}
 
 
-# Verbatim variable definitions from the pinned Auto MPG Case.
-_AUTO_MPG_DICTIONARY = {
-    'mpg': (
-        'Miles per gallon: higher values mean lower fuel consumption.',
-        'Miles par gallon : une valeur plus élevée signifie une consommation de carburant plus faible.',
-    ),
-    'cylinders': (
-        'Number of cylinders.',
-        'Nombre de cylindres.',
-    ),
-    'displacement': (
-        'Engine displacement.',
-        'Cylindrée du moteur.',
-    ),
-    'horsepower': (
-        'Engine horsepower.',
-        'Puissance du moteur.',
-    ),
-    'weight': (
-        'Vehicle weight.',
-        'Poids du véhicule.',
-    ),
-    'acceleration': (
-        'Acceleration time; not used by models in this exercise.',
-        "Temps d'accélération ; non utilisé par les modèles dans cet exercice.",
-    ),
-    'model_year': (
-        'Model year, coded 70 to 82 (read as 1970 to 1982).',
-        'Année du modèle, codée de 70 à 82 (lue comme 1970 à 1982).',
-    ),
-    'origin': (
-        'Origin code 1, 2, or 3.',
-        "Code d'origine 1, 2 ou 3.",
-    ),
-    'car_name': (
-        'Car model name. The documentation states that it is unique for each instance, but some names occur in several rows.',
-        "Nom du modèle de voiture. La documentation indique qu'il est unique pour chaque ligne, mais certains noms apparaissent sur plusieurs lignes.",
-    ),
-}
-
-def _auto_mpg_display(x: Evidence) -> bool:
-    from .journey import AUTO_MPG_DATA_SOURCE
-
-    return x.panel_display and x.declaration.get("data_source") == AUTO_MPG_DATA_SOURCE
-
-
-def _auto_mpg_timeline(x: Evidence, *, slider: bool) -> dict | None:
-    if not _auto_mpg_display(x) or set(x.declaration["columns"]) != {row[0] for row in _AUTO_MPG_DISPLAY}:
+def _declared_timeline(x: Evidence) -> Mapping | None:
+    """The Case's timeline chart, while the Study keeps its declared moment, ordering and columns; None otherwise."""
+    case = _case_display(x)
+    timeline = case.get("timeline")
+    columns = x.declaration["columns"]
+    if not (
+        timeline
+        and x.declaration["prediction_moment"] == case["prediction_moment"]
+        and x.declaration.get("split_order_column") == timeline["split_order_column"]
+        and canonical.digest({
+            name: [column["role"], column.get("group"), column["availability"]["value"], column["availability"]["status"]]
+            for name, column in columns.items()
+        }) == timeline["column_signature"]
+    ):
         return None
-    kept, excluded, _ = _availability(x)
-    columns = [
-        {"column": name, "name": _column(name), "group": group, "known_at": milestone, "reason": None if name in kept else reason,
-         "state": "kept" if name in kept else "excluded" if name in excluded else "not_feature",
-         "uncertain": (name in kept or name in excluded) and milestone is None}
-        for name, group, milestone, reason in _AUTO_MPG_DISPLAY
-    ]
-    stops = list(_AUTO_MPG_MILESTONES)
-    positions = []
-    features = [col for col in columns if col["state"] != "not_feature"]
-    for index, stop in enumerate(stops[:-1], 1):
-        earlier = stops[:index]
-        positions.append({
-            "after": stop,
-            "kept": [col["column"] for col in features if col["known_at"] in earlier],
-            "dropped": [col["column"] for col in features if col["known_at"] and col["known_at"] not in earlier],
-            "uncertain": [col["column"] for col in features if col["known_at"] is None],
-        })
-    decision_step = "prediction_time" if slider else "feature_availability"
-    return {
-        "status": "scenario_assumption", "slider": slider, "moment_after": "body", "columns": columns,
-        "milestones": [{"id": name, "label": label} for name, label in _AUTO_MPG_MILESTONES.items()],
-        "positions": positions, "decided": bool(x.rows.get(decision_step, {}).get("decision")),
-    }
+    decision = (x.rows.get("prediction_time") or {}).get("decision")
+    record = x.decision_record("prediction_time")
+    declared_restatement = x.copy["python"]["prediction_time_pause"]["restatement"]
+    adopted_declared_moment = (
+        record is not None
+        and record["option"] == adoption_label()
+        and record["question"].rsplit("\n\n", 1)[0] == declared_restatement
+    )
+    return timeline["chart"] if decision is None or adopted_declared_moment else None
 
 
 def f_moment(x: Evidence) -> Fill:
-    kept, excluded, _ = _availability(x)
+    kept, excluded, not_features = _availability(x)
     uncertain = [
         name for name, column in x.declaration["columns"].items()
         if column["role"] == "feature" and column["availability"]["value"] in ("unknown", "uncertain")
     ]
     known = [name for name in kept if name not in uncertain]
-    timeline = _auto_mpg_timeline(x, slider=True)
-    return _fill(variant="timeline" if timeline else "no_timeline", values={
+    values = {
         "n_kept": _derived(x, x.workload_id, "known_columns", len(known), "int"),
         "n_uncertain": _derived(x, x.workload_id, "uncertain_columns", len(uncertain), "int"),
-    }, chart_data=timeline or {"columns": [
+    }
+    timeline = _declared_timeline(x)
+    if timeline is not None:
+        decided = (x.rows.get("prediction_time") or {}).get("decision") is not None
+        return _fill(variant="timeline", values=values, chart_data={**timeline, "decided": decided})
+    return _fill(variant="no_timeline", values=values, chart_data={"columns": [
         {"name": name, "state": "uncertain" if name in uncertain else "kept" if name in kept else "excluded"}
         for name in [*kept, *excluded]
     ]})
@@ -469,10 +434,18 @@ def f_variables(x: Evidence) -> Fill:
         "n_kept": _derived(x, source, "kept_columns", len(kept), "int"),
         "n_excluded": _derived(x, source, "excluded_columns", len(excluded), "int"),
         "n_not_feature": _derived(x, x.workload_id, "not_feature_columns", len(not_features), "int"),
-    }, chart_data=_auto_mpg_timeline(x, slider=False) or {"columns": [
+    }, chart_data=_variables_chart(x, kept, excluded, not_features, decided=decision is not None))
+
+
+def _variables_chart(x: Evidence, kept, excluded, not_features, *, decided: bool) -> dict:
+    timeline = _declared_timeline(x)
+    if timeline is not None:
+        # The old step 3 board draws the step 2 timeline as fixed: no slider, decided with the kept variables.
+        return {**timeline, "slider": False, "decided": decided}
+    return {"columns": [
         *({"name": name, "state": "kept"} for name in kept), *({"name": name, "state": "excluded"} for name in excluded),
         *({"name": name, "state": "not_feature"} for name in not_features),
-    ]})
+    ]}
 
 
 def _strata(x: Evidence) -> dict:
@@ -483,9 +456,15 @@ def _strata(x: Evidence) -> dict:
 
 
 def f_split_sealed(x: Evidence) -> Fill:
-    # The Workload records the draw's counts, not its bands of the target: the old "recorded" reading.
-    return _fill(variant="recorded", values={"sealed": x.sealed_value(), "development": x.dev_value()},
-                 chart_data=_strata(x))
+    values = {"sealed": x.sealed_value(), "development": x.dev_value()}
+    data = _strata(x)
+    draw = _case_display(x).get("sealed_draw")
+    # A replay can use the same Case with another assignment. The declared draw describes only its pinned assignment.
+    if draw and draw["memberships_sha256"] == x.declaration["memberships"]["sha256"]:
+        values["bins"] = _derived(x, x.workload_id, "sealed_draw_bins", draw["bins"], "int")
+        data.update(method=draw["method"], bins=draw["bins"], strata=draw["strata"])
+        return _fill(variant="strata", values=values, chart_data=data)
+    return _fill(variant="recorded", values=values, chart_data=data)
 
 
 def f_split_folds(x: Evidence) -> Fill:
@@ -535,10 +514,14 @@ def f_metric(x: Evidence) -> Fill:
         sum=_engine(x, f"{name}:sum", sum(errors), "int"), big_square=_engine(x, f"{name}:max_square", max(squares), "int"),
         sum_square=_engine(x, f"{name}:sum_square", sum(squares), "int"),
     )
-    unit_note = "25 mpg ≈ 9.4 L/100 km" if x.unit == "mpg" and _auto_mpg_display(x) else None
     data = {"illustrative": True, "errors": errors, "squares": squares, "mae": mae, "mean_square": mean_square,
-            "rmse": rmse, "unit": x.unit, "unit_note": unit_note}
+            "rmse": rmse, "unit": x.unit, "unit_note": _unit_note(x)}
     return _fill(values=values, words={"unit": x.unit}, chart_data=data)
+
+
+def _unit_note(x: Evidence) -> str | None:
+    note = _case_display(x).get("unit_note")
+    return note["text"] if note and note["unit"] == x.unit else None
 
 
 def f_criterion(x: Evidence) -> Fill:
@@ -1136,20 +1119,14 @@ def _frame(x: Evidence, evidence: str) -> dict:
     return {"evidence": evidence, "rows": _filled(template, dict(dev=x.dev_value(), sealed=x.sealed_value(), looks=looks))}
 
 
-def _question(x: Evidence, spec: Mapping, n: int, *, panel_display: bool = False) -> dict:
+def _question(x: Evidence, spec: Mapping, n: int) -> dict:
     content = x.copy["step_cards"]["questions"][spec["id"]]
     filled = spec["fill"](x)
     reading, cites = _reading(x, spec["id"], filled)
     slot = filled.get("slot")
-    chart_data = filled.get("chart_data")
-    if panel_display and spec["chart"] == "verdicts_table" and chart_data:
-        chart_data = deepcopy(chart_data)
-        for column in chart_data["columns"]:
-            for check in column["checks"]:
-                check["path"] = f"values.{check['path']}"
     return {
         "id": spec["id"], "n": n, "text": content["text"]["en"], "source": dict(spec["source"]), "chart": spec["chart"],
-        "chart_data": chart_data, "other_charts": list(filled.get("other_charts") or ()),
+        "chart_data": filled.get("chart_data"), "other_charts": list(filled.get("other_charts") or ()),
         "frame": _frame(x, spec["frame"]), "status": filled["status"], "result_id": slot,
         "result_revision": x.revision(slot), "reading": reading, "cites": cites, "verdict": filled.get("verdict"),
         "folds": {"how": content["how"]["en"], "trap": content["trap"]["en"]},
@@ -1159,7 +1136,6 @@ def _question(x: Evidence, spec: Mapping, n: int, *, panel_display: bool = False
 def decision_words(x: Evidence, step: str) -> dict | None:
     """The card's Decision (`DECISION_KEYS`): the person's words, the basis and who decided. A Continue that answers an
     action pause is not a decision of the old cards, which had none for these steps."""
-    from ...core import decisions
     from ...core.journey import decision_basis
     from .journey import proposal_value
 
@@ -1167,8 +1143,7 @@ def decision_words(x: Evidence, step: str) -> dict | None:
     summary = row.get("decision")
     if summary is None or summary["option_id"] == "continue":
         return None
-    record = next((item for item in decisions.history(x.study, question_id=f"journey:{step}")
-                   if item["decision_id"] == summary["decision_id"]), None)
+    record = x.decision_record(step)
     if record is None:
         return None
     words = record.get("words")
@@ -1215,7 +1190,7 @@ def card(x: Evidence, row: Mapping, now: str | None, data_card: Mapping | None =
     questions = []
     if state != "upcoming":
         specs = [spec for spec in QUESTIONS if spec["step"] == step]
-        questions = [_question(x, spec, index + 1, panel_display=x.panel_display) for index, spec in enumerate(specs)]
+        questions = [_question(x, spec, index + 1) for index, spec in enumerate(specs)]
     mapping = _step_mapping(x, step)
     data = None
     if kind in ("partition_strip", "sealed_once"):
@@ -1609,6 +1584,12 @@ def evidence(x: Evidence) -> dict:
         record, configuration = final
         by_id[record["comparison_id"]] = {"tabular": record["tabular"], "configuration": configuration}
         by_slot["final_test.evaluation"] = record["comparison_id"]
+        if x.criterion is not None:
+            metric = x.criterion["metric"].removesuffix("_reduction")
+            for compared in filter(None, (comparisons.get(configuration), record)):
+                reference = compared["tabular"]["models"]["control"][metric]
+                bound = reference * (1 - x.criterion["min_share"])
+                _derived(x, compared["comparison_id"], "criterion_bound", bound, "f2")
     # The frozen Workload declaration: the counts, folds and brief that cards and lines cite.
     by_id[x.workload_id] = {key: x.declaration[key] for key in ("memberships", "brief", "columns") if key in x.declaration}
     # The frozen feature availability snapshot that the Available variables digest cites: counts only.
@@ -1707,46 +1688,19 @@ def _large(group: Mapping) -> dict:
 def data(x: Evidence) -> dict:
     """The old `data` view (#306 item 7), within the access boundary: the counted sample's rows only once a write has
     recorded that look (`explore --analysis data_card`), and the declared column dictionary."""
-    from .journey import AUTO_MPG_DATA_SOURCE
-
     columns = x.declaration["columns"]
-    definitions = _AUTO_MPG_DICTIONARY if x.declaration["data_source"] == AUTO_MPG_DATA_SOURCE else {}
-    sample = quality = None
-    specs = {x.spec["revision"]: x.spec}
-    writes = list(explorations.completed_writes(x.journal, require_exact_marks=True))
-    for write in reversed(writes):
-        if quality is None and write.reads_target is not True:
-            header = explorations.read_header(x.study, write, specs, expected_target=False)
-            if header and header.metadata["analysis"] == "quality":
-                body = explorations.verify_body(header)
-                if body:
-                    quality = explorations.structural_record(body)
-        if sample is None and write.reads_target is not False:
-            header = explorations.read_header(x.study, write, specs, expected_target=True)
-            if header and header.metadata["analysis"] == "data_card":
-                body = explorations.verify_body(header)
-                if body:
-                    try:
-                        rows = canonical.loads(body.data)["values"]["rows"]
-                    except (InvalidInputError, TypeError, KeyError):
-                        continue
-                    if isinstance(rows, dict):
-                        sample = {**rows, "result_id": write.identifier}
-        if sample is not None and quality is not None:
-            break
-
-    counts = {}
-    if quality:
-        missing = quality["values"].get("missing")
-        if isinstance(missing, list):
-            counts = {item["column"]: item["n_missing"] for item in missing if isinstance(item, dict)
-                      and isinstance(item.get("column"), str) and type(item.get("n_missing")) is int
-                      and 0 <= item["n_missing"] <= x.dev}
-    dictionary = [
-        {"name": name, "role": column["role"], "type": column["type"], "group": column.get("group"),
-         "unit": column.get("unit"), "description": definitions.get(name, (None, None))[0],
-         "description_fr": definitions.get(name, (None, None))[1], "n_missing": counts.get(name)}
-        for name, column in columns.items()
-    ]
+    dictionary = [{"name": name, "role": column["role"], "type": column["type"], "group": column.get("group"),
+                   "unit": column.get("unit")} for name, column in columns.items()]
+    sample = None
+    # Only a completed `explore` write records the look, as `exploration_records.target_looks` counts it; the record must
+    # be of the Study's current revision and its frozen memberships, on the development rows.
+    for write in explorations.completed_writes(x.journal):
+        record = x.exploration(write.identifier) if write.identifier else None
+        if (
+            record and record["analysis"] == "data_card" and record["partition"] == DEV
+            and record["study_revision"] == x.spec["revision"]
+            and record["membership_sha256"] == x.declaration["memberships"]["sha256"]
+        ):
+            sample = {"result_id": write.identifier, **record["values"]["rows"]}
     return {"target": {"column": x.target, "unit": x.unit}, "development": {"rows": x.dev}, "columns": dictionary,
             "sample": sample}

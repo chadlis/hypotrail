@@ -79,6 +79,34 @@ def late_walk_study(tmp_path, monkeypatch):
     return study
 
 
+def late_walk_development_study(tmp_path, monkeypatch):
+    """Prepare the Layer 2 walk from Development with the same declared partition sizes."""
+    examples = tmp_path / "inputs" / "examples"
+    directory = examples / "auto_mpg"
+    directory.mkdir(parents=True)
+    declaration = json.loads((EXAMPLES / "auto_mpg" / "workload.json").read_bytes())
+    rows = _rows()
+    memberships = ("row_id,partition,fold\n" + "".join(f"{row['row_id']},dev,{row['fold']}\n" for row in rows) + "".join(
+        f"synthetic-sealed-{index},public_check,\n" for index in range(SEALED)
+    )).encode()
+    assignment = tmp_path / "inputs" / "assignment.csv"
+    assignment.write_bytes(memberships)
+    declaration["memberships"] = {
+        "sha256": hashlib.sha256(memberships).hexdigest(), "dev": len(rows), "public_check": SEALED, "folds": FOLDS,
+    }
+    workload = directory / "workload.json"
+    workload.write_text(json.dumps(declaration), encoding="utf-8")
+    study = tmp_path / "study"
+    initialize((examples, workload, assignment), study)
+    export = tmp_path / "development.csv"
+    with export.open("w", encoding="utf-8", newline="") as target:
+        writer = csv.DictWriter(target, ["row_id", "fold", *declaration["columns"]], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(reversed(rows))
+    authorize_export(monkeypatch, export)
+    return study
+
+
 def read_pause(study, *selectors):
     code, raw, err = run_cli("journey", "--study", study, "--part", "pause", *selectors, "--json")
     assert code == 0 and err == "", raw
@@ -122,6 +150,8 @@ STATES = (
     ("18-done", None),
 )
 KEPT_STATES = tuple(state for state, _ in STATES if state != "12b-model_variant-run")
+# The value the chat picks at a sealed choice of the approved twin, whose kept view shows the proposal of that pick.
+SELECTED = {"06-success_criterion-pause": "0.1", "14-model_choice-pause": "linear"}
 # The words the person types in the approved twin (spec v2 §1.4, steps 12 to 14).
 MODEL_CHOICE_WORDS = "Yes, I adopt the linear model, because it is the simplest within one standard error of the best."
 WORDS = {
@@ -197,10 +227,12 @@ def kept_text(raw: str, study) -> str:
 
 
 def kept_reads(study, state) -> dict:
-    """The two reads kept at a state: `status` and the whole `journey` read."""
+    """The two reads kept at a state: `status` and the whole `journey` read, as the panel reads it once the chat picked
+    the state's selected value."""
+    picked = ("--step", "current", "--value", SELECTED[state]) if state in SELECTED else ()
     reads = {}
     for name, arguments in (("status", ("status", "--study", study, "--json")),
-                            ("journey", ("journey", "--study", study, "--part", "all", "--json"))):
+                            ("journey", ("journey", "--study", study, "--part", "all", *picked, "--json"))):
         code, raw, err = run_cli(*arguments)
         assert code == 0 and err == "", (state, name, raw)
         reads[f"{state}.{name}.out"] = kept_text(raw, study)

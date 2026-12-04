@@ -35,12 +35,13 @@ export function readStudy(root: string, study: string, since?: number): Promise<
 
 export type JourneyPart = "pause" | "cards" | "path" | "glossary" | "all" | "data" | "evidence";
 
-export function readJourney(root: string, study: string, part: JourneyPart, step?: string, value?: string, since?: number): Promise<Outcome> {
+export function readJourney(root: string, study: string, part: JourneyPart, step?: string, value?: string, since?: number, delegation = false): Promise<Outcome> {
   const args = ["journey", `--study=${study}`, `--part=${part}`];
   if (step !== undefined) args.push(`--step=${step}`);
   if (value !== undefined) args.push(`--value=${value}`);
   if (part === "all") args.push("--opening-history");
   if (since !== undefined) args.push(`--since=${since}`);
+  if (delegation) args.push("--delegation");
   args.push("--json");
   return start(root, args, contract.read_timeout_ms);
 }
@@ -51,6 +52,12 @@ export type JourneyFold = "data_card" | "quality_first" | "quality_second";
 export function readJourneyFold(root: string, study: string, fold: JourneyFold, atSequence: number): Promise<Outcome> {
   const part = fold === "data_card" ? ["--part=data-card"] : ["--part=preparation-quality", `--quality-part=${fold.slice("quality_".length)}`];
   return start(root, ["journey", `--study=${study}`, ...part, `--at-sequence=${atSequence}`, "--json"], contract.read_timeout_ms);
+}
+
+export function readDeliveryFile(root: string, study: string, receipt: string, fileName: string): Promise<Outcome> {
+  const values: Record<string, string> = { path: study, receipt, name: fileName };
+  const args = contract.delivery_file_arguments.map((arg) => arg.replace(/\{(path|receipt|name)\}/g, (_match, field) => values[field]));
+  return start(root, args, contract.read_timeout_ms);
 }
 
 // The second read: the figures of the Study's Comparisons, with the read's limits. It takes no lock and writes nothing either.
@@ -190,6 +197,7 @@ type JourneyAnswer = {
   words?: string[];
   restatement?: string;
   momentMessage?: string;
+  delegated?: boolean;
   requestId: string;
   readSequence: number;
 };
@@ -201,6 +209,7 @@ export async function answerJourney(root: string, study: string, answer: Journey
     ...(answer.words ?? []).map((message) => `--words=${message}`),
     ...(answer.restatement === undefined ? [] : [`--restatement=${answer.restatement}`]),
     ...(answer.momentMessage === undefined ? [] : [`--moment-message=${answer.momentMessage}`]),
+    ...(answer.delegated ? ["--delegated"] : []),
     `--channel=${answer.words === undefined ? "chat_choice" : "chat_relayed"}`,
     `--request-id=${answer.requestId}`, `--read-sequence=${answer.readSequence}`, "--json",
   ], contract.write_timeout_ms);
@@ -213,6 +222,23 @@ export function advanceJourney(root: string, study: string, readSequence: number
   return start(root, args, contract.write_timeout_ms, { HYPOTRAIL_RUN_TOOL: "1" }, undefined, true);
 }
 
+// Native report buttons can publish recorded evidence with an Exposure. Give this
+// process only the fixed delivery command and no binding to the final partition.
+export async function publishJourneyDelivery(
+  root: string, study: string, kind: "lesson" | "handoff", out: string, sequence: number,
+): Promise<Outcome> {
+  const outcome = await start(root, [
+    "report", `--study=${study}`, kind === "lesson" ? "--lesson" : "--handoff", `--out=${out}`,
+    `--read-sequence=${sequence}`, "--json",
+  ], contract.write_timeout_ms, {
+    HYPOTRAIL_RUN_TOOL: undefined,
+    HYPOTRAIL_RUN_TOOL_RECEIPT: undefined,
+    HYPOTRAIL_TABULAR_FINAL_FILE: undefined,
+    HYPOTRAIL_TABULAR_FINAL_SHA256: undefined,
+  });
+  return outcome.outcome === "no_answer" ? { ...outcome, note: contract.write_no_answer_words } : outcome;
+}
+
 // Starts one command of the run tool, with the arguments the tool built after the first ones, and the write's limits. One call starts at
 // most one process, whatever its outcome: the bridge never starts a command again.
 export async function runCommand(root: string, args: string[]): Promise<Outcome> {
@@ -221,6 +247,14 @@ export async function runCommand(root: string, args: string[]): Promise<Outcome>
     HYPOTRAIL_RUN_TOOL_RECEIPT: "1",
   });
   return outcome.outcome === "no_answer" ? { ...outcome, note: contract.write_no_answer_words } : outcome;
+}
+
+export function recordInterruption(root: string, study: string, attempt: string, sequence: number, words: string[]): Promise<Outcome> {
+  const args = ["recover", `--study=${study}`, `--attempt=${attempt}`, `--read-sequence=${sequence}`, "--words-stdin", "--json"];
+  return start(root, args, contract.write_timeout_ms, {
+    HYPOTRAIL_RUN_TOOL: "1", HYPOTRAIL_RUN_TOOL_RECEIPT: "1",
+    HYPOTRAIL_TABULAR_FINAL_FILE: undefined, HYPOTRAIL_TABULAR_FINAL_SHA256: undefined,
+  }, JSON.stringify(words));
 }
 
 const nonEmpty = (value: unknown): boolean => typeof value === "string" && value.length > 0;
