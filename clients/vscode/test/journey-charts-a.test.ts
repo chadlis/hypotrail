@@ -271,9 +271,9 @@ test("a chart kind not drawn yet, a missing input and a failing drawing each say
   });
 });
 
-// The T29 checker gives a chart to the step of the Now card that shows it: a chart on a card after step 6 belongs to T32 to
-// T33b, even of a kind drawn at steps 1 to 6 (the final test shows the split's strata).
-test("a chart on a card after step 6 leaves its slot empty, even of a kind drawn at steps 1 to 6", async (t) => {
+// The T29 checker gives a chart to the step of the Now card that shows it: a chart on a card after step 9 belongs to T33a or
+// T33b, even of a kind drawn at steps 1 to 9 (the final test shows the split's strata).
+test("a chart on a card after step 9 leaves its slot empty, even of a kind drawn at steps 1 to 9", async (t) => {
   const evaluate = await page(t);
   const strata = INPUTS.screens["04-split"].questions.find((q) => q.chart === "partition_strata");
   assert.ok(strata);
@@ -281,10 +281,11 @@ test("a chart on a card after step 6 leaves its slot empty, even of a kind drawn
     const ctx = ${CONTEXT("04-split")};
     const q = ${JSON.stringify(strata)};
     const count = (card, question) => Hypotrail.components.stepChart(ctx, question, card).length;
-    return { split: count({ n: 4 }, q), finalTest: count({ n: 13 }, q), quality: count({ n: 7 }, { id: "q", chart: "verdicts_table" }) };
+    const bars = { id: "q", chart: "bars", source: {}, chartData: { bars: [{ label: "a", value: 1 }] } };
+    return { split: count({ n: 4 }, q), finalTest: count({ n: 13 }, q), quality: count({ n: 7 }, bars), models: count({ n: 10 }, bars) };
   })()`);
-  assert.ok(result.split > 0);
-  assert.deepEqual({ finalTest: result.finalTest, quality: result.quality }, { finalTest: 0, quality: 0 });
+  assert.ok(result.split > 0 && result.quality > 0);
+  assert.deepEqual({ finalTest: result.finalTest, models: result.models }, { finalTest: 0, models: 0 });
 });
 
 // A journey/1 read has no `dataStructure` and no `finalTest` beside its cards: the structure bars draw from the question's

@@ -2025,6 +2025,41 @@
       "chart_data": {
        "columns": [
         {
+         "changed": true,
+         "checks": [
+          {
+           "exceeds": false,
+           "path": "missing.2.share",
+           "rule": "missing_indicator",
+           "threshold": 0.05,
+           "value": 0.0,
+           "words": "missing"
+          },
+          {
+           "exceeds": true,
+           "path": "ranges.2.skewness",
+           "rule": "signed_log",
+           "threshold": 1.0,
+           "value": 1.08335,
+           "words": "skewness"
+          },
+          {
+           "exceeds": false,
+           "path": "ranges.2.max",
+           "rule": "cap_extreme_tail",
+           "threshold": 2307.0,
+           "value": 769,
+           "words": "extreme tail"
+          }
+         ],
+         "column": "horsepower",
+         "kept": true,
+         "parameters": [
+          "log_transform"
+         ],
+         "text": "The distribution of horsepower is strongly skewed (a long tail of large values): a signed log brings its scale closer to the others."
+        },
+        {
          "changed": false,
          "checks": [
           {
@@ -2091,41 +2126,6 @@
          "text": null
         },
         {
-         "changed": true,
-         "checks": [
-          {
-           "exceeds": false,
-           "path": "missing.2.share",
-           "rule": "missing_indicator",
-           "threshold": 0.05,
-           "value": 0.0,
-           "words": "missing"
-          },
-          {
-           "exceeds": true,
-           "path": "ranges.2.skewness",
-           "rule": "signed_log",
-           "threshold": 1.0,
-           "value": 1.08335,
-           "words": "skewness"
-          },
-          {
-           "exceeds": false,
-           "path": "ranges.2.max",
-           "rule": "cap_extreme_tail",
-           "threshold": 2307.0,
-           "value": 769,
-           "words": "extreme tail"
-          }
-         ],
-         "column": "horsepower",
-         "kept": true,
-         "parameters": [
-          "log_transform"
-         ],
-         "text": "The distribution of horsepower is strongly skewed (a long tail of large values): a signed log brings its scale closer to the others."
-        },
-        {
          "changed": false,
          "checks": [
           {
@@ -2154,6 +2154,31 @@
           }
          ],
          "column": "weight",
+         "kept": true,
+         "parameters": [],
+         "text": null
+        },
+        {
+         "changed": false,
+         "checks": [
+          {
+           "exceeds": false,
+           "path": "missing.6.share",
+           "rule": "missing_indicator",
+           "threshold": 0.05,
+           "value": 0.0,
+           "words": "missing"
+          },
+          {
+           "exceeds": false,
+           "path": "cardinality.0.n_rare",
+           "rule": "rare_categories",
+           "threshold": 30,
+           "value": 0,
+           "words": "rarest category"
+          }
+         ],
+         "column": "origin",
          "kept": true,
          "parameters": [],
          "text": null
@@ -2213,31 +2238,6 @@
          ],
          "column": "model_year",
          "kept": false,
-         "parameters": [],
-         "text": null
-        },
-        {
-         "changed": false,
-         "checks": [
-          {
-           "exceeds": false,
-           "path": "missing.6.share",
-           "rule": "missing_indicator",
-           "threshold": 0.05,
-           "value": 0.0,
-           "words": "missing"
-          },
-          {
-           "exceeds": false,
-           "path": "cardinality.0.n_rare",
-           "rule": "rare_categories",
-           "threshold": 30,
-           "value": 0,
-           "words": "rarest category"
-          }
-         ],
-         "column": "origin",
-         "kept": true,
          "parameters": [],
          "text": null
         },
@@ -2566,6 +2566,41 @@
       "chart_data": {
        "columns": [
         {
+         "changed": true,
+         "checks": [
+          {
+           "exceeds": false,
+           "path": "missing.2.share",
+           "rule": "missing_indicator",
+           "threshold": 0.05,
+           "value": 0.0,
+           "words": "missing"
+          },
+          {
+           "exceeds": true,
+           "path": "ranges.2.skewness",
+           "rule": "signed_log",
+           "threshold": 1.0,
+           "value": 1.08335,
+           "words": "skewness"
+          },
+          {
+           "exceeds": false,
+           "path": "ranges.2.max",
+           "rule": "cap_extreme_tail",
+           "threshold": 2307.0,
+           "value": 769,
+           "words": "extreme tail"
+          }
+         ],
+         "column": "horsepower",
+         "kept": true,
+         "parameters": [
+          "log_transform"
+         ],
+         "text": "The distribution of horsepower is strongly skewed (a long tail of large values): a signed log brings its scale closer to the others."
+        },
+        {
          "changed": false,
          "checks": [
           {
@@ -2632,41 +2667,6 @@
          "text": null
         },
         {
-         "changed": true,
-         "checks": [
-          {
-           "exceeds": false,
-           "path": "missing.2.share",
-           "rule": "missing_indicator",
-           "threshold": 0.05,
-           "value": 0.0,
-           "words": "missing"
-          },
-          {
-           "exceeds": true,
-           "path": "ranges.2.skewness",
-           "rule": "signed_log",
-           "threshold": 1.0,
-           "value": 1.08335,
-           "words": "skewness"
-          },
-          {
-           "exceeds": false,
-           "path": "ranges.2.max",
-           "rule": "cap_extreme_tail",
-           "threshold": 2307.0,
-           "value": 769,
-           "words": "extreme tail"
-          }
-         ],
-         "column": "horsepower",
-         "kept": true,
-         "parameters": [
-          "log_transform"
-         ],
-         "text": "The distribution of horsepower is strongly skewed (a long tail of large values): a signed log brings its scale closer to the others."
-        },
-        {
          "changed": false,
          "checks": [
           {
@@ -2695,6 +2695,31 @@
           }
          ],
          "column": "weight",
+         "kept": true,
+         "parameters": [],
+         "text": null
+        },
+        {
+         "changed": false,
+         "checks": [
+          {
+           "exceeds": false,
+           "path": "missing.6.share",
+           "rule": "missing_indicator",
+           "threshold": 0.05,
+           "value": 0.0,
+           "words": "missing"
+          },
+          {
+           "exceeds": false,
+           "path": "cardinality.0.n_rare",
+           "rule": "rare_categories",
+           "threshold": 30,
+           "value": 0,
+           "words": "rarest category"
+          }
+         ],
+         "column": "origin",
          "kept": true,
          "parameters": [],
          "text": null
@@ -2754,31 +2779,6 @@
          ],
          "column": "model_year",
          "kept": false,
-         "parameters": [],
-         "text": null
-        },
-        {
-         "changed": false,
-         "checks": [
-          {
-           "exceeds": false,
-           "path": "missing.6.share",
-           "rule": "missing_indicator",
-           "threshold": 0.05,
-           "value": 0.0,
-           "words": "missing"
-          },
-          {
-           "exceeds": false,
-           "path": "cardinality.0.n_rare",
-           "rule": "rare_categories",
-           "threshold": 30,
-           "value": 0,
-           "words": "rarest category"
-          }
-         ],
-         "column": "origin",
-         "kept": true,
          "parameters": [],
          "text": null
         },
