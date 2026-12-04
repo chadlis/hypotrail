@@ -525,11 +525,33 @@ def test_a_log_that_cannot_be_read_back_is_reported_not_raised(module, tmp_path,
     assert code == 1 and json.loads(printed)["error"]["code"] == "LOG_NOT_FULLY_SCANNED"
 
 
-def test_the_studys_final_test_file_is_named_in_no_environment_once_the_study_is_built(module, tmp_path):
+def test_the_demo_study_has_only_development_bindings_and_no_final_test_file(module, tmp_path, monkeypatch):
+    inherited = {
+        "HYPOTRAIL_TABULAR_FINAL_FILE": str(tmp_path / "inherited-final.csv"),
+        "HYPOTRAIL_TABULAR_FINAL_SHA256": "0" * 64,
+        "HYPOTRAIL_TABULAR_EXTRA": "unrelated inherited binding",
+    }
+    for name, value in inherited.items():
+        monkeypatch.setenv(name, value)
     with module.the_study(tmp_path / "work"):
         named = [name for name in os.environ if name.startswith("HYPOTRAIL_TABULAR_")]
         assert sorted(named) == sorted(DEVELOPMENT)
-    assert (tmp_path / "work" / "final.csv").is_file()
+    assert not (tmp_path / "work" / "final.csv").exists()
+    assert {name: os.environ.get(name) for name in inherited} == inherited
+
+
+def test_live_demo_setup_never_reads_the_synthetic_final_test_file(module, tmp_path, monkeypatch):
+    final = tmp_path / "work" / "final.csv"
+    original_open = Path.open
+
+    def open_except_final(path, mode="r", *args, **kwargs):
+        if path == final and any(character in mode for character in "r+"):
+            pytest.fail("Layer 2 setup attempted to read the sealed final-test file")
+        return original_open(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", open_except_final)
+    with module.the_study(tmp_path / "work") as study:
+        assert study.is_dir()
 
 
 def test_a_path_read_whose_current_step_is_the_final_test_stops_the_walk(module):

@@ -87,10 +87,14 @@ uv run python -m hypotrail assess --study DIR --observations ID --scorer regress
 <p>The command uses <a href="#decisions"><code>decide</code></a> to record the Decision and the two journal entries. The same request returns the recorded Decision without advancing the Write sequence again. JSON includes the Recorded card, the refreshed pause, what comes next and the panel line when one applies.</p>
 <p>Record the declared prediction moment through <a href="#decisions"><code>decide</code></a> with question ID <code>journey:prediction_time</code>, option ID <code>declared</code>, and the exact question, adoption label, cited revision and Write sequence from the current pause. Use the same fields with question ID <code>journey:split</code> for the declared split.</p>
 </div>
+<div class="prose">
+<p>Read the current pause with <code>journey --part pause --delegation</code> when the person asks to delegate. A named or selected preview does not offer delegation. If the pause has <code>delegable: true</code>, record the offered default with <code>journey answer --delegated --option adopt --channel chat_relayed</code> and the person’s exact messages. Model choice, the final test and the conclusion always require the person’s decision.</p>
+<p>To hold a step on a condition, use <code>deviation --author human --source "journey condition" --artifact DECISION_ID</code> with the person’s exact condition as <code>--text</code>. Cite the applicable Decision for that step. The path shows “your condition on hold” until the person withdraws the condition.</p>
+</div>
 <table class="tbl" id="journey-answer-command">
 <thead><tr><th>Command</th><th>Required options</th><th>Optional options</th></tr></thead>
 <tbody>
-<tr data-command="journey answer" data-required="--study --pause --option --channel --read-sequence --request-id" data-optional="--value --words --restatement --moment-message --json"><td><code>journey answer</code></td><td><code>--study DIR --pause ID --option ID --channel C --read-sequence N --request-id ID</code></td><td><code>--value ID</code> for a choice value, <code>--words TEXT</code> once per typed message, <code>--restatement TEXT</code> for a value the guide restates or a prediction moment the person restated, <code>--moment-message TEXT</code> for the person's message that restated it, <code>--json</code>.</td></tr>
+<tr data-command="journey answer" data-required="--study --pause --option --channel --read-sequence --request-id" data-optional="--value --words --restatement --moment-message --delegated --json"><td><code>journey answer</code></td><td><code>--study DIR --pause ID --option ID --channel C --read-sequence N --request-id ID</code></td><td><code>--value ID</code> for a choice value, <code>--words TEXT</code> once per typed message, <code>--restatement TEXT</code> for a value the guide restates or a prediction moment the person restated, <code>--moment-message TEXT</code> for the person's message that restated it, <code>--delegated</code> for a person’s request to adopt the offered default, <code>--json</code>.</td></tr>
 </tbody></table>
 <table class="tbl" id="journey-answer-refusals">
 <thead><tr><th>Refusal</th><th>When</th></tr></thead>
@@ -99,6 +103,7 @@ uv run python -m hypotrail assess --study DIR --observations ID --scorer regress
 <tr><td><code>NO_JOURNEY</code></td><td>The Study's Track serves no journey.</td></tr>
 <tr><td><code>ARGUMENTS_NOT_VALID</code></td><td>An answer input is missing or invalid, or the words exceed 16,000 characters.</td></tr>
 <tr><td><code>PAUSE_NOT_WAITING</code></td><td>The current pause has another ID or is running, blocked or complete.</td></tr>
+<tr><td><code>DELEGATION_REFUSED</code></td><td>The answer does not delegate an eligible current default in the person’s words.</td></tr>
 <tr><td><code>OPTION_RECORDS_NOTHING</code></td><td>The person selected "Change something" or "Explain first".</td></tr>
 <tr><td><code>OPTION_NOT_OFFERED</code></td><td>The current pause does not offer that option or value.</td></tr>
 <tr><td><code>RESTATEMENT_REQUIRED</code></td><td>The value is restated by the guide, and no <code>--restatement</code> was given.</td></tr>

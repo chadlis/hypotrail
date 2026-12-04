@@ -932,15 +932,17 @@ def test_the_kept_decide_outputs_are_the_clis_own_once_each_uuid_and_the_scratch
     assert made["decide-invalid-arguments"][2].startswith("usage: ")
 
 
-def test_the_client_reads_and_writes_are_leaf_commands_each_write_requires_the_request_id_and_read_sequence_and_no_other_writer_is_listed():
+def test_the_client_read_and_write_contract_matches_the_cli_leaf_commands():
     contract = read_json(CLIENT / "contract.json")
     leaves = leaf_commands()
-    assert contract["reads"] == ["status", "figures", "profile", "lesson"] and contract["writes"] == ["decide"]
+    assert contract["reads"] == ["status", "figures", "profile", "lesson"] and contract["writes"] == ["decide", "explore", "report"]
     for command in contract["reads"] + contract["writes"]:
         assert command in leaves, command
-    for command in contract["writes"]:
+    for command in ("decide", "explore"):
         assert leaves[command].get("--request-id") is True and leaves[command].get("--read-sequence") is True, command
-    for command in ("report", "assess", "compare", "recover", "init"):
+    assert leaves["report"]["--read-sequence"] is False
+    assert {"--lesson", "--handoff"} <= leaves["report"].keys()
+    for command in ("assess", "compare", "recover", "init"):
         assert command not in contract["reads"] + contract["writes"], command
 
 
@@ -951,6 +953,7 @@ def test_the_manifest_contributes_the_study_and_stations_commands_and_their_titl
     commands = read_json(CLIENT / "package.json").get("contributes", {}).get("commands")
     assert commands == [
         {"command": "hypotrail.openPanel", "title": "Hypotrail: Open the Study panel"},
+        {"command": "hypotrail.openReviewer", "title": "Hypotrail: Open the Study in Reviewer Mode"},
         {"command": "hypotrail.showStations", "title": "Hypotrail: Show stations"},
     ]
 
@@ -962,13 +965,15 @@ TOOLS = {
     "hypotrail_read_study": {
         "toolReferenceName": "hypotrailStudy",
         "properties": {
+            "delegation": {"type": "boolean"},
             "study": {"type": "string"},
             "track": {"type": "string", "enum": ["temporal_regression", "tool_using_agent"]},
-            "part": {"type": "string", "enum": ["pause", "cards", "path", "glossary", "status", "lesson", "fold"]},
+            "part": {"type": "string", "enum": ["pause", "cards", "path", "glossary", "status", "lesson", "fold", "resume"]},
             "step": {"type": "string"},
             "value": {"type": "string"},
             "fold": {"type": "string", "enum": ["data_card", "quality_first", "quality_second"]},
             "at_sequence": {"type": "integer", "minimum": 0},
+            "since": {"type": "integer", "minimum": 0},
             "station": {"type": "string"},
             "fields": {"type": "array", "items": {"type": "string"}},
         },
@@ -1011,6 +1016,7 @@ TOOLS = {
     "hypotrail_answer": {
         "toolReferenceName": "hypotrailAnswer",
         "properties": {
+            "delegated": {"type": "boolean"},
             "study": {"type": "string"},
             "pause_id": {"type": "string"},
             "option_id": {"type": "string"},
@@ -1026,7 +1032,7 @@ TOOLS = {
         "toolReferenceName": "hypotrailRun",
         "properties": {
             "study": {"type": "string"},
-            "command": {"type": "string", "enum": ["run", "import", "assess", "compare", "profile", "report", "explore"]},
+            "command": {"type": "string", "enum": ["run", "import", "assess", "compare", "profile", "report", "explore", "recover"]},
             "arguments": {"type": "array", "items": {"type": "string"}},
             "read_sequence": {"type": "integer", "minimum": 0},
         },

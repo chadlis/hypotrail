@@ -139,7 +139,8 @@ def publish_delivery(study, out, *, read_sequence, kind, read, render_delivery, 
         else:
             artifacts.replace_atomically(out, output)
             files = {out.name: output}
-        receipt = {"kind": kind, "write_sequence": read_sequence,
+        directory = out.resolve() if kind == "handoff" else out.parent.resolve()
+        receipt = {"kind": kind, "write_sequence": read_sequence, "directory": str(directory),
                    "files": [{"name": name, "sha256": canonical.sha256_hex(data)} for name, data in sorted(files.items())]}
         digest = canonical.digest(receipt)
         artifacts.publish_record(study, deliverables.receipt_path(digest), receipt, role=study_write.DELIVERABLE)
