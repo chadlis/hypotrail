@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import { assertT29AcceptedDifferences, assertT29FinalScope, observeT29ScopedDifferences, observeT29Differences, t29PreOpeningViews, t29ReplayLoader, type ObservedView } from "./parity-t29-accepted";
 import { type DomRecord } from "./parity-harness";
 
 const empty = { differences: [] };
 const manifest = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "..", "docs", "parity", "t29-accepted-differences.json"), "utf8")) as {
-  scopes: { now: Record<string, ObservedView> };
-  provisionalProductGaps?: { observations: { now: Record<string, ObservedView["differences"]> } }[];
+  scopes: Record<"now" | "document", Record<string, ObservedView>>;
+  provisionalProductGaps?: { ticket: number; observations: Record<"now" | "document", Record<string, ObservedView["differences"]>> }[];
 };
 const baseline = Object.fromEntries(Object.entries(manifest.scopes.now).map(([view, { differences }]) => [view, {
   differences: [...differences, ...(manifest.provisionalProductGaps ?? []).flatMap(({ observations }) => observations.now[view] ?? [])],
@@ -275,4 +276,67 @@ test("the model-choice comparison rejects a changed last observation", () => {
   assert.throws(() => assertT29AcceptedDifferences("now", {
     ...baseline, [view]: { differences: original.slice(0, -1) },
   }), /12-model_choice current/);
+});
+
+test("a drawn chart or picture is rejected on the build with the ticket that owns it", () => {
+  const wrapper = { ...record("div", "", { "data-chart": "folds" }), classes: ["sc-chart"] };
+  const drawn = { ...record("svg", ""), classes: ["sc-svg"] };
+  const reading = { ...record("div", ""), classes: ["sc-readx"], data: ["data-reading"] };
+  const line = record("p", "What we see.");
+  const reference = [wrapper, drawn, reading, line];
+  for (const [view, owner] of [
+    ["04-split current", /Charts of steps 1 to 6.*T31 \(#445\)/],
+    ["08-preprocessing review", /Charts of steps 7 to 9.*T32 \(#441\)/],
+    ["11-model_variant current", /Charts of steps 10 and 11.*T33a \(#443\)/],
+    ["13-final_test current", /Charts of steps 12 to 14.*T33b \(#444\)/],
+  ] as const) {
+    assert.throws(() => observeT29ScopedDifferences("now", view, reference, reference), owner);
+  }
+  assert.throws(() => observeT29ScopedDifferences("document", "12-model_choice", reference, reference), /T33b \(#444\)/);
+
+  const idea = { ...record("div", ""), data: ["data-picture"] };
+  const picture = { ...record("svg", ""), classes: ["sc-svg", "sc-pic"] };
+  const caption = record("div", "");
+  const withPicture = [idea, picture, record("text", "318 development"), caption, line];
+  assert.throws(() => observeT29ScopedDifferences("now", "04-split current", withPicture, withPicture), /Picture.*T30 \(#440\)/);
+
+  // The empty chart slot and the missing picture are what the build draws until those tickets land.
+  assert.deepEqual(observeT29ScopedDifferences("now", "04-split current", [wrapper, reading, line], reference), empty);
+  assert.deepEqual(observeT29ScopedDifferences("now", "04-split current", [idea, caption, line], withPicture), empty);
+  const changed = observeT29ScopedDifferences("now", "04-split current", [wrapper, reading, record("p", "Changed.")], reference);
+  assert.deepEqual(changed.differences, [
+    { check: "text", index: 1, buildIndex: 1, anchor: null, build: "Changed.", reference: "What we see." },
+  ]);
+});
+
+test("the model-choice product gap stays on the ticket path and out of the owner-slice list", () => {
+  const gaps = manifest.provisionalProductGaps ?? [];
+  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555]);
+  const counts = { now: {} as Record<string, number>, document: {} as Record<string, number> };
+  for (const scope of ["now", "document"] as const) {
+    for (const { observations } of gaps) {
+      for (const [view, entries] of Object.entries(observations[scope] ?? {})) {
+        counts[scope][view] = (counts[scope][view] ?? 0) + entries.length;
+        const listed = manifest.scopes[scope][view]?.differences ?? [];
+        for (const entry of entries) assert.ok(!listed.some((other) => isDeepStrictEqual(other, entry)), `${scope} ${view} lists a #555 record`);
+      }
+    }
+  }
+  assert.deepEqual(counts, {
+    now: { "12-model_choice current": 7, "12-model_choice review": 10 },
+    document: { "12-model_choice": 7 },
+  });
+  assert.throws(() => assertT29FinalScope(), /#555: 6 provisional product observations, #555: 18 provisional product observations/);
+});
+
+test("a #555 record keeps its place among the listed records of its view", () => {
+  const key = (difference: ObservedView["differences"][number]) => difference.buildIndex ?? difference.index ?? 0;
+  const gaps = manifest.provisionalProductGaps ?? [];
+  const view = "12-model_choice current";
+  const inOrder = [...baseline[view].differences].sort((a, b) => key(a) - key(b));
+  assert.notDeepEqual(inOrder, baseline[view].differences);
+  assertT29AcceptedDifferences("now", { ...baseline, [view]: { differences: inOrder } });
+  const [first, second, ...rest] = inOrder;
+  assert.ok(gaps.some(({ observations }) => observations.now[view]?.some((entry) => isDeepStrictEqual(entry, first))));
+  assert.throws(() => assertT29AcceptedDifferences("now", { ...baseline, [view]: { differences: [second, first, ...rest] } }), /12-model_choice current/);
 });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { SCREENS, keptState, label, splitNumbers, type Difference, type DomRecord, type JourneyState } from "./parity-harness";
+import { CHARTS, SCREENS, excluding, hasClass, keptState, label, splitNumbers, tag, type Difference, type DomRecord, type JourneyState, type Span } from "./parity-harness";
 import { withSince } from "./journey-states";
 
 type Scope = "now" | "document";
@@ -46,12 +46,18 @@ export function t29ReplayLoader(
   };
 }
 
-type Region = "Discovery reading" | "Path" | "Tools frame" | "My notions" | "How this panel works"
+type ChartRegion = "Charts of steps 1 to 6" | "Charts of steps 7 to 9" | "Charts of steps 10 and 11" | "Charts of steps 12 to 14";
+type Region = "Discovery reading" | "Picture" | ChartRegion | "Path" | "Tools frame" | "My notions" | "How this panel works"
   | "Predict before you look" | "What if?" | "The data" | "Deliverables";
 
 // Each owning PR removes its entry when its region joins the strict comparison.
 const excludedRegions: Readonly<Partial<Record<Region, string>>> = {
   "Discovery reading": "T31 (#445)",
+  Picture: "T30 (#440)",
+  "Charts of steps 1 to 6": "T31 (#445)",
+  "Charts of steps 7 to 9": "T32 (#441)",
+  "Charts of steps 10 and 11": "T33a (#443)",
+  "Charts of steps 12 to 14": "T33b (#444)",
   Path: "T34 (#530)",
   "Tools frame": "T35 (#528)",
   "My notions": "T35 (#528)",
@@ -69,6 +75,34 @@ const drawers: Record<string, Region> = {
   "tools:data": "The data",
   "tools:deliverables": "Deliverables",
 };
+
+// The picture of block 1, from its SVG to the caption's wrapper.
+const PICTURE: Span = { from: hasClass("sc-pic"), until: tag("div") };
+
+// A screen's number is its step's, and Now shows that step's charts.
+function chartsOf(view: string): ChartRegion {
+  const step = Number.parseInt(view, 10);
+  if (step <= 6) return "Charts of steps 1 to 6";
+  if (step <= 9) return "Charts of steps 7 to 9";
+  return step <= 11 ? "Charts of steps 10 and 11" : "Charts of steps 12 to 14";
+}
+
+// Until their tickets land, the build draws an empty chart slot and no picture. Anything drawn inside a chart slot,
+// or any picture, is a later region rendered early.
+function drawnLater(records: DomRecord[], view: string): Set<Region> {
+  const drawn = new Set<Region>();
+  let inside: Span | undefined;
+  for (const record of records) {
+    if (inside && inside.until(record)) inside = undefined;
+    if (inside) {
+      drawn.add(inside === PICTURE ? "Picture" : chartsOf(view));
+      continue;
+    }
+    inside = [CHARTS, PICTURE].find((span) => span.from(record));
+    if (inside === PICTURE) drawn.add("Picture");
+  }
+  return drawn;
+}
 
 function scopeRegions(records: DomRecord[], discoveryCurrent: boolean): Map<number, Region> {
   const regions = new Map<number, Region>();
@@ -127,12 +161,16 @@ export function assertT29FinalScope(): void {
   assert.ok(remaining.length === 0, `The final walk has outstanding exclusions or product gaps: ${remaining.join(", ")}`);
 }
 
+// The caller passes both views with their charts and picture: they are set apart here, after the build is checked
+// for drawing them early. Recorded positions count the records that remain.
 export function observeT29ScopedDifferences(
-  scope: Scope, view: string, build: DomRecord[], reference: DomRecord[],
+  scope: Scope, view: string, withCharts: DomRecord[], referenceWithCharts: DomRecord[],
 ): ObservedView {
   assert.ok(t29PreOpeningViews[scope].includes(view), `T29 comparison requires a sealed view: ${view}`);
+  const build = excluding(withCharts, [CHARTS, PICTURE]);
+  const reference = excluding(referenceWithCharts, [CHARTS, PICTURE]);
   const discoveryCurrent = view === (scope === "now" ? "01-discover_data current" : "01-discover_data");
-  for (const region of new Set(scopeRegions(build, discoveryCurrent).values())) {
+  for (const region of new Set([...drawnLater(withCharts, view), ...scopeRegions(build, discoveryCurrent).values()])) {
     assert.ok(!excludedRegions[region], `${view}: ${region} is rendered while excluded for ${excludedRegions[region]}`);
   }
   const omitted = new Set([...scopeRegions(reference, discoveryCurrent)]
@@ -253,6 +291,23 @@ function compareProjected(ours: ProjectedRecord[], theirs: ProjectedRecord[]): O
   return { differences };
 }
 
+// Whether the observed records are exactly the given lists merged, each list keeping its own order. A product-gap record
+// can sit before a listed record of the same view, and both carry their DOM positions.
+function merges(actual: ExactDifference[], lists: ExactDifference[][]): boolean {
+  const failed = new Set<string>();
+  const from = (positions: number[]): boolean => {
+    const next = positions.reduce((total, position) => total + position, 0);
+    if (next === actual.length) return positions.every((position, list) => position === lists[list].length);
+    const key = positions.join();
+    if (failed.has(key)) return false;
+    const found = lists.some((list, index) => positions[index] < list.length && isDeepStrictEqual(actual[next], list[positions[index]])
+      && from(positions.map((position, other) => other === index ? position + 1 : position)));
+    if (!found) failed.add(key);
+    return found;
+  };
+  return from(lists.map(() => 0));
+}
+
 export function assertT29AcceptedDifferences(scope: Scope, views: Views): void {
   const expected = scopes[scope];
   const required = new Set(t29PreOpeningViews[scope]);
@@ -262,9 +317,10 @@ export function assertT29AcceptedDifferences(scope: Scope, views: Views): void {
   for (const name of names) {
     const actual = views[name]?.differences;
     const listed = expected[name]?.differences;
-    const complete = [...(listed ?? []), ...gapViews.flatMap((entries) => entries[name] ?? [])];
-    if (!required.has(name) || actual === undefined || listed === undefined || !isDeepStrictEqual(actual, complete)) {
-      changed.push(`${name} (observed ${actual?.length ?? "absent"}, listed ${listed === undefined ? "absent" : complete.length})`);
+    const gaps = gapViews.map((entries) => entries[name] ?? []);
+    if (!required.has(name) || actual === undefined || listed === undefined || !merges(actual, [listed, ...gaps])) {
+      const complete = [listed ?? [], ...gaps].flat().length;
+      changed.push(`${name} (observed ${actual?.length ?? "absent"}, listed ${listed === undefined ? "absent" : complete})`);
     }
   }
   assert.ok(changed.length === 0, `T29 ${scope} differences must match the owner's exact list: ${changed.join(", ")}`);

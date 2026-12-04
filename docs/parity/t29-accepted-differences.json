@@ -1079,56 +1079,6 @@
       "12-model_choice current": {
         "differences": [
           {
-            "index": 34,
-            "buildIndex": 34,
-            "anchor": "now",
-            "check": "text",
-            "build": "Which model do you choose, given the errors and their intervals?",
-            "reference": "Do you adopt this decision?"
-          },
-          {
-            "index": 37,
-            "buildIndex": 37,
-            "anchor": "now",
-            "check": "text",
-            "build": "The linear model",
-            "reference": "I adopt this decision"
-          },
-          {
-            "index": 38,
-            "buildIndex": 38,
-            "anchor": "now",
-            "check": "text",
-            "build": "The first variant · penalty chosen by nested cross-validation",
-            "reference": "Change something"
-          },
-          {
-            "index": 39,
-            "buildIndex": 39,
-            "anchor": "now",
-            "check": "text",
-            "build": "The second variant · an Explainable Boosting Machine",
-            "reference": "Explain first"
-          },
-          {
-            "index": null,
-            "buildIndex": 40,
-            "anchor": "now",
-            "check": "structure",
-            "build": "li[data-option]",
-            "reference": null,
-            "buildRecord": {
-              "tag": "li",
-              "classes": [],
-              "data": [
-                "data-option"
-              ],
-              "values": {},
-              "text": "The mean baseline"
-            },
-            "referenceRecord": null
-          },
-          {
             "index": 49,
             "buildIndex": 50,
             "anchor": "now",
@@ -1230,156 +1180,6 @@
             "numberIndex": 1,
             "build": "40",
             "reference": "80"
-          },
-          {
-            "index": null,
-            "buildIndex": 21,
-            "anchor": "now",
-            "check": "structure",
-            "build": "p.ht-who",
-            "reference": null,
-            "buildRecord": {
-              "tag": "p",
-              "classes": [
-                "ht-who"
-              ],
-              "data": [],
-              "values": {},
-              "text": "The chat waits for"
-            },
-            "referenceRecord": null
-          },
-          {
-            "index": null,
-            "buildIndex": 22,
-            "anchor": "now",
-            "check": "structure",
-            "build": "h3.ht-question[data-question=]",
-            "reference": null,
-            "buildRecord": {
-              "tag": "h3",
-              "classes": [
-                "ht-question"
-              ],
-              "data": [
-                "data-question"
-              ],
-              "values": {
-                "data-question": ""
-              },
-              "text": ""
-            },
-            "referenceRecord": null
-          },
-          {
-            "index": null,
-            "buildIndex": 23,
-            "anchor": "now",
-            "check": "structure",
-            "build": "span[data-verbatim]",
-            "reference": null,
-            "buildRecord": {
-              "tag": "span",
-              "classes": [],
-              "data": [
-                "data-verbatim"
-              ],
-              "values": {},
-              "text": "Do you adopt this decision?"
-            },
-            "referenceRecord": null
-          },
-          {
-            "index": null,
-            "buildIndex": 24,
-            "anchor": "now",
-            "check": "structure",
-            "build": "ul.ht-opts[data-options]",
-            "reference": null,
-            "buildRecord": {
-              "tag": "ul",
-              "classes": [
-                "ht-opts"
-              ],
-              "data": [
-                "data-options"
-              ],
-              "values": {},
-              "text": ""
-            },
-            "referenceRecord": null
-          },
-          {
-            "index": null,
-            "buildIndex": 25,
-            "anchor": "now",
-            "check": "structure",
-            "build": "li.ht-opts-lead",
-            "reference": null,
-            "buildRecord": {
-              "tag": "li",
-              "classes": [
-                "ht-opts-lead"
-              ],
-              "data": [],
-              "values": {},
-              "text": "Answers offered in the chat:"
-            },
-            "referenceRecord": null
-          },
-          {
-            "index": null,
-            "buildIndex": 26,
-            "anchor": "now",
-            "check": "structure",
-            "build": "li[data-option]",
-            "reference": null,
-            "buildRecord": {
-              "tag": "li",
-              "classes": [],
-              "data": [
-                "data-option"
-              ],
-              "values": {},
-              "text": "I adopt this decision"
-            },
-            "referenceRecord": null
-          },
-          {
-            "index": null,
-            "buildIndex": 27,
-            "anchor": "now",
-            "check": "structure",
-            "build": "li[data-option]",
-            "reference": null,
-            "buildRecord": {
-              "tag": "li",
-              "classes": [],
-              "data": [
-                "data-option"
-              ],
-              "values": {},
-              "text": "Change something"
-            },
-            "referenceRecord": null
-          },
-          {
-            "index": null,
-            "buildIndex": 28,
-            "anchor": "now",
-            "check": "structure",
-            "build": "li[data-option]",
-            "reference": null,
-            "buildRecord": {
-              "tag": "li",
-              "classes": [],
-              "data": [
-                "data-option"
-              ],
-              "values": {},
-              "text": "Explain first"
-            },
-            "referenceRecord": null
           },
           {
             "index": 39,
@@ -2680,56 +2480,6 @@
       "12-model_choice": {
         "differences": [
           {
-            "index": 75,
-            "buildIndex": 75,
-            "anchor": "now",
-            "check": "text",
-            "build": "Which model do you choose, given the errors and their intervals?",
-            "reference": "Do you adopt this decision?"
-          },
-          {
-            "index": 78,
-            "buildIndex": 78,
-            "anchor": "now",
-            "check": "text",
-            "build": "The linear model",
-            "reference": "I adopt this decision"
-          },
-          {
-            "index": 79,
-            "buildIndex": 79,
-            "anchor": "now",
-            "check": "text",
-            "build": "The first variant · penalty chosen by nested cross-validation",
-            "reference": "Change something"
-          },
-          {
-            "index": 80,
-            "buildIndex": 80,
-            "anchor": "now",
-            "check": "text",
-            "build": "The second variant · an Explainable Boosting Machine",
-            "reference": "Explain first"
-          },
-          {
-            "index": null,
-            "buildIndex": 81,
-            "anchor": "now",
-            "check": "structure",
-            "build": "li[data-option]",
-            "reference": null,
-            "buildRecord": {
-              "tag": "li",
-              "classes": [],
-              "data": [
-                "data-option"
-              ],
-              "values": {},
-              "text": "The mean baseline"
-            },
-            "referenceRecord": null
-          },
-          {
             "index": 90,
             "buildIndex": 91,
             "anchor": "now",
@@ -3054,6 +2804,274 @@
                 "values": {},
                 "text": "What your answer will change"
               }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ticket": 555,
+      "ownerDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7382366847",
+      "gapDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7402551523",
+      "reason": "Accepted under option C as pause phase, these records are the same product gap. At sealed state 14 the full read serves the model choice while the twin, like the named pause read for the linear model, awaits words on that proposal. At sealed state 15 the full read repeats the final-test decision of state 16, so the step 12 review shows its waiting question while the twin is at the run.",
+      "observations": {
+        "now": {
+          "12-model_choice current": [
+            {
+              "index": 34,
+              "buildIndex": 34,
+              "anchor": "now",
+              "check": "text",
+              "build": "Which model do you choose, given the errors and their intervals?",
+              "reference": "Do you adopt this decision?"
+            },
+            {
+              "index": 37,
+              "buildIndex": 37,
+              "anchor": "now",
+              "check": "text",
+              "build": "The linear model",
+              "reference": "I adopt this decision"
+            },
+            {
+              "index": 38,
+              "buildIndex": 38,
+              "anchor": "now",
+              "check": "text",
+              "build": "The first variant · penalty chosen by nested cross-validation",
+              "reference": "Change something"
+            },
+            {
+              "index": 39,
+              "buildIndex": 39,
+              "anchor": "now",
+              "check": "text",
+              "build": "The second variant · an Explainable Boosting Machine",
+              "reference": "Explain first"
+            },
+            {
+              "index": null,
+              "buildIndex": 40,
+              "anchor": "now",
+              "check": "structure",
+              "build": "li[data-option]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "li",
+                "classes": [],
+                "data": [
+                  "data-option"
+                ],
+                "values": {},
+                "text": "The mean baseline"
+              },
+              "referenceRecord": null
+            }
+          ],
+          "12-model_choice review": [
+            {
+              "index": null,
+              "buildIndex": 21,
+              "anchor": "now",
+              "check": "structure",
+              "build": "p.ht-who",
+              "reference": null,
+              "buildRecord": {
+                "tag": "p",
+                "classes": [
+                  "ht-who"
+                ],
+                "data": [],
+                "values": {},
+                "text": "The chat waits for"
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 22,
+              "anchor": "now",
+              "check": "structure",
+              "build": "h3.ht-question[data-question=]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "h3",
+                "classes": [
+                  "ht-question"
+                ],
+                "data": [
+                  "data-question"
+                ],
+                "values": {
+                  "data-question": ""
+                },
+                "text": ""
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 23,
+              "anchor": "now",
+              "check": "structure",
+              "build": "span[data-verbatim]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "span",
+                "classes": [],
+                "data": [
+                  "data-verbatim"
+                ],
+                "values": {},
+                "text": "Do you adopt this decision?"
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 24,
+              "anchor": "now",
+              "check": "structure",
+              "build": "ul.ht-opts[data-options]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "ul",
+                "classes": [
+                  "ht-opts"
+                ],
+                "data": [
+                  "data-options"
+                ],
+                "values": {},
+                "text": ""
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 25,
+              "anchor": "now",
+              "check": "structure",
+              "build": "li.ht-opts-lead",
+              "reference": null,
+              "buildRecord": {
+                "tag": "li",
+                "classes": [
+                  "ht-opts-lead"
+                ],
+                "data": [],
+                "values": {},
+                "text": "Answers offered in the chat:"
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 26,
+              "anchor": "now",
+              "check": "structure",
+              "build": "li[data-option]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "li",
+                "classes": [],
+                "data": [
+                  "data-option"
+                ],
+                "values": {},
+                "text": "I adopt this decision"
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 27,
+              "anchor": "now",
+              "check": "structure",
+              "build": "li[data-option]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "li",
+                "classes": [],
+                "data": [
+                  "data-option"
+                ],
+                "values": {},
+                "text": "Change something"
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 28,
+              "anchor": "now",
+              "check": "structure",
+              "build": "li[data-option]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "li",
+                "classes": [],
+                "data": [
+                  "data-option"
+                ],
+                "values": {},
+                "text": "Explain first"
+              },
+              "referenceRecord": null
+            }
+          ]
+        },
+        "document": {
+          "12-model_choice": [
+            {
+              "index": 75,
+              "buildIndex": 75,
+              "anchor": "now",
+              "check": "text",
+              "build": "Which model do you choose, given the errors and their intervals?",
+              "reference": "Do you adopt this decision?"
+            },
+            {
+              "index": 78,
+              "buildIndex": 78,
+              "anchor": "now",
+              "check": "text",
+              "build": "The linear model",
+              "reference": "I adopt this decision"
+            },
+            {
+              "index": 79,
+              "buildIndex": 79,
+              "anchor": "now",
+              "check": "text",
+              "build": "The first variant · penalty chosen by nested cross-validation",
+              "reference": "Change something"
+            },
+            {
+              "index": 80,
+              "buildIndex": 80,
+              "anchor": "now",
+              "check": "text",
+              "build": "The second variant · an Explainable Boosting Machine",
+              "reference": "Explain first"
+            },
+            {
+              "index": null,
+              "buildIndex": 81,
+              "anchor": "now",
+              "check": "structure",
+              "build": "li[data-option]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "li",
+                "classes": [],
+                "data": [
+                  "data-option"
+                ],
+                "values": {},
+                "text": "The mean baseline"
+              },
+              "referenceRecord": null
             }
           ]
         }
