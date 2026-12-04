@@ -697,6 +697,13 @@
         : el('p', { text: C().anotherChartLater }));
   }
 
+  // The companion's What if? drawer from v2, once the read holds saved predictions to replay (media/views/whatif.ts).
+  function whatifDrawer(ctx: any) {
+    if (!ctx.atLeast('v2') || !PARTS('whatif').available?.(ctx.snapshot)) return null;
+    return ctx.fold('t-whatif', { summary: C().drawers.whatif, className: 'ht-drawer ht-p',
+      attrs: { 'data-drawer': 'whatif', 'data-anchor': 'tools:whatif', 'data-stage': 'v2' } }, () => PARTS('whatif').body(ctx));
+  }
+
   // The companion's page model lists the notions drawer from v3 with the learning layer on (lib/models/page.js).
   function notionsDrawer(ctx: any, page: any) {
     if (!ctx.atLeast('v3') || ctx.learningLayer === false) return null;
@@ -711,9 +718,9 @@
       () => el('div', { className: 'ht-drawer-body' }, c.howIntro('v1', 'v2', 'v3').map((t: any) => el('p', { text: t }))));
   }
 
-  // The companion's order of the drawers: The data, My notions, Deliverables, then "How this panel works".
+  // The companion's order of the drawers: The data, What if?, My notions, Deliverables, then "How this panel works".
   function toolsBlock(ctx: any, page: any) {
-    const drawers = [chartDrawer(ctx), notionsDrawer(ctx, page), deliveryFiles(ctx), howItWorks(ctx)].filter(Boolean);
+    const drawers = [chartDrawer(ctx), whatifDrawer(ctx), notionsDrawer(ctx, page), deliveryFiles(ctx), howItWorks(ctx)].filter(Boolean);
     return el('section', { className: 'ht-tools', 'data-block': 'tools', 'aria-labelledby': 'ht-tools-h' }, [
       el('h2', { id: 'ht-tools-h', text: C().tools }), ...drawers,
     ]);
