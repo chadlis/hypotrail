@@ -847,12 +847,18 @@ def f_variants_shape(x: Evidence) -> Fill:
     base = f"diagnostics.by_feature.{i}.groups"
     others = [_other(x, source, "residual_by_feature", f"diag.regression#{item['column']}")
               for item in diagnostics.get("by_feature") or () if item.get("column") != feature.get("column")]
+    # The chart's column and its groups, as the Evidence part serves them: a group under the small-cell bound keeps its count.
+    data = {"column": feature["column"], "unit": diagnostics.get("unit", x.unit), "result_id": source, "groups": [
+        {"value": group.get("value"), "n": group.get("n"),
+         **({"small_cell": True} if group.get("small_cell") else {"mean_residual": group.get("mean_residual")})}
+        for group in feature.get("groups") or ()
+    ]}
     return _fill(status=_diagnostics_status(x), variant="shape" if spread >= RESIDUAL_SHAPE_MIN else "flat", slot=source, values={
         "low": _record(source, f"{base}.{low[0]}.mean_residual", low[1]["mean_residual"], "f1"),
         "high": _record(source, f"{base}.{high[0]}.mean_residual", high[1]["mean_residual"], "f1"),
         "bound": _engine(x, "RESIDUAL_SHAPE_MIN", RESIDUAL_SHAPE_MIN),
     }, words={"column": _column(feature.get("column") or ""), "unit": x.unit}, other_charts=others,
-                 chart_data={"column": feature["column"]} if x.panel_display else None)
+                 chart_data=data)
 
 
 def f_variants_period(x: Evidence) -> Fill:

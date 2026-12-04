@@ -274,7 +274,7 @@ test("a chart kind not drawn yet, a missing input and a failing drawing each say
 
 // The T29 checker gives a chart to the step of the Now card that shows it: a chart on a card after step 9 belongs to T33a or
 // T33b, even of a kind drawn at steps 1 to 9 (the final test shows the split's strata).
-test("a chart on a card after step 9 leaves its slot empty, even of a kind drawn at steps 1 to 9", async (t) => {
+test("a chart on a card after step 11 leaves its slot empty, even of a kind drawn at steps 1 to 11", async (t) => {
   const evaluate = await page(t);
   const strata = INPUTS.screens["04-split"].questions.find((q) => q.chart === "partition_strata");
   assert.ok(strata);
@@ -283,10 +283,11 @@ test("a chart on a card after step 9 leaves its slot empty, even of a kind drawn
     const q = ${JSON.stringify(strata)};
     const count = (card, question) => Hypotrail.components.stepChart(ctx, question, card).length;
     const bars = { id: "q", chart: "bars", source: {}, chartData: { bars: [{ label: "a", value: 1 }] } };
-    return { split: count({ n: 4 }, q), finalTest: count({ n: 13 }, q), quality: count({ n: 7 }, bars), models: count({ n: 10 }, bars) };
+    return { split: count({ n: 4 }, q), finalTest: count({ n: 13 }, q), quality: count({ n: 7 }, bars), models: count({ n: 10 }, bars),
+      variants: count({ n: 11 }, bars), choice: count({ n: 12 }, bars) };
   })()`);
-  assert.ok(result.split > 0 && result.quality > 0);
-  assert.deepEqual({ finalTest: result.finalTest, models: result.models }, { finalTest: 0, models: 0 });
+  assert.ok(result.split > 0 && result.quality > 0 && result.models > 0 && result.variants > 0);
+  assert.deepEqual({ finalTest: result.finalTest, choice: result.choice }, { finalTest: 0, choice: 0 });
 });
 
 // A journey/1 read has no `dataStructure` and no `finalTest` beside its cards: the structure bars draw from the question's

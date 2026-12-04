@@ -3,11 +3,13 @@
 //   npm run compile && node out/test/parity-golden.js <old checkout at 4ef4925> pictures test/parity-pictures.golden.json
 //   npm run compile && node out/test/parity-golden.js <old checkout at 4ef4925> charts test/parity-charts-a.golden.json test/parity-charts-a.json
 //   npm run compile && node out/test/parity-golden.js <old checkout at 4ef4925> charts-b test/parity-charts-b.golden.json test/journey-charts
+//   npm run compile && node out/test/parity-golden.js <old checkout at 4ef4925> charts-c test/parity-charts-c.golden.json test/journey-charts
 //
 // It runs the companion's media/components/stepcharts.js with its copy/stepcard.js, format.js and the el/svg helpers of core.js
 // in Chromium, on the old engine's step cards of tests/fixtures/parity/reference-en/18-done.json (pictures), on the inputs of
 // test/parity-charts-a.json (charts), or on the twin's chart states of steps 7 to 9 in test/journey-charts (charts-b, with
-// components/values-table.js for the cited numbers), and writes each drawing's markup with the commit and the SHA-256 of every
+// components/values-table.js for the cited numbers) or of steps 10 and 11 (charts-c, with copy/junior.js for the model names
+// and the page's naming of the Study's variants, views/figures.js:37-44), and writes each drawing's markup with the commit and the SHA-256 of every
 // file it read.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -24,10 +26,29 @@ export const CHARTS_B_CONTEXT = `const ctx = { format: Hypotrail.format, snapsho
   data: (view) => (view === "evidence" ? { model: { values: state.values } } : null), want() {}, components: Hypotrail.components,
   language: () => "en" };`;
 
+// The twin's chart states of steps 10 and 11, shared with journey-charts-c.test.ts.
+export const CHARTS_C_STATES = ["10-models", "11-model_variant", "11-model_variant-done"];
+
+// The old residual chart ignores the column an "Other charts" slot names (`diag.regression#<column>`) and draws its question's
+// `chartData.column`, else horsepower, in every entry. The port draws the named column. So that the golden still holds the old
+// component's own geometry of each column, an entry's column is passed through the old chart's own `chartData.column`.
+const CHARTS_C_OTHER = `const CHARTS_C_OTHER = (q, o) => (o.chart === "residual_by_feature" && String(o.slot).includes("#")
+  ? { ...q, chartData: { ...(q.chartData || {}), column: String(o.slot).split("#")[1] } } : q);`;
+
+// views/figures.js:37-44 at 4ef4925: the page names the Study's variants (`Hypotrail.studyVariants`) before it draws.
+export const CHARTS_C_VARIANTS = `(() => {
+  const snap = state.snapshot;
+  const parse = (raw) => { if (raw && typeof raw === "object") return raw; try { return JSON.parse(String(raw || "")); } catch (_) { return null; } };
+  const d = snap && snap.decisions && snap.decisions.model_variant;
+  const open = snap ? (Array.isArray(snap.proposals) ? snap.proposals : []).find((p) => p.decisionId === "model_variant") : null;
+  const v = parse(d && d.value) || parse(open && open.value);
+  Hypotrail.studyVariants = v && Array.isArray(v.variants) ? v.variants : v && v.kind ? [v] : [];
+})();`;
+
 async function main(): Promise<void> {
   const [checkout, mode, destination, inputs] = process.argv.slice(2);
-  if (!checkout || !["pictures", "charts", "charts-b"].includes(mode) || !destination || (mode !== "pictures" && !inputs)) {
-    throw new Error("Usage: parity-golden.js <old checkout> pictures|charts|charts-b <destination> [chart inputs]");
+  if (!checkout || !["pictures", "charts", "charts-b", "charts-c"].includes(mode) || !destination || (mode !== "pictures" && !inputs)) {
+    throw new Error("Usage: parity-golden.js <old checkout> pictures|charts|charts-b|charts-c <destination> [chart inputs]");
   }
   const sources: Record<string, string> = {};
   const show = (name: string) => {
@@ -52,6 +73,7 @@ ${helpers}
 ${show("format.js")}
 ${show("copy/stepcard.js")}
 ${mode === "charts-b" ? `Hypotrail.copy.core = {};\n${show("components/values-table.js")}` : ""}
+${mode === "charts-c" ? show("copy/junior.js") : ""}
 ${show("components/stepcharts.js")}
 </script></body></html>`;
 
@@ -68,15 +90,18 @@ ${show("components/stepcharts.js")}
       read = "tests/fixtures/parity/reference-en/18-done.json (digest.texts.en.step_cards)";
       drawn = JSON.parse(await evaluate(`JSON.stringify(Object.fromEntries(${JSON.stringify(cards.map((card: { picture: unknown }) => card.picture))}
         .map((picture) => [picture.kind, Hypotrail.components.stepPicture({ format: Hypotrail.format }, picture).outerHTML])))`));
-    } else if (mode === "charts-b") {
-      const states = Object.fromEntries(fs.readdirSync(inputs).filter((name) => name.endsWith(".twin.json")).sort()
-        .map((name) => [name.slice(0, -".twin.json".length), JSON.parse(fs.readFileSync(path.join(inputs, name), "utf8"))]));
-      read = `${path.basename(inputs)}/*.twin.json`;
+    } else if (mode === "charts-b" || mode === "charts-c") {
+      const names = mode === "charts-c" ? CHARTS_C_STATES.map((name) => `${name}.twin.json`)
+        : fs.readdirSync(inputs).filter((name) => name.endsWith(".twin.json") && !CHARTS_C_STATES.includes(name.slice(0, -".twin.json".length))).sort();
+      const states = Object.fromEntries(names.map((name) => [name.slice(0, -".twin.json".length), JSON.parse(fs.readFileSync(path.join(inputs, name), "utf8"))]));
+      read = mode === "charts-c" ? `${path.basename(inputs)}/{${CHARTS_C_STATES.join(",")}}.twin.json` : `${path.basename(inputs)}/*.twin.json`;
       drawn = JSON.parse(await evaluate(`JSON.stringify(Object.fromEntries(Object.entries(${JSON.stringify(states)}).flatMap(([name, state]) => {
         ${CHARTS_B_CONTEXT}
+        ${mode === "charts-c" ? CHARTS_C_VARIANTS : ""}
+        ${mode === "charts-c" ? CHARTS_C_OTHER : ""}
         return state.card.questions.filter((q) => q.status !== "pending").flatMap((q) => [
           [name + "/" + q.id, Hypotrail.components.stepChart(ctx, q, state.card)],
-          ...(q.otherCharts || []).map((o) => [name + "/" + q.id + "/" + o.slot, Hypotrail.components.stepChart(ctx, q, state.card, o.chart, o.slot)]),
+          ...(q.otherCharts || []).map((o) => [name + "/" + q.id + "/" + o.slot, Hypotrail.components.stepChart(ctx, ${mode === "charts-c" ? "CHARTS_C_OTHER(q, o)" : "q"}, state.card, o.chart, o.slot)]),
         ]).map(([key, nodes]) => {
           const node = document.createElement("div");
           for (const child of nodes) node.appendChild(child);
@@ -112,7 +137,7 @@ ${show("components/stepcharts.js")}
       })))`));
     }
     const source = `The old panel's own output, regenerated by test/parity-golden.ts from hypotrail/hypotrail ${COMMIT} on ${read}. Never edited by hand.`;
-    fs.writeFileSync(destination, JSON.stringify({ source, commit: COMMIT, sources, [mode === "charts-b" ? "charts" : mode]: drawn }, null, 1) + "\n");
+    fs.writeFileSync(destination, JSON.stringify({ source, commit: COMMIT, sources, [mode === "charts-b" || mode === "charts-c" ? "charts" : mode]: drawn }, null, 1) + "\n");
   } finally {
     for (const cleanup of cleanups.reverse()) await cleanup();
   }

@@ -5,7 +5,10 @@
 // registered values, against the figures the independent count of 2026-11-30 also finds.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { chartPage, chartSlice, differences, fixture, matching, section, state, type Projected } from "./journey-charts";
+import { CHARTS_B_CONTEXT, CHARTS_C_STATES, CHARTS_C_VARIANTS } from "./parity-golden";
 
 const texts = (elements: Projected[], tag = "text") => elements.filter((e) => e.tag === tag).map((e) => e.text);
 
@@ -181,4 +184,47 @@ test("each residual fold uses its own feature from the grouped Evidence", async 
   assert.ok(texts(drawn, "p").includes("horsepower"));
   assert.ok(texts(drawn).includes("weight"));
   assert.ok(texts(drawn).includes("horsepower"));
+});
+
+test("step 11's residual chart draws its own chart data until the Evidence is read", async (t) => {
+  const evaluate = await chartPage(t);
+  const chartState = state("11-model_variant");
+  chartState.values = null;
+  const question = chartState.card.questions.find((q: any) => q.id === "variants.shape");
+  question.chartData = { column: "weight", unit: "mpg", result_id: question.resultId, groups: [
+    { value: "a", n: 4, small_cell: true }, { value: "b", n: 60, mean_residual: -1.5 }, { value: "c", n: 60, mean_residual: 2 },
+  ] };
+  const drawn = await section(evaluate, chartState, "variants.shape");
+  const svg = drawn.find((e) => e.data.includes("data-residual-feature"));
+  assert.ok(svg, JSON.stringify(drawn.map((e) => e.text)));
+  // The small group keeps its count only: two points, numbered 1 and 2, and the y axis names the unit.
+  assert.equal(drawn.filter((e) => e.tag === "circle").length, 2);
+  assert.ok(texts(drawn).includes("observed − predicted (mpg)"));
+  assert.ok(texts(drawn).includes("weight"));
+});
+
+// The old component's markup for each chart of steps 10 and 11 and each "Other charts" entry, drawn from the twin's chart
+// states (test/parity-golden.ts, charts-c): the oracle of geometry and attributes, which the DOM fixtures do not record.
+const GOLDEN: Record<string, string> = JSON.parse(fs.readFileSync(path.join(__dirname, "../../test/parity-charts-c.golden.json"), "utf8")).charts;
+
+test("each chart of steps 10 and 11 has the old component's markup, its other charts included", async (t) => {
+  const evaluate = await chartPage(t);
+  const actual: Record<string, string> = {};
+  for (const name of CHARTS_C_STATES) {
+    Object.assign(actual, await evaluate(`(() => {
+      const state = ${JSON.stringify(state(name))};
+      ${CHARTS_B_CONTEXT}
+      ${CHARTS_C_VARIANTS}
+      return Object.fromEntries(state.card.questions.filter((q) => q.status !== "pending").flatMap((q) => [
+        [${JSON.stringify(name)} + "/" + q.id, Hypotrail.components.stepChart(ctx, q, state.card)],
+        ...(q.otherCharts || []).map((o) => [${JSON.stringify(name)} + "/" + q.id + "/" + o.slot, Hypotrail.components.stepChart(ctx, { ...q, chart: o.chart, resultId: o.resultId, source: { ...q.source, slot: o.slot } }, state.card, o.chart, o.slot)]),
+      ]).map(([key, nodes]) => {
+        const node = document.createElement("div");
+        node.append(...nodes);
+        return [key, node.innerHTML];
+      }));
+    })()`));
+  }
+  assert.deepEqual(Object.keys(actual).sort(), Object.keys(GOLDEN).sort());
+  for (const key of Object.keys(GOLDEN)) assert.equal(actual[key], GOLDEN[key], key);
 });

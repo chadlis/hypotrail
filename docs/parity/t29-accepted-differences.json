@@ -629,16 +629,16 @@
             "reference": "9"
           },
           {
-            "index": 73,
-            "buildIndex": 73,
+            "index": 92,
+            "buildIndex": 90,
             "anchor": "now",
             "check": "text",
             "build": "Along weight, the mean residual by band goes from  to  mpg.",
             "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
           },
           {
-            "index": 75,
-            "buildIndex": 75,
+            "index": 94,
+            "buildIndex": 92,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -646,8 +646,8 @@
             "reference": "-2.4"
           },
           {
-            "index": 77,
-            "buildIndex": 77,
+            "index": 96,
+            "buildIndex": 94,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -655,8 +655,8 @@
             "reference": "2.0"
           },
           {
-            "index": 86,
-            "buildIndex": 86,
+            "index": 105,
+            "buildIndex": 103,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -686,16 +686,16 @@
             "reference": "9"
           },
           {
-            "index": 73,
-            "buildIndex": 73,
+            "index": 92,
+            "buildIndex": 90,
             "anchor": "now",
             "check": "text",
             "build": "Along weight, the mean residual by band goes from  to  mpg.",
             "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
           },
           {
-            "index": 75,
-            "buildIndex": 75,
+            "index": 94,
+            "buildIndex": 92,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -703,8 +703,8 @@
             "reference": "-2.4"
           },
           {
-            "index": 77,
-            "buildIndex": 77,
+            "index": 96,
+            "buildIndex": 94,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -712,8 +712,8 @@
             "reference": "2.0"
           },
           {
-            "index": 86,
-            "buildIndex": 86,
+            "index": 105,
+            "buildIndex": 103,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -743,16 +743,16 @@
             "reference": "9"
           },
           {
-            "index": 73,
-            "buildIndex": 73,
+            "index": 92,
+            "buildIndex": 90,
             "anchor": "now",
             "check": "text",
             "build": "Along weight, the mean residual by band goes from  to  mpg.",
             "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
           },
           {
-            "index": 75,
-            "buildIndex": 75,
+            "index": 94,
+            "buildIndex": 92,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -760,8 +760,8 @@
             "reference": "-2.4"
           },
           {
-            "index": 77,
-            "buildIndex": 77,
+            "index": 96,
+            "buildIndex": 94,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -769,8 +769,8 @@
             "reference": "2.0"
           },
           {
-            "index": 86,
-            "buildIndex": 86,
+            "index": 105,
+            "buildIndex": 103,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -800,16 +800,16 @@
             "reference": "9"
           },
           {
-            "index": 73,
-            "buildIndex": 73,
+            "index": 92,
+            "buildIndex": 90,
             "anchor": "now",
             "check": "text",
             "build": "Along weight, the mean residual by band goes from  to  mpg.",
             "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
           },
           {
-            "index": 75,
-            "buildIndex": 75,
+            "index": 94,
+            "buildIndex": 92,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -817,8 +817,8 @@
             "reference": "-2.4"
           },
           {
-            "index": 77,
-            "buildIndex": 77,
+            "index": 96,
+            "buildIndex": 94,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -826,8 +826,8 @@
             "reference": "2.0"
           },
           {
-            "index": 86,
-            "buildIndex": 86,
+            "index": 105,
+            "buildIndex": 103,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1986,16 +1986,16 @@
             "reference": "9"
           },
           {
-            "index": 114,
-            "buildIndex": 111,
+            "index": 133,
+            "buildIndex": 128,
             "anchor": "now",
             "check": "text",
             "build": "Along weight, the mean residual by band goes from  to  mpg.",
             "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
           },
           {
-            "index": 116,
-            "buildIndex": 113,
+            "index": 135,
+            "buildIndex": 130,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2003,8 +2003,8 @@
             "reference": "-2.4"
           },
           {
-            "index": 118,
-            "buildIndex": 115,
+            "index": 137,
+            "buildIndex": 132,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2012,8 +2012,8 @@
             "reference": "2.0"
           },
           {
-            "index": 127,
-            "buildIndex": 124,
+            "index": 146,
+            "buildIndex": 141,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2106,16 +2106,16 @@
             "reference": "9"
           },
           {
-            "index": 114,
-            "buildIndex": 111,
+            "index": 133,
+            "buildIndex": 128,
             "anchor": "now",
             "check": "text",
             "build": "Along weight, the mean residual by band goes from  to  mpg.",
             "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
           },
           {
-            "index": 116,
-            "buildIndex": 113,
+            "index": 135,
+            "buildIndex": 130,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2123,8 +2123,8 @@
             "reference": "-2.4"
           },
           {
-            "index": 118,
-            "buildIndex": 115,
+            "index": 137,
+            "buildIndex": 132,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2132,8 +2132,8 @@
             "reference": "2.0"
           },
           {
-            "index": 127,
-            "buildIndex": 124,
+            "index": 146,
+            "buildIndex": 141,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -11159,6 +11159,293 @@
                 "values": {},
                 "text": "-0.39"
               }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ticket": 561,
+      "provisionalDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586",
+      "reason": "T33a adds the charts of steps 10 and 11 to the strict scope. On the sealed replay the step 11 residual chart draws the kept read's chart data, which comes from the synthetic walk's own rows, where the twin draws the pinned Case's: the column whose mean residual spreads most is weight on the synthetic rows and horsepower on the twin's, and the synthetic weight has five bands, its five quantile bins, where the twin's horsepower adds a sixth band for its missing cells. The steps 10 and 11 charts are otherwise equal. Provisional, owner sign-off at final review (D-974).",
+      "observations": {
+        "now": {
+          "09-train_eda review": [
+            {
+              "index": 84,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "circle.sc-f-ink",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "circle",
+                "classes": [
+                  "sc-f-ink"
+                ],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 85,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "6"
+              }
+            },
+            {
+              "index": 88,
+              "buildIndex": 86,
+              "anchor": "now",
+              "check": "text",
+              "build": "weight",
+              "reference": "horsepower"
+            }
+          ],
+          "10-models current": [
+            {
+              "index": 84,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "circle.sc-f-ink",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "circle",
+                "classes": [
+                  "sc-f-ink"
+                ],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 85,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "6"
+              }
+            },
+            {
+              "index": 88,
+              "buildIndex": 86,
+              "anchor": "now",
+              "check": "text",
+              "build": "weight",
+              "reference": "horsepower"
+            }
+          ],
+          "10-models review": [
+            {
+              "index": 84,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "circle.sc-f-ink",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "circle",
+                "classes": [
+                  "sc-f-ink"
+                ],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 85,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "6"
+              }
+            },
+            {
+              "index": 88,
+              "buildIndex": 86,
+              "anchor": "now",
+              "check": "text",
+              "build": "weight",
+              "reference": "horsepower"
+            }
+          ],
+          "11-model_variant current": [
+            {
+              "index": 84,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "circle.sc-f-ink",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "circle",
+                "classes": [
+                  "sc-f-ink"
+                ],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 85,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "6"
+              }
+            },
+            {
+              "index": 88,
+              "buildIndex": 86,
+              "anchor": "now",
+              "check": "text",
+              "build": "weight",
+              "reference": "horsepower"
+            }
+          ]
+        },
+        "document": {
+          "10-models": [
+            {
+              "index": 125,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "circle.sc-f-ink",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "circle",
+                "classes": [
+                  "sc-f-ink"
+                ],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 126,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "6"
+              }
+            },
+            {
+              "index": 129,
+              "buildIndex": 124,
+              "anchor": "now",
+              "check": "text",
+              "build": "weight",
+              "reference": "horsepower"
+            }
+          ],
+          "11-model_variant": [
+            {
+              "index": 125,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "circle.sc-f-ink",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "circle",
+                "classes": [
+                  "sc-f-ink"
+                ],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 126,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "6"
+              }
+            },
+            {
+              "index": 129,
+              "buildIndex": 124,
+              "anchor": "now",
+              "check": "text",
+              "build": "weight",
+              "reference": "horsepower"
             }
           ]
         }

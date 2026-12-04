@@ -658,6 +658,7 @@ type StepchartsNamespace = {
     if (kind === 'target') return ok(d.min) && ok(d.max) ? d : null;
     if (kind === 'trend') return arr(d.groups).length ? { ...d, partition: 'dev' } : null;
     if (kind === 'correlation') return arr(d.columns).length ? d : null;
+    if (kind === 'residual') return arr(d.groups).length ? { diagnostics: { unit: d.unit, by_feature: [{ column: d.column, groups: d.groups }] } } : null;
     return null;
   }
 
@@ -928,7 +929,8 @@ type StepchartsNamespace = {
   function residualByFeature(ctx: any, q: any) {
     const c = C().resid;
     const [slot, feature] = (q.source.slot || 'diag.regression').split('#');
-    const v = valuesOf(ctx, q.resultId, slot);
+    // An "Other charts" entry names its column in its slot and has no aggregates of its own in the question's chart data.
+    const v = valuesOf(ctx, q.resultId, slot) || (feature ? null : directValues(q, 'residual'));
     if (!v) return [unavailable('reading')];
     const diagnostics = v.diagnostics;
     const m = diagnostics || obj(obj(v.models)['fit.linear']);
@@ -984,7 +986,7 @@ type StepchartsNamespace = {
   }
 
   type StepchartsChart = (ctx: StepchartsContext, q: StepchartsQuestion) => (Node | null)[] | null;
-  // The chart kinds of steps 1 to 6; the kinds of steps 7 to 14 join this table with their tickets.
+  // The chart kinds of steps 1 to 11; the kinds of steps 12 to 14 join this table with their ticket.
   const CHARTS: Record<string, StepchartsChart> = {
     sample_table: (ctx) => sampleTable(ctx),
     structure_bars: (ctx, q) => structureBars(ctx, q),
@@ -1010,11 +1012,11 @@ type StepchartsNamespace = {
     bias_by_period: biasByPeriod,
   };
 
-  const PORTED_THROUGH_STEP = 9;
+  const PORTED_THROUGH_STEP = 11;
 
   /** One chart of a question; `kind` defaults to the question's main chart. */
   function stepChart(ctx: StepchartsContext, q: StepchartsQuestion, card?: { n?: unknown } | null, kind: string | null = null, slot: string | null = null): Node[] {
-    // The charts of a card after step 9 join with their tickets (T33a and T33b); until then their slot stays empty.
+    // The charts of a card after step 11 join with their ticket (T33b); until then their slot stays empty.
     if (card && typeof card.n === "number" && card.n > PORTED_THROUGH_STEP) return [];
     const k = kind || q.chart || "";
     const fn = Object.hasOwn(CHARTS, k) ? CHARTS[k] : null;
