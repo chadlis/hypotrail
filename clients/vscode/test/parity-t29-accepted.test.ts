@@ -2,12 +2,17 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { assertT29AcceptedDifferences, assertT29FinalScope, observeT29ScopedDifferences, observeT29Differences, t29PreOpeningViews, type ObservedView } from "./parity-t29-accepted";
+import { assertT29AcceptedDifferences, assertT29FinalScope, observeT29ScopedDifferences, observeT29Differences, t29PreOpeningViews, t29ReplayLoader, type ObservedView } from "./parity-t29-accepted";
 import { type DomRecord } from "./parity-harness";
 
 const empty = { differences: [] };
-const baseline = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "..", "docs", "parity", "t29-accepted-differences.json"), "utf8"))
-  .scopes.now as Record<string, ObservedView>;
+const manifest = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "..", "docs", "parity", "t29-accepted-differences.json"), "utf8")) as {
+  scopes: { now: Record<string, ObservedView> };
+  provisionalProductGaps?: { observations: { now: Record<string, ObservedView["differences"]> } }[];
+};
+const baseline = Object.fromEntries(Object.entries(manifest.scopes.now).map(([view, { differences }]) => [view, {
+  differences: [...differences, ...(manifest.provisionalProductGaps ?? []).flatMap(({ observations }) => observations.now[view] ?? [])],
+}]));
 const record = (tag: string, text: string, values: Record<string, string> = {}): DomRecord =>
   ({ tag, text, values, classes: [], data: Object.keys(values) });
 
@@ -236,4 +241,38 @@ test("prediction exclusion ends before the effects fold", () => {
   assert.deepEqual(observeT29ScopedDifferences("document", "12-model_choice", [fold], reference), empty);
   assert.equal(observeT29ScopedDifferences("document", "12-model_choice", [], reference).differences[0].index, 3);
   assert.throws(() => observeT29ScopedDifferences("document", "12-model_choice", reference, reference), /T36.*#529/);
+});
+
+test("document 12 uses the matched history and the Now views keep their ordinary input", () => {
+  const calls: string[] = [];
+  const sources = {
+    kept(state: string) {
+      calls.push(`kept:${state}`);
+      return { pills: { final_test: { state: "sealed" } } };
+    },
+    matchedSince(state: string) {
+      calls.push(`since:${state}`);
+      return { pills: { final_test: { state: "sealed" } } };
+    },
+  };
+  t29ReplayLoader("document", "12-model_choice", sources)("14-model_choice-pause");
+  t29ReplayLoader("now", "12-model_choice current", sources)("14-model_choice-pause");
+  t29ReplayLoader("document", "11-model_variant", sources)("12-model_variant-pause");
+  assert.deepEqual(calls, ["since:14-model_choice-pause", "kept:14-model_choice-pause", "kept:12-model_variant-pause"]);
+  assert.throws(() => t29ReplayLoader("document", "14-conclusion", sources), /sealed/);
+  assert.throws(() => t29ReplayLoader("document", "12-model_choice", sources)("17-conclusion-pause"), /sealed/);
+});
+
+test("the model-choice comparison rejects a changed last observation", () => {
+  const view = "12-model_choice current";
+  const original = baseline[view].differences;
+  const [last] = original.slice(-1);
+  assertT29AcceptedDifferences("now", baseline);
+  assert.throws(() => assertT29AcceptedDifferences("now", {
+    ...baseline,
+    [view]: { differences: [...original.slice(0, -1), { ...last, reference: "Unexpected model-choice observation." }] },
+  }), /12-model_choice current/);
+  assert.throws(() => assertT29AcceptedDifferences("now", {
+    ...baseline, [view]: { differences: original.slice(0, -1) },
+  }), /12-model_choice current/);
 });

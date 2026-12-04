@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { SCREENS, label, splitNumbers, type Difference, type DomRecord } from "./parity-harness";
+import { SCREENS, keptState, label, splitNumbers, type Difference, type DomRecord, type JourneyState } from "./parity-harness";
+import { withSince } from "./journey-states";
 
 type Scope = "now" | "document";
 type Position = { index: number | null; buildIndex: number | null; anchor: string | null; buildAnchor?: string | null };
@@ -25,7 +26,25 @@ export const t29PreOpeningViews: Record<Scope, readonly string[]> = {
 };
 
 const file = join(__dirname, "..", "..", "..", "..", "docs", "parity", "t29-accepted-differences.json");
-const { scopes } = JSON.parse(readFileSync(file, "utf8")) as { scopes: Record<Scope, Views> };
+const { scopes, provisionalProductGaps = [] } = JSON.parse(readFileSync(file, "utf8")) as {
+  scopes: Record<Scope, Views>;
+  provisionalProductGaps?: { ticket: number; observations: Record<Scope, Record<string, ExactDifference[]>> }[];
+};
+
+type StateLoader = (state: string) => JourneyState;
+
+export function t29ReplayLoader(
+  scope: Scope, view: string, sources: { kept: StateLoader; matchedSince: StateLoader } = { kept: keptState, matchedSince: withSince },
+): StateLoader {
+  assert.ok(t29PreOpeningViews[scope].includes(view), `T29 replay requires a sealed view: ${view}`);
+  const load = scope === "document" && view === "12-model_choice" ? sources.matchedSince : sources.kept;
+  return (state) => {
+    assert.ok(!openedStates.has(state), `T29 replay requires a sealed state: ${state}`);
+    const value = load(state);
+    assert.equal(value.pills?.final_test?.state, "sealed", `T29 replay requires a sealed read: ${state}`);
+    return value;
+  };
+}
 
 type Region = "Discovery reading" | "Path" | "Tools frame" | "My notions" | "How this panel works"
   | "Predict before you look" | "What if?" | "The data" | "Deliverables";
@@ -101,7 +120,11 @@ function scopeRegions(records: DomRecord[], discoveryCurrent: boolean): Map<numb
 
 export function assertT29FinalScope(): void {
   const remaining = Object.entries(excludedRegions).map(([region, owner]) => `${region}: ${owner}`);
-  assert.ok(remaining.length === 0, `The final walk has outstanding exclusions: ${remaining.join(", ")}`);
+  for (const { ticket, observations } of provisionalProductGaps) {
+    const count = Object.values(observations).flatMap(Object.values).flat().length;
+    if (count > 0) remaining.push(`#${ticket}: ${count} provisional product observations`);
+  }
+  assert.ok(remaining.length === 0, `The final walk has outstanding exclusions or product gaps: ${remaining.join(", ")}`);
 }
 
 export function observeT29ScopedDifferences(
@@ -233,13 +256,15 @@ function compareProjected(ours: ProjectedRecord[], theirs: ProjectedRecord[]): O
 export function assertT29AcceptedDifferences(scope: Scope, views: Views): void {
   const expected = scopes[scope];
   const required = new Set(t29PreOpeningViews[scope]);
-  const names = new Set([...required, ...Object.keys(views), ...Object.keys(expected)]);
+  const gapViews = provisionalProductGaps.map(({ observations }) => observations[scope]);
+  const names = new Set([...required, ...Object.keys(views), ...Object.keys(expected), ...gapViews.flatMap(Object.keys)]);
   const changed: string[] = [];
   for (const name of names) {
     const actual = views[name]?.differences;
     const listed = expected[name]?.differences;
-    if (!required.has(name) || actual === undefined || listed === undefined || !isDeepStrictEqual(actual, listed)) {
-      changed.push(`${name} (observed ${actual?.length ?? "absent"}, listed ${listed?.length ?? "absent"})`);
+    const complete = [...(listed ?? []), ...gapViews.flatMap((entries) => entries[name] ?? [])];
+    if (!required.has(name) || actual === undefined || listed === undefined || !isDeepStrictEqual(actual, complete)) {
+      changed.push(`${name} (observed ${actual?.length ?? "absent"}, listed ${listed === undefined ? "absent" : complete.length})`);
     }
   }
   assert.ok(changed.length === 0, `T29 ${scope} differences must match the owner's exact list: ${changed.join(", ")}`);

@@ -2681,7 +2681,7 @@
         "differences": [
           {
             "index": 75,
-            "buildIndex": 72,
+            "buildIndex": 75,
             "anchor": "now",
             "check": "text",
             "build": "Which model do you choose, given the errors and their intervals?",
@@ -2689,7 +2689,7 @@
           },
           {
             "index": 78,
-            "buildIndex": 75,
+            "buildIndex": 78,
             "anchor": "now",
             "check": "text",
             "build": "The linear model",
@@ -2697,7 +2697,7 @@
           },
           {
             "index": 79,
-            "buildIndex": 76,
+            "buildIndex": 79,
             "anchor": "now",
             "check": "text",
             "build": "The first variant · penalty chosen by nested cross-validation",
@@ -2705,7 +2705,7 @@
           },
           {
             "index": 80,
-            "buildIndex": 77,
+            "buildIndex": 80,
             "anchor": "now",
             "check": "text",
             "build": "The second variant · an Explainable Boosting Machine",
@@ -2713,7 +2713,7 @@
           },
           {
             "index": null,
-            "buildIndex": 78,
+            "buildIndex": 81,
             "anchor": "now",
             "check": "structure",
             "build": "li[data-option]",
@@ -2731,7 +2731,7 @@
           },
           {
             "index": 90,
-            "buildIndex": 88,
+            "buildIndex": 91,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2740,7 +2740,7 @@
           },
           {
             "index": 90,
-            "buildIndex": 88,
+            "buildIndex": 91,
             "anchor": "now",
             "check": "number",
             "numberIndex": 1,
@@ -2749,7 +2749,7 @@
           },
           {
             "index": 100,
-            "buildIndex": 98,
+            "buildIndex": 101,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2758,7 +2758,7 @@
           },
           {
             "index": 102,
-            "buildIndex": 100,
+            "buildIndex": 103,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2767,7 +2767,7 @@
           },
           {
             "index": 111,
-            "buildIndex": 109,
+            "buildIndex": 112,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2776,7 +2776,7 @@
           },
           {
             "index": 112,
-            "buildIndex": 110,
+            "buildIndex": 113,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2785,7 +2785,7 @@
           },
           {
             "index": 128,
-            "buildIndex": 126,
+            "buildIndex": 129,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2794,7 +2794,7 @@
           },
           {
             "index": 130,
-            "buildIndex": 128,
+            "buildIndex": 131,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2803,7 +2803,7 @@
           },
           {
             "index": 140,
-            "buildIndex": 138,
+            "buildIndex": 141,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2917,5 +2917,147 @@
       }
     }
   },
-  "owningSliceDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7402103926"
+  "owningSliceDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7402103926",
+  "provisionalProductGaps": [
+    {
+      "ticket": 555,
+      "ownerDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7402551523",
+      "reason": "The panel does not receive the selected model proposal at sealed state 14 and cannot distinguish sealed states 15 and 16.",
+      "observations": {
+        "now": {
+          "12-model_choice current": [
+            {
+              "index": 110,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "details",
+                "classes": [
+                  "ht-p"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy",
+                  "data-stage"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 111,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "summary[data-focus-id]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "What your answer will change"
+              }
+            }
+          ],
+          "12-model_choice review": [
+            {
+              "index": null,
+              "buildIndex": 67,
+              "anchor": "now",
+              "check": "structure",
+              "build": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "details",
+                "classes": [
+                  "ht-p"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy",
+                  "data-stage"
+                ],
+                "values": {},
+                "text": ""
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 68,
+              "anchor": "now",
+              "check": "structure",
+              "build": "summary[data-focus-id]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "What your answer will change"
+              },
+              "referenceRecord": null
+            }
+          ]
+        },
+        "document": {
+          "12-model_choice": [
+            {
+              "index": 160,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "details",
+                "classes": [
+                  "ht-p"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy",
+                  "data-stage"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 161,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "summary[data-focus-id]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "What your answer will change"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
 }
