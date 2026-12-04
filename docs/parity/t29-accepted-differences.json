@@ -919,7 +919,7 @@
         "differences": [
           {
             "index": 62,
-            "buildIndex": 63,
+            "buildIndex": 62,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -928,7 +928,7 @@
           },
           {
             "index": 62,
-            "buildIndex": 63,
+            "buildIndex": 62,
             "anchor": "now",
             "check": "number",
             "numberIndex": 1,
@@ -937,7 +937,7 @@
           },
           {
             "index": 72,
-            "buildIndex": 73,
+            "buildIndex": 72,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -946,7 +946,7 @@
           },
           {
             "index": 74,
-            "buildIndex": 75,
+            "buildIndex": 74,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -955,7 +955,7 @@
           },
           {
             "index": 83,
-            "buildIndex": 84,
+            "buildIndex": 83,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -964,7 +964,7 @@
           },
           {
             "index": 84,
-            "buildIndex": 85,
+            "buildIndex": 84,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -973,7 +973,7 @@
           },
           {
             "index": 100,
-            "buildIndex": 101,
+            "buildIndex": 100,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -982,7 +982,7 @@
           },
           {
             "index": 102,
-            "buildIndex": 103,
+            "buildIndex": 102,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -991,7 +991,7 @@
           },
           {
             "index": 112,
-            "buildIndex": 113,
+            "buildIndex": 112,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2277,7 +2277,7 @@
         "differences": [
           {
             "index": 103,
-            "buildIndex": 104,
+            "buildIndex": 103,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2286,7 +2286,7 @@
           },
           {
             "index": 103,
-            "buildIndex": 104,
+            "buildIndex": 103,
             "anchor": "now",
             "check": "number",
             "numberIndex": 1,
@@ -2295,7 +2295,7 @@
           },
           {
             "index": 113,
-            "buildIndex": 114,
+            "buildIndex": 113,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2304,7 +2304,7 @@
           },
           {
             "index": 115,
-            "buildIndex": 116,
+            "buildIndex": 115,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2313,7 +2313,7 @@
           },
           {
             "index": 124,
-            "buildIndex": 125,
+            "buildIndex": 124,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2322,7 +2322,7 @@
           },
           {
             "index": 125,
-            "buildIndex": 126,
+            "buildIndex": 125,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2331,7 +2331,7 @@
           },
           {
             "index": 141,
-            "buildIndex": 142,
+            "buildIndex": 141,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2340,7 +2340,7 @@
           },
           {
             "index": 143,
-            "buildIndex": 144,
+            "buildIndex": 143,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2349,7 +2349,7 @@
           },
           {
             "index": 153,
-            "buildIndex": 154,
+            "buildIndex": 153,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2486,52 +2486,9 @@
     {
       "ticket": 555,
       "ownerDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7402551523",
-      "reason": "The panel does not receive the selected model proposal at sealed state 14 and cannot distinguish sealed states 15 and 16.",
+      "reason": "The panel does not receive the selected model proposal at sealed state 14 and cannot distinguish sealed states 15 and 16. On 2026-12-04 the panel's read of the picked value removed the state 14 records; only the step 12 review records at sealed state 15 remain. There the twin runs predictor.capture before proposing the final test, an action row G-6 omits, so the build's state 15 is its state 16.",
       "observations": {
         "now": {
-          "12-model_choice current": [
-            {
-              "index": 123,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "details",
-                "classes": [
-                  "ht-p"
-                ],
-                "data": [
-                  "data-fold-default",
-                  "data-fold-id",
-                  "data-lazy",
-                  "data-stage"
-                ],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 124,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "summary[data-focus-id]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "summary",
-                "classes": [],
-                "data": [
-                  "data-focus-id"
-                ],
-                "values": {},
-                "text": "What your answer will change"
-              }
-            }
-          ],
           "12-model_choice review": [
             {
               "index": null,
@@ -2576,51 +2533,7 @@
             }
           ]
         },
-        "document": {
-          "12-model_choice": [
-            {
-              "index": 173,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "details",
-                "classes": [
-                  "ht-p"
-                ],
-                "data": [
-                  "data-fold-default",
-                  "data-fold-id",
-                  "data-lazy",
-                  "data-stage"
-                ],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 174,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "summary[data-focus-id]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "summary",
-                "classes": [],
-                "data": [
-                  "data-focus-id"
-                ],
-                "values": {},
-                "text": "What your answer will change"
-              }
-            }
-          ]
-        }
+        "document": {}
       }
     },
     {
@@ -2628,61 +2541,9 @@
       "ownerDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7382366847",
       "gapDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7402551523",
       "provisionalDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586",
-      "reason": "Accepted under option C as pause phase, these records are the same product gap. At sealed state 14 the full read serves the model choice while the twin, like the named pause read for the linear model, awaits words on that proposal. At sealed state 15 the full read repeats the final-test decision of state 16, so the step 12 review shows its waiting question while the twin is at the run.",
+      "reason": "Accepted under option C as pause phase, these records are the same product gap. At sealed state 14 the full read serves the model choice while the twin, like the named pause read for the linear model, awaits words on that proposal. At sealed state 15 the full read repeats the final-test decision of state 16, so the step 12 review shows its waiting question while the twin is at the run. On 2026-12-04 the panel's read of the picked value removed the state 14 records; only the step 12 review records at sealed state 15 remain. There the twin runs predictor.capture before proposing the final test, an action row G-6 omits, so the build's state 15 is its state 16.",
       "observations": {
         "now": {
-          "12-model_choice current": [
-            {
-              "index": 47,
-              "buildIndex": 47,
-              "anchor": "now",
-              "check": "text",
-              "build": "Which model do you choose, given the errors and their intervals?",
-              "reference": "Do you adopt this decision?"
-            },
-            {
-              "index": 50,
-              "buildIndex": 50,
-              "anchor": "now",
-              "check": "text",
-              "build": "The linear model",
-              "reference": "I adopt this decision"
-            },
-            {
-              "index": 51,
-              "buildIndex": 51,
-              "anchor": "now",
-              "check": "text",
-              "build": "The first variant · penalty chosen by nested cross-validation",
-              "reference": "Change something"
-            },
-            {
-              "index": 52,
-              "buildIndex": 52,
-              "anchor": "now",
-              "check": "text",
-              "build": "The second variant · an Explainable Boosting Machine",
-              "reference": "Explain first"
-            },
-            {
-              "index": null,
-              "buildIndex": 53,
-              "anchor": "now",
-              "check": "structure",
-              "build": "li[data-option]",
-              "reference": null,
-              "buildRecord": {
-                "tag": "li",
-                "classes": [],
-                "data": [
-                  "data-option"
-                ],
-                "values": {},
-                "text": "The mean baseline"
-              },
-              "referenceRecord": null
-            }
-          ],
           "12-model_choice review": [
             {
               "index": null,
@@ -2836,297 +2697,7 @@
             }
           ]
         },
-        "document": {
-          "12-model_choice": [
-            {
-              "index": 88,
-              "buildIndex": 88,
-              "anchor": "now",
-              "check": "text",
-              "build": "Which model do you choose, given the errors and their intervals?",
-              "reference": "Do you adopt this decision?"
-            },
-            {
-              "index": 91,
-              "buildIndex": 91,
-              "anchor": "now",
-              "check": "text",
-              "build": "The linear model",
-              "reference": "I adopt this decision"
-            },
-            {
-              "index": 92,
-              "buildIndex": 92,
-              "anchor": "now",
-              "check": "text",
-              "build": "The first variant · penalty chosen by nested cross-validation",
-              "reference": "Change something"
-            },
-            {
-              "index": 93,
-              "buildIndex": 93,
-              "anchor": "now",
-              "check": "text",
-              "build": "The second variant · an Explainable Boosting Machine",
-              "reference": "Explain first"
-            },
-            {
-              "index": null,
-              "buildIndex": 94,
-              "anchor": "now",
-              "check": "structure",
-              "build": "li[data-option]",
-              "reference": null,
-              "buildRecord": {
-                "tag": "li",
-                "classes": [],
-                "data": [
-                  "data-option"
-                ],
-                "values": {},
-                "text": "The mean baseline"
-              },
-              "referenceRecord": null
-            }
-          ]
-        }
-      }
-    },
-    {
-      "ticket": 556,
-      "ownerDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7382366847",
-      "provisionalDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586",
-      "reason": "Accepted under option C as pause phase, these records are a product gap. At sealed state 6 the full read serves the success-criterion choice with no proposal, while the twin awaits words on its proposal, as its named pause read for the 20 percent criterion does. The step 5 review is captured on the same state.",
-      "observations": {
-        "now": {
-          "06-success_criterion current": [
-            {
-              "index": 31,
-              "buildIndex": 31,
-              "anchor": "now",
-              "check": "text",
-              "build": "Which error (MAE by default, or RMSE), and which minimum reduction of the baseline's error, would make the model worth using?",
-              "reference": "Do you adopt this decision?"
-            },
-            {
-              "index": 34,
-              "buildIndex": 34,
-              "anchor": "now",
-              "check": "text",
-              "build": "5% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.95 E mpg.",
-              "reference": "I adopt this decision"
-            },
-            {
-              "index": 35,
-              "buildIndex": 35,
-              "anchor": "now",
-              "check": "text",
-              "build": "10% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.90 E mpg.",
-              "reference": "Change something"
-            },
-            {
-              "index": 36,
-              "buildIndex": 36,
-              "anchor": "now",
-              "check": "text",
-              "build": "20% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.80 E mpg.",
-              "reference": "Explain first"
-            },
-            {
-              "index": 81,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "details",
-                "classes": [
-                  "ht-p"
-                ],
-                "data": [
-                  "data-fold-default",
-                  "data-fold-id",
-                  "data-lazy",
-                  "data-stage"
-                ],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 82,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "summary[data-focus-id]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "summary",
-                "classes": [],
-                "data": [
-                  "data-focus-id"
-                ],
-                "values": {},
-                "text": "What your answer will change"
-              }
-            }
-          ],
-          "05-error_metric review": [
-            {
-              "index": 31,
-              "buildIndex": 31,
-              "anchor": "now",
-              "check": "text",
-              "build": "Which error (MAE by default, or RMSE), and which minimum reduction of the baseline's error, would make the model worth using?",
-              "reference": "Do you adopt this decision?"
-            },
-            {
-              "index": 34,
-              "buildIndex": 34,
-              "anchor": "now",
-              "check": "text",
-              "build": "5% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.95 E mpg.",
-              "reference": "I adopt this decision"
-            },
-            {
-              "index": 35,
-              "buildIndex": 35,
-              "anchor": "now",
-              "check": "text",
-              "build": "10% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.90 E mpg.",
-              "reference": "Change something"
-            },
-            {
-              "index": 36,
-              "buildIndex": 36,
-              "anchor": "now",
-              "check": "text",
-              "build": "20% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.80 E mpg.",
-              "reference": "Explain first"
-            },
-            {
-              "index": 81,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "details",
-                "classes": [
-                  "ht-p"
-                ],
-                "data": [
-                  "data-fold-default",
-                  "data-fold-id",
-                  "data-lazy",
-                  "data-stage"
-                ],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 82,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "summary[data-focus-id]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "summary",
-                "classes": [],
-                "data": [
-                  "data-focus-id"
-                ],
-                "values": {},
-                "text": "What your answer will change"
-              }
-            }
-          ]
-        },
-        "document": {
-          "06-success_criterion": [
-            {
-              "index": 72,
-              "buildIndex": 69,
-              "anchor": "now",
-              "check": "text",
-              "build": "Which error (MAE by default, or RMSE), and which minimum reduction of the baseline's error, would make the model worth using?",
-              "reference": "Do you adopt this decision?"
-            },
-            {
-              "index": 75,
-              "buildIndex": 72,
-              "anchor": "now",
-              "check": "text",
-              "build": "5% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.95 E mpg.",
-              "reference": "I adopt this decision"
-            },
-            {
-              "index": 76,
-              "buildIndex": 73,
-              "anchor": "now",
-              "check": "text",
-              "build": "10% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.90 E mpg.",
-              "reference": "Change something"
-            },
-            {
-              "index": 77,
-              "buildIndex": 74,
-              "anchor": "now",
-              "check": "text",
-              "build": "20% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.80 E mpg.",
-              "reference": "Explain first"
-            },
-            {
-              "index": 122,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "details",
-                "classes": [
-                  "ht-p"
-                ],
-                "data": [
-                  "data-fold-default",
-                  "data-fold-id",
-                  "data-lazy",
-                  "data-stage"
-                ],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 123,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "summary[data-focus-id]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "summary",
-                "classes": [],
-                "data": [
-                  "data-focus-id"
-                ],
-                "values": {},
-                "text": "What your answer will change"
-              }
-            }
-          ]
-        }
+        "document": {}
       }
     }
   ]

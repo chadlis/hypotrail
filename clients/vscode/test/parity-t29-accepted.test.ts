@@ -337,7 +337,7 @@ test("a drawn chart is owned by the step of the Now card that shows it, not by t
 
 test("the #555 and #556 product gaps stay on their ticket paths and out of the owner-slice list", () => {
   const gaps = manifest.provisionalProductGaps ?? [];
-  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555, 556]);
+  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555]);
   const counts = { now: {} as Record<string, number>, document: {} as Record<string, number> };
   for (const scope of ["now", "document"] as const) {
     for (const { observations } of gaps) {
@@ -348,22 +348,21 @@ test("the #555 and #556 product gaps stay on their ticket paths and out of the o
       }
     }
   }
-  assert.deepEqual(counts, {
-    now: { "12-model_choice current": 7, "12-model_choice review": 10, "06-success_criterion current": 6, "05-error_metric review": 6 },
-    document: { "12-model_choice": 7, "06-success_criterion": 6 },
-  });
-  assert.throws(() => assertT29FinalScope(),
-    /#555: 6 provisional product observations, #555: 18 provisional product observations, #556: 18 provisional product observations/);
+  assert.deepEqual(counts, { now: { "12-model_choice review": 10 }, document: {} });
+  assert.throws(() => assertT29FinalScope(), /#555: 2 provisional product observations, #555: 8 provisional product observations/);
 });
 
 test("a #555 record keeps its order within its own list when merged with the listed records of its view", () => {
   const key = (difference: ObservedView["differences"][number]) => difference.buildIndex ?? difference.index ?? 0;
   const gaps = manifest.provisionalProductGaps ?? [];
-  const view = "12-model_choice current";
+  const view = "12-model_choice review";
   const inOrder = [...baseline[view].differences].sort((a, b) => key(a) - key(b));
   assert.notDeepEqual(inOrder, baseline[view].differences);
   assertT29AcceptedDifferences("now", { ...baseline, [view]: { differences: inOrder } });
-  const [first, second, ...rest] = inOrder;
-  assert.ok(gaps.some(({ observations }) => observations.now[view]?.some((entry) => isDeepStrictEqual(entry, first))));
-  assert.throws(() => assertT29AcceptedDifferences("now", { ...baseline, [view]: { differences: [second, first, ...rest] } }), /12-model_choice current/);
+  const gap = (entry: ObservedView["differences"][number]) => gaps.some(({ observations }) => observations.now[view]?.some((other) => isDeepStrictEqual(other, entry)));
+  const at = inOrder.findIndex(gap);
+  assert.ok(at >= 0 && gap(inOrder[at + 1]));
+  const swapped = [...inOrder];
+  [swapped[at], swapped[at + 1]] = [swapped[at + 1], swapped[at]];
+  assert.throws(() => assertT29AcceptedDifferences("now", { ...baseline, [view]: { differences: swapped } }), /12-model_choice review/);
 });

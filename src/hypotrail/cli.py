@@ -1331,6 +1331,21 @@ def _journey(args) -> int:
             if args.value not in offered and not (waiting.get("choice_max") and args.value.startswith("variants:")):
                 args.journey_parser.error("That value is not offered at this pause")
             picked = args.step = waiting["id"]
+    whole_choice = None
+    if args.part == "all" and args.value is not None:
+        # The panel's read once the chat picked a value at the waiting choice: it serves the pause of that pick.
+        waiting = {} if args.step != "current" else journey.read(
+            args.study, spec, workload, part="pause", since=None, language=args.lang, step="current", value=None,
+            quality_part=None, at_sequence=None,
+        )["pause"] or {}
+        if (
+            waiting.get("kind") != "choice" or waiting.get("id") not in journey.WHOLE_READ_CHOICES
+            or waiting.get("automatic_review") or waiting.get("choice_max")
+        ):
+            args.journey_parser.error("This pause has no choice value")
+        if args.value not in [option["id"] for option in waiting.get("choice_options") or ()]:
+            args.journey_parser.error("That value is not offered at this pause")
+        whole_choice = waiting["id"]
     if error := journey.argument_error(args.step, args.value, part=args.part):
         args.journey_parser.error(error)
     if args.part in ("data", "evidence") and not args.json:
@@ -1363,7 +1378,7 @@ def _journey(args) -> int:
         pause["position"] = selected_from["pause"]["position"]
         steps = selected_from["steps"]
         read["steps"] = {**steps, "list": [row for row in steps["list"] if row["step"] == picked]}
-    if args.step == "current" and args.value is not None and (pause.get("id"), pause.get("kind")) != ("success_criterion", "decision"):
+    if args.step == "current" and args.value is not None and (pause.get("id"), pause.get("kind")) != (whole_choice or "success_criterion", "decision"):
         args.journey_parser.error("This pause has no choice value")
     if args.step in ("structural_eda", "train_eda", "model_choice", "conclusion") and not pause:
         args.journey_parser.error("That step is unavailable in this journey")
