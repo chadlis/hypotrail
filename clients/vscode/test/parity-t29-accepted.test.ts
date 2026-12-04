@@ -345,7 +345,7 @@ test("a chart on a review view is compared strictly whatever step its Now card s
 
 test("the #555 and #561 product gaps stay on their ticket paths and out of the owner-slice list", () => {
   const gaps = manifest.provisionalProductGaps ?? [];
-  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561]);
+  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561]);
   // Every #561 record stays provisional under D-974 until the owner's sign-off at final review.
   for (const gap of gaps.filter(({ ticket }) => ticket === 561)) {
     assert.equal((gap as { provisionalDecision?: string }).provisionalDecision, "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586");
@@ -365,12 +365,14 @@ test("the #555 and #561 product gaps stay on their ticket paths and out of the o
       "01-discover_data current": 120, "07-structural_eda review": 25, "08-preprocessing current": 25, "09-train_eda current": 54,
       "09-train_eda review": 3, "10-models current": 3, "10-models review": 3, "11-model_variant current": 3,
       "12-model_choice current": 13 },
-    document: { "04-split": 31, "13-final_test": 30, "01-discover_data": 120, "08-preprocessing": 25, "09-train_eda": 54,
-      "10-models": 3, "11-model_variant": 3, "12-model_choice": 13 },
+    document: { "04-split": 35, "13-final_test": 38, "01-discover_data": 121, "08-preprocessing": 30, "09-train_eda": 59,
+      "10-models": 14, "11-model_variant": 9, "12-model_choice": 19, "02-prediction_time": 4, "03-feature_availability": 4,
+      "05-error_metric": 4, "06-success_criterion": 4, "07-structural_eda": 4 },
   });
   assert.throws(() => assertT29FinalScope(), new RegExp("#555: 2 provisional product observations, #555: 8 provisional product observations, "
     + "#561: 12 provisional product observations, #561: 327 provisional product observations, #561: 183 provisional product observations, "
-    + "#561: 18 provisional product observations, #561: 110 provisional product observations"));
+    + "#561: 18 provisional product observations, #561: 110 provisional product observations, "
+    + "#561: 66 provisional product observations"));
 });
 
 test("a #555 record keeps its order within its own list when merged with the listed records of its view", () => {
