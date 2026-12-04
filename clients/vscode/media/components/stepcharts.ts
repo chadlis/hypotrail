@@ -508,8 +508,12 @@ type StepchartsNamespace = {
     criterion_example: (ctx, q) => (q.chartData ? criterionExample(ctx, q.chartData) || [unavailable()] : [unavailable()]),
   };
 
+  const PORTED_THROUGH_STEP = 6;
+
   /** One chart of a question; `kind` defaults to the question's main chart. */
-  function stepChart(ctx: StepchartsContext, q: StepchartsQuestion, _card?: unknown, kind: string | null = null): Node[] {
+  function stepChart(ctx: StepchartsContext, q: StepchartsQuestion, card?: { n?: unknown } | null, kind: string | null = null): Node[] {
+    // The charts of a card after step 6 join with their tickets (T32 to T33b); until then their slot stays empty.
+    if (card && typeof card.n === "number" && card.n > PORTED_THROUGH_STEP) return [];
     const k = kind || q.chart || "";
     const fn = Object.hasOwn(CHARTS, k) ? CHARTS[k] : null;
     if (!fn) return [unavailable()];
