@@ -924,6 +924,7 @@ def read(
         "write_sequence": sequence,
         **automation,
         "steps": steps,
+        **({"path_records": step_cards.path_records(evidence)} if part in ("path", "all") else {}),
         "pause": pause,
         **({"revisable_criterion": current_criterion} if part == "pause" and step == _SUCCESS_CRITERION and current_criterion else {}),
         **revision,

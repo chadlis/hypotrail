@@ -1218,6 +1218,80 @@ def decision_words(x: Evidence, step: str) -> dict | None:
             "who": "you" if record["author"] == "human" else "automatic"}
 
 
+def path_records(x: Evidence) -> dict:
+    """Registered Decision and development result metadata for the panel's review folds, by step: record IDs are
+    replaced in kept reads, so a map keyed by them would merge the entries of different steps."""
+    from ...core import decisions
+    from ...core.journey import decision_basis
+    from .journey import proposal_value
+
+    decision_ids = {row["decision"]["decision_id"] for row in x.rows.values() if row.get("decision")}
+    recorded = {}
+    for record in decisions.history(x.study):
+        if record["decision_id"] not in decision_ids:
+            continue
+        words = record.get("words")
+        basis = None
+        if words and record["option_id"] != "continue":
+            value = proposal_value(x.study, record, x.copy["python"]["recorded_decision"])
+            basis = decision_basis(record, value)
+        recorded[record["decision_id"]] = {
+            "words": "\n".join(words["texts"]) if words else None, "basis": basis, "channel": words["channel"] if words else None,
+        }
+
+    wanted = {identifier for row in x.rows.values() for identifier in row["results"]}
+    metadata_of = _result_metadata(x, wanted) if wanted else {}
+    return {
+        step: {
+            "decision": recorded.get(row["decision"]["decision_id"]) if row.get("decision") else None,
+            "results": [{"id": identifier, **metadata_of.get(identifier, {})} for identifier in row["results"]],
+        }
+        for step, row in x.rows.items() if row.get("decision") or row["results"]
+    }
+
+
+def _result_metadata(x: Evidence, wanted: set) -> dict:
+    """The Configuration and request of each wanted development result, read from the Study journal and manifests
+    without opening a stored row body."""
+    from ...core import study_write, write_journal
+
+    explored = {
+        write.identifier: {"request": write.request}
+        for write in explorations.completed_writes(x.journal, require_exact_marks=True)
+        if write.identifier in wanted
+    }
+    attempts = {}
+    observations = {}
+    for entry in x.journal:
+        if entry["command"] != study_write.RUN_ML or entry.get("outcome") != write_journal.COMPLETED:
+            continue
+        attempt_id = next((item["id"] for item in entry["written"] if item["kind"] == study_write.ATTEMPT), None)
+        if attempt_id is None:
+            continue
+        manifest = layout.read_manifest(x.study, attempt_id)
+        config = manifest["effective_config"]
+        if config.get("partition") != DEV:
+            continue
+        name = (config.get("configuration") or {}).get("id")
+        if not name:
+            continue
+        metadata = {"configuration": name, "request": manifest["request_id"]}
+        attempts[attempt_id] = metadata
+        for item in entry["written"]:
+            if item["kind"] == "observation_set":
+                observations[item["id"]] = metadata
+
+    assessed = {
+        row["assessment_id"]: observations[row["observation_set_id"]]
+        for row in layout.assessment_records(x.study) if row["observation_set_id"] in observations
+    }
+    compared = {
+        row["comparison_id"]: assessed[row["roles"]["candidate_assessment_id"]]
+        for row in layout.comparison_records(x.study) if row["roles"]["candidate_assessment_id"] in assessed
+    }
+    return {identifier: metadata for identifier, metadata in {**explored, **attempts, **assessed, **compared}.items() if identifier in wanted}
+
+
 def now_step(steps: Mapping) -> str | None:
     """The step whose card is Now. Models runs without a pause: while it is current, Now stays on the Exploration, as the
     approved twin's cards do at states 10 and 11."""

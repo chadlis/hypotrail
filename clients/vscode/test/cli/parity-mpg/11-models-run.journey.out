@@ -3750,6 +3750,139 @@
   }
  },
  "ok": true,
+ "path_records": {
+  "discover_data": {
+   "decision": {
+    "basis": null,
+    "channel": "chat_choice",
+    "words": "Let's continue"
+   },
+   "results": []
+  },
+  "error_metric": {
+   "decision": {
+    "basis": "endorsed",
+    "channel": "chat_choice",
+    "words": "I adopt this decision"
+   },
+   "results": []
+  },
+  "feature_availability": {
+   "decision": {
+    "basis": "endorsed",
+    "channel": "chat_choice",
+    "words": "I adopt this decision"
+   },
+   "results": []
+  },
+  "prediction_time": {
+   "decision": {
+    "basis": "endorsed",
+    "channel": "chat_choice",
+    "words": "I adopt this decision"
+   },
+   "results": []
+  },
+  "preprocessing": {
+   "decision": {
+    "basis": "endorsed",
+    "channel": "chat_choice",
+    "words": "I adopt this decision"
+   },
+   "results": []
+  },
+  "split": {
+   "decision": {
+    "basis": "endorsed",
+    "channel": "chat_choice",
+    "words": "I adopt this decision"
+   },
+   "results": [
+    {
+     "id": "exploration-SHA256",
+     "request": "synthetic-parity-walk-4-work-1"
+    }
+   ]
+  },
+  "structural_eda": {
+   "decision": null,
+   "results": [
+    {
+     "id": "exploration-SHA256",
+     "request": "synthetic-parity-walk-7-1"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "synthetic-parity-walk-7-2"
+    }
+   ]
+  },
+  "success_criterion": {
+   "decision": {
+    "basis": "endorsed",
+    "channel": "chat_choice",
+    "words": "I adopt this decision"
+   },
+   "results": []
+  },
+  "train_eda": {
+   "decision": {
+    "basis": null,
+    "channel": "chat_choice",
+    "words": "Let's continue"
+   },
+   "results": [
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-1"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-2"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-3"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-4"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-5"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-6"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-7"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-8"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-9"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-10"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-11"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-12"
+    }
+   ]
+  }
+ },
  "pause": null,
  "pills": {
   "defensible": {
