@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import * as vm from "node:vm";
 import { startChrome } from "./chrome";
 import { SCREENS, keptState, twin } from "./parity-harness";
 import { activate } from "../src/extension";
@@ -148,7 +149,7 @@ test("the open drawer reads the What if part through the host, and changing mode
     mae: { point: 1, low: 0.5, high: 1.5 }, difference: { point: -1, low: -1.5, high: -0.5 } };
   const calls = recorder(t, success(keptObject("status-success")), success(journey), success({
     ok: true, write_sequence: journey.write_sequence, schema_version: "journey/1", language: "en",
-    whatif: { partition: "dev", unit: "mpg", observed: [2, 4], split_limits: null, models: [
+    whatif: { partition: "dev", unit: "mpg", observed: [2, 4], models: [
       { configuration: "mean_baseline", predicted: [3, 2] },
       { configuration: "linear", predicted: [1, 3], comparison },
     ] },
@@ -164,10 +165,40 @@ test("the open drawer reads the What if part through the host, and changing mode
   await until(page.evaluate, `${drawer}.querySelector('[data-replay-summary]')`);
   const reads = calls.filter(({ args }) => args.includes(`--study=${study}`) && args.includes("--part=whatif"));
   assert.equal(reads.length, 1);
-  assert.match(await page.evaluate(`${drawer}.querySelector('[data-replay-summary]').textContent`), /MAE 1\.00 mpg/);
+  const shown = `${drawer}.querySelector('[data-replay-summary]').getAttribute('data-residuals')`;
+  assert.equal(await page.evaluate(shown), "linear");
   const started = calls.length;
   await page.evaluate(`${drawer}.querySelector('input[value="1"]').click()`);
-  await until(page.evaluate, `${drawer}.querySelector('[data-replay-summary]').textContent.includes("MAE 1.50 mpg")`);
+  await until(page.evaluate, `${shown} === "mean_baseline"`);
   await new Promise((resolve) => setTimeout(resolve, 200));
   assert.equal(calls.length, started);
+});
+
+test("the What if copy is the Track catalog's panel.whatif, word for word", () => {
+  const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, "../../../../src/hypotrail/ml/tabular/journey/texts.json"), "utf8"));
+  const Hypotrail: Record<string, any> = { copy: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../journey-media/copy/whatif.js"), "utf8"), { Hypotrail });
+  assert.deepEqual(JSON.parse(JSON.stringify(Hypotrail.copy.whatif)), catalog.data.panel.whatif);
+});
+
+test("the open drawer names the models with the catalog's fits, as the twin's What if surface does", async (t) => {
+  const address = await startChrome(t);
+  assert.ok(address);
+  const state = "14-model_choice-pause";
+  const { elements }: { elements: { tag: string; classes: string[]; data: string[]; text: string }[] } = JSON.parse(fs.readFileSync(
+    path.join(__dirname, "../../../../tests/fixtures/parity/reference-en", `${state}@whatif.json`), "utf8"));
+  const start = elements.findIndex((record) => record.data.includes("data-model-selector"));
+  const expected = elements.slice(start + 1).filter((record) => record.tag === "label").slice(0, 4).map((record) => record.text);
+  const read = keptState(state);
+  const page = await learnPage(t, address, read, { mount: false });
+  await page.evaluate(`document.querySelector('[data-drawer="whatif"] summary').click()`);
+  await until(page.evaluate, `window.posted.some(message => message.type === 'load' && message.view === 'whatif')`);
+  const comparison = { id: "synthetic-development-comparison" };
+  await page.deliver([{ v: 2, type: "view_data", view: "whatif", revision: read.write_sequence, model: {
+    partition: "dev", unit: "mpg", observed: [2, 4], models: ["mean_baseline", "linear", "ridge_nested_cv", "ebm"]
+      .map((configuration) => ({ configuration, predicted: [3, 3], comparison })),
+  } }]);
+  await until(page.evaluate, `document.querySelector('[data-drawer="whatif"] [data-model-selector]')`);
+  const labels = await page.evaluate(`[...document.querySelectorAll('[data-drawer="whatif"] [data-model-selector] label')].map((label) => label.textContent)`);
+  assert.deepEqual(labels, expected);
 });

@@ -3,8 +3,10 @@
 import json
 
 import pytest
-from _study_helpers import run_json
-from test_final_test_gate import command, sequence
+from _study_helpers import run_cli, run_json
+from test_final_test_gate import (  # noqa: F401
+    FINAL_TARGETS, assess as assess_fit, command, fit, open_final_test, opened_walk, printed_values, sequence,
+)
 from test_tabular_diagnostics import assessed_study  # noqa: F401
 
 from hypotrail.core import exposure
@@ -31,7 +33,7 @@ def test_the_whatif_part_contains_only_aligned_saved_development_points(assessed
     ]
     assert small
     assert all(set(group) == {"value", "n", "small_cell"} for group in small)
-    assert projection["split_limits"] == {"column": "car_name", "shared_groups": 1, "validation_rows": len(rows)}
+    assert set(projection) == {"partition", "unit", "observed", "models"}
     assert sequence(study) == prefix
 
 
@@ -126,3 +128,47 @@ def test_a_sentinel_planted_in_public_check_is_found_nowhere_in_the_whatif_read(
     assert code == 0, (payload, err)
     assert payload["whatif"]["partition"] == "dev" and payload["whatif"]["models"]
     assert sentinel.decode() not in json.dumps(payload, ensure_ascii=False) + err
+
+
+def test_the_whatif_part_is_read_with_json_only(assessed_study):
+    study = assessed_study[0]
+    code, out, err = run_cli("journey", "--study", str(study), "--part", "whatif")
+    assert code == 2 and out == ""
+    assert "The data, evidence and whatif parts are read with --json." in err
+
+
+def test_after_the_final_test_opens_the_whatif_read_holds_no_final_test_value(opened_walk, monkeypatch):
+    from hypotrail.ml.tabular import whatif
+
+    study, _, _ = opened_walk
+    development = {}
+    for configuration in ("mean_baseline", "linear"):
+        code, ran, err = fit(study, configuration)
+        assert code == 0, (ran, err)
+        code, assessed, err = assess_fit(study, ran["observation_set_id"])
+        assert code == 0, (assessed, err)
+        development[configuration] = {"ran": ran, "id": assessed["assessment"]["assessment_id"]}
+    open_final_test(study, [development[name]["ran"]["attempt"]["attempt_id"] for name in ("mean_baseline", "linear")])
+    final = {}
+    for configuration in ("linear", "mean_baseline"):
+        code, ran, err = fit(study, configuration, "public_check")
+        assert code == 0, (ran, err)
+        code, assessed, err = assess_fit(study, ran["observation_set_id"])
+        assert code == 0, (assessed, err)
+        final[configuration] = assessed["assessment"]["assessment_id"]
+    command(
+        "compare", "--study", study, "--control", final["mean_baseline"], "--candidate", final["linear"],
+        "--read-sequence", str(sequence(study)),
+    )
+    assert command("status", "--study", study)["exposures"]["recorded_in_this_study"] == 3
+    monkeypatch.setattr(step_cards.Evidence, "models_assessments", lambda _: {
+        name: {"id": entry["id"]} for name, entry in development.items()
+    })
+    code, payload, err = run_json("journey", "--study", study, "--part", "whatif")
+    assert code == 0, (payload, err)
+    assert payload["whatif"]["partition"] == "dev" and len(payload["whatif"]["observed"]) == 6
+    text = json.dumps(payload) + err
+    assert printed_values(payload) == [] and "final-7" not in text and "final-8" not in text
+    with pytest.raises(HypotrailError) as refusal:
+        whatif.read(study, {"linear": final["linear"]}, unit="mpg")
+    assert refusal.value.code == "PUBLIC_CHECK_REFUSED"

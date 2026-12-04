@@ -107,19 +107,6 @@ def draft(record: Mapping, name: str, unit: str) -> dict | None:
     }
 
 
-def _split_limits(export, columns):
-    group_column = next((name for name, column in columns.items() if column["role"] == "group_id"), None)
-    if group_column is None:
-        return None
-    group_folds: dict = {}
-    for row, fold in zip(export.cells(export.ids, (group_column,)), export.folds, strict=True):
-        value = row[group_column]
-        if value is not None:
-            group_folds.setdefault(value, []).append(fold)
-    shared = [folds for folds in group_folds.values() if len(set(folds)) > 1]
-    return {"column": group_column, "shared_groups": len(shared), "validation_rows": sum(map(len, shared))} if shared else None
-
-
 def _groups(study, spec, workload, digest, ids, observed, models):
     declaration = canonical.loads(artifacts.read_verified(study, workload))
     columns = declaration["columns"]
@@ -145,7 +132,6 @@ def _groups(study, spec, workload, digest, ids, observed, models):
                     del group["mean_residual"]
                     del group["mae"]
         model["by_feature"] = by_feature
-    return _split_limits(export, columns)
 
 
 def read(study: Path, assessments: Mapping[str, str], *, unit: str) -> dict | None:
@@ -189,7 +175,6 @@ def read(study: Path, assessments: Mapping[str, str], *, unit: str) -> dict | No
             raise IntegrityError("DATA_INTEGRITY", "The development Assessments do not share the same targets.", stage=_STAGE)
         observed, ids = current, current_ids
         models.append({"configuration": name, "predicted": predicted})
-    split_limits = None
     if len(digests) == 1 and (digest := next(iter(digests))):
-        split_limits = _groups(study, spec, workload, digest, ids, observed, models)
-    return {"partition": DEV, "unit": unit, "observed": observed, "models": models, "split_limits": split_limits}
+        _groups(study, spec, workload, digest, ids, observed, models)
+    return {"partition": DEV, "unit": unit, "observed": observed, "models": models}
