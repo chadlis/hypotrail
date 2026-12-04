@@ -749,7 +749,8 @@ type StepchartsNamespace = {
     const c = C().trend;
     const s = slot || q.source.slot;
     // An "Other charts" entry has no aggregates of its own in the question's chart data.
-    const registered = valuesOf(ctx, q.resultId, s);
+    // An "Other charts" entry reads its own slot's record, not the question's.
+    const registered = valuesOf(ctx, slot ? null : q.resultId, s);
     const v = registered || (slot ? null : directValues(q, 'trend'));
     if (!v) return [unavailable('reading')];
     const g = arr(v.groups).map((group, sourceIndex) => ({ ...group, sourceIndex })).filter((x: any) =>
