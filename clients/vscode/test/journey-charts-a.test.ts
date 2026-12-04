@@ -1,14 +1,14 @@
 // T31: the charts of steps 1 to 6 (block 3, "To answer, look"), drawn by media/components/stepcharts.ts in the built document
 // and compared, element by element, with the twin's fixture of each step's screen through the shared parity harness. The six
-// charts drawn from the step card read their `chart_data` from the synthetic journey/1 states; the sample and the structure
-// bars, whose values the synthetic states do not carry, read the old panel's inputs on the twin (test/parity-charts-a.json).
+// charts drawn from the step card read their `chart_data` from the kept journey/1 reads; the sample and the structure
+// bars, whose values the kept reads do not carry, read the old panel's inputs on the twin (test/parity-charts-a.json).
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { renderHtml } from "../src/journey/html";
 import { CHROME, openDocument, opened, startChrome } from "./chrome";
-import { CHARTS, IDENTITY, SCREENS as TWIN_SCREENS, compare, region, syntheticState, twin, type DomRecord } from "./parity-harness";
+import { CHARTS, IDENTITY, SCREENS as TWIN_SCREENS, compare, region, keptState, twin, type DomRecord } from "./parity-harness";
 
 // The harness's projection, applied to one drawing instead of the whole #app.
 const PROJECT = `((node) => [node, ...node.querySelectorAll("*")].map((element) => {
@@ -32,12 +32,12 @@ function charts(screen: string): DomRecord[][] {
   return current.flatMap((record, start) => (CHARTS.from(record) ? [withoutFocusIds(region(current.slice(start), CHARTS))] : []));
 }
 
-// The questions of a screen's current card in its synthetic state, with `chart_data` under the old panel's key.
+// The questions of a screen's current card in its kept read, with `chart_data` under the old panel's key.
 type Question = { id: string; n: number; chart: string; chartData: unknown };
 function questions(screen: string): Question[] {
   const entry = TWIN_SCREENS.find((candidate) => candidate.id === screen);
   assert.ok(entry, screen);
-  const card = syntheticState(entry.state).cards.steps.find((step: { state: string }) => step.state === "current");
+  const card = keptState(entry.state).cards.steps.find((step: { state: string }) => step.state === "current");
   return card.questions.map((q: { id: string; n: number; chart: string; chart_data: unknown }) => ({ id: q.id, n: q.n, chart: q.chart, chartData: q.chart_data }));
 }
 
@@ -64,7 +64,7 @@ test("the charts of steps 1 to 6 have the DOM of the twin's step screens", async
   for (const screen of SCREENS) {
     const expected = charts(screen);
     const synthetic = questions(screen);
-    // The synthetic state's chart data is the old panel's, value for value; the sample and the structure bars come from the data view.
+    // The kept read's chart data is the old panel's, value for value; the sample and the structure bars come from the data view.
     assert.deepEqual(synthetic, INPUTS.screens[screen].questions.map((q) => ({ ...q, chartData: q.chartData ?? null })), `${screen}: chart data`);
     const asked = synthetic;
     assert.equal(asked.length, expected.length, `${screen}: one chart per question`);
@@ -264,7 +264,7 @@ const STRUCTURE = { development_rows: 318, duplicates: { rows: 0, identical_feat
 test("the structure bars draw from the question's chart_data of a journey/1 read, as the twin's step 1 shows them", async (t) => {
   const evaluate = await page(t);
   const [, expected] = charts("01-discover_data");
-  const read = syntheticState("01-discover_data");
+  const read = keptState("01-discover_data");
   const [actual, markup] = await evaluate(`(() => {
     const ctx = { format: Hypotrail.format, snapshot: ${JSON.stringify(read)}, data: () => null, want: () => {} };
     const q = { id: "data.structure", n: 2, chart: "structure_bars", chartData: ${JSON.stringify(STRUCTURE)} };

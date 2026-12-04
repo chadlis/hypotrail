@@ -29,6 +29,8 @@ export type StubTool = {
   prepareInvocation?(options: { input: unknown }, token: unknown): Promise<unknown>;
 };
 
+type StubTextProvider = { provideTextDocumentContent(uri: { path: string }): string | undefined };
+
 export const calls: Call[] = [];
 
 export const state = {
@@ -41,7 +43,8 @@ export const state = {
   panels: [] as StubPanel[],
   tools: [] as RegisteredTool[],
   // What `window.showTextDocument` answers: an editor, or a rejection a test sets.
-  shown: (): Promise<unknown> => Promise.resolve({}),
+  shown: (..._args: unknown[]): Promise<unknown> => Promise.resolve({}),
+  textProviders: new Map<string, StubTextProvider>(),
 };
 
 export function reset(): void {
@@ -55,6 +58,7 @@ export function reset(): void {
   state.panels.length = 0;
   state.tools.length = 0;
   state.shown = () => Promise.resolve({});
+  state.textProviders.clear();
 }
 
 export function callsOf(name: string): Call[] {
@@ -71,9 +75,14 @@ export const ViewColumn = { Active: -1, Beside: -2, One: 1 };
 
 export const Uri = {
   file: (fsPath: string) => ({ scheme: "file", fsPath }),
+  from: (uri: { scheme: string; path: string }) => ({ ...uri }),
 };
 
 export const workspace = {
+  registerTextDocumentContentProvider(scheme: string, provider: StubTextProvider) {
+    state.textProviders.set(scheme, provider);
+    return { dispose() { state.textProviders.delete(scheme); } };
+  },
   get workspaceFolders() {
     return state.folders.length === 0 ? undefined : state.folders.map((fsPath, index) => ({ uri: { fsPath }, name: fsPath, index }));
   },
@@ -176,7 +185,7 @@ export const window = {
   },
   showTextDocument(...args: unknown[]) {
     record("showTextDocument", args);
-    return state.shown();
+    return state.shown(...args);
   },
   registerUriHandler(handler: { handleUri(uri: unknown): unknown }) {
     record("registerUriHandler", [handler]);

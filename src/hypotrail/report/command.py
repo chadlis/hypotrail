@@ -99,3 +99,52 @@ def report(study, out, *, live_basis=None, read_sequence: int | None = None, pro
             return model
         artifacts.replace_atomically(out, render.render(model, links, entry).encode("utf-8"))
     return _result(out, model["spec"] if run_tool else spec, model, entry)
+
+
+def publish_delivery(study, out, *, read_sequence, kind, read, render_delivery, live_basis, run_tool=False) -> dict:
+    """Bind the rendered delivery and its receipt to the exact Study read under the writer lock."""
+    from hypotrail.core import deliverables
+
+    study, out = Path(study), Path(out)
+    study_write.check_read_sequence(study_write.REPORT, read_sequence)
+    if read_sequence is None:
+        raise study_write.invalid_arguments("Give the Write sequence this report reads.", study_write.REPORT)
+    spec = layout.read_spec(study)
+    evaluator.refuse_protected(spec, stage=STAGE)
+    check_output(study, out)
+    if kind == "handoff" and (out.exists() or out.is_symlink()):
+        raise _refuse("REPORT_OUTPUT_INVALID", "Give a new output directory for the handoff pack.", out=str(out), reason="exists")
+    with study_write.locked(study, study_write.REPORT, read_sequence=read_sequence, evaluator_stage=STAGE, run_tool=run_tool) as write:
+        write.require_current()
+        spec = layout.read_spec(study)
+        if run_tool:
+            gather.verify_report_scope(study)
+        reads = read(spec)
+        if any(part["write_sequence"] != read_sequence for part in reads.values()):
+            raise _refuse("STUDY_CHANGED", "The report reads must match the requested Write sequence.")
+        output, cited = render_delivery(reads)
+        final_id = reads["evidence"]["values"]["bySlot"].get("final_test.evaluation")
+        entry = None
+        if (final_id and final_id in cited) or (kind == "lesson" and reads["journey"].get("lesson_opened")):
+            if run_tool:
+                raise _refuse("PUBLIC_CHECK_REFUSED", "The run tool cannot report on final-test evidence.")
+            entry = exposure.record(study, write, spec, live_basis, comparison_ids=[final_id] if final_id else [])
+        write.begin()
+        if kind == "handoff":
+            try:
+                artifacts.publish_directory(out, output)
+            except FileExistsError:
+                raise _refuse("REPORT_OUTPUT_INVALID", "The handoff output directory already exists.", out=str(out), reason="exists") from None
+            files = output
+        else:
+            artifacts.replace_atomically(out, output)
+            files = {out.name: output}
+        directory = out.resolve() if kind == "handoff" else out.parent.resolve()
+        receipt = {"kind": kind, "write_sequence": read_sequence, "directory": str(directory),
+                   "files": [{"name": name, "sha256": canonical.sha256_hex(data)} for name, data in sorted(files.items())]}
+        digest = canonical.digest(receipt)
+        artifacts.publish_record(study, deliverables.receipt_path(digest), receipt, role=study_write.DELIVERABLE)
+        write.wrote(study_write.DELIVERABLE, digest)
+    return {"out": str(out), "receipt": digest, "exposure": {
+        "recorded": entry is not None, "entry_id": entry["entry_id"] if entry else None,
+    }}

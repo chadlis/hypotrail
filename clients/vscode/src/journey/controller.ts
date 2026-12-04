@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { COPIED, deliver, labelOf, template, type About } from "./ask";
 import type { Outcome } from "../bridge";
 import { protocol, type PanelMessage } from "./protocol";
+import type { PanelWrite } from "./handlers/writes";
 
 export function servesLegacyPanel(result: Outcome): boolean {
   if (result.outcome !== "refusal" || typeof result.error !== "object" || result.error === null) return false;
@@ -18,7 +19,14 @@ export function studyKey(study: string): string {
 // Where the panel theme is kept: the extension's global state (spec 5.4), this panel only.
 export const THEME_KEY = "hypotrail.panelTheme";
 export type ThemeStore = { get(key: string): unknown; update(key: string, value: unknown): Thenable<void> | Promise<void> | void };
-export type JourneyOptions = { readData?: () => Promise<Outcome>; study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void> };
+export type JourneyOptions = {
+  readData?: () => Promise<Outcome>;
+  study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void>;
+  openDelivery?: (receipt: string, fileName: string) => Promise<boolean>;
+  write?: (operation: PanelWrite, revision: number) => Promise<Outcome | undefined>;
+  reviewer?: boolean;
+  switchStudy?: () => Promise<void>;
+};
 const THEMES = ["auto", "dark", "light"];
 
 export type JourneyReceiver = ((message: unknown) => void) & { refresh(): Promise<void> };
@@ -27,12 +35,13 @@ export function journeyReceiver(
   first: Outcome,
   read: (since?: number) => Promise<Outcome>,
   post: (message: PanelMessage) => void,
-  { study, themes, clipboard, readData }: JourneyOptions = {},
+  { study, themes, clipboard, readData, openDelivery, write, reviewer = false, switchStudy }: JourneyOptions = {},
 ): JourneyReceiver {
   let result = first;
   let previousSequence = sequenceOf(first);
   let reading: Promise<void> | null = null;
   let again = false;
+  let writing = false;
 
   function theme(): string {
     const kept = themes?.get(THEME_KEY);
@@ -104,17 +113,63 @@ export function journeyReceiver(
     }
   }
 
+  async function runWrite(op: PanelWrite, revision: number): Promise<void> {
+    if (reviewer) {
+      send("outcome", { op, target: op, kind: "refused",
+        refusal: { code: "REVIEWER_READ_ONLY", engineMessage: "Reviewer, read-only", human: "", reason: null, details: [] } });
+      return;
+    }
+    const visibleSequence = sequenceOf(result);
+    if (!write || writing || result.outcome !== "success" || visibleSequence === undefined || revision > visibleSequence) return;
+    // A button from an older snapshot must receive the CLI's actual stale-sequence refusal.
+    if (op === "W4" && revision === visibleSequence) {
+      const steps = (result.object.steps as { list?: unknown } | undefined)?.list;
+      if (!Array.isArray(steps) || !steps.some((step) => step?.step === "split" && step.state === "done")) {
+        send("outcome", { op, target: op, kind: "refused",
+          refusal: { code: "CHART_BEFORE_SPLIT", reason: null, human: "",
+            engineMessage: "Another chart: after the split, on training rows only.", details: [] } });
+        return;
+      }
+    }
+    writing = true;
+    send("busy", { busy: true, op, target: op });
+    try {
+      const outcome = await write(op, revision);
+      if (outcome === undefined) return;
+      if (outcome.outcome === "refusal") {
+        const error = outcome.error as { code?: string; message?: string };
+        send("outcome", { op, target: op, kind: "refused", exitCode: outcome.exit_code,
+          refusal: { code: error.code ?? "", engineMessage: error.message ?? "", human: "", reason: null, details: [] } });
+      } else if (outcome.outcome === "success") {
+        send("outcome", { op, target: op, kind: "ok" });
+        await refresh();
+      } else {
+        send("outcome", { op, target: op, kind: "failed", message: "The CLI gave no usable answer. Read the Study again." });
+      }
+    } catch {
+      send("outcome", { op, target: op, kind: "failed", message: "The CLI gave no usable answer. Read the Study again." });
+    } finally {
+      writing = false;
+      send("busy", { busy: false, op, target: op });
+    }
+  }
+
   const receive = (value: unknown): void => {
     const message = protocol.validateIncoming(value);
     if (message?.type === "ready") {
       // The journey is the companion's last stage (spec 8: "v1 is the old v3").
-      send("init", { stage: "v3", reviewer: false, learningLayer: true, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE,
-        study: study === undefined ? undefined : studyKey(study), theme: theme() });
+      send("init", { stage: "v3", reviewer, learningLayer: true, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE,
+        study: study === undefined ? undefined : studyKey(study), theme: theme(), canSwitch: switchStudy === undefined ? undefined : true,
+        writesAvailable: write && !reviewer ? true : undefined });
       snapshot();
     } else if (message?.type === "load" && message.view === "data") {
       void loadData();
     } else if (message?.type === "refresh") {
       void refresh();
+    } else if (message?.type === "run_panel_write") {
+      void runWrite(message.op as PanelWrite, message.revision as number);
+    } else if (message?.type === "switch_study" && !writing) {
+      void switchStudy?.();
     } else if (message?.type === "ask_agent" && message.mode === "copy") {
       const read = result.outcome === "success" ? result.object : {};
       const about = message.about as About;
@@ -125,6 +180,18 @@ export function journeyReceiver(
           text: notice, politeness: "polite", copied: notice === COPIED ? `${about.kind}:${about.id}` : undefined,
         });
       });
+    } else if (message?.type === "open_delivery" && openDelivery && result.outcome === "success") {
+      const { receipt, fileName } = message;
+      if (typeof receipt !== "string" || typeof fileName !== "string") return;
+      const shown = result.object.deliverables;
+      if (!Array.isArray(shown) || !shown.some((item) => item?.locator === receipt
+          && Array.isArray(item.files) && item.files.some((file: unknown) =>
+            typeof file === "object" && file !== null && "name" in file && file.name === fileName))) return;
+      const current = result;
+      const unavailable = () => {
+        if (result === current) send("notice", { text: "The verified delivery file is unavailable.", politeness: "assertive" });
+      };
+      void openDelivery(receipt, fileName).then((opened) => { if (!opened) unavailable(); }, unavailable);
     } else if (message?.type === "set_theme") {
       void themes?.update(THEME_KEY, message.theme === "auto" ? undefined : message.theme);
     }

@@ -27,9 +27,8 @@ NUMBER = re.compile(r"[-\u2212]?\d+(?:,\d{3})*(?:\.\d+)?%?")
 GAPS = {
     # The old data card read the rows' repeated groups at step 1; no exploration records them.
     "data.structure": ("pending", None),
-    # The Workload declares no timeline of milestones (the old case display file): the availability reading is served.
-    "moment.when": ("answered", "no_timeline"),
-    # The Workload records the draw's counts, not its bands of the target.
+    # The synthetic walk's assignment is not the pinned Case's recorded draw, whose bands of the target the strata
+    # reading needs.
     "split.sealed": ("answered", "recorded"),
     # The largest absolute error on the final rows is not recorded (the final diagnostics read of T18).
     "conclusion.where": ("pending", None),

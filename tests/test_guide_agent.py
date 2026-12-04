@@ -12,7 +12,9 @@ TEMPLATE = CLIENT / "copilot-instructions.md"
 TWIN = ROOT / "tests" / "fixtures" / "parity" / "reference-en"
 TRANSLATED = ROOT / "docs" / "parity" / "translated.md"
 BUILT_INS = {"read", "search", "todo", "vscode/askQuestions"}
-GUIDE_TOOL_IDS = {"hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_run", "hypotrail_check_text"}
+GUIDE_TOOL_IDS = {
+    "hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_run", "hypotrail_check_text",
+}
 # The tools that record a Decision. The guide reaches exactly one of them.
 ACT_WRITERS = {"hypotrail_answer", "hypotrail_decide"}
 # The sentences spec v2 §4.3 marks ▸, word for word.
@@ -57,7 +59,8 @@ LOOP = (
     "A pick records nothing: read the pause again with that `value`, then ask the adoption question about it.",
     '- "I adopt this decision" picked: call `hypotrail_answer` with `option_id` "adopt" and no `words`.',
     '- A typed yes to that question ("yes", "ok", "I confirm"): call `hypotrail_answer` with `option_id` "adopt" and `words`, the person\'s message whole and unchanged.',
-    "Only when your last message asked that question about this value.",
+    "Only when your last message asked that question about this value. "
+    "That message must show the quoted block for this value above the closed question, in the form this pause requires.",
     '- "Change something": ask "What do you want to change?". When the pause has `choice_options`, offer them again as a choice: a pick records nothing until the adoption.',
     "When it has a `change_note`, relay it word for word.",
     '- "Explain first": relay `explain` word for word, say "Here is the decision again.", then show the block and ask again.',
@@ -248,15 +251,15 @@ def test_every_built_in_tool_granted_is_used_by_the_instructions():
         assert f"`{tool}`" in instructions, tool
 
 
-def test_a_delegation_is_never_recorded_as_the_person_s_own_answer():
-    """`delegable` is false in the core and `hypotrail_answer` carries no basis: delegation is T43's."""
+def test_the_guide_records_only_an_eligible_explicit_delegation_as_delegated():
     instructions = guide()
-    assert "recorded as delegated" not in instructions and "delegable" not in instructions
-    assert (
-        'When the person hands you the decision ("go with your recommendation"), say that this version records only an answer they pick or type '
-        "themselves, state your recommended default, and ask them to pick or type their answer. Never record \"adopt\" from such a sentence: it is "
-        "not their answer."
-    ) in instructions
+    paragraph = next(block for block in instructions.split("\n\n") if block.startswith("When the person hands you the decision"))
+    assert '"go with your recommendation"' in paragraph
+    assert "say that it will be recorded as delegated, and record it only if the read says `delegable` is true." in paragraph
+    assert "Read the pause with `delegation: true`, then use `hypotrail_answer` with `delegated: true`, `option_id: adopt`" in paragraph
+    assert "the person’s whole messages as `words`" in paragraph
+    assert "The opening of the final test, the model choice and the conclusion are never delegated." in paragraph
+    assert 'A bare "ok" or silence is never a delegation.' in paragraph
 
 
 def test_the_word_bound_applies_to_the_guide_s_own_words_and_never_to_the_engine_s_texts():
@@ -297,6 +300,17 @@ def test_a_decision_uses_one_quoted_restatement_and_only_the_closed_question():
         "For a `decision`, quote the restatement exactly once. Use only the last line of `question` for "
         "the closed question. Leave all earlier lines of `question` out of the message."
     ) in instructions
+    assert (
+        "When a decision has a separate `pause.proposal`, present the panel line if supplied, position, digest, "
+        "evidence and recommendation in their existing order in chat. Then relay the proposal word for word "
+        "and open the picker with the quoted restatement and the closed question."
+    ) in instructions
+    _, proposal, picker = json.loads((TWIN / "02-prediction_time.chat.json").read_text(encoding="utf-8"))
+    assert proposal["t"] == "agent"
+    assert any(part.get("text", "").startswith("Proposal on the prediction moment:") for part in proposal["parts"])
+    assert picker["t"] == "picker"
+    assert picker["question"].splitlines()[-1] == "Do you adopt this decision?"
+    assert "The picker has one quoted restatement, even if the separate proposal also states it." in instructions
 
 
 def test_a_typed_continue_at_an_action_pause_preserves_the_persons_words():
@@ -314,6 +328,11 @@ def test_a_closed_picker_or_cancelled_confirmation_reopens_the_same_picker():
         'say "Nothing is recorded yet: here is the decision again." once, then reopen the same picker.'
     ) in instructions
     assert "Do not ask for a typed answer in either case." in instructions
+    assert (
+        "In both cases, put that sentence once inside the reopened picker's visible question, "
+        "after the panel line if present and before the rest of the pause."
+    ) in instructions
+    assert "The limit on repeating an option menu applies to a typed reply that decides nothing." in instructions
 
 
 def test_planned_work_without_a_pause_does_not_ask_for_another_reply():
@@ -343,6 +362,10 @@ def test_an_interrupted_write_stops_automatic_advance_even_when_the_plan_has_com
         "follow the interrupted-run rule even when the plan has commands. Do not call `hypotrail_advance` in that state."
     ) in instructions
     assert "A count alone does not identify an interrupted execution." in instructions
+    assert "Never do both in the same turn." in instructions
+    assert "call `hypotrail_run` with command `recover`, the current Write sequence" in instructions
+    assert "`--attempt=<the recoverable Attempt’s ID>` and `--words=<a JSON list of the person’s unchanged messages>`" in instructions
+    assert "Re-read the Study after it records the interruption. Ask about running it again in a later turn." in instructions
 
 
 def test_a_cancelled_advance_does_not_reopen_the_recorded_decision():
@@ -352,6 +375,7 @@ def test_a_cancelled_advance_does_not_reopen_the_recorded_decision():
         "planned work did not start. Do not retry it without the person asking to continue."
     ) in instructions
     assert "Keep any Decision already recorded and do not reopen its picker." in instructions
+    assert "Give that sentence in visible chat and ask one question about what the person wants to do next." in instructions
 
 
 @pytest.mark.parametrize("name", ["07-structural_eda", "10-models"])
@@ -374,6 +398,7 @@ def test_a_pause_omits_a_recommendation_line_when_none_is_supplied_or_the_digest
     instructions = guide()
     assert "If `recommended` is null, omit the recommendation line without explaining its absence." in instructions
     assert 'If `digest` already contains "Recommended:" text, keep it in place and do not add another recommendation.' in instructions
+    assert "Never compose a separate recommendation line from the digest, evidence, or options." in instructions
 
 
 def test_a_decision_picker_keeps_the_cores_recommendation_on_the_option_it_marks():
@@ -391,6 +416,30 @@ def test_the_data_card_preserves_a_counted_look_at_the_target():
     assert (
         "When the data card describes its sample as a counted look at the target, say that it reads the target "
         'and that the look is counted. Never describe that sample as "without the target".'
+    ) in guide()
+
+
+def test_the_data_card_fold_is_shown_before_the_picker():
+    _, presentation, picker = json.loads((TWIN / "01-discover_data.chat.json").read_text(encoding="utf-8"))
+    _, recap, digest, fold = presentation["parts"]
+    assert presentation["t"] == "agent"
+    assert recap["text"].startswith("The plan, in order:")
+    assert digest["text"].startswith("Step 0, discover the data.")
+    assert fold["fold"] and fold["pre"]
+    assert (picker["t"], picker["kind"]) == ("picker", "action")
+    assert (
+        "At the first Data pause, present the panel line if supplied, the plan recap, the digest, and the data card in that order. "
+        "Show the complete fold under its returned title with the data card before opening the picker. "
+        "Do not repeat the first-step presentation in the picker question."
+    ) in guide()
+
+
+def test_a_typed_adoption_can_restate_the_same_prediction_moment():
+    assert (
+        "When your last question offered the engine's declared prediction moment, an explicit adoption may repeat it in the person's own words. "
+        "For that adoption, pass the complete reply as `words` and omit `restatement` and `moment_message`. "
+        "If the reply is ambiguous, ask which moment they mean before recording anything. "
+        "Follow the separate confirmation rule below for a moment proposed by the person."
     ) in guide()
 
 
@@ -535,3 +584,33 @@ def test_the_guide_agent_tools_drive_bike_to_its_pending_decision(tmp_path):
     assert decision["question_id"] == question["question"]["id"]
     assert decision["option_id"] == question["options"][0]["id"]
 
+
+@pytest.mark.parametrize(
+    "section, rule",
+    [
+        (
+            "## 2. Every number comes from the engine",
+            "A list of completed commands is not a reported total. "
+            "For Exploration, relay every returned analysis line word for word, including whether it reads the target. Give a total only if the result states one.",
+        ),
+        (
+            "## 4. The pause message",
+            "On a re-ask, use the pause's own panel_line, digest, recommendation and comparison option. "
+            "Omit the panel line or comparison option when the pause does not supply it. "
+            "A panel reference in the previous advance result belongs with that result. Keep the pause order above and relay the comparison option word for word.",
+        ),
+        (
+            "## 4. The pause message",
+            "On a retry within this session, give the current step and the pause content. "
+            "Leave tool-call narration out of the retry.",
+        ),
+        (
+            "## 5. Recording the answer",
+            "Do not repeat the same option menu on consecutive turns: after a reply that decides nothing, ask a single question. "
+            "When returning to the closed engine question after that clarification, follow the normal picker rule.",
+        ),
+    ],
+)
+def test_the_guide_relays_advance_results_and_reasks_from_their_own_outputs(section, rule):
+    block = guide().split(section, 1)[1].split("\n## ", 1)[0].replace("`", "")
+    assert rule in folded(block)

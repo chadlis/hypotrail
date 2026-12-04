@@ -5,14 +5,17 @@ with no Node. Nothing here calls a model, and the CLI is run in process, offline
 """
 
 import json
+import os
 import re
 import shlex
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 from conftest import BRANCH_WALK, in_branch_walk
 from _study_helpers import init_study, run_cli
+from test_parity_plugin_autoload import job_pytest_step, pytest_words
 
 ROOT = Path(__file__).resolve().parent.parent
 CLIENT = ROOT / "clients" / "vscode"
@@ -196,12 +199,33 @@ def suite_files() -> list:
     return [name for name in tracked("tests") if re.fullmatch(r"tests/test_[^/]*\.py", name)]
 
 
-def not_in_one_job(text: str) -> dict:
-    """{test file: the jobs that run it} of the workflow `text`, for each file that runs in no job, in more than one, or in a
-    pytest step this check cannot read."""
+def not_in_one_job(text: str, *, collected: dict[str, set[str]] | None = None) -> dict:
+    """Report jobs for each file with an invalid workflow assignment or a different observed assignment."""
     jobs = set(workflow_jobs(text))
     running = {name: jobs_running(name, text) for name in suite_files()}
-    return {name: found for name, found in running.items() if len(found) != 1 or found[0] not in jobs}
+    faults = {name: found for name, found in running.items() if len(found) != 1 or found[0] not in jobs}
+    if collected is not None:
+        for name, planned in running.items():
+            observed = [job for job, files in collected.items() if name in files]
+            if name not in faults and observed != planned:
+                faults[name] = observed
+    return faults
+
+
+def collect_test_files(job: str, *, root: Path = ROOT) -> set[str]:
+    """Read the selected file paths from a pytest collection without running the tests."""
+    script, workflow_env = job_pytest_step(job)
+    words = pytest_words(script)
+    marker = words[words.index("-m") + 1]
+    env = {**os.environ, **workflow_env}
+    env.pop("PYTEST_PLUGINS", None)
+    env.pop("PYTEST_ADDOPTS", None)
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-q", "--color=no", "-p", "xdist", "-m", marker, "tests"],
+        cwd=root, env=env, capture_output=True, text=True, timeout=180,
+    )
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
+    return {line.split("::", 1)[0] for line in result.stdout.splitlines() if "::" in line}
 
 
 def test_every_test_file_runs_in_exactly_one_ci_job():
@@ -210,8 +234,52 @@ def test_every_test_file_runs_in_exactly_one_ci_job():
     files = suite_files()
     assert len(files) > 200 and any(in_branch_walk(name) for name in files)
     assert not_in_one_job(text) == {}
+    collected = {job: collect_test_files(job) for job in ("pytest", "branch-walk")}
+    assert not_in_one_job(text, collected=collected) == {}
     walk = next(name for name in files if in_branch_walk(name))
     assert jobs_running(walk, text) == ["branch-walk"] and jobs_running("tests/test_repo_rules.py", text) == ["pytest"]
+
+
+def test_the_one_job_check_detects_files_collected_in_the_wrong_job():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    files = suite_files()
+    ordinary = {name for name in files if not in_branch_walk(name)}
+    walk = set(files) - ordinary
+    missing = "tests/test_repo_rules.py"
+    moved = "tests/test_vscode_client.py"
+    shared = "tests/test_handbook.py"
+    collected = {"pytest": ordinary - {missing, moved}, "branch-walk": walk | {moved, shared}}
+    assert not_in_one_job(text, collected=collected) == {
+        shared: ["pytest", "branch-walk"],
+        missing: [],
+        moved: ["branch-walk"],
+    }
+
+
+def test_collection_honors_the_workflow_jobs_environment(tmp_path, monkeypatch):
+    import test_parity_plugin_autoload as workflow_contract
+
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    for name in ("test_always.py", "test_selected.py"):
+        (tests / name).write_text("def test_example(): pass\n", encoding="utf-8")
+    (tests / "conftest.py").write_text(
+        'import os\ncollect_ignore = [] if os.environ.get("CHECK_JOB_SELECTION") == "include" else ["test_selected.py"]\n',
+        encoding="utf-8",
+    )
+    workflow = tmp_path / "tests.yml"
+    workflow.write_text(
+        WORKFLOW.read_text(encoding="utf-8").replace(
+            '      PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"\n',
+            '      PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"\n      CHECK_JOB_SELECTION: "include"\n', 1,
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(workflow_contract, "WORKFLOW", workflow)
+    monkeypatch.delenv("CHECK_JOB_SELECTION", raising=False)
+    assert collect_test_files("pytest", root=tmp_path) == {
+        "tests/test_always.py", "tests/test_selected.py",
+    }
 
 
 @pytest.mark.parametrize("change, file, jobs", [
@@ -864,15 +932,17 @@ def test_the_kept_decide_outputs_are_the_clis_own_once_each_uuid_and_the_scratch
     assert made["decide-invalid-arguments"][2].startswith("usage: ")
 
 
-def test_the_client_reads_and_writes_are_leaf_commands_each_write_requires_the_request_id_and_read_sequence_and_no_other_writer_is_listed():
+def test_the_client_read_and_write_contract_matches_the_cli_leaf_commands():
     contract = read_json(CLIENT / "contract.json")
     leaves = leaf_commands()
-    assert contract["reads"] == ["status", "figures", "profile", "lesson"] and contract["writes"] == ["decide"]
+    assert contract["reads"] == ["status", "figures", "profile", "lesson"] and contract["writes"] == ["decide", "explore", "report"]
     for command in contract["reads"] + contract["writes"]:
         assert command in leaves, command
-    for command in contract["writes"]:
+    for command in ("decide", "explore"):
         assert leaves[command].get("--request-id") is True and leaves[command].get("--read-sequence") is True, command
-    for command in ("report", "assess", "compare", "recover", "init"):
+    assert leaves["report"]["--read-sequence"] is False
+    assert {"--lesson", "--handoff"} <= leaves["report"].keys()
+    for command in ("assess", "compare", "recover", "init"):
         assert command not in contract["reads"] + contract["writes"], command
 
 
@@ -883,6 +953,7 @@ def test_the_manifest_contributes_the_study_and_stations_commands_and_their_titl
     commands = read_json(CLIENT / "package.json").get("contributes", {}).get("commands")
     assert commands == [
         {"command": "hypotrail.openPanel", "title": "Hypotrail: Open the Study panel"},
+        {"command": "hypotrail.openReviewer", "title": "Hypotrail: Open the Study in Reviewer Mode"},
         {"command": "hypotrail.showStations", "title": "Hypotrail: Show stations"},
     ]
 
@@ -894,13 +965,15 @@ TOOLS = {
     "hypotrail_read_study": {
         "toolReferenceName": "hypotrailStudy",
         "properties": {
+            "delegation": {"type": "boolean"},
             "study": {"type": "string"},
             "track": {"type": "string", "enum": ["temporal_regression", "tool_using_agent"]},
-            "part": {"type": "string", "enum": ["pause", "cards", "path", "glossary", "status", "lesson", "fold"]},
+            "part": {"type": "string", "enum": ["pause", "cards", "path", "glossary", "status", "lesson", "fold", "resume"]},
             "step": {"type": "string"},
             "value": {"type": "string"},
             "fold": {"type": "string", "enum": ["data_card", "quality_first", "quality_second"]},
             "at_sequence": {"type": "integer", "minimum": 0},
+            "since": {"type": "integer", "minimum": 0},
             "station": {"type": "string"},
             "fields": {"type": "array", "items": {"type": "string"}},
         },
@@ -943,6 +1016,7 @@ TOOLS = {
     "hypotrail_answer": {
         "toolReferenceName": "hypotrailAnswer",
         "properties": {
+            "delegated": {"type": "boolean"},
             "study": {"type": "string"},
             "pause_id": {"type": "string"},
             "option_id": {"type": "string"},
@@ -958,7 +1032,7 @@ TOOLS = {
         "toolReferenceName": "hypotrailRun",
         "properties": {
             "study": {"type": "string"},
-            "command": {"type": "string", "enum": ["run", "import", "assess", "compare", "profile", "report", "explore"]},
+            "command": {"type": "string", "enum": ["run", "import", "assess", "compare", "profile", "report", "explore", "recover"]},
             "arguments": {"type": "array", "items": {"type": "string"}},
             "read_sequence": {"type": "integer", "minimum": 0},
         },

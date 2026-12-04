@@ -10,14 +10,16 @@ import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import contract from "../contract.json";
-import { checkoutRoot, isLessonTrack, newRequestId, readFigures, readJourney, readLesson, readProfile, readStudy, readTrackLesson, recordDecision, type DecisionInput, type LessonTrack, type Outcome } from "./bridge";
+import { checkoutRoot, isLessonTrack, newRequestId, readDeliveryFile, readFigures, readJourney, readLesson, readProfile, readStudy, readTrackLesson, recordDecision, type DecisionInput, type LessonTrack, type Outcome } from "./bridge";
 import { bodyOf, cardsOf, packStationsOf, pendingLessonPart, usableFigures, usableLesson, type View } from "./content";
 
 import { journeyReceiver, servesLegacyPanel, type JourneyReceiver, type ThemeStore } from "./journey/controller";
 import { renderHtml } from "./journey/html";
+import { writeChart, writeDelivery } from "./journey/handlers/writes";
 import { watchStudy, type StudyWatch } from "./journey/watch";
+import { chooseStudy } from "./studies";
 
-export type Target = { study: string; decision?: string };
+export type Target = { study: string; decision?: string; reviewer?: boolean };
 
 // What the document's script posts: the name of a message and, for the control that records, the indexes of the
 // pending decision and of the option selected and the text of its box of words; for a control that opens, the kind of the record's part, its index in its listing and
@@ -114,6 +116,10 @@ export async function openStudyRoute(next: Target): Promise<void> {
     const result = await readPanel(status);
     if (request !== opening) return;
     if (status.outcome === "success" && servesLegacyPanel(result)) {
+      if (next.reviewer) {
+        void vscode.window.showInformationMessage("This Study does not serve the Journey reviewer panel.");
+        return;
+      }
       openPanel(next, status);
       return;
     }
@@ -122,7 +128,26 @@ export async function openStudyRoute(next: Target): Promise<void> {
     opened.title = `Hypotrail · ${path.basename(next.study)}`;
     const receiver = journeyReceiver(result, async (since) => readPanel(await readStatus(), since), (message) => {
       if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
-    }, { study: next.study, themes, readData: () => readJourney(ROOT, next.study, "data"), clipboard: (text) => vscode.env.clipboard.writeText(text) });
+    }, { study: next.study, themes, reviewer: next.reviewer, readData: () => readJourney(ROOT, next.study, "data"), clipboard: (text) => vscode.env.clipboard.writeText(text),
+      openDelivery: (receipt, name) => previewDelivery(next.study, receipt, name, () => panel === opened && journey === receiver),
+      switchStudy: async () => {
+        if (panel !== opened || journey !== receiver) return;
+        const study = await chooseStudy();
+        if (study && study !== next.study && panel === opened && journey === receiver) {
+          await openStudyRoute({ study, reviewer: next.reviewer });
+        }
+      },
+      write: async (op, sequence) => {
+        if (panel !== opened || journey !== receiver) return;
+        if (op === "W4") return writeChart(ROOT, next.study, sequence);
+        const destination = await vscode.window.showSaveDialog({
+          title: op === "W5" ? "Regenerate" : "Export the handoff pack",
+          defaultUri: vscode.Uri.file(path.join(path.dirname(next.study), op === "W5" ? "lesson.html" : "handoff")),
+        });
+        if (destination?.scheme !== "file" || panel !== opened || journey !== receiver) return;
+        return writeDelivery(ROOT, next.study, op, destination.fsPath, sequence);
+      },
+    });
     journey = receiver;
     refresh = () => {
       if (panel === opened && journey === receiver) void receiver.refresh();
@@ -279,6 +304,40 @@ const RECORD_FILE = contract.open_refs[3];
 // (chadlis/hypotrail#227, T1-4).
 const READ_ONLY = "workbench.action.files.setActiveEditorReadonlyInSession";
 
+const DELIVERY_PREVIEW = "hypotrail-delivery";
+const deliveryPreviews = new Map<string, string>();
+
+export function registerDeliveryPreviews(): vscode.Disposable {
+  return vscode.workspace.registerTextDocumentContentProvider(DELIVERY_PREVIEW, {
+    provideTextDocumentContent(uri) {
+      return deliveryPreviews.get(uri.path);
+    },
+  });
+}
+
+async function showReadOnlyDocument(uri: vscode.Uri): Promise<void> {
+  await vscode.window.showTextDocument(uri, { preview: true, viewColumn: vscode.ViewColumn.Beside });
+  await vscode.commands.executeCommand(READ_ONLY);
+}
+
+async function previewDelivery(study: string, receipt: string, name: string, isCurrent: () => boolean): Promise<boolean> {
+  const outcome = await readDeliveryFile(ROOT, study, receipt, name);
+  const value = outcome.outcome === "success" ? outcome.object.file : undefined;
+  if (!isCurrent() || typeof value !== "object" || value === null) return false;
+  const file = value as Record<string, unknown>;
+  const { language, content } = file;
+  if (file.name !== name || typeof content !== "string" || typeof language !== "string"
+      || !["html", "markdown", "json"].includes(language)) return false;
+  const uri = vscode.Uri.from({ scheme: DELIVERY_PREVIEW, path: `/${newRequestId()}/${name}` });
+  deliveryPreviews.set(uri.path, content);
+  try {
+    await showReadOnlyDocument(uri);
+    return true;
+  } finally {
+    deliveryPreviews.delete(uri.path);
+  }
+}
+
 // The folders of the Attempts of the object held that no Assessment cites: "`open` refuses any path under that Attempt's folder" (D-143,
 // correction 1). An Attempt is cited when an Assessment holds the `observation_set_id` the read gives the Attempt.
 function uncitedFolders(): string[] {
@@ -328,8 +387,7 @@ async function open(message: Message): Promise<void> {
   const file = relative === undefined ? undefined : await insideStudy(target!.study, relative);
   try {
     if (file === undefined) throw new Error("not opened");
-    await vscode.window.showTextDocument(vscode.Uri.file(file), { preview: true, viewColumn: vscode.ViewColumn.Beside });
-    await vscode.commands.executeCommand(READ_ONLY);
+    await showReadOnlyDocument(vscode.Uri.file(file));
   } catch {
     if (panel !== opened || inFlight || held !== object) return;
     show({ reading: false, object: held, figures, profile, lesson, unanswered: unanswered !== undefined, sent: unanswered, decision: target!.decision, study: target!.study, unopened: true });
