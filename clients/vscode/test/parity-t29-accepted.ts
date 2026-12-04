@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { BLOCKS, CHARTS, SCREENS, keptState, label, splitNumbers, type Difference, type DomRecord, type JourneyState } from "./parity-harness";
+import { BLOCKS, CHARTS, SCREENS, excluding, keptState, label, region, splitNumbers, value, type Difference, type DomRecord, type JourneyState } from "./parity-harness";
 import { withSince } from "./journey-states";
 
 type Scope = "now" | "document" | "path";
@@ -30,7 +30,7 @@ export const t29PreOpeningViews: Record<Scope, readonly string[]> = {
 const file = join(__dirname, "..", "..", "..", "..", "docs", "parity", "t29-accepted-differences.json");
 const { scopes, provisionalProductGaps = [] } = JSON.parse(readFileSync(file, "utf8")) as {
   scopes: Partial<Record<Scope, Views>>;
-  provisionalProductGaps?: { ticket: number; observations: Partial<Record<Scope, Record<string, ExactDifference[]>>> }[];
+  provisionalProductGaps?: { ticket: number; observations: Partial<Record<Scope | "end", Record<string, ExactDifference[]>>> }[];
 };
 
 type StateLoader = (state: string) => JourneyState;
@@ -55,8 +55,6 @@ type Region = "Discovery reading" | ChartRegion | "Path" | "Tools frame" | "My n
 // Each owning PR removes its entry when its region joins the strict comparison.
 const excludedRegions: Readonly<Partial<Record<Region, string>>> = {
   "Discovery reading": "T31 (#445)",
-  "The data": "T38 (#532)",
-  Deliverables: "T38 (#532)",
 };
 
 const drawers: Record<string, Region> = {
@@ -335,4 +333,27 @@ export function assertT29AcceptedDifferences(scope: Scope, views: Views): void {
     }
   }
   assert.ok(changed.length === 0, `T29 ${scope} differences must match the owner's exact list: ${changed.join(", ")}`);
+}
+
+// The end screen of the completed Study, after the opening (T38): the twin's 15-done current view against the kept 18-done
+// read, Now through "And after". The reference's Azure ML card is cut first: row G-6 omits it. The end has no owner list,
+// so each of its differences is a recorded product gap.
+export const endViews: readonly string[] = ["15-done current"];
+const AZURE_ML = { from: value("data-azureml"), until: value("data-journey") };
+
+export function observeEndDifferences(build: DomRecord[], reference: DomRecord[]): ObservedView {
+  return observeT29Differences("now", region(build, BLOCKS.now), excluding(region(reference, BLOCKS.now), [AZURE_ML]));
+}
+
+export function assertEndDifferences(views: Views): void {
+  const gapViews = provisionalProductGaps.map(({ observations }) => observations.end ?? {});
+  const changed: string[] = [];
+  for (const name of new Set([...endViews, ...Object.keys(views), ...gapViews.flatMap(Object.keys)])) {
+    const actual = views[name]?.differences;
+    const gaps = gapViews.map((entries) => entries[name] ?? []);
+    if (!endViews.includes(name) || actual === undefined || !merges(actual, gaps)) {
+      changed.push(`${name} (observed ${actual?.length ?? "absent"}, listed ${gaps.flat().length})`);
+    }
+  }
+  assert.ok(changed.length === 0, `End differences must match the recorded product gaps: ${changed.join(", ")}`);
 }

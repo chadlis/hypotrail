@@ -203,22 +203,28 @@ test("the owning-slice comparison keeps Path, Since, Now, and the footer strict"
   assert.ok(changed.differences.some((difference) => difference.reference === line.text && difference.index === 5));
 });
 
-test("declared drawers are rejected on the build and unrecognized drawers stay strict", () => {
+test("the data and deliverables drawers are compared strictly, and unrecognized drawers stay strict", () => {
+  const data = record("details", "", { "data-anchor": "tools:data" });
+  const dataSummary = record("summary", "The data");
   const known = record("details", "", { "data-anchor": "tools:deliverables" });
   const arrived = record("summary", "Deliverables");
   const unknown = record("details", "", { "data-anchor": "tools:unexpected" });
   const footer = record("footer", "");
   const name = "12-model_choice";
-  const reference = [known, arrived, unknown, footer];
-  assert.throws(() => observeT29ScopedDifferences("document", name, [known, arrived, footer], reference), /T38.*#532/);
+  const reference = [data, dataSummary, known, arrived, unknown, footer];
+  assert.deepEqual(observeT29ScopedDifferences("document", name, [data, dataSummary, known, arrived, unknown, footer], reference), empty);
   const observed = observeT29ScopedDifferences("document", name, [footer], reference);
-  assert.equal(observed.differences.length, 1);
-  assert.equal(observed.differences[0].reference, "details[data-anchor=tools:unexpected]");
+  assert.deepEqual(observed.differences.map((difference) => difference.reference), [
+    "details[data-anchor=tools:data]", "summary", "details[data-anchor=tools:deliverables]", "summary",
+    "details[data-anchor=tools:unexpected]",
+  ]);
+  const renamed = observeT29ScopedDifferences("document", name, [data, record("summary", "Data"), known, arrived, unknown, footer], reference);
+  assert.deepEqual(renamed.differences, [{ check: "text", index: 1, buildIndex: 1, anchor: "tools:data", build: "Data", reference: "The data" }]);
 });
 
 test("scoping refuses post-opening views and the final walk refuses outstanding exclusions", () => {
   assert.throws(() => observeT29ScopedDifferences("document", "14-conclusion", [], []), /sealed/);
-  assert.throws(() => assertT29FinalScope(), /T31.*T38/);
+  assert.throws(() => assertT29FinalScope(), (error) => /T31/.test(String(error)) && !/T38|The data|Deliverables/.test(String(error)));
 });
 
 test("the T31 scope keeps the discovery question and pending record observable", () => {
@@ -348,7 +354,7 @@ test("a chart on a review view is compared strictly whatever step its Now card s
 
 test("the #555 and #561 product gaps stay on their ticket paths and out of the owner-slice list", () => {
   const gaps = manifest.provisionalProductGaps ?? [];
-  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561]);
+  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561, 561, 574]);
   // Every #561 record stays provisional under D-974 until the owner's sign-off at final review.
   for (const gap of gaps.filter(({ ticket }) => ticket === 561)) {
     assert.equal((gap as { provisionalDecision?: string }).provisionalDecision, "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586");
@@ -379,7 +385,8 @@ test("the #555 and #561 product gaps stay on their ticket paths and out of the o
   assert.throws(() => assertT29FinalScope(), new RegExp("#555: 2 provisional product observations, #555: 8 provisional product observations, "
     + "#561: 12 provisional product observations, #561: 327 provisional product observations, #561: 183 provisional product observations, "
     + "#561: 18 provisional product observations, #561: 110 provisional product observations, "
-    + "#561: 178 provisional product observations"));
+    + "#561: 178 provisional product observations, #561: 36 provisional product observations, "
+    + "#574: 34 provisional product observations"));
 });
 
 test("a #555 record keeps its order within its own list when merged with the listed records of its view", () => {
