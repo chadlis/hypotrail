@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { CHARTS, SCREENS, excluding, hasClass, keptState, label, splitNumbers, tag, type Difference, type DomRecord, type JourneyState, type Span } from "./parity-harness";
+import { BLOCKS, CHARTS, SCREENS, excluding, hasClass, keptState, label, splitNumbers, tag, type Difference, type DomRecord, type JourneyState, type Span } from "./parity-harness";
 import { withSince } from "./journey-states";
 
 type Scope = "now" | "document";
@@ -79,9 +79,16 @@ const drawers: Record<string, Region> = {
 // The picture of block 1, from its SVG to the caption's wrapper.
 const PICTURE: Span = { from: hasClass("sc-pic"), until: tag("div") };
 
-// A screen's number is its step's, and Now shows that step's charts.
-function chartsOf(view: string): ChartRegion {
-  const step = Number.parseInt(view, 10);
+// A chart belongs to the step of the Now card that shows it. A review view is captured on a later state, so its Now
+// can show a later step than the screen's own number: 09 review shows step 11. The card's heading names that step.
+function stepOf(record: DomRecord): number | undefined {
+  if (!record.classes.includes("sc-nowh")) return undefined;
+  const step = /\bStep (\d+)\//.exec(record.text)?.[1];
+  return step === undefined ? undefined : Number(step);
+}
+
+function chartsOf(step: number | undefined, view: string): ChartRegion {
+  assert.ok(step !== undefined, `${view}: a chart is drawn outside a numbered Now step`);
   if (step <= 6) return "Charts of steps 1 to 6";
   if (step <= 9) return "Charts of steps 7 to 9";
   return step <= 11 ? "Charts of steps 10 and 11" : "Charts of steps 12 to 14";
@@ -92,10 +99,14 @@ function chartsOf(view: string): ChartRegion {
 function drawnLater(records: DomRecord[], view: string): Set<Region> {
   const drawn = new Set<Region>();
   let inside: Span | undefined;
+  let step: number | undefined;
   for (const record of records) {
+    const block = record.values["data-block"];
+    if (record.tag === "footer" || (block && block in BLOCKS && block !== "now")) step = undefined;
+    step = stepOf(record) ?? step;
     if (inside && inside.until(record)) inside = undefined;
     if (inside) {
-      drawn.add(inside === PICTURE ? "Picture" : chartsOf(view));
+      drawn.add(inside === PICTURE ? "Picture" : chartsOf(step, view));
       continue;
     }
     inside = [CHARTS, PICTURE].find((span) => span.from(record));

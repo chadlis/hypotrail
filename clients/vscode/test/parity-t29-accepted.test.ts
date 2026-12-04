@@ -283,16 +283,20 @@ test("a drawn chart or picture is rejected on the build with the ticket that own
   const drawn = { ...record("svg", ""), classes: ["sc-svg"] };
   const reading = { ...record("div", ""), classes: ["sc-readx"], data: ["data-reading"] };
   const line = record("p", "What we see.");
+  const heading = (step: number) => ({ ...record("h2", `Now · Step ${step}/14`), classes: ["sc-nowh"] });
   const reference = [wrapper, drawn, reading, line];
-  for (const [view, owner] of [
-    ["04-split current", /Charts of steps 1 to 6.*T31 \(#445\)/],
-    ["08-preprocessing review", /Charts of steps 7 to 9.*T32 \(#441\)/],
-    ["11-model_variant current", /Charts of steps 10 and 11.*T33a \(#443\)/],
-    ["13-final_test current", /Charts of steps 12 to 14.*T33b \(#444\)/],
+  for (const [view, step, owner] of [
+    ["04-split current", 4, /Charts of steps 1 to 6.*T31 \(#445\)/],
+    ["08-preprocessing review", 9, /Charts of steps 7 to 9.*T32 \(#441\)/],
+    ["11-model_variant current", 11, /Charts of steps 10 and 11.*T33a \(#443\)/],
+    ["13-final_test current", 13, /Charts of steps 12 to 14.*T33b \(#444\)/],
   ] as const) {
-    assert.throws(() => observeT29ScopedDifferences("now", view, reference, reference), owner);
+    const shown = [heading(step), ...reference];
+    assert.throws(() => observeT29ScopedDifferences("now", view, shown, shown), owner);
   }
-  assert.throws(() => observeT29ScopedDifferences("document", "12-model_choice", reference, reference), /T33b \(#444\)/);
+  const document = [heading(12), ...reference];
+  assert.throws(() => observeT29ScopedDifferences("document", "12-model_choice", document, document), /T33b \(#444\)/);
+  assert.throws(() => observeT29ScopedDifferences("now", "04-split current", reference, reference), /outside a numbered Now step/);
 
   const idea = { ...record("div", ""), data: ["data-picture"] };
   const picture = { ...record("svg", ""), classes: ["sc-svg", "sc-pic"] };
@@ -309,24 +313,36 @@ test("a drawn chart or picture is rejected on the build with the ticket that own
   ]);
 });
 
-test("the model-choice product gap stays on the ticket path and out of the owner-slice list", () => {
+test("a drawn chart is owned by the step of the Now card that shows it, not by the screen's number", () => {
+  const heading = (step: number) => ({ ...record("h2", `Now · Step ${step}/14`), classes: ["sc-nowh"] });
+  const wrapper = { ...record("div", "", { "data-chart": "residual_by_feature" }), classes: ["sc-chart"] };
+  const drawn = { ...record("svg", ""), classes: ["sc-svg"] };
+  const reading = { ...record("div", ""), classes: ["sc-readx"], data: ["data-reading"] };
+  const review = [heading(11), wrapper, drawn, reading];
+  assert.throws(() => observeT29ScopedDifferences("now", "09-train_eda review", review, review), /Charts of steps 10 and 11.*T33a \(#443\)/);
+  const current = [heading(9), wrapper, drawn, reading];
+  assert.throws(() => observeT29ScopedDifferences("now", "09-train_eda current", current, current), /Charts of steps 7 to 9.*T32 \(#441\)/);
+});
+
+test("the #555 and #556 product gaps stay on their ticket paths and out of the owner-slice list", () => {
   const gaps = manifest.provisionalProductGaps ?? [];
-  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555]);
+  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555, 556]);
   const counts = { now: {} as Record<string, number>, document: {} as Record<string, number> };
   for (const scope of ["now", "document"] as const) {
     for (const { observations } of gaps) {
       for (const [view, entries] of Object.entries(observations[scope] ?? {})) {
         counts[scope][view] = (counts[scope][view] ?? 0) + entries.length;
         const listed = manifest.scopes[scope][view]?.differences ?? [];
-        for (const entry of entries) assert.ok(!listed.some((other) => isDeepStrictEqual(other, entry)), `${scope} ${view} lists a #555 record`);
+        for (const entry of entries) assert.ok(!listed.some((other) => isDeepStrictEqual(other, entry)), `${scope} ${view} lists a product-gap record`);
       }
     }
   }
   assert.deepEqual(counts, {
-    now: { "12-model_choice current": 7, "12-model_choice review": 10 },
-    document: { "12-model_choice": 7 },
+    now: { "12-model_choice current": 7, "12-model_choice review": 10, "06-success_criterion current": 6, "05-error_metric review": 6 },
+    document: { "12-model_choice": 7, "06-success_criterion": 6 },
   });
-  assert.throws(() => assertT29FinalScope(), /#555: 6 provisional product observations, #555: 18 provisional product observations/);
+  assert.throws(() => assertT29FinalScope(),
+    /#555: 6 provisional product observations, #555: 18 provisional product observations, #556: 18 provisional product observations/);
 });
 
 test("a #555 record keeps its place among the listed records of its view", () => {
