@@ -662,42 +662,154 @@
      "data": {
       "columns": [
        {
-        "name": "cylinders",
-        "state": "kept"
-       },
-       {
-        "name": "displacement",
-        "state": "kept"
-       },
-       {
-        "name": "horsepower",
-        "state": "kept"
-       },
-       {
-        "name": "origin",
-        "state": "kept"
-       },
-       {
-        "name": "weight",
-        "state": "kept"
-       },
-       {
-        "name": "acceleration",
-        "state": "excluded"
-       },
-       {
-        "name": "car_name",
-        "state": "not_feature"
-       },
-       {
-        "name": "model_year",
-        "state": "not_feature"
-       },
-       {
+        "column": "mpg",
+        "group": "Outcome",
+        "known_at": "measured",
         "name": "mpg",
-        "state": "not_feature"
+        "reason": "the target, measured after the moment",
+        "state": "not_feature",
+        "uncertain": false
+       },
+       {
+        "column": "cylinders",
+        "group": "Engine",
+        "known_at": "design",
+        "name": "cylinders",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "displacement",
+        "group": "Engine",
+        "known_at": "design",
+        "name": "displacement",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "horsepower",
+        "group": "Engine",
+        "known_at": "design",
+        "name": "horsepower",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "weight",
+        "group": "Body and performance",
+        "known_at": "body",
+        "name": "weight",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "acceleration",
+        "group": "Body and performance",
+        "known_at": null,
+        "name": "acceleration",
+        "reason": "availability at the prediction moment not documented",
+        "state": "excluded",
+        "uncertain": true
+       },
+       {
+        "column": "model_year",
+        "group": "Model",
+        "known_at": null,
+        "name": "model year",
+        "reason": "orders the split, not a variable",
+        "state": "not_feature",
+        "uncertain": false
+       },
+       {
+        "column": "origin",
+        "group": "Model",
+        "known_at": "design",
+        "name": "origin",
+        "reason": null,
+        "state": "kept",
+        "uncertain": false
+       },
+       {
+        "column": "car_name",
+        "group": "Model",
+        "known_at": null,
+        "name": "car name",
+        "reason": "an identifier: a name does not carry over to another row",
+        "state": "not_feature",
+        "uncertain": false
        }
-      ]
+      ],
+      "decided": false,
+      "milestones": [
+       {
+        "id": "design",
+        "label": "Engine designed"
+       },
+       {
+        "id": "body",
+        "label": "Body and weight fixed"
+       },
+       {
+        "id": "tests",
+        "label": "Performance tests"
+       },
+       {
+        "id": "measured",
+        "label": "Fuel use measured"
+       }
+      ],
+      "moment_after": "body",
+      "positions": [
+       {
+        "after": "design",
+        "dropped": [
+         "weight"
+        ],
+        "kept": [
+         "cylinders",
+         "displacement",
+         "horsepower",
+         "origin"
+        ],
+        "uncertain": [
+         "acceleration"
+        ]
+       },
+       {
+        "after": "body",
+        "dropped": [],
+        "kept": [
+         "cylinders",
+         "displacement",
+         "horsepower",
+         "weight",
+         "origin"
+        ],
+        "uncertain": [
+         "acceleration"
+        ]
+       },
+       {
+        "after": "tests",
+        "dropped": [],
+        "kept": [
+         "cylinders",
+         "displacement",
+         "horsepower",
+         "weight",
+         "origin"
+        ],
+        "uncertain": [
+         "acceleration"
+        ]
+       }
+      ],
+      "slider": false,
+      "status": "scenario_assumption"
      },
      "illustrative": false,
      "kind": "variables_board",
@@ -710,42 +822,154 @@
       "chart_data": {
        "columns": [
         {
-         "name": "cylinders",
-         "state": "kept"
-        },
-        {
-         "name": "displacement",
-         "state": "kept"
-        },
-        {
-         "name": "horsepower",
-         "state": "kept"
-        },
-        {
-         "name": "origin",
-         "state": "kept"
-        },
-        {
-         "name": "weight",
-         "state": "kept"
-        },
-        {
-         "name": "acceleration",
-         "state": "excluded"
-        },
-        {
-         "name": "car_name",
-         "state": "not_feature"
-        },
-        {
-         "name": "model_year",
-         "state": "not_feature"
-        },
-        {
+         "column": "mpg",
+         "group": "Outcome",
+         "known_at": "measured",
          "name": "mpg",
-         "state": "not_feature"
+         "reason": "the target, measured after the moment",
+         "state": "not_feature",
+         "uncertain": false
+        },
+        {
+         "column": "cylinders",
+         "group": "Engine",
+         "known_at": "design",
+         "name": "cylinders",
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
+        },
+        {
+         "column": "displacement",
+         "group": "Engine",
+         "known_at": "design",
+         "name": "displacement",
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
+        },
+        {
+         "column": "horsepower",
+         "group": "Engine",
+         "known_at": "design",
+         "name": "horsepower",
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
+        },
+        {
+         "column": "weight",
+         "group": "Body and performance",
+         "known_at": "body",
+         "name": "weight",
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
+        },
+        {
+         "column": "acceleration",
+         "group": "Body and performance",
+         "known_at": null,
+         "name": "acceleration",
+         "reason": "availability at the prediction moment not documented",
+         "state": "excluded",
+         "uncertain": true
+        },
+        {
+         "column": "model_year",
+         "group": "Model",
+         "known_at": null,
+         "name": "model year",
+         "reason": "orders the split, not a variable",
+         "state": "not_feature",
+         "uncertain": false
+        },
+        {
+         "column": "origin",
+         "group": "Model",
+         "known_at": "design",
+         "name": "origin",
+         "reason": null,
+         "state": "kept",
+         "uncertain": false
+        },
+        {
+         "column": "car_name",
+         "group": "Model",
+         "known_at": null,
+         "name": "car name",
+         "reason": "an identifier: a name does not carry over to another row",
+         "state": "not_feature",
+         "uncertain": false
         }
-       ]
+       ],
+       "decided": false,
+       "milestones": [
+        {
+         "id": "design",
+         "label": "Engine designed"
+        },
+        {
+         "id": "body",
+         "label": "Body and weight fixed"
+        },
+        {
+         "id": "tests",
+         "label": "Performance tests"
+        },
+        {
+         "id": "measured",
+         "label": "Fuel use measured"
+        }
+       ],
+       "moment_after": "body",
+       "positions": [
+        {
+         "after": "design",
+         "dropped": [
+          "weight"
+         ],
+         "kept": [
+          "cylinders",
+          "displacement",
+          "horsepower",
+          "origin"
+         ],
+         "uncertain": [
+          "acceleration"
+         ]
+        },
+        {
+         "after": "body",
+         "dropped": [],
+         "kept": [
+          "cylinders",
+          "displacement",
+          "horsepower",
+          "weight",
+          "origin"
+         ],
+         "uncertain": [
+          "acceleration"
+         ]
+        },
+        {
+         "after": "tests",
+         "dropped": [],
+         "kept": [
+          "cylinders",
+          "displacement",
+          "horsepower",
+          "weight",
+          "origin"
+         ],
+         "uncertain": [
+          "acceleration"
+         ]
+        }
+       ],
+       "slider": false,
+       "status": "scenario_assumption"
       },
       "cites": [
        {
