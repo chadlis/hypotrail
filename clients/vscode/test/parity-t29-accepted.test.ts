@@ -278,7 +278,7 @@ test("the model-choice comparison rejects a changed last observation", () => {
   }), /12-model_choice current/);
 });
 
-test("a drawn chart or picture is rejected on the build with the ticket that owns it", () => {
+test("a drawn chart is rejected on the build with the ticket that owns it", () => {
   const wrapper = { ...record("div", "", { "data-chart": "folds" }), classes: ["sc-chart"] };
   const drawn = { ...record("svg", ""), classes: ["sc-svg"] };
   const reading = { ...record("div", ""), classes: ["sc-readx"], data: ["data-reading"] };
@@ -298,18 +298,29 @@ test("a drawn chart or picture is rejected on the build with the ticket that own
   assert.throws(() => observeT29ScopedDifferences("document", "12-model_choice", document, document), /T33b \(#444\)/);
   assert.throws(() => observeT29ScopedDifferences("now", "04-split current", reference, reference), /outside a numbered Now step/);
 
-  const idea = { ...record("div", ""), data: ["data-picture"] };
-  const picture = { ...record("svg", ""), classes: ["sc-svg", "sc-pic"] };
-  const caption = record("div", "");
-  const withPicture = [idea, picture, record("text", "318 development"), caption, line];
-  assert.throws(() => observeT29ScopedDifferences("now", "04-split current", withPicture, withPicture), /Picture.*T30 \(#440\)/);
-
-  // The empty chart slot and the missing picture are what the build draws until those tickets land.
+  // The empty chart slot is what the build draws until those tickets land.
   assert.deepEqual(observeT29ScopedDifferences("now", "04-split current", [wrapper, reading, line], reference), empty);
-  assert.deepEqual(observeT29ScopedDifferences("now", "04-split current", [idea, caption, line], withPicture), empty);
   const changed = observeT29ScopedDifferences("now", "04-split current", [wrapper, reading, record("p", "Changed.")], reference);
   assert.deepEqual(changed.differences, [
     { check: "text", index: 1, buildIndex: 1, anchor: null, build: "Changed.", reference: "What we see." },
+  ]);
+});
+
+test("the picture of block 1 is compared with the twin's, record by record", () => {
+  const idea = { ...record("div", ""), data: ["data-picture"] };
+  const picture = { ...record("svg", ""), classes: ["sc-svg", "sc-pic"] };
+  const caption = record("div", "");
+  const line = record("p", "What we see.");
+  const withPicture = [idea, picture, record("text", "318 development"), caption, line];
+  assert.deepEqual(observeT29ScopedDifferences("now", "04-split current", withPicture, withPicture), empty);
+  const counted = [idea, picture, record("text", "400 development"), caption, line];
+  assert.deepEqual(observeT29ScopedDifferences("now", "04-split current", counted, withPicture).differences, [
+    { check: "number", numberIndex: 0, index: 2, buildIndex: 2, anchor: null, build: "400", reference: "318" },
+  ]);
+  const missing = observeT29ScopedDifferences("now", "04-split current", [idea, caption, line], withPicture).differences;
+  assert.deepEqual(missing.map(({ check, build, reference }) => [check, build, reference]), [
+    ["structure", null, "svg.sc-svg.sc-pic"],
+    ["structure", null, "text"],
   ]);
 });
 
