@@ -615,6 +615,211 @@ type StepchartsNamespace = {
     return [box(300, 18 + rows.length * 36, c.aria, kids, { "data-structure-bars": String(rows.length) })];
   }
 
+  // --- block 3 charts of steps 7 to 9, read from the registered values (`evidence`) and the snapshot ---------
+
+  function evidence(ctx: any) {
+    if (ctx.want) ctx.want('evidence');
+    const d = ctx.data('evidence');
+    return d && (!ctx.fresh || ctx.fresh(d)) && d.model ? d.model : null;
+  }
+
+  /** The registered values of a result by its id, else by its slot; null when not read yet. */
+  function valuesOf(ctx: any, resultId: any, slot: any) {
+    const ev = evidence(ctx);
+    const v = ev && ev.values ? ev.values : null;
+    if (!v) return null;
+    const id = resultId || (slot ? v.bySlot[slot] : null);
+    const record = id ? v.byId[id] : null;
+    return record?.analysis ? { ...record.values, partition: record.partition } : record;
+  }
+  const idOf = (ctx: any, slot: any) => {
+    const ev = evidence(ctx);
+    return ev && ev.values ? ev.values.bySlot[slot] || null : null;
+  };
+
+  /**
+   * The registered aggregates a journey/1 question carries in its `chart_data`, in the shape the evidence view gives, for a
+   * chart whose evidence is not read; null without them. The evidence view serves Development explorations only, hence
+   * `partition`. Nothing the aggregates leave out (a band, an interval, a statistic) is made up.
+   */
+  function directValues(q: any, kind: string) {
+    const d = q && q.chartData;
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+    if (kind === 'distribution') return arr(d.bins).length ? { column: d.column, numeric: { bins: d.bins } } : null;
+    if (kind === 'target') return ok(d.min) && ok(d.max) ? d : null;
+    if (kind === 'trend') return arr(d.groups).length ? { ...d, partition: 'dev' } : null;
+    if (kind === 'correlation') return arr(d.columns).length ? d : null;
+    return null;
+  }
+
+  /**
+   * A value cited to its result and path (hover), as the other figures cite. A path of a question's `chart_data` (`direct`)
+   * is relative to the exploration record's `values`, as the reading's cites are.
+   */
+  function cite(ctx: any, text: any, resultId: any, path: any, value: any, direct = false) {
+    const record = typeof path === "string" && !path.startsWith("values.") ? evidence(ctx)?.values?.byId?.[resultId] : null;
+    const pathValue = (item: any) => path.split('.').reduce((parent: any, key: string) => parent?.[key], item);
+    const registeredPath = (direct && typeof path === "string" && !path.startsWith("values."))
+      || (record?.analysis && pathValue(record) === undefined && pathValue(record.values) !== undefined) ? `values.${path}` : path;
+    return resultId ? ctx.components.cited(text, { resultId, path: registeredPath, value }) : text;
+  }
+
+  function missingBars(ctx: any, q: any) {
+    const c = C().bars;
+    const v = valuesOf(ctx, q.resultId, q.source.slot || 'eda.quality');
+    if (!v) return q.chartData && arr(q.chartData.bars).length ? barsFromData(ctx, q.chartData) : [unavailable('reading')];
+    const rows = arr(v.missing).filter((m: any) => ok(m.share)).sort((a: any, b: any) => b.share - a.share).slice(0, 8);
+    const max = Math.max(...rows.map((r: any) => r.share), 0.01) * 1.25;
+    const X = (s: any) => 84 + (s / max) * 170;
+    const rid = q.resultId || idOf(ctx, 'eda.quality');
+    const kids = [Ln(X(0), 6, X(0), 10 + rows.length * 22, 'muted')];
+    rows.forEach((r: any, i: any) => {
+      const y = 10 + i * 22;
+      kids.push(T(78, y + 11, colName(ctx, r.column), { fs: 11, a: 'end', c: 'ink' }), Rc(X(0), y, Math.max(X(r.share) - X(0), 1.5), 14, r.share > 0 ? 'orange' : 'grey'),
+        T(X(r.share) + 5, y + 11, r.share > 0 ? `${ctx.format.number(r.share, 'pct1')} (${ctx.format.number(r.n_missing, 'int')})` : '0', { fs: 11, c: 'ink' }));
+    });
+    return [box(300, 18 + rows.length * 22, c.missingAria, kids, { 'data-missing-bars': rid || '' })];
+  }
+
+  /** The verdicts of a journey/1 question's `chart_data`, keyed as the old digest's `quality_verdicts`; null without columns. */
+  function verdictsOf(data: any) {
+    if (!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(data.columns)) return null;
+    return { resultId: typeof data.result_id === 'string' ? data.result_id : null, columns: data.columns };
+  }
+
+  function verdictsTable(ctx: any, q: any, which: any = 'all') {
+    const c = C().verdicts;
+    // A journey/1 read carries the verdicts in the question's chart data; the companion's snapshot carried them beside the cards.
+    const direct = verdictsOf(q && q.chartData);
+    const qv = direct || (ctx.snapshot && ctx.snapshot.qualityVerdicts);
+    if (!qv || !arr(qv.columns).length) return [unavailable()];
+    let cols = arr(qv.columns);
+    if (which === 'unchanged') cols = cols.filter((x: any) => !x.changed);
+    cols = [...cols].sort((a: any, b: any) => Number(b.changed) - Number(a.changed));
+    const rows: any[] = [];
+    for (const col of cols) {
+      for (const k of arr(col.checks)) {
+        rows.push(el('tr', { className: col.changed ? 'sc-chosen' : null, 'data-verdict-column': col.column }, [
+          el('td', { text: colName(ctx, col.column) }), el('td', { text: c.rules[k.rule] || k.rule }),
+          el('td', { className: 'sc-n' }, [cite(ctx, ok(k.value) ? ctx.format.number(k.value, 'auto') : '', qv.resultId, k.path, k.value, Boolean(direct)), ' · ',
+            ok(k.threshold) ? ctx.format.number(k.threshold, 'auto') : '']),
+          el('td', {}, [el('span', { className: `sc-chip ${k.exceeds ? 'sc-chip-over' : 'sc-chip-under'}`, text: which === 'unchanged' ? c.noChange : k.exceeds ? c.over : c.under })]),
+        ]));
+      }
+    }
+    return [el('div', { className: 'sc-scrollx', 'data-scroll-ok': true, role: 'region', tabindex: '0', 'aria-label': c.region }, [el('table', { className: 'sc-mini', 'data-verdicts-table': which }, [
+      el('tr', {}, [el('th', { text: c.column }), el('th', { text: c.check }), el('th', { className: 'sc-n', text: c.valueBound }), el('th', { text: c.verdict })]),
+      ...rows])])];
+  }
+
+  function histogramOf(ctx: any, values: any, rid: any, path: any, label: any, tone: any = 'pen', xAt: any = null, w: any = 300, x0: any = 30) {
+    const bins = arr(values.bins).filter((b: any) => ok(b.low) && ok(b.high) && ok(b.n_rows));
+    if (!bins.length) return null;
+    const lo = bins[0].low;
+    const hi = bins[bins.length - 1].high;
+    const width = w - x0 - 10;
+    const X = (v: any) => x0 + ((v - lo) / (hi - lo || 1)) * width;
+    const max = Math.max(...bins.map((b: any) => b.n_rows), 1);
+    const kids = bins.map((b: any) => Rc(X(b.low), 115 - (b.n_rows / max) * 100, Math.max(1, X(b.high) - X(b.low) - 1.5), (b.n_rows / max) * 100, tone, { op: 0.75 }));
+    kids.push(Ln(x0, 115, x0 + width, 115));
+    ticks(lo, hi, 4).list.forEach((t: any) => kids.push(T(X(t), 130, ctx.format.number(t, 'auto'), { a: 'middle' })));
+    if (xAt) kids.push(T(x0 + width / 2, 146, xAt, { a: 'middle' }));
+    return box(w, 150, label, kids, { 'data-histogram': rid || '' });
+  }
+
+  /** The target's summary (no bins are registered): its range, quartiles and median on one scale. */
+  function targetSummary(ctx: any, q: any) {
+    const c = C().summary;
+    const v = valuesOf(ctx, q.resultId, q.source.slot || 'eda.target_summary') || directValues(q, 'target');
+    if (!v) return [unavailable('reading')];
+    if (arr(v.bins).length) return [histogramOf(ctx, v, q.resultId, 'bins', c.aria, 'pen', v.unit || '')];
+    const rid = q.resultId || idOf(ctx, 'eda.target_summary');
+    const keys = ['min', 'q25', 'median', 'q75', 'max'];
+    if (!keys.every((k: any) => ok(v[k]))) return [unavailable()];
+    const X = (x: any) => 20 + ((x - v.min) / (v.max - v.min || 1)) * 260;
+    const kids = [Ln(X(v.min), 50, X(v.max), 50, 'muted', 1.5), Rc(X(v.q25), 34, X(v.q75) - X(v.q25), 32, 'pentint', { s: 'pen', sw: 1.4 }),
+      Ln(X(v.median), 28, X(v.median), 72, 'acc', 2.2), Ln(X(v.min), 42, X(v.min), 58, 'muted', 1.5), Ln(X(v.max), 42, X(v.max), 58, 'muted', 1.5)];
+    keys.forEach((k: any, i: any) => kids.push(T(X(v[k]), i % 2 ? 90 : 20, `${c[k]} ${ctx.format.number(v[k], 'auto')}`, { fs: 10, a: i === 0 ? 'start' : i === 4 ? 'end' : 'middle', c: k === 'median' ? 'acc' : 'ink' })));
+    kids.push(T(150, 108, c.axis(v.target || '', v.unit || '', ctx.format.number(v.n_rows || v.n || 0, 'int')), { fs: 10.5, a: 'middle' }));
+    return [box(300, 114, c.aria, kids, { 'data-target-summary': rid || '' })];
+  }
+
+  /** The target's mean by bins of a column, with its intervals and the overall mean. */
+  function trendByBins(ctx: any, q: any, slot: any = null) {
+    const c = C().trend;
+    const s = slot || q.source.slot;
+    // An "Other charts" entry has no aggregates of its own in the question's chart data.
+    // An "Other charts" entry reads its own slot's record, not the question's.
+    const registered = valuesOf(ctx, slot ? null : q.resultId, s);
+    const v = registered || (slot ? null : directValues(q, 'trend'));
+    if (!v) return [unavailable('reading')];
+    const g = arr(v.groups).map((group, sourceIndex) => ({ ...group, sourceIndex })).filter((x: any) =>
+      ok(x.mean) && (v.partition !== 'dev' || (x.n_rows >= 30 && !x.small_cell)));
+    if (!g.length) return [unavailable()];
+    const lows = g.map((x: any) => (x.interval && ok(x.interval.low) ? x.interval.low : x.mean));
+    const highs = g.map((x: any) => (x.interval && ok(x.interval.high) ? x.interval.high : x.mean));
+    const lo = Math.min(...lows, ok(v.overall_mean) ? v.overall_mean : Infinity);
+    const hi = Math.max(...highs, ok(v.overall_mean) ? v.overall_mean : -Infinity);
+    const tk = ticks(lo, hi, 4);
+    const y0 = tk.list[0] <= lo ? tk.list[0] : lo;
+    const y1 = tk.list[tk.list.length - 1] >= hi ? tk.list[tk.list.length - 1] : hi;
+    const Y = (x: any) => 130 - ((x - y0) / (y1 - y0 || 1)) * 112;
+    const X = (i: any) => 46 + ((i + 0.5) * 244) / g.length;
+    const kids = [Ln(40, 130, 292, 130), Ln(40, 14, 40, 130)];
+    tk.list.forEach((t: any) => kids.push(T(36, Y(t) + 4, ctx.format.number(t, 'auto'), { a: 'end' }), Ln(40, Y(t), 292, Y(t), 'grid')));
+    if (ok(v.overall_mean)) kids.push(Ln(40, Y(v.overall_mean), 292, Y(v.overall_mean), 'muted', 1.2, '4 3'), T(290, Y(v.overall_mean) - 4, c.overall, { fs: 9.5, a: 'end' }));
+    let d = '';
+    g.forEach((x: any, i: any) => {
+      kids.push(Ln(X(i), Y(lows[i]), X(i), Y(highs[i]), 'ink', 1.4), Ci(X(i), Y(x.mean), 3.6, 'ink'));
+      d += `${d ? 'L' : 'M'}${r2(X(i))},${r2(Y(x.mean))}`;
+      kids.push(T(X(i), 144, String(i + 1), { fs: 9.5, a: 'middle' }));
+    });
+    kids.push(P(d, 'orange', { w: 2.2 }), T(44, 11, `${v.target || ''}${v.unit && v.unit !== v.target ? ` (${v.unit})` : ''}`, { c: 'ink' }));
+    kids.push(T(166, 158, c.axis(colName(ctx, v.column || ''), v.binned ? ctx.format.number(g.length, 'int') : ''), { a: 'middle' }));
+    const out: Node[] = [box(300, 162, c.aria(colName(ctx, v.column || '')), kids, { 'data-trend': s })];
+    out.push(el('ol', { className: 'sc-binlist' }, g.map((x: any, i: any) => el('li', {}, [`${i + 1} · ${x.value} · `,
+      cite(ctx, ctx.format.number(x.mean, 'f2'), q.resultId || idOf(ctx, s), `groups.${x.sourceIndex}.mean`, x.mean, !registered)]))));
+    return out;
+  }
+
+  /** The predictor correlation matrix, with the case's short names (ST-12). */
+  function correlation(ctx: any, q: any) {
+    const c = C().corr;
+    const v = valuesOf(ctx, q.resultId, q.source.slot || 'eda.correlation') || directValues(q, 'correlation');
+    if (!v) return [unavailable('reading')];
+    const names = arr(v.columns).filter((x: any) => x.kind === 'numeric').map((x: any) => x.name);
+    const pair = (a: any, b: any) => arr(v.pairs).find((p: any) => (p.a === a && p.b === b) || (p.a === b && p.b === a));
+    const n = names.length;
+    if (n < 2) return [unavailable()];
+    const cell = Math.min(40, 220 / n);
+    const x0 = 78;
+    const y0 = 64;
+    const kids: any[] = [];
+    names.forEach((a: any, i: any) => {
+      kids.push(T(x0 - 6, y0 + i * cell + cell / 2 + 4, colName(ctx, a), { fs: 10, a: 'end', c: 'ink' }));
+      const cx = x0 + i * cell + cell / 2;
+      kids.push(T(cx, y0 - 6, colName(ctx, a), { fs: 10, c: 'ink', tr: `rotate(-35 ${r2(cx)} ${y0 - 6})` }));
+      names.forEach((b: any, j: any) => {
+        const p = i === j ? { value: 1 } : pair(a, b);
+        const x = p && ok(p.value) ? p.value : null;
+        const ax = x === null ? 0 : Math.abs(x);
+        kids.push(Rc(x0 + j * cell, y0 + i * cell, cell - 2, cell - 2, x === null ? 'grid' : x > 0 ? 'pen' : 'orange', { op: (0.12 + ax * 0.75).toFixed(2) as any }));
+        if (x !== null) kids.push(T(x0 + j * cell + cell / 2 - 1, y0 + i * cell + cell / 2 + 4, i === j ? '1' : ctx.format.number(x, 'f2'), { fs: 9.5, a: 'middle', c: ax > 0.6 ? 'white' : 'ink' }));
+      });
+    });
+    return [box(300, y0 + n * cell + 6, c.aria, kids, { 'data-correlation': String(n) })];
+  }
+
+  function distributionBeforeAfter(ctx: any, q: any) {
+    const c = C().distribution;
+    const slot = q.source.slot && q.source.slot.startsWith('eda.distribution') ? q.source.slot : 'eda.distribution:horsepower';
+    const registered = valuesOf(ctx, q.resultId, slot);
+    const v = registered && registered.numeric ? registered : directValues(q, 'distribution');
+    if (!v || !v.numeric) return [unavailable('reading')];
+    const h = histogramOf(ctx, v.numeric, q.resultId || idOf(ctx, slot), 'numeric.bins', c.aria(colName(ctx, v.column)), 'pen', colName(ctx, v.column));
+    return h ? [h] : [unavailable()];
+  }
+
   type StepchartsChart = (ctx: StepchartsContext, q: StepchartsQuestion) => (Node | null)[] | null;
   // The chart kinds of steps 1 to 6; the kinds of steps 7 to 14 join this table with their tickets.
   const CHARTS: Record<string, StepchartsChart> = {
@@ -628,17 +833,26 @@ type StepchartsNamespace = {
     // The engine's made-up four bars `{illustrative, unit, min_share, bars [{id, value, source}]}`; the labels are the
     // panel's, the values the engine's.
     criterion_example: (ctx, q) => (q.chartData ? criterionExample(ctx, q.chartData) || [unavailable()] : [unavailable()]),
+    // Steps 7 to 9.
+    bars: missingBars,
+    verdicts_table: (ctx: any, q: any) => verdictsTable(ctx, q, q.id === 'prep.unchanged' ? 'unchanged' : 'all'),
+    distribution_before_after: distributionBeforeAfter,
+    histogram: targetSummary,
+    trend_by_bins: (ctx: any, q: any) => trendByBins(ctx, q),
+    correlation,
   };
 
-  const PORTED_THROUGH_STEP = 6;
+  const PORTED_THROUGH_STEP = 9;
 
   /** One chart of a question; `kind` defaults to the question's main chart. */
-  function stepChart(ctx: StepchartsContext, q: StepchartsQuestion, card?: { n?: unknown } | null, kind: string | null = null): Node[] {
-    // The charts of a card after step 6 join with their tickets (T32 to T33b); until then their slot stays empty.
+  function stepChart(ctx: StepchartsContext, q: StepchartsQuestion, card?: { n?: unknown } | null, kind: string | null = null, slot: string | null = null): Node[] {
+    // The charts of a card after step 9 join with their tickets (T33a and T33b); until then their slot stays empty.
     if (card && typeof card.n === "number" && card.n > PORTED_THROUGH_STEP) return [];
     const k = kind || q.chart || "";
     const fn = Object.hasOwn(CHARTS, k) ? CHARTS[k] : null;
     if (!fn) return [unavailable()];
+    // An "Other charts" entry of step 9 names its column's slot.
+    if (slot && k === "trend_by_bins") return trendByBins(ctx, q, slot);
     try {
       return (fn(ctx, q) || []).filter((node): node is Node => Boolean(node));
     } catch {

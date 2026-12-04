@@ -1,0 +1,208 @@
+{
+ "card": {
+  "n": 7,
+  "name": "Quality check",
+  "questions": [
+   {
+    "chart": "bars",
+    "chartData": null,
+    "cites": [],
+    "folds": {
+     "how": "One bar per column, the share of empty cells; the line is the limit.",
+     "trap": "A very short bar is still a problem if the column is read as text."
+    },
+    "frame": {
+     "evidence": "structure",
+     "rows": "Structure · development rows (318), without the target"
+    },
+    "id": "quality.missing",
+    "n": 1,
+    "otherCharts": [],
+    "reading": null,
+    "resultId": null,
+    "resultRevision": null,
+    "source": {
+     "key": null,
+     "kind": "result",
+     "slot": "eda.quality"
+    },
+    "status": "pending",
+    "text": "Which columns have missing cells?",
+    "verdict": null
+   },
+   {
+    "chart": "verdicts_table",
+    "chartData": null,
+    "cites": [],
+    "folds": {
+     "how": "One line per check; the verdict compares the value with the limit fixed before the check.",
+     "trap": "Skewness sums up a shape in one number; two columns on either side of the limit look more alike than their verdicts."
+    },
+    "frame": {
+     "evidence": "structure",
+     "rows": "Structure · development rows (318), without the target"
+    },
+    "id": "quality.shape",
+    "n": 2,
+    "otherCharts": [],
+    "reading": null,
+    "resultId": null,
+    "resultRevision": null,
+    "source": {
+     "key": "quality_verdicts",
+     "kind": "digest",
+     "slot": null
+    },
+    "status": "pending",
+    "text": "Which columns are skewed or have extreme tails?",
+    "verdict": null
+   }
+  ],
+  "step": "structural_eda"
+ },
+ "nextAction": {
+  "kind": "run"
+ },
+ "running": true,
+ "snapshot": {
+  "caseDisplay": {
+   "columns": {
+    "acceleration": {
+     "en": "acceleration",
+     "fr": "accélération"
+    },
+    "car_name": {
+     "en": "car name",
+     "fr": "nom de la voiture"
+    },
+    "cylinders": {
+     "en": "cylinders",
+     "fr": "cylindres"
+    },
+    "displacement": {
+     "en": "displacement",
+     "fr": "cylindrée"
+    },
+    "horsepower": {
+     "en": "horsepower",
+     "fr": "puissance"
+    },
+    "model_year": {
+     "en": "model year",
+     "fr": "année du modèle"
+    },
+    "mpg": {
+     "en": "mpg",
+     "fr": "mpg"
+    },
+    "origin": {
+     "en": "origin",
+     "fr": "origine"
+    },
+    "weight": {
+     "en": "weight",
+     "fr": "poids"
+    }
+   }
+  },
+  "qualityVerdicts": null,
+  "task": "regression"
+ },
+ "source": {
+  "note": "Synthetic chart state: the old panel inputs of the English twin at this tape, not a kept read of the new CLI.",
+  "screen": "07-structural_eda",
+  "tape": "07-structural_eda-run",
+  "twin_index_sha256": "d44421bf0aad8e9e50e1bf71a160a1a7e598014304223906bb642c64ae9b2932"
+ },
+ "values": {
+  "byId": {
+   "360b57b1660a216f46c10a5d10a2ec40e01ca1053c7380477683dd0b58905264": {
+    "fold_ranges": [
+     {
+      "fold": 1,
+      "max": 72,
+      "min": 70
+     },
+     {
+      "fold": 2,
+      "max": 75,
+      "min": 72
+     },
+     {
+      "fold": 3,
+      "max": 78,
+      "min": 75
+     },
+     {
+      "fold": 4,
+      "max": 80,
+      "min": 78
+     },
+     {
+      "fold": 5,
+      "max": 82,
+      "min": 80
+     }
+    ],
+    "fold_rows": [
+     {
+      "fold": 1,
+      "n_rows": 64
+     },
+     {
+      "fold": 2,
+      "n_rows": 64
+     },
+     {
+      "fold": 3,
+      "n_rows": 64
+     },
+     {
+      "fold": 4,
+      "n_rows": 63
+     },
+     {
+      "fold": 5,
+      "n_rows": 63
+     }
+    ],
+    "folds": 5,
+    "groups": {
+     "capability": "grouped split (v0.2)",
+     "column": "car_name",
+     "examples": [
+      "amc gremlin",
+      "amc hornet",
+      "amc matador",
+      "amc matador (sw)",
+      "audi 100ls"
+     ],
+     "groups_in_several_folds": 33,
+     "n_groups": 254,
+     "note": "Grouped folds are not available in this version: a row whose group is in another fold is predicted by a model that saw that group.",
+     "rows_in_shared_groups": 86
+    },
+    "implementation": "mlkit.study.activities (contiguous blocks in time order)",
+    "method": "temporal_folds",
+    "n_rows": 318,
+    "note": "Every development row is explored and predicted once, by a model fitted on the other folds; out-of-fold figures are development evidence.",
+    "order_column": "model_year",
+    "overlap": null,
+    "partitions": {
+     "train": {
+      "n_rows": 318
+     },
+     "validation": {
+      "n_rows": 318
+     }
+    },
+    "scheme": "cross_validation",
+    "seed": null,
+    "stratified_on": null
+   }
+  },
+  "bySlot": {
+   "split": "360b57b1660a216f46c10a5d10a2ec40e01ca1053c7380477683dd0b58905264"
+  }
+ }
+}

@@ -2,6 +2,7 @@ import * as path from "node:path";
 import { createHash } from "node:crypto";
 import { COPIED, deliver, labelOf, template, type About } from "./ask";
 import type { Outcome } from "../bridge";
+import { explorationEvidence } from "./exploration-evidence";
 import { protocol, type PanelMessage } from "./protocol";
 import type { PanelWrite } from "./handlers/writes";
 
@@ -19,8 +20,9 @@ export function studyKey(study: string): string {
 // Where the panel theme is kept: the extension's global state (spec 5.4), this panel only.
 export const THEME_KEY = "hypotrail.panelTheme";
 export type ThemeStore = { get(key: string): unknown; update(key: string, value: unknown): Thenable<void> | Promise<void> | void };
+type View = "data" | "evidence";
 export type JourneyOptions = {
-  readData?: () => Promise<Outcome>;
+  readView?: (view: View) => Promise<Outcome>;
   study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void>;
   openDelivery?: (receipt: string, fileName: string) => Promise<boolean>;
   write?: (operation: PanelWrite, revision: number) => Promise<Outcome | undefined>;
@@ -35,7 +37,7 @@ export function journeyReceiver(
   first: Outcome,
   read: (since?: number) => Promise<Outcome>,
   post: (message: PanelMessage) => void,
-  { study, themes, clipboard, readData, openDelivery, write, reviewer = false, switchStudy }: JourneyOptions = {},
+  { study, themes, clipboard, readView, openDelivery, write, reviewer = false, switchStudy }: JourneyOptions = {},
 ): JourneyReceiver {
   let result = first;
   let previousSequence = sequenceOf(first);
@@ -96,20 +98,20 @@ export function journeyReceiver(
     return reading;
   }
 
-  async function loadData(): Promise<void> {
+  async function loadView(view: View): Promise<void> {
     const revision = sequenceOf(result);
-    if (revision === undefined || !readData) return;
+    if (revision === undefined || !readView) return;
     let answer: Outcome | undefined;
     try {
-      answer = await readData();
+      answer = await readView(view);
     } catch {
       // Report a read failure only if this is still the active snapshot.
     }
     if (revision !== sequenceOf(result)) return;
     if (answer?.outcome === "success" && sequenceOf(answer) === revision) {
-      send("view_data", { view: "data", revision, model: answer.object });
+      send("view_data", { view, revision, model: view === "evidence" ? explorationEvidence(answer.object) : answer.object });
     } else {
-      send("load_error", { view: "data", message: "The Data preview could not be read.", detail: "" });
+      send("load_error", { view, message: view === "data" ? "The Data preview could not be read." : "The Evidence could not be read.", detail: "" });
     }
   }
 
@@ -162,8 +164,8 @@ export function journeyReceiver(
         study: study === undefined ? undefined : studyKey(study), theme: theme(), canSwitch: switchStudy === undefined ? undefined : true,
         writesAvailable: write && !reviewer ? true : undefined });
       snapshot();
-    } else if (message?.type === "load" && message.view === "data") {
-      void loadData();
+    } else if (message?.type === "load" && (message.view === "data" || message.view === "evidence")) {
+      void loadView(message.view);
     } else if (message?.type === "refresh") {
       void refresh();
     } else if (message?.type === "run_panel_write") {

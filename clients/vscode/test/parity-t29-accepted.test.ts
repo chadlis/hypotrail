@@ -286,16 +286,19 @@ test("a drawn chart is rejected on the build with the ticket that owns it", () =
   const heading = (step: number) => ({ ...record("h2", `Now · Step ${step}/14`), classes: ["sc-nowh"] });
   const reference = [wrapper, drawn, reading, line];
   for (const [view, step, owner] of [
-    ["08-preprocessing review", 9, /Charts of steps 7 to 9.*T32 \(#441\)/],
     ["11-model_variant current", 11, /Charts of steps 10 and 11.*T33a \(#443\)/],
     ["13-final_test current", 13, /Charts of steps 12 to 14.*T33b \(#444\)/],
   ] as const) {
     const shown = [heading(step), ...reference];
     assert.throws(() => observeT29ScopedDifferences("now", view, shown, shown), owner);
   }
-  // The charts of steps 1 to 6 have landed (T31): a chart of step 4 is compared like any other record.
+  // The charts of steps 1 to 9 have landed (T31, T32): a chart of step 4 or of step 9 is compared like any other record.
   const split = [heading(4), ...reference];
   assert.deepEqual(observeT29ScopedDifferences("now", "04-split current", split, split), empty);
+  const exploration = [heading(9), ...reference];
+  assert.deepEqual(observeT29ScopedDifferences("now", "08-preprocessing review", exploration, exploration), empty);
+  assert.deepEqual(observeT29ScopedDifferences("now", "08-preprocessing review", [heading(9), wrapper, reading, line], exploration).differences
+    .map(({ check, build, reference }) => ({ check, build, reference })), [{ check: "structure", build: null, reference: "svg.sc-svg" }]);
   assert.deepEqual(observeT29ScopedDifferences("now", "04-split current", [heading(4), wrapper, reading, line], split).differences
     .map(({ check, build, reference }) => ({ check, build, reference })), [{ check: "structure", build: null, reference: "svg.sc-svg" }]);
   const document = [heading(12), ...reference];
@@ -336,12 +339,16 @@ test("a drawn chart is owned by the step of the Now card that shows it, not by t
   const review = [heading(11), wrapper, drawn, reading];
   assert.throws(() => observeT29ScopedDifferences("now", "09-train_eda review", review, review), /Charts of steps 10 and 11.*T33a \(#443\)/);
   const current = [heading(9), wrapper, drawn, reading];
-  assert.throws(() => observeT29ScopedDifferences("now", "09-train_eda current", current, current), /Charts of steps 7 to 9.*T32 \(#441\)/);
+  assert.deepEqual(observeT29ScopedDifferences("now", "09-train_eda current", current, current).differences, []);
 });
 
 test("the #555 and #561 product gaps stay on their ticket paths and out of the owner-slice list", () => {
   const gaps = manifest.provisionalProductGaps ?? [];
-  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555, 561, 561]);
+  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555, 561, 561, 561]);
+  // Every #561 record stays provisional under D-974 until the owner's sign-off at final review.
+  for (const gap of gaps.filter(({ ticket }) => ticket === 561)) {
+    assert.equal((gap as { provisionalDecision?: string }).provisionalDecision, "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586");
+  }
   const counts = { now: {} as Record<string, number>, document: {} as Record<string, number> };
   for (const scope of ["now", "document"] as const) {
     for (const { observations } of gaps) {
@@ -354,11 +361,11 @@ test("the #555 and #561 product gaps stay on their ticket paths and out of the o
   }
   assert.deepEqual(counts, {
     now: { "03-feature_availability review": 31, "04-split current": 31, "12-model_choice review": 12, "13-final_test current": 2,
-      "01-discover_data current": 120 },
-    document: { "04-split": 31, "13-final_test": 2, "01-discover_data": 120 },
+      "01-discover_data current": 120, "07-structural_eda review": 25, "08-preprocessing current": 25, "09-train_eda current": 54 },
+    document: { "04-split": 31, "13-final_test": 2, "01-discover_data": 120, "08-preprocessing": 25, "09-train_eda": 54 },
   });
   assert.throws(() => assertT29FinalScope(), new RegExp("#555: 2 provisional product observations, #555: 8 provisional product observations, "
-    + "#561: 12 provisional product observations, #561: 327 provisional product observations"));
+    + "#561: 12 provisional product observations, #561: 327 provisional product observations, #561: 183 provisional product observations"));
 });
 
 test("a #555 record keeps its order within its own list when merged with the listed records of its view", () => {

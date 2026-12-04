@@ -21,9 +21,10 @@ import math
 import re
 import statistics
 
-from ...core import artifacts, canonical, explorations
+from ...core import canonical, explorations
 from ...core import study as layout
 from ...core.cite import CitedValue, NamedValue, Segment, Unavailable, fill, fmt_number, parse_path
+from ...core.errors import InvalidInputError
 from ...core.journey import adoption_label
 from ..partitions import DEV, PUBLIC_CHECK
 
@@ -149,14 +150,26 @@ class Evidence:
         return self._written.get(record_id)
 
     def exploration(self, identifier: str) -> dict | None:
-        """A content-addressed exploration record, read and checked against its ID."""
+        """Check the recorded Development access before opening an exploration body."""
         if identifier not in self._explorations:
+            writes = self.cached("exploration_writes", lambda: {
+                write.identifier: write for write in explorations.completed_writes(self.journal, require_exact_marks=True)
+                if write.identifier is not None
+            })
             record = None
-            if identifier.startswith("exploration-"):
-                path = artifacts.resolve(self.study, explorations.record_path(identifier))
-                data = path.read_bytes() if path.is_file() and not path.is_symlink() else None
-                if data is not None and "exploration-" + canonical.sha256_hex(data) == identifier:
-                    record = canonical.loads(data)
+            write = writes.get(identifier)
+            if write is not None:
+                specs = {self.spec["revision"]: self.spec}
+                header = explorations.read_header(self.study, write, specs, expected_target=write.reads_target is True)
+                if header is None and write.reads_target is None:
+                    header = explorations.read_header(self.study, write, specs, expected_target=True)
+                if header is not None and (body := explorations.verify_body(header)) is not None:
+                    try:
+                        decoded = canonical.loads(body.data)
+                        if isinstance(decoded, dict) and isinstance(decoded.get("values"), dict) and canonical.dumps(decoded) == body.data:
+                            record = decoded
+                    except InvalidInputError:
+                        pass
             self._explorations[identifier] = record
         return self._explorations[identifier]
 
@@ -580,12 +593,16 @@ def quality_verdicts(x: Evidence) -> dict | None:
                 "rule": "rare_categories", "value": item["n_rare"], "threshold": item["rare_rows"],
                 "exceeds": bool(item["n_rare"]), "path": f"cardinality.{i}.n_rare", "words": "rarest category",
             })
-        return {"result_id": identifier, "columns": [
+        columns = [
             {"column": name, "kept": name in kept, "changed": name in changed,
              "parameters": [changed[name]["parameter"]] if name in changed else [],
              "text": changed[name]["text"] if name in changed else None, "checks": column_checks}
             for name, column_checks in checks.items()
-        ]}
+        ]
+        # The changed columns first, then the kept ones, each group in the quality check's order, as the old digest's
+        # verdicts (`drafts.quality_verdicts` at 4ef4925).
+        columns.sort(key=lambda column: (not column["changed"], not column["kept"]))
+        return {"result_id": identifier, "columns": columns}
     return x.cached("quality_verdicts", load)
 
 
@@ -692,6 +709,8 @@ def f_explore_target(x: Evidence) -> Fill:
     special = x.explored(_TRAIN_EDA, "special_values")
     other = [_other(x, special[0], "bars", "eda.special_values")] if special else []
     data = {key: values[key] for key in ("min", "max", "median", "q25", "q75", "mean", "sd", "n")}
+    # The chart's axis names the recorded target and its rows, as the registered record does.
+    data.update(target=values.get("target", x.target), n_rows=values.get("n_rows", values["n"]))
     return _fill(slot=identifier, values=cited, words={"target": _column(x.target), "unit": x.unit}, other_charts=other,
                  chart_data={**data, "unit": x.unit, "result_id": identifier})
 
@@ -718,9 +737,13 @@ def f_explore_features(x: Evidence) -> Fill:
         "last_mean": _record(identifier, f"values.groups.{last}.mean", high["mean"], "f1"),
     }
     data = {"column": values["column"], "result_id": identifier, "groups": [
-        {"value": group["value"], "n_rows": group["n_rows"], **({} if group.get("small_count") else {"mean": group["mean"]})}
+        {"value": group["value"], "n_rows": group["n_rows"],
+         **({} if group.get("small_count") else {"mean": group["mean"], "interval": group.get("interval")})}
         for group in groups
-    ], "null_band": (values.get("null_band") or {}).get("chart")}  # two large groups or more: the band is theirs
+    ], "null_band": (values.get("null_band") or {}).get("chart"),  # two large groups or more: the band is theirs
+        # The chart's overall-mean line, bins axis and target label, as the registered record gives them.
+        "overall_mean": values.get("overall_mean"), "binned": values.get("binned"), "target": values.get("target", x.target),
+        "unit": values.get("unit", x.unit)}
     return _fill(variant="outside" if outside else "inside", slot=identifier, values=cited,
                  words={"target": _column(x.target), "column": _column(values["column"])},
                  other_charts=[_other(x, other, "trend_by_bins", f"eda.mean_by:{item['column']}") for other, item in ranked[1:]],
@@ -734,7 +757,7 @@ def f_explore_redundant(x: Evidence) -> Fill:
     identifier, values = found
     flagged = values.get("flagged") or []
     cited = {"level": _record(identifier, "values.level", values["level"], "f1")}
-    data = {"result_id": identifier, "order": values.get("order"), "level": values["level"],
+    data = {"result_id": identifier, "order": values.get("order"), "level": values["level"], "columns": values.get("columns"),
             "pairs": [{key: pair[key] for key in ("a", "b", "measure", "value", "flag")} for pair in values.get("pairs", ())]}
     if not flagged:
         return _fill(variant="none", slot=identifier, values=cited, chart_data=data)
