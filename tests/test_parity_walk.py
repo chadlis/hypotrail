@@ -789,7 +789,7 @@ def test_a_read_while_an_exploration_is_being_written_shows_the_work_still_pendi
 import math
 import re
 
-from _parity_late_walk import KEPT, KEPT_STATES, MODEL_CHOICE_WORDS, kept_reads, late_walk_study, read_pause
+from _parity_late_walk import KEPT, KEPT_STATES, MODEL_CHOICE_WORDS, SELECTED, kept_reads, late_walk_study, read_pause
 from _parity_late_walk import answer as late_answer
 from _parity_late_walk import walk as late_walk
 from test_run_tool_end_to_end import the_tool
@@ -863,6 +863,12 @@ def comparison_walk(tmp_path_factory):
             if state == "17-conclusion-pause":
                 reads["17-adopt"] = read_pause(study, "--step", "conclusion", "--value", "adopt_model")
                 reads["17-current"] = _current_picks(study, "adopt_model")
+            if state in SELECTED:
+                reads[f"{state}.selected"] = _selected_full_reads(study, SELECTED[state])
+            if state in ("07-structural_eda-run", "15-final_test-run", "16-final_test-pause"):
+                reads[f"{state}.selected"] = run_cli(
+                    "journey", "--study", study, "--part", "all", "--step", "current", "--value", "linear", "--json",
+                )
 
         replies = {state: reply for state, _, reply in late_walk(study, observe)}
         yield study, reads, replies, kept
@@ -883,6 +889,34 @@ def _current_picks(study, value, unoffered="unoffered"):
     picked = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", value, "--json")
     refused = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", unoffered, "--json")
     return picked, refused, before == write_journal.entries(study)
+
+
+def _selected_full_reads(study, value):
+    """The panel's whole read once the chat picked `value` at the waiting choice, the chat's read of that pick, an
+    unoffered value's whole read, and whether the journal stayed unchanged."""
+    before = write_journal.entries(study)
+    whole = run_cli("journey", "--study", study, "--part", "all", "--step", "current", "--value", value, "--json")
+    picked = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", value, "--json")
+    refused = run_cli("journey", "--study", study, "--part", "all", "--step", "current", "--value", "unoffered", "--json")
+    return whole, picked, refused, before == write_journal.entries(study)
+
+
+def test_the_whole_read_serves_the_proposal_of_the_value_picked_at_the_waiting_choice(comparison_walk):
+    """Once the chat picked a value at the success criterion or the model choice, the panel's whole
+    read serves the same proposal as the chat's read of that pick; it writes nothing, and refuses an unoffered value."""
+    _, reads, _, _ = comparison_walk
+    for state in SELECTED:
+        (code, raw, err), (_, picked, _), (refused, refusal, _), unchanged = reads[f"{state}.selected"]
+        assert (code, err) == (0, ""), (state, raw)
+        pause = json.loads(raw)["pause"]
+        assert pause == json.loads(picked)["pause"], state
+        assert pause["kind"] == "decision" and pause["question"].endswith("\n\nDo you adopt this decision?"), state
+        assert [option["label"] for option in pause["options"]] == ["I adopt this decision", "Change something", "Explain first"]
+        assert refused == 2 and json.loads(refusal)["error"]["code"] == "INVALID_ARGUMENTS", state
+        assert unchanged, state
+    for state in ("07-structural_eda-run", "15-final_test-run", "16-final_test-pause"):
+        code, raw, _ = reads[f"{state}.selected"]
+        assert code == 2 and json.loads(raw)["error"]["code"] == "INVALID_ARGUMENTS", state
 
 
 def _refused_while_no_late_choice_waits(study):
@@ -1394,7 +1428,8 @@ def test_the_panel_parts_the_chat_and_the_panel_read_at_each_state(comparison_wa
         assert cards["current"] == whole["current"], state
         assert [card["n"] for card in cards["steps"]] == ([whole["current"]] if whole["current"] else []), state
         glossary = json.loads(reads[f"{state}.glossary"])["glossary"]
-        assert set(glossary) == set(json.loads((KEPT / f"{state}.journey.out").read_text(encoding="utf-8"))["glossary"]), state
+        # The whole read with no picked value: at states 6 and 14 the kept read shows the picked value's proposal and its terms.
+        assert set(glossary) == set(json.loads(reads[f"{state}.all"])["glossary"]), state
         data = json.loads(reads[f"{state}.data"])
         assert data["sample"] is None and data["development"]["rows"] == 400, state
         evidence = json.loads(reads[f"{state}.evidence"])["values"]
