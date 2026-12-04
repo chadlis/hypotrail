@@ -373,6 +373,18 @@ def with_a_key_the_track_does_not_know(declaration):
     declaration["not_a_key"] = 1
 
 
+def report_lesson(tmp_path, *, spoil_workload=False):
+    study, initialize = new_tabular_study(tmp_path)
+    ok(initialize(None))
+    if spoil_workload:
+        flipped(study / "artifacts/workload.json")
+
+    def call(read_sequence):
+        return run_json("report", "--study", study, "--lesson", "--out", tmp_path / "lesson.html", "--read-sequence", read_sequence)
+
+    return study, call
+
+
 # --- the table's rows, as calls --------------------------------------------------------------------------------------------------------------
 
 LOCK_HELD = {
@@ -383,6 +395,7 @@ LOCK_HELD = {
     "init --new-revision agent": of("init --new-revision", world="chinook"),
     "assess agent": of("assess", world="chinook", **{"--scorer": "chinook_contract_v1"}),
     **{writer: of(writer) for writer in WORLD_OF},
+    "report lesson": report_lesson,
     "deviation empty text": of("deviation", **{"--text": ""}),
 }
 
@@ -418,6 +431,7 @@ UNDER_THE_LOCK = {
     "import ml declaration keys": of("import ml", options=bike_without("id_prefix")),
     "import agent answer schema": of("import agent", options=lambda b: chinook_without(b, edit=lambda d: d.pop("answer_schema"))),
     "report examples": of("report", around=the_default_examples_are_missing),
+    "report lesson Workload artifact": lambda tmp_path: report_lesson(tmp_path, spoil_workload=True),
     "run ml examples": of("run ml", around=the_default_examples_are_missing),
     "run ml declaration file": of("run ml", options=bike_declaration_replaced),
     "run ml declaration JSON": of("run ml", options=lambda b: bike_declaration_replaced(b, "{")),

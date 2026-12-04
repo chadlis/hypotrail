@@ -3,7 +3,10 @@
 // the three charts of step 9 with their "Other charts (n)" folds, and the pause note of step 9.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { type Projected, chartPage, chartSlice, differences, fixture, matching, section, state } from "./journey-charts";
+import { CHARTS_B_CONTEXT } from "./parity-golden";
 
 const has = (classes: string[], name: string) => classes.includes(name);
 
@@ -35,6 +38,63 @@ test("step 8's verdicts table draws from the question's chart_data of a journey/
   const question = chartState.card.questions.find((q: { id: string }) => q.id === "prep.unchanged");
   question.chartData = { result_id: resultId, columns };
   assert.deepEqual(differences(await section(evaluate, chartState, "prep.unchanged"), chartSlice(fixture("08-preprocessing").current, "verdicts_table")), []);
+});
+
+// A journey/1 read carries each question's registered aggregates in its `chart_data` (spec 2.4, row 20). Until the panel has
+// read the Evidence, the charts of steps 8 and 9 draw them. The aggregates are the twin's records, keyed as the engine
+// serves them (step_cards.py), and no Evidence is read.
+function withChartData(name: string): any {
+  const chartState = state(name);
+  const byId = chartState.values.byId;
+  const pick = (record: any, keys: string[]) => Object.fromEntries(keys.map((key) => [key, record[key]]));
+  for (const question of chartState.card.questions) {
+    const record = byId[question.resultId];
+    const result = { result_id: question.resultId };
+    if (question.chart === "distribution_before_after") {
+      question.chartData = { ...result, column: record.column, bins: record.numeric.bins, log_bins: record.numeric.log_bins ?? null };
+    } else if (question.chart === "histogram") {
+      question.chartData = { ...result, ...pick(record, ["min", "max", "median", "q25", "q75", "mean", "sd", "n", "n_rows", "target", "unit"]) };
+    } else if (question.chart === "trend_by_bins") {
+      question.chartData = { ...result, ...pick(record, ["column", "overall_mean", "binned", "target", "unit"]), null_band: record.null_band.chart,
+        groups: record.groups.map((group: any) => group.small_count ? pick(group, ["value", "n_rows"]) : pick(group, ["value", "n_rows", "mean", "interval"])) };
+    } else if (question.chart === "correlation") {
+      question.chartData = { ...result, ...pick(record, ["order", "level", "columns"]),
+        pairs: record.pairs.map((pair: any) => pick(pair, ["a", "b", "measure", "value", "flag"])) };
+    }
+  }
+  chartState.values = { byId: {}, bySlot: {} };
+  return chartState;
+}
+
+test("with no Evidence read, the charts of steps 8 and 9 draw the read's chart_data as the reference", async (t) => {
+  const evaluate = await chartPage(t);
+  const preparation = withChartData("08-preprocessing");
+  assert.deepEqual(differences(chartSlice(await section(evaluate, preparation, "prep.changed"), "distribution_before_after"),
+    chartSlice(fixture("08-preprocessing").current, "distribution_before_after")), []);
+  const current = fixture("09-train_eda").current;
+  const exploration = withChartData("09-train_eda");
+  for (const [id, kind] of [["explore.target", "histogram"], ["explore.features", "trend_by_bins"], ["explore.redundant", "correlation"]]) {
+    assert.deepEqual(differences(chartSlice(await section(evaluate, exploration, id), kind), chartSlice(current, kind)), [], id);
+  }
+});
+
+test("a number drawn from a read's chart_data cites its path in the exploration record's values", async (t) => {
+  const evaluate = await chartPage(t);
+  const paths = async (chartState: any, id: string) => evaluate(`(() => {
+    const chartState = ${JSON.stringify(chartState)};
+    const question = chartState.card.questions.find((q) => q.id === ${JSON.stringify(id)});
+    const host = document.createElement("div");
+    host.append(...ChartHarness.section(chartState, question));
+    return [...host.querySelectorAll("data[data-path]")].map((node) => node.getAttribute("data-path"));
+  })()`);
+  const trend = await paths(withChartData("09-train_eda"), "explore.features");
+  assert.deepEqual(trend, [0, 1, 2, 3, 4].map((i) => `values.groups.${i}.mean`));
+  const preparation = state("08-preprocessing");
+  const question = preparation.card.questions.find((q: { id: string }) => q.id === "prep.unchanged");
+  question.chartData = { result_id: preparation.snapshot.qualityVerdicts.resultId, columns: preparation.snapshot.qualityVerdicts.columns };
+  delete preparation.snapshot.qualityVerdicts;
+  const verdicts = await paths(preparation, "prep.unchanged");
+  assert.ok(verdicts.length > 0 && verdicts.every((path: string) => path.startsWith("values.")), verdicts.join());
 });
 
 test("step 9's three charts and their other-charts folds equal the reference's elements", async (t) => {
@@ -117,4 +177,29 @@ test("the four ported EDA components draw their old elements under the webview's
   assert.deepEqual(drawn.boxplot.slice(0, 2), ["svg ht-chart.ht-boxplot", "line ht-stroke-muted"]);
   assert.ok(drawn.corr.includes("div ht-c.ht-neg.ht-strong"));
   assert.ok(drawn.intervals.includes("div ht-val.ht-value 1.0 [0.5; 1.5]"));
+});
+
+// The old component's markup for each chart of steps 7 to 9 and each "Other charts" entry, drawn from the twin's chart states
+// (test/parity-golden.ts, charts-b): the oracle of geometry and attributes, which the DOM fixtures do not record.
+const GOLDEN: Record<string, string> = JSON.parse(fs.readFileSync(path.join(__dirname, "../../test/parity-charts-b.golden.json"), "utf8")).charts;
+
+test("each chart of steps 7 to 9 has the old component's markup, its other charts included", async (t) => {
+  const evaluate = await chartPage(t);
+  const actual: Record<string, string> = {};
+  for (const name of ["07-structural_eda-done", "08-preprocessing", "09-train_eda"]) {
+    Object.assign(actual, await evaluate(`(() => {
+      const state = ${JSON.stringify(state(name))};
+      ${CHARTS_B_CONTEXT}
+      return Object.fromEntries(state.card.questions.filter((q) => q.status !== "pending").flatMap((q) => [
+        [${JSON.stringify(name)} + "/" + q.id, Hypotrail.components.stepChart(ctx, q, state.card)],
+        ...(q.otherCharts || []).map((o) => [${JSON.stringify(name)} + "/" + q.id + "/" + o.slot, Hypotrail.components.stepChart(ctx, q, state.card, o.chart, o.slot)]),
+      ]).map(([key, nodes]) => {
+        const node = document.createElement("div");
+        node.append(...nodes);
+        return [key, node.innerHTML];
+      }));
+    })()`));
+  }
+  assert.deepEqual(Object.keys(actual).sort(), Object.keys(GOLDEN).sort());
+  for (const key of Object.keys(GOLDEN)) assert.equal(actual[key], GOLDEN[key], key);
 });

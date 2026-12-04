@@ -16,7 +16,7 @@ from test_tabular_init import initialize, inputs
 from test_tabular_split_pause import _advance, _authorize_split, _split_inputs
 
 from hypotrail import cli
-from hypotrail.core import decisions, explorations, lock, study_write, write_journal
+from hypotrail.core import decisions, explorations, lock, study as layout, study_write, write_journal
 from hypotrail.core.errors import IntegrityError
 from hypotrail.ml.tabular import journey
 
@@ -111,9 +111,8 @@ def _adopt_drafted_preparation(tmp_path, monkeypatch, **export_options):
     comparison, = (part["text"] for part in chat[0]["parts"] if part.get("text", "").startswith("Comparison option"))
     assert "".join(segment["text"] for segment in pause["comparison_option"]) == comparison
     assert all(comparison not in segment["text"] for segment in pause["digest"])
-    assert "comparison_option" not in explicit["pause"]
     assert "".join(segment["text"] for segment in pause["explain"]) == explain
-    assert explicit["pause"]["digest"] == [] and explicit["pause"]["proposal"] is None and explicit["pause"]["explain"] == []
+    assert explicit["pause"] == pause
     revision = decisions.records(study)[0]["revision"]
     path_steps = path["steps"]["list"]
     assert len(path_steps) == 14
@@ -432,7 +431,12 @@ def test_native_quality_runs_without_a_picker_and_refreshes_to_preparation(tmp_p
     code, explicit, err = run_cli(*selector, "--json")
     assert code == 0 and err == ""
     explicit_read = json.loads(explicit)
-    assert explicit_read["pause"]["proposal"] is None and explicit_read["pause"]["explain"] == []
+    assert explicit_read["pause"] == preparation_read["pause"]
+    spec = layout.read_spec(study)
+    standalone = journey.read(
+        study, spec, layout.tabular_workload_ref(spec), part="pause", since=None, language="en",
+        step="preprocessing", value="draft",
+    )
     code, refused, _ = _advance(study, advanced["write_sequence"], "synthetic-repeat-quality")
     assert code != 0 and refused["error"]["code"] == "NOTHING_TO_ADVANCE"
     assert write_journal.entries(study) == committed
@@ -459,7 +463,7 @@ def test_native_quality_runs_without_a_picker_and_refreshes_to_preparation(tmp_p
     assert code == 0 and routed["pause"] is None and routed["steps"]["current"]["step"] == "train_eda"
     code, explicit_off_current, err = run_cli(*selector, "--json")
     assert code == 0 and err == ""
-    assert json.loads(explicit_off_current) == {**explicit_read, "write_sequence": routed["write_sequence"]}
+    assert json.loads(explicit_off_current) == {"ok": True, **standalone, "write_sequence": routed["write_sequence"]}
     code, path, err = run_json("journey", "--study", study, "--part", "path")
     assert code == 0 and err == "" and path["steps"]["list"][7]["decision"]["decision_id"] == preparation["decision"]["decision_id"]
     assert len(routed["steps"]["current"]["work"]["commands"]) == 12
@@ -785,7 +789,7 @@ def test_a_read_while_an_exploration_is_being_written_shows_the_work_still_pendi
 import math
 import re
 
-from _parity_late_walk import KEPT, KEPT_STATES, MODEL_CHOICE_WORDS, kept_reads, late_walk_study, read_pause
+from _parity_late_walk import KEPT, KEPT_STATES, MODEL_CHOICE_WORDS, SELECTED, kept_reads, late_walk_study, read_pause
 from _parity_late_walk import answer as late_answer
 from _parity_late_walk import walk as late_walk
 from test_run_tool_end_to_end import the_tool
@@ -812,6 +816,10 @@ def comparison_walk(tmp_path_factory):
 
         def observe(state, read):
             reads[state] = read
+            if state == "04-split-pause":
+                code, raw, err = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--json")
+                assert code == 0 and err == "", (state, raw)
+                reads[f"{state}.bounded"] = raw
             if state in KEPT_STATES:
                 kept.update(kept_reads(study, state))
                 for part in ("cards", "glossary", "data", "evidence", "all"):
@@ -855,6 +863,12 @@ def comparison_walk(tmp_path_factory):
             if state == "17-conclusion-pause":
                 reads["17-adopt"] = read_pause(study, "--step", "conclusion", "--value", "adopt_model")
                 reads["17-current"] = _current_picks(study, "adopt_model")
+            if state in SELECTED:
+                reads[f"{state}.selected"] = _selected_full_reads(study, SELECTED[state])
+            if state in ("07-structural_eda-run", "15-final_test-run", "16-final_test-pause"):
+                reads[f"{state}.selected"] = run_cli(
+                    "journey", "--study", study, "--part", "all", "--step", "current", "--value", "linear", "--json",
+                )
 
         replies = {state: reply for state, _, reply in late_walk(study, observe)}
         yield study, reads, replies, kept
@@ -875,6 +889,34 @@ def _current_picks(study, value, unoffered="unoffered"):
     picked = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", value, "--json")
     refused = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", unoffered, "--json")
     return picked, refused, before == write_journal.entries(study)
+
+
+def _selected_full_reads(study, value):
+    """The panel's whole read once the chat picked `value` at the waiting choice, the chat's read of that pick, an
+    unoffered value's whole read, and whether the journal stayed unchanged."""
+    before = write_journal.entries(study)
+    whole = run_cli("journey", "--study", study, "--part", "all", "--step", "current", "--value", value, "--json")
+    picked = run_cli("journey", "--study", study, "--part", "pause", "--step", "current", "--value", value, "--json")
+    refused = run_cli("journey", "--study", study, "--part", "all", "--step", "current", "--value", "unoffered", "--json")
+    return whole, picked, refused, before == write_journal.entries(study)
+
+
+def test_the_whole_read_serves_the_proposal_of_the_value_picked_at_the_waiting_choice(comparison_walk):
+    """Once the chat picked a value at the success criterion or the model choice, the panel's whole
+    read serves the same proposal as the chat's read of that pick; it writes nothing, and refuses an unoffered value."""
+    _, reads, _, _ = comparison_walk
+    for state in SELECTED:
+        (code, raw, err), (_, picked, _), (refused, refusal, _), unchanged = reads[f"{state}.selected"]
+        assert (code, err) == (0, ""), (state, raw)
+        pause = json.loads(raw)["pause"]
+        assert pause == json.loads(picked)["pause"], state
+        assert pause["kind"] == "decision" and pause["question"].endswith("\n\nDo you adopt this decision?"), state
+        assert [option["label"] for option in pause["options"]] == ["I adopt this decision", "Change something", "Explain first"]
+        assert refused == 2 and json.loads(refusal)["error"]["code"] == "INVALID_ARGUMENTS", state
+        assert unchanged, state
+    for state in ("07-structural_eda-run", "15-final_test-run", "16-final_test-pause"):
+        code, raw, _ = reads[f"{state}.selected"]
+        assert code == 2 and json.loads(raw)["error"]["code"] == "INVALID_ARGUMENTS", state
 
 
 def _refused_while_no_late_choice_waits(study):
@@ -1163,20 +1205,21 @@ def test_each_citation_of_the_data_card_resolves_in_the_evidence_part(tmp_path, 
     assert len(cited) == 3 and unresolved == []
 
 
-def test_the_data_card_is_refused_while_a_write_is_in_progress_and_once_the_study_moved_on(tmp_path, monkeypatch):
-    study = late_walk_study(tmp_path, monkeypatch)
+def test_the_data_card_is_refused_while_a_write_is_in_progress_and_once_the_study_moved_on(first_pause):
+    study, read = first_pause
+    sequence = read["pause"]["data_card_fold"]["write_sequence"]
+    with study_write.locked(study, study_write.EXPLORE, "synthetic-in-progress") as write:
+        write.begin()
+        current = write_journal.write_sequence(study)
+        assert current == sequence + 1
+        code, raw, _ = _card_read(study, sequence)
+        assert code != 0 and json.loads(raw)["error"]["code"] == "STUDY_CHANGED", raw
+        code, raw, _ = _card_read(study, current)
+        assert code != 0 and json.loads(raw)["error"]["code"] == "NO_DATA_CARD", raw
+        assert write_journal.write_sequence(study) == current
+
     read = read_pause(study)
     sequence = read["pause"]["data_card_fold"]["write_sequence"]
-    since = write_journal.since
-
-    def begun(*args, **kwargs):
-        current, journal = since(*args, **kwargs)
-        return current, [*journal, {"phase": write_journal.BEGIN, "command": "explore", "request_id": "synthetic-in-progress"}]
-
-    with monkeypatch.context() as patch:
-        patch.setattr(write_journal, "since", begun)
-        code, raw, _ = _card_read(study, sequence)
-    assert code != 0 and json.loads(raw)["error"]["code"] == "NO_DATA_CARD", raw
     code, _ = late_answer(study, read, option="continue", request_id="synthetic-card-continue")
     assert code == 0
     code, raw, _ = _card_read(study, sequence)
@@ -1385,7 +1428,8 @@ def test_the_panel_parts_the_chat_and_the_panel_read_at_each_state(comparison_wa
         assert cards["current"] == whole["current"], state
         assert [card["n"] for card in cards["steps"]] == ([whole["current"]] if whole["current"] else []), state
         glossary = json.loads(reads[f"{state}.glossary"])["glossary"]
-        assert set(glossary) == set(json.loads((KEPT / f"{state}.journey.out").read_text(encoding="utf-8"))["glossary"]), state
+        # The whole read with no picked value: at states 6 and 14 the kept read shows the picked value's proposal and its terms.
+        assert set(glossary) == set(json.loads(reads[f"{state}.all"])["glossary"]), state
         data = json.loads(reads[f"{state}.data"])
         assert data["sample"] is None and data["development"]["rows"] == 400, state
         evidence = json.loads(reads[f"{state}.evidence"])["values"]
@@ -1446,10 +1490,20 @@ def test_every_citation_of_the_read_resolves_in_the_evidence_part(comparison_wal
 
 def test_the_kept_reads_are_the_walks_own(comparison_walk):
     """The files under `clients/vscode/test/cli/parity-mpg/` are regenerated by `python tests/_parity_late_walk.py`."""
-    _, _, _, kept = comparison_walk
+    _, reads, _, kept = comparison_walk
     assert sorted(path.name for path in KEPT.glob("*.out")) == sorted(kept)
     for name, text in kept.items():
         assert _same(json.loads((KEPT / name).read_text(encoding="utf-8")), json.loads(text)), name
+    raw = reads["04-split-pause.bounded"]
+    assert len(raw.encode("utf-8")) <= 6000
+    bounded = json.loads(raw)["pause"]
+    full = json.loads(reads["04-split-pause.all"])["pause"]
+    bound_digest, full_digest = bounded.pop("digest"), full.pop("digest")
+    assert _joined(bound_digest) == _joined(full_digest)
+    assert [segment for segment in bound_digest if "record_id" in segment] == [
+        segment for segment in full_digest if "record_id" in segment
+    ]
+    assert bounded == full
 
 
 def _same(kept, made):

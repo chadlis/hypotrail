@@ -1,14 +1,14 @@
 // T31: the charts of steps 1 to 6 (block 3, "To answer, look"), drawn by media/components/stepcharts.ts in the built document
-// and compared, element by element, with the twin's fixture of each step's screen through the shared parity harness. The six
-// charts drawn from the step card read their `chart_data` from the synthetic journey/1 states; the sample and the structure
-// bars, whose values the synthetic states do not carry, read the old panel's inputs on the twin (test/parity-charts-a.json).
+// from the old panel's inputs on the twin (test/parity-charts-a.json) and compared, element by element, with the twin's fixture
+// of each step's screen through the shared parity harness. The kept journey/1 reads serve the same chart data, except where
+// the sealed replay differs from the twin (#561); the two sealed T29 comparisons draw the charts from those kept reads.
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { renderHtml } from "../src/journey/html";
 import { CHROME, openDocument, opened, startChrome } from "./chrome";
-import { CHARTS, IDENTITY, SCREENS as TWIN_SCREENS, compare, region, syntheticState, twin, type DomRecord } from "./parity-harness";
+import { CHARTS, IDENTITY, SCREENS as TWIN_SCREENS, compare, region, keptState, twin, type DomRecord } from "./parity-harness";
 
 // The harness's projection, applied to one drawing instead of the whole #app.
 const PROJECT = `((node) => [node, ...node.querySelectorAll("*")].map((element) => {
@@ -32,12 +32,12 @@ function charts(screen: string): DomRecord[][] {
   return current.flatMap((record, start) => (CHARTS.from(record) ? [withoutFocusIds(region(current.slice(start), CHARTS))] : []));
 }
 
-// The questions of a screen's current card in its synthetic state, with `chart_data` under the old panel's key.
-type Question = { id: string; n: number; chart: string; chartData: unknown };
+// The questions of a screen's current card in its kept read, with `chart_data` under the old panel's key.
+type Question = { id: string; n: number; chart: string; chartData: any };
 function questions(screen: string): Question[] {
   const entry = TWIN_SCREENS.find((candidate) => candidate.id === screen);
   assert.ok(entry, screen);
-  const card = syntheticState(entry.state).cards.steps.find((step: { state: string }) => step.state === "current");
+  const card = keptState(entry.state).cards.steps.find((step: { state: string }) => step.state === "current");
   return card.questions.map((q: { id: string; n: number; chart: string; chart_data: unknown }) => ({ id: q.id, n: q.n, chart: q.chart, chartData: q.chart_data }));
 }
 
@@ -63,10 +63,7 @@ test("the charts of steps 1 to 6 have the DOM of the twin's step screens", async
   const drawn: string[] = [];
   for (const screen of SCREENS) {
     const expected = charts(screen);
-    const synthetic = questions(screen);
-    // The synthetic state's chart data is the old panel's, value for value; the sample and the structure bars come from the data view.
-    assert.deepEqual(synthetic, INPUTS.screens[screen].questions.map((q) => ({ ...q, chartData: q.chartData ?? null })), `${screen}: chart data`);
-    const asked = synthetic;
+    const asked = INPUTS.screens[screen].questions;
     assert.equal(asked.length, expected.length, `${screen}: one chart per question`);
     const actual = await evaluate(`(() => {
       const ctx = ${CONTEXT(screen)};
@@ -84,6 +81,25 @@ test("the charts of steps 1 to 6 have the DOM of the twin's step screens", async
   assert.deepEqual([...new Set(drawn)].sort(), [...KINDS].sort());
   // The kinds of steps 1 to 6 come first; the later steps add theirs after them (T32 to T33b).
   assert.deepEqual((await evaluate("Hypotrail.components.STEP_CHART_KINDS")).slice(0, KINDS.length), KINDS);
+});
+
+// The kept reads keep floats at six significant digits (tests/_parity_late_walk.py).
+const sixDigits = (value: unknown): unknown => typeof value === "number" ? Number(value.toPrecision(6))
+  : Array.isArray(value) ? value.map(sixDigits)
+  : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sixDigits(item)])) : value;
+// The sealed replay writes its own memberships: 400 development and 40 sealed rows, with no recorded strata (#561).
+const REPLAY_SPLIT = ["split.sealed", "split.folds"];
+
+test("the kept reads serve the twin's chart data at steps 1 to 6, the replay's own split apart", () => {
+  for (const screen of SCREENS) {
+    const kept = questions(screen);
+    const twinInputs = INPUTS.screens[screen].questions;
+    assert.deepEqual(kept.map(({ id, n, chart }) => ({ id, n, chart })), twinInputs.map(({ id, n, chart }) => ({ id, n, chart })), screen);
+    kept.forEach((q, index) => {
+      if (REPLAY_SPLIT.includes(q.id)) return;
+      assert.deepEqual(q.chartData, sixDigits(twinInputs[index].chartData ?? null), `${screen}: ${q.id}`);
+    });
+  }
 });
 
 // The old component's markup for each chart (4ef4925), drawn, after the slider moved, and the sample's folds: the oracle of
@@ -256,6 +272,24 @@ test("a chart kind not drawn yet, a missing input and a failing drawing each say
   });
 });
 
+// The T29 checker gives a chart to the step of the Now card that shows it: a chart on a card after step 9 belongs to T33a or
+// T33b, even of a kind drawn at steps 1 to 9 (the final test shows the split's strata).
+test("a chart on a card after step 11 leaves its slot empty, even of a kind drawn at steps 1 to 11", async (t) => {
+  const evaluate = await page(t);
+  const strata = INPUTS.screens["04-split"].questions.find((q) => q.chart === "partition_strata");
+  assert.ok(strata);
+  const result = await evaluate(`(() => {
+    const ctx = ${CONTEXT("04-split")};
+    const q = ${JSON.stringify(strata)};
+    const count = (card, question) => Hypotrail.components.stepChart(ctx, question, card).length;
+    const bars = { id: "q", chart: "bars", source: {}, chartData: { bars: [{ label: "a", value: 1 }] } };
+    return { split: count({ n: 4 }, q), finalTest: count({ n: 13 }, q), quality: count({ n: 7 }, bars), models: count({ n: 10 }, bars),
+      variants: count({ n: 11 }, bars), choice: count({ n: 12 }, bars) };
+  })()`);
+  assert.ok(result.split > 0 && result.quality > 0 && result.models > 0 && result.variants > 0);
+  assert.deepEqual({ finalTest: result.finalTest, choice: result.choice }, { finalTest: 0, choice: 0 });
+});
+
 // A journey/1 read has no `dataStructure` and no `finalTest` beside its cards: the structure bars draw from the question's
 // `chart_data` (spec 2.4, row 20), whose keys are those of the old digest's `data_structure`, with the development rows beside
 // them. The values are the twin capture's (reference-en/01-discover_data.json, digest `data_structure` and
@@ -266,7 +300,7 @@ const STRUCTURE = { development_rows: 318, duplicates: { rows: 0, identical_feat
 test("the structure bars draw from the question's chart_data of a journey/1 read, as the twin's step 1 shows them", async (t) => {
   const evaluate = await page(t);
   const [, expected] = charts("01-discover_data");
-  const read = syntheticState("01-discover_data");
+  const read = keptState("01-discover_data");
   const [actual, markup] = await evaluate(`(() => {
     const ctx = { format: Hypotrail.format, snapshot: ${JSON.stringify(read)}, data: () => null, want: () => {} };
     const q = { id: "data.structure", n: 2, chart: "structure_bars", chartData: ${JSON.stringify(STRUCTURE)} };
