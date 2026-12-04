@@ -1428,7 +1428,8 @@ def test_the_panel_parts_the_chat_and_the_panel_read_at_each_state(comparison_wa
         assert cards["current"] == whole["current"], state
         assert [card["n"] for card in cards["steps"]] == ([whole["current"]] if whole["current"] else []), state
         glossary = json.loads(reads[f"{state}.glossary"])["glossary"]
-        assert set(glossary) == set(json.loads((KEPT / f"{state}.journey.out").read_text(encoding="utf-8"))["glossary"]), state
+        # The whole read with no picked value: at states 6 and 14 the kept read shows the picked value's proposal and its terms.
+        assert set(glossary) == set(json.loads(reads[f"{state}.all"])["glossary"]), state
         data = json.loads(reads[f"{state}.data"])
         assert data["sample"] is None and data["development"]["rows"] == 400, state
         evidence = json.loads(reads[f"{state}.evidence"])["values"]
