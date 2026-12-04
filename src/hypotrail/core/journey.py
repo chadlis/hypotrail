@@ -2,10 +2,54 @@
 
 import re
 from collections.abc import Collection, Mapping, Sequence
+from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
+from hypotrail.core import artifacts, canonical
 from hypotrail.core.cite import NamedValue, Resolver, Segment, fill
 from hypotrail.core.errors import InvalidInputError
+
+
+AUTOMATION_MODE = "until_final_test"
+AUTOMATION_ROLE = "journey_automation"
+AUTOMATION_SOURCE = "journey default"
+AUTOMATION_ADOPTION_SOURCE = "adopted: journey default"
+AUTOMATION_CHANGE_SOURCE = "changed: journey default"
+AUTOMATION_ANSWER_SOURCES = (AUTOMATION_ADOPTION_SOURCE, AUTOMATION_CHANGE_SOURCE)
+DELEGATED_SOURCE = "delegated: journey default"
+CONDITION_SOURCE = "journey condition"
+PERSON_ONLY_STEPS = ("model_choice", "final_test", "conclusion")
+
+
+def can_delegate(pause: Mapping) -> bool:
+    """Offer delegation only where the Track has a default to adopt."""
+    if pause.get("id") in PERSON_ONLY_STEPS or pause.get("automatic_review"):
+        return False
+    if pause.get("kind") == "decision":
+        return bool((pause.get("value") or {}).get("id"))
+    return pause.get("kind") == "choice" and any(item.get("recommended") for item in pause.get("choice_options", ()))
+
+
+def automation_mode(study: Path, spec: Mapping) -> str | None:
+    """Read the mode chosen when the accompanied Study was created."""
+    ref = next((item["ref"] for item in spec["artifacts"] if item["ref"]["role"] == AUTOMATION_ROLE), None)
+    return canonical.loads(artifacts.read_verified(study, ref))["mode"] if ref is not None else None
+
+
+def automation_review_queue(history: Sequence[dict]) -> list[dict]:
+    """A default waits until a later human Decision for its step cites it."""
+    defaults = {}
+    for record in sorted(history, key=lambda item: item["write_sequence"]):
+        question = record.get("question_id") or ""
+        if not question.startswith("journey:"):
+            continue
+        if record["author"] == "proxy" and record.get("source") == AUTOMATION_SOURCE:
+            defaults[record["decision_id"]] = record
+        elif record["author"] == "human" and record.get("words"):
+            for identifier in record["cited_ids"]:
+                if identifier in defaults and defaults[identifier]["question_id"] == question:
+                    del defaults[identifier]
+    return list(defaults.values())
 
 
 class Step(TypedDict):
@@ -121,7 +165,7 @@ def recorded_decision(step_name: str, record: Mapping, value: Mapping | str, cop
     basis = decision_basis(record, value)
     return copy["card"].format(
         step_name=step_name, restatement=restatement, words=messages,
-        basis=copy[basis], mode=copy["picked" if picked else "typed"],
+        basis=copy.get(basis, basis), mode=copy["picked" if picked else "typed"],
     )
 
 
@@ -130,6 +174,8 @@ def decision_basis(record: Mapping, value: Mapping | str) -> str:
     (OLD commands.py:1666-1683)."""
     from hypotrail.core.journey_words import restates
 
+    if record.get("source") == DELEGATED_SOURCE:
+        return "delegated"
     words = record["words"]
     if words["channel"] == "chat_choice":
         return "endorsed"
@@ -138,8 +184,11 @@ def decision_basis(record: Mapping, value: Mapping | str) -> str:
 
 def step_decisions(history: Sequence[dict]) -> tuple[dict, dict]:
     """Index the latest recorded and the latest applicable Decision separately."""
+    # An adoption cites the existing value and leaves the work that used it current.
+    # A changed answer is a new choice and participates in the usual reopening rules.
     journey_decisions = [
         row for row in history if (row.get("question_id") or "").startswith("journey:")
+        and row.get("source") != AUTOMATION_ADOPTION_SOURCE
     ]
     recorded = {}
     applicable = {}

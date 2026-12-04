@@ -51,6 +51,9 @@ export function protocolFactory() {
         resultId: optional(resultId),
         line: optional(integer(1)),
       },
+      open_delivery: { receipt: resultId, fileName: text(1, 255, /^(?!\.{1,2}$)[^/\\\u0000]+$/) },
+      run_panel_write: { op: oneOf("W4", "W5", "W7"), revision },
+      switch_study: {},
       learn_set: { key: oneOf("seen", "prediction", "prefs", "reset_predictions"), id: text(1, 100, /^[a-z0-9_.:-]+$/), value: optional({}) },
       set_theme: { theme: oneOf("auto", "dark", "light") },
       set_language: { language: oneOf("auto", "en") },
@@ -58,6 +61,8 @@ export function protocolFactory() {
     outgoing: {
       init: {
         stage: oneOf("v0", "v1", "v2", "v3"), reviewer: boolean, learningLayer: boolean, chatInsert: boolean,
+        canSwitch: optional(boolean),
+        writesAvailable: optional(boolean),
         task: nullable(oneOf("binary", "regression")), study: optional(text(16, 16, /^[0-9a-f]{16}$/)),
         language: optional(oneOf("auto", "en")), panelContract: optional(integer(1)), surface: optional(oneOf(PANEL_SURFACE, "whatif")), theme: optional(oneOf("auto", "dark", "light")),
         marimo: optional(nested({ kernel: nullable(text()), notebook: nullable(text()), editable: optional(nullable(text())), workbench: optional(nullable(text())) })),

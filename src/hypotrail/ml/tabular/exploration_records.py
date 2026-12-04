@@ -132,6 +132,8 @@ def journal_before_training(
     study: Path, spec: Mapping, entries: Sequence[Mapping], *, development_sha256: str,
 ) -> Sequence[Mapping]:
     """Exclude only verified target-free plan evidence from prior framing scans."""
+    from hypotrail.core.journey import AUTOMATION_ADOPTION_SOURCE
+
     known = {entry["request_id"] for entry in entries if (entry["request_id"] or "").startswith(_TRAIN_REQUEST_PREFIX)}
     if not known:
         return entries
@@ -139,6 +141,7 @@ def journal_before_training(
     candidates = (
         record for record in decisions.records(study)
         if record.get("question_id") == "journey:preprocessing" and record.get("option_id") in ("draft", "default")
+        and record.get("source") != AUTOMATION_ADOPTION_SOURCE
         and record["revision"] == revision and record["write_sequence"] < len(entries)
     )
     preparation = max(candidates, key=lambda record: record["write_sequence"], default=None)

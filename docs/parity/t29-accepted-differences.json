@@ -1,0 +1,3098 @@
+{
+  "row": "G-34",
+  "ownerDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7382366847",
+  "priorOwnerDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7379919424",
+  "variantSelectionFollowup": "https://github.com/chadlis/hypotrail/issues/549",
+  "source": {
+    "head": "c0203530cf9e894027d0285923c9cfe1f063c724",
+    "clientJob": 144062392097
+  },
+  "originalRecord": "https://github.com/chadlis/hypotrail/blob/2f7fb668a57ae0cd4f4aaa3a5869854077934bd4/docs/parity/t29-accepted-differences.json",
+  "coverageDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7390150930",
+  "preOpeningDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7392265719",
+  "ownerReviewViews": {
+    "now": [
+      "13-final_test review",
+      "14-conclusion current",
+      "14-conclusion review",
+      "15-done current",
+      "15-done review"
+    ],
+    "document": [
+      "14-conclusion",
+      "15-done"
+    ]
+  },
+  "scopes": {
+    "now": {
+      "01-discover_data current": {
+        "differences": [
+          {
+            "index": 41,
+            "buildIndex": 41,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": null,
+            "buildIndex": 69,
+            "anchor": "now",
+            "check": "structure",
+            "build": "p.sc-pending[data-status]",
+            "reference": null,
+            "buildRecord": {
+              "tag": "p",
+              "classes": [
+                "sc-pending"
+              ],
+              "data": [
+                "data-status"
+              ],
+              "values": {},
+              "text": "Not computed yet."
+            },
+            "referenceRecord": null
+          }
+        ]
+      },
+      "01-discover_data review": {
+        "differences": [
+          {
+            "index": 45,
+            "buildIndex": 45,
+            "anchor": "now",
+            "check": "text",
+            "build": "By the case's availability, known columns: ; undocumented columns: .",
+            "reference": "At the proposed moment, known columns: ; columns of the question-mark lane: . The target is measured only at the last milestone."
+          },
+          {
+            "index": 52,
+            "buildIndex": 52,
+            "anchor": "now",
+            "check": "text",
+            "build": "The moment fixes the list of allowed columns; a column known after it would be a leak.",
+            "reference": "The moment fixes the list of allowed columns; a column known after it would be a leak, information the model would not have when it serves."
+          },
+          {
+            "index": 55,
+            "buildIndex": 55,
+            "anchor": "now",
+            "check": "text",
+            "build": "The case declares the availability; nothing in the data proves it.",
+            "reference": "These milestones are a hypothesis of the scenario, not a fact of the data; the timeline does not prove when each column was known."
+          }
+        ]
+      },
+      "02-prediction_time current": {
+        "differences": [
+          {
+            "index": 45,
+            "buildIndex": 45,
+            "anchor": "now",
+            "check": "text",
+            "build": "By the case's availability, known columns: ; undocumented columns: .",
+            "reference": "At the proposed moment, known columns: ; columns of the question-mark lane: . The target is measured only at the last milestone."
+          },
+          {
+            "index": 52,
+            "buildIndex": 52,
+            "anchor": "now",
+            "check": "text",
+            "build": "The moment fixes the list of allowed columns; a column known after it would be a leak.",
+            "reference": "The moment fixes the list of allowed columns; a column known after it would be a leak, information the model would not have when it serves."
+          },
+          {
+            "index": 55,
+            "buildIndex": 55,
+            "anchor": "now",
+            "check": "text",
+            "build": "The case declares the availability; nothing in the data proves it.",
+            "reference": "These milestones are a hypothesis of the scenario, not a fact of the data; the timeline does not prove when each column was known."
+          }
+        ]
+      },
+      "02-prediction_time review": {
+        "differences": []
+      },
+      "03-feature_availability current": {
+        "differences": []
+      },
+      "03-feature_availability review": {
+        "differences": [
+          {
+            "index": 9,
+            "buildIndex": 9,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 9,
+            "buildIndex": 9,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 42,
+            "buildIndex": 42,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 50,
+            "buildIndex": 50,
+            "anchor": "now",
+            "check": "text",
+            "build": "The  sealed rows were drawn when the study was created; the  others are the development rows. The draw is recorded, not drawn here.",
+            "reference": "The  sealed rows were drawn at random within  bands of the target; the  others are the development rows."
+          },
+          {
+            "index": 52,
+            "buildIndex": 52,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 54,
+            "buildIndex": null,
+            "anchor": "now",
+            "check": "structure",
+            "build": null,
+            "reference": "data[data-path][data-result-id][data-value]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "data",
+              "classes": [],
+              "data": [
+                "data-path",
+                "data-result-id",
+                "data-value"
+              ],
+              "values": {},
+              "text": "5"
+            }
+          },
+          {
+            "index": 55,
+            "buildIndex": null,
+            "anchor": "now",
+            "check": "structure",
+            "build": null,
+            "reference": "b",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "b",
+              "classes": [],
+              "data": [],
+              "values": {},
+              "text": ""
+            }
+          },
+          {
+            "index": 56,
+            "buildIndex": 54,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 59,
+            "buildIndex": 57,
+            "anchor": "now",
+            "check": "text",
+            "build": "No step of the study has read the sealed rows; they stay aside for the final test.",
+            "reference": "The final test covers the whole range of the target; its figure will not come from an easy corner of the data."
+          },
+          {
+            "index": 62,
+            "buildIndex": 60,
+            "anchor": "now",
+            "check": "text",
+            "build": "The record does not show the counts per band of the target.",
+            "reference": "The sealed rows come from the same period as the others and say nothing of later rows. The drawing shows no target value."
+          },
+          {
+            "index": 77,
+            "buildIndex": 75,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 81,
+            "buildIndex": 79,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          }
+        ]
+      },
+      "04-split current": {
+        "differences": [
+          {
+            "index": 9,
+            "buildIndex": 9,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 9,
+            "buildIndex": 9,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 42,
+            "buildIndex": 42,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 50,
+            "buildIndex": 50,
+            "anchor": "now",
+            "check": "text",
+            "build": "The  sealed rows were drawn when the study was created; the  others are the development rows. The draw is recorded, not drawn here.",
+            "reference": "The  sealed rows were drawn at random within  bands of the target; the  others are the development rows."
+          },
+          {
+            "index": 52,
+            "buildIndex": 52,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 54,
+            "buildIndex": null,
+            "anchor": "now",
+            "check": "structure",
+            "build": null,
+            "reference": "data[data-path][data-result-id][data-value]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "data",
+              "classes": [],
+              "data": [
+                "data-path",
+                "data-result-id",
+                "data-value"
+              ],
+              "values": {},
+              "text": "5"
+            }
+          },
+          {
+            "index": 55,
+            "buildIndex": null,
+            "anchor": "now",
+            "check": "structure",
+            "build": null,
+            "reference": "b",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "b",
+              "classes": [],
+              "data": [],
+              "values": {},
+              "text": ""
+            }
+          },
+          {
+            "index": 56,
+            "buildIndex": 54,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 59,
+            "buildIndex": 57,
+            "anchor": "now",
+            "check": "text",
+            "build": "No step of the study has read the sealed rows; they stay aside for the final test.",
+            "reference": "The final test covers the whole range of the target; its figure will not come from an easy corner of the data."
+          },
+          {
+            "index": 62,
+            "buildIndex": 60,
+            "anchor": "now",
+            "check": "text",
+            "build": "The record does not show the counts per band of the target.",
+            "reference": "The sealed rows come from the same period as the others and say nothing of later rows. The drawing shows no target value."
+          },
+          {
+            "index": 77,
+            "buildIndex": 75,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 81,
+            "buildIndex": 79,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          }
+        ]
+      },
+      "04-split review": {
+        "differences": []
+      },
+      "05-error_metric current": {
+        "differences": []
+      },
+      "05-error_metric review": {
+        "differences": []
+      },
+      "06-success_criterion current": {
+        "differences": []
+      },
+      "06-success_criterion review": {
+        "differences": [
+          {
+            "index": 34,
+            "buildIndex": 34,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          }
+        ]
+      },
+      "07-structural_eda current": {
+        "differences": [
+          {
+            "index": 34,
+            "buildIndex": 34,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          }
+        ]
+      },
+      "07-structural_eda review": {
+        "differences": [
+          {
+            "index": 42,
+            "buildIndex": 42,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 52,
+            "buildIndex": 52,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "1.08",
+            "reference": "1.05"
+          },
+          {
+            "index": 61,
+            "buildIndex": 61,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "20",
+            "reference": "17"
+          },
+          {
+            "index": 82,
+            "buildIndex": 82,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "18",
+            "reference": "15"
+          }
+        ]
+      },
+      "08-preprocessing current": {
+        "differences": [
+          {
+            "index": 42,
+            "buildIndex": 42,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 52,
+            "buildIndex": 52,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "1.08",
+            "reference": "1.05"
+          },
+          {
+            "index": 61,
+            "buildIndex": 61,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "20",
+            "reference": "17"
+          },
+          {
+            "index": 82,
+            "buildIndex": 82,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "18",
+            "reference": "15"
+          }
+        ]
+      },
+      "08-preprocessing review": {
+        "differences": [
+          {
+            "index": 37,
+            "buildIndex": 37,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 37,
+            "buildIndex": 37,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "0",
+            "reference": "1"
+          }
+        ]
+      },
+      "09-train_eda current": {
+        "differences": [
+          {
+            "index": 46,
+            "buildIndex": 46,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 46,
+            "buildIndex": 46,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "8"
+          },
+          {
+            "index": 56,
+            "buildIndex": 56,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "15.9",
+            "reference": "9.0"
+          },
+          {
+            "index": 58,
+            "buildIndex": 58,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "84.8",
+            "reference": "46.6"
+          },
+          {
+            "index": 60,
+            "buildIndex": 60,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "38.6",
+            "reference": "23.0"
+          },
+          {
+            "index": 62,
+            "buildIndex": 62,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 67,
+            "buildIndex": 67,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "30.5",
+            "reference": "17.1"
+          },
+          {
+            "index": 69,
+            "buildIndex": 69,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "47.8",
+            "reference": "29.0"
+          },
+          {
+            "index": 71,
+            "buildIndex": 71,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "39.9",
+            "reference": "23.5"
+          },
+          {
+            "index": 75,
+            "buildIndex": 75,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "24",
+            "reference": "21"
+          },
+          {
+            "index": 89,
+            "buildIndex": 89,
+            "anchor": "now",
+            "check": "text",
+            "build": "Along horsepower, the mean of mpg goes from  in the lowest band to  in the highest.",
+            "reference": "Along weight, the mean of mpg goes from  in the lowest band to  in the highest."
+          },
+          {
+            "index": 91,
+            "buildIndex": 91,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "32.0",
+            "reference": "33.2"
+          },
+          {
+            "index": 93,
+            "buildIndex": 93,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "54.8",
+            "reference": "14.3"
+          },
+          {
+            "index": 100,
+            "buildIndex": 100,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "32",
+            "reference": "31"
+          },
+          {
+            "index": 114,
+            "buildIndex": 114,
+            "anchor": "now",
+            "check": "text",
+            "build": " pairs of predictors reach  or more in absolute value; the strongest, cylinders and origin, reach .",
+            "reference": " pairs of predictors reach  or more in absolute value; the strongest, displacement and weight, reach ."
+          },
+          {
+            "index": 116,
+            "buildIndex": 116,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "1",
+            "reference": "6"
+          },
+          {
+            "index": 120,
+            "buildIndex": 120,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "1.00",
+            "reference": "0.94"
+          },
+          {
+            "index": 127,
+            "buildIndex": 127,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "38",
+            "reference": "35"
+          }
+        ]
+      },
+      "09-train_eda review": {
+        "differences": [
+          {
+            "index": 49,
+            "buildIndex": 49,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 49,
+            "buildIndex": 49,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "9"
+          },
+          {
+            "index": 57,
+            "buildIndex": 57,
+            "anchor": "now",
+            "check": "text",
+            "build": "Along weight, the mean residual by band goes from  to  mpg.",
+            "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
+          },
+          {
+            "index": 59,
+            "buildIndex": 59,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "-3.5",
+            "reference": "-2.4"
+          },
+          {
+            "index": 61,
+            "buildIndex": 61,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "3.5",
+            "reference": "2.0"
+          },
+          {
+            "index": 70,
+            "buildIndex": 70,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "56",
+            "reference": "49"
+          }
+        ]
+      },
+      "10-models current": {
+        "differences": [
+          {
+            "index": 49,
+            "buildIndex": 49,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 49,
+            "buildIndex": 49,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "9"
+          },
+          {
+            "index": 57,
+            "buildIndex": 57,
+            "anchor": "now",
+            "check": "text",
+            "build": "Along weight, the mean residual by band goes from  to  mpg.",
+            "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
+          },
+          {
+            "index": 59,
+            "buildIndex": 59,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "-3.5",
+            "reference": "-2.4"
+          },
+          {
+            "index": 61,
+            "buildIndex": 61,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "3.5",
+            "reference": "2.0"
+          },
+          {
+            "index": 70,
+            "buildIndex": 70,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "56",
+            "reference": "49"
+          }
+        ]
+      },
+      "10-models review": {
+        "differences": [
+          {
+            "index": 49,
+            "buildIndex": 49,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 49,
+            "buildIndex": 49,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "9"
+          },
+          {
+            "index": 57,
+            "buildIndex": 57,
+            "anchor": "now",
+            "check": "text",
+            "build": "Along weight, the mean residual by band goes from  to  mpg.",
+            "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
+          },
+          {
+            "index": 59,
+            "buildIndex": 59,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "-3.5",
+            "reference": "-2.4"
+          },
+          {
+            "index": 61,
+            "buildIndex": 61,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "3.5",
+            "reference": "2.0"
+          },
+          {
+            "index": 70,
+            "buildIndex": 70,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "56",
+            "reference": "49"
+          }
+        ]
+      },
+      "11-model_variant current": {
+        "differences": [
+          {
+            "index": 49,
+            "buildIndex": 49,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 49,
+            "buildIndex": 49,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "9"
+          },
+          {
+            "index": 57,
+            "buildIndex": 57,
+            "anchor": "now",
+            "check": "text",
+            "build": "Along weight, the mean residual by band goes from  to  mpg.",
+            "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
+          },
+          {
+            "index": 59,
+            "buildIndex": 59,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "-3.5",
+            "reference": "-2.4"
+          },
+          {
+            "index": 61,
+            "buildIndex": 61,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "3.5",
+            "reference": "2.0"
+          },
+          {
+            "index": 70,
+            "buildIndex": 70,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "56",
+            "reference": "49"
+          }
+        ]
+      },
+      "11-model_variant review": {
+        "differences": [
+          {
+            "index": 41,
+            "buildIndex": 41,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 41,
+            "buildIndex": 41,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "9"
+          }
+        ]
+      },
+      "12-model_choice current": {
+        "differences": [
+          {
+            "index": 49,
+            "buildIndex": 50,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 49,
+            "buildIndex": 50,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "10"
+          },
+          {
+            "index": 59,
+            "buildIndex": 60,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "6.94",
+            "reference": "3.40"
+          },
+          {
+            "index": 61,
+            "buildIndex": 62,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "7.32",
+            "reference": "3.70"
+          },
+          {
+            "index": 70,
+            "buildIndex": 71,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "0.00",
+            "reference": "0.04"
+          },
+          {
+            "index": 71,
+            "buildIndex": 72,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "68",
+            "reference": "57"
+          },
+          {
+            "index": 87,
+            "buildIndex": 88,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "8.38",
+            "reference": "4.01"
+          },
+          {
+            "index": 89,
+            "buildIndex": 90,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "1.44",
+            "reference": "0.61"
+          },
+          {
+            "index": 99,
+            "buildIndex": 100,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "68",
+            "reference": "57"
+          }
+        ]
+      },
+      "12-model_choice review": {
+        "differences": [
+          {
+            "index": 9,
+            "buildIndex": 9,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 9,
+            "buildIndex": 9,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 39,
+            "buildIndex": 47,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 47,
+            "buildIndex": 55,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          }
+        ]
+      },
+      "13-final_test current": {
+        "differences": [
+          {
+            "index": 9,
+            "buildIndex": 9,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 9,
+            "buildIndex": 9,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 47,
+            "buildIndex": 47,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 55,
+            "buildIndex": 55,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          }
+        ]
+      }
+    },
+    "document": {
+      "01-discover_data": {
+        "differences": [
+          {
+            "index": 107,
+            "buildIndex": 107,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": null,
+            "buildIndex": 135,
+            "anchor": "now",
+            "check": "structure",
+            "build": "p.sc-pending[data-status]",
+            "reference": null,
+            "buildRecord": {
+              "tag": "p",
+              "classes": [
+                "sc-pending"
+              ],
+              "data": [
+                "data-status"
+              ],
+              "values": {},
+              "text": "Not computed yet."
+            },
+            "referenceRecord": null
+          }
+        ]
+      },
+      "02-prediction_time": {
+        "differences": [
+          {
+            "index": 38,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "1 change"
+            }
+          },
+          {
+            "index": 86,
+            "buildIndex": 83,
+            "anchor": "now",
+            "check": "text",
+            "build": "By the case's availability, known columns: ; undocumented columns: .",
+            "reference": "At the proposed moment, known columns: ; columns of the question-mark lane: . The target is measured only at the last milestone."
+          },
+          {
+            "index": 93,
+            "buildIndex": 90,
+            "anchor": "now",
+            "check": "text",
+            "build": "The moment fixes the list of allowed columns; a column known after it would be a leak.",
+            "reference": "The moment fixes the list of allowed columns; a column known after it would be a leak, information the model would not have when it serves."
+          },
+          {
+            "index": 96,
+            "buildIndex": 93,
+            "anchor": "now",
+            "check": "text",
+            "build": "The case declares the availability; nothing in the data proves it.",
+            "reference": "These milestones are a hypothesis of the scenario, not a fact of the data; the timeline does not prove when each column was known."
+          }
+        ]
+      },
+      "03-feature_availability": {
+        "differences": [
+          {
+            "index": 38,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "3 changes"
+            }
+          }
+        ]
+      },
+      "04-split": {
+        "differences": [
+          {
+            "index": 38,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "5 changes"
+            }
+          },
+          {
+            "index": 50,
+            "buildIndex": 47,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 50,
+            "buildIndex": 47,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 83,
+            "buildIndex": 80,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 91,
+            "buildIndex": 88,
+            "anchor": "now",
+            "check": "text",
+            "build": "The  sealed rows were drawn when the study was created; the  others are the development rows. The draw is recorded, not drawn here.",
+            "reference": "The  sealed rows were drawn at random within  bands of the target; the  others are the development rows."
+          },
+          {
+            "index": 93,
+            "buildIndex": 90,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 95,
+            "buildIndex": null,
+            "anchor": "now",
+            "check": "structure",
+            "build": null,
+            "reference": "data[data-path][data-result-id][data-value]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "data",
+              "classes": [],
+              "data": [
+                "data-path",
+                "data-result-id",
+                "data-value"
+              ],
+              "values": {},
+              "text": "5"
+            }
+          },
+          {
+            "index": 96,
+            "buildIndex": null,
+            "anchor": "now",
+            "check": "structure",
+            "build": null,
+            "reference": "b",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "b",
+              "classes": [],
+              "data": [],
+              "values": {},
+              "text": ""
+            }
+          },
+          {
+            "index": 97,
+            "buildIndex": 92,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 100,
+            "buildIndex": 95,
+            "anchor": "now",
+            "check": "text",
+            "build": "No step of the study has read the sealed rows; they stay aside for the final test.",
+            "reference": "The final test covers the whole range of the target; its figure will not come from an easy corner of the data."
+          },
+          {
+            "index": 103,
+            "buildIndex": 98,
+            "anchor": "now",
+            "check": "text",
+            "build": "The record does not show the counts per band of the target.",
+            "reference": "The sealed rows come from the same period as the others and say nothing of later rows. The drawing shows no target value."
+          },
+          {
+            "index": 118,
+            "buildIndex": 113,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 122,
+            "buildIndex": 117,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          }
+        ]
+      },
+      "05-error_metric": {
+        "differences": [
+          {
+            "index": 38,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "8 changes"
+            }
+          }
+        ]
+      },
+      "06-success_criterion": {
+        "differences": [
+          {
+            "index": 38,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "10 changes"
+            }
+          }
+        ]
+      },
+      "07-structural_eda": {
+        "differences": [
+          {
+            "index": 38,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "11 changes"
+            }
+          },
+          {
+            "index": 75,
+            "buildIndex": 72,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          }
+        ]
+      },
+      "08-preprocessing": {
+        "differences": [
+          {
+            "index": 38,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "14 changes"
+            }
+          },
+          {
+            "index": 83,
+            "buildIndex": 80,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 93,
+            "buildIndex": 90,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "1.08",
+            "reference": "1.05"
+          },
+          {
+            "index": 102,
+            "buildIndex": 99,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "20",
+            "reference": "17"
+          },
+          {
+            "index": 123,
+            "buildIndex": 120,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "18",
+            "reference": "15"
+          }
+        ]
+      },
+      "09-train_eda": {
+        "differences": [
+          {
+            "index": 38,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "27 changes"
+            }
+          },
+          {
+            "index": 87,
+            "buildIndex": 84,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 87,
+            "buildIndex": 84,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "8"
+          },
+          {
+            "index": 97,
+            "buildIndex": 94,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "15.9",
+            "reference": "9.0"
+          },
+          {
+            "index": 99,
+            "buildIndex": 96,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "84.8",
+            "reference": "46.6"
+          },
+          {
+            "index": 101,
+            "buildIndex": 98,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "38.6",
+            "reference": "23.0"
+          },
+          {
+            "index": 103,
+            "buildIndex": 100,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 108,
+            "buildIndex": 105,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "30.5",
+            "reference": "17.1"
+          },
+          {
+            "index": 110,
+            "buildIndex": 107,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "47.8",
+            "reference": "29.0"
+          },
+          {
+            "index": 112,
+            "buildIndex": 109,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "39.9",
+            "reference": "23.5"
+          },
+          {
+            "index": 116,
+            "buildIndex": 113,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "24",
+            "reference": "21"
+          },
+          {
+            "index": 130,
+            "buildIndex": 127,
+            "anchor": "now",
+            "check": "text",
+            "build": "Along horsepower, the mean of mpg goes from  in the lowest band to  in the highest.",
+            "reference": "Along weight, the mean of mpg goes from  in the lowest band to  in the highest."
+          },
+          {
+            "index": 132,
+            "buildIndex": 129,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "32.0",
+            "reference": "33.2"
+          },
+          {
+            "index": 134,
+            "buildIndex": 131,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "54.8",
+            "reference": "14.3"
+          },
+          {
+            "index": 141,
+            "buildIndex": 138,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "32",
+            "reference": "31"
+          },
+          {
+            "index": 155,
+            "buildIndex": 152,
+            "anchor": "now",
+            "check": "text",
+            "build": " pairs of predictors reach  or more in absolute value; the strongest, cylinders and origin, reach .",
+            "reference": " pairs of predictors reach  or more in absolute value; the strongest, displacement and weight, reach ."
+          },
+          {
+            "index": 157,
+            "buildIndex": 154,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "1",
+            "reference": "6"
+          },
+          {
+            "index": 161,
+            "buildIndex": 158,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "1.00",
+            "reference": "0.94"
+          },
+          {
+            "index": 168,
+            "buildIndex": 165,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "38",
+            "reference": "35"
+          }
+        ]
+      },
+      "10-models": {
+        "differences": [
+          {
+            "index": 38,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "31 changes"
+            }
+          },
+          {
+            "index": 90,
+            "buildIndex": 87,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 90,
+            "buildIndex": 87,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "9"
+          },
+          {
+            "index": 98,
+            "buildIndex": 95,
+            "anchor": "now",
+            "check": "text",
+            "build": "Along weight, the mean residual by band goes from  to  mpg.",
+            "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
+          },
+          {
+            "index": 100,
+            "buildIndex": 97,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "-3.5",
+            "reference": "-2.4"
+          },
+          {
+            "index": 102,
+            "buildIndex": 99,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "3.5",
+            "reference": "2.0"
+          },
+          {
+            "index": 111,
+            "buildIndex": 108,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "56",
+            "reference": "49"
+          }
+        ]
+      },
+      "11-model_variant": {
+        "differences": [
+          {
+            "index": 38,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "31 changes"
+            }
+          },
+          {
+            "index": 90,
+            "buildIndex": 87,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 90,
+            "buildIndex": 87,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "9"
+          },
+          {
+            "index": 98,
+            "buildIndex": 95,
+            "anchor": "now",
+            "check": "text",
+            "build": "Along weight, the mean residual by band goes from  to  mpg.",
+            "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
+          },
+          {
+            "index": 100,
+            "buildIndex": 97,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "-3.5",
+            "reference": "-2.4"
+          },
+          {
+            "index": 102,
+            "buildIndex": 99,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "3.5",
+            "reference": "2.0"
+          },
+          {
+            "index": 111,
+            "buildIndex": 108,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "56",
+            "reference": "49"
+          }
+        ]
+      },
+      "12-model_choice": {
+        "differences": [
+          {
+            "index": 90,
+            "buildIndex": 91,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 90,
+            "buildIndex": 91,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "7",
+            "reference": "10"
+          },
+          {
+            "index": 100,
+            "buildIndex": 101,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "6.94",
+            "reference": "3.40"
+          },
+          {
+            "index": 102,
+            "buildIndex": 103,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "7.32",
+            "reference": "3.70"
+          },
+          {
+            "index": 111,
+            "buildIndex": 112,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "0.00",
+            "reference": "0.04"
+          },
+          {
+            "index": 112,
+            "buildIndex": 113,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "68",
+            "reference": "57"
+          },
+          {
+            "index": 128,
+            "buildIndex": 129,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "8.38",
+            "reference": "4.01"
+          },
+          {
+            "index": 130,
+            "buildIndex": 131,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "1.44",
+            "reference": "0.61"
+          },
+          {
+            "index": 140,
+            "buildIndex": 141,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "68",
+            "reference": "57"
+          }
+        ]
+      },
+      "13-final_test": {
+        "differences": [
+          {
+            "index": 38,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "details.ht-since.ht-p[data-block=since][data-fold-default][data-fold-id][data-lazy][data-stage]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "details",
+              "classes": [
+                "ht-since",
+                "ht-p"
+              ],
+              "data": [
+                "data-block",
+                "data-fold-default",
+                "data-fold-id",
+                "data-lazy",
+                "data-stage"
+              ],
+              "values": {
+                "data-block": "since"
+              },
+              "text": ""
+            }
+          },
+          {
+            "index": 39,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "summary[data-focus-id]",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "summary",
+              "classes": [],
+              "data": [
+                "data-focus-id"
+              ],
+              "values": {},
+              "text": "Since your last visit"
+            }
+          },
+          {
+            "index": 40,
+            "buildIndex": null,
+            "anchor": null,
+            "check": "structure",
+            "build": null,
+            "reference": "span.ht-count",
+            "buildRecord": null,
+            "referenceRecord": {
+              "tag": "span",
+              "classes": [
+                "ht-count"
+              ],
+              "data": [],
+              "values": {},
+              "text": "40 changes"
+            }
+          },
+          {
+            "index": 50,
+            "buildIndex": 47,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "400",
+            "reference": "318"
+          },
+          {
+            "index": 50,
+            "buildIndex": 47,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 1,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 88,
+            "buildIndex": 85,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          },
+          {
+            "index": 96,
+            "buildIndex": 93,
+            "anchor": "now",
+            "check": "number",
+            "numberIndex": 0,
+            "build": "40",
+            "reference": "80"
+          }
+        ]
+      }
+    }
+  },
+  "owningSliceDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7402103926",
+  "provisionalProductGaps": [
+    {
+      "ticket": 555,
+      "ownerDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7402551523",
+      "reason": "The panel does not receive the selected model proposal at sealed state 14 and cannot distinguish sealed states 15 and 16.",
+      "observations": {
+        "now": {
+          "12-model_choice current": [
+            {
+              "index": 110,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "details",
+                "classes": [
+                  "ht-p"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy",
+                  "data-stage"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 111,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "summary[data-focus-id]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "What your answer will change"
+              }
+            }
+          ],
+          "12-model_choice review": [
+            {
+              "index": null,
+              "buildIndex": 67,
+              "anchor": "now",
+              "check": "structure",
+              "build": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "details",
+                "classes": [
+                  "ht-p"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy",
+                  "data-stage"
+                ],
+                "values": {},
+                "text": ""
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 68,
+              "anchor": "now",
+              "check": "structure",
+              "build": "summary[data-focus-id]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "What your answer will change"
+              },
+              "referenceRecord": null
+            }
+          ]
+        },
+        "document": {
+          "12-model_choice": [
+            {
+              "index": 160,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "details",
+                "classes": [
+                  "ht-p"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy",
+                  "data-stage"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 161,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "summary[data-focus-id]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "What your answer will change"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ticket": 555,
+      "ownerDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7382366847",
+      "gapDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7402551523",
+      "provisionalDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586",
+      "reason": "Accepted under option C as pause phase, these records are the same product gap. At sealed state 14 the full read serves the model choice while the twin, like the named pause read for the linear model, awaits words on that proposal. At sealed state 15 the full read repeats the final-test decision of state 16, so the step 12 review shows its waiting question while the twin is at the run.",
+      "observations": {
+        "now": {
+          "12-model_choice current": [
+            {
+              "index": 34,
+              "buildIndex": 34,
+              "anchor": "now",
+              "check": "text",
+              "build": "Which model do you choose, given the errors and their intervals?",
+              "reference": "Do you adopt this decision?"
+            },
+            {
+              "index": 37,
+              "buildIndex": 37,
+              "anchor": "now",
+              "check": "text",
+              "build": "The linear model",
+              "reference": "I adopt this decision"
+            },
+            {
+              "index": 38,
+              "buildIndex": 38,
+              "anchor": "now",
+              "check": "text",
+              "build": "The first variant · penalty chosen by nested cross-validation",
+              "reference": "Change something"
+            },
+            {
+              "index": 39,
+              "buildIndex": 39,
+              "anchor": "now",
+              "check": "text",
+              "build": "The second variant · an Explainable Boosting Machine",
+              "reference": "Explain first"
+            },
+            {
+              "index": null,
+              "buildIndex": 40,
+              "anchor": "now",
+              "check": "structure",
+              "build": "li[data-option]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "li",
+                "classes": [],
+                "data": [
+                  "data-option"
+                ],
+                "values": {},
+                "text": "The mean baseline"
+              },
+              "referenceRecord": null
+            }
+          ],
+          "12-model_choice review": [
+            {
+              "index": null,
+              "buildIndex": 21,
+              "anchor": "now",
+              "check": "structure",
+              "build": "p.ht-who",
+              "reference": null,
+              "buildRecord": {
+                "tag": "p",
+                "classes": [
+                  "ht-who"
+                ],
+                "data": [],
+                "values": {},
+                "text": "The chat waits for"
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 22,
+              "anchor": "now",
+              "check": "structure",
+              "build": "h3.ht-question[data-question=]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "h3",
+                "classes": [
+                  "ht-question"
+                ],
+                "data": [
+                  "data-question"
+                ],
+                "values": {
+                  "data-question": ""
+                },
+                "text": ""
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 23,
+              "anchor": "now",
+              "check": "structure",
+              "build": "span[data-verbatim]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "span",
+                "classes": [],
+                "data": [
+                  "data-verbatim"
+                ],
+                "values": {},
+                "text": "Do you adopt this decision?"
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 24,
+              "anchor": "now",
+              "check": "structure",
+              "build": "ul.ht-opts[data-options]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "ul",
+                "classes": [
+                  "ht-opts"
+                ],
+                "data": [
+                  "data-options"
+                ],
+                "values": {},
+                "text": ""
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 25,
+              "anchor": "now",
+              "check": "structure",
+              "build": "li.ht-opts-lead",
+              "reference": null,
+              "buildRecord": {
+                "tag": "li",
+                "classes": [
+                  "ht-opts-lead"
+                ],
+                "data": [],
+                "values": {},
+                "text": "Answers offered in the chat:"
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 26,
+              "anchor": "now",
+              "check": "structure",
+              "build": "li[data-option]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "li",
+                "classes": [],
+                "data": [
+                  "data-option"
+                ],
+                "values": {},
+                "text": "I adopt this decision"
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 27,
+              "anchor": "now",
+              "check": "structure",
+              "build": "li[data-option]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "li",
+                "classes": [],
+                "data": [
+                  "data-option"
+                ],
+                "values": {},
+                "text": "Change something"
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 28,
+              "anchor": "now",
+              "check": "structure",
+              "build": "li[data-option]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "li",
+                "classes": [],
+                "data": [
+                  "data-option"
+                ],
+                "values": {},
+                "text": "Explain first"
+              },
+              "referenceRecord": null
+            }
+          ]
+        },
+        "document": {
+          "12-model_choice": [
+            {
+              "index": 75,
+              "buildIndex": 75,
+              "anchor": "now",
+              "check": "text",
+              "build": "Which model do you choose, given the errors and their intervals?",
+              "reference": "Do you adopt this decision?"
+            },
+            {
+              "index": 78,
+              "buildIndex": 78,
+              "anchor": "now",
+              "check": "text",
+              "build": "The linear model",
+              "reference": "I adopt this decision"
+            },
+            {
+              "index": 79,
+              "buildIndex": 79,
+              "anchor": "now",
+              "check": "text",
+              "build": "The first variant · penalty chosen by nested cross-validation",
+              "reference": "Change something"
+            },
+            {
+              "index": 80,
+              "buildIndex": 80,
+              "anchor": "now",
+              "check": "text",
+              "build": "The second variant · an Explainable Boosting Machine",
+              "reference": "Explain first"
+            },
+            {
+              "index": null,
+              "buildIndex": 81,
+              "anchor": "now",
+              "check": "structure",
+              "build": "li[data-option]",
+              "reference": null,
+              "buildRecord": {
+                "tag": "li",
+                "classes": [],
+                "data": [
+                  "data-option"
+                ],
+                "values": {},
+                "text": "The mean baseline"
+              },
+              "referenceRecord": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ticket": 556,
+      "ownerDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7382366847",
+      "provisionalDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586",
+      "reason": "Accepted under option C as pause phase, these records are a product gap. At sealed state 6 the full read serves the success-criterion choice with no proposal, while the twin awaits words on its proposal, as its named pause read for the 20 percent criterion does. The step 5 review is captured on the same state.",
+      "observations": {
+        "now": {
+          "06-success_criterion current": [
+            {
+              "index": 23,
+              "buildIndex": 23,
+              "anchor": "now",
+              "check": "text",
+              "build": "Which error (MAE by default, or RMSE), and which minimum reduction of the baseline's error, would make the model worth using?",
+              "reference": "Do you adopt this decision?"
+            },
+            {
+              "index": 26,
+              "buildIndex": 26,
+              "anchor": "now",
+              "check": "text",
+              "build": "5% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.95 E mpg.",
+              "reference": "I adopt this decision"
+            },
+            {
+              "index": 27,
+              "buildIndex": 27,
+              "anchor": "now",
+              "check": "text",
+              "build": "10% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.90 E mpg.",
+              "reference": "Change something"
+            },
+            {
+              "index": 28,
+              "buildIndex": 28,
+              "anchor": "now",
+              "check": "text",
+              "build": "20% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.80 E mpg.",
+              "reference": "Explain first"
+            },
+            {
+              "index": 73,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "details",
+                "classes": [
+                  "ht-p"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy",
+                  "data-stage"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 74,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "summary[data-focus-id]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "What your answer will change"
+              }
+            }
+          ],
+          "05-error_metric review": [
+            {
+              "index": 23,
+              "buildIndex": 23,
+              "anchor": "now",
+              "check": "text",
+              "build": "Which error (MAE by default, or RMSE), and which minimum reduction of the baseline's error, would make the model worth using?",
+              "reference": "Do you adopt this decision?"
+            },
+            {
+              "index": 26,
+              "buildIndex": 26,
+              "anchor": "now",
+              "check": "text",
+              "build": "5% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.95 E mpg.",
+              "reference": "I adopt this decision"
+            },
+            {
+              "index": 27,
+              "buildIndex": 27,
+              "anchor": "now",
+              "check": "text",
+              "build": "10% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.90 E mpg.",
+              "reference": "Change something"
+            },
+            {
+              "index": 28,
+              "buildIndex": 28,
+              "anchor": "now",
+              "check": "text",
+              "build": "20% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.80 E mpg.",
+              "reference": "Explain first"
+            },
+            {
+              "index": 73,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "details",
+                "classes": [
+                  "ht-p"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy",
+                  "data-stage"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 74,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "summary[data-focus-id]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "What your answer will change"
+              }
+            }
+          ]
+        },
+        "document": {
+          "06-success_criterion": [
+            {
+              "index": 64,
+              "buildIndex": 61,
+              "anchor": "now",
+              "check": "text",
+              "build": "Which error (MAE by default, or RMSE), and which minimum reduction of the baseline's error, would make the model worth using?",
+              "reference": "Do you adopt this decision?"
+            },
+            {
+              "index": 67,
+              "buildIndex": 64,
+              "anchor": "now",
+              "check": "text",
+              "build": "5% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.95 E mpg.",
+              "reference": "I adopt this decision"
+            },
+            {
+              "index": 68,
+              "buildIndex": 65,
+              "anchor": "now",
+              "check": "text",
+              "build": "10% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.90 E mpg.",
+              "reference": "Change something"
+            },
+            {
+              "index": 69,
+              "buildIndex": 66,
+              "anchor": "now",
+              "check": "text",
+              "build": "20% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.80 E mpg.",
+              "reference": "Explain first"
+            },
+            {
+              "index": 114,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "details",
+                "classes": [
+                  "ht-p"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy",
+                  "data-stage"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 115,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "summary[data-focus-id]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "What your answer will change"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

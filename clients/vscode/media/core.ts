@@ -307,6 +307,7 @@
   /** Send one whitelisted, validated message to the extension. */
   function send(message: Record<string, unknown> & { type: string }): boolean {
     const { type, ...fields } = message;
+    if (state.init.reviewer && type === "run_panel_write") return false;
     const valid = P().validateIncoming(P().envelope(type, fields));
     if (!valid || !api) {
       diagnostics.dropped += 1;
@@ -620,8 +621,7 @@
       }
       root.textContent = "";
       append(root, [...out, liveRegion()]);
-      // Reviewer mode: no write control, except the handoff export (decision CA.9).
-      if (state.init.reviewer) for (const node of root.querySelectorAll('[data-write]:not([data-write="export"])')) node.remove();
+      if (state.init.reviewer) for (const node of root.querySelectorAll("[data-write]")) node.remove();
       nameRest(root);
       cardTables(root);
       if (Hypotrail.terms && typeof Hypotrail.terms.place === "function") Hypotrail.terms.place(root);
@@ -693,6 +693,8 @@
         if (THEMES.includes(m.theme)) uiState.set("theme", m.theme === "auto" ? undefined : m.theme);
         state.init = {
           stage: m.stage, reviewer: m.reviewer, learningLayer: m.learningLayer, chatInsert: m.chatInsert, task: m.task,
+          canSwitch: m.canSwitch === true,
+          writesAvailable: m.writesAvailable === true,
           marimo: m.marimo || null, language: m.language || "auto",
           panelContract: Number.isInteger(m.panelContract) ? m.panelContract : null,
           surface: m.surface === "whatif" ? "whatif" : "panel",

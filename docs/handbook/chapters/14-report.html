@@ -142,5 +142,11 @@ uv run python -m hypotrail report --study runs/chinook --out runs/chinook-report
 <p>The handoff pack keeps the recorded Decisions, their provenance, cited results and the remaining limits. Both files appear together in a fresh directory outside the Study. The receipt gives their digests from the same Write sequence. A direct handoff records an Exposure when it cites the final Comparison. Both delivery options require the current Write sequence and check it under the writer lock before gathering evidence.</p>
 <p>Publishing a handoff requires an exclusive directory rename on the target filesystem. If another process creates the destination during publication, the command refuses it and leaves the directory intact.</p>
 <p>If the success criterion was revised after the final test opened, the lesson labels the conclusion exploratory and the handoff carries the warning under Limits.</p>
+<p>A new delivery receipt includes the absolute output directory in its <code>directory</code> field and digest. The panel shows each receipt’s status under Tools → Deliverables. It receives the identifier, file names and digests, while the path stays in the receipt. Open file verifies the recorded digest and displays up to 2 MiB of UTF-8 text in a read-only editor. Receipts recorded without a directory still list their files and status. The same read is available with <code>journey --study DIR --part=delivery-file --receipt SHA256 --file-name NAME --json</code>.</p>
 <pre><code>uv run python -m hypotrail report --study DIR --handoff --out NEW_DIR --read-sequence N</code></pre>
 </div>
+
+<p class="sub2">Delivery read refusals</p>
+<div class="tblwrap"><table class="tbl" id="delivery-read-refusals"><thead><tr><th>Case</th><th>Code</th><th>Exit</th><th>Stage</th><th>Details</th></tr></thead><tbody>
+<tr data-code="DELIVERY_FILE_UNAVAILABLE" data-exit="2" data-stage="journey" data-details=""><td>The delivery read cannot verify the requested receipt and file</td><td><code>DELIVERY_FILE_UNAVAILABLE</code></td><td>2</td><td><code>journey</code></td><td>None</td></tr>
+</tbody></table></div>

@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
-from ...core import artifacts, canonical, decisions, deliverables as delivery, explorations, journey as guide, study_write, write_journal
+from ...core import artifacts, canonical, decisions, deliverables as delivery, deviations, explorations, journey as guide, study_write, write_journal
 from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fill, fmt_number, parse_path
 from ...core.errors import IntegrityError, InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
@@ -378,6 +378,7 @@ def read(
     study: Path, spec: Mapping, workload: Mapping, *, part: str, since: int | None, language: str,
     step: str = "current", value: str | None = None, marked_preparation: bool = False, training_execution: bool = False,
     quality_part: str | None = None, at_sequence: int | None = None, opening_history: bool = False,
+    automatic_progress: bool = False, delegation: bool = False,
 ) -> dict:
     """Read the framing pause from the frozen declaration and the Study's Write journal."""
     card_step = None
@@ -602,11 +603,7 @@ def read(
     elif step in _REVIEW_POSITIONS:
         review = {**steps, "current": {"step": step, "n": _REVIEW_POSITIONS[step]}, "total": len(content["engine"])}
         if step == _SUCCESS_CRITERION:
-            measure_history = decisions.history(study, question_id=f"journey:{_ERROR_METRIC}")
-            _, applied = guide.step_decisions(measure_history)
-            spoken = applied.get(_ERROR_METRIC)
-            measure = error_measure(declaration, spoken["option_id"] if spoken is not None else None)
-            context, templates = _criterion_pause(declaration, measure, value)
+            context, templates = _criterion_pause(declaration, _review_measure(study, declaration), value)
         elif step == _FEATURE_AVAILABILITY:
             context, templates = _feature_review(spec, declaration, value)
         elif step == _ERROR_METRIC:
@@ -843,10 +840,85 @@ def read(
         }
         if claim is not None:
             claim = {**claim, "conclusion": {**claim["conclusion"], "status": "exploratory"}}
+    automation = {}
+    review_message = None
+    mode = guide.automation_mode(study, spec) if not automatic_progress and part in ("pause", "path", "all") else None
+    if mode is not None:
+        waiting = guide.automation_review_queue(decisions.history(study))
+        step_ids = [record["question_id"].removeprefix("journey:") for record in waiting]
+        if waiting:
+            words = copy["audience"]["guide_status"]
+            names = copy["audience"]["decision_words"]
+            review_message = words["automatic_to_review"].format(decisions=", ".join(names.get(item, item) for item in step_ids))
+            if step == "current" and part in ("pause", "all"):
+                review_step = step_ids[0]
+                review_row = next(row for row in steps["list"] if row["step"] == review_step)
+                proxy = waiting[0]
+                revision_id = spec["revision"]
+                alternatives = _automatic_review_alternatives(study, spec, declaration, journal, proxy, copy)
+                review = {
+                    "restatement": words["automatic_review"].format(decision=names.get(review_step, review_step)),
+                    "review": True, "cited_ids": [proxy["decision_id"]], **alternatives,
+                }
+                recorded = proxy["question"].rsplit("\n\n", 1)[0]
+                if proxy["option"] != guide.adoption_label():
+                    recorded = proxy["option"]
+                templates = {"value": {"id": proxy["option_id"], "words": recorded}}
+                pause = guide.enrich(guide.pause({**steps, "current": review_row}, revision_id, review), templates, lambda *_: None)
+                pause["automatic_review"] = True
+            elif part == "pause" and step == step_ids[0] and value is not None:
+                proxy = waiting[0]
+                if step == _MODEL_CHOICE:
+                    alternatives = _automatic_review_alternatives(study, spec, declaration, journal, proxy, copy)
+                    choice = next((option for option in alternatives.get("alternatives", ()) if option["id"] == value), None)
+                    pause = None
+                    if choice is not None:
+                        if restatement := choice.get("review_restatement"):
+                            context = {"restatement": restatement, "review": True, "cited_ids": proxy["cited_ids"]}
+                            templates = {"value": {"id": value, "words": restatement}}
+                        else:
+                            context, templates = _guide_restated(value, proxy["cited_ids"])
+                        row = next(step_row for step_row in steps["list"] if step_row["step"] == step)
+                        pause = guide.enrich(guide.pause({**steps, "current": row}, spec["revision"], context), templates, lambda *_: None)
+                if pause and pause["kind"] == "decision":
+                    pause["automatic_review"] = True
+                    pause["cited_ids"] = list(dict.fromkeys([*pause["cited_ids"], proxy["decision_id"]]))
+                    for option in pause["options"]:
+                        option["recommended"] = False
+        automation["automation"] = {"mode": mode, "to_review": [
+            {"step": item, "decision_id": record["decision_id"]} for item, record in zip(step_ids, waiting)
+        ], "message": review_message}
+    hold_message = None
+    if part in ("path", "all", "pause"):
+        delegated = {record["decision_id"] for record in decisions.records(study) if record.get("source") == guide.DELEGATED_SOURCE}
+        holds = {}
+        for item in deviations.in_force(study):
+            if item.get("source") == guide.CONDITION_SOURCE:
+                holds.setdefault(item["cited_ids"][0], []).append({
+                    "label": "your condition on hold", "text": item["text"],
+                    "declared_deviation_id": item["declared_deviation_id"],
+                })
+        held_names = []
+        for row in steps["list"]:
+            decision = row.get("decision") or {}
+            identifier = decision.get("decision_id")
+            if identifier in delegated:
+                decision["basis"] = "delegated"
+            if identifier in holds:
+                row["holds"] = holds[identifier]
+                held_names.append(row["name"])
+        if held_names:
+            hold_message = copy["audience"]["guide_status"]["open_holds"].format(decisions=", ".join(held_names))
+            if step == "current" and part in ("pause", "all"):
+                frame = guide.pause(steps, spec["revision"], {"availability": "blocked"})
+                pause = guide.enrich(frame, {"digest": [hold_message]}, lambda *_: None)
+    if delegation and pause is not None:
+        pause["delegable"] = step == "current" and value is None and guide.can_delegate(pause)
     return {
         "schema_version": "journey/1",
         "language": language,
         "write_sequence": sequence,
+        **automation,
         "steps": steps,
         "pause": pause,
         **({"revisable_criterion": current_criterion} if part == "pause" and step == _SUCCESS_CRITERION and current_criterion else {}),
@@ -868,7 +940,8 @@ def read(
         **delivery_empty,
         "pills": {
             # The chat's read (`--part pause`) keeps its bound: the limits and points come with the path's parts.
-            "defensible": claims.defensible(steps, declaration, final_pill, copy, detailed=part in ("path", "all")),
+            "defensible": claims.defensible(steps, declaration, final_pill, copy, detailed=part in ("path", "all"),
+                                            automatic_review=review_message, held_conditions=hold_message),
             "mode": "guided",
             "final_test": final_pill,
         },
@@ -888,6 +961,59 @@ def _guide_restated(value_id: str, cited_ids: Sequence[str] = ()) -> tuple[guide
     sentence from its caller. The read holds no restatement; `journey answer --restatement` records the guide's.
     """
     return {"restatement_by": "guide", "cited_ids": list(cited_ids)}, {"value": {"id": value_id, "words": ""}}
+
+
+def _review_measure(study, declaration) -> str:
+    history = decisions.history(study, question_id=f"journey:{_ERROR_METRIC}")
+    _, applied = guide.step_decisions(history)
+    spoken = applied.get(_ERROR_METRIC)
+    return error_measure(declaration, spoken["option_id"] if spoken is not None else None)
+
+
+def _automatic_review_alternatives(study, spec, declaration, journal, proxy, copy) -> guide.PauseContext:
+    step = proxy["question_id"].removeprefix("journey:")
+    selected = proxy["option_id"]
+    if step == _MODEL_CHOICE:
+        from . import comparison_steps as late
+
+        # A previous review may reopen Development work. The original Model choice
+        # can still be reviewed against the comparisons actually cited by the proxy.
+        comparisons = {
+            entry["tabular"]["models"]["candidate"]["configuration"]
+            for entry in late_records(study)
+            if entry["comparison_id"] in proxy["cited_ids"]
+            and entry.get("tabular", {}).get("models", {}).get("control", {}).get("configuration") == late.BASELINE
+        }
+        if late.LINEAR not in comparisons:
+            return {}
+        variants = [kind for kind in declaration["variant_kinds"] if kind in comparisons]
+        restatements = copy["comparison_work"]["model_choice"]["restatements"]
+        return {"alternatives": [
+            {
+                "id": name, "label": choice_label(name, variants, copy), "value": name,
+                **({"review_restatement": restatements[name]} if name in restatements and name != late.LINEAR else {}),
+            }
+            for name in (late.LINEAR, *variants, late.BASELINE) if name != selected
+        ]}
+    if step == _SUCCESS_CRITERION:
+        measure = _review_measure(study, declaration)
+        return {"alternatives": [
+            choice for choice in criterion_choices(declaration, measure) if criterion_id(choice["value"]) != selected
+        ]}
+    if step == _ERROR_METRIC:
+        context, _ = _measure_review(declaration, selected)
+    elif step == _FEATURE_AVAILABILITY:
+        context, _ = _feature_review(spec, declaration)
+    elif step == _PREPARATION:
+        context, _ = _preparation_review(study, spec, declaration, journal, None, marked_only=True)
+    elif step == _MODEL_VARIANT:
+        context, _ = _variant_review(study, spec, declaration)
+    else:
+        return {}
+    return {
+        "alternatives": [choice for choice in context.get("alternatives", []) if choice["id"] != selected],
+        **({"choice_max": context["choice_max"]} if "choice_max" in context else {}),
+    }
 
 
 def _feature_review(spec, workload, value: str | None = None) -> tuple[guide.PauseContext, guide.PauseTemplates]:
@@ -1427,9 +1553,7 @@ def _final_test_pause(spec, workload, declaration, offer, copy):
     if offer["configuration"] != late.LINEAR:
         # The fixed sentence names the linear model: another chosen model is restated by the guide (owner decision "A").
         context, guided = _guide_restated(FINAL_TEST_VALUE, [offer["attempt"]])
-        # No option is recommended for the guide's sentence, so the digest gives no "Recommended: …" line either.
-        digest = [guide_copy["decision_summary"][_FINAL_TEST]]
-        return context, {**templates, **guided, "digest": digest, "proposal": None}, values
+        return context, {**templates, **guided, "proposal": None}, values
     return {"restatement": restatement, "cited_ids": [offer["attempt"]]}, templates, values
 
 
@@ -2576,7 +2700,7 @@ def _criterion_pause(
     value = next(choice["value"] for choice in criterion_options(workload, measure) if str(choice["value"]["min_share"]) == selected)
     words = copy["criterion"]
     metric = words[f"{measure}_term"].split(" (", 1)[0].lower()
-    proposal = "default_proposal" if value["min_share"] == 0.1 else "alternate_proposal"
+    proposal = "default_proposal" if measure == "rmse" or value["min_share"] == 0.1 else "alternate_proposal"
     bar = value.get("business_max_error")
     business = "" if bar is None else words[f"{proposal}_business"].format(
         business_bar=fmt_number(bar, "f1"), unit=workload["target_unit"],

@@ -270,3 +270,39 @@ def test_variant_choice_id_requires_an_ordered_sequence(selection):
 
     with pytest.raises(ValueError, match="ordered selection"):
         variant_choice_id(DECLARATION, selection)
+
+
+def test_development_variants_pause_keeps_its_full_content_within_7000_bytes(tmp_path, monkeypatch):
+    from _parity_late_walk import late_walk_development_study, walk
+    from _study_helpers import run_cli
+
+    study = late_walk_development_study(tmp_path, monkeypatch)
+
+    class VariantsReached(Exception):
+        pass
+
+    def check_variants(state, read):
+        assert (read["steps"]["current"] or {}).get("step") not in {"final_test", "conclusion"}
+        if state != "12-model_variant-pause":
+            return
+
+        reads = {}
+        for step in ("current", "model_variant"):
+            code, raw, err = run_cli("journey", "--study", study, "--part", "pause", "--step", step, "--json")
+            assert code == 0 and err == ""
+            assert len(raw.encode("utf-8")) <= 7_000
+            reads[step] = json.loads(raw)
+
+        code, all_parts, err = run_cli("journey", "--study", study, "--part", "all", "--json")
+        assert code == 0 and err == ""
+        full = json.loads(all_parts)
+        current = reads["current"]
+        assert current["pause"] == reads["model_variant"]["pause"] == full["pause"]
+        assert current["steps"]["moments"] == full["steps"]["moments"]
+        assert current["steps"]["moments"]
+        assert any(option.get("description") for option in current["pause"]["options"] if option["id"] == "adopt")
+        raise VariantsReached
+
+    with pytest.raises(VariantsReached):
+        for _ in walk(study, check_variants):
+            pass

@@ -30,11 +30,29 @@ export async function startChrome(t: TestContext): Promise<string | undefined> {
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10 });
   });
   return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(undefined), START_MS);
     const done = (address: string | undefined) => {
       clearTimeout(timer);
+      clearInterval(checkProfile);
       resolve(address);
     };
+    const timer = setTimeout(() => done(undefined), START_MS);
+    // Chromium also publishes the socket in its private profile, even without the stderr banner.
+    const checkProfile = setInterval(() => {
+      let published: string;
+      try {
+        published = fs.readFileSync(path.join(profile, "DevToolsActivePort"), "utf8");
+      } catch {
+        return; // The browser has not published the file yet; the stderr listener still runs.
+      }
+      const [port, endpoint] = published.split(/\r?\n/);
+      if (
+        /^[1-9]\d{0,4}$/.test(port)
+        && Number(port) <= 65535
+        && /^\/devtools\/browser\/[a-zA-Z0-9-]+$/.test(endpoint)
+      ) {
+        done(`ws://127.0.0.1:${port}${endpoint}`);
+      }
+    }, 50);
     try {
       chrome = spawn(CHROME, ["--headless", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--disable-gpu", "about:blank"], { stdio: ["ignore", "ignore", "pipe"], detached: true });
     } catch {
