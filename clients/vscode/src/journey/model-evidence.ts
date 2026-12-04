@@ -9,12 +9,12 @@ function groups(items: unknown, kind: "feature" | "period") {
       const group = fields(cell);
       if (kind === "feature") {
         const { n, small_cell, value, mean_residual } = group;
-        return n >= 30 && !small_cell ? { n, value, mean_residual } : { n, small_cell: true };
+        return n >= 30 && !small_cell ? { n, value, mean_residual } : { value, n, small_cell: true };
       }
       const { n_rows, small_count, value } = group;
       const mean = group.models?.linear?.mean_residual;
       return n_rows >= 30 && !small_count ? { n_rows, value, models: { linear: { mean_residual: mean } } }
-        : { n_rows, small_count: true };
+        : { value, n_rows, small_count: true };
     }) };
   });
 }

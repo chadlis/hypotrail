@@ -9,6 +9,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { chartPage, chartSlice, differences, fixture, matching, section, state, type Projected } from "./journey-charts";
 import { CHARTS_B_CONTEXT, CHARTS_C_STATES, CHARTS_C_VARIANTS } from "./parity-golden";
+import { modelEvidence } from "../src/journey/model-evidence";
 
 const texts = (elements: Projected[], tag = "text") => elements.filter((e) => e.tag === tag).map((e) => e.text);
 
@@ -227,4 +228,67 @@ test("each chart of steps 10 and 11 has the old component's markup, its other ch
   }
   assert.deepEqual(Object.keys(actual).sort(), Object.keys(GOLDEN).sort());
   for (const key of Object.keys(GOLDEN)) assert.equal(actual[key], GOLDEN[key], key);
+});
+
+test("the bias by period stays not available on the live panel's Evidence of the engine's periods", async (t) => {
+  // The live panel's Evidence carries the engine's periods under `diagnostics.residuals_by` of diag.regression's record, the
+  // linear model's, which is also variants.period's result. The old renderer reads only `models["fit.linear"].by_period`.
+  const evaluate = await chartPage(t);
+  const chartState = state("11-model_variant-done");
+  const question = chartState.card.questions.find((q: any) => q.id === "variants.period");
+  const id = question.resultId;
+  const band = (value: string, mean: number) => ({ value, n_rows: 80, small_count: false, models: { linear: { mean_residual: mean } } });
+  chartState.values = modelEvidence({ values: { bySlot: { "diag.regression": id }, byId: { [id]: { diagnostics: { unit: "mpg", by_feature: [],
+    residuals_by: [{ column: "model_year", groups: [band("70-72", -2.46), band("81-82", 5.27)] }] } } } } }).values;
+  question.chartData = null;
+  assert.equal(chartState.values.bySlot["diag.regression"], id);
+  const drawn = await section(evaluate, chartState, "variants.period");
+  assert.deepEqual(drawn.map((e) => [e.tag, e.classes, e.text]), [
+    ["div", ["sc-chart"], ""], ["p", ["sc-unavailable"], "Chart not available in this version."]]);
+});
+
+test("the residual chart draws no group under the small-cell bound of the engine's diagnostics", async (t) => {
+  const evaluate = await chartPage(t);
+  const chartState = state("11-model_variant");
+  const question = chartState.card.questions.find((q: any) => q.id === "variants.shape");
+  const id = "development-linear";
+  chartState.values = { byId: { [id]: { diagnostics: { unit: "mpg", by_feature: [{ column: "weight", groups: [
+    { value: "a", n: 12, mean_residual: 9 }, { value: "b", n: 40, mean_residual: -8, small_cell: true },
+    { value: "c", n: 60, mean_residual: -1 }, { value: "d", n: 60, mean_residual: 1 }, { value: "e", n: 30, mean_residual: 2 },
+  ] }] } } }, bySlot: { "diag.regression": id } };
+  question.resultId = id;
+  question.chartData = { column: "weight" };
+  const drawn = await section(evaluate, chartState, "variants.shape");
+  assert.ok(drawn.some((e) => e.data.includes("data-residual-feature")));
+  assert.equal(drawn.filter((e) => e.tag === "circle").length, 3);
+  assert.deepEqual(texts(drawn).filter((x) => /^\d$/.test(x)), ["1", "2", "3"]);
+});
+
+test("the live panel's Evidence keeps a small group's value and count only, as the engine's chart data does", () => {
+  const read = { values: { bySlot: { "diag.regression": "linear" }, byId: { linear: { diagnostics: { unit: "mpg",
+    by_feature: [{ column: "weight", binned: true, groups: [{ value: "a", n: 6, mean_residual: 9, mae: 9, small_cell: true },
+      { value: "b", n: 60, mean_residual: 1, mae: 2, small_cell: false }] }],
+    residuals_by: [{ column: "model_year", groups: [{ value: "70", n_rows: 5, small_count: true, models: { linear: { mean_residual: 4 } } }] }],
+  } } } } };
+  const diagnostics = (modelEvidence(read).values.byId as any).linear.diagnostics;
+  assert.deepEqual(diagnostics.by_feature[0].groups, [{ value: "a", n: 6, small_cell: true }, { value: "b", n: 60, mean_residual: 1 }]);
+  assert.deepEqual(diagnostics.residuals_by[0].groups, [{ value: "70", n_rows: 5, small_count: true }]);
+});
+
+test("the residual chart falls back as the old one did: to horsepower for a column it lacks, and draws a single group", async (t) => {
+  // stepcharts.js residualByFeature at 4ef4925: the named column, else horsepower, else a binned column, else the first; no
+  // lower bound on the groups drawn.
+  const evaluate = await chartPage(t);
+  const chartState = state("11-model_variant");
+  const question = chartState.card.questions.find((q: any) => q.id === "variants.shape");
+  const id = "development-linear";
+  chartState.values = { byId: { [id]: { diagnostics: { unit: "mpg", by_feature: [
+    { column: "weight", groups: [{ value: "a", n: 60, mean_residual: 1 }, { value: "b", n: 60, mean_residual: 2 }] },
+    { column: "horsepower", groups: [{ value: "a", n: 60, mean_residual: 1 }, { value: "b", n: 6, mean_residual: 2, small_cell: true }] },
+  ] } } }, bySlot: { "diag.regression": id } };
+  question.resultId = id;
+  question.chartData = { column: "acceleration" };
+  const drawn = await section(evaluate, chartState, "variants.shape");
+  assert.ok(texts(drawn).includes("horsepower"), JSON.stringify(drawn.map((e) => e.text)));
+  assert.equal(drawn.filter((e) => e.tag === "circle").length, 1);
 });

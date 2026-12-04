@@ -942,12 +942,11 @@ type StepchartsNamespace = {
     const m = diagnostics || obj(obj(v.models)['fit.linear']);
     const feats = arr(m.by_feature).filter((f: any) => arr(f.groups).length > 1);
     const want = feature || q.chartData?.column;
-    const f = want ? feats.find((x: any) => x.column === want)
-      : feats.find((x: any) => x.column === 'horsepower') || feats.find((x: any) => x.binned) || feats[0];
+    const f = feats.find((x: any) => x.column === want) || feats.find((x: any) => x.column === 'horsepower')
+      || feats.find((x: any) => x.binned) || feats[0];
     if (!f) return [unavailable()];
     const g = arr(f.groups).filter((group) => ok(group.mean_residual)
       && (!diagnostics || (group.n >= 30 && !group.small_cell)));
-    if (g.length < 2) return [unavailable()];
     const lim = Math.max(...g.map((x: any) => Math.abs(x.mean_residual)), 0.5) * 1.2;
     const Y = (e: any) => 80 - (e / lim) * 62;
     const X = (i: any) => 46 + ((i + 0.5) * 244) / g.length;
@@ -968,11 +967,9 @@ type StepchartsNamespace = {
     let unit = q.chartData ? q.chartData.unit : '';
     if (!groups || !groups.length) {
       const v = valuesOf(ctx, q.resultId, q.source.slot || 'diag.regression');
-      const period = arr(v?.diagnostics?.residuals_by)[0];
       const bp = v && obj(obj(v.models)['fit.linear']).by_period;
-      groups = period ? arr(period.groups).filter((group) => group.n_rows >= 30 && !group.small_count)
-        .map((group) => ({ value: group.value, mean_residual: group.models?.linear?.mean_residual })) : arr(bp?.groups);
-      unit = v?.diagnostics?.unit || v?.unit || '';
+      groups = bp ? arr(bp.groups) : [];
+      unit = v ? v.unit : '';
     }
     groups = groups.filter((x: any) => ok(x.mean_residual));
     if (!groups.length) return [unavailable()];
