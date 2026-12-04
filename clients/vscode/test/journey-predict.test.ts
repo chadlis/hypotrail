@@ -1,11 +1,10 @@
 // T36: "Predict before you look" (spec 5.6). The learning layer's local store (the companion's test/localstore.test.js at 4ef4925,
-// ported), the host's answer to `learn_set`, the prediction block against the twin's elements, and the leak test: a planted answer
-// is found in the extension's globalState and nowhere in the CLI's process arguments or the Study folder.
+// ported), the host's answer to `learn_set`, and the prediction block against the twin's elements. The leak test of spec 5.6 runs
+// the real CLI on a real Study: tests/test_journey_predict_leak.py with test/predict-leak-e2e.ts.
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
-import * as path from "node:path";
 import type { Outcome } from "../src/bridge";
 import { journeyReceiver } from "../src/journey/controller";
 import * as store from "../src/journey/localstore";
@@ -325,46 +324,6 @@ test("the webview's kept state names the focused prediction control without the 
     assert.ok(!value.includes(`${question}:`), value);
     assert.ok(!/"no"|:no\b/.test(value), value);
   }
-});
-
-// --- the leak test of spec 5.6 ----------------------------------------------------------------------------------------------
-
-function filesUnder(folder: string): string[] {
-  return fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(folder, entry.name);
-    return entry.isDirectory() ? filesUnder(full) : [full];
-  });
-}
-
-test("a planted answer is kept in globalState and found in no process argument of the CLI and in no file of the Study", async (t) => {
-  const planted = { question: "regression.model_choice.zq_planted_question", choice: "zq_planted_answer" };
-  const state = predicting("14-model_choice-pause", (s) => {
-    s.predictions.push({ id: planted.question, step: "model_choice", question: "A planted question?", reveal: null, available: false,
-      choices: [{ id: planted.choice, label: "Planted" }, { id: "not_sure", label: "Not sure" }] });
-  });
-  const [study] = workspace(t, ["auto_mpg"]);
-  const m = memento();
-  useLearnMemento(m);
-  t.after(() => useLearnMemento(null));
-  const calls = recorder(t, success(state), success(state), success(state));
-  await openStudyRoute({ study });
-  await settle();
-  const panel = panelOf();
-  panel.send({ v: 2, type: "ready" });
-  panel.send({ v: 2, type: "learn_set", key: "prediction", id: planted.question, value: planted.choice });
-  await settle();
-  panel.send({ v: 2, type: "refresh" });
-  await settle();
-  const states = panel.updates.filter((message: any) => message.type === "learn_state") as Record<string, any>[];
-  assert.deepEqual(states.at(-1)!.predictions, { [planted.question]: planted.choice });
-  assert.deepEqual(m.get(store.KEYS.predictions, {}), { [store.studyKey(study)]: { [planted.question]: planted.choice } });
-  assert.ok(calls.length >= 2, "the panel read the Study again");
-  for (const call of calls) {
-    const argv = [call.program, ...call.args].join(" ");
-    assert.ok(!argv.includes("zq_planted"), argv);
-  }
-  for (const file of filesUnder(study)) assert.ok(!fs.readFileSync(file, "utf8").includes("zq_planted"), file);
-  assert.ok(!JSON.stringify(m.updates).includes(study), "no path is stored");
 });
 
 test("the page view's Now draws the prediction block of the step that waits, as the twin places it, and none with the layer off", async (t) => {
