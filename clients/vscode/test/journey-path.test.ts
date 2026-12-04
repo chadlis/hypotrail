@@ -22,7 +22,8 @@ async function studyPage(t: TestContext, address: string, state: JourneyState) {
   await settle();
   const panel = panelOf();
   const page = await livePage(t, address, panel, panel.documents[0], 800, 850);
-  await until(page.evaluate, `document.querySelector('[data-block="path"]')`);
+  // The loading skeleton also holds a "path" section, busy until the snapshot is drawn.
+  await until(page.evaluate, `document.querySelector('[data-block="path"]:not([aria-busy])')`);
   return page;
 }
 
