@@ -1,0 +1,734 @@
+{
+ "card": {
+  "n": 12,
+  "name": "Model choice",
+  "questions": [
+   {
+    "chart": "per_fold_dots",
+    "chartData": null,
+    "id": "choice.best",
+    "n": 1,
+    "otherCharts": [
+     {
+      "chart": "paired_intervals",
+      "resultId": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7",
+      "resultRevision": 57,
+      "slot": "evaluate.regression",
+      "status": "answered"
+     }
+    ],
+    "resultId": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7",
+    "source": {
+     "key": null,
+     "kind": "result",
+     "slot": "evaluate.regression"
+    },
+    "status": "answered",
+    "text": "Which configuration errs least, and is the gap larger than the noise?"
+   },
+   {
+    "chart": "one_se_rule",
+    "chartData": null,
+    "id": "choice.simplest",
+    "n": 2,
+    "otherCharts": [],
+    "resultId": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7",
+    "source": {
+     "key": null,
+     "kind": "result",
+     "slot": "evaluate.regression"
+    },
+    "status": "answered",
+    "text": "Which is the simplest configuration within one standard error of the best?"
+   }
+  ],
+  "step": "model_choice"
+ },
+ "nextAction": {
+  "kind": "await_user_words"
+ },
+ "running": false,
+ "snapshot": {
+  "caseDisplay": {
+   "columns": {
+    "acceleration": {
+     "en": "acceleration",
+     "fr": "accélération"
+    },
+    "car_name": {
+     "en": "car name",
+     "fr": "nom de la voiture"
+    },
+    "cylinders": {
+     "en": "cylinders",
+     "fr": "cylindres"
+    },
+    "displacement": {
+     "en": "displacement",
+     "fr": "cylindrée"
+    },
+    "horsepower": {
+     "en": "horsepower",
+     "fr": "puissance"
+    },
+    "model_year": {
+     "en": "model year",
+     "fr": "année du modèle"
+    },
+    "mpg": {
+     "en": "mpg",
+     "fr": "mpg"
+    },
+    "origin": {
+     "en": "origin",
+     "fr": "origine"
+    },
+    "weight": {
+     "en": "weight",
+     "fr": "poids"
+    }
+   }
+  },
+  "decisions": {
+   "conclusion": {
+    "basis": null,
+    "delegationScope": null,
+    "featureBasis": null,
+    "reason": null,
+    "status": "open",
+    "userWords": null,
+    "value": ""
+   },
+   "error_metric": {
+    "basis": "endorsed",
+    "delegationScope": null,
+    "featureBasis": null,
+    "reason": null,
+    "status": "confirmed",
+    "userWords": "I adopt this decision",
+    "value": "{\"metric\":\"mae\"}"
+   },
+   "feature_availability": {
+    "basis": "endorsed",
+    "delegationScope": null,
+    "featureBasis": {
+     "discussed": [
+      "acceleration",
+      "cylinders",
+      "displacement",
+      "horsepower",
+      "origin",
+      "weight"
+     ]
+    },
+    "reason": null,
+    "status": "confirmed",
+    "userWords": "I adopt this decision",
+    "value": "{\"uncertain_excluded\":[\"acceleration\"],\"available_at_prediction\":[\"cylinders\",\"displacement\",\"horsepower\",\"origin\",\"weight\"]}"
+   },
+   "final_test": {
+    "basis": null,
+    "delegationScope": null,
+    "featureBasis": null,
+    "reason": null,
+    "status": "open",
+    "userWords": null,
+    "value": ""
+   },
+   "model_choice": {
+    "basis": null,
+    "delegationScope": null,
+    "featureBasis": null,
+    "reason": null,
+    "status": "proposed",
+    "userWords": null,
+    "value": "fit.linear"
+   },
+   "model_variant": {
+    "basis": "endorsed",
+    "delegationScope": null,
+    "featureBasis": null,
+    "reason": null,
+    "status": "confirmed",
+    "userWords": "I adopt this decision",
+    "value": "{\"variants\":[{\"kind\":\"tuned\",\"question\":\"Does a ridge penalty chosen by nested cross-validation predict with a smaller error than the unpenalised linear model?\"},{\"family\":\"ebm\",\"kind\":\"family\",\"question\":\"Does a readable non-linear model predict with a smaller error by following what the linear model misses: the shape of horsepower and weight?\"}]}"
+   },
+   "prediction_time": {
+    "basis": "endorsed",
+    "delegationScope": null,
+    "featureBasis": null,
+    "reason": null,
+    "status": "confirmed",
+    "userWords": "I adopt this decision",
+    "value": "When technical characteristics are fixed, before measuring fuel efficiency"
+   },
+   "preprocessing": {
+    "basis": "endorsed",
+    "delegationScope": null,
+    "featureBasis": null,
+    "reason": null,
+    "status": "confirmed",
+    "userWords": "I adopt this decision",
+    "value": "{\"caps\":{},\"data_contingent\":false,\"log_transform\":[\"horsepower\"],\"missing\":\"none\",\"motivated_by\":[\"c985c7d9a5d39ad77c5e2b2f75248c632167edf7255747822e92a8be3802c22e\"],\"rare_category_min_rows\":0,\"target_looks_before\":0}"
+   },
+   "split": {
+    "basis": "endorsed",
+    "delegationScope": null,
+    "featureBasis": null,
+    "reason": null,
+    "status": "confirmed",
+    "userWords": "I adopt this decision",
+    "value": "{\"folds\":5,\"method\":\"temporal_folds\",\"seed\":20261017}"
+   },
+   "success_criterion": {
+    "basis": "endorsed",
+    "delegationScope": null,
+    "featureBasis": null,
+    "reason": null,
+    "status": "confirmed",
+    "userWords": "I adopt this decision",
+    "value": "{\"business_max_error\":4.5,\"metric\":\"mae_reduction\",\"min_share\":0.1}"
+   }
+  },
+  "ledger": {
+   "configurations": {
+    "reference": true,
+    "tried": 3
+   },
+   "finalTest": {
+    "max": 1,
+    "openings": 0
+   },
+   "targetLooks": {
+    "eda": 9,
+    "sample": 1,
+    "total": 10
+   },
+   "variants": {
+    "max": 3,
+    "remaining": 1,
+    "used": 2
+   }
+  },
+  "proposals": [
+   {
+    "dataContingent": false,
+    "decisionId": "model_choice",
+    "decisionTitle": "Choose the model",
+    "evidence": [
+     "evaluate.regression",
+     "diag.regression"
+    ],
+    "holds": [],
+    "motivatedBy": [],
+    "origin": {
+     "channel": "chat"
+    },
+    "proposalId": "p_8",
+    "resolvedNotes": [],
+    "restatement": "You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows.",
+    "revision": 60,
+    "value": "fit.linear"
+   }
+  ],
+  "task": "regression"
+ },
+ "source": {
+  "note": "Synthetic chart state: the old panel inputs of the English twin at this tape, not a kept read of the new CLI.",
+  "screen": "12-model_choice",
+  "tape": "14-model_choice-pause",
+  "twin_index_sha256": "d44421bf0aad8e9e50e1bf71a160a1a7e598014304223906bb642c64ae9b2932"
+ },
+ "values": {
+  "byId": {
+   "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7": {
+    "bootstrap": {
+     "level": 0.95,
+     "method": "paired percentile bootstrap over validation rows",
+     "replicates": 2000,
+     "seed": 20261017
+    },
+    "candidate": "fit.linear",
+    "comparisons": {
+     "fit.variant": {
+      "mae": {
+       "high": 0.03509920743889044,
+       "low": -0.06043809437402103,
+       "point": -0.01237238608328628
+      },
+      "reference": "fit.linear",
+      "rmse": {
+       "high": 0.04015696955949287,
+       "low": -0.04994679484981516,
+       "point": -0.0031894253845203835
+      }
+     },
+     "fit.variant:2": {
+      "mae": {
+       "high": -0.11927533062174471,
+       "low": -0.48845923409477304,
+       "point": -0.2954508423674267
+      },
+      "reference": "fit.linear",
+      "rmse": {
+       "high": -0.08060736100254924,
+       "low": -0.5149756963693606,
+       "point": -0.2831194489932667
+      }
+     }
+    },
+    "deltas": {
+     "fit.linear": {
+      "mae": {
+       "high": -2.962045859596586,
+       "low": -3.965386759546768,
+       "point": -3.4711084159252765
+      },
+      "rmse": {
+       "high": -3.3245791291392526,
+       "low": -4.238022660378992,
+       "point": -3.7868804499288338
+      }
+     },
+     "fit.variant": {
+      "mae": {
+       "high": -2.988011639285627,
+       "low": -3.96383296881455,
+       "point": -3.483480802008563
+      },
+      "rmse": {
+       "high": -3.3392991225273554,
+       "low": -4.229472483617443,
+       "point": -3.790069875313354
+      }
+     },
+     "fit.variant:2": {
+      "mae": {
+       "high": -3.271670817983644,
+       "low": -4.262570329696456,
+       "point": -3.766559258292703
+      },
+      "rmse": {
+       "high": -3.5788663447399345,
+       "low": -4.5500133769535,
+       "point": -4.0699998989221005
+      }
+     }
+    },
+    "evaluation": "out_of_fold",
+    "intervals": {
+     "fit.baseline": {
+      "mae": {
+       "high": 7.697166860506893,
+       "low": 6.637951043387196
+      },
+      "rmse": {
+       "high": 9.219875095287385,
+       "low": 8.042188611612294
+      }
+     },
+     "fit.linear": {
+      "mae": {
+       "high": 4.032473746020412,
+       "low": 3.3687475969113576
+      },
+      "rmse": {
+       "high": 5.2735423421270005,
+       "low": 4.407229557516486
+      }
+     },
+     "fit.variant": {
+      "mae": {
+       "high": 4.018502830570469,
+       "low": 3.3518341763550423
+      },
+      "rmse": {
+       "high": 5.27824431013393,
+       "low": 4.393552744455177
+      }
+     },
+     "fit.variant:2": {
+      "mae": {
+       "high": 3.7219218549193736,
+       "low": 3.091436633733763
+      },
+      "rmse": {
+       "high": 5.00891318227013,
+       "low": 4.089327199577906
+      }
+     }
+    },
+    "model_selection": {
+     "advice": {
+      "code": "may_continue",
+      "largest_difference": 0.29452218406794567,
+      "noise": 0.6767860745809605,
+      "stop": false,
+      "text": "At least one variant differs from the candidate by more than the noise between folds. Another variant is possible within the budget, each one counted.",
+      "texts": {
+       "en": "At least one variant differs from the candidate by more than the noise between folds. Another variant is possible within the budget, each one counted.",
+       "fr": "Au moins une variante diffère du candidat de plus que le bruit entre les plis. Une autre variante reste possible dans le budget, chacune comptée."
+      }
+     },
+     "available": true,
+     "best": "fit.variant:2",
+     "budget": {
+      "declared": 2,
+      "legacy": false,
+      "max": 3,
+      "remaining": 1,
+      "used": 2
+     },
+     "configurations": [
+      {
+       "complexity": [
+        0,
+        5,
+        1
+       ],
+       "difference": null,
+       "family": "linear",
+       "kind": "candidate",
+       "mean": 3.6992577377631988,
+       "per_fold": [
+        3.1068420761562083,
+        3.7903021447646195,
+        2.401755806326241,
+        2.9403730737663025,
+        6.257015587802624
+       ],
+       "question": null,
+       "sd": 1.5133396689882703,
+       "se": 0.6767860745809605,
+       "slot": "fit.linear",
+       "within_one_se": true,
+       "words": null
+      },
+      {
+       "complexity": [
+        0,
+        5,
+        1
+       ],
+       "difference": {
+        "against": "fit.linear",
+        "definition": "per-fold paired difference (this configuration minus the candidate), mean plus or minus one standard error",
+        "high": 0.01862502955621162,
+        "low": -0.042795607251482064,
+        "mean": -0.012085288847635222,
+        "sd": 0.06867035956166438,
+        "se": 0.03071031840384684,
+        "within_fold_noise": true
+       },
+       "family": "linear",
+       "kind": "tuned",
+       "mean": 3.6871724489155637,
+       "per_fold": [
+        3.0660250199527335,
+        3.6765901436336454,
+        2.4287320761810207,
+        2.942190373451682,
+        6.322324631358738
+       ],
+       "question": "Does a ridge penalty chosen by nested cross-validation predict with a smaller error than the unpenalised linear model?",
+       "sd": 1.5385572464827206,
+       "se": 0.6880637180820525,
+       "slot": "fit.variant",
+       "within_one_se": true,
+       "words": "penalty chosen by nested cross-validation"
+      },
+      {
+       "complexity": [
+        1,
+        5,
+        1
+       ],
+       "difference": {
+        "against": "fit.linear",
+        "definition": "per-fold paired difference (this configuration minus the candidate), mean plus or minus one standard error",
+        "high": -0.1201743584017396,
+        "low": -0.4688700097341517,
+        "mean": -0.29452218406794567,
+        "sd": 0.38985358991891933,
+        "se": 0.17434782566620607,
+        "within_fold_noise": false
+       },
+       "family": "ebm",
+       "kind": "family",
+       "mean": 3.4047355536952537,
+       "per_fold": [
+        2.672019069288725,
+        3.007617996997379,
+        2.4403830695222166,
+        3.1060482160569824,
+        5.797609416610964
+       ],
+       "question": "Does a readable non-linear model predict with a smaller error by following what the linear model misses: the shape of horsepower and weight?",
+       "sd": 1.36378251231456,
+       "se": 0.60990208081216,
+       "slot": "fit.variant:2",
+       "within_one_se": true,
+       "words": "an Explainable Boosting Machine"
+      }
+     ],
+     "direction": "lower",
+     "folds": 5,
+     "metric": "mae",
+     "note": "Development evidence: every configuration is compared on the same out-of-fold predictions of the development rows. The fold standard errors ignore the overlap of the folds' training rows (Bengio & Grandvalet 2004), so they understate the noise: the advice errs towards stopping late, not early. The final test, opened once, is not affected by this choice.",
+     "one_se": {
+      "best": "fit.variant:2",
+      "bound": 4.014637634507414,
+      "pick": "fit.linear",
+      "se_of_best": 0.60990208081216,
+      "simplicity": "the linear family first, then fewer features, then a stronger penalty; a tie keeps the candidate",
+      "source": "Hastie, Tibshirani & Friedman (2009), The Elements of Statistical Learning, 2nd ed., §7.10 (the one-standard-error rule)",
+      "text": "The one-standard-error rule keeps the simplest configuration whose mean is within one standard error of the best one.",
+      "texts": {
+       "en": "The one-standard-error rule keeps the simplest configuration whose mean is within one standard error of the best one.",
+       "fr": "La règle d'une erreur type retient la configuration la plus simple dont la moyenne est à moins d'une erreur type de la meilleure."
+      }
+     },
+     "optimism": {
+      "configurations": 3,
+      "estimate": 0.04086048109733111,
+      "method": "mean over folds of (the fold's best configuration minus the configuration best on the mean), in the direction of the metric",
+      "metric": "mae",
+      "note": "Approximate: an estimate of how much the best mean owes to having chosen it among these configurations.",
+      "per_fold": [
+       0,
+       0,
+       0.03862726319597565,
+       0.16567514229067992,
+       0
+      ],
+      "source": "Tibshirani & Tibshirani (2009), A bias correction for the minimum error rate in cross-validation, Annals of Applied Statistics 3(2): 822-829",
+      "text": "Choosing the best of several configurations on the same folds flatters it: the optimism is the average gap, fold by fold, between that fold's best configuration and the one chosen.",
+      "texts": {
+       "en": "Choosing the best of several configurations on the same folds flatters it: the optimism is the average gap, fold by fold, between that fold's best configuration and the one chosen.",
+       "fr": "Choisir la meilleure de plusieurs configurations sur les mêmes plis la flatte : l'optimisme est l'écart moyen, pli par pli, entre la meilleure configuration du pli et celle retenue."
+      }
+     },
+     "trials": 3
+    },
+    "models": {
+     "fit.baseline": {
+      "mae": 7.164709319770103,
+      "max_abs_residual": 25.188627450980395,
+      "mean_residual": -0.009971451959180606,
+      "median_abs_residual": 6.630708661417323,
+      "n": 318,
+      "rmse": 8.621543492814155
+     },
+     "fit.linear": {
+      "mae": 3.6936009038448265,
+      "max_abs_residual": 16.711098250909796,
+      "mean_residual": 0.2388479886809899,
+      "median_abs_residual": 2.9328468198066195,
+      "n": 318,
+      "rmse": 4.834663042885321
+     },
+     "fit.variant": {
+      "mae": 3.6812285177615403,
+      "max_abs_residual": 17.065164268143857,
+      "mean_residual": 0.26055478429775514,
+      "median_abs_residual": 2.9384568183094117,
+      "n": 318,
+      "rmse": 4.831473617500801
+     },
+     "fit.variant:2": {
+      "mae": 3.3981500614774,
+      "max_abs_residual": 18.272609167433917,
+      "mean_residual": 0.17977954472792332,
+      "median_abs_residual": 2.662071842738894,
+      "n": 318,
+      "rmse": 4.551543593892054
+     }
+    },
+    "n": 318,
+    "note": "The model is chosen on these out-of-fold predictions of the development rows: these errors are development evidence, not independent evidence of future error. No model was refitted.",
+    "reference": "fit.baseline",
+    "residual_definition": "residual = observed minus predicted; a positive residual means the model predicted too low; the mean residual is the bias",
+    "residuals": {
+     "fit.baseline": {
+      "max": 25.188627450980395,
+      "mean": -0.009971451959180606,
+      "median": -0.7881889763779526,
+      "min": -15.630708661417323,
+      "n": 318,
+      "q05": -11.630708661417323,
+      "q25": -6.788188976377953,
+      "q75": 5.764607843137256,
+      "q95": 15.588627450980393,
+      "sd": 8.635125658801751
+     },
+     "fit.linear": {
+      "max": 16.711098250909796,
+      "mean": 0.2388479886809899,
+      "median": -0.15335602629211564,
+      "min": -12.674721003705994,
+      "n": 318,
+      "q05": -6.492738983856754,
+      "q25": -3.0072366113786524,
+      "q75": 2.690657712537246,
+      "q95": 8.777353542537536,
+      "sd": 4.836369849805148
+     },
+     "fit.variant": {
+      "max": 17.065164268143857,
+      "mean": 0.26055478429775514,
+      "median": -0.2875472719069254,
+      "min": -12.78287214444613,
+      "n": 318,
+      "q05": -6.350206006157103,
+      "q25": -3.1300825189196386,
+      "q75": 2.85048356571326,
+      "q95": 8.823833077523068,
+      "sd": 4.832046359245476
+     },
+     "fit.variant:2": {
+      "max": 18.272609167433917,
+      "mean": 0.17977954472792332,
+      "median": -0.37220357698694073,
+      "min": -11.458459981311378,
+      "n": 318,
+      "q05": -5.8741456791620275,
+      "q25": -2.8277250596758834,
+      "q75": 2.240125282114737,
+      "q95": 8.929028594486164,
+      "sd": 4.555159528958999
+     }
+    },
+    "residuals_by": [
+     {
+      "binned": true,
+      "binning": "5 out-of-fold quantile bins",
+      "column": "model_year",
+      "groups": [
+       {
+        "models": {
+         "fit.baseline": {
+          "mae": 6.502326947937478,
+          "mean_residual": -5.189998824773769
+         },
+         "fit.linear": {
+          "mae": 3.1125615594872134,
+          "mean_residual": -2.4589994672661475
+         },
+         "fit.variant": {
+          "mae": 3.0748349718943624,
+          "mean_residual": -2.2438823029862496
+         },
+         "fit.variant:2": {
+          "mae": 2.7243007790816245,
+          "mean_residual": -2.155835342094637
+         }
+        },
+        "n_rows": 67,
+        "small_count": false,
+        "value": "70 to 72 year (19xx)"
+       },
+       {
+        "models": {
+         "fit.baseline": {
+          "mae": 6.6229081364829385,
+          "mean_residual": -5.53194750656168
+         },
+         "fit.linear": {
+          "mae": 3.6368040219041684,
+          "mean_residual": -2.7039714399538988
+         },
+         "fit.variant": {
+          "mae": 3.54835229535715,
+          "mean_residual": -2.758273639959517
+         },
+         "fit.variant:2": {
+          "mae": 2.9548343393734924,
+          "mean_residual": -2.709009005463907
+         }
+        },
+        "n_rows": 75,
+        "small_count": false,
+        "value": "73 to 75 year (19xx)"
+       },
+       {
+        "models": {
+         "fit.baseline": {
+          "mae": 5.765426643098184,
+          "mean_residual": -1.3338341635866955
+         },
+         "fit.linear": {
+          "mae": 2.138804791148997,
+          "mean_residual": -0.9524897817378364
+         },
+         "fit.variant": {
+          "mae": 2.1479176186400886,
+          "mean_residual": -1.019943463068548
+         },
+         "fit.variant:2": {
+          "mae": 2.1147864703369117,
+          "mean_residual": -0.9472810214527074
+         }
+        },
+        "n_rows": 49,
+        "small_count": false,
+        "value": "76 to 77 year (19xx)"
+       },
+       {
+        "models": {
+         "fit.baseline": {
+          "mae": 7.456409412727152,
+          "mean_residual": 4.455604727216586
+         },
+         "fit.linear": {
+          "mae": 4.142419574271561,
+          "mean_residual": 2.9445091318484597
+         },
+         "fit.variant": {
+          "mae": 4.1646623956706295,
+          "mean_residual": 2.9065155281829664
+         },
+         "fit.variant:2": {
+          "mae": 4.2229138477852945,
+          "mean_residual": 2.7163381810185063
+         }
+        },
+        "n_rows": 77,
+        "small_count": false,
+        "value": "78 to 80 year (19xx)"
+       },
+       {
+        "models": {
+         "fit.baseline": {
+          "mae": 9.787082352941177,
+          "mean_residual": 9.634627450980393
+         },
+         "fit.linear": {
+          "mae": 5.389908386179753,
+          "mean_residual": 5.268985577135032
+         },
+         "fit.variant": {
+          "mae": 5.451266711989174,
+          "mean_residual": 5.324851854479981
+         },
+         "fit.variant:2": {
+          "mae": 4.9536417714471215,
+          "mean_residual": 4.840905373327421
+         }
+        },
+        "n_rows": 50,
+        "small_count": false,
+        "value": "81 to 82 year (19xx)"
+       }
+      ],
+      "min_group_rows": 30
+     }
+    ],
+    "target": "mpg",
+    "unit": "mpg"
+   }
+  },
+  "bySlot": {
+   "evaluate.regression": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7"
+  }
+ }
+}

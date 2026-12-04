@@ -2,8 +2,8 @@ import * as path from "node:path";
 import { createHash } from "node:crypto";
 import { COPIED, deliver, labelOf, template, type About } from "./ask";
 import type { Outcome } from "../bridge";
-import { modelEvidence } from "./model-evidence";
 import { protocol, type PanelMessage } from "./protocol";
+import { chartEvidence } from "./chart-evidence";
 import type { PanelWrite } from "./handlers/writes";
 
 export function servesLegacyPanel(result: Outcome): boolean {
@@ -109,7 +109,8 @@ export function journeyReceiver(
     }
     if (revision !== sequenceOf(result)) return;
     if (answer?.outcome === "success" && sequenceOf(answer) === revision) {
-      send("view_data", { view, revision, model: view === "evidence" ? modelEvidence(answer.object) : answer.object });
+      const model = view === "evidence" && result.outcome === "success" ? chartEvidence(answer.object, result.object) : answer.object;
+      send("view_data", { view, revision, model });
     } else {
       send("load_error", { view, message: view === "data" ? "The Data preview could not be read." : "The Evidence could not be read.", detail: "" });
     }

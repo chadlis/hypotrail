@@ -455,14 +455,25 @@ def _strata(x: Evidence) -> dict:
     }
 
 
-def f_split_sealed(x: Evidence) -> Fill:
-    values = {"sealed": x.sealed_value(), "development": x.dev_value()}
-    data = _strata(x)
+def _sealed_draw(x: Evidence) -> Mapping | None:
     draw = _case_display(x).get("sealed_draw")
     # A replay can use the same Case with another assignment. The declared draw describes only its pinned assignment.
-    if draw and draw["memberships_sha256"] == x.declaration["memberships"]["sha256"]:
-        values["bins"] = _derived(x, x.workload_id, "sealed_draw_bins", draw["bins"], "int")
+    return draw if draw and draw["memberships_sha256"] == x.declaration["memberships"]["sha256"] else None
+
+
+def _drawn_strata(x: Evidence) -> dict:
+    data = _strata(x)
+    draw = _sealed_draw(x)
+    if draw:
         data.update(method=draw["method"], bins=draw["bins"], strata=draw["strata"])
+    return data
+
+
+def f_split_sealed(x: Evidence) -> Fill:
+    values = {"sealed": x.sealed_value(), "development": x.dev_value()}
+    data = _drawn_strata(x)
+    if data["strata"] is not None:
+        values["bins"] = _derived(x, x.workload_id, "sealed_draw_bins", data["bins"], "int")
         return _fill(variant="strata", values=values, chart_data=data)
     return _fill(variant="recorded", values=values, chart_data=data)
 
@@ -890,16 +901,19 @@ def f_variants_period(x: Evidence) -> Fill:
     }, words={"column": _column(item["column"]), "unit": x.unit})
 
 
+def _old_slot(x: Evidence, name: str) -> str:
+    """The old engine's slot of a Configuration: the linear model, the reference, or a variant by its adopted position."""
+    variants = x.variants()
+    position = variants.index(name) if name in variants else 0
+    return _SLOT.get(name) or ("fit.variant" if position == 0 else f"fit.variant:{position + 1}")
+
+
 def _model_name(x: Evidence, name: str, *, capital: bool = False) -> str:
     from .journey import choice_label
 
     if capital:
         return choice_label(name, x.variants(), x.copy["python"])
-    words = x.copy["python"]["audience"]["model_words"]
-    variants = x.variants()
-    position = variants.index(name) if name in variants else 0
-    slot = _SLOT.get(name) or ("fit.variant" if position == 0 else f"fit.variant:{position + 1}")
-    return words.get(slot, name)
+    return x.copy["python"]["audience"]["model_words"].get(_old_slot(x, name), name)
 
 
 def _criterion_verdict(x: Evidence, name: str | None) -> dict | None:
@@ -924,6 +938,31 @@ def _selection(x: Evidence):
     if not selection or not selection.get("one_se") or "linear" not in comparisons or x.measure is None:
         return None
     return selection, comparisons
+
+
+def _selection_chart(x: Evidence, selection: Mapping, comparisons: Mapping) -> dict:
+    """The Model choice charts' aggregates, in the old `model_selection` shape: each Configuration by its old slot, with
+    the point the one-standard-error rule compares, its fold errors and its paired difference with the linear model."""
+    from .target_exploration import MIN_GROUP_ROWS
+
+    measure, by_fold = x.measure, selection["configurations"]
+    # A fold under the small-cell bound would give an error from a handful of rows: no fold is drawn then.
+    large = all(fold["n_rows"] >= MIN_GROUP_ROWS for folds in by_fold.values() for fold in folds)
+    differences = selection.get("differences") or {}
+    configurations = []
+    for name, folds in by_fold.items():
+        difference = differences.get(name)
+        configurations.append({
+            "slot": _old_slot(x, name), "mean": comparisons[name]["tabular"]["models"]["candidate"][measure],
+            "per_fold": [fold[measure] for fold in folds] if large else [],
+            "difference": None if difference is None else {
+                "against": _old_slot(x, difference["against"]),
+                **{key: difference[key] for key in ("mean", "low", "high")},
+            },
+        })
+    one_se = selection["one_se"]
+    return {"measure": measure, "result_id": comparisons["linear"]["comparison_id"], "configurations": configurations,
+            "one_se": {"best": _old_slot(x, one_se["best"]), "pick": _old_slot(x, one_se["pick"]), "bound": one_se["bound"]}}
 
 
 def f_choice_best(x: Evidence) -> Fill:
@@ -954,7 +993,7 @@ def f_choice_best(x: Evidence) -> Fill:
         variant = "within" if (selection.get("differences") or {}).get(best, {}).get("within_fold_noise") else "beyond"
     return _fill(variant=variant, slot=linear_record["comparison_id"], values=cited,
                  words={"best_name": _model_name(x, best, capital=True), "unit": x.unit},
-                 verdict=_criterion_verdict(x, best),
+                 verdict=_criterion_verdict(x, best), chart_data=_selection_chart(x, selection, comparisons),
                  other_charts=[_other(x, linear_record["comparison_id"], "paired_intervals", "evaluate.regression")])
 
 
@@ -973,15 +1012,16 @@ def f_choice_simplest(x: Evidence) -> Fill:
         "bound": _record(source, "selection.one_se.bound", one_se["bound"], "f2"),
         "se": _record(source, "selection.one_se.se_of_best", one_se["se_of_best"], "f2"),
         "n_within": _derived(x, source, "within_one_se", within, "int"),
-    }, words={"unit": x.unit}, verdict=_criterion_verdict(x, one_se["pick"]))
+    }, words={"unit": x.unit}, verdict=_criterion_verdict(x, one_se["pick"]),
+                 chart_data=_selection_chart(x, selection, comparisons))
 
 
 def f_final_what(x: Evidence) -> Fill:
     values = {"sealed": x.sealed_value()}
     chosen = x.chosen()
     if chosen:
-        return _fill(variant="chosen", values=values, words={"model_name": _model_name(x, chosen)}, chart_data=_strata(x))
-    return _fill(variant="unchosen", values=values, chart_data=_strata(x))
+        return _fill(variant="chosen", values=values, words={"model_name": _model_name(x, chosen)}, chart_data=_drawn_strata(x))
+    return _fill(variant="unchosen", values=values, chart_data=_drawn_strata(x))
 
 
 def f_conclusion_beat(x: Evidence) -> Fill:
@@ -1010,6 +1050,8 @@ def f_conclusion_beat(x: Evidence) -> Fill:
         # The criterion's bound on the final test (#306, item 5): the minimum share below the final reference's error.
         "final_bound": (1 - x.criterion["min_share"]) * reference if x.criterion else None,
     }
+    # The panel names the chosen Configuration as the old panel did, by its old slot.
+    data["slot"] = _old_slot(x, configuration)
     return _fill(variant="beats" if mine < reference else "loses", slot=record["comparison_id"], values=cited,
                  words={"model_name": _model_name(x, configuration), "unit": x.unit}, chart_data=data)
 
@@ -1019,6 +1061,7 @@ def f_conclusion_criterion(x: Evidence) -> Fill:
     if final is None or x.criterion is None:
         return _pending()
     from .journey import criterion_assessment
+    from .target_exploration import MIN_GROUP_ROWS
 
     record, configuration = final
     assessed = criterion_assessment(x.criterion, record, configuration=configuration)
@@ -1051,6 +1094,10 @@ def f_conclusion_criterion(x: Evidence) -> Fill:
         cited["bar"] = x.declared("brief.current_method_error.value", bar, "f1")
         cited["final"] = _record(source, f"tabular.models.candidate.{metric}", candidate[metric], "f2")
         extra["business"] = "met" if candidate[metric] <= bar + 1e-12 else "not_met"
+    extra["chart_data"] = {"result_id": source, "gain": assessed["gain"], "minimum": x.criterion["min_share"], "status": status}
+    # An interval from fewer sealed rows than the small-cell bound is not drawn.
+    if x.sealed >= MIN_GROUP_ROWS:
+        extra["chart_data"].update(low=assessed["low"], high=assessed["high"])
     return _fill(variant=variant, slot=source, values=cited, verdict=verdict, **extra)
 
 

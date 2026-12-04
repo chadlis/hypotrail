@@ -4184,7 +4184,63 @@
     "questions": [
      {
       "chart": "per_fold_dots",
-      "chart_data": null,
+      "chart_data": {
+       "configurations": [
+        {
+         "difference": null,
+         "mean": 7.3237,
+         "per_fold": [
+          10.1332,
+          7.14222,
+          4.28073,
+          10.0382,
+          5.02413
+         ],
+         "slot": "fit.linear"
+        },
+        {
+         "difference": {
+          "against": "fit.linear",
+          "high": 0.00802519,
+          "low": 0.0023026,
+          "mean": 0.0051639
+         },
+         "mean": 7.32886,
+         "per_fold": [
+          10.1383,
+          7.14219,
+          4.29639,
+          10.0382,
+          5.02919
+         ],
+         "slot": "fit.variant"
+        },
+        {
+         "difference": {
+          "against": "fit.linear",
+          "high": -0.137609,
+          "low": -0.622823,
+          "mean": -0.380216
+         },
+         "mean": 6.94348,
+         "per_fold": [
+          10.0964,
+          7.12906,
+          3.0661,
+          10.052,
+          4.37379
+         ],
+         "slot": "fit.variant:2"
+        }
+       ],
+       "measure": "mae",
+       "one_se": {
+        "best": "fit.variant:2",
+        "bound": 8.38007,
+        "pick": "fit.linear"
+       },
+       "result_id": "UUID"
+      },
       "cites": [
        {
         "name": "best_mean",
@@ -4314,7 +4370,63 @@
      },
      {
       "chart": "one_se_rule",
-      "chart_data": null,
+      "chart_data": {
+       "configurations": [
+        {
+         "difference": null,
+         "mean": 7.3237,
+         "per_fold": [
+          10.1332,
+          7.14222,
+          4.28073,
+          10.0382,
+          5.02413
+         ],
+         "slot": "fit.linear"
+        },
+        {
+         "difference": {
+          "against": "fit.linear",
+          "high": 0.00802519,
+          "low": 0.0023026,
+          "mean": 0.0051639
+         },
+         "mean": 7.32886,
+         "per_fold": [
+          10.1383,
+          7.14219,
+          4.29639,
+          10.0382,
+          5.02919
+         ],
+         "slot": "fit.variant"
+        },
+        {
+         "difference": {
+          "against": "fit.linear",
+          "high": -0.137609,
+          "low": -0.622823,
+          "mean": -0.380216
+         },
+         "mean": 6.94348,
+         "per_fold": [
+          10.0964,
+          7.12906,
+          3.0661,
+          10.052,
+          4.37379
+         ],
+         "slot": "fit.variant:2"
+        }
+       ],
+       "measure": "mae",
+       "one_se": {
+        "best": "fit.variant:2",
+        "bound": 8.38007,
+        "pick": "fit.linear"
+       },
+       "result_id": "UUID"
+      },
       "cites": [
        {
         "name": "bound",
@@ -4596,6 +4708,7 @@
        },
        "final_bound": 8.09172,
        "measure": "mae",
+       "slot": "fit.linear",
        "unit": "mpg"
       },
       "cites": [
@@ -4698,7 +4811,14 @@
      },
      {
       "chart": "criterion_gauge",
-      "chart_data": null,
+      "chart_data": {
+       "gain": 0.355418,
+       "high": 0.605026,
+       "low": 0.11594,
+       "minimum": 0.1,
+       "result_id": "UUID",
+       "status": "met"
+      },
       "cites": [
        {
         "name": "gain",

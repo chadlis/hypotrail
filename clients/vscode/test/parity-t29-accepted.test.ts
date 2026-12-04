@@ -278,21 +278,21 @@ test("the model-choice comparison rejects a changed last observation", () => {
   }), /12-model_choice current/);
 });
 
-test("a drawn chart is rejected on the build with the ticket that owns it", () => {
+test("every chart of steps 1 to 14 is compared like any other record, and one outside a numbered Now step is refused", () => {
   const wrapper = { ...record("div", "", { "data-chart": "folds" }), classes: ["sc-chart"] };
   const drawn = { ...record("svg", ""), classes: ["sc-svg"] };
   const reading = { ...record("div", ""), classes: ["sc-readx"], data: ["data-reading"] };
   const line = record("p", "What we see.");
   const heading = (step: number) => ({ ...record("h2", `Now · Step ${step}/14`), classes: ["sc-nowh"] });
   const reference = [wrapper, drawn, reading, line];
-  for (const [view, step, owner] of [
-    ["13-final_test current", 13, /Charts of steps 12 to 14.*T33b \(#444\)/],
-    ["12-model_choice review", 12, /Charts of steps 12 to 14.*T33b \(#444\)/],
-  ] as const) {
+  // The charts of steps 1 to 14 have landed (T31, T32, T33a, T33b): a chart of step 4, 9, 11, 12 or 13 is compared like any
+  // other record.
+  for (const [view, step] of [["13-final_test current", 13], ["12-model_choice review", 12]] as const) {
     const shown = [heading(step), ...reference];
-    assert.throws(() => observeT29ScopedDifferences("now", view, shown, shown), owner);
+    assert.deepEqual(observeT29ScopedDifferences("now", view, shown, shown), empty);
+    assert.deepEqual(observeT29ScopedDifferences("now", view, [heading(step), wrapper, reading, line], shown).differences
+      .map(({ check, build, reference }) => ({ check, build, reference })), [{ check: "structure", build: null, reference: "svg.sc-svg" }]);
   }
-  // The charts of steps 1 to 11 have landed (T31, T32, T33a): a chart of step 4, 9 or 11 is compared like any other record.
   const split = [heading(4), ...reference];
   assert.deepEqual(observeT29ScopedDifferences("now", "04-split current", split, split), empty);
   const exploration = [heading(9), ...reference];
@@ -306,10 +306,10 @@ test("a drawn chart is rejected on the build with the ticket that owns it", () =
   assert.deepEqual(observeT29ScopedDifferences("now", "04-split current", [heading(4), wrapper, reading, line], split).differences
     .map(({ check, build, reference }) => ({ check, build, reference })), [{ check: "structure", build: null, reference: "svg.sc-svg" }]);
   const document = [heading(12), ...reference];
-  assert.throws(() => observeT29ScopedDifferences("document", "12-model_choice", document, document), /T33b \(#444\)/);
+  assert.deepEqual(observeT29ScopedDifferences("document", "12-model_choice", document, document), empty);
   assert.throws(() => observeT29ScopedDifferences("now", "04-split current", reference, reference), /outside a numbered Now step/);
 
-  // The empty chart slot is what the build draws until those tickets land.
+  // A chart outside a numbered Now step is set apart on both sides: the build may leave its slot empty.
   assert.deepEqual(observeT29ScopedDifferences("now", "04-split current", [wrapper, reading, line], reference), empty);
   const changed = observeT29ScopedDifferences("now", "04-split current", [wrapper, reading, record("p", "Changed.")], reference);
   assert.deepEqual(changed.differences, [
@@ -335,23 +335,25 @@ test("the picture of block 1 is compared with the twin's, record by record", () 
   ]);
 });
 
-test("a drawn chart is owned by the step of the Now card that shows it, not by the screen's number", () => {
+test("a chart on a review view is compared strictly whatever step its Now card shows", () => {
   const heading = (step: number) => ({ ...record("h2", `Now · Step ${step}/14`), classes: ["sc-nowh"] });
   const wrapper = { ...record("div", "", { "data-chart": "residual_by_feature" }), classes: ["sc-chart"] };
   const drawn = { ...record("svg", ""), classes: ["sc-svg"] };
   const reading = { ...record("div", ""), classes: ["sc-readx"], data: ["data-reading"] };
   const review = [heading(11), wrapper, drawn, reading];
   assert.deepEqual(observeT29ScopedDifferences("now", "09-train_eda review", review, review).differences, []);
-  // The same screen's chart under a step 12 heading belongs to T33b, whatever the screen's number.
+  // The same screen's chart under a step 12 heading is a chart of steps 12 to 14, compared strictly since T33b.
   const later = [heading(12), wrapper, drawn, reading];
-  assert.throws(() => observeT29ScopedDifferences("now", "09-train_eda review", later, later), /Charts of steps 12 to 14.*T33b \(#444\)/);
+  assert.deepEqual(observeT29ScopedDifferences("now", "09-train_eda review", later, later).differences, []);
+  assert.deepEqual(observeT29ScopedDifferences("now", "09-train_eda review", [heading(12), wrapper, reading], later).differences
+    .map(({ check, build, reference }) => ({ check, build, reference })), [{ check: "structure", build: null, reference: "svg.sc-svg" }]);
   const current = [heading(9), wrapper, drawn, reading];
   assert.deepEqual(observeT29ScopedDifferences("now", "09-train_eda current", current, current).differences, []);
 });
 
 test("the #555 and #561 product gaps stay on their ticket paths and out of the owner-slice list", () => {
   const gaps = manifest.provisionalProductGaps ?? [];
-  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561]);
+  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561]);
   // Every #561 record stays provisional under D-974 until the owner's sign-off at final review.
   for (const gap of gaps.filter(({ ticket }) => ticket === 561)) {
     assert.equal((gap as { provisionalDecision?: string }).provisionalDecision, "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586");
@@ -367,21 +369,31 @@ test("the #555 and #561 product gaps stay on their ticket paths and out of the o
     }
   }
   assert.deepEqual(counts, {
-    now: { "03-feature_availability review": 31, "04-split current": 31, "12-model_choice review": 12, "13-final_test current": 2,
+    now: { "03-feature_availability review": 31, "04-split current": 31, "12-model_choice review": 40, "13-final_test current": 30,
       "01-discover_data current": 120, "07-structural_eda review": 25, "08-preprocessing current": 25, "09-train_eda current": 54,
-      "09-train_eda review": 3, "10-models current": 3, "10-models review": 3, "11-model_variant current": 3 },
-    document: { "04-split": 31, "13-final_test": 2, "01-discover_data": 120, "08-preprocessing": 25, "09-train_eda": 54,
-      "10-models": 3, "11-model_variant": 3 },
+      "09-train_eda review": 3, "10-models current": 3, "10-models review": 3, "11-model_variant current": 3,
+      "12-model_choice current": 13 },
+    document: { "04-split": 31, "13-final_test": 30, "01-discover_data": 120, "08-preprocessing": 25, "09-train_eda": 54,
+      "10-models": 3, "11-model_variant": 3, "12-model_choice": 13 },
   });
   assert.throws(() => assertT29FinalScope(), new RegExp("#555: 2 provisional product observations, #555: 8 provisional product observations, "
     + "#561: 12 provisional product observations, #561: 327 provisional product observations, #561: 183 provisional product observations, "
-    + "#561: 18 provisional product observations"));
+    + "#561: 18 provisional product observations, #561: 110 provisional product observations"));
 });
 
 test("a #555 record keeps its order within its own list when merged with the listed records of its view", () => {
-  const key = (difference: ObservedView["differences"][number]) => difference.buildIndex ?? difference.index ?? 0;
   const gaps = manifest.provisionalProductGaps ?? [];
   const view = "12-model_choice review";
+  // A record the build lacks has no build position: it sorts just after the record before it in its own list.
+  const keys = new Map<ObservedView["differences"][number], number>();
+  for (const list of [manifest.scopes.now[view].differences, ...gaps.map(({ observations }) => observations.now[view] ?? [])]) {
+    let last = -1;
+    list.forEach((difference, position) => {
+      last = difference.buildIndex ?? last;
+      keys.set(difference, difference.buildIndex ?? last + (position + 1) / 1000);
+    });
+  }
+  const key = (difference: ObservedView["differences"][number]) => keys.get(difference) ?? 0;
   const inOrder = [...baseline[view].differences].sort((a, b) => key(a) - key(b));
   assert.notDeepEqual(inOrder, baseline[view].differences);
   assertT29AcceptedDifferences("now", { ...baseline, [view]: { differences: inOrder } });

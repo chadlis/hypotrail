@@ -439,6 +439,84 @@ def test_the_residual_chart_data_carries_the_widest_columns_groups_and_only_the_
     ]}
 
 
+class _Selected(_Planted):
+    """A Model choice planted as the aggregates of its development Comparisons: three Configurations on five folds."""
+
+    measure, criterion = "mae", None
+
+    def __init__(self, fold_rows=60):
+        super().__init__()
+        means = {"linear": 3.70, "ridge_nested_cv": 3.69, "ebm": 3.40}
+        self._comparisons = {name: {"comparison_id": f"comparison-{name}", "tabular": {"models": {
+            "candidate": {"configuration": name, "mae": mean, "rmse": mean + 1}, "control": {"mae": 7.2, "rmse": 9.0}}}}
+            for name, mean in means.items()}
+        folds = {"linear": [3.1, 3.8, 2.4, 2.9, 6.3], "ridge_nested_cv": [3.1, 3.7, 2.4, 2.9, 6.3], "ebm": [2.7, 3.0, 2.4, 3.1, 5.8]}
+        self._selection = {
+            "configurations": {name: [{"fold": k + 1, "n_rows": fold_rows, "mae": v, "rmse": v + 1} for k, v in enumerate(values)]
+                               for name, values in folds.items()},
+            "differences": {
+                "ridge_nested_cv": {"against": "linear", "mean": -0.01, "sd": 0.07, "se": 0.03, "low": -0.04, "high": 0.02,
+                                    "within_fold_noise": True},
+                "ebm": {"against": "linear", "mean": -0.29, "sd": 0.39, "se": 0.17, "low": -0.47, "high": -0.12,
+                        "within_fold_noise": False},
+            },
+            "one_se": {"pick": "linear", "best": "ebm", "bound": 4.01, "se_of_best": 0.61},
+        }
+
+    def selection(self):
+        return self._selection
+
+    def comparisons(self):
+        return self._comparisons
+
+    def variants(self):
+        return ("ridge_nested_cv", "ebm")
+
+
+def test_the_model_choice_charts_carry_the_selection_by_the_old_slots_until_the_evidence_is_read():
+    """Both Model choice charts draw from their chart data until the Evidence is read (D-661): each Configuration under
+    the old slot the panel names it by, the point the one-standard-error rule compares, its fold errors and its paired
+    difference with the linear model, and the rule's best, pick and bound."""
+    expected = {"measure": "mae", "result_id": "comparison-linear", "configurations": [
+        {"slot": "fit.linear", "mean": 3.70, "per_fold": [3.1, 3.8, 2.4, 2.9, 6.3], "difference": None},
+        {"slot": "fit.variant", "mean": 3.69, "per_fold": [3.1, 3.7, 2.4, 2.9, 6.3],
+         "difference": {"against": "fit.linear", "mean": -0.01, "low": -0.04, "high": 0.02}},
+        {"slot": "fit.variant:2", "mean": 3.40, "per_fold": [2.7, 3.0, 2.4, 3.1, 5.8],
+         "difference": {"against": "fit.linear", "mean": -0.29, "low": -0.47, "high": -0.12}},
+    ], "one_se": {"best": "fit.variant:2", "pick": "fit.linear", "bound": 4.01}}
+    for qid in ("choice.best", "choice.simplest"):
+        assert _question_of(_Selected(), qid)["chart_data"] == expected, qid
+    # A fold under the small-cell bound keeps no error of its own: no fold of any Configuration is drawn.
+    small = _question_of(_Selected(fold_rows=29), "choice.best")["chart_data"]
+    assert [row["per_fold"] for row in small["configurations"]] == [[], [], []]
+
+
+class _Concluded(_Selected):
+    """The opened final test planted as its Comparison's aggregates, the criterion a 10 % reduction of the mean error."""
+
+    def __init__(self, sealed=80):
+        super().__init__()
+        self.sealed = sealed
+        self.criterion = {"metric": "mae_reduction", "min_share": 0.1}
+        self._final = {"comparison_id": "comparison-final", "tabular": {
+            "models": {"candidate": {"configuration": "ebm", "mae": 2.88}, "control": {"configuration": "mean_baseline", "mae": 6.64}},
+            "relative_reductions": {"mae": {"point": 0.566, "low": 0.436, "high": 0.703}}}}
+
+    def final(self):
+        return self._final, "ebm"
+
+
+def test_the_conclusion_charts_name_the_chosen_model_by_its_old_slot_and_carry_the_criterion():
+    """The final charts draw the registered aggregates of the final Comparison: the chosen Configuration by the old slot the
+    panel names it by, and the criterion's reduction, its minimum and its interval when the sealed rows are not a small cell."""
+    beat = _question_of(_Concluded(), "conclusion.beat")["chart_data"]
+    assert beat["slot"] == "fit.variant:2" and beat["final"] == {"model": 2.88, "reference": 6.64, "result_id": "comparison-final"}
+    criterion = _question_of(_Concluded(), "conclusion.criterion")["chart_data"]
+    assert criterion == {"result_id": "comparison-final", "gain": 0.566, "minimum": 0.1, "status": "met", "low": 0.436, "high": 0.703}
+    small = _question_of(_Concluded(sealed=29), "conclusion.criterion")["chart_data"]
+    assert small == {"result_id": "comparison-final", "gain": 0.566, "minimum": 0.1, "status": "met"}
+
+
 def test_the_evidence_keeps_only_the_count_of_a_small_non_linearity_bin():
     from hypotrail.ml.tabular import step_cards
 
