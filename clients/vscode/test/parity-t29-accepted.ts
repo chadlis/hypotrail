@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import { BLOCKS, CHARTS, SCREENS, keptState, label, splitNumbers, type Difference, type DomRecord, type JourneyState } from "./parity-harness";
 import { withSince } from "./journey-states";
 
-type Scope = "now" | "document";
+type Scope = "now" | "document" | "path";
 type Position = { index: number | null; buildIndex: number | null; anchor: string | null; buildAnchor?: string | null };
 type ExactDifference =
   | (Position & { check: "structure"; build: string | null; reference: string | null;
@@ -23,12 +23,14 @@ export const t29PreOpeningViews: Record<Scope, readonly string[]> = {
     ...(openedStates.has(review ?? state) ? [] : [`${id} review`]),
   ]),
   document: SCREENS.filter(({ state }) => !openedStates.has(state)).map(({ id }) => id),
+  // The Path region of each review view: the view opens its step's review form.
+  path: SCREENS.filter(({ state, review }) => !openedStates.has(review ?? state)).map(({ id }) => `${id} review`),
 };
 
 const file = join(__dirname, "..", "..", "..", "..", "docs", "parity", "t29-accepted-differences.json");
 const { scopes, provisionalProductGaps = [] } = JSON.parse(readFileSync(file, "utf8")) as {
-  scopes: Record<Scope, Views>;
-  provisionalProductGaps?: { ticket: number; observations: Record<Scope, Record<string, ExactDifference[]>> }[];
+  scopes: Partial<Record<Scope, Views>>;
+  provisionalProductGaps?: { ticket: number; observations: Partial<Record<Scope, Record<string, ExactDifference[]>>> }[];
 };
 
 type StateLoader = (state: string) => JourneyState;
@@ -318,9 +320,10 @@ function merges(actual: ExactDifference[], lists: ExactDifference[][]): boolean 
 }
 
 export function assertT29AcceptedDifferences(scope: Scope, views: Views): void {
-  const expected = scopes[scope];
+  // The path scope has no list of accepted differences: each of its differences is a provisional product gap.
+  const expected = scopes[scope] ?? Object.fromEntries(t29PreOpeningViews[scope].map((name) => [name, { differences: [] }]));
   const required = new Set(t29PreOpeningViews[scope]);
-  const gapViews = provisionalProductGaps.map(({ observations }) => observations[scope]);
+  const gapViews = provisionalProductGaps.map(({ observations }) => observations[scope] ?? {});
   const names = new Set([...required, ...Object.keys(views), ...Object.keys(expected), ...gapViews.flatMap(Object.keys)]);
   const changed: string[] = [];
   for (const name of names) {

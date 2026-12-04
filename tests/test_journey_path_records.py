@@ -20,5 +20,5 @@ def test_the_path_uses_the_completed_exploration_request(tmp_path, monkeypatch):
     evidence = SimpleNamespace(study=study, journal=write_journal.entries(study),
                                rows={"discover_data": {"results": [exploration_id]}})
     assert step_cards.path_records(evidence) == {
-        "discover_data": {"decision": None, "results": [{"id": exploration_id, "request": "inspect-data"}]},
+        "discover_data": {"history": [], "results": [{"id": exploration_id, "request": "inspect-data"}]},
     }

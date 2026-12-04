@@ -536,18 +536,10 @@
     return kind ? el('span', { className: `ht-b ht-b-${kind}`, 'data-badge': kind, text: C().badges[kind] }) : null;
   }
 
-  // The recorded Decision of a step, in its review form: the person's words, their basis and the Decision's level.
-  function recordedDecision(line: any) {
-    const c = C();
-    const decision = line.decision;
-    if (!decision) return null;
-    const basis = decision.basis ? c.basis[decision.basis] ?? c.badges[decision.basis] : null;
-    const level = decision.level === 'relayed' && c.levels[decision.channel] ? c.levels[decision.channel] : decision.level;
-    return el('div', { className: 'ht-recorded', 'data-recorded-decision': line.id }, [
-      decision.words ? el('p', {}, [c.yourWords, el('q', { 'data-user-words': line.id, text: decision.words })]) : null,
-      basis ? el('p', { 'data-basis': decision.basis, text: basis }) : null,
-      level ? el('p', { className: 'ht-faint', 'data-decision-level': decision.level, text: level }) : null,
-    ]);
+  // A step's Decision history, in its review form, when the step has a recorded answer (media/views/page.js, stepExtras,
+  // at 4ef4925).
+  function decisionHistory(ctx: any, line: any) {
+    return line.history.length && PARTS('decisions').history ? PARTS('decisions').history(ctx, line) : null;
   }
 
   // The review form ends with the companion's question to the agent about the step (media/views/page.js, stepExtras, at 4ef4925).
@@ -569,7 +561,7 @@
     return PARTS('stepcard').path(ctx, page, {
       stepValue,
       stepBadge,
-      stepExtras: (line: any) => [recordedDecision(line), ...heldConditions(line), askAbout(ctx, line)],
+      stepExtras: (line: any) => [decisionHistory(ctx, line), ...heldConditions(line), askAbout(ctx, line)],
       ledger: () => ledgerBlock(ctx, page),
     });
   }
@@ -731,7 +723,7 @@
   }
 
   // The blocks of `main`, in the companion's order; each returns a node, a list of nodes or null.
-  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, nowBlock, pathBlock, criterionRevision, pathConditions, toolsBlock];
+  const PAGE_BLOCKS: any[] = [todoBlock, sinceBlock, nowBlock, criterionRevision, pathBlock, pathConditions, toolsBlock];
 
   HT.register('page', { stage: 'v0', outcomes: ['W4', 'W5', 'W7'], render });
 })(Hypotrail);
