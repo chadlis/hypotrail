@@ -1493,8 +1493,9 @@ def _glossary_entry(x: Evidence, term: str, entry: Mapping) -> dict:
 
 
 def glossary(x: Evidence, pause: Mapping | None) -> dict:
-    """The terms the current screen marks (D-627 item 4): the step's concept, the panel copy's marked places on Now and
-    on the path's ledger, and the proposal of a decision pause; each with its filled example and its GLOSSARY.md term."""
+    """The glossary entries of the current screen: the step's concept, the places the companion's copy marks for that step
+    and for the path's ledger, and the proposal of a decision pause; each with its filled example and its GLOSSARY.md term.
+    The journey panel marks only the concept card's term; the panel's notions list shows every entry."""
     terms = x.copy["glossary"]["terms"]
     step = now_step(x.steps)
     wanted: list[str] = []

@@ -173,7 +173,6 @@ export async function openStudyRoute(next: Target): Promise<void> {
   } finally {
     if (watch !== watching) watch?.dispose();
   }
-
 }
 
 export function openStationsPanel(): void {

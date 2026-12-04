@@ -12,7 +12,7 @@
 // for an id the glossary does not hold, the word is the companion's plain `span[data-term-text]`, and no hover exists.
 //
 // Where the companion expanded a pressed term in place (`term-<id>` folds and `place`), the journey panel shows the hover alone; the hover
-// host is the companion's `Hypotrail.tooltip` of media/core.js, used from the core when it has one.
+// host is `Hypotrail.tooltip` of media/core.ts.
 (() => {
   type Child = Node | string | null | undefined | false | Child[];
   type Entry = { term: string; definition: string; cited_example?: unknown; hypotrail_term?: unknown };
@@ -20,12 +20,13 @@
     el(tag: string, attrs?: Record<string, unknown>, children?: Child[]): HTMLElement;
     copy: Record<string, any>;
     components: { cited(text: string, citation: { resultId: string; path: string; value: unknown }): HTMLElement };
-    tooltip?: { attach(target: HTMLElement, content: () => Child): HTMLElement };
+    tooltip: { attach(target: HTMLElement, content: () => Child): HTMLElement };
     terms?: unknown;
   };
   const HT = Hypotrail as unknown as Namespace;
 
-  // Every id is a glossary id of at least one task, and is marked in the views (the companion's test/learn.test.js).
+  // The companion's map: every id is a glossary id of at least one task. The journey panel marks no copy place yet; a concept
+  // card marks its own term with `mark`.
   const MAP = Object.freeze({
     final_test: ['now data card'],
     development_rows: ['now data card'],
@@ -78,30 +79,6 @@
     return isEntry(found) ? found : null;
   }
 
-  // The companion's tooltip host (media/core.js), for a core that has none yet.
-  let tooltipCount = 0;
-  const host = {
-    attach(target: HTMLElement, contentFn: () => Child): HTMLElement {
-      tooltipCount += 1;
-      const id = `ht-tooltip-${tooltipCount}`;
-      let tip: HTMLElement | null = null;
-      const hide = () => { if (tip) { tip.remove(); tip = null; } };
-      const show = () => {
-        hide();
-        tip = HT.el('div', { id, role: 'tooltip', className: 'ht-tooltip' }, [contentFn()]);
-        target.after(tip);
-      };
-      target.setAttribute('aria-describedby', id);
-      if (!target.hasAttribute('tabindex') && !/^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) target.setAttribute('tabindex', '0');
-      target.addEventListener('mouseenter', show);
-      target.addEventListener('focus', show);
-      target.addEventListener('mouseleave', hide);
-      target.addEventListener('blur', hide);
-      target.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
-      return target;
-    },
-  };
-
   /** The hover of a term: the term first, its definition, then this Study's example and the Hypotrail term. */
   function hover(t: Entry): Child {
     const example = segments(t.cited_example);
@@ -119,7 +96,7 @@
     const t = entry(id);
     if (!t) return HT.el('span', { 'data-term-text': id, text });
     const button = HT.el('button', { type: 'button', className: 'ht-term', 'data-term': id, text });
-    return (HT.tooltip ?? host).attach(button, () => hover(t));
+    return HT.tooltip.attach(button, () => hover(t));
   }
 
   HT.terms = {

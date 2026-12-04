@@ -68,6 +68,67 @@ test("each marked term of the 18 states has an entry of the state's glossary, an
   assert.ok(!(await malformed.evaluate(marked)).includes("mae"));
 });
 
+// The kept reads that serve a filled cited example: the model choice and the conclusion.
+const EXAMPLES = ["13-model_choice-run", "14-model_choice-pause", "17-conclusion-pause"];
+const shownText = (example: { text: string }[]) => example.map((segment) => segment.text).join("");
+
+test("My notions names each term first, then what it means in this Study, with the Study's cited example", async (t) => {
+  const address = await chrome(t);
+  let examples = 0;
+  for (const name of EXAMPLES) {
+    const state = learningState(name);
+    const page = await learnPage(t, address, state);
+    for (const [id, entry] of Object.entries(state.glossary as Record<string, any>)) {
+      const notion = await page.evaluate(`(() => {
+        const item = document.querySelector('[data-notion="${id}"]');
+        const parts = [...item.children];
+        const here = item.querySelector('[data-here]');
+        return { first: [parts[0].firstElementChild.localName, parts[0].firstElementChild.textContent, parts[0].textContent],
+          order: parts.map((part) => part.hasAttribute('data-here') ? 'here' : 'term'),
+          here: here && here.textContent,
+          cited: here ? [...here.querySelectorAll('data')].map((data) => [data.textContent, data.dataset.path, data.dataset.resultId]) : [] };
+      })()`);
+      assert.deepEqual(notion.first, ["dfn", entry.term, `${entry.term}: ${entry.definition}`], `${name} ${id}`);
+      if (!entry.cited_example) {
+        assert.deepEqual([notion.order, notion.here], [["term"], null], `${name} ${id}`);
+        continue;
+      }
+      examples += 1;
+      assert.deepEqual(notion.order, ["term", "here"], `${name} ${id}: the term comes first`);
+      assert.equal(notion.here, `In your study: ${shownText(entry.cited_example)}`, `${name} ${id}`);
+      assert.deepEqual(notion.cited, entry.cited_example.filter((segment: any) => segment.record_id)
+        .map((segment: any) => [segment.text, segment.path, segment.record_id]), `${name} ${id}: each figure keeps its source`);
+    }
+  }
+  assert.ok(examples >= 3, "the kept reads serve filled examples");
+});
+
+// No twin source holds the open "My notions" body: the reference's drawers are closed and drawn lazily. This pins the body's
+// markup as ported from the companion's views/learn.js, so a change to it is a visible decision.
+test("the My notions body keeps its ported markup", async (t) => {
+  const address = await chrome(t);
+  const page = await learnPage(t, address, learningState("14-model_choice-pause"));
+  const list: DomRecord[] = await page.evaluate(project("[data-learning-layer]"));
+  const shape = (record: DomRecord) => [record.tag, record.classes.join("."), record.data.join(",")].join(" ");
+  assert.deepEqual(list.slice(0, 10).map(shape), [
+    "div ht-drawer-body data-learning-layer",
+    "p ht-faint ",
+    "ol ht-notions-list data-my-notions",
+    "li  data-notion",
+    "p  ",
+    "dfn  ",
+    "p ht-here data-here",
+    "b  ",
+    "data  data-path,data-result-id,data-value",
+    "data  data-path,data-result-id,data-value",
+  ]);
+  assert.equal(await page.evaluate(`document.querySelector("[data-my-notions]").dataset.myNotions`),
+    String(Object.keys(learningState("14-model_choice-pause").glossary).length));
+  const afterList = list.findIndex((record) => record.tag === "h3");
+  assert.deepEqual([list[afterList].text, ...list.slice(3, afterList).map((record) => record.tag).filter((tag) => !["li", "p", "dfn", "b", "data"].includes(tag))],
+    ["Concept cards"], "a notion holds only its term, its definition and its example");
+});
+
 test("each hypotrail_term of the glossary and of the 18 kept reads is a term of GLOSSARY.md", () => {
   const terms = glossaryTerms();
   assert.ok(terms.includes("Partition") && terms.includes("Exposure"), "GLOSSARY.md's terms are read");
