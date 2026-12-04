@@ -23,7 +23,6 @@
       "15-done"
     ]
   },
-  "pictureCounts": "T30 (#440) joins the picture of block 1 to the strict comparison. The partition and sealed pictures draw the kept read's declared counts, 400 and 40, where the twin draws 318 and 80: the same count difference listed elsewhere in these views. Their twelve records, in Now 03-feature_availability review, 04-split current, 12-model_choice review and 13-final_test current, and in documents 04-split and 13-final_test, are listed by analogy and await the owner's review. Every other picture record matches the twin.",
   "scopes": {
     "now": {
       "01-discover_data current": {
@@ -73,24 +72,6 @@
       },
       "03-feature_availability review": {
         "differences": [
-          {
-            "index": 10,
-            "buildIndex": 10,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "400",
-            "reference": "318"
-          },
-          {
-            "index": 12,
-            "buildIndex": 12,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "40",
-            "reference": "80"
-          },
           {
             "index": 16,
             "buildIndex": 16,
@@ -218,24 +199,6 @@
       },
       "04-split current": {
         "differences": [
-          {
-            "index": 10,
-            "buildIndex": 10,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "400",
-            "reference": "318"
-          },
-          {
-            "index": 12,
-            "buildIndex": 12,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "40",
-            "reference": "80"
-          },
           {
             "index": 16,
             "buildIndex": 16,
@@ -1003,24 +966,6 @@
       "12-model_choice review": {
         "differences": [
           {
-            "index": 10,
-            "buildIndex": 10,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "400",
-            "reference": "318"
-          },
-          {
-            "index": 12,
-            "buildIndex": 12,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "40",
-            "reference": "80"
-          },
-          {
             "index": 17,
             "buildIndex": 17,
             "anchor": "now",
@@ -1060,24 +1005,6 @@
       },
       "13-final_test current": {
         "differences": [
-          {
-            "index": 10,
-            "buildIndex": 10,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "400",
-            "reference": "318"
-          },
-          {
-            "index": 12,
-            "buildIndex": 12,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "40",
-            "reference": "80"
-          },
           {
             "index": 17,
             "buildIndex": 17,
@@ -1349,24 +1276,6 @@
               "values": {},
               "text": "5 changes"
             }
-          },
-          {
-            "index": 51,
-            "buildIndex": 48,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "400",
-            "reference": "318"
-          },
-          {
-            "index": 53,
-            "buildIndex": 50,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "40",
-            "reference": "80"
           },
           {
             "index": 57,
@@ -2424,24 +2333,6 @@
             }
           },
           {
-            "index": 51,
-            "buildIndex": 48,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "400",
-            "reference": "318"
-          },
-          {
-            "index": 53,
-            "buildIndex": 50,
-            "anchor": "now",
-            "check": "number",
-            "numberIndex": 0,
-            "build": "40",
-            "reference": "80"
-          },
-          {
             "index": 58,
             "buildIndex": 55,
             "anchor": "now",
@@ -2698,6 +2589,138 @@
           ]
         },
         "document": {}
+      }
+    },
+    {
+      "ticket": 561,
+      "ownerDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7382366847",
+      "provisionalDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586",
+      "reason": "The partition and sealed pictures of block 1 draw the read's declared memberships, 400 development and 40 sealed rows, where the twin draws the pinned Case's 318 and 80: the synthetic walk writes its own memberships. Accepted under option C where these counts appear in text; in the pictures, provisional, owner sign-off at final review (D-974).",
+      "observations": {
+        "now": {
+          "03-feature_availability review": [
+            {
+              "index": 10,
+              "buildIndex": 10,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 12,
+              "buildIndex": 12,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "80"
+            }
+          ],
+          "04-split current": [
+            {
+              "index": 10,
+              "buildIndex": 10,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 12,
+              "buildIndex": 12,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "80"
+            }
+          ],
+          "12-model_choice review": [
+            {
+              "index": 10,
+              "buildIndex": 10,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 12,
+              "buildIndex": 12,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "80"
+            }
+          ],
+          "13-final_test current": [
+            {
+              "index": 10,
+              "buildIndex": 10,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 12,
+              "buildIndex": 12,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "80"
+            }
+          ]
+        },
+        "document": {
+          "04-split": [
+            {
+              "index": 51,
+              "buildIndex": 48,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 53,
+              "buildIndex": 50,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "80"
+            }
+          ],
+          "13-final_test": [
+            {
+              "index": 51,
+              "buildIndex": 48,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 53,
+              "buildIndex": 50,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "80"
+            }
+          ]
+        }
       }
     }
   ]

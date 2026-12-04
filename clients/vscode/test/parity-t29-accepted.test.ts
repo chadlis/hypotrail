@@ -335,9 +335,9 @@ test("a drawn chart is owned by the step of the Now card that shows it, not by t
   assert.throws(() => observeT29ScopedDifferences("now", "09-train_eda current", current, current), /Charts of steps 7 to 9.*T32 \(#441\)/);
 });
 
-test("the #555 and #556 product gaps stay on their ticket paths and out of the owner-slice list", () => {
+test("the #555 and #561 product gaps stay on their ticket paths and out of the owner-slice list", () => {
   const gaps = manifest.provisionalProductGaps ?? [];
-  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555]);
+  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555, 561]);
   const counts = { now: {} as Record<string, number>, document: {} as Record<string, number> };
   for (const scope of ["now", "document"] as const) {
     for (const { observations } of gaps) {
@@ -348,8 +348,11 @@ test("the #555 and #556 product gaps stay on their ticket paths and out of the o
       }
     }
   }
-  assert.deepEqual(counts, { now: { "12-model_choice review": 10 }, document: {} });
-  assert.throws(() => assertT29FinalScope(), /#555: 2 provisional product observations, #555: 8 provisional product observations/);
+  assert.deepEqual(counts, {
+    now: { "03-feature_availability review": 2, "04-split current": 2, "12-model_choice review": 12, "13-final_test current": 2 },
+    document: { "04-split": 2, "13-final_test": 2 },
+  });
+  assert.throws(() => assertT29FinalScope(), /#555: 2 provisional product observations, #555: 8 provisional product observations, #561: 12 provisional product observations/);
 });
 
 test("a #555 record keeps its order within its own list when merged with the listed records of its view", () => {
