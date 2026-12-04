@@ -7,7 +7,7 @@ prediction the read lists, and reads the Study again.
 
 A choice id is an ordinary word ("yes", "no", "not_sure"), so a grep for it alone cannot tell a leak from the Study's own text.
 The test walks twice, on two fresh and identical Studies: once answering nothing, once answering every offered prediction. Once
-the run's own names (its folders, record ids, digests and times) are set aside, both walks must start the same child processes,
+the walk's own names (its folders, record ids, digests and times) are set aside, both walks must start the same child processes,
 with the same arguments, the same environment changes and the same stdin, and leave the same bytes in every Study file. The
 answered walk is also searched directly for each planted question id. The answers must be in the extension's globalState and
 nowhere else. Both walks take about eight minutes. It needs Node and the compiled client (`npm ci && npm run compile` in
@@ -55,7 +55,7 @@ def panel_answers(study: Path, memento: Path, position: int, answer: bool, env: 
 
 
 def walked(root: Path, monkeypatch, answer: bool) -> dict:
-    """One full walk of a fresh Study under `root`, the panel opened at each state: its runs, the env the panel started with, the
+    """One full walk of a fresh Study under `root`, the panel opened at each state: its calls, the env the panel started with, the
     Study and the globalState file."""
     root.mkdir()
     study = late_walk_study(root, monkeypatch)
