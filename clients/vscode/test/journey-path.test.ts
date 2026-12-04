@@ -1,18 +1,29 @@
 // T34: the path (C-4). Each review view of the twin opens one step of the path; the build's path has the twin's rows on
-// those 14 views, and the opened step shows its review form. Every decided step shows its Decision level (G-3).
+// those 14 views, and the opened step shows its review form, with the step's Decision history as the twin draws it.
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { startChrome } from "./chrome";
 import { BLOCKS, SCREENS, keptState, label, region, renderScreen, twin, type DomRecord, type JourneyState } from "./parity-harness";
+import { assertT29AcceptedDifferences, observeT29ScopedDifferences, t29PreOpeningViews, t29ReplayLoader, type ObservedView } from "./parity-t29-accepted";
 import { pageModel } from "../src/journey/models/page";
 import { openStudyRoute } from "../src/panel";
 import { livePage, until } from "./journey-live";
 import { keptObject, panelOf, settle, success, workspace } from "./panel-harness";
 import { recorder } from "./recorder";
 
-const LEVELS: Record<string, string> = {
-  chat_choice: "picked in the chat, relayed by the guide · not authenticated",
-  chat_relayed: "typed in the chat, relayed by the guide · not authenticated",
+// The twin's words for how an answer reached the study, after its basis.
+const CHANNELS: Record<string, string> = { chat_choice: " chosen as an option in the chat", chat_relayed: " in the chat" };
+// The twin's history value of each decided step whose value does not depend on the rows (the conclusion quotes them).
+const VALUES: Record<string, string> = {
+  prediction_time: "When technical characteristics are fixed, before measuring fuel efficiency",
+  feature_availability: "5 available · 1 uncertain, left out (acceleration) · 0 excluded",
+  split: "Cross-validation in 5 folds: every row is predicted once by a model that did not see it",
+  error_metric: "The mean absolute error (MAE)",
+  success_criterion: "Adopt only if the validation error is at least 10% below the reference (predict the mean)",
+  preprocessing: "No indicator column of missing values, no capping, log scale for horsepower",
+  model_variant: "Compare with the penalty tuned by nested cross-validation and an Explainable Boosting Machine",
+  model_choice: "Adopt the linear model",
+  final_test: "Open the final test once for the linear model",
 };
 
 async function studyPage(t: TestContext, address: string, state: JourneyState) {
@@ -57,31 +68,51 @@ test("on the review view of each of the 14 steps, the path has the twin's rows a
   }
 });
 
-test("every decided step of the done study shows its Decision level, basis and words in its review form", async (t) => {
+test("on each sealed review view, the Path region with its opened review form is the twin's but for the recorded product gaps", async (t) => {
+  const address = await startChrome(t);
+  assert.ok(address);
+  const views: Record<string, ObservedView> = {};
+  for (const screen of SCREENS) {
+    const key = `${screen.id} review`;
+    if (!t29PreOpeningViews.path.includes(key)) continue;
+    const build = region(await renderScreen(t, address, screen, "review", t29ReplayLoader("path", key)), BLOCKS.path);
+    views[key] = observeT29ScopedDifferences("path", key, build, region(twin(screen.id).review, BLOCKS.path));
+  }
+  assert.equal(Object.keys(views).length, 12);
+  assertT29AcceptedDifferences("path", views);
+});
+
+test("every decided step of the done study shows the twin's Decision history: value, words, basis, channel, and no signature", async (t) => {
   const address = await startChrome(t);
   assert.ok(address);
   const done = keptState("18-done");
-  const decided = done.steps.list.filter((row: any) => row.decision?.level).map((row: any) => row.step);
-  assert.ok(decided.length >= 10, decided.join());
+  const decided = Object.entries(done.path_records).filter(([, records]: [string, any]) => records.history.length)
+    .map(([step]) => step);
+  assert.deepEqual(Object.keys(VALUES).filter((step) => !decided.includes(step)), []);
   const page = await studyPage(t, address, done);
   for (const step of decided) {
     const line = `document.querySelector('[data-anchor="path:${step}"]')`;
     await page.evaluate(`${line}.querySelector('summary').click()`);
-    await until(page.evaluate, `${line}.querySelector('[data-decision-level]')`);
-    const records = done.path_records[step].decision;
-    assert.equal(await page.evaluate(`${line}.querySelector('[data-decision-level]').textContent`), LEVELS[records.channel], step);
-    assert.equal(await page.evaluate(`${line}.querySelector('[data-user-words]').textContent`), records.words, step);
-    const basis = await page.evaluate(`${line}.querySelector('[data-basis]')?.getAttribute('data-basis') ?? null`);
-    assert.equal(basis, records.basis, step);
+    await until(page.evaluate, `${line}.querySelector('[data-step-history]')`);
+    const [latest] = done.path_records[step].history;
+    const text = (selector: string) => page.evaluate(`${line}.querySelector('${selector}')?.textContent ?? null`);
+    if (step in VALUES) assert.equal(await text("[data-value-raw]"), VALUES[step], step);
+    assert.equal(await text("[data-quoted]"), latest.words, step);
+    assert.equal(await text("[data-basis]"), latest.basis, step);
+    assert.equal(await text("[data-channel]"), CHANNELS[latest.channel], step);
+    assert.equal(await text("[data-not-authenticated]"), "Recorded words, not an authenticated signature.", step);
   }
 });
 
 test("each decided step reads its own recorded words, though the kept read replaces the record IDs", () => {
-  const read = keptState("14-model_choice-pause");
+  const read = keptState("18-done");
   const steps = pageModel.toPageModel(read, { stage: "v3" }).path.phases.flatMap((phase: any) => phase.steps);
-  const words = Object.fromEntries(steps.filter((line: any) => line.decision).map((line: any) => [line.id, line.decision.words]));
-  assert.equal(words.discover_data, "Let's continue");
+  const words = Object.fromEntries(steps.filter((line: any) => line.history.length).map((line: any) => [line.id, line.history[0].words]));
   assert.equal(words.error_metric, "I adopt this decision");
+  assert.equal(words.model_choice, "Yes, I adopt the linear model, because it is the simplest within one standard error of the best.");
+  assert.equal(words.conclusion, "Yes, I adopt the linear model, because the criterion fixed in advance is met on the final test, with its limits.");
+  // A Continue records no answer to a question, so the Data step has no history.
+  assert.equal(words.discover_data, undefined);
 });
 
 test("while Models runs without a pause and Now stays on the Exploration, the path keeps Models to come", () => {
@@ -107,4 +138,15 @@ test("a delegated step and a held condition are marked on their path line and sh
   await until(page.evaluate, `${line}.querySelector('[data-condition] blockquote')`);
   assert.deepEqual(await page.evaluate(`[...${line}.querySelectorAll('[data-condition] span, [data-condition] blockquote')].map((node) => node.textContent)`),
     ["your condition on hold", "Keep the original reporting cutoff."]);
+});
+
+test("a criterion revision stays before the path, where the page drew it before the path joined", async (t) => {
+  const address = await startChrome(t);
+  assert.ok(address);
+  const study = structuredClone(keptState("18-done"));
+  study.criterion_revision = { note: "criterion revised after the final test was opened", status: "exploratory" };
+  const page = await studyPage(t, address, study);
+  await until(page.evaluate, `document.querySelector('table[data-block="criterion-revision"]')`);
+  assert.deepEqual(await page.evaluate(`Array.from(document.querySelectorAll('main > [data-block]'), (node) => node.getAttribute('data-block'))
+    .filter((block) => ['criterion-revision', 'path'].includes(block))`), ["criterion-revision", "path"]);
 });

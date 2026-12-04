@@ -290,14 +290,13 @@ export function pageModelFactory() {
         moment: moment.id, title: moment.title,
         steps: moment.steps.map((id) => {
           const row = obj(rows.get(id));
-          const decision = row.decision;
           const recorded = obj(records[id]);
           return {
             id, title: row.title ?? row.name,
             state: stateOf(row, cards.get(id)),
             holds: arr(row.holds),
             value: row.value_words,
-            decision: decision ? { ...obj(recorded.decision), level: decision.level } : null,
+            history: arr(recorded.history),
             results: arr(recorded.results),
           };
         }),

@@ -3093,44 +3093,69 @@
  },
  "ok": true,
  "path_records": {
-  "discover_data": {
-   "decision": {
-    "basis": null,
-    "channel": "chat_choice",
-    "words": "Let's continue"
-   },
-   "results": []
-  },
   "error_metric": {
-   "decision": {
-    "basis": "endorsed",
-    "channel": "chat_choice",
-    "words": "I adopt this decision"
-   },
+   "history": [
+    {
+     "basis": "endorsed",
+     "channel": "chat_choice",
+     "current": true,
+     "value": {
+      "metric": "mae"
+     },
+     "words": "I adopt this decision",
+     "write_sequence": 13
+    }
+   ],
    "results": []
   },
   "feature_availability": {
-   "decision": {
-    "basis": "endorsed",
-    "channel": "chat_choice",
-    "words": "I adopt this decision"
-   },
+   "history": [
+    {
+     "basis": "endorsed",
+     "channel": "chat_choice",
+     "current": true,
+     "value": {
+      "acceleration": "uncertain_excluded",
+      "cylinders": "available_at_prediction",
+      "displacement": "available_at_prediction",
+      "horsepower": "available_at_prediction",
+      "origin": "available_at_prediction",
+      "weight": "available_at_prediction"
+     },
+     "words": "I adopt this decision",
+     "write_sequence": 7
+    }
+   ],
    "results": []
   },
   "prediction_time": {
-   "decision": {
-    "basis": "endorsed",
-    "channel": "chat_choice",
-    "words": "I adopt this decision"
-   },
+   "history": [
+    {
+     "basis": "endorsed",
+     "channel": "chat_choice",
+     "current": true,
+     "value": "When technical characteristics are fixed, before measuring fuel efficiency",
+     "words": "I adopt this decision",
+     "write_sequence": 5
+    }
+   ],
    "results": []
   },
   "split": {
-   "decision": {
-    "basis": "endorsed",
-    "channel": "chat_choice",
-    "words": "I adopt this decision"
-   },
+   "history": [
+    {
+     "basis": "endorsed",
+     "channel": "chat_choice",
+     "current": true,
+     "value": {
+      "folds": 5,
+      "method": "temporal_folds",
+      "seed": 20261017
+     },
+     "words": "I adopt this decision",
+     "write_sequence": 9
+    }
+   ],
    "results": [
     {
      "id": "exploration-SHA256",
@@ -3139,7 +3164,7 @@
    ]
   },
   "structural_eda": {
-   "decision": null,
+   "history": [],
    "results": [
     {
      "id": "exploration-SHA256",
@@ -3152,11 +3177,20 @@
    ]
   },
   "success_criterion": {
-   "decision": {
-    "basis": "endorsed",
-    "channel": "chat_choice",
-    "words": "I adopt this decision"
-   },
+   "history": [
+    {
+     "basis": "endorsed",
+     "channel": "chat_choice",
+     "current": true,
+     "value": {
+      "business_max_error": 4.5,
+      "metric": "mae_reduction",
+      "min_share": 0.1
+     },
+     "words": "I adopt this decision",
+     "write_sequence": 15
+    }
+   ],
    "results": []
   }
  },

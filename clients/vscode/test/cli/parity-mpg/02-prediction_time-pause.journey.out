@@ -1037,16 +1037,7 @@
   }
  },
  "ok": true,
- "path_records": {
-  "discover_data": {
-   "decision": {
-    "basis": null,
-    "channel": "chat_choice",
-    "words": "Let's continue"
-   },
-   "results": []
-  }
- },
+ "path_records": {},
  "pause": {
   "change_note": null,
   "choice_options": [],

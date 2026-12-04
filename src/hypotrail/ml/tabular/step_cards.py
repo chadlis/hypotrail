@@ -563,6 +563,25 @@ def f_criterion(x: Evidence) -> Fill:
                  chart_data={"illustrative": True, "unit": x.unit, "min_share": share, "bars": bars})
 
 
+def _preparation_draft(x: Evidence) -> dict | None:
+    """The engine's Preparation draft, from the Quality exploration and the distributions of step 7."""
+    def load():
+        found = x.explored("structural_eda", "quality")
+        if found is None:
+            return None
+        from .journey import preprocessing_draft
+
+        identifier, _ = found
+        distributions = {
+            column: (other, x.exploration(other))
+            for other, item in x.explored_all("structural_eda", "distribution") for column in [item["column"]]
+        }
+        kept, _, _ = _availability(x)
+        return preprocessing_draft(x.declaration, (identifier, x.exploration(identifier)), distributions,
+                                   kept_uncertain=[name for name in kept if name in x.declaration.get("uncertain_columns", ())])
+    return x.cached("preparation_draft", load)
+
+
 def quality_verdicts(x: Evidence) -> dict | None:
     """The old digest's `quality_verdicts` (drafts.py), from the Quality exploration and the Preparation draft:
     each column's checks against the engine's preparation rules, and whether the draft changes it."""
@@ -570,17 +589,9 @@ def quality_verdicts(x: Evidence) -> dict | None:
         found = x.explored("structural_eda", "quality")
         if found is None:
             return None
-        from .journey import preprocessing_draft
-
         identifier, values = found
-        record = x.exploration(identifier)
-        distributions = {
-            column: (other, x.exploration(other))
-            for other, item in x.explored_all("structural_eda", "distribution") for column in [item["column"]]
-        }
         kept, _, _ = _availability(x)
-        draft = preprocessing_draft(x.declaration, (identifier, record), distributions,
-                                    kept_uncertain=[name for name in kept if name in x.declaration.get("uncertain_columns", ())])
+        draft = _preparation_draft(x)
         changed = {reason["column"]: reason for reason in draft["reasons"]}
         rules = values["preparation_rules"]
         checks: dict[str, list[dict]] = {}
@@ -1219,35 +1230,64 @@ def decision_words(x: Evidence, step: str) -> dict | None:
 
 
 def path_records(x: Evidence) -> dict:
-    """Registered Decision and development result metadata for the panel's review folds, by step: record IDs are
-    replaced in kept reads, so a map keyed by them would merge the entries of different steps."""
+    """The review form's Decision history and each result's metadata, by step: record IDs are replaced in kept reads,
+    so a map keyed by them would merge the entries of different steps.
+
+    A step's history lists every recorded answer to its journey question, newest first, as the companion's history
+    table drew it (media/views/decisions.js at 4ef4925): the adopted value as the old engine recorded it, the person's
+    words, their basis and channel, and whether the answer is in force. A Continue is left out: the old engine recorded
+    none."""
     from ...core import decisions
     from ...core.journey import decision_basis
     from .journey import proposal_value
 
-    decision_ids = {row["decision"]["decision_id"] for row in x.rows.values() if row.get("decision")}
-    recorded = {}
+    steps_of = {f"journey:{step}": step for step in x.rows}
+    in_force = {row["decision"]["decision_id"] for row in x.rows.values() if row.get("decision")}
+    history: dict[str, list] = {}
+    chosen = None
     for record in decisions.history(x.study):
-        if record["decision_id"] not in decision_ids:
+        step = steps_of.get(record.get("question_id") or "")
+        if step is None or record["option_id"] == "continue":
             continue
+        chosen = record["option_id"] if step == "model_choice" else chosen
         words = record.get("words")
-        basis = None
-        if words and record["option_id"] != "continue":
-            value = proposal_value(x.study, record, x.copy["python"]["recorded_decision"])
-            basis = decision_basis(record, value)
-        recorded[record["decision_id"]] = {
-            "words": "\n".join(words["texts"]) if words else None, "basis": basis, "channel": words["channel"] if words else None,
-        }
+        value = proposal_value(x.study, record, x.copy["python"]["recorded_decision"]) if words else None
+        history.setdefault(step, []).insert(0, {
+            "value": _old_value(x, step, record, value, chosen) if words else None,
+            "words": "\n".join(words["texts"]) if words else None,
+            "basis": decision_basis(record, value) if words else "automatic", "channel": words["channel"] if words else None,
+            "write_sequence": record["write_sequence"], "current": record["decision_id"] in in_force,
+        })
 
     wanted = {identifier for row in x.rows.values() for identifier in row["results"]}
     metadata_of = _result_metadata(x, wanted) if wanted else {}
     return {
         step: {
-            "decision": recorded.get(row["decision"]["decision_id"]) if row.get("decision") else None,
+            "history": history.get(step, []),
             "results": [{"id": identifier, **metadata_of.get(identifier, {})} for identifier in row["results"]],
         }
-        for step, row in x.rows.items() if row.get("decision") or row["results"]
+        for step, row in x.rows.items() if step in history or row["results"]
     }
+
+
+def _old_value(x: Evidence, step: str, record: Mapping, adopted: object, chosen: str | None) -> object:
+    """The value the old engine recorded for an answer, which the companion's history put in words
+    (media/copy/junior.js, `value`, at 4ef4925). An adopted option recorded the declared prediction moment, the
+    Preparation draft, and the chosen model and the model the final test opens as the model's old slot; any other
+    value is the one the person's words were read against."""
+    from ...core import decisions
+
+    option = record["words"]["channel"] == decisions.CHAT_CHOICE
+    if step == "prediction_time" and option:
+        return x.declaration["prediction_moment"]
+    if step == "preprocessing" and option and record["option_id"] == "draft":
+        draft = _preparation_draft(x)
+        return draft["value"] if draft else adopted
+    if step == "model_choice":
+        return _old_slot(x, record["option_id"])
+    if step == "final_test" and chosen is not None:
+        return {"model": _old_slot(x, chosen)}
+    return adopted
 
 
 def _result_metadata(x: Evidence, wanted: set) -> dict:
