@@ -1,7 +1,7 @@
 // T29: Now in its four blocks (C-3) without the charts: block 0 at step 1, "The step in one picture" with its caption and
 // "Read more", "What the step must establish" with the chat's question, the options as plain text and the copy button, "To
 // answer, look" with each question's frame line, three-part reading and folds, and "What it does not say · Next". On every
-// screen of the twin, current and review, the Now region equals the reference's outside the chart and picture elements.
+// sealed screen of the twin, the Now region and the whole document differ from the reference's only by the accepted list.
 // The walk records the read before each scripted answer, including the initial choice at steps 6, 12 and 14.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,8 +10,9 @@ import { pageModel } from "../src/journey/models/page";
 import * as stub from "./vscode-stub";
 import { hasChrome, startChrome } from "./chrome";
 import { livePage, until } from "./journey-live";
-import { BRIEF, PICTURE, nowWithoutCharts, withoutNoPicture, writeSequence } from "./journey-states";
-import { CHARTS, SCREENS, compare, excluding, renderScreen, keptState, region, twin } from "./parity-harness";
+import { BRIEF, PREDICT, nowRegion, withoutNoPicture, writeSequence } from "./journey-states";
+import { SCREENS, compare, excluding, renderScreen, keptState, region, twin } from "./parity-harness";
+import { assertT29AcceptedDifferences, observeT29ScopedDifferences, t29PreOpeningViews, t29ReplayLoader, type ObservedView } from "./parity-t29-accepted";
 import { keptObject, panelOf, runCommand, success, workspace } from "./panel-harness";
 import { recorder } from "./recorder";
 import { themed } from "./themes";
@@ -42,50 +43,39 @@ test("Now shows the served choice before the person picks a proposal", () => {
   }
 });
 
-// The completion view and the sections for later tickets are outside this slice's partial DOM comparison.
-const LATER: Record<string, { reference: string; ticket: string }> = {
-  "14-conclusion review": { reference: "section.ht-now[data-anchor=now][data-block=now][data-now]", ticket: "T38: What the study can claim" },
-  "15-done current": { reference: "section.ht-now[data-anchor=now][data-block=now][data-now]", ticket: "T38: What the study can claim" },
-  "15-done review": { reference: "section.ht-now[data-anchor=now][data-block=now][data-now]", ticket: "T38: What the study can claim" },
-};
-
-test("on every screen of the twin, Now equals the reference's outside the charts, current and review", async (t) => {
+// The sealed screens before the final test opens, through Path and the end of each capture, against the exact list of
+// accepted differences. Charts and the picture are passed in: the checker refuses one drawn before its ticket.
+test("on every sealed screen of the twin, Now differs from the reference's only by the accepted list, current and review", async (t) => {
   if (!hasChrome(t, "The Now check")) return;
   const address = await startChrome(t);
   assert.ok(address);
-  const found: Record<string, unknown> = {};
+  const views: Record<string, ObservedView> = {};
   for (const screen of SCREENS) {
     for (const view of ["current", "review"] as const) {
       const key = `${screen.id} ${view}`;
-      const build = nowWithoutCharts(await renderScreen(t, address, screen, view, keptState));
-      const reference = writeSequence(nowWithoutCharts(twin(screen.id)[view]));
+      if (!t29PreOpeningViews.now.includes(key)) continue;
+      const build = nowRegion(await renderScreen(t, address, screen, view, t29ReplayLoader("now", key)));
+      const reference = writeSequence(excluding(nowRegion(twin(screen.id)[view]), [PREDICT]));
       assert.ok(reference.length > 0, key);
-      const differences = compare(build, reference);
-      const later = LATER[key];
-      const expected = later ? [later.reference] : [];
-      const seen = differences.map((difference) => (difference.check === "structure" ? difference.reference : `${difference.check}: ${difference.reference} / ${difference.build}`));
-      if (JSON.stringify(seen) !== JSON.stringify(expected)) found[key] = differences.slice(0, 3);
+      views[key] = observeT29ScopedDifferences("now", key, build, reference);
     }
   }
-  assert.deepEqual(found, {});
+  assertT29AcceptedDifferences("now", views);
 });
 
-// Draft #458 (cd25f9b) checked the whole document before the path. Use the kept Journey reads for the same comparison.
-test("the whole document matches the twin up to the path outside the charts", async (t) => {
-  assert.ok(hasChrome(t, "The document order check"));
+test("on every sealed screen, the whole document differs from the twin's only by the accepted list", async (t) => {
+  assert.ok(hasChrome(t, "The document check"));
   const chrome = await startChrome(t);
   assert.ok(chrome);
-  const early: Record<string, unknown> = {};
+  const views: Record<string, ObservedView> = {};
   for (const screen of SCREENS) {
-    const reference = writeSequence(excluding(twin(screen.id).current, [CHARTS, PICTURE]));
-    const build = withoutNoPicture(excluding(await renderScreen(t, chrome, screen, "current", keptState), [CHARTS, PICTURE]));
-    const path = reference.findIndex((record) => record.values["data-block"] === "path");
-    assert.ok(path >= 0, screen.id);
-    const first = compare(build, reference)[0];
-    const later = ["01-discover_data", "12-model_choice", "15-done"].includes(screen.id);
-    if (!later && (first === undefined || first.index < path)) early[screen.id] = first;
+    if (!t29PreOpeningViews.document.includes(screen.id)) continue;
+    const reference = writeSequence(twin(screen.id).current);
+    assert.ok(reference.some((record) => record.values["data-block"] === "path"), screen.id);
+    const build = withoutNoPicture(await renderScreen(t, chrome, screen, "current", t29ReplayLoader("document", screen.id)));
+    views[screen.id] = observeT29ScopedDifferences("document", screen.id, build, reference);
   }
-  assert.deepEqual(early, {});
+  assertT29AcceptedDifferences("document", views);
 });
 
 test("the copy button writes the clipboard and starts no CLI process", async (t) => {
