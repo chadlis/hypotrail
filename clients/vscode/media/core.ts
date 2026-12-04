@@ -181,6 +181,9 @@
 
   // --- folds (FOLD-1 to FOLD-3) ---------------------------------------------------------------
 
+  const renderedFolds = new WeakMap<HTMLDetailsElement, boolean>();
+  let renderedStudy: string | undefined;
+
   /** The kept state of a fold, or undefined when the person never set it (its default applies). */
   function foldState(id: string): boolean | undefined {
     const folds = ui.folds;
@@ -223,11 +226,22 @@
     if (rendering || !(details instanceof HTMLDetailsElement)) return;
     const id = details.getAttribute("data-fold-id");
     if (!id) return;
+    renderedFolds.set(details, details.open);
     const fallback = details.getAttribute("data-fold-default") === "open";
     if (details.open === isOpen(id, fallback)) return;
     setFold(id, details.open);
     // A lazy fold builds its body when it opens (and drops it when it closes).
     if (details.getAttribute("data-lazy") === "true") render();
+  }
+
+  function keepPendingFolds(node: HTMLElement): void {
+    if (renderedStudy !== ui.study) return;
+    // A host message can repaint after a native summary click but before its toggle event.
+    for (const details of node.querySelectorAll<HTMLDetailsElement>("details[data-fold-id]")) {
+      const before = renderedFolds.get(details);
+      const id = details.getAttribute("data-fold-id");
+      if (id && before !== undefined && before !== details.open && foldState(id) !== details.open) setFold(id, details.open);
+    }
   }
 
   /**
@@ -596,6 +610,7 @@
     if (!root || rendering) return;
     rendering = true;
     try {
+      keepPendingFolds(root);
       applyTheme();
       const active = document.activeElement;
       const focusHolder = active && active.closest ? active.closest("[data-focus-id]") : null;
@@ -624,6 +639,8 @@
       append(root, [...out, liveRegion()]);
       if (state.init.reviewer) for (const node of root.querySelectorAll("[data-write]")) node.remove();
       nameRest(root);
+      renderedStudy = ui.study;
+      for (const details of root.querySelectorAll<HTMLDetailsElement>("details[data-fold-id]")) renderedFolds.set(details, details.open);
       cardTables(root);
       if (Hypotrail.terms && typeof Hypotrail.terms.place === "function") Hypotrail.terms.place(root);
       ageNode = root.querySelector('[data-literal="age"]');

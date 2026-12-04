@@ -371,3 +371,49 @@ test("changing the learning setting updates the open panel and restores its save
   assert.equal(calls.length, reads);
   assert.equal(panel.documents.length, documents);
 });
+
+test("an incoming learning update preserves a lazy fold just opened by the person", async (t) => {
+  const address = await chrome(t);
+  const page = await learnPage(t, address, predicting("12-model_variant-pause"), { mount: false });
+  assert.ok(await page.evaluate(`new Promise((resolve) => { let n = 0; const tick = () => {
+    if (document.querySelector("[data-drawer=notions] > summary") || ++n > 100) resolve(true); else setTimeout(tick, 20); }; tick(); })`));
+  // The summary click opens the fold natively; the learning message repaints before the fold's toggle event.
+  assert.deepEqual(await page.evaluate(`(() => {
+    document.querySelector("[data-drawer=notions] > summary").click();
+    window.dispatchEvent(new MessageEvent("message", { data: {
+      v: 2, type: "learn_state", prefs: { hideCards: true }, seen: {}, predictions: {},
+    } }));
+    const fold = document.querySelector("[data-drawer=notions]");
+    return [fold.open, fold.querySelector("[data-cards-hidden]") !== null];
+  })()`), [true, true]);
+});
+
+test("an incoming learning update preserves a settled non-lazy fold followed by a close", async (t) => {
+  const address = await chrome(t);
+  const study = predicting("04-split-pause", (state) => {
+    state.since = Array.from({ length: 12 }, (_, index) => ({
+      write_sequence: index + 1, kind: "decided", text: `Recorded change ${index + 1}`,
+    }));
+  });
+  const page = await learnPage(t, address, study, { mount: false });
+  const opened = await page.evaluate(`(async () => {
+    const since = document.querySelector('[data-block=since]');
+    const ready = new Promise((resolve) => since.addEventListener('toggle', resolve, { once: true }));
+    since.querySelector('summary').click();
+    await ready;
+    const more = document.querySelector('[data-digest-more]');
+    const settled = new Promise((resolve) => more.addEventListener('toggle', resolve, { once: true }));
+    more.querySelector('summary').click();
+    await settled;
+    return more.open;
+  })()`);
+  assert.equal(opened, true);
+  assert.equal(await page.evaluate(`(() => {
+    const more = document.querySelector('[data-digest-more]');
+    more.querySelector('summary').click();
+    window.dispatchEvent(new MessageEvent('message', { data: {
+      v: 2, type: 'learn_state', prefs: { hideCards: true }, seen: {}, predictions: {},
+    } }));
+    return document.querySelector('[data-digest-more]').open;
+  })()`), false);
+});
