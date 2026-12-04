@@ -345,7 +345,7 @@ test("the #555 and #556 product gaps stay on their ticket paths and out of the o
     /#555: 6 provisional product observations, #555: 18 provisional product observations, #556: 18 provisional product observations/);
 });
 
-test("a #555 record keeps its place among the listed records of its view", () => {
+test("a #555 record keeps its order within its own list when merged with the listed records of its view", () => {
   const key = (difference: ObservedView["differences"][number]) => difference.buildIndex ?? difference.index ?? 0;
   const gaps = manifest.provisionalProductGaps ?? [];
   const view = "12-model_choice current";
