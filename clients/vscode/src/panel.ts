@@ -16,6 +16,7 @@ import { bodyOf, cardsOf, packStationsOf, pendingLessonPart, usableFigures, usab
 import { journeyReceiver, servesLegacyPanel, type JourneyReceiver, type ThemeStore } from "./journey/controller";
 import { renderHtml } from "./journey/html";
 import { writeChart, writeDelivery } from "./journey/handlers/writes";
+import { forgetPick, pickAt, watchPicks } from "./journey/picked";
 import { watchStudy, type StudyWatch } from "./journey/watch";
 import { chooseStudy } from "./studies";
 
@@ -104,13 +105,25 @@ export async function openStudyRoute(next: Target): Promise<void> {
   const readStatus = () => readStudy(ROOT, next.study, 0);
   const status = await readStatus();
   if (request !== opening) return;
-  const readPanel = (current: Outcome, since?: number) => current.outcome === "success"
-    ? readJourney(ROOT, next.study, "all", undefined, undefined, since)
-    : current;
+  const readPanel = async (current: Outcome, since?: number) => {
+    if (current.outcome !== "success") return current;
+    // The value the chat picked at this Write sequence: the read serves its proposal, as the chat shows it.
+    const value = pickAt(next.study, current.object.write_sequence);
+    if (value !== undefined) {
+      const selected = await readJourney(ROOT, next.study, "all", "current", value, since);
+      if (selected.outcome === "success") return selected;
+      forgetPick(next.study);
+    }
+    return readJourney(ROOT, next.study, "all", undefined, undefined, since);
+  };
   let changedWhileOpening = false;
   let refresh = () => { changedWhileOpening = true; };
   // Subscribe before the first Journey read can miss a newly published journal entry.
-  const openWatch = () => watchStudy(next.study, () => refresh());
+  const openWatch = (): StudyWatch => {
+    const journal = watchStudy(next.study, () => refresh());
+    const picks = watchPicks(next.study, () => refresh());
+    return { trigger: journal.trigger, dispose: () => { journal.dispose(); picks.dispose(); } };
+  };
   const watch = status.outcome === "success" ? openWatch() : undefined;
   try {
     const result = await readPanel(status);

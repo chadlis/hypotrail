@@ -2101,6 +2101,12 @@
    "hypotrail_term": "Exposure",
    "term": "Data exposure"
   },
+  "proposal": {
+   "cited_example": null,
+   "definition": "A restated choice waiting for the user's answer. It is not a decision until it is confirmed.",
+   "hypotrail_term": null,
+   "term": "Proposal"
+  },
   "selection_on_validation": {
    "cited_example": null,
    "definition": "Choosing a model by looking at out-of-fold results. The chosen model's out-of-fold error is optimistic for that reason; only the final test, opened once, is independent.",
@@ -2144,77 +2150,12 @@
  "ok": true,
  "pause": {
   "change_note": null,
-  "choice_options": [
-   {
-    "id": "0.05",
-    "label": "5% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.95 E mpg.",
-    "recommended": false,
-    "value": {
-     "business_max_error": 4.5,
-     "metric": "mae_reduction",
-     "min_share": 0.05
-    }
-   },
-   {
-    "id": "0.1",
-    "label": "10% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.90 E mpg.",
-    "recommended": true,
-    "value": {
-     "business_max_error": 4.5,
-     "metric": "mae_reduction",
-     "min_share": 0.1
-    }
-   },
-   {
-    "id": "0.2",
-    "label": "20% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.80 E mpg.",
-    "recommended": false,
-    "value": {
-     "business_max_error": 4.5,
-     "metric": "mae_reduction",
-     "min_share": 0.2
-    }
-   }
-  ],
+  "choice_options": [],
   "cited_ids": [
    "SHA256"
   ],
   "delegable": false,
-  "digest": [
-   {
-    "text": "Success criterion: a metric and a minimum, fixed now, before any model, so the result cannot move the bar."
-   },
-   {
-    "text": " "
-   },
-   {
-    "text": "Recommended: The middle option, 10% less error than the reference (predict the mean): a moderate bar chosen by convention, not from the costs of this case. Keep it, or name the minimum your team needs. The business bar is the current method's error, 4.5 from the use-case brief: both levels are fixed now and judged on the final test."
-   },
-   {
-    "text": " "
-   },
-   {
-    "text": "The criterion is a share of the mean baseline's mean absolute error, in mpg; the baseline's error is known once the models are fitted."
-   },
-   {
-    "text": " "
-   },
-   {
-    "text": "5% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.95 E mpg."
-   },
-   {
-    "text": " "
-   },
-   {
-    "text": "10% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.90 E mpg."
-   },
-   {
-    "text": " "
-   },
-   {
-    "text": "20% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.80 E mpg."
-   }
-  ],
+  "digest": [],
   "evidence": [],
   "explain": [
    {
@@ -2246,22 +2187,23 @@
    }
   ],
   "id": "success_criterion",
-  "kind": "choice",
+  "kind": "decision",
   "limitations": [],
   "options": [
    {
-    "id": "0.05",
-    "label": "5% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.95 E mpg.",
-    "recommended": false
-   },
-   {
-    "id": "0.1",
-    "label": "10% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.90 E mpg.",
+    "description": "You call the model useful if its out-of-fold mean absolute error is at least 10% below that of the mean baseline, with the business bar of the brief, an error of at most 4.5 mpg.",
+    "id": "adopt",
+    "label": "I adopt this decision",
     "recommended": true
    },
    {
-    "id": "0.2",
-    "label": "20% less error: if the mean baseline errs by E mpg on average, the model must err by at most 0.80 E mpg.",
+    "id": "change",
+    "label": "Change something",
+    "recommended": false
+   },
+   {
+    "id": "explain",
+    "label": "Explain first",
     "recommended": false
    }
   ],
@@ -2272,19 +2214,23 @@
    "step_id": "success_criterion",
    "total": 14
   },
-  "proposal": null,
-  "question": "Which error (MAE by default, or RMSE), and which minimum reduction of the baseline's error, would make the model worth using?",
-  "recommended": {
-   "value_id": "0.1",
-   "why": [
-    {
-     "text": "The middle option, 10% less error than the reference (predict the mean): a moderate bar chosen by convention, not from the costs of this case. Keep it, or name the minimum your team needs. The business bar is the current method's error, 4.5 from the use-case brief: both levels are fixed now and judged on the final test."
-    }
-   ]
-  },
+  "proposal": [
+   {
+    "text": "Proposal on the success criterion: \"You call the model useful if its out-of-fold mean absolute error is at least 10% below that of the mean baseline, with the business bar of the brief, an error of at most 4.5 mpg.\" If it suits you, say that you adopt it; otherwise say what you change."
+   }
+  ],
+  "question": "You call the model useful if its out-of-fold mean absolute error is at least 10% below that of the mean baseline, with the business bar of the brief, an error of at most 4.5 mpg.\n\nDo you adopt this decision?",
+  "recommended": null,
   "schema_version": "journey-pause/1",
   "then": null,
-  "value": null
+  "value": {
+   "id": "mae_reduction:0.1",
+   "words": [
+    {
+     "text": "You call the model useful if its out-of-fold mean absolute error is at least 10% below that of the mean baseline, with the business bar of the brief, an error of at most 4.5 mpg."
+    }
+   ]
+  }
  },
  "pills": {
   "defensible": {

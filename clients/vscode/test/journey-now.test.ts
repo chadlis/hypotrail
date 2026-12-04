@@ -5,17 +5,20 @@
 // The walk records the read before each scripted answer, including the initial choice at steps 6, 12 and 14.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { activate } from "../src/extension";
 import { pageModel } from "../src/journey/models/page";
 import * as stub from "./vscode-stub";
 import { hasChrome, startChrome } from "./chrome";
 import { livePage, until } from "./journey-live";
-import { BRIEF, PREDICT, nowRegion, withoutNoPicture, writeSequence } from "./journey-states";
-import { SCREENS, compare, excluding, renderScreen, keptState, region, twin } from "./parity-harness";
+import { BRIEF, PREDICT, nowRegion, writeSequence } from "./journey-states";
+import { KEPT_READS, SCREENS, compare, excluding, renderScreen, keptState, region, twin } from "./parity-harness";
 import { assertT29AcceptedDifferences, observeT29ScopedDifferences, t29PreOpeningViews, t29ReplayLoader, type ObservedView } from "./parity-t29-accepted";
 import { keptObject, panelOf, runCommand, success, workspace } from "./panel-harness";
 import { recorder } from "./recorder";
 import { themed } from "./themes";
+import { READ_TOOL } from "./tools-harness";
 
 test("the page model gives Now the pause's kind, its question and its options as the companion placed them", () => {
   const split = pageModel.toPageModel(keptState("04-split-pause"), { stage: "v3" });
@@ -34,17 +37,53 @@ test("the page model gives Now the pause's kind, its question and its options as
 });
 
 test("Now shows the served choice before the person picks a proposal", () => {
-  for (const state of ["06-success_criterion-pause", "14-model_choice-pause", "17-conclusion-pause"]) {
-    const read = keptState(state);
-    const now = pageModel.toPageModel(read, { stage: "v3" }).now;
-    assert.equal(now.kind, "choice", state);
-    assert.equal(now.question?.text, read.pause.question, state);
-    assert.deepEqual(now.options.map((option) => option.label), read.pause.options.map((option: { label: string }) => option.label), state);
+  const read = keptState("17-conclusion-pause");
+  const now = pageModel.toPageModel(read, { stage: "v3" }).now;
+  assert.equal(now.kind, "choice");
+  assert.equal(now.question?.text, read.pause.question);
+  assert.deepEqual(now.options.map((option) => option.label), read.pause.options.map((option: { label: string }) => option.label));
+});
+
+test("Now shows the proposal of the value the chat picked, with its adoption question, answers and effects", () => {
+  for (const state of ["06-success_criterion-pause", "14-model_choice-pause"]) {
+    const now = pageModel.toPageModel(keptState(state), { stage: "v3" }).now;
+    assert.equal(now.kind, "proposal", state);
+    assert.deepEqual(now.question, { text: "Do you adopt this decision?", lang: "en" }, state);
+    assert.deepEqual(now.options.map((option: any) => option.label), ["I adopt this decision", "Change something", "Explain first"], state);
+    assert.ok(now.effects, state);
   }
 });
 
+test("a value the chat picks at the waiting choice reaches the panel's next read, which shows its proposal", async (t) => {
+  if (!hasChrome(t, "The picked value")) return;
+  const [study] = workspace(t, ["study-mpg"]);
+  activate({ subscriptions: [] } as never);
+  const state = "06-success_criterion-pause";
+  const status = JSON.parse(fs.readFileSync(path.join(KEPT_READS, `${state}.status.out`), "utf8"));
+  const picked = keptState(state);
+  // The panel first draws a read with no waiting question, so that the question appears only with the next read.
+  const before = keptState("07-structural_eda-run");
+  const calls = recorder(t, success(status), success(before), success(picked), success(status), success(picked));
+  await runCommand();
+  const panel = panelOf();
+  const address = await startChrome(t);
+  assert.ok(address);
+  const page = await livePage(t, address, panel, panel.documents[0], 420, 700);
+  await until(page.evaluate, `document.querySelector('[data-block="now"]')`);
+  // The second activation registered the read tool again: the chat calls the one the extension holds now.
+  const read = stub.state.tools.filter((each) => each.name === READ_TOOL).at(-1)!.tool;
+  await read.invoke({ input: { study, part: "pause", value: "0.1" }, toolInvocationToken: undefined }, {});
+  await until(page.evaluate, `[...document.querySelectorAll('[data-question] [data-verbatim]')].some((node) => node.textContent === "Do you adopt this decision?")`);
+  const journeys = calls.filter((call) => call.args.includes("journey") && call.args.includes("--part=all")).map((call) => call.args.slice(call.args.indexOf("journey")));
+  assert.deepEqual(journeys.at(-1), [
+    "journey", `--study=${study}`, "--part=all", "--step=current", "--value=0.1", "--opening-history", `--since=${before.write_sequence}`, "--json",
+  ]);
+  assert.deepEqual(await page.evaluate(`[...document.querySelectorAll('[data-options] [data-option]')].map((node) => node.textContent)`),
+    ["I adopt this decision", "Change something", "Explain first"]);
+});
+
 // The sealed screens before the final test opens, through Path and the end of each capture, against the exact list of
-// accepted differences. Charts and the picture are passed in: the checker refuses one drawn before its ticket.
+// accepted differences. Charts are passed in: the checker refuses one drawn before its ticket. The picture is compared.
 test("on every sealed screen of the twin, Now differs from the reference's only by the accepted list, current and review", async (t) => {
   if (!hasChrome(t, "The Now check")) return;
   const address = await startChrome(t);
@@ -72,7 +111,7 @@ test("on every sealed screen, the whole document differs from the twin's only by
     if (!t29PreOpeningViews.document.includes(screen.id)) continue;
     const reference = writeSequence(twin(screen.id).current);
     assert.ok(reference.some((record) => record.values["data-block"] === "path"), screen.id);
-    const build = withoutNoPicture(await renderScreen(t, chrome, screen, "current", t29ReplayLoader("document", screen.id)));
+    const build = await renderScreen(t, chrome, screen, "current", t29ReplayLoader("document", screen.id));
     views[screen.id] = observeT29ScopedDifferences("document", screen.id, build, reference);
   }
   assertT29AcceptedDifferences("document", views);

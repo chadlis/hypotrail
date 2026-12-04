@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { BLOCKS, CHARTS, SCREENS, hasClass, keptState, label, splitNumbers, tag, type Difference, type DomRecord, type JourneyState, type Span } from "./parity-harness";
+import { BLOCKS, CHARTS, SCREENS, keptState, label, splitNumbers, type Difference, type DomRecord, type JourneyState } from "./parity-harness";
 import { withSince } from "./journey-states";
 
 type Scope = "now" | "document";
@@ -47,13 +47,12 @@ export function t29ReplayLoader(
 }
 
 type ChartRegion = "Charts of steps 1 to 6" | "Charts of steps 7 to 9" | "Charts of steps 10 and 11" | "Charts of steps 12 to 14";
-type Region = "Discovery reading" | "Picture" | ChartRegion | "Path" | "Tools frame" | "My notions" | "How this panel works"
+type Region = "Discovery reading" | ChartRegion | "Path" | "Tools frame" | "My notions" | "How this panel works"
   | "Predict before you look" | "What if?" | "The data" | "Deliverables";
 
 // Each owning PR removes its entry when its region joins the strict comparison.
 const excludedRegions: Readonly<Partial<Record<Region, string>>> = {
   "Discovery reading": "T31 (#445)",
-  Picture: "T30 (#440)",
   "Charts of steps 7 to 9": "T32 (#441)",
   "Charts of steps 10 and 11": "T33a (#443)",
   "Charts of steps 12 to 14": "T33b (#444)",
@@ -75,9 +74,6 @@ const drawers: Record<string, Region> = {
   "tools:deliverables": "Deliverables",
 };
 
-// The picture of block 1, from its SVG to the caption's wrapper.
-const PICTURE: Span = { from: hasClass("sc-pic"), until: tag("div") };
-
 // A chart belongs to the step of the Now card that shows it. A review view is captured on a later state, so its Now
 // can show a later step than the screen's own number: 09 review shows step 11. The card's heading names that step.
 function stepOf(record: DomRecord): number | undefined {
@@ -93,43 +89,41 @@ function chartsOf(step: number | undefined, view: string): ChartRegion {
   return step <= 11 ? "Charts of steps 10 and 11" : "Charts of steps 12 to 14";
 }
 
-// Until their tickets land, the build draws an empty chart slot and no picture. Anything drawn inside a chart slot,
-// or any picture, is a later region rendered early.
+// Until their tickets land, the build draws an empty chart slot. Anything drawn inside a chart slot is a later region
+// rendered early.
 function drawnLater(records: DomRecord[], view: string): Set<Region> {
   const drawn = new Set<Region>();
-  let inside: Span | undefined;
+  let inside = false;
   let step: number | undefined;
   for (const record of records) {
     const block = record.values["data-block"];
     if (record.tag === "footer" || (block && block in BLOCKS && block !== "now")) step = undefined;
     step = stepOf(record) ?? step;
-    if (inside && inside.until(record)) inside = undefined;
+    if (inside && CHARTS.until(record)) inside = false;
     if (inside) {
-      drawn.add(inside === PICTURE ? "Picture" : chartsOf(step, view));
+      drawn.add(chartsOf(step, view));
       continue;
     }
-    inside = [CHARTS, PICTURE].find((span) => span.from(record));
-    if (inside === PICTURE) drawn.add("Picture");
+    inside = CHARTS.from(record);
   }
   return drawn;
 }
 
-// The records outside every picture or chart whose region is still excluded. A chart outside a numbered Now step is set
-// apart too: no region owns it.
+// The records outside every chart whose region is still excluded. A chart outside a numbered Now step is set apart too:
+// no region owns it.
 function withoutExcludedDrawings(records: DomRecord[]): DomRecord[] {
   const kept: DomRecord[] = [];
-  let inside: Span | undefined;
+  let inside = false;
   let cut = false;
   let step: number | undefined;
   for (const record of records) {
     const block = record.values["data-block"];
     if (record.tag === "footer" || (block && block in BLOCKS && block !== "now")) step = undefined;
     step = stepOf(record) ?? step;
-    if (inside && inside.until(record)) inside = undefined;
+    if (inside && CHARTS.until(record)) inside = false;
     if (!inside) {
-      inside = [CHARTS, PICTURE].find((span) => span.from(record));
-      const region = inside === PICTURE ? "Picture" : inside && step !== undefined ? chartsOf(step, "") : undefined;
-      cut = inside !== undefined && (region === undefined || excludedRegions[region] !== undefined);
+      inside = CHARTS.from(record);
+      cut = inside && (step === undefined || excludedRegions[chartsOf(step, "")] !== undefined);
     }
     if (!inside || !cut) kept.push(record);
   }
@@ -193,8 +187,8 @@ export function assertT29FinalScope(): void {
   assert.ok(remaining.length === 0, `The final walk has outstanding exclusions or product gaps: ${remaining.join(", ")}`);
 }
 
-// The caller passes both views with their charts and picture: they are set apart here, after the build is checked
-// for drawing them early. Recorded positions count the records that remain.
+// The caller passes both views with their charts: they are set apart here, after the build is checked for drawing them
+// early. The picture of block 1 is compared like the rest. Recorded positions count the records that remain.
 export function observeT29ScopedDifferences(
   scope: Scope, view: string, withCharts: DomRecord[], referenceWithCharts: DomRecord[],
 ): ObservedView {

@@ -51,6 +51,8 @@ FINAL_TEST_VALUE = "open"
 _REVIEW_POSITIONS = {
     _FEATURE_AVAILABILITY: 3, _ERROR_METRIC: 5, _SUCCESS_CRITERION: 6, _PREPARATION: 8, _MODEL_VARIANT: 11,
 }
+# The choices whose current pause, read with a picked value, is the proposal of that value.
+WHOLE_READ_CHOICES = (_SUCCESS_CRITERION, _MODEL_CHOICE, _CONCLUSION)
 _CRITERION_SHARES = (0.05, 0.1, 0.2)
 _CRITERION_PICKER_IDS = tuple(str(share) for share in _CRITERION_SHARES)
 # Typed value from the approved 04-split-pause.change capture, used only for receipt classification.
@@ -136,6 +138,8 @@ def argument_error(step: str, value: str | None, *, part: str) -> str | None:
         return None
     if step == "current" and part == "pause" and value in _CRITERION_PICKER_IDS:
         return None
+    if step == "current" and part == "all" and value is not None:
+        return None  # the caller checks the value against the waiting choice
     if step == _FEATURE_AVAILABILITY and part == "pause":
         return None
     if step == _STRUCTURAL_EDA and part == "pause" and value is None:

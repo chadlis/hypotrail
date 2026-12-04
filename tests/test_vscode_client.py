@@ -676,6 +676,7 @@ LET_BINDINGS = {
     ("clients/vscode/src/panel.ts", "opening"): "the generation of the newest open request",
     ("clients/vscode/src/panel.ts", "watching"): "the watch of the journey Study's write journal (spec 5.3)",
     ("clients/vscode/src/panel.ts", "themes"): "the store of the journey panel's theme, the extension's globalState (spec 5.4)",
+    ("clients/vscode/src/journey/picked.ts", "picked"): "the value the read tool last read at a choice, with its Study and Write sequence",
 }
 
 
