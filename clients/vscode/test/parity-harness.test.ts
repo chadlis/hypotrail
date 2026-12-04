@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BLOCKS, CHARTS, SCREENS, compare, excluding, keptState, region, splitNumbers, tableRows, twin, type DomRecord } from "./parity-harness";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import {
+  BLOCKS, CHARTS, KEPT_READS, SCREENS, compare, excluding, keptState, region, renderScreen, splitNumbers, tableRows, twin, type DomRecord,
+} from "./parity-harness";
+
+const TWIN = path.join(__dirname, "..", "..", "..", "..", "tests", "fixtures", "parity", "reference-en");
 
 const node = (tag: string, text = "", values: Record<string, string> = {}, classes: string[] = []): DomRecord => ({
   tag, classes, data: Object.keys(values).sort(), values, text,
@@ -21,6 +28,45 @@ test("the fifteen screens name their states and every kept state and twin loads"
   assert.throws(() => twin("../package"), /Unknown screen/);
 });
 
+test("the screen table follows the twin's screens and its journey captures", () => {
+  // A journey capture is "<NN>-<step>[-pause|-run|-read].json"; branch, what-if and screen files carry a further dot or "@".
+  const captures = fs.readdirSync(TWIN).filter((name) => /^\d{2}-[a-z_]+(-pause|-run|-read)?\.json$/.test(name))
+    .map((name) => name.replace(/\.json$/, "")).sort();
+  const stepOf = (capture: string) => capture.replace(/^\d{2}-/, "").replace(/-(pause|run|read)$/, "");
+  const ids = fs.readdirSync(TWIN).filter((name) => name.endsWith(".dom.json")).map((name) => name.replace(/\.dom\.json$/, "")).sort();
+  const steps = ids.map((id) => id.replace(/^\d{2}-/, ""));
+  // A screen's current view is the last capture of its step and its review view the first capture of the next step.
+  // Models has no state of its own: it shows the Model variant state navigated to path:models, with one view, and so
+  // does the completion screen. Both twin slots of those two screens hold the same projection.
+  const last = (step: string) => captures.filter((capture) => stepOf(capture) === step).at(-1);
+  const first = (step: string) => captures.find((capture) => stepOf(capture) === step);
+  const ordinary = steps.filter((step) => step !== "models");
+  const expected = ids.map((id, index) => {
+    const step = steps[index];
+    const own = step === "models" ? "model_variant" : step;
+    const next = ordinary[ordinary.indexOf(own) + 1];
+    const single = step === "models" || next === undefined;
+    if (single) assert.deepEqual(twin(id).current, twin(id).review, id);
+    return { id, step, state: last(own), review: single ? null : first(next), navigate: step === "models" };
+  });
+  assert.equal(expected.length, 15);
+  assert.deepEqual(SCREENS, expected);
+});
+
+test("a kept state is read by its base name, so a directory part cannot leave the kept-read folder", (t) => {
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "kept-read-"));
+  t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(outside, "14-model_choice-pause.journey.out"), JSON.stringify({ outside: true }));
+  const kept = keptState("14-model_choice-pause");
+  assert.deepEqual(keptState(path.relative(KEPT_READS, path.join(outside, "14-model_choice-pause"))), kept);
+  assert.deepEqual(keptState("sub/14-model_choice-pause"), kept);
+});
+
+test("a screen renders from its kept read unless another loader is given", async (t) => {
+  const screen = { ...SCREENS[0], state: "00-absent-pause" };
+  await assert.rejects(renderScreen(t, "http://127.0.0.1:9", screen, "current"), /No kept read for 00-absent-pause/);
+});
+
 test("numbers split from their text keep the displayed precision", () => {
   assert.deepEqual(splitNumbers("MAE 3.69 mpg, -0.15, 56.6% of 1,234 rows (318)"), {
     skeleton: "MAE # mpg, #, # of # rows (#)", numbers: ["3.69", "-0.15", "56.6%", "1,234", "318"],
@@ -37,6 +83,10 @@ test("the three checks report structure, text and number differences in that ord
     { check: "text", index: 2, anchor: "now", reference: "Next: the split", build: "Next: a split" },
   ]);
   assert.deepEqual(compare([reference[0], node("p", "Error 3.69 mpg", {}, ["x"]), reference[2]], reference), [
+    { check: "structure", index: 1, anchor: "now", reference: "p", build: "p.x" },
+  ]);
+  // Elements after a structure difference are not compared, even where their text or class differs too.
+  assert.deepEqual(compare([reference[0], node("p", "Error 3.70 mpg", {}, ["x"]), node("p", "Next: a split"), node("span")], reference), [
     { check: "structure", index: 1, anchor: "now", reference: "p", build: "p.x" },
   ]);
   assert.deepEqual(compare(reference.slice(0, 2), reference), [
