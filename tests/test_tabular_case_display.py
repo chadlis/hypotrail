@@ -49,6 +49,16 @@ def test_split_reading_uses_only_the_matching_recorded_draw():
     assert other["variant"] == "recorded" and other["chart_data"]["strata"] is None
 
 
+def test_the_final_test_partition_draws_the_same_matching_recorded_draw_as_the_split():
+    """Step 13's partition chart is the old engine's: the split's strata on the pinned assignment, the strip without them."""
+    evidence = _case_evidence()
+    split = step_cards.f_split_sealed(evidence)["chart_data"]
+    final = step_cards.f_final_what(evidence)["chart_data"]
+    assert final == split and [row["sealed"] for row in final["strata"]] == [17, 15, 16, 17, 15]
+    other = step_cards.f_final_what(_case_evidence(change_assignment=True))["chart_data"]
+    assert other["strata"] is None and other["method"] is None and other["development"] == evidence.dev
+
+
 def test_another_target_uses_neither_case_reading():
     evidence = _case_evidence()
     evidence.declaration["target_column"] = "weight"

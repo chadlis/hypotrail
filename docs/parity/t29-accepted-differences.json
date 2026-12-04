@@ -879,8 +879,8 @@
             "reference": "10"
           },
           {
-            "index": 72,
-            "buildIndex": 72,
+            "index": 107,
+            "buildIndex": 103,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -888,8 +888,8 @@
             "reference": "3.40"
           },
           {
-            "index": 74,
-            "buildIndex": 74,
+            "index": 109,
+            "buildIndex": 105,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -897,8 +897,8 @@
             "reference": "3.70"
           },
           {
-            "index": 83,
-            "buildIndex": 83,
+            "index": 118,
+            "buildIndex": 114,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -906,8 +906,8 @@
             "reference": "0.04"
           },
           {
-            "index": 84,
-            "buildIndex": 84,
+            "index": 119,
+            "buildIndex": 115,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -915,8 +915,8 @@
             "reference": "57"
           },
           {
-            "index": 100,
-            "buildIndex": 100,
+            "index": 154,
+            "buildIndex": 150,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -924,8 +924,8 @@
             "reference": "4.01"
           },
           {
-            "index": 102,
-            "buildIndex": 102,
+            "index": 156,
+            "buildIndex": 152,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -933,8 +933,8 @@
             "reference": "0.61"
           },
           {
-            "index": 112,
-            "buildIndex": 112,
+            "index": 166,
+            "buildIndex": 162,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -964,8 +964,8 @@
             "reference": "80"
           },
           {
-            "index": 47,
-            "buildIndex": 55,
+            "index": 79,
+            "buildIndex": 66,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -973,8 +973,8 @@
             "reference": "80"
           },
           {
-            "index": 55,
-            "buildIndex": 63,
+            "index": 87,
+            "buildIndex": 74,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1004,8 +1004,8 @@
             "reference": "80"
           },
           {
-            "index": 55,
-            "buildIndex": 55,
+            "index": 87,
+            "buildIndex": 66,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -1013,8 +1013,8 @@
             "reference": "80"
           },
           {
-            "index": 63,
-            "buildIndex": 63,
+            "index": 95,
+            "buildIndex": 74,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2163,8 +2163,8 @@
             "reference": "10"
           },
           {
-            "index": 113,
-            "buildIndex": 113,
+            "index": 148,
+            "buildIndex": 144,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2172,8 +2172,8 @@
             "reference": "3.40"
           },
           {
-            "index": 115,
-            "buildIndex": 115,
+            "index": 150,
+            "buildIndex": 146,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2181,8 +2181,8 @@
             "reference": "3.70"
           },
           {
-            "index": 124,
-            "buildIndex": 124,
+            "index": 159,
+            "buildIndex": 155,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2190,8 +2190,8 @@
             "reference": "0.04"
           },
           {
-            "index": 125,
-            "buildIndex": 125,
+            "index": 160,
+            "buildIndex": 156,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2199,8 +2199,8 @@
             "reference": "57"
           },
           {
-            "index": 141,
-            "buildIndex": 141,
+            "index": 195,
+            "buildIndex": 191,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2208,8 +2208,8 @@
             "reference": "4.01"
           },
           {
-            "index": 143,
-            "buildIndex": 143,
+            "index": 197,
+            "buildIndex": 193,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2217,8 +2217,8 @@
             "reference": "0.61"
           },
           {
-            "index": 153,
-            "buildIndex": 153,
+            "index": 207,
+            "buildIndex": 203,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2311,8 +2311,8 @@
             "reference": "80"
           },
           {
-            "index": 96,
-            "buildIndex": 93,
+            "index": 128,
+            "buildIndex": 104,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2320,8 +2320,8 @@
             "reference": "80"
           },
           {
-            "index": 104,
-            "buildIndex": 101,
+            "index": 136,
+            "buildIndex": 112,
             "anchor": "now",
             "check": "number",
             "numberIndex": 0,
@@ -2343,7 +2343,7 @@
           "12-model_choice review": [
             {
               "index": null,
-              "buildIndex": 75,
+              "buildIndex": 86,
               "anchor": "now",
               "check": "structure",
               "build": "details.ht-p[data-fold-default][data-fold-id][data-lazy][data-stage]",
@@ -2366,7 +2366,7 @@
             },
             {
               "index": null,
-              "buildIndex": 76,
+              "buildIndex": 87,
               "anchor": "now",
               "check": "structure",
               "build": "summary[data-focus-id]",
@@ -11446,6 +11446,1869 @@
               "check": "text",
               "build": "weight",
               "reference": "horsepower"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ticket": 561,
+      "provisionalDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586",
+      "reason": "T33b adds the charts of steps 12 to 14 to the strict scope. On the sealed replay the step 12 charts draw the kept read's chart data, which comes from the synthetic walk's own development rows, where the twin draws the pinned Case's: the folds' errors run from about 4 to 10 mpg on the synthetic rows and from about 2 to 7 on the twin's, so the per-fold axis has other ticks, and the one-standard-error chart has other means, ticks and bound. The step 13 partition chart draws the read's declared memberships, 400 development and 40 sealed rows, as a strip without strata: the synthetic walk writes its own memberships, so the pinned draw's counts by target bin do not apply, where the twin draws its 318 and 80 rows in five strata. The step 14 charts appear only after the final test opens, outside this sealed replay. Provisional, owner sign-off at final review (D-974).",
+      "observations": {
+        "now": {
+          "12-model_choice current": [
+            {
+              "index": 70,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "2"
+              }
+            },
+            {
+              "index": 71,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "line.sc-s-grid",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "line",
+                "classes": [
+                  "sc-s-grid"
+                ],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 72,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "3"
+              }
+            },
+            {
+              "index": 73,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "line.sc-s-grid",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "line",
+                "classes": [
+                  "sc-s-grid"
+                ],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 76,
+              "buildIndex": 72,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "6",
+              "reference": "5"
+            },
+            {
+              "index": 78,
+              "buildIndex": 74,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "8",
+              "reference": "6"
+            },
+            {
+              "index": 80,
+              "buildIndex": 76,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "10",
+              "reference": "7"
+            },
+            {
+              "index": 134,
+              "buildIndex": 130,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "8.38",
+              "reference": "4.01"
+            },
+            {
+              "index": 135,
+              "buildIndex": 131,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "7",
+              "reference": "3.50"
+            },
+            {
+              "index": 136,
+              "buildIndex": 132,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "8",
+              "reference": "4"
+            },
+            {
+              "index": 140,
+              "buildIndex": 136,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "7.32",
+              "reference": "3.70"
+            },
+            {
+              "index": 144,
+              "buildIndex": 140,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "7.33",
+              "reference": "3.69"
+            },
+            {
+              "index": 148,
+              "buildIndex": 144,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "6.94",
+              "reference": "3.40"
+            }
+          ],
+          "12-model_choice review": [
+            {
+              "index": 45,
+              "buildIndex": 53,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 47,
+              "buildIndex": 55,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "80"
+            },
+            {
+              "index": 48,
+              "buildIndex": 56,
+              "anchor": "now",
+              "check": "structure",
+              "build": "rect.sc-f-grey",
+              "reference": "rect.sc-f-grey[data-mark]",
+              "buildRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-grey"
+                ],
+                "data": [],
+                "values": {},
+                "text": ""
+              },
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-grey"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 49,
+              "buildIndex": 57,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "70"
+            },
+            {
+              "index": 50,
+              "buildIndex": 58,
+              "anchor": "now",
+              "check": "structure",
+              "build": "rect.sc-f-cseal",
+              "reference": "rect.sc-f-cseal[data-mark]",
+              "buildRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-cseal"
+                ],
+                "data": [],
+                "values": {},
+                "text": ""
+              },
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-cseal"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 51,
+              "buildIndex": 59,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "17"
+            },
+            {
+              "index": 52,
+              "buildIndex": 60,
+              "anchor": "now",
+              "check": "structure",
+              "build": "p.sc-cap",
+              "reference": "text.sc-f-muted",
+              "buildRecord": {
+                "tag": "p",
+                "classes": [
+                  "sc-cap"
+                ],
+                "data": [],
+                "values": {},
+                "text": "The draw by target bin is recorded but not drawn for this study."
+              },
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "1"
+              }
+            },
+            {
+              "index": 53,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-grey[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-grey"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 54,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-ink",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-ink"
+                ],
+                "data": [],
+                "values": {},
+                "text": "58"
+              }
+            },
+            {
+              "index": 55,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-cseal[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-cseal"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 56,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-onseal",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-onseal"
+                ],
+                "data": [],
+                "values": {},
+                "text": "15"
+              }
+            },
+            {
+              "index": 57,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "2"
+              }
+            },
+            {
+              "index": 58,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-grey[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-grey"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 59,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-ink",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-ink"
+                ],
+                "data": [],
+                "values": {},
+                "text": "64"
+              }
+            },
+            {
+              "index": 60,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-cseal[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-cseal"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 61,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-onseal",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-onseal"
+                ],
+                "data": [],
+                "values": {},
+                "text": "16"
+              }
+            },
+            {
+              "index": 62,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "3"
+              }
+            },
+            {
+              "index": 63,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-grey[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-grey"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 64,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-ink",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-ink"
+                ],
+                "data": [],
+                "values": {},
+                "text": "67"
+              }
+            },
+            {
+              "index": 65,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-cseal[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-cseal"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 66,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-onseal",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-onseal"
+                ],
+                "data": [],
+                "values": {},
+                "text": "17"
+              }
+            },
+            {
+              "index": 67,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "4"
+              }
+            },
+            {
+              "index": 68,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-grey[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-grey"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 69,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-ink",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-ink"
+                ],
+                "data": [],
+                "values": {},
+                "text": "59"
+              }
+            },
+            {
+              "index": 70,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-cseal[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-cseal"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 71,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-onseal",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-onseal"
+                ],
+                "data": [],
+                "values": {},
+                "text": "15"
+              }
+            },
+            {
+              "index": 72,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "5"
+              }
+            },
+            {
+              "index": 73,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "target bins, from the lowest to the highest"
+              }
+            }
+          ],
+          "13-final_test current": [
+            {
+              "index": 53,
+              "buildIndex": 53,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 55,
+              "buildIndex": 55,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "80"
+            },
+            {
+              "index": 56,
+              "buildIndex": 56,
+              "anchor": "now",
+              "check": "structure",
+              "build": "rect.sc-f-grey",
+              "reference": "rect.sc-f-grey[data-mark]",
+              "buildRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-grey"
+                ],
+                "data": [],
+                "values": {},
+                "text": ""
+              },
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-grey"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 57,
+              "buildIndex": 57,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "70"
+            },
+            {
+              "index": 58,
+              "buildIndex": 58,
+              "anchor": "now",
+              "check": "structure",
+              "build": "rect.sc-f-cseal",
+              "reference": "rect.sc-f-cseal[data-mark]",
+              "buildRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-cseal"
+                ],
+                "data": [],
+                "values": {},
+                "text": ""
+              },
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-cseal"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 59,
+              "buildIndex": 59,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "17"
+            },
+            {
+              "index": 60,
+              "buildIndex": 60,
+              "anchor": "now",
+              "check": "structure",
+              "build": "p.sc-cap",
+              "reference": "text.sc-f-muted",
+              "buildRecord": {
+                "tag": "p",
+                "classes": [
+                  "sc-cap"
+                ],
+                "data": [],
+                "values": {},
+                "text": "The draw by target bin is recorded but not drawn for this study."
+              },
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "1"
+              }
+            },
+            {
+              "index": 61,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-grey[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-grey"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 62,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-ink",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-ink"
+                ],
+                "data": [],
+                "values": {},
+                "text": "58"
+              }
+            },
+            {
+              "index": 63,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-cseal[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-cseal"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 64,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-onseal",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-onseal"
+                ],
+                "data": [],
+                "values": {},
+                "text": "15"
+              }
+            },
+            {
+              "index": 65,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "2"
+              }
+            },
+            {
+              "index": 66,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-grey[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-grey"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 67,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-ink",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-ink"
+                ],
+                "data": [],
+                "values": {},
+                "text": "64"
+              }
+            },
+            {
+              "index": 68,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-cseal[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-cseal"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 69,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-onseal",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-onseal"
+                ],
+                "data": [],
+                "values": {},
+                "text": "16"
+              }
+            },
+            {
+              "index": 70,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "3"
+              }
+            },
+            {
+              "index": 71,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-grey[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-grey"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 72,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-ink",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-ink"
+                ],
+                "data": [],
+                "values": {},
+                "text": "67"
+              }
+            },
+            {
+              "index": 73,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-cseal[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-cseal"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 74,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-onseal",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-onseal"
+                ],
+                "data": [],
+                "values": {},
+                "text": "17"
+              }
+            },
+            {
+              "index": 75,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "4"
+              }
+            },
+            {
+              "index": 76,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-grey[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-grey"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 77,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-ink",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-ink"
+                ],
+                "data": [],
+                "values": {},
+                "text": "59"
+              }
+            },
+            {
+              "index": 78,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-cseal[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-cseal"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 79,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-onseal",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-onseal"
+                ],
+                "data": [],
+                "values": {},
+                "text": "15"
+              }
+            },
+            {
+              "index": 80,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "5"
+              }
+            },
+            {
+              "index": 81,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "target bins, from the lowest to the highest"
+              }
+            }
+          ]
+        },
+        "document": {
+          "12-model_choice": [
+            {
+              "index": 111,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "2"
+              }
+            },
+            {
+              "index": 112,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "line.sc-s-grid",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "line",
+                "classes": [
+                  "sc-s-grid"
+                ],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 113,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "3"
+              }
+            },
+            {
+              "index": 114,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "line.sc-s-grid",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "line",
+                "classes": [
+                  "sc-s-grid"
+                ],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 117,
+              "buildIndex": 113,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "6",
+              "reference": "5"
+            },
+            {
+              "index": 119,
+              "buildIndex": 115,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "8",
+              "reference": "6"
+            },
+            {
+              "index": 121,
+              "buildIndex": 117,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "10",
+              "reference": "7"
+            },
+            {
+              "index": 175,
+              "buildIndex": 171,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "8.38",
+              "reference": "4.01"
+            },
+            {
+              "index": 176,
+              "buildIndex": 172,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "7",
+              "reference": "3.50"
+            },
+            {
+              "index": 177,
+              "buildIndex": 173,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "8",
+              "reference": "4"
+            },
+            {
+              "index": 181,
+              "buildIndex": 177,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "7.32",
+              "reference": "3.70"
+            },
+            {
+              "index": 185,
+              "buildIndex": 181,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "7.33",
+              "reference": "3.69"
+            },
+            {
+              "index": 189,
+              "buildIndex": 185,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "6.94",
+              "reference": "3.40"
+            }
+          ],
+          "13-final_test": [
+            {
+              "index": 94,
+              "buildIndex": 91,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 96,
+              "buildIndex": 93,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "80"
+            },
+            {
+              "index": 97,
+              "buildIndex": 94,
+              "anchor": "now",
+              "check": "structure",
+              "build": "rect.sc-f-grey",
+              "reference": "rect.sc-f-grey[data-mark]",
+              "buildRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-grey"
+                ],
+                "data": [],
+                "values": {},
+                "text": ""
+              },
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-grey"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 98,
+              "buildIndex": 95,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "70"
+            },
+            {
+              "index": 99,
+              "buildIndex": 96,
+              "anchor": "now",
+              "check": "structure",
+              "build": "rect.sc-f-cseal",
+              "reference": "rect.sc-f-cseal[data-mark]",
+              "buildRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-cseal"
+                ],
+                "data": [],
+                "values": {},
+                "text": ""
+              },
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-cseal"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 100,
+              "buildIndex": 97,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "17"
+            },
+            {
+              "index": 101,
+              "buildIndex": 98,
+              "anchor": "now",
+              "check": "structure",
+              "build": "p.sc-cap",
+              "reference": "text.sc-f-muted",
+              "buildRecord": {
+                "tag": "p",
+                "classes": [
+                  "sc-cap"
+                ],
+                "data": [],
+                "values": {},
+                "text": "The draw by target bin is recorded but not drawn for this study."
+              },
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "1"
+              }
+            },
+            {
+              "index": 102,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-grey[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-grey"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 103,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-ink",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-ink"
+                ],
+                "data": [],
+                "values": {},
+                "text": "58"
+              }
+            },
+            {
+              "index": 104,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-cseal[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-cseal"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 105,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-onseal",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-onseal"
+                ],
+                "data": [],
+                "values": {},
+                "text": "15"
+              }
+            },
+            {
+              "index": 106,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "2"
+              }
+            },
+            {
+              "index": 107,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-grey[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-grey"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 108,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-ink",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-ink"
+                ],
+                "data": [],
+                "values": {},
+                "text": "64"
+              }
+            },
+            {
+              "index": 109,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-cseal[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-cseal"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 110,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-onseal",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-onseal"
+                ],
+                "data": [],
+                "values": {},
+                "text": "16"
+              }
+            },
+            {
+              "index": 111,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "3"
+              }
+            },
+            {
+              "index": 112,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-grey[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-grey"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 113,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-ink",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-ink"
+                ],
+                "data": [],
+                "values": {},
+                "text": "67"
+              }
+            },
+            {
+              "index": 114,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-cseal[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-cseal"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 115,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-onseal",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-onseal"
+                ],
+                "data": [],
+                "values": {},
+                "text": "17"
+              }
+            },
+            {
+              "index": 116,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "4"
+              }
+            },
+            {
+              "index": 117,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-grey[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-grey"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 118,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-ink",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-ink"
+                ],
+                "data": [],
+                "values": {},
+                "text": "59"
+              }
+            },
+            {
+              "index": 119,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "rect.sc-f-cseal[data-mark]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "rect",
+                "classes": [
+                  "sc-f-cseal"
+                ],
+                "data": [
+                  "data-mark"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 120,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-onseal",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-onseal"
+                ],
+                "data": [],
+                "values": {},
+                "text": "15"
+              }
+            },
+            {
+              "index": 121,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "5"
+              }
+            },
+            {
+              "index": 122,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "text.sc-f-muted",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "text",
+                "classes": [
+                  "sc-f-muted"
+                ],
+                "data": [],
+                "values": {},
+                "text": "target bins, from the lowest to the highest"
+              }
             }
           ]
         }

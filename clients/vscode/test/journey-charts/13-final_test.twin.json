@@ -5,7 +5,41 @@
   "questions": [
    {
     "chart": "partition_strata",
-    "chartData": null,
+    "chartData": {
+     "bins": 5,
+     "development": 318,
+     "method": "quantile_stratified",
+     "opened": false,
+     "sealed": 80,
+     "strata": [
+      {
+       "development": 70,
+       "sealed": 17,
+       "stratum": 1
+      },
+      {
+       "development": 58,
+       "sealed": 15,
+       "stratum": 2
+      },
+      {
+       "development": 64,
+       "sealed": 16,
+       "stratum": 3
+      },
+      {
+       "development": 67,
+       "sealed": 17,
+       "stratum": 4
+      },
+      {
+       "development": 59,
+       "sealed": 15,
+       "stratum": 5
+      }
+     ],
+     "total": 398
+    },
     "id": "final.what",
     "n": 1,
     "otherCharts": [],

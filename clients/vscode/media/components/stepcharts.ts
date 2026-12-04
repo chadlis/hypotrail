@@ -42,11 +42,17 @@ type StepchartsNamespace = {
   const ok = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
   const obj = (x: any) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+  // The Study's variants of a journey/1 read, in their slots' order (`ledger.variants.items`); null for a read without them.
+  function readVariants(ctx: any) {
+    const items = ctx && ctx.snapshot && ctx.snapshot.ledger && ctx.snapshot.ledger.variants && ctx.snapshot.ledger.variants.items;
+    return Array.isArray(items) && items.length ? items : null;
+  }
+
   /** A model's name in words (the study's variants by their family), capitalised. */
   function mname(ctx: any, slot: any) {
     const J = (HT.copy as StepchartsData).junior || {};
     // The panel's task comes with `init`; a journey/1 read carries none, the companion's snapshot did.
-    const n = J.modelName ? J.modelName(slot, ctx.task || (ctx.snapshot && ctx.snapshot.task)) : null;
+    const n = J.modelName ? J.modelName(slot, ctx.task || (ctx.snapshot && ctx.snapshot.task), readVariants(ctx) || undefined) : null;
     return n ? n.charAt(0).toUpperCase() + n.slice(1) : String(slot || '');
   }
 
@@ -987,30 +993,48 @@ type StepchartsNamespace = {
 
   // --- block 3 charts of steps 12 to 14, read from the registered values -----------------------------------------
 
+  // A Configuration's old slot: the linear model's, or a variant's from the read's ledger.
+  function slotOf(ctx: any, name: string) {
+    if (name === 'linear') return 'fit.linear';
+    const item = arr(readVariants(ctx)).find((entry: any) => entry && entry.configuration === name);
+    return item && typeof item.slot === 'string' ? item.slot : null;
+  }
+
+  /** The registered selection of the read Evidence, in the old `model_selection` shape; null when it is not all there. */
+  function evidenceSelection(ctx: any, q: any, metric: string) {
+    const ev = evidence(ctx)?.values;
+    const selected = valuesOf(ctx, q.resultId, q.source.slot || 'evaluate.regression')?.selection;
+    if (!ev || !q.resultId || ev.bySlot["evaluate.regression:linear"] !== q.resultId || !selected?.one_se) return null;
+    const names = Object.keys(obj(selected.configurations));
+    const configurations = names.flatMap((name) => {
+      const stored = ev.byId[ev.bySlot[`evaluate.regression:${name}`]];
+      const candidate = stored?.tabular?.models?.candidate;
+      const folds = arr(selected.configurations[name]);
+      const slot = slotOf(ctx, name);
+      if (!slot || candidate?.configuration !== name || !ok(candidate[metric])
+          || folds.length < 2 || folds.some((fold) => fold.n_rows < 30 || fold.small_cell || !ok(fold[metric]))) return [];
+      const delta = selected.differences?.[name];
+      const difference = delta && delta.against === 'linear' && [delta.mean, delta.low, delta.high].every(ok) && delta.low <= delta.high
+        ? { against: 'fit.linear', mean: delta.mean, low: delta.low, high: delta.high } : null;
+      return [{ slot, mean: candidate[metric], per_fold: folds.map((fold) => fold[metric]), difference }];
+    });
+    const one = obj(selected.one_se);
+    const [best, pick] = [slotOf(ctx, one.best), slotOf(ctx, one.pick)];
+    if (!names.length || configurations.length !== names.length || !best || !pick) return null;
+    return { s: { configurations, one_se: { best, pick, bound: one.bound } }, rid: q.resultId };
+  }
+
   function selectionOf(ctx: any, q: any) {
-    const v = valuesOf(ctx, q.resultId, q.source.slot || 'evaluate.regression');
-    const metric = q.chartData?.measure;
+    const d = q.chartData;
+    const metric = d?.measure;
     if (metric) {
-      const ev = evidence(ctx)?.values;
-      const selected = v?.selection;
-      if (!ev || !q.resultId || ev.bySlot["evaluate.regression:linear"] !== q.resultId || !selected?.one_se
-          || !['mae', 'rmse'].includes(metric)) return null;
-      const labels = obj(q.chartData.labels);
-      const configurations = Object.entries(obj(selected.configurations))
-        .flatMap(([name, value]) => {
-          const stored = ev.byId[ev.bySlot[`evaluate.regression:${name}`]];
-          const candidate = stored?.tabular?.models?.candidate;
-          const folds = arr(value);
-          if (candidate?.configuration !== name || !ok(candidate[metric])
-              || folds.length < 2 || folds.some((fold) => fold.n_rows < 30 || fold.small_cell || !ok(fold[metric]))) return [];
-          const delta = selected.differences?.[name];
-          const difference = delta && delta.against === 'linear' && [delta.mean, delta.low, delta.high].every(ok) && delta.low <= delta.high
-            ? { ...delta, againstLabel: labels[delta.against] } : null;
-          return [{ slot: name, label: labels[name], mean: candidate[metric], per_fold: folds.map((fold) => fold[metric]), difference }];
-        });
-      if (!configurations.length || configurations.length !== Object.keys(obj(selected.configurations)).length) return null;
-      return { s: { configurations, one_se: selected.one_se }, rid: q.resultId };
+      if (!['mae', 'rmse'].includes(metric)) return null;
+      // The registered values once the Evidence is read, the question's chart data until then (D-661).
+      if (valuesOf(ctx, q.resultId, q.source.slot || 'evaluate.regression')) return evidenceSelection(ctx, q, metric);
+      if (!q.resultId || d.result_id !== q.resultId || !arr(d.configurations).length || !d.one_se) return null;
+      return { s: { configurations: d.configurations, one_se: d.one_se }, rid: q.resultId };
     }
+    const v = valuesOf(ctx, q.resultId, q.source.slot || 'evaluate.regression');
     const s = v && v.model_selection;
     return s && s.available ? { s, rid: q.resultId || idOf(ctx, 'evaluate.regression') } : null;
   }
@@ -1033,7 +1057,7 @@ type StepchartsNamespace = {
     rows.forEach((x: any, i: any) => {
       const y = 46 + i * H;
       // The pair's name on its own line above its interval: long names never cross the scale.
-      const name = `${x.label || mname(ctx, x.slot)} − ${x.difference.againstLabel || mname(ctx, x.difference.against)}`;
+      const name = `${mname(ctx, x.slot)} − ${mname(ctx, x.difference.against)}`;
       kids.push(T(12, y - 14, name, { fs: 10.5, c: 'ink', w: 600 }), Ln(X(x.difference.low), y, X(x.difference.high), y, 'muted', 2.2),
         Ln(X(x.difference.low), y - 5, X(x.difference.low), y + 5, 'muted', 2), Ln(X(x.difference.high), y - 5, X(x.difference.high), y + 5, 'muted', 2),
         Ci(X(x.difference.mean), y, 4.5, 'ink'),
@@ -1058,7 +1082,7 @@ type StepchartsNamespace = {
     ticks(lo, hi, 5).list.forEach((t: any) => kids.push(Ln(X(t), 10, X(t), 16 + rows.length * 30, 'grid'), T(X(t), 28 + rows.length * 30, ctx.format.number(t, 'auto'), { a: 'middle' })));
     rows.forEach((x: any, i: any) => {
       const y = 24 + i * 30;
-      kids.push(T(12, y - 9, x.label || mname(ctx, x.slot), { fs: 10, c: 'ink', w: 600 }));
+      kids.push(T(12, y - 9, mname(ctx, x.slot), { fs: 10, c: 'ink', w: 600 }));
       x.per_fold.forEach((v: any) => kids.push(Ci(X(v), y, 3, 'none', { s: 'muted', sw: 1.3 })));
       if (ok(x.mean)) kids.push(Ci(X(x.mean), y, 4.5, 'ink'));
     });
@@ -1089,7 +1113,7 @@ type StepchartsNamespace = {
     rows.forEach((x: any, i: any) => {
       const y = 36 + i * 30;
       const picked = x.slot === one.pick;
-      kids.push(T(0, y + 1, x.label || mname(ctx, x.slot), { fs: 11.5, c: 'ink', w: picked ? 600 : undefined }),
+      kids.push(T(0, y + 1, mname(ctx, x.slot), { fs: 11.5, c: 'ink', w: picked ? 600 : undefined }),
         T(0, y + 13, picked ? c.picked : x.slot === (one.best || s.best) ? c.best : '', { fs: 9.5, c: picked ? 'acc' : 'muted', w: picked ? 600 : undefined }),
         Ci(X(x.mean), y, 4.5, 'ink', { mark: picked ? 'picked' : 'config' }),
         T(X(x.mean), y - 8, ctx.format.number(x.mean, 'f2'), { fs: 10.5, a: 'middle', c: 'ink' }));
@@ -1104,16 +1128,16 @@ type StepchartsNamespace = {
     const predicted = card.final.model;
     const development = card.development;
     if (!q.resultId || card.final.result_id !== q.resultId || typeof development?.result_id !== 'string'
-        || !['mae', 'rmse'].includes(card.measure)
+        || typeof card.slot !== 'string' || !['mae', 'rmse'].includes(card.measure)
         || ![reference, predicted, development.model, development.reference].every(ok)) return null;
     const opening = ctx.snapshot?.pills?.final_test;
     const eligible = opening?.rows >= 30 && ['opened', 'changed'].includes(opening.state);
     const intervals = eligible ? evidence(ctx)?.finalIntervals : null;
     const verified = intervals?.resultId === q.resultId && intervals.measure === card.measure;
     const rows = [
-      { slot: 'fit.baseline', label: null, d: development.reference, f: reference,
+      { slot: 'fit.baseline', d: development.reference, f: reference,
         fl: verified ? intervals.control?.low : null, fh: verified ? intervals.control?.high : null },
-      { slot: 'fit.linear', label: card.configuration_label, d: development.model, f: predicted,
+      { slot: card.slot, d: development.model, f: predicted,
         fl: verified ? intervals.candidate?.low : null, fh: verified ? intervals.candidate?.high : null },
     ];
     return { rows, bound: ok(card.final_bound) ? card.final_bound : null };
@@ -1131,7 +1155,7 @@ type StepchartsNamespace = {
       const compared = models.find((item) => item.slot === slot);
       const baseline = slot === 'fit.baseline' ? valuesOf(ctx, null, 'fit.baseline') : null;
       const mean = compared && ok(compared.mean) ? compared.mean : baseline?.cross_validation?.spread?.[metric]?.mean;
-      return { slot, label: null, f: model[metric], fl: interval.low, fh: interval.high, d: ok(mean) ? mean : null };
+      return { slot, f: model[metric], fl: interval.low, fh: interval.high, d: ok(mean) ? mean : null };
     });
     const bound = ctx.snapshot?.criterionConfigurations?.finalTest?.bound?.value;
     return { rows, bound: ok(bound) ? bound : null };
@@ -1152,7 +1176,7 @@ type StepchartsNamespace = {
     if (bound !== null) kids.push(Ln(X(bound), 16, X(bound), 26 + rows.length * 40, 'leaf', 1.8), T(X(bound) - 3, 14, c.bound(ctx.format.number(bound, 'f2')), { fs: 10.5, a: 'end', c: 'leaf' }));
     rows.forEach((r: any, i: any) => {
       const y = 40 + i * 40;
-      kids.push(T(12, y - 10, r.label || mname(ctx, r.slot), { fs: 10.5, c: 'ink', w: 600 }));
+      kids.push(T(12, y - 10, mname(ctx, r.slot), { fs: 10.5, c: 'ink', w: 600 }));
       if (r.d !== null) kids.push(Ci(X(r.d), y, 4.5, 'card', { s: 'ink', sw: 1.8, mark: 'development' }));
       if (ok(r.fl) && ok(r.fh)) kids.push(Ln(X(r.fl), y + 15, X(r.fh), y + 15, 'pen', 2));
       if (ok(r.f)) kids.push(Ci(X(r.f), y + 15, 4.5, 'pen', { mark: 'final' }));
@@ -1180,7 +1204,7 @@ type StepchartsNamespace = {
   }
 
   type StepchartsChart = (ctx: StepchartsContext, q: StepchartsQuestion) => (Node | null)[] | null;
-  // The chart kinds of steps 1 to 11; the kinds of steps 12 to 14 join this table with their ticket.
+  // The chart kinds of steps 1 to 14.
   const CHARTS: Record<string, StepchartsChart> = {
     sample_table: (ctx) => sampleTable(ctx),
     structure_bars: (ctx, q) => structureBars(ctx, q),
@@ -1212,11 +1236,11 @@ type StepchartsNamespace = {
     criterion_gauge: criterionGauge,
   };
 
-  const PORTED_THROUGH_STEP = 11;
+  const PORTED_THROUGH_STEP = 14;
 
   /** One chart of a question; `kind` defaults to the question's main chart. */
   function stepChart(ctx: StepchartsContext, q: StepchartsQuestion, card?: { n?: unknown } | null, kind: string | null = null, slot: string | null = null): Node[] {
-    // The charts of a card after step 11 join with their ticket (T33b); until then their slot stays empty.
+    // A card after the last ported step draws no chart; its slot stays empty.
     if (card && typeof card.n === "number" && card.n > PORTED_THROUGH_STEP) return [];
     const k = kind || q.chart || "";
     const fn = Object.hasOwn(CHARTS, k) ? CHARTS[k] : null;

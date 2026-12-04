@@ -65,9 +65,9 @@
   // Lot P (R45): which variant a slot is, in a few words, from the study's variant decision
   // (`Hypotrail.studyVariants`, set by the page from the summary at each render).
   const VARIANT_SLOTS = ['fit.variant', 'fit.variant:2', 'fit.variant:3'];
-  function variantShort(slot: any) {
+  function variantShort(slot: any, variants?: any[]) {
     const i = VARIANT_SLOTS.indexOf(slot);
-    const list = (HT && HT.studyVariants) || [];
+    const list = variants || (HT && HT.studyVariants) || [];
     const v = i >= 0 ? list[i] : null;
     if (!v || typeof v !== 'object') return null;
     if (v.kind === 'tuned') return 'ridge';
@@ -77,9 +77,10 @@
     return null;
   }
   const variantLabel = (slot: any) => (variantShort(slot) ? `${variantShort(slot)} variant` : null);
-  const modelName = (slot: any, task: any) => (slot === 'fit.baseline'
+  // `variants`, when given, are the Study's variants in their slots' order, in place of the page's.
+  const modelName = (slot: any, task: any, variants?: any[]) => (slot === 'fit.baseline'
     ? (regression(task) ? 'the reference (predict the mean)' : 'the baseline')
-    : variantShort(slot) ? `the ${variantShort(slot)} variant`
+    : variantShort(slot, variants) ? `the ${variantShort(slot, variants)} variant`
       : MODEL_NAMES[slot] || `the ${str(slot).replace(/^fit\./, '').replace(/_/g, ' ')} model`);
 
   function parse(raw: any) {
