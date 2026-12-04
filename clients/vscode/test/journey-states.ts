@@ -13,8 +13,8 @@ export function withSince(state: string): JourneyState {
   return read;
 }
 
-// The Now region, cut before the footer while the later blocks are not drawn. Charts stay in: the T29 checker sets them
-// apart after checking that they are not drawn early. The brief of block 0 is set apart here because
+// The Now region, up to the Path block or, until the path is ported, the Tools block, and cut before the footer. Charts
+// stay in: the T29 checker sets them apart after checking that they are not drawn early. The brief of block 0 is set apart here because
 // the accepted-differences list counts Now positions without it; it is compared word for word by its own check and in
 // the whole document.
 export function nowRegion(records: DomRecord[]): DomRecord[] {
