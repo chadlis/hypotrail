@@ -90,7 +90,15 @@ def _errors(residual: np.ndarray) -> dict:
     return {"mean_residual": float(residual.mean()), "mae": float(np.abs(residual).mean())}
 
 
-def _residual_groups(column: str, values: list, residual: np.ndarray, numeric: bool) -> dict:
+def residual_columns(feature_types: Mapping[str, str]) -> tuple[list[str], list[str]]:
+    """Choose the categorical and numeric columns used for grouping Development residuals."""
+    segments = [name for name, kind in feature_types.items() if kind in _SEGMENTS][:2]
+    numeric = [name for name, kind in feature_types.items() if kind in _NUMERIC]
+    return segments, numeric
+
+
+def residual_groups(column: str, values: list, residual: np.ndarray, numeric: bool) -> dict:
+    """Group aligned Development residuals and mark groups below the count threshold."""
     binned = numeric and len({value for value in values if _cell_text(value) != _MISSING}) > _QUANTILES
     if binned:
         labels, edges = _quantile_cut(np.asarray(values, dtype=float))
@@ -307,15 +315,14 @@ def development_diagnostics(
             or any(vector.shape != target.shape or not np.isfinite(vector).all() for vector in fitted.values())):
         raise ValueError("Diagnostics require aligned, finite development Observations.")
     residuals = {name: target - vector for name, vector in fitted.items()}
-    numeric = [name for name, kind in feature_types.items() if kind in _NUMERIC]
-    segments = [name for name, kind in feature_types.items() if kind in _SEGMENTS][:2]
+    segments, numeric = residual_columns(feature_types)
     values = {name: [row[name] for row in rows.values()] for name in segments + numeric}
     predicted = fitted[candidate]
     residual = residuals[candidate]
     order = np.argsort(predicted, kind="stable")
     period = [_period_bands(period_column, [row[period_column] for row in rows.values()], residuals, period_unit)] if period_column else []
     return {
-        "by_feature": [_residual_groups(name, values[name], residual, name in numeric) for name in (segments + numeric)[:8]],
+        "by_feature": [residual_groups(name, values[name], residual, name in numeric) for name in (segments + numeric)[:8]],
         "residuals_by": period,
         "scatter": _scatter(tuple(rows), target, predicted, order),
         "heteroscedasticity": _heteroscedasticity(predicted, residual, order),

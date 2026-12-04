@@ -799,6 +799,29 @@ def read(
         study, spec, declaration, workload_id, steps, journal, comparison, criterion_measure, applied, looks,
         _panel_catalogs(),
     )
+    if part == "whatif":
+        from . import whatif
+
+        models = evidence.models_assessments() or {}
+        assessed = {name: model["id"] for name, model in models.items()}
+        choice = (comparison or {}).get("choice") or {}
+        compared = {}
+        if assessed and choice.get("by_candidate"):
+            current_fits = comparison["development_assessments"]
+            if all(current_fits.get(name) == identifier for name, identifier in assessed.items()):
+                compared = whatif.from_comparisons(study, choice["by_candidate"], current_fits, journal)
+                assessed.update(current_fits)
+        replay = whatif.read(study, assessed, unit=declaration["target_unit"])
+        if replay:
+            for fit in replay["models"]:
+                name = fit["configuration"]
+                if name in compared:
+                    fit["comparison"] = whatif.comparison_summary(compared[name])
+                elif name == "mean_baseline" and "linear" in compared:
+                    fit["comparison"] = whatif.comparison_summary(compared["linear"], reference=True)
+                if "linear" in compared:
+                    fit["draft"] = whatif.draft(compared["linear"], name, declaration["target_unit"])
+        return {"schema_version": "journey/1", "language": language, "write_sequence": sequence, "whatif": replay}
     if part in ("path", "cards", "glossary", "data", "evidence", "all"):
         # The panel's path lines (D-627 item 2); the chat's pause read keeps the recorded option, within its byte bound.
         step_cards.path_words(evidence)
@@ -1402,6 +1425,7 @@ def _comparison_steps(study, spec, declaration, journal, continued, measure, cop
         found["work"][_MODEL_CHOICE] = pending(commands, remaining)
         return found
     found["choice"] = {"comparisons": ordered, "by_candidate": compared, "variants": selected}
+    found["development_assessments"] = {late.BASELINE: baseline, **candidates}
     chosen = _late_decision(study, _MODEL_CHOICE, max(after_variants[identifier] for identifier in ordered), ordered)
     if chosen is not None and chosen["option_id"] == late.BASELINE:
         # Choosing the reference opens nothing: the old engine's final test is optional, and a study that keeps the
