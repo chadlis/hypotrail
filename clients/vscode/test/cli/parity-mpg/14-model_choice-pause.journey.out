@@ -4294,6 +4294,12 @@
    "hypotrail_term": "Comparison",
    "term": "Paired difference"
   },
+  "proposal": {
+   "cited_example": null,
+   "definition": "A restated choice waiting for the user's answer. It is not a decision until it is confirmed.",
+   "hypotrail_term": null,
+   "term": "Proposal"
+  },
   "rmse": {
    "cited_example": [
     {
@@ -4373,28 +4379,7 @@
  "ok": true,
  "pause": {
   "change_note": null,
-  "choice_options": [
-   {
-    "id": "linear",
-    "label": "The linear model",
-    "value": "linear"
-   },
-   {
-    "id": "ridge_nested_cv",
-    "label": "The first variant · penalty chosen by nested cross-validation",
-    "value": "ridge_nested_cv"
-   },
-   {
-    "id": "ebm",
-    "label": "The second variant · an Explainable Boosting Machine",
-    "value": "ebm"
-   },
-   {
-    "id": "mean_baseline",
-    "label": "The mean baseline",
-    "value": "mean_baseline"
-   }
-  ],
+  "choice_options": [],
   "cited_ids": [
    "SHA256",
    "UUID",
@@ -4402,11 +4387,7 @@
    "UUID"
   ],
   "delegable": false,
-  "digest": [
-   {
-    "text": "Model choice: keep the mean baseline or adopt the linear model, read on the mean absolute error (MAE) and its paired interval. The success criterion is met on the development set."
-   }
-  ],
+  "digest": [],
   "evidence": [],
   "explain": [
    {
@@ -4498,27 +4479,23 @@
    }
   ],
   "id": "model_choice",
-  "kind": "choice",
+  "kind": "decision",
   "limitations": [],
   "options": [
    {
-    "id": "linear",
-    "label": "The linear model",
+    "description": "You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows.",
+    "id": "adopt",
+    "label": "I adopt this decision",
+    "recommended": true
+   },
+   {
+    "id": "change",
+    "label": "Change something",
     "recommended": false
    },
    {
-    "id": "ridge_nested_cv",
-    "label": "The first variant · penalty chosen by nested cross-validation",
-    "recommended": false
-   },
-   {
-    "id": "ebm",
-    "label": "The second variant · an Explainable Boosting Machine",
-    "recommended": false
-   },
-   {
-    "id": "mean_baseline",
-    "label": "The mean baseline",
+    "id": "explain",
+    "label": "Explain first",
     "recommended": false
    }
   ],
@@ -4529,12 +4506,23 @@
    "step_id": "model_choice",
    "total": 14
   },
-  "proposal": null,
-  "question": "Which model do you choose, given the errors and their intervals?",
+  "proposal": [
+   {
+    "text": "Proposal on the model choice: \"You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows.\" If it suits you, say that you adopt it; otherwise say what you change."
+   }
+  ],
+  "question": "You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows.\n\nDo you adopt this decision?",
   "recommended": null,
   "schema_version": "journey-pause/1",
   "then": null,
-  "value": null
+  "value": {
+   "id": "linear",
+   "words": [
+    {
+     "text": "You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows."
+    }
+   ]
+  }
  },
  "pills": {
   "defensible": {

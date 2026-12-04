@@ -7,6 +7,7 @@ import * as vscode from "vscode";
 import * as path from "node:path";
 import contract from "../contract.json";
 import { checkoutRoot, isLessonTrack, missingInputs, newRequestId, readJourney, readJourneyFold, readLesson, readStudy, readTrackLesson, recordDecision, recordInterruption, runCommand, type Outcome } from "./bridge";
+import { keepPick } from "./journey/picked";
 import { findStudies, workspaceFolders } from "./studies";
 
 type ReadInput = {
@@ -447,7 +448,9 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
 
     const { write_sequence, steps, cards, glossary, ledger, criterion_revision } = outcome.object;
     switch (part) {
-      case "pause": return pauseResult(outcome.object);
+      case "pause":
+        if (value !== undefined && isWriteSequence(write_sequence)) keepPick(resolved.study, write_sequence, value as string);
+        return pauseResult(outcome.object);
       case "cards": return readResult("Study cards.", { write_sequence, cards: chatCards(cards) });
       case "path": return readResult("Study path.", { write_sequence, steps, ledger, criterion_revision });
       case "glossary": return readResult("Study glossary.", { write_sequence, glossary });
