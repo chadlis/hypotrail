@@ -24,7 +24,7 @@
   "walk_max_folders": 500,
   "walk_skipped": ["node_modules", ".venv", ".*"],
   "no_study_message": "No Hypotrail Study was found in this workspace.",
-  "panel_options": ["enableScripts=true", "enableCommandUris=false", "enableForms=false", "localResourceRoots=[]"],
+  "panel_options": ["enableScripts=true", "enableCommandUris=false", "enableForms=false", "enableFindWidget=true", "localResourceRoots=[]"],
   "csp_directives": [
     "default-src 'none'",
     "style-src 'nonce-{nonce}'",
