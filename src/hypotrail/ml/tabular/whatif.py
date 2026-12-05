@@ -1,7 +1,9 @@
 """Replay the Study's verified out-of-fold Development predictions."""
 
 from collections.abc import Mapping, Sequence
+import json
 from pathlib import Path
+import re
 
 import numpy as np
 
@@ -69,41 +71,47 @@ def comparison_summary(record: Mapping, *, reference: bool = False) -> dict:
     }
 
 
-# Verbatim out-of-fold model drafts from the pinned content/drafts.yaml.
-_MODEL_DRAFTS = {
-    "linear": (
-        "Adopt the linear model. On the out-of-fold predictions of the {n} development rows "
-        "its mean absolute error is {mae} {unit} against {reference} for the mean "
-        "(paired difference {delta}, interval {low} to {high}). These predictions were "
-        "used to choose, so the figures are development evidence and optimistic."
-    ),
-    "mean_baseline": (
-        "Keep the mean as the model. On the out-of-fold predictions of the {n} development "
-        "rows its mean absolute error is {reference} {unit} against {mae} for the linear "
-        "model (paired difference of the linear model {delta}, interval {low} to "
-        "{high}). These predictions were used to choose, so the figures are development "
-        "evidence and optimistic."
-    ),
-}
+_CONTENT = Path(__file__).with_name("journey")
+# The model choice's draft templates and figures, ported from the old tool's content/drafts.yaml into texts.json.
+_DRAFT_SLOTS = {"linear": "fit.linear", "mean_baseline": "fit.baseline"}
+_FIGURE = re.compile(r"\{\{(\w+)\}\}")
+
+
+def _content(kind: str) -> dict:
+    return json.loads((_CONTENT / f"{kind}.json").read_bytes())
+
+
+def _figure(view: Mapping, path: Sequence[str]):
+    for key in path:
+        view = view[key]
+    return view
 
 
 def draft(record: Mapping, name: str, unit: str) -> dict | None:
-    template = _MODEL_DRAFTS.get(name)
-    if template is None:
+    """The old tool's draft of the model choice for `name`, filled from the registered Comparison of the linear model."""
+    slot = _DRAFT_SLOTS.get(name)
+    if slot is None:
         return None
+    drafts = _content("texts")["data"]["yaml"]["drafts"]
+    texts = drafts["drafts"]["model_choice"][slot]
     tabular = record["tabular"]
-    delta = tabular["differences"]["mae"]
-    restatement = template.format(
-        n=fmt_number(record["coverage"]["paired"], "int"), unit=unit,
-        mae=fmt_number(tabular["models"]["candidate"]["mae"], "f2"),
-        reference=fmt_number(tabular["models"]["control"]["mae"], "f2"),
-        delta=fmt_number(delta["point"], "f2"), low=fmt_number(delta["low"], "f2"), high=fmt_number(delta["high"], "f2"),
-    )
-    short_id = record["comparison_id"][:8]
+    # The Comparison laid out as the old result the figure paths read: the linear model against the mean.
+    view = {
+        "n": record["coverage"]["paired"],
+        "models": {"fit.linear": {"mae": tabular["models"]["candidate"]["mae"]},
+                   "fit.baseline": {"mae": tabular["models"]["control"]["mae"]}},
+        "deltas": {"fit.linear": {"mae": tabular["differences"]["mae"]}},
+    }
+    figures = {key: fmt_number(_figure(view, spec["path"]), spec["fmt"])
+               for key, spec in drafts["figures"]["model_choice"].items()}
+    figures["rid8"] = record["comparison_id"][:8]
+
+    def filled(template: str) -> str:
+        return _FIGURE.sub(lambda match: figures[match.group(1)], template).replace("{unit}", unit)
+
     return {
-        "proposable": True, "restatement": restatement,
-        "rationale": f"Chosen by the junior in the companion's What if? view (result {short_id}).",
-        "note": "Draft only: nothing was recorded. Proposing creates a proposal, not a decision.",
+        "proposable": True, "restatement": filled(texts["restatement_cv"]), "rationale": filled(texts["rationale"]),
+        "note": _content("whatif")["data"]["note"],
     }
 
 

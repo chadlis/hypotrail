@@ -115,10 +115,17 @@ test("each decided step reads its own recorded words, though the kept read repla
   assert.equal(words.discover_data, undefined);
 });
 
-test("while Models runs without a pause and Now stays on the Exploration, the path keeps Models to come", () => {
-  const steps = pageModel.toPageModel(keptState("10-train_eda-read"), { stage: "v3" }).path.phases.flatMap((phase: any) => phase.steps);
+test("while Models runs without a pause, the path marks the Exploration current and Models to come, as the core's cards place them", () => {
+  const read = keptState("10-train_eda-read");
+  const steps = pageModel.toPageModel(read, { stage: "v3" }).path.phases.flatMap((phase: any) => phase.steps);
+  // The companion's path (lib/models/page.js stepLine) marks current the step its next action names, here the Exploration.
   assert.deepEqual(steps.filter((line: any) => ["train_eda", "models"].includes(line.id)).map((line: any) => [line.id, line.state]),
-    [["train_eda", "done"], ["models", "later"]]);
+    [["train_eda", "current"], ["models", "later"]]);
+  const places: Record<string, string> = { current: "current", upcoming: "later" };
+  for (const card of read.cards.steps) {
+    const line = steps.find((each: any) => each.id === card.step);
+    if (card.state in places) assert.equal(line.state, places[card.state], card.step);
+  }
 });
 
 test("a delegated step and a held condition are marked on their path line and shown in its review form", async (t) => {

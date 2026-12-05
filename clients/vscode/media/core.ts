@@ -236,7 +236,8 @@
 
   function keepPendingFolds(node: HTMLElement): void {
     if (renderedStudy !== ui.study) return;
-    // A host message can repaint after a native summary click but before its toggle event.
+    // A host message can repaint after a native summary click but before its toggle event. The companion's render loop
+    // (media/core.js) rebuilt the fold from the kept state and lost that click; keeping it is parity table row G-35.
     for (const details of node.querySelectorAll<HTMLDetailsElement>("details[data-fold-id]")) {
       const before = renderedFolds.get(details);
       const id = details.getAttribute("data-fold-id");
