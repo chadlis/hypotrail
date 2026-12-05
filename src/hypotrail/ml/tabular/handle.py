@@ -23,6 +23,7 @@ from ...core import decisions, explorations, lock, revisions, study_write, write
 from ...core import study as layout
 from ...core.attempts import observation_set_partition
 from ...core.errors import IntegrityError
+from ...core.deliverables import MARIMO_KINDS
 from ..partitions import PUBLIC_CHECK
 from . import final_test
 from .exploration_records import legacy_data_card
@@ -137,7 +138,8 @@ def todo(study: Path, steps: Mapping, deliverables: Sequence[Mapping], copy: Map
         items.append({"kind": "execution", "anchor": "todo:execution", "runs": stopped})
     artifacts_out = [
         {key: entry.get(key) for key in ("name", "status", "write_sequence", "message")}
-        for entry in deliverables if entry.get("status") in ("stale", "failed")
+        # The Marimo files (#590) are written at any step and go out of date at the next write: "To handle" keeps to the others.
+        for entry in deliverables if entry.get("status") in ("stale", "failed") and entry.get("name") not in MARIMO_KINDS
     ]
     if artifacts_out:
         items.append({"kind": "deliverables", "anchor": "todo:deliverables", "artifacts": artifacts_out})
