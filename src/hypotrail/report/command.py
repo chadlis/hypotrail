@@ -115,8 +115,7 @@ def _keep_edited(out: Path, output: bytes, published: set[str]) -> str | None:
     while True:
         kept = out.with_name(f"{out.stem}.user-edits-{number}{out.suffix}")
         try:
-            with kept.open("xb") as stream:
-                stream.write(data)
+            artifacts.create_exclusively(kept, data)
             return str(kept)
         except FileExistsError:
             number += 1
