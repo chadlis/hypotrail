@@ -1117,11 +1117,12 @@ def test_the_files_of_the_client_sources_that_name_the_channel_panel_are_the_pan
     assert {value.strip() for value in re.findall(r"channel: ([^,\n})]*)", tools)} == {"undefined", "input.words === undefined ? undefined : CHANNEL"}
 
 
-def test_the_authority_of_both_link_forms_is_the_manifests_publisher_and_name():
+def test_the_authority_of_the_three_link_forms_is_the_manifests_publisher_and_name_and_the_third_names_an_anchor():
     manifest = read_json(CLIENT / "package.json")
     forms = read_json(CLIENT / "contract.json").get("link_forms", [])
-    assert len(forms) == 2
-    assert [re.match(r"vscode://([^/]+)/", form)[1] for form in forms] == [f"{manifest['publisher']}.{manifest['name']}"] * 2
+    assert len(forms) == 3
+    assert [re.match(r"vscode://([^/]+)/", form)[1] for form in forms] == [f"{manifest['publisher']}.{manifest['name']}"] * 3
+    assert forms[2] == f"{forms[0]}#{{anchor}}"
 
 
 # --- the texts of a pending decision ------------------------------------------------------------------------------------------------

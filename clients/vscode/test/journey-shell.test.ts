@@ -2,10 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import contract from "../contract.json";
 import { activate } from "../src/extension";
-import { openPanel } from "../src/panel";
+import { openPanel, openStudyRoute } from "../src/panel";
 import { protocol } from "../src/journey/protocol";
+import { journeyReceiver } from "../src/journey/controller";
+import { startChrome } from "./chrome";
+import { livePage, until } from "./journey-live";
 import { cspProblems, keptObject, panelOf, runCommand, settle, success, workspace } from "./panel-harness";
+import { keptState } from "./parity-harness";
 import { exit, recorder } from "./recorder";
+import * as stub from "./vscode-stub";
 
 const snapshot = { ok: true, schema_version: "journey/1", write_sequence: 2, pause: { question: "<b>Literal text</b>" } };
 const unsupported = exit(2, JSON.stringify({
@@ -132,4 +137,64 @@ test("refresh checks status before reading a journey after the Study changes", a
   assert.deepEqual(calls.map(commandOf), ["status", "journey", "status", "journey", "status", "status"]);
   assert.deepEqual(panel.updates.map((message) => (message as { type: string }).type), ["snapshot", "load_error", "load_error"]);
   assert.equal(panel.documents.length, 1);
+});
+
+test("a Journey anchor waits for the document and its snapshot, and is sent again until the page acknowledges it", async () => {
+  const messages: { type: string; anchor?: unknown }[] = [];
+  const first = { outcome: "success" as const, object: snapshot };
+  const receiver = journeyReceiver(first, async () => first, (message) => messages.push(message));
+  receiver.navigate("path:prediction_time");
+  receiver.navigate("todo:reopened");
+  await receiver.refresh();
+  assert.ok(messages.every((message) => message.type !== "navigate"));
+  receiver({ v: 2, type: "ready" });
+  assert.deepEqual(messages.slice(-2).map((message) => message.type), ["snapshot", "navigate"]);
+  assert.equal(messages.at(-1)?.anchor, "todo:reopened");
+  // A document made again before it acknowledged the anchor receives it again.
+  receiver({ v: 2, type: "ready" });
+  assert.equal(messages.filter((message) => message.type === "navigate").length, 2);
+  receiver({ v: 2, type: "navigated", anchor: "todo:reopened" });
+  receiver({ v: 2, type: "ready" });
+  assert.equal(messages.filter((message) => message.type === "navigate").length, 2);
+});
+
+test("a link to the open Study reaches its webview once the hidden document is shown again", async (t) => {
+  const [study] = workspace(t, ["study-mpg"]);
+  activate({ subscriptions: [] } as never);
+  const calls = recorder(t, success(keptObject("status-success")), success(snapshot));
+  await runCommand();
+  const panel = panelOf();
+  panel.send({ v: 2, type: "ready" });
+  panel.setVisible(false);
+  await openStudyRoute({ study, anchor: "path:prediction_time" });
+  panel.setVisible(true);
+  panel.send({ v: 2, type: "ready" });
+  assert.equal(panel.documents.length, 1);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(panel.updates.filter((entry: any) => entry.type === "navigate").map((entry: any) => entry.anchor),
+    ["path:prediction_time"]);
+});
+
+test("an anchored link to a Study whose Track serves no Journey is refused and opens nothing", async (t) => {
+  const [study] = workspace(t, ["bike"]);
+  activate({ subscriptions: [] } as never);
+  recorder(t, success(keptObject("status-success")), unsupported);
+  await openStudyRoute({ study, anchor: "now" });
+  assert.deepEqual(stub.callsOf("showErrorMessage").map((call) => call.args), [[contract.link_refusal]]);
+  assert.deepEqual(stub.callsOf("createWebviewPanel"), []);
+});
+
+test("a Now link leaves its heading focused after the learning state reaches the real webview", async (t) => {
+  const [study] = workspace(t, ["study-mpg"]);
+  const address = await startChrome(t);
+  assert.ok(address, "Chromium must start for the anchor check.");
+  recorder(t, success(keptObject("status-success")), success(keptState("04-split-pause")));
+  await openStudyRoute({ study, anchor: "now" });
+  const panel = panelOf();
+  const page = await livePage(t, address, panel, panel.documents[0], 720, 730, null, `
+    window.deliveredTypes = [];
+    window.addEventListener("message", ({ data }) => window.deliveredTypes.push(data.type));
+  `);
+  await until(page.evaluate, `window.deliveredTypes.includes("navigate") && window.deliveredTypes.includes("learn_state")`);
+  assert.equal(await page.evaluate(`document.activeElement === document.querySelector('[data-anchor="now"] h2')`), true);
 });

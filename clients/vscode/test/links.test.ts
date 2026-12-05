@@ -45,6 +45,8 @@ const VALID: [string, string, { study: string; decision?: string }][] = [
 const REFUSED: [string, string][] = [
   ["another authority", link(0, BIKE).replace("hypotrail-local.hypotrail", "someone.else")],
   ["a fragment", `${link(0, BIKE)}#top`],
+  ["an anchor that names no place of the Journey panel", `${link(0, BIKE)}#path:Prediction`],
+  ["an anchor on the link to a Decision", `${link(1, BIKE)}#now`],
   ["the path /result/<uuid>", link(1, BIKE).replace("/decision/", "/result/")],
   ["the path /study/extra", link(0, BIKE).replace("/study?", "/study/extra?")],
   ["/decision/ with an id that is not a UUID", link(1, BIKE, "not-a-uuid")],
@@ -115,6 +117,21 @@ test("the two forms of contract.json are the ones the handler accepts", async (t
   }
   assert.equal(contract.link_max_path, 4096);
   assert.equal(contract.link_decision_id, "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
+});
+
+test("the anchored form of contract.json routes the exact anchor to the Journey route of a found Study", async (t) => {
+  activated();
+  t.after(closeAll);
+  assert.equal(contract.link_forms[2], "vscode://hypotrail-local.hypotrail/study?study={path}#{anchor}");
+  const routed = t.mock.method(panel, "openStudyRoute", async () => {});
+  const opened = t.mock.method(panel, "openPanel");
+  for (const anchor of ["now", "todo:reopened", "path:prediction_time", "tools:whatif"]) {
+    await stub.state.uriHandlers[0].handleUri(uriOf(contract.link_forms[2].replace("{path}", ODD).replace("{anchor}", anchor)));
+  }
+  assert.deepEqual(routed.mock.calls.map((call) => call.arguments), ["now", "todo:reopened", "path:prediction_time", "tools:whatif"]
+    .map((anchor) => [{ study: ODD, anchor }]));
+  assert.deepEqual(opened.mock.calls, []);
+  assert.deepEqual(stub.callsOf("showErrorMessage"), []);
 });
 
 test.after(() => {

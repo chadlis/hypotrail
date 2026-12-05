@@ -751,7 +751,11 @@
         state.notice = { text: m.text, politeness: m.politeness };
         state.copied = m.copied ?? null;
         break;
-      case "navigate": navigate(m as { anchor: string }); redraw = false; break;
+      case "navigate":
+        // The host keeps a link's anchor until the page says it reached it.
+        if (navigate(m as { anchor: string })) send({ type: "navigated", anchor: m.anchor });
+        redraw = false;
+        break;
       default: break;
     }
     const forwarded = !CORE_TYPES.includes(m.type);
