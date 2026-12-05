@@ -101,6 +101,27 @@ def report(study, out, *, live_basis=None, read_sequence: int | None = None, pro
     return _result(out, model["spec"] if run_tool else spec, model, entry)
 
 
+def _keep_edited(out: Path, output: bytes, published: set[str]) -> str | None:
+    """Copy a Marimo file the person edited to `NAME.user-edits-N.py` beside it, never over another file (#590).
+
+    A file is the person's when its bytes are none that a delivery receipt of the Study names: Hypotrail wrote it, and
+    someone changed it since. The copy is created exclusively, so an earlier copy is never replaced."""
+    if not out.is_file() or out.is_symlink():
+        return None
+    data = out.read_bytes()
+    if data == output or canonical.sha256_hex(data) in published:
+        return None
+    number = 1
+    while True:
+        kept = out.with_name(f"{out.stem}.user-edits-{number}{out.suffix}")
+        try:
+            with kept.open("xb") as stream:
+                stream.write(data)
+            return str(kept)
+        except FileExistsError:
+            number += 1
+
+
 def publish_delivery(study, out, *, read_sequence, kind, read, render_delivery, live_basis, run_tool=False) -> dict:
     """Bind the rendered delivery and its receipt to the exact Study read under the writer lock."""
     from hypotrail.core import deliverables
@@ -112,6 +133,8 @@ def publish_delivery(study, out, *, read_sequence, kind, read, render_delivery, 
     spec = layout.read_spec(study)
     evaluator.refuse_protected(spec, stage=STAGE)
     check_output(study, out)
+    if kind in deliverables.MARIMO_KINDS and out.suffix != ".py":
+        raise _refuse("REPORT_OUTPUT_INVALID", f"--out {out} must end in .py: Marimo opens a Python file.", out=str(out), reason="not_python")
     if kind == "handoff" and (out.exists() or out.is_symlink()):
         raise _refuse("REPORT_OUTPUT_INVALID", "Give a new output directory for the handoff pack.", out=str(out), reason="exists")
     with study_write.locked(study, study_write.REPORT, read_sequence=read_sequence, evaluator_stage=STAGE, run_tool=run_tool) as write:
@@ -125,11 +148,13 @@ def publish_delivery(study, out, *, read_sequence, kind, read, render_delivery, 
         output, cited = render_delivery(reads)
         final_id = reads["evidence"]["values"]["bySlot"].get("final_test.evaluation")
         entry = None
-        if (final_id and final_id in cited) or (kind == "lesson" and reads["journey"].get("lesson_opened")):
+        if (final_id and final_id in cited) or (kind in ("lesson", "notebook") and reads["journey"].get("lesson_opened")):
             if run_tool:
                 raise _refuse("PUBLIC_CHECK_REFUSED", "The run tool cannot report on final-test evidence.")
             entry = exposure.record(study, write, spec, live_basis, comparison_ids=[final_id] if final_id else [])
+        published = deliverables.published_digests(study) if kind in deliverables.MARIMO_KINDS else set()
         write.begin()
+        kept = _keep_edited(out, output, published) if kind in deliverables.MARIMO_KINDS else None
         if kind == "handoff":
             try:
                 artifacts.publish_directory(out, output)
@@ -147,4 +172,4 @@ def publish_delivery(study, out, *, read_sequence, kind, read, render_delivery, 
         write.wrote(study_write.DELIVERABLE, digest)
     return {"out": str(out), "receipt": digest, "exposure": {
         "recorded": entry is not None, "entry_id": entry["entry_id"] if entry else None,
-    }}
+    }, **({"kept_edits": kept} if kind in deliverables.MARIMO_KINDS else {})}

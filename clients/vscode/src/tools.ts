@@ -473,7 +473,7 @@ export const RUN_COMMANDS = [
   { command: "assess", track: null, options: ["--observations", "--scorer", "--references"], read_sequence: true },
   { command: "compare", track: null, options: ["--control", "--candidate", "--factor"], read_sequence: true },
   { command: "profile", track: null, options: [], read_sequence: false },
-  { command: "report", track: null, options: ["--out", "--lesson", "--handoff"], read_sequence: true },
+  { command: "report", track: null, options: ["--out", "--lesson", "--handoff", "--notebook", "--workbench"], read_sequence: true },
   { command: "explore", track: null, options: ["--analysis", "--column", "--request-id"], read_sequence: true },
   { command: "recover", track: null, options: ["--attempt", "--words"], read_sequence: true },
 ];
@@ -524,7 +524,7 @@ function parsed(list: string[], allowed: string[]): { options: [string, string |
     if (!argument.startsWith("-")) return refused("ARGUMENTS_NOT_VALID", `${json(argument)} stands where no value is taken.`);
     const name = nameOf(argument);
     if (!allowed.includes(name)) return refused("OPTION_NOT_ALLOWED", `${json(name)} is not an option this command takes from the chat: ${json(allowed)}.`);
-    if (name === "--lesson" || name === "--handoff") {
+    if (name === "--lesson" || name === "--handoff" || name === "--notebook" || name === "--workbench") {
       if (argument !== name) return refused("ARGUMENTS_NOT_VALID", `${json(name)} takes no value.`);
       options.push([name, null]);
       continue;
@@ -623,7 +623,7 @@ function publicTouched(args: string[], read: Record<string, unknown>): string[] 
 
 // Every check of the contract, in its order: the Study, the input, and for assess, compare and report a read of the Study. Otherwise
 // the arguments the command is started with.
-async function runChecked(input: RunInput): Promise<
+export async function runChecked(input: RunInput): Promise<
   { study: string; args: string[] } | { study: string; recovery: Recovery; text: string } | { refusal: Refusal }
 > {
   const resolved = typeof input.study === "string" && input.study !== "" ? await studyOf(input.study, RUN) : { refusal: await noStudyGivenTo(RUN) };

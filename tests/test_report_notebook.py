@@ -1,0 +1,180 @@
+"""The Study notebook and the workbench, Marimo files written at any step of the Journey, and the chat tool that writes them (#590)."""
+
+import ast
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from _parity_late_walk import answer, read_pause
+from _study_helpers import run_json
+from test_final_test_gate import _development_study, command, sequence
+from test_run_tool_end_to_end import the_tool
+
+from hypotrail.core import canonical
+from hypotrail.ml.tabular.journey import lesson_catalog
+from hypotrail.report import lesson, marimo, notebook
+
+KEPT = Path(__file__).resolve().parent.parent / "clients" / "vscode" / "test" / "cli" / "parity-mpg"
+
+# A stand-in for Marimo with what the generated cells call: it runs the cells in file order, each with the names it
+# reads, and keeps what each cell defines, so a cell that reads a name no earlier cell defines fails the test.
+FAKE_MARIMO = '''
+class _Value:
+    def __init__(self, *args, **kwargs):
+        self.args, self.kwargs, self.value = args, kwargs, kwargs.get("value")
+
+class _UI:
+    table = slider = dropdown = _Value
+
+ui = _UI()
+md = Html = lambda *args, **kwargs: _Value(*args, **kwargs)
+vstack = lambda items, **kwargs: _Value(list(items))
+OUTPUTS = []
+
+class App:
+    def __init__(self, **kwargs):
+        self.cells = []
+
+    def cell(self, function=None, **config):
+        if function is None:
+            return lambda inner: self.cell(inner, **config)
+        self.cells.append(function)
+        return function
+
+    def run(self):
+        import inspect
+        defined = {}
+        for function in self.cells:
+            names = list(inspect.signature(function).parameters)
+            returned = function(*(defined[name] for name in names))
+            if returned is not None:
+                defined.update(zip(_defines(function), returned))
+        OUTPUTS.append(sorted(defined))
+        return OUTPUTS, defined
+
+def _defines(function):
+    import ast, inspect, textwrap
+    tree = ast.parse(textwrap.dedent(inspect.getsource(function)))
+    ret = [node for node in ast.walk(tree) if isinstance(node, ast.Return) and isinstance(node.value, ast.Tuple)]
+    return [element.id for element in ret[-1].value.elts] if ret else []
+'''
+
+
+def run_with_fake_marimo(path: Path, tmp_path: Path) -> subprocess.CompletedProcess:
+    stub = tmp_path / "fake-marimo"
+    (stub / "marimo").mkdir(parents=True, exist_ok=True)
+    (stub / "marimo" / "__init__.py").write_text(FAKE_MARIMO, encoding="utf-8")
+    environment = {**os.environ, "PYTHONPATH": str(stub)}
+    return subprocess.run([sys.executable, str(path)], capture_output=True, text=True, env=environment, timeout=60)
+
+
+def kept(state: str) -> dict:
+    return json.loads((KEPT / f"{state}.journey.out").read_text(encoding="utf-8"))
+
+
+def test_the_marimo_writer_refuses_a_name_no_cell_defines_and_a_name_defined_twice():
+    with pytest.raises(ValueError, match="no cell defines"):
+        marimo.source([marimo.Cell("x + 1", ("x",))], header="h")
+    with pytest.raises(ValueError, match="again"):
+        marimo.source([marimo.Cell("x = 1", (), ("x",)), marimo.Cell("x = 2", (), ("x",))], header="h")
+    written = marimo.source([marimo.Cell("import marimo as mo", (), ("mo",)), marimo.markdown('a "quoted" \\ text')], header="one\ntwo")
+    text = written.decode()
+    assert text.startswith("# one\n# two\n") and "@app.cell(hide_code=True)" in text
+    ast.parse(text)
+
+
+@pytest.mark.parametrize("state", ["01-discover_data", "08-preprocessing-pause", "12-model_variant-pause", "18-done"])
+def test_the_notebook_carries_the_reached_chapters_the_plan_and_runs_at_every_step(state, tmp_path):
+    journey = kept(state)
+    data = {"columns": [{"name": "mpg", "role": "target", "type": "numeric", "unit": None, "description": "Miles per gallon.", "n_missing": 0}],
+            "sample": {"items": [{"row_key": "dev-1", "values": {"mpg": 18}}]}}
+    written, cited = notebook.render_notebook(journey, lesson_catalog(), data)
+    text = written.decode("utf-8")
+    ast.parse(text)
+    assert f"Write sequence {journey['write_sequence']}" in text
+    assert "## The plan" in text and "current step" in text or state == "18-done"
+    reached = [card for card in journey["cards"]["steps"] if card["state"] != "upcoming"]
+    page, page_cited = lesson.render(journey, lesson_catalog())
+    assert cited == page_cited  # the notebook cites what the lesson page cites
+    assert ("Not reached yet" in text) == (b"Not reached yet" in page)
+    assert reached
+    path = tmp_path / "notebook.py"
+    path.write_bytes(written)
+    done = run_with_fake_marimo(path, tmp_path)
+    assert done.returncode == 0, done.stderr
+
+
+def test_the_lesson_page_says_where_the_study_stands_and_which_chapters_wait():
+    early, _ = lesson.render(kept("04-split-pause"), lesson_catalog())
+    assert b'data-progress=""' in early and b"Written at step 4 of 14: Split." in early
+    assert b'data-not-reached="ch9"' in early and b'data-not-reached="ch1"' not in early
+    done, _ = lesson.render(kept("18-done"), lesson_catalog())
+    assert b"Written after the last step of the plan." in done and b"data-not-reached" not in done
+
+
+def test_the_workbench_replays_the_predictions_and_waits_for_them_before_the_models(tmp_path):
+    journey = kept("12-model_variant-pause")
+    whatif = {"unit": "mpg", "observed": [10.0, 20.0, 30.0, 40.0],
+              "models": [{"configuration": "mean_baseline", "predicted": [25.0] * 4},
+                         {"configuration": "linear", "predicted": [11.0, 19.0, 33.0, 38.0]}]}
+    written, cited = notebook.render_workbench(journey, whatif, lesson_catalog())
+    text = written.decode("utf-8")
+    assert cited == set() and "value='linear'" in text and "change nothing and prove nothing" in text
+    path = tmp_path / "workbench.py"
+    path.write_bytes(written)
+    assert run_with_fake_marimo(path, tmp_path).returncode == 0
+
+    before, _ = notebook.render_workbench(kept("04-split-pause"), None, lesson_catalog())
+    assert b"No predictions are recorded yet" in before and b"mo.ui.slider" not in before
+    path.write_bytes(before)
+    assert run_with_fake_marimo(path, tmp_path).returncode == 0
+
+
+def test_the_cli_writes_both_marimo_files_at_step_one_keeps_an_edited_copy_and_records_receipts(tmp_path, monkeypatch):
+    study, _ = _development_study(tmp_path, monkeypatch)
+    assert answer(study, read_pause(study), option="continue", request_id="step-one-done")[0] == 0
+    out = tmp_path / "deliverables"
+    out.mkdir()
+
+    code, refused, _ = run_json("report", "--study", study, "--notebook", "--out", out / "notebook.html", "--read-sequence", str(sequence(study)))
+    assert code != 0 and refused["error"]["code"] == "REPORT_OUTPUT_INVALID" and refused["error"]["details"]["reason"] == "not_python"
+
+    first = command("report", "--study", study, "--notebook", "--out", out / "notebook.py", "--read-sequence", str(sequence(study)))
+    assert first["report"]["kept_edits"] is None and first["report"]["exposure"]["recorded"] is False
+    ast.parse((out / "notebook.py").read_text())
+    workbench = command("report", "--study", study, "--workbench", "--out", out / "workbench.py", "--read-sequence", str(sequence(study)))
+    assert b"No predictions are recorded yet" in (out / "workbench.py").read_bytes() and workbench["report"]["kept_edits"] is None
+
+    receipts = {item["name"]: item for item in command("journey", "--study", study, "--part", "path")["deliverables"]}
+    assert set(receipts) == {"notebook", "workbench"}
+    assert receipts["workbench"]["status"] == "current"
+    assert receipts["notebook"]["files"] == [{"name": "notebook.py", "sha256": canonical.sha256_hex((out / "notebook.py").read_bytes())}]
+
+    # Unchanged, the file is replaced; edited, it is kept beside the new one first, and an earlier copy is never replaced.
+    command("report", "--study", study, "--notebook", "--out", out / "notebook.py", "--read-sequence", str(sequence(study)))
+    assert not list(out.glob("*.user-edits-*"))
+    for number in (1, 2):
+        edited = (out / "notebook.py").read_bytes() + f"\n# my note {number}\n".encode()
+        (out / "notebook.py").write_bytes(edited)
+        again = command("report", "--study", study, "--notebook", "--out", out / "notebook.py", "--read-sequence", str(sequence(study)))
+        kept_copy = out / f"notebook.user-edits-{number}.py"
+        assert again["report"]["kept_edits"] == str(kept_copy) and kept_copy.read_bytes() == edited
+        assert b"# my note" not in (out / "notebook.py").read_bytes()
+
+
+def test_the_chat_tool_writes_the_notebook_beside_the_study_and_refuses_an_unknown_deliverable(tmp_path, monkeypatch):
+    study, _ = _development_study(tmp_path, monkeypatch)
+    refused = the_tool(tmp_path, {"study": str(study), "deliverable": "slides", "read_sequence": sequence(study)}, tool="hypotrail_deliver")
+    assert "ARGUMENTS_NOT_VALID" in refused["text"] and refused["calls"] == []
+
+    given = {"study": str(study), "deliverable": "notebook", "read_sequence": sequence(study)}
+    written = the_tool(tmp_path, given, tool="hypotrail_deliver")
+    target = tmp_path / "study deliverables" / "notebook.py"
+    assert "Write the Study notebook (Marimo)?" not in written["text"]
+    assert str(target) in written["confirmation"] and target.is_file()
+    assert written["calls"][-1] == ["report", f"--study={study}", "--notebook", f"--out={target}", f"--read-sequence={given['read_sequence']}", "--json"]
+    assert f"The Study notebook (Marimo) is written at {target}." in written["text"] and "marimo edit" in written["text"]

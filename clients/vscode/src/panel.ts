@@ -371,7 +371,7 @@ async function previewDelivery(study: string, receipt: string, name: string, isC
   const file = value as Record<string, unknown>;
   const { language, content } = file;
   if (file.name !== name || typeof content !== "string" || typeof language !== "string"
-      || !["html", "markdown", "json"].includes(language)) return false;
+      || !["html", "markdown", "json", "python"].includes(language)) return false;
   const uri = vscode.Uri.from({ scheme: DELIVERY_PREVIEW, path: `/${newRequestId()}/${name}` });
   deliveryPreviews.set(uri.path, content);
   try {
