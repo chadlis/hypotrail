@@ -37,9 +37,9 @@ export async function runCommand(): Promise<void> {
 }
 
 export async function followLink(form: number, study: string, decision = "c53337e9-d255-423d-a851-414278d5c3f0"): Promise<void> {
-  const link = contract.link_forms[form].replace("{path}", study).replace("{uuid}", decision);
-  const match = /^vscode:\/\/([^/?#]*)([^?#]*)\?(.*)$/s.exec(link)!;
-  await stub.state.uriHandlers[0].handleUri({ scheme: "vscode", authority: match[1], path: match[2], query: match[3], fragment: "" });
+  const link = contract.link_forms[form].replace("{path}", study).replace("{uuid}", decision).replace("{anchor}", "now");
+  const match = /^vscode:\/\/([^/?#]*)([^?#]*)\?([^#]*)(?:#(.*))?$/s.exec(link)!;
+  await stub.state.uriHandlers[0].handleUri({ scheme: "vscode", authority: match[1], path: match[2], query: match[3], fragment: match[4] ?? "" });
 }
 
 // Lets the recorder's answers arrive and the panel assign the documents that follow them.
