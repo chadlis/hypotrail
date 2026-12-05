@@ -1117,11 +1117,12 @@ def test_the_files_of_the_client_sources_that_name_the_channel_panel_are_the_pan
     assert {value.strip() for value in re.findall(r"channel: ([^,\n})]*)", tools)} == {"undefined", "input.words === undefined ? undefined : CHANNEL"}
 
 
-def test_the_authority_of_both_link_forms_is_the_manifests_publisher_and_name():
+def test_the_authority_of_the_three_link_forms_is_the_manifests_publisher_and_name_and_the_third_names_an_anchor():
     manifest = read_json(CLIENT / "package.json")
     forms = read_json(CLIENT / "contract.json").get("link_forms", [])
-    assert len(forms) == 2
-    assert [re.match(r"vscode://([^/]+)/", form)[1] for form in forms] == [f"{manifest['publisher']}.{manifest['name']}"] * 2
+    assert len(forms) == 3
+    assert [re.match(r"vscode://([^/]+)/", form)[1] for form in forms] == [f"{manifest['publisher']}.{manifest['name']}"] * 3
+    assert forms[2] == f"{forms[0]}#{{anchor}}"
 
 
 # --- the texts of a pending decision ------------------------------------------------------------------------------------------------
@@ -1231,3 +1232,17 @@ def test_adr_0004_holds_one_dated_line_for_the_partition_of_attempts_quoting_d_1
     assert re.match(r"- \d{4}-\d{2}-\d{2}: ", line), line
     assert '"`status --json` gains `attempts[].partition`, read from the Observation set\'s `provenance.partition` (null when there is none)"' in line
     assert "the earlier line it overrides: none" in line
+
+
+# --- the manual checklist ------------------------------------------------------------------------------------------------------------
+
+
+def test_the_manual_checklist_names_each_check_by_hand_of_the_full_walk_and_the_anchored_link_form():
+    checklist = (CLIENT / "MANUAL-TEST.md").read_text(encoding="utf-8")
+    # The checks the specification asks of the checklist: "find-in-page inside folds, anchor links into folds, state after reload,
+    # the watcher, the themes, the picker in Copilot".
+    for heading in ("Find in page inside folds", "Anchor links into folds", "State after reload", "The watcher", "Themes (themes)",
+                    "The picker in Copilot"):
+        assert f"**{heading}.**" in checklist, heading
+    assert f"`{read_json(CLIENT / 'contract.json')['link_forms'][2]}`" in checklist
+    assert checklist.count("**Status: not run.**") == 1

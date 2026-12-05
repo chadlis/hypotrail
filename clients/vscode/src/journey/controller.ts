@@ -36,7 +36,9 @@ const VIEW_ERRORS: Record<View, string> = {
   whatif: "The What if? data could not be read.",
 };
 
-export type JourneyReceiver = ((message: unknown) => void) & { refresh(): Promise<void>; setLearningLayer(enabled: boolean): void };
+export type JourneyReceiver = ((message: unknown) => void) & {
+  refresh(): Promise<void>; navigate(anchor: string): void; hidden(): void; setLearningLayer(enabled: boolean): void;
+};
 
 
 export function journeyReceiver(
@@ -48,6 +50,9 @@ export function journeyReceiver(
   let learningLayer = layer !== false;
   let ready = false;
   let result = first;
+  // The anchor a link names, kept until the document says it reached it: a document made again receives it again.
+  let anchor: string | undefined;
+  let navigationSent = false;
   let previousSequence = sequenceOf(first);
   let reading: Promise<void> | null = null;
   let again = false;
@@ -69,6 +74,19 @@ export function journeyReceiver(
     if (outcome.outcome !== "success" || outcome.object.schema_version !== "journey/1") return undefined;
     const sequence = outcome.object.write_sequence;
     return typeof sequence === "number" && Number.isSafeInteger(sequence) && sequence >= 0 ? sequence : undefined;
+  }
+
+  function flushNavigation(): void {
+    if (!ready || navigationSent || !anchor || sequenceOf(result) === undefined) return;
+    navigationSent = true;
+    send("navigate", { anchor });
+  }
+
+  function navigate(target: string): void {
+    if (!protocol.validateOutgoing(protocol.envelope("navigate", { anchor: target }))) return;
+    anchor = target;
+    navigationSent = false;
+    flushNavigation();
   }
 
   function snapshot(): void {
@@ -100,6 +118,7 @@ export function journeyReceiver(
             result = { outcome: "no_answer", cause: "not_started", exit_code: null };
           }
           snapshot();
+          flushNavigation();
         } while (again);
       } finally {
         reading = null;
@@ -237,9 +256,13 @@ export function journeyReceiver(
     const message = protocol.validateIncoming(value);
     if (message?.type === "ready") {
       ready = true;
+      navigationSent = false;
       initialize();
       sendSavedLearningState();
       snapshot();
+      flushNavigation();
+    } else if (message?.type === "navigated") {
+      if (message.anchor === anchor) anchor = undefined;
     } else if (message?.type === "load" && (message.view === "data" || message.view === "evidence" || message.view === "whatif")) {
       void loadView(message.view);
     } else if (message?.type === "learn_set") {
@@ -277,5 +300,5 @@ export function journeyReceiver(
       void themes?.update(THEME_KEY, message.theme === "auto" ? undefined : message.theme);
     }
   };
-  return Object.assign(receive, { refresh, setLearningLayer });
+  return Object.assign(receive, { refresh, navigate, hidden: () => { ready = false; }, setLearningLayer });
 }
