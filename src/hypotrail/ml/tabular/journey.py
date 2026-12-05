@@ -948,7 +948,8 @@ def read(
             if step == "current" and part in ("pause", "all"):
                 frame = guide.pause(steps, spec["revision"], {"availability": "blocked"})
                 pause = guide.enrich(frame, {"digest": [hold_message]}, lambda *_: None)
-    fold_key = card_fold.pause_key(pause) if step == "current" and value is None and part in ("pause", "all") else None
+    in_progress = bool(journal) and journal[-1]["phase"] == write_journal.BEGIN
+    fold_key = card_fold.pause_key(pause) if step == "current" and value is None and part in ("pause", "all") and not in_progress else None
     fold_lines = card_fold.fold_lines(evidence, fold_key) if fold_key in card_fold.STEPS_BY_PAUSE else []
     if fold_lines:
         # Like the data card, the card is read with `--part step-card`: the pause read carries only where to find it.

@@ -14,12 +14,13 @@ from collections.abc import Mapping, Sequence
 from ...core.cite import CitedValue, Segment, Unavailable, fill
 
 SCHEMA = "journey-step-card/1"
-TITLE = "The step's card as the engine reads it: its readings and its models' figures"
+TITLE = "The step's card as the engine reads it"
 DEVELOPMENT = "Development evidence, out-of-fold predictions on the development rows (intervals at {level}; the differences are paired):"
 FINAL = "Final evidence, the holdout (final test) opened once (intervals at {level}; the differences are paired):"
 MODEL = "- {name}: MAE {mae} {unit} [{mae_low}; {mae_high}], RMSE {rmse} {unit} [{rmse_low}; {rmse_high}], mean residual {bias} {unit}."
 AGAINST = "- {name} against {reference}: {measure} difference {difference} {unit}, paired interval [{low}; {high}]."
-AGAINST_LINEAR = "- {name} against the linear model, fold by fold: mean {measure} difference {difference} {unit}, paired interval [{low}; {high}]."
+SELECTION = "Model choice, fold by fold (bands of one standard error, not 95% intervals):"
+AGAINST_LINEAR = "- {name} against the linear model: mean {measure} difference over the folds {difference} {unit}, ± one standard error [{low}; {high}]."
 RULE = "- The one-standard-error rule picks {name}: the simplest configuration whose mean {measure} is at most {bound} {unit}."
 
 # The steps whose card the fold shows, by the id of the pause that waits. Models has no pause of its own: its card
@@ -94,7 +95,7 @@ def _selection_lines(x) -> list[list[Segment]]:
     selection, comparisons = found
     source = comparisons["linear"]["comparison_id"]
     measure, unit = x.measure, x.unit
-    lines = []
+    lines = [[{"text": SELECTION}]]
     for name, difference in (selection.get("differences") or {}).items():
         if difference.get("against") != "linear" or name == "linear":
             continue

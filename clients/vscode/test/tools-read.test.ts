@@ -313,7 +313,7 @@ test("the step card fold is read at its sequence and served as its text, within 
     { text: "7.32", value: 7.323, path: "tabular.models.candidate.mae", record_id: "comparison-a", format: "f2" },
     { text: " mpg." },
   ];
-  const title = "The step's card as the engine reads it, figures included (what the panel shows)";
+  const title = "The step's card as the engine reads it";
   const calls = recorder(t, exit(0, JSON.stringify({ ok: true, schema_version: "journey-step-card/1", write_sequence: 72, title, segments })));
   const text = await invoke(READ_TOOL, { part: "fold", fold: "step_card", at_sequence: 72 });
   assert.deepEqual(calls.map(({ args }) => args.slice(FIRST.length)), [

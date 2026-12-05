@@ -3930,7 +3930,7 @@
  },
  "pause": {
   "card_fold": {
-   "title": "The step's card as the engine reads it: its readings and its models' figures",
+   "title": "The step's card as the engine reads it",
    "write_sequence": 46
   },
   "change_note": null,

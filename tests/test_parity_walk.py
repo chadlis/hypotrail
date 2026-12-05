@@ -1250,6 +1250,21 @@ def test_the_data_card_is_refused_while_a_write_is_in_progress_and_once_the_stud
     assert code != 0 and json.loads(raw)["error"]["code"] == "STUDY_CHANGED", raw
 
 
+def test_no_step_card_is_offered_or_served_while_a_write_is_in_progress(comparison_walk, tmp_path):
+    """At the end, where the card is served otherwise, a write in progress hides the fold and refuses its read."""
+    import shutil
+
+    study = tmp_path / "study"
+    shutil.copytree(comparison_walk[0], study)
+    sequence = read_pause(study)["write_sequence"]
+    assert "card_fold" in read_pause(study)["pause"]
+    with study_write.locked(study, study_write.EXPLORE, "synthetic-in-progress") as write:
+        write.begin()
+        assert "card_fold" not in (read_pause(study)["pause"] or {})
+        code, raw, _ = run_cli("journey", "--study", study, "--part", "step-card", "--at-sequence", sequence + 1, "--json")
+        assert code != 0 and json.loads(raw)["error"]["code"] == "NO_STEP_CARD", raw
+
+
 def test_the_step_card_read_needs_its_sequence_alone_and_waits_for_no_write(first_pause):
     study, read = first_pause
     sequence = read["write_sequence"]
@@ -1311,10 +1326,12 @@ def test_the_step_card_fold_serves_the_cards_and_their_figures_to_the_chat(compa
         "- The first variant · penalty chosen by nested cross-validation against the mean baseline",
         "- The second variant · an Explainable Boosting Machine",
         "- The second variant · an Explainable Boosting Machine against the mean baseline",
-        "- The first variant · penalty chosen by nested cross-validation against the linear model, fold by fold",
-        "- The second variant · an Explainable Boosting Machine against the linear model, fold by fold",
+        "Model choice, fold by fold (bands of one standard error, not 95% intervals)",
+        "- The first variant · penalty chosen by nested cross-validation against the linear model",
+        "- The second variant · an Explainable Boosting Machine against the linear model",
         "- The one-standard-error rule picks the linear model",
     ]
+    assert choice.count("± one standard error [") == 2 and "paired interval" not in choice.split("fold by fold", 1)[1]
     end = _joined(json.loads(reads["18-done.step-card"][1])["segments"])
     assert end.index("Final evidence") < end.index("Development evidence") and "- The linear model: MAE " in end
     for state in ("05-error_metric-pause", "16-final_test-pause"):
