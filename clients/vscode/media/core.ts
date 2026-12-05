@@ -93,7 +93,7 @@
   }
 
   /**
-   * #589 (owner, 2026-12-05): facts that run on with « ; » are listed as bullets, in the same words. Splits at a « ; »
+   * #589 (owner, 2026-12-05): facts that run on with ";" are listed as bullets, in the same words. Splits at a ";"
    * outside brackets and quotes: the sentences before the run lead it, the sentences after its last fact follow it.
    * A run is three facts or more, or two announced by a colon.
    */
@@ -119,11 +119,11 @@
     const tail = stop >= 0 ? last.slice(stop + 2) : "";
     if (stop >= 0) pieces[pieces.length - 1] = last.slice(0, stop + 1);
     const items = pieces.map((piece) => piece.trim()).filter(Boolean);
-    // A run: three facts or more, or two after a colon that announces them. One « ; » between two clauses stays a sentence.
+    // A run: three facts or more, or two after a colon that announces them. One ";" between two clauses stays a sentence.
     return items.length >= (colon >= 0 ? 2 : 3) ? { lead: text.slice(0, leadEnd).trim(), items, tail: tail.trim() } : null;
   }
 
-  /** A paragraph of plain text whose facts run on with « ; » becomes its lead, a bulleted list and its tail. */
+  /** A paragraph of plain text whose facts run on with ";" becomes its lead, a bulleted list and its tail. */
   function listParagraph(node: HTMLElement): void {
     if (node.childNodes.length === 0 || [...node.childNodes].some((child) => child.nodeType !== Node.TEXT_NODE)) return;
     const parts = listed(node.textContent || "");

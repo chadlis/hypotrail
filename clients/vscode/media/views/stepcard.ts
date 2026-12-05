@@ -69,7 +69,7 @@
       foreign ? el('span', { className: 'ht-en-marker', [`data-${lang}-marker`]: true, text: `(${lang})` }) : null]);
   }
 
-  /** #589: the facts of a cited reading that run on with « ; », as list items; the cited numbers stay in their item. */
+  /** #589: the facts of a cited reading that run on with ";", as list items; the cited numbers stay in their item. */
   function listedParts(parts: any[]): any[][] | null {
     const items: any[][] = [[]];
     let depth = 0;
@@ -89,7 +89,7 @@
       items[items.length - 1].push(part.slice(start));
     }
     const kept = items.map((item) => item.filter((piece) => piece !== '')).filter((item) => item.some((piece) => typeof piece !== 'string' || piece.trim() !== ''));
-    // A run: three facts or more (core.ts `listed`); one « ; » between two clauses stays a sentence.
+    // A run: three facts or more (core.ts `listed`); one ";" between two clauses stays a sentence.
     return kept.length >= 3 ? kept : null;
   }
 
@@ -177,7 +177,7 @@
 
   /**
    * #589 point 6 (owner, 2026-12-05): what E stands for in the criterion's options, and the business bar (the current
-   * method's error, the bar the criterion checks) apart from the PO's target (an aim). The values are the brief's, as the
+   * method's error, checked only by a criterion on that error's metric: journey.py criterion_options) apart from the PO's target (an aim). The values are the brief's, as the
    * chart's own bars carry them; a level the brief does not give is left out.
    */
   function criterionKey(ctx: any, d: any) {

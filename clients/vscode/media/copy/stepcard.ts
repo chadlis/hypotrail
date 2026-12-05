@@ -176,7 +176,7 @@
     // #589 point 6: the key under the criterion's example.
     criterionKey: {
       e: "E, in the criterion's options: the error of the reference (predict the mean), measured on the same rows as the model's.",
-      bar: (v: any) => `The business bar, ${v}, is the current method's error: the model must do at least as well as the method used today.`,
+      bar: (v: any) => `The business bar, ${v}, is the current method's error: a criterion measured with that error's metric also asks the model to do at least as well as the method used today.`,
       target: (v: any) => `The PO's target, ${v}, is an aim, not the bar the criterion checks.`,
     },
     criterionExample: {
@@ -223,7 +223,6 @@
       valueBound: 'Value · limit',
       verdict: 'Verdict',
     },
-    // #589: the Y axis of a histogram and a bar's hover.
     // #589: the hover bar of a chart.
     zoom: { toolbar: 'Chart zoom', label: 'Zoom the chart. Ctrl or Cmd with the wheel also zooms, and a drag moves within it.',
       value: (v: any) => `${v}%`, reset: 'Reset' },

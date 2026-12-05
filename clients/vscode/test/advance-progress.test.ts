@@ -40,7 +40,7 @@ test("each progress line on stderr is shown beside the chat, a line that does no
   const output = { ok: true, ran: [{ command: "run", line: "Fit." }, { command: "assess", line: "Assess." }], not_run: [], pause: null,
     panel_line: null, details_line: null, write_sequence: 12 };
   t.mock.method(childProcess, "execFile", (_program: string, _args: string[], _options: unknown, callback: (e: unknown, out: string) => void) => {
-    const stderr = new EventEmitter();
+    const stderr = Object.assign(new EventEmitter(), { setEncoding: () => stderr });
     setImmediate(() => {
       const first = line({ index: 1, total: 2, step: "models", step_n: 10, steps_total: 14, step_name: "Models", command: "run ml --config=linear" });
       // A line cut in two chunks still reads once whole; other stderr text is ignored.

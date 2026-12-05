@@ -742,7 +742,7 @@ type StepchartsNamespace = {
     const hi = bins[bins.length - 1].high;
     const width = w - x0 - 10;
     const X = (v: any) => x0 + ((v - lo) / (hi - lo || 1)) * width;
-    // #589: a Y axis of counts, on a rounded top, and each bar's range and count on hover.
+    // #589: a Y axis of whole counts, the scale's top the largest count or tick, and each bar's range and count on hover.
     const tk = ticks(0, Math.max(...bins.map((b: any) => b.n_rows), 1), 4);
     tk.list = tk.list.filter((t: number) => Number.isInteger(t));
     const max = Math.max(tk.list[tk.list.length - 1], ...bins.map((b: any) => b.n_rows), 1);

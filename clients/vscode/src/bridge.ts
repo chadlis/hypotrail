@@ -133,6 +133,8 @@ function start(root: string, args: string[], timeout: number, env?: NodeJS.Proce
     });
     if (onProgress && child.stderr) {
       let pending = "";
+      // A character cut across two chunks is decoded whole.
+      child.stderr.setEncoding("utf8");
       child.stderr.on("data", (chunk: Buffer | string) => {
         pending += String(chunk);
         const lines = pending.split("\n");

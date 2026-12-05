@@ -75,7 +75,7 @@
       ? HT.el('span', { className: 'ht-en-marker', 'data-fr-marker': true, text: '(fr)' })
       : HT.el('span', { className: 'ht-en-marker', 'data-en-marker': true, text: '(en)' })) : null;
     // `data-verbatim`: the panel's French typography leaves the engine's text as it came (NOW-1).
-    // #589 (owner, 2026-12-05): a block text whose facts run on with « ; » shows them as a bulleted list, words unchanged.
+    // #589 (owner, 2026-12-05): a block text whose facts run on with ";" shows them as a bulleted list, words unchanged.
     const items = (tag === 'p' || tag === 'div') && typeof text === 'string' && HT.listed ? HT.listed(text) : null;
     if (items) {
       return HT.el('div', { ...attrs, lang: foreign ? source : null, 'data-verbatim': '', 'data-listed': String(items.items.length) }, [

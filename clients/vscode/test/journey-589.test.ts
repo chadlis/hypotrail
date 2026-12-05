@@ -1,6 +1,6 @@
 // The owner's decisions on #589 of 2026-12-05 (row G-38 of docs/parity/table.md), in the real panel document:
 // point 3, the chat's planned work in the header while it runs; point 4, "The chat waits for" before block 2;
-// point 5, a chart's hover bar zooms it; point 7, facts that run on with « ; » as a bulleted list.
+// point 5, a chart's hover bar zooms it; point 7, facts that run on with ";" as a bulleted list.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { activate } from "../src/extension";
@@ -69,4 +69,7 @@ test("a chart's hover bar zooms it in place and Reset gives back its own size", 
   assert.equal(await page.evaluate(`document.querySelector('.ht-chartbar output').textContent`), "200%");
   await page.evaluate(`document.querySelector('.ht-chartbar button').click()`);
   assert.equal(await page.evaluate(`${chart}.getAttribute('width')`), width);
+  // When the pointer leaves the chart, the bar is no longer drawn.
+  await page.evaluate(`(() => { document.activeElement && document.activeElement.blur(); ${chart}.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: document.body })); })()`);
+  await until(page.evaluate, `getComputedStyle(document.querySelector('.ht-chartbar')).display === 'none'`);
 });

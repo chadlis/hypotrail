@@ -16070,7 +16070,7 @@
     {
       "ticket": 589,
       "ownerDecision": "https://github.com/chadlis/hypotrail/issues/589#issuecomment-7441367754",
-      "reason": "Row G-38. The owner's decisions on issue 589 (2026-12-05) change the panel beyond the twin: \"The chat waits for\" now stands before block 2 (point 4); the horsepower histogram has a Y axis of counts (point 5); a key under the criterion's example says what E is and sets the business bar apart from the PO's target (point 6); facts that run on with \u00ab ; \u00bb are a bulleted list (point 7). These are the exact records those changes make. The six records of the split caption under G-34 (40 against 80 and 400 against 318) are superseded: the caption is now a list, whose items carry the same numbers in the structure records below. Provisional, owner sign-off at final review.",
+      "reason": "Row G-38. The owner's decisions on issue 589 (2026-12-05) change the panel beyond the twin: \"The chat waits for\" now stands before block 2 (point 4); the horsepower histogram has a Y axis of counts (point 5); a key under the criterion's example says what E is and sets the business bar apart from the PO's target (point 6); facts that run on with \";\" are a bulleted list (point 7). These are the exact records those changes make. The six records of the split caption under G-34 (40 against 80 and 400 against 318) are superseded: the caption is now a list, whose items carry the same numbers in the structure records below. Provisional, owner sign-off at final review.",
       "observations": {
         "now": {
           "01-discover_data current": [
@@ -21020,7 +21020,7 @@
                 "classes": [],
                 "data": [],
                 "values": {},
-                "text": "The business bar, 4.5 mpg, is the current method's error: the model must do at least as well as the method used today."
+                "text": "The business bar, 4.5 mpg, is the current method's error: a criterion measured with that error's metric also asks the model to do at least as well as the method used today."
               },
               "referenceRecord": null
             },
@@ -21544,7 +21544,7 @@
                 "classes": [],
                 "data": [],
                 "values": {},
-                "text": "The business bar, 4.5 mpg, is the current method's error: the model must do at least as well as the method used today."
+                "text": "The business bar, 4.5 mpg, is the current method's error: a criterion measured with that error's metric also asks the model to do at least as well as the method used today."
               },
               "referenceRecord": null
             },
@@ -29710,7 +29710,7 @@
                 "classes": [],
                 "data": [],
                 "values": {},
-                "text": "The business bar, 4.5 mpg, is the current method's error: the model must do at least as well as the method used today."
+                "text": "The business bar, 4.5 mpg, is the current method's error: a criterion measured with that error's metric also asks the model to do at least as well as the method used today."
               },
               "referenceRecord": null
             },
