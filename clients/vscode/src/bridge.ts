@@ -46,11 +46,13 @@ export function readJourney(root: string, study: string, part: JourneyPart, step
   return start(root, args, contract.read_timeout_ms);
 }
 
-// A fold the pause offers, read at the pause's sequence: the data card of step 1, or one part of step 8's Quality fold.
-export type JourneyFold = "data_card" | "quality_first" | "quality_second";
+// A fold the pause offers, read at the pause's sequence: the data card of step 1, one part of step 8's Quality fold, or
+// the step's card with its figures at a pause that decides on results.
+export type JourneyFold = "data_card" | "quality_first" | "quality_second" | "step_card";
 
 export function readJourneyFold(root: string, study: string, fold: JourneyFold, atSequence: number): Promise<Outcome> {
-  const part = fold === "data_card" ? ["--part=data-card"] : ["--part=preparation-quality", `--quality-part=${fold.slice("quality_".length)}`];
+  const part = fold === "data_card" ? ["--part=data-card"] : fold === "step_card" ? ["--part=step-card"]
+    : ["--part=preparation-quality", `--quality-part=${fold.slice("quality_".length)}`];
   return start(root, ["journey", `--study=${study}`, ...part, `--at-sequence=${atSequence}`, "--json"], contract.read_timeout_ms);
 }
 

@@ -306,6 +306,23 @@ test("each kept state's Now card reaches the chat within its bound and without t
   }
 });
 
+test("the step card fold is read at its sequence and served as its text, within the read's bound", async (t) => {
+  const { studies } = workspace(t, ["auto-mpg"]);
+  const segments = [
+    { text: "**Model choice**\n- The linear model: MAE " },
+    { text: "7.32", value: 7.323, path: "tabular.models.candidate.mae", record_id: "comparison-a", format: "f2" },
+    { text: " mpg." },
+  ];
+  const title = "The step's card as the engine reads it, figures included (what the panel shows)";
+  const calls = recorder(t, exit(0, JSON.stringify({ ok: true, schema_version: "journey-step-card/1", write_sequence: 72, title, segments })));
+  const text = await invoke(READ_TOOL, { part: "fold", fold: "step_card", at_sequence: 72 });
+  assert.deepEqual(calls.map(({ args }) => args.slice(FIRST.length)), [
+    ["journey", `--study=${studies[0]}`, "--part=step-card", "--at-sequence=72", "--json"],
+  ]);
+  assert.ok(text.startsWith("Study fold: show it under its title, word for word."), text);
+  assert.deepEqual(jsonOfSecondLine(text), { write_sequence: 72, title, text: "**Model choice**\n- The linear model: MAE 7.32 mpg." });
+});
+
 test("a fold read needs part fold, a declared fold and a sequence together, and otherwise starts nothing", async (t) => {
   workspace(t, ["bike"]);
   const calls = recorder(t);

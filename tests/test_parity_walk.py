@@ -18,7 +18,7 @@ from test_tabular_split_pause import _advance, _authorize_split, _split_inputs
 from hypotrail import cli
 from hypotrail.core import decisions, explorations, lock, study as layout, study_write, write_journal
 from hypotrail.core.errors import IntegrityError
-from hypotrail.ml.tabular import journey
+from hypotrail.ml.tabular import card_fold, journey
 
 
 def _check_framing_pause(study, name, n, *selectors):
@@ -838,6 +838,20 @@ def comparison_walk(tmp_path_factory):
                     study.parent, {"study": str(study), "part": "fold", "fold": "data_card", "at_sequence": fold["write_sequence"]},
                     tool="hypotrail_read_study",
                 )["text"]
+            if state in STEP_CARD_STATES or state in ("05-error_metric-pause", "16-final_test-pause"):
+                sequence = read["write_sequence"]
+                reads[f"{state}.step-card"] = run_cli("journey", "--study", study, "--part", "step-card", "--at-sequence", sequence, "--json")
+                if state in STEP_CARD_STATES:
+                    reads[f"{state}.step-card-stale"] = run_cli(
+                        "journey", "--study", study, "--part", "step-card", "--at-sequence", sequence - 1, "--json",
+                    )
+                    reads[f"{state}.step-card-tool"] = the_tool(
+                        study.parent, {"study": str(study), "part": "fold", "fold": "step_card", "at_sequence": sequence},
+                        tool="hypotrail_read_study",
+                    )["text"]
+                    code, raw, err = run_cli("journey", "--study", study, "--part", "evidence", "--json")
+                    assert code == 0 and err == "", (state, raw)
+                    reads[f"{state}.step-card-evidence"] = raw
             if state == "05-error_metric-pause":
                 reads["05-card"] = run_cli("journey", "--study", study, "--part", "data-card", "--at-sequence", read["write_sequence"], "--json")
             if state == "08-preprocessing-pause":
@@ -872,6 +886,13 @@ def comparison_walk(tmp_path_factory):
 
         replies = {state: reply for state, _, reply in late_walk(study, observe)}
         yield study, reads, replies, kept
+
+
+# The pauses that decide on results, each with the steps whose card its step card fold shows (chadlis/hypotrail#589, item 1).
+STEP_CARD_STATES = {
+    "10-train_eda-read": ("Exploration",), "12-model_variant-pause": ("Models", "Variants"),
+    "14-model_choice-pause": ("Model choice",), "17-conclusion-pause": ("Conclusion",), "18-done": ("Conclusion",),
+}
 
 
 # The decision pauses whose "Change something" offers `choice_options`: the step, a value the pause offers, and one it does not.
@@ -1231,6 +1252,48 @@ def test_the_quality_fold_parts_are_read_by_the_guides_tool(comparison_walk):
     for text, cli in zip(reads["08-quality-tool"], reads["08-quality-cli"], strict=True):
         assert text.startswith("Study fold:"), text
         assert json.loads(text.split("\n", 1)[1]) == {key: cli[key] for key in ("write_sequence", "title", "segments")}
+
+
+def test_the_step_card_fold_serves_the_cards_and_their_figures_to_the_chat(comparison_walk):
+    """#589 item 1: at each pause that decides on results, the chat reads the step's card with its figures, every
+    figure line cited to the Comparison it comes from, and nowhere else."""
+    _, reads, _, _ = comparison_walk
+    for state, names in STEP_CARD_STATES.items():
+        pause = reads[state]["pause"]
+        assert pause["card_fold"] == {"title": card_fold.TITLE, "write_sequence": reads[state]["write_sequence"]}, state
+        code, raw, err = reads[f"{state}.step-card"]
+        assert (code, err) == (0, ""), raw
+        card = json.loads(raw)
+        assert (card["schema_version"], card["title"], card["write_sequence"]) == (
+            card_fold.SCHEMA, card_fold.TITLE, pause["card_fold"]["write_sequence"],
+        )
+        text = _joined(card["segments"])
+        assert [line[2:-2] for line in text.split("\n") if line.startswith("**")] == list(names), (state, text)
+        # Each figure line's numbers are cited segments that resolve in the evidence part, as the panel resolves them.
+        by_id = json.loads(reads[f"{state}.step-card-evidence"])["values"]["byId"]
+        for record_id, path, value in _citations(card["segments"]):
+            served = _resolved(by_id, record_id, path)
+            assert isinstance(served, (int, float)) and math.isclose(served, value, rel_tol=1e-9, abs_tol=1e-12), (state, path)
+        code, raw, _ = reads[f"{state}.step-card-stale"]
+        assert code != 0 and json.loads(raw)["error"]["code"] == "STUDY_CHANGED", (state, raw)
+        tool = reads[f"{state}.step-card-tool"]
+        assert tool.startswith("Study fold:") and len(tool.encode("utf-8")) <= 8000, (state, tool)
+        assert json.loads(tool.split("\n", 1)[1]) == {"write_sequence": card["write_sequence"], "title": card["title"], "text": text}
+    choice = _joined(json.loads(reads["14-model_choice-pause.step-card"][1])["segments"])
+    figures = choice.split("Development evidence", 1)[1].split("\n")[1:]
+    assert [line.split(":", 1)[0] for line in figures] == [
+        "- The mean baseline", "- The linear model", "- The linear model against the mean baseline",
+        "- The first variant · penalty chosen by nested cross-validation",
+        "- The first variant · penalty chosen by nested cross-validation against the mean baseline",
+        "- The second variant · an Explainable Boosting Machine",
+        "- The second variant · an Explainable Boosting Machine against the mean baseline",
+    ]
+    end = _joined(json.loads(reads["18-done.step-card"][1])["segments"])
+    assert end.index("Final evidence") < end.index("Development evidence") and "- The linear model: MAE " in end
+    for state in ("05-error_metric-pause", "16-final_test-pause"):
+        assert "card_fold" not in reads[state]["pause"], state
+        code, raw, _ = reads[f"{state}.step-card"]
+        assert code != 0 and json.loads(raw)["error"]["code"] == "NO_STEP_CARD", (state, raw)
 
 
 def test_state_eleven_runs_the_models_after_the_exploration_continue(comparison_walk):

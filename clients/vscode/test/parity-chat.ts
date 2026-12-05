@@ -137,6 +137,7 @@ export async function walkChat(call: Call, study: string, replies: Reply[] = per
   const folds = async (pause: Json): Promise<void> => {
     const offered: [Json, string[]][] = [
       [pause.data_card_fold, ["data_card"]], [pause.quality_fold, (pause.quality_fold?.parts ?? []).map((part: string) => `quality_${part}`)],
+      [pause.card_fold, ["step_card"]],
     ];
     for (const [fold, names] of offered) {
       if (fold === undefined || fold === null) continue;
@@ -144,7 +145,8 @@ export async function walkChat(call: Call, study: string, replies: Reply[] = per
         const text = await use(READ, { part: "fold", fold: name, at_sequence: fold.write_sequence });
         if (!text.startsWith("Study fold:")) throw new Error(`The fold ${name} was not read: ${text}`);
       }
-      say(`fold: ${fold.title}`);
+      // The step's card is the owner's addition beyond the twin (chadlis/hypotrail#589, item 1): read, never compared with it.
+      if (names[0] !== "step_card") say(`fold: ${fold.title}`);
     }
   };
   const message = async (current: Json, first: boolean): Promise<Message> => {
@@ -182,6 +184,7 @@ export async function walkChat(call: Call, study: string, replies: Reply[] = per
     }
     if (pause.kind === "complete") {
       say(joined(pause.digest));
+      await folds(pause);
       walk.stream.push({
         kind: "picker", question: END_QUESTION,
         options: [END_PRESENT, END_HANDOFF].map((label) => ({ label, recommended: false })),

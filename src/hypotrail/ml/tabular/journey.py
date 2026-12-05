@@ -12,7 +12,7 @@ from ...core import artifacts, canonical, decisions, deliverables as delivery, d
 from ...core.cite import CitedSegment, CitedValue, NamedValue, Segment, Unavailable, fill, fmt_number, parse_path
 from ...core.errors import IntegrityError, InvalidInputError
 from ..partitions import DEV, PUBLIC_CHECK
-from . import claims, final_test, handle
+from . import card_fold, claims, final_test, handle
 from .development import PIN_ENV
 from .exploration_records import (
     TRAIN_EXPLORATIONS, current_split, journal_before_training, preparation_evidence, target_looks, training_progress,
@@ -39,6 +39,7 @@ _STRUCTURAL_COLUMNS = ("horsepower",)
 _PREPARATION = "preprocessing"
 PREPARATION_QUALITY_PART = "preparation-quality"
 DATA_CARD_PART = "data-card"
+STEP_CARD_PART = "step-card"
 QUALITY_PARTS = ("first", "second")
 _TRAIN_EDA = "train_eda"
 _MODELS = "models"
@@ -386,6 +387,12 @@ def read(
 ) -> dict:
     """Read the framing pause from the frozen declaration and the Study's Write journal."""
     card_step = None
+    step_card_read = part == STEP_CARD_PART
+    if step_card_read:
+        if at_sequence is None or step != "current" or value is not None:
+            raise study_write.invalid_arguments("Give the pause sequence of the step card.", study_write.JOURNEY)
+        # The fold is the current pause's: it is read as that pause, then served alone.
+        part = "pause"
     if part == "cards":
         # A cards read selects one card; the pause is always read at the current step.
         card_step, step = step, "current"
@@ -395,9 +402,9 @@ def read(
     card_read = part == DATA_CARD_PART
     if card_read and at_sequence is None:
         raise study_write.invalid_arguments("Give the pause sequence of the data card.", study_write.JOURNEY)
-    requested_sequence = at_sequence if quality_read or card_read else since
+    requested_sequence = at_sequence if quality_read or card_read or step_card_read else since
     sequence, journal = write_journal.since(study, requested_sequence or 0, include_previous=True)
-    if (quality_read or card_read) and at_sequence != sequence:
+    if (quality_read or card_read or step_card_read) and at_sequence != sequence:
         raise write_journal.study_changed(at_sequence, sequence, journal[at_sequence:])
     if quality_read:
         if journal and journal[-1]["phase"] == write_journal.BEGIN:
@@ -939,6 +946,19 @@ def read(
             if step == "current" and part in ("pause", "all"):
                 frame = guide.pause(steps, spec["revision"], {"availability": "blocked"})
                 pause = guide.enrich(frame, {"digest": [hold_message]}, lambda *_: None)
+    fold_key = card_fold.pause_key(pause) if step == "current" and value is None and part in ("pause", "all") else None
+    fold_lines = card_fold.fold_lines(evidence, fold_key) if fold_key in card_fold.STEPS_BY_PAUSE else []
+    if fold_lines:
+        # Like the data card, the card is read with `--part step-card`: the pause read carries only where to find it.
+        pause["card_fold"] = {"title": card_fold.TITLE, "write_sequence": sequence}
+    if step_card_read:
+        if not fold_lines:
+            raise InvalidInputError("NO_STEP_CARD", "The current pause has no step card fold.", stage="journey")
+        current_sequence, updates = write_journal.since(study, sequence)
+        if current_sequence != sequence:
+            raise write_journal.study_changed(sequence, current_sequence, updates)
+        return {"schema_version": card_fold.SCHEMA, "write_sequence": sequence, "title": card_fold.TITLE,
+                "segments": card_fold.segments(fold_lines)}
     if delegation and pause is not None:
         pause["delegable"] = step == "current" and value is None and guide.can_delegate(pause)
     return {
