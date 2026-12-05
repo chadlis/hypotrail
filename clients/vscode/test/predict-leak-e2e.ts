@@ -1,10 +1,10 @@
 // "Predict before you look" against the real CLI on a real Study folder (spec 5.6: "A test greps the extension's process arguments
 // and the Study folder for a planted answer after a full walk"). tests/test_journey_predict_leak.py walks a synthetic Study and, at
-// each state, sends this script on stdin the Study's folder, the file that stands for the extension's globalState and the state's
-// position in the walk. The script activates the extension on the vscode stub, opens the journey panel through the real bridge,
-// answers every prediction the read lists, then reads the Study again from the panel. It prints each child process the bridge
-// started (its arguments, its environment and what it wrote on stdin), the answers it planted and the globalState it left.
-// Every child process is the real one: execFile is only watched.
+// each state, sends this script on stdin the Study's folder, the file that stands for the extension's globalState, the state's
+// position in the walk and whether to answer. The script activates the extension on the vscode stub, opens the journey panel
+// through the real bridge, answers every prediction the read lists (or none, in the walk the test compares with), then reads the
+// Study again from the panel. It prints each child process the bridge started (its arguments, its environment and what it wrote
+// on stdin), the answers it planted and the globalState it left. Every child process is the real one: execFile is only watched.
 import Module = require("node:module");
 import childProcess = require("node:child_process");
 import * as fs from "node:fs";
@@ -25,7 +25,7 @@ const stub: typeof Stub = require("./vscode-stub");
 const { activate }: typeof Extension = require("../src/extension");
 const { panelOf, runCommand }: typeof PanelHarness = require("./panel-harness");
 
-type Given = { folder: string; memento: string; position: number };
+type Given = { folder: string; memento: string; position: number; answer: boolean };
 type Call = { args: string[]; env: Record<string, string | undefined>; stdin: string };
 type Message = { type: string; model?: Record<string, any>; predictions?: Record<string, string> };
 
@@ -84,7 +84,7 @@ async function main(): Promise<void> {
 
   // Every prediction the read lists gets an answer; the choice turns with the state's position, so the walk plants each choice.
   const planted: Record<string, string> = {};
-  for (const question of Array.isArray(read.predictions) ? read.predictions : []) {
+  for (const question of given.answer && Array.isArray(read.predictions) ? read.predictions : []) {
     const choices: { id: string }[] = question.choices ?? [];
     if (!choices.length) continue;
     planted[question.id] = choices[given.position % choices.length].id;
