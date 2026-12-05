@@ -1,7 +1,7 @@
 import * as path from "node:path";
 import { COPIED, deliver, labelOf, template, type About } from "./ask";
 import { studyKey, type LearnState, type Store } from "./localstore";
-import type { Outcome } from "../bridge";
+import type { AdvanceProgress, Outcome } from "../bridge";
 import { protocol, type PanelMessage } from "./protocol";
 import { chartEvidence } from "./chart-evidence";
 import type { PanelWrite } from "./handlers/writes";
@@ -40,6 +40,7 @@ const VIEW_ERRORS: Record<View, string> = {
 
 export type JourneyReceiver = ((message: unknown) => void) & {
   refresh(): Promise<void>; navigate(anchor: string): void; hidden(): void; setLearningLayer(enabled: boolean): void;
+  progress(value: AdvanceProgress | null): void;
 };
 
 
@@ -319,5 +320,15 @@ export function journeyReceiver(
       void themes?.update(THEME_KEY, message.theme === "auto" ? undefined : message.theme);
     }
   };
-  return Object.assign(receive, { refresh, navigate, hidden: () => { ready = false; }, setLearningLayer });
+  // The chat's planned work as it runs (#589); the read that follows each write draws its result.
+  function progress(value: AdvanceProgress | null): void {
+    if (value === null) {
+      send("progress", { running: false });
+      return;
+    }
+    send("progress", { running: true, index: value.index, total: value.total, stepN: value.stepN, stepsTotal: value.stepsTotal,
+      stepName: value.stepName, command: value.command });
+  }
+
+  return Object.assign(receive, { refresh, navigate, hidden: () => { ready = false; }, setLearningLayer, progress });
 }

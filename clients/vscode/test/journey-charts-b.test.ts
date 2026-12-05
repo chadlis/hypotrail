@@ -10,6 +10,14 @@ import { CHARTS_B_CONTEXT } from "./parity-golden";
 
 const has = (classes: string[], name: string) => classes.includes(name);
 
+// Row G-38 of docs/parity/table.md, the owner's decision on #589 (point 5, "The horsepower histogram has no Y axis"):
+// the horsepower histogram of step 8 gains a Y axis of counts that the twin and the old component lack. Its first
+// element is the one record the twin has not; the old component's markup gains exactly these elements at its start.
+const G38_AXIS_DIFFERENCE = { check: "structure", index: 2, anchor: null, reference: "rect.sc-f-pen", build: "line.sc-s-muted" };
+const G38_AXIS_MARKUP: Record<string, string> = {
+  "08-preprocessing/prep.changed": "<line x1=\"30\" y1=\"115\" x2=\"30\" y2=\"12\" class=\"sc-s-muted\" stroke-width=\"1\"></line><line x1=\"27\" y1=\"115\" x2=\"30\" y2=\"115\" class=\"sc-s-muted\" stroke-width=\"1\"></line><text x=\"25\" y=\"119\" font-size=\"10\" text-anchor=\"end\" class=\"sc-f-muted\">0</text><line x1=\"27\" y1=\"88.96\" x2=\"30\" y2=\"88.96\" class=\"sc-s-muted\" stroke-width=\"1\"></line><text x=\"25\" y=\"92.96\" font-size=\"10\" text-anchor=\"end\" class=\"sc-f-muted\">25</text><line x1=\"27\" y1=\"62.92\" x2=\"30\" y2=\"62.92\" class=\"sc-s-muted\" stroke-width=\"1\"></line><text x=\"25\" y=\"66.92\" font-size=\"10\" text-anchor=\"end\" class=\"sc-f-muted\">50</text><line x1=\"27\" y1=\"36.88\" x2=\"30\" y2=\"36.88\" class=\"sc-s-muted\" stroke-width=\"1\"></line><text x=\"25\" y=\"40.88\" font-size=\"10\" text-anchor=\"end\" class=\"sc-f-muted\">75</text><text x=\"0\" y=\"8\" font-size=\"10\" text-anchor=\"start\" class=\"sc-f-muted\">rows</text>",
+};
+
 test("step 7 while computing shows the pending line of each question, as the reference", async (t) => {
   const evaluate = await chartPage(t);
   const reference = matching(fixture("07-structural_eda").current, (e) => e.tag === "p" && has(e.classes, "sc-pending"));
@@ -24,7 +32,7 @@ test("step 8's two charts equal the reference's elements", async (t) => {
   const evaluate = await chartPage(t);
   const current = fixture("08-preprocessing").current;
   const chartState = state("08-preprocessing");
-  assert.deepEqual(differences(await section(evaluate, chartState, "prep.changed"), chartSlice(current, "distribution_before_after")), []);
+  assert.deepEqual(differences(await section(evaluate, chartState, "prep.changed"), chartSlice(current, "distribution_before_after")), [G38_AXIS_DIFFERENCE]);
   assert.deepEqual(differences(await section(evaluate, chartState, "prep.unchanged"), chartSlice(current, "verdicts_table")), []);
 });
 
@@ -70,7 +78,7 @@ test("with no Evidence read, the charts of steps 8 and 9 draw the read's chart_d
   const evaluate = await chartPage(t);
   const preparation = withChartData("08-preprocessing");
   assert.deepEqual(differences(chartSlice(await section(evaluate, preparation, "prep.changed"), "distribution_before_after"),
-    chartSlice(fixture("08-preprocessing").current, "distribution_before_after")), []);
+    chartSlice(fixture("08-preprocessing").current, "distribution_before_after")), [G38_AXIS_DIFFERENCE]);
   const current = fixture("09-train_eda").current;
   const exploration = withChartData("09-train_eda");
   for (const [id, kind] of [["explore.target", "histogram"], ["explore.features", "trend_by_bins"], ["explore.redundant", "correlation"]]) {
@@ -201,5 +209,9 @@ test("each chart of steps 7 to 9 has the old component's markup, its other chart
     })()`));
   }
   assert.deepEqual(Object.keys(actual).sort(), Object.keys(GOLDEN).sort());
-  for (const key of Object.keys(GOLDEN)) assert.equal(actual[key], GOLDEN[key], key);
+  for (const key of Object.keys(GOLDEN)) {
+    const open = GOLDEN[key].indexOf(">") + 1;
+    const expected = Object.hasOwn(G38_AXIS_MARKUP, key) ? `${GOLDEN[key].slice(0, open)}${G38_AXIS_MARKUP[key]}${GOLDEN[key].slice(open)}` : GOLDEN[key];
+    assert.equal(actual[key], expected, key);
+  }
 });

@@ -128,10 +128,13 @@ test("distinguishes DOM structures that share a display label", () => {
   }
 });
 
-test("rejects omission of a compared view with no recorded differences", () => {
+// Since row G-38 (#589), every compared Now view records a difference: the omitted view is one whose records are all
+// listed, which the check must still require.
+test("rejects omission of a compared view whose differences are all recorded", () => {
   const name = "02-prediction_time review";
-  const complete: Record<string, ObservedView> = { ...baseline, [name]: empty };
+  const complete: Record<string, ObservedView> = { ...baseline };
   assertT29AcceptedDifferences("now", complete);
+  assert.throws(() => assertT29AcceptedDifferences("now", { ...complete, [name]: empty }), /02-prediction_time review/);
   delete complete[name];
   assert.throws(() => assertT29AcceptedDifferences("now", complete), /02-prediction_time review/);
 });
@@ -353,8 +356,12 @@ test("a chart on a review view is compared strictly whatever step its Now card s
 });
 
 test("the #555 and #561 product gaps stay on their ticket paths and out of the owner-slice list", () => {
-  const gaps = manifest.provisionalProductGaps ?? [];
-  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561, 561, 574]);
+  const all = manifest.provisionalProductGaps ?? [];
+  assert.deepEqual(all.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561, 561, 574, 589]);
+  // Row G-38: the records of the owner's #589 decisions are their own set, counted apart below.
+  const changes = all.filter(({ ticket }) => ticket === 589);
+  assert.equal((changes[0] as { ownerDecision?: string }).ownerDecision, "https://github.com/chadlis/hypotrail/issues/589#issuecomment-7441367754");
+  const gaps = all.filter(({ ticket }) => ticket !== 589);
   // Every #561 record stays provisional under D-974 until the owner's sign-off at final review.
   for (const gap of gaps.filter(({ ticket }) => ticket === 561)) {
     assert.equal((gap as { provisionalDecision?: string }).provisionalDecision, "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586");
@@ -386,7 +393,7 @@ test("the #555 and #561 product gaps stay on their ticket paths and out of the o
     + "#561: 12 provisional product observations, #561: 327 provisional product observations, #561: 183 provisional product observations, "
     + "#561: 18 provisional product observations, #561: 110 provisional product observations, "
     + "#561: 178 provisional product observations, #561: 36 provisional product observations, "
-    + "#574: 34 provisional product observations"));
+    + "#574: 34 provisional product observations, #589: 885 provisional product observations"));
 });
 
 test("a #555 record keeps its order within its own list when merged with the listed records of its view", () => {

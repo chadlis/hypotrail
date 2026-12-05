@@ -77,6 +77,7 @@ function record(name: string, args: unknown[]): void {
 const disposable = { dispose(): void {} };
 
 export const ViewColumn = { Active: -1, Beside: -2, One: 1 };
+export const ProgressLocation = { SourceControl: 1, Window: 10, Notification: 15 };
 
 export const Uri = {
   file: (fsPath: string) => ({ scheme: "file", fsPath }),
@@ -167,6 +168,11 @@ function makePanel(viewType: string, options: unknown): StubPanel {
 }
 
 export const window = {
+  // Each report is kept as a call: a test reads the "command n of N" lines the chat side showed.
+  withProgress<T>(options: unknown, task: (progress: { report(value: unknown): void }) => Promise<T>): Promise<T> {
+    record("withProgress", [options]);
+    return task({ report: (value) => record("progress.report", [value]) });
+  },
   showInformationMessage(...args: unknown[]) {
     record("showInformationMessage", args);
     return Promise.resolve(state.informationChoice);

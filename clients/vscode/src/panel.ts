@@ -10,7 +10,7 @@ import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import contract from "../contract.json";
-import { checkoutRoot, isLessonTrack, newRequestId, readDeliveryFile, readFigures, readJourney, readLesson, readProfile, readStudy, readTrackLesson, recordDecision, type DecisionInput, type LessonTrack, type Outcome } from "./bridge";
+import { checkoutRoot, isLessonTrack, newRequestId, readDeliveryFile, readFigures, readJourney, readLesson, readProfile, readStudy, readTrackLesson, recordDecision, type AdvanceProgress, type DecisionInput, type LessonTrack, type Outcome } from "./bridge";
 import { bodyOf, cardsOf, packStationsOf, pendingLessonPart, usableFigures, usableLesson, type View } from "./content";
 
 import { journeyReceiver, servesLegacyPanel, type JourneyReceiver, type ThemeStore } from "./journey/controller";
@@ -57,6 +57,11 @@ export function useLearnMemento(memento: Memento | null): void {
 
 function learningLayerEnabled(): boolean {
   return vscode.workspace.getConfiguration("hypotrail").get<boolean>("learningLayer", true) !== false;
+}
+
+// The chat's planned work on a Study, as it runs (#589): the open journey panel of that Study shows "command n of N".
+export function showAdvanceProgress(study: string, progress: AdvanceProgress | null): void {
+  if (journey && target && path.resolve(target.study) === path.resolve(study)) journey.progress(progress);
 }
 
 export function refreshLearningLayer(): void {

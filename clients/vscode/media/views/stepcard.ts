@@ -5,8 +5,8 @@
 // (HT.parts.stepcard) that media/views/page.js calls when the digest carries the engine's step
 // cards (`texts.<lang>.step_cards`, schema `hypotrail.step_cards/1`):
 //
-//   now(ctx, page, h)        Now in four blocks (ST-1, PA-1): 1 the step in one picture, 2 what
-//                            the step must establish with the chat's question, 3 to answer, look
+//   now(ctx, page, h)        Now in four blocks (ST-1, PA-1): 1 the step in one picture, the chat's
+//                            question (#589), 2 what the step must establish, 3 to answer, look
 //                            (one section per question: chart, three-part reading, folds),
 //                            4 what it does not say and what comes next; block 0, the use-case
 //                            brief, opens step 1 (R66)
@@ -63,8 +63,34 @@
     });
     const lang = cards(ctx)?.lang;
     const foreign = Boolean(lang) && lang !== ctx.language();
-    return el('span', { lang: foreign ? lang : null, 'data-verbatim': '' }, [...parts,
+    const items = listedParts(parts);
+    return el('span', { lang: foreign ? lang : null, 'data-verbatim': '', 'data-listed': items ? String(items.length) : null }, [
+      ...(items ? [el('ul', { className: 'ht-listed' }, items.map((item) => el('li', {}, item)))] : parts),
       foreign ? el('span', { className: 'ht-en-marker', [`data-${lang}-marker`]: true, text: `(${lang})` }) : null]);
+  }
+
+  /** #589: the facts of a cited reading that run on with « ; », as list items; the cited numbers stay in their item. */
+  function listedParts(parts: any[]): any[][] | null {
+    const items: any[][] = [[]];
+    let depth = 0;
+    for (const part of parts) {
+      if (typeof part !== 'string') { items[items.length - 1].push(part); continue; }
+      let start = 0;
+      for (let i = 0; i < part.length; i++) {
+        const ch = part[i];
+        if ('([{«“'.includes(ch)) depth++;
+        else if (')]}»”'.includes(ch)) depth = Math.max(0, depth - 1);
+        else if (depth === 0 && ch === ';' && part[i + 1] === ' ') {
+          items[items.length - 1].push(part.slice(start, i));
+          items.push([]);
+          start = i + 2;
+        }
+      }
+      items[items.length - 1].push(part.slice(start));
+    }
+    const kept = items.map((item) => item.filter((piece) => piece !== '')).filter((item) => item.some((piece) => typeof piece !== 'string' || piece.trim() !== ''));
+    // A run: three facts or more (core.ts `listed`); one « ; » between two clauses stays a sentence.
+    return kept.length >= 3 ? kept : null;
   }
 
   function blockHead(n?: any, label?: any) {
@@ -140,11 +166,31 @@
       head,
       stale ? el('p', { className: 'sc-stale-chip', 'data-stale': 'true', text: c.stale }) : null,
       el('div', { className: `sc-chart${stale ? ' sc-stale' : ''}`, 'data-chart': q.chart || 'none' }, drawn('stepChart', () => [])(ctx, q, card)),
+      q.chart === 'criterion_example' ? criterionKey(ctx, q.chartData) : null,
       reading(ctx, q, { review }),
       ...extra,
       q.folds && q.folds.how ? ctx.fold(`${id}-h`, { summary: c.how, className: 'sc-f' }, () => et(ctx, q.folds.how, 'div')) : null,
       q.folds && q.folds.trap ? ctx.fold(`${id}-t`, { summary: c.trap, className: 'sc-f' }, () => et(ctx, q.folds.trap, 'div')) : null,
       otherCharts(ctx, q, card, id),
+    ]);
+  }
+
+  /**
+   * #589 point 6 (owner, 2026-12-05): what E stands for in the criterion's options, and the business bar (the current
+   * method's error, the bar the criterion checks) apart from the PO's target (an aim). The values are the brief's, as the
+   * chart's own bars carry them; a level the brief does not give is left out.
+   */
+  function criterionKey(ctx: any, d: any) {
+    const k = C().criterionKey;
+    const bar = (id: string) => arr(d && d.bars).find((b: any) => b && b.id === id && ok(b.value));
+    const unit = d && d.unit ? ` ${d.unit}` : '';
+    const value = (b: any) => `${ctx.format.number(b.value, 'f1')}${unit}`;
+    const current = bar('current_method');
+    const target = bar('target');
+    return el('ul', { className: 'sc-critkey', 'data-criterion-key': true }, [
+      el('li', { text: k.e }),
+      current ? el('li', { text: k.bar(value(current)) }) : null,
+      target ? el('li', { text: k.target(value(target)) }) : null,
     ]);
   }
 
@@ -247,12 +293,13 @@
         el('div', { className: `sc-idea${pic ? '' : ' sc-idea-nopic'}`, 'data-picture': card.picture ? card.picture.kind : '' }, [pic,
           el('div', {}, [card.picture ? et(ctx, card.picture.caption, 'p') : null,
             card.picture && card.picture.more ? ctx.fold(`${idBase}-more`, { summary: c.more, className: 'sc-more' }, () => et(ctx, card.picture.more, 'div')) : null])])]),
+      // #589 (owner, 2026-12-05): "The chat waits for" comes before block 2.
+      el('div', { className: 'sc-ask', 'data-chat-block': true }, h.questionParts()),
       el('section', { className: 'sc-blk', 'data-block': 'establish' }, [blockHead(2, c.blocks.establish),
         card.prepares ? et(ctx, card.prepares, 'p', { className: 'sc-feeds' }) : null,
         questionList(ctx, card),
         budget(ctx, card),
         pause(ctx),
-        el('div', { className: 'sc-ask', 'data-chat-block': true }, h.questionParts()),
       ]),
       el('section', { className: 'sc-blk', 'data-block': 'answer' }, [blockHead(3, c.blocks.answer),
         frameLine(ctx, first),
