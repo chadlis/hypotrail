@@ -544,7 +544,7 @@ def f_metric(x: Evidence) -> Fill:
 def _unit_note(x: Evidence) -> str | None:
     # Verbatim the old engine's `unit_note` of this chart for the pinned Case, in the step 5 pause the old tool's English
     # walk captured (`sources.unit_note` of case_display.json); its numbers are that capture's, not a Study's.
-    note =_case_display(x).get("unit_note")
+    note = _case_display(x).get("unit_note")
     return note["text"] if note and note["unit"] == x.unit else None
 
 
