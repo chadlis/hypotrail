@@ -270,6 +270,45 @@ export function pageModelFactory() {
     return typeof current.step === "string" ? current.step : null;
   }
 
+  // The path's mark of a step: a done step that came back, waits on a held condition or was delegated shows it.
+  function stateOf(row: Record<string, any>, card: Record<string, any> | undefined) {
+    // While Models runs without a pause, Now stays on the Exploration card (D-634), and the path keeps Models to come.
+    if (row.state === "upcoming" || (row.state === "current" && card?.state === "upcoming")) return "later";
+    if (row.state !== "done") return row.state;
+    if (row.reopened) return "again";
+    if (arr(row.holds).length) return "held";
+    return obj(row.decision).basis === "delegated" ? "delegated" : "done";
+  }
+
+  function pathOf(read: Record<string, any>, moments: { id: string; title: string; steps: string[] }[]) {
+    const rows = new Map(arr(obj(read.steps).list).map((row) => [row.step, row]));
+    const lines = arr(obj(read.ledger).lines);
+    const records = obj(read.path_records);
+    const cards = new Map(arr(obj(read.cards).steps).map((card) => [card.step, card]));
+    return {
+      phases: moments.map((moment) => ({
+        moment: moment.id, title: moment.title,
+        steps: moment.steps.map((id) => {
+          const row = obj(rows.get(id));
+          const recorded = obj(records[id]);
+          return {
+            id, title: row.title ?? row.name,
+            state: stateOf(row, cards.get(id)),
+            holds: arr(row.holds),
+            value: row.value_words,
+            history: arr(recorded.history),
+            results: arr(recorded.results),
+          };
+        }),
+      })),
+      ledger: lines.length ? {
+        finalTest: lines.find((line) => line.id === "final_test"),
+        targetLooks: lines.find((line) => line.id === "target_looks"),
+        configurations: lines.find((line) => line.id === "configurations"),
+      } : null,
+    };
+  }
+
   function toPageModel(read: unknown, options: { stage?: string; reviewer?: boolean; lang?: string; learningLayer?: boolean } = {}) {
     const s = obj(read);
     const opts = {
@@ -285,7 +324,7 @@ export function pageModelFactory() {
       stage: opts.stage, lang: opts.lang, reviewer: opts.reviewer,
       header: { study: typeof s.study === "string" ? s.study : "", seal: sealOf(s), defensibility: defensibilityOf(s), automation: null, reviewer: opts.reviewer, skew: null },
       progress: progressOf(s, moments, progressStep),
-      current,
+      current, path: pathOf(s, moments),
       todo: todoOf(s),
       now: nowOf(s, progressStep),
       stepCards: stepCardsOf(s),

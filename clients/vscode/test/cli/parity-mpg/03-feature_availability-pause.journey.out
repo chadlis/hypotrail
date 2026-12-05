@@ -1432,6 +1432,21 @@
   }
  },
  "ok": true,
+ "path_records": {
+  "prediction_time": {
+   "history": [
+    {
+     "basis": "endorsed",
+     "channel": "chat_choice",
+     "current": true,
+     "value": "When technical characteristics are fixed, before measuring fuel efficiency",
+     "words": "I adopt this decision",
+     "write_sequence": 5
+    }
+   ],
+   "results": []
+  }
+ },
  "pause": {
   "change_note": null,
   "choice_options": [

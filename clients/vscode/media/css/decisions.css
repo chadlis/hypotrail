@@ -1,0 +1,13 @@
+/* The companion's media/css/decisions.css at 4ef4925: the rules of a step's Decision history in its review form.
+   Colours come from tokens.css only, so both themes apply; no inline style attribute. */
+
+.dc-history { width: 100%; border-collapse: collapse; }
+.dc-history th, .dc-history td { text-align: left; vertical-align: top; padding: 8px 8px 8px 0; border-bottom: 1px solid var(--ht-border); }
+.dc-history th { font-size: var(--t-cap); color: var(--ht-muted); }
+.dc-decision { font-weight: 600; }
+.dc-basis { color: var(--ht-fg); }
+.dc-basis-cell { white-space: nowrap; }
+.dc-basis.dc-delegated { color: var(--ht-warn-fg); background: var(--ht-warn-bg); }
+.dc-channel { font-size: var(--t-meta); }
+tr.dc-superseded, tr.dc-superseded .dc-basis, tr.dc-superseded .dc-decision { color: var(--ht-muted); }
+.dc-history-value { display: block; }

@@ -4806,6 +4806,255 @@
   }
  },
  "ok": true,
+ "path_records": {
+  "error_metric": {
+   "history": [
+    {
+     "basis": "endorsed",
+     "channel": "chat_choice",
+     "current": true,
+     "value": {
+      "metric": "mae"
+     },
+     "words": "I adopt this decision",
+     "write_sequence": 13
+    }
+   ],
+   "results": []
+  },
+  "feature_availability": {
+   "history": [
+    {
+     "basis": "endorsed",
+     "channel": "chat_choice",
+     "current": true,
+     "value": {
+      "acceleration": "uncertain_excluded",
+      "cylinders": "available_at_prediction",
+      "displacement": "available_at_prediction",
+      "horsepower": "available_at_prediction",
+      "origin": "available_at_prediction",
+      "weight": "available_at_prediction"
+     },
+     "words": "I adopt this decision",
+     "write_sequence": 7
+    }
+   ],
+   "results": []
+  },
+  "model_choice": {
+   "history": [],
+   "results": [
+    {
+     "configuration": "linear",
+     "id": "UUID",
+     "request": "synthetic-parity-walk-11-3"
+    },
+    {
+     "configuration": "ridge_nested_cv",
+     "id": "UUID",
+     "request": "synthetic-parity-walk-13-1"
+    },
+    {
+     "configuration": "ebm",
+     "id": "UUID",
+     "request": "synthetic-parity-walk-13-3"
+    }
+   ]
+  },
+  "model_variant": {
+   "history": [
+    {
+     "basis": "endorsed",
+     "channel": "chat_choice",
+     "current": true,
+     "value": {
+      "variants": [
+       {
+        "kind": "tuned",
+        "question": "Does a ridge penalty chosen by nested cross-validation predict with a smaller error than the unpenalised linear model?"
+       },
+       {
+        "family": "ebm",
+        "kind": "family",
+        "question": "Does a readable non-linear model predict with a smaller error by following what the linear model misses: the shape of ?"
+       }
+      ]
+     },
+     "words": "I adopt this decision",
+     "write_sequence": 57
+    }
+   ],
+   "results": [
+    {
+     "configuration": "ridge_nested_cv",
+     "id": "UUID",
+     "request": "synthetic-parity-walk-13-1"
+    },
+    {
+     "configuration": "ebm",
+     "id": "UUID",
+     "request": "synthetic-parity-walk-13-3"
+    }
+   ]
+  },
+  "models": {
+   "history": [],
+   "results": [
+    {
+     "configuration": "mean_baseline",
+     "id": "UUID",
+     "request": "synthetic-parity-walk-11-1"
+    },
+    {
+     "configuration": "linear",
+     "id": "UUID",
+     "request": "synthetic-parity-walk-11-3"
+    }
+   ]
+  },
+  "prediction_time": {
+   "history": [
+    {
+     "basis": "endorsed",
+     "channel": "chat_choice",
+     "current": true,
+     "value": "When technical characteristics are fixed, before measuring fuel efficiency",
+     "words": "I adopt this decision",
+     "write_sequence": 5
+    }
+   ],
+   "results": []
+  },
+  "preprocessing": {
+   "history": [
+    {
+     "basis": "endorsed",
+     "channel": "chat_choice",
+     "current": true,
+     "value": {
+      "caps": {},
+      "log_transform": [
+       "horsepower"
+      ],
+      "missing": "none",
+      "motivated_by": [
+       "exploration-SHA256"
+      ],
+      "rare_category_min_rows": 0
+     },
+     "words": "I adopt this decision",
+     "write_sequence": 21
+    }
+   ],
+   "results": []
+  },
+  "split": {
+   "history": [
+    {
+     "basis": "endorsed",
+     "channel": "chat_choice",
+     "current": true,
+     "value": {
+      "folds": 5,
+      "method": "temporal_folds",
+      "seed": 20261017
+     },
+     "words": "I adopt this decision",
+     "write_sequence": 9
+    }
+   ],
+   "results": [
+    {
+     "id": "exploration-SHA256",
+     "request": "synthetic-parity-walk-4-work-1"
+    }
+   ]
+  },
+  "structural_eda": {
+   "history": [],
+   "results": [
+    {
+     "id": "exploration-SHA256",
+     "request": "synthetic-parity-walk-7-1"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "synthetic-parity-walk-7-2"
+    }
+   ]
+  },
+  "success_criterion": {
+   "history": [
+    {
+     "basis": "endorsed",
+     "channel": "chat_choice",
+     "current": true,
+     "value": {
+      "business_max_error": 4.5,
+      "metric": "mae_reduction",
+      "min_share": 0.1
+     },
+     "words": "I adopt this decision",
+     "write_sequence": 15
+    }
+   ],
+   "results": []
+  },
+  "train_eda": {
+   "history": [],
+   "results": [
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-1"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-2"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-3"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-4"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-5"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-6"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-7"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-8"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-9"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-10"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-11"
+    },
+    {
+     "id": "exploration-SHA256",
+     "request": "journey-train-eda-SHA256-12"
+    }
+   ]
+  }
+ },
  "pause": {
   "change_note": null,
   "choice_options": [],

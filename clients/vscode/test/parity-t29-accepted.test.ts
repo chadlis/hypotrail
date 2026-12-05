@@ -8,8 +8,9 @@ import { type DomRecord } from "./parity-harness";
 
 const empty = { differences: [] };
 const manifest = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "..", "docs", "parity", "t29-accepted-differences.json"), "utf8")) as {
-  scopes: Record<"now" | "document", Record<string, ObservedView>>;
-  provisionalProductGaps?: { ticket: number; observations: Record<"now" | "document", Record<string, ObservedView["differences"]>> }[];
+  scopes: Record<"now" | "document", Record<string, ObservedView>> & { path?: Record<string, ObservedView> };
+  provisionalProductGaps?: { ticket: number; observations: Record<"now" | "document", Record<string, ObservedView["differences"]>>
+    & { path?: Record<string, ObservedView["differences"]> } }[];
 };
 const baseline = Object.fromEntries(Object.entries(manifest.scopes.now).map(([view, { differences }]) => [view, {
   differences: [...differences, ...(manifest.provisionalProductGaps ?? []).flatMap(({ observations }) => observations.now[view] ?? [])],
@@ -152,6 +153,8 @@ test("aligns the last count with development rows after a reference-only bands c
 test("derives coverage from the sealed view states independently of the differences file", () => {
   assert.equal(t29PreOpeningViews.now.length, 25);
   assert.equal(t29PreOpeningViews.document.length, 13);
+  assert.deepEqual(t29PreOpeningViews.path, t29PreOpeningViews.now.filter((view) => view.endsWith(" review")));
+  assert.equal(t29PreOpeningViews.path.length, 12);
   assert.ok(t29PreOpeningViews.now.includes("13-final_test current"));
   assert.ok(!t29PreOpeningViews.now.includes("13-final_test review"));
   assert.ok(!t29PreOpeningViews.now.includes("14-conclusion current"));
@@ -178,24 +181,26 @@ test("keeps the identical footer strict after different preceding anchors", () =
     .differences.some((difference) => difference.check === "text" && difference.build === "Changed footer."));
 });
 
-test("the owning-slice comparison defers Path but keeps Since, Now, and the footer strict", () => {
+test("the owning-slice comparison keeps Path, Since, Now, and the footer strict", () => {
   const name = "12-model_choice";
   const since = record("details", "", { "data-block": "since" });
   const now = record("section", "", { "data-block": "now" });
   const path = record("section", "", { "data-block": "path" });
+  const heading = record("h2", "The path");
   const footer = record("footer", "");
   const line = record("p", "Panel and engine versions.");
-  const reference = [since, now, path, record("h2", "The path"), footer, line];
+  const reference = [since, now, path, heading, footer, line];
 
-  assert.deepEqual(observeT29ScopedDifferences("document", name, [since, now, footer, line], reference), empty);
+  assert.deepEqual(observeT29ScopedDifferences("document", name, reference, reference), empty);
+  const withoutPath = observeT29ScopedDifferences("document", name, [since, now, footer, line], reference);
+  assert.deepEqual(withoutPath.differences.map((difference) => difference.reference), ["section[data-block=path]", "h2"]);
   const changed = observeT29ScopedDifferences(
-    "document", name, [now, footer, record("p", "A different footer.")], reference,
+    "document", name, [now, path, record("h2", "Another path"), footer, record("p", "A different footer.")], reference,
   );
-  assert.equal(changed.differences.length, 2);
+  assert.equal(changed.differences.length, 3);
   assert.ok(changed.differences.some((difference) => difference.reference === "details[data-block=since]"));
+  assert.ok(changed.differences.some((difference) => difference.reference === heading.text && difference.index === 3));
   assert.ok(changed.differences.some((difference) => difference.reference === line.text && difference.index === 5));
-
-  assert.throws(() => observeT29ScopedDifferences("document", name, reference, reference), /Path.*T34.*#530/);
 });
 
 test("declared drawers are rejected on the build and unrecognized drawers stay strict", () => {
@@ -213,7 +218,7 @@ test("declared drawers are rejected on the build and unrecognized drawers stay s
 
 test("scoping refuses post-opening views and the final walk refuses outstanding exclusions", () => {
   assert.throws(() => observeT29ScopedDifferences("document", "14-conclusion", [], []), /sealed/);
-  assert.throws(() => assertT29FinalScope(), /T31.*T34/);
+  assert.throws(() => assertT29FinalScope(), /T31.*T37/);
 });
 
 test("the T31 scope keeps the discovery question and pending record observable", () => {
@@ -343,17 +348,17 @@ test("a chart on a review view is compared strictly whatever step its Now card s
 
 test("the #555 and #561 product gaps stay on their ticket paths and out of the owner-slice list", () => {
   const gaps = manifest.provisionalProductGaps ?? [];
-  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561]);
+  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561]);
   // Every #561 record stays provisional under D-974 until the owner's sign-off at final review.
   for (const gap of gaps.filter(({ ticket }) => ticket === 561)) {
     assert.equal((gap as { provisionalDecision?: string }).provisionalDecision, "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586");
   }
-  const counts = { now: {} as Record<string, number>, document: {} as Record<string, number> };
-  for (const scope of ["now", "document"] as const) {
+  const counts = { now: {} as Record<string, number>, document: {} as Record<string, number>, path: {} as Record<string, number> };
+  for (const scope of ["now", "document", "path"] as const) {
     for (const { observations } of gaps) {
       for (const [view, entries] of Object.entries(observations[scope] ?? {})) {
         counts[scope][view] = (counts[scope][view] ?? 0) + entries.length;
-        const listed = manifest.scopes[scope][view]?.differences ?? [];
+        const listed = manifest.scopes[scope]?.[view]?.differences ?? [];
         for (const entry of entries) assert.ok(!listed.some((other) => isDeepStrictEqual(other, entry)), `${scope} ${view} lists a product-gap record`);
       }
     }
@@ -363,12 +368,18 @@ test("the #555 and #561 product gaps stay on their ticket paths and out of the o
       "01-discover_data current": 120, "07-structural_eda review": 25, "08-preprocessing current": 25, "09-train_eda current": 54,
       "09-train_eda review": 3, "10-models current": 3, "10-models review": 3, "11-model_variant current": 3,
       "12-model_choice current": 13 },
-    document: { "04-split": 31, "13-final_test": 30, "01-discover_data": 120, "08-preprocessing": 25, "09-train_eda": 54,
-      "10-models": 3, "11-model_variant": 3, "12-model_choice": 13 },
+    document: { "04-split": 35, "13-final_test": 38, "01-discover_data": 121, "08-preprocessing": 30, "09-train_eda": 59,
+      "10-models": 14, "11-model_variant": 9, "12-model_choice": 19, "02-prediction_time": 4, "03-feature_availability": 4,
+      "05-error_metric": 4, "06-success_criterion": 4, "07-structural_eda": 4 },
+    path: { "01-discover_data review": 14, "02-prediction_time review": 4, "03-feature_availability review": 4, "04-split review": 13,
+      "05-error_metric review": 4, "06-success_criterion review": 4, "07-structural_eda review": 15, "08-preprocessing review": 6,
+      "09-train_eda review": 16, "10-models review": 11, "11-model_variant review": 9, "12-model_choice review": 12 },
   });
+  assert.deepEqual(Object.keys(manifest.scopes).sort(), ["document", "now"]);
   assert.throws(() => assertT29FinalScope(), new RegExp("#555: 2 provisional product observations, #555: 8 provisional product observations, "
     + "#561: 12 provisional product observations, #561: 327 provisional product observations, #561: 183 provisional product observations, "
-    + "#561: 18 provisional product observations, #561: 110 provisional product observations"));
+    + "#561: 18 provisional product observations, #561: 110 provisional product observations, "
+    + "#561: 178 provisional product observations"));
 });
 
 test("a #555 record keeps its order within its own list when merged with the listed records of its view", () => {
@@ -393,4 +404,18 @@ test("a #555 record keeps its order within its own list when merged with the lis
   const swapped = [...inOrder];
   [swapped[at], swapped[at + 1]] = [swapped[at + 1], swapped[at]];
   assert.throws(() => assertT29AcceptedDifferences("now", { ...baseline, [view]: { differences: swapped } }), /12-model_choice review/);
+});
+
+test("the path scope has no accepted list: each of its differences must be a recorded product gap", () => {
+  const gaps = manifest.provisionalProductGaps ?? [];
+  const recorded = Object.fromEntries(t29PreOpeningViews.path.map((view) => [view, {
+    differences: gaps.flatMap(({ observations }) => observations.path?.[view] ?? []),
+  }]));
+  assertT29AcceptedDifferences("path", recorded);
+  const view = "02-prediction_time review";
+  const extra = { check: "text" as const, index: 0, buildIndex: 0, anchor: "path", build: "Shown.", reference: "Expected." };
+  assert.throws(() => assertT29AcceptedDifferences("path", { ...recorded, [view]: { differences: [...recorded[view].differences, extra] } }),
+    new RegExp(view));
+  const { [view]: _, ...missing } = recorded;
+  assert.throws(() => assertT29AcceptedDifferences("path", missing), new RegExp(view));
 });

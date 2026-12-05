@@ -13313,6 +13313,1829 @@
           ]
         }
       }
+    },
+    {
+      "ticket": 561,
+      "provisionalDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586",
+      "reason": "T34 adds the path to the strict scope: on each current view, and on each sealed review view with the step's review form open. On the sealed replay its texts and figures come from the synthetic walk, where the twin shows the pinned Case's walk. The step 1 line counts the synthetic declaration's 440 rows, 400 to develop and 40 sealed, where the twin counts 398, 318 and 80; the later lines and review forms carry the synthetic rows' own figures: 400 development rows checked at step 7, a mean target of 39.89 mpg at step 9, and the linear model's and the reference's out-of-fold errors at steps 10 and 12. Where the synthetic rows lead the old rule to another reading variant, the review form shows that variant: the missing cells at step 7, the strongest band and pair at step 9, the rank correlation at step 10 (models.where) and the residual feature at step 11. The step 4 review form describes the walk's own draw of the sealed rows, which has no bands of the target. Two causes are not synthetic data; their records are kept in this set and named here. The ledger line counts one look at the target fewer and has no preview: the walk records no data_card exploration, the same root as #565. The step 1 review form shows its structure question as pending where the twin answers it: no record of this Track holds the rows' repeated groups (data.structure in tests/test_parity_panel_parts.py), the same pending record that the T31 entry pairs with the twin's chart. Provisional, owner sign-off at final review (D-974).",
+      "observations": {
+        "now": {},
+        "document": {
+          "01-discover_data": [
+            {
+              "index": 299,
+              "buildIndex": 156,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 0 looks at the target",
+              "reference": "final test 0/1 opening · 1 look at the target, one of them the preview"
+            }
+          ],
+          "02-prediction_time": [
+            {
+              "index": 174,
+              "buildIndex": 171,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 0 looks at the target",
+              "reference": "final test 0/1 opening · 1 look at the target, one of them the preview"
+            },
+            {
+              "index": 186,
+              "buildIndex": 183,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 186,
+              "buildIndex": 183,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 186,
+              "buildIndex": 183,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            }
+          ],
+          "03-feature_availability": [
+            {
+              "index": 202,
+              "buildIndex": 199,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 0 looks at the target",
+              "reference": "final test 0/1 opening · 1 look at the target, one of them the preview"
+            },
+            {
+              "index": 214,
+              "buildIndex": 211,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 214,
+              "buildIndex": 211,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 214,
+              "buildIndex": 211,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            }
+          ],
+          "04-split": [
+            {
+              "index": 237,
+              "buildIndex": 211,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 0 looks at the target",
+              "reference": "final test 0/1 opening · 1 look at the target, one of them the preview"
+            },
+            {
+              "index": 249,
+              "buildIndex": 223,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 249,
+              "buildIndex": 223,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 249,
+              "buildIndex": 223,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            }
+          ],
+          "05-error_metric": [
+            {
+              "index": 179,
+              "buildIndex": 176,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 0 looks at the target",
+              "reference": "final test 0/1 opening · 1 look at the target, one of them the preview"
+            },
+            {
+              "index": 191,
+              "buildIndex": 188,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 191,
+              "buildIndex": 188,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 191,
+              "buildIndex": 188,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            }
+          ],
+          "06-success_criterion": [
+            {
+              "index": 154,
+              "buildIndex": 151,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 0 looks at the target",
+              "reference": "final test 0/1 opening · 1 look at the target, one of them the preview"
+            },
+            {
+              "index": 166,
+              "buildIndex": 163,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 166,
+              "buildIndex": 163,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 166,
+              "buildIndex": 163,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            }
+          ],
+          "07-structural_eda": [
+            {
+              "index": 108,
+              "buildIndex": 105,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 0 looks at the target",
+              "reference": "final test 0/1 opening · 1 look at the target, one of them the preview"
+            },
+            {
+              "index": 120,
+              "buildIndex": 117,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 120,
+              "buildIndex": 117,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 120,
+              "buildIndex": 117,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            }
+          ],
+          "08-preprocessing": [
+            {
+              "index": 319,
+              "buildIndex": 308,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 0 looks at the target",
+              "reference": "final test 0/1 opening · 1 look at the target, one of them the preview"
+            },
+            {
+              "index": 331,
+              "buildIndex": 320,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 331,
+              "buildIndex": 320,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 331,
+              "buildIndex": 320,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            },
+            {
+              "index": 392,
+              "buildIndex": 381,
+              "anchor": "path:structural_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            }
+          ],
+          "09-train_eda": [
+            {
+              "index": 312,
+              "buildIndex": 301,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 7 looks at the target",
+              "reference": "final test 0/1 opening · 8 looks at the target, one of them the preview"
+            },
+            {
+              "index": 324,
+              "buildIndex": 313,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 324,
+              "buildIndex": 313,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 324,
+              "buildIndex": 313,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            },
+            {
+              "index": 385,
+              "buildIndex": 374,
+              "anchor": "path:structural_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            }
+          ],
+          "10-models": [
+            {
+              "index": 169,
+              "buildIndex": 164,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 8 looks at the target · 1 configurations tried + the reference",
+              "reference": "final test 0/1 opening · 9 looks at the target, one of them the preview · 1 configurations tried + the reference"
+            },
+            {
+              "index": 181,
+              "buildIndex": 176,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 181,
+              "buildIndex": 176,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 181,
+              "buildIndex": 176,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            },
+            {
+              "index": 242,
+              "buildIndex": 237,
+              "anchor": "path:structural_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 262,
+              "buildIndex": 257,
+              "anchor": "path:train_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "39.89",
+              "reference": "23.53"
+            },
+            {
+              "index": 285,
+              "buildIndex": 280,
+              "anchor": "path:models",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "7.32",
+              "reference": "3.69"
+            },
+            {
+              "index": 287,
+              "buildIndex": 282,
+              "anchor": "path:models",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "10.73",
+              "reference": "7.16"
+            },
+            {
+              "index": 299,
+              "buildIndex": 294,
+              "anchor": "path:models",
+              "check": "text",
+              "build": "Over the  rows predicted out of fold, the size of the error barely moves with the prediction: rank correlation  between them.",
+              "reference": "Over the  rows predicted out of fold, the size of the error grows with the prediction: rank correlation  between them."
+            },
+            {
+              "index": 301,
+              "buildIndex": 296,
+              "anchor": "path:models",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 303,
+              "buildIndex": 298,
+              "anchor": "path:models",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "0.01",
+              "reference": "0.40"
+            }
+          ],
+          "11-model_variant": [
+            {
+              "index": 169,
+              "buildIndex": 164,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 8 looks at the target · 1 configurations tried + the reference",
+              "reference": "final test 0/1 opening · 9 looks at the target, one of them the preview · 1 configurations tried + the reference"
+            },
+            {
+              "index": 181,
+              "buildIndex": 176,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 181,
+              "buildIndex": 176,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 181,
+              "buildIndex": 176,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            },
+            {
+              "index": 242,
+              "buildIndex": 237,
+              "anchor": "path:structural_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 262,
+              "buildIndex": 257,
+              "anchor": "path:train_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "39.89",
+              "reference": "23.53"
+            }
+          ],
+          "12-model_choice": [
+            {
+              "index": 232,
+              "buildIndex": 228,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 9 looks at the target · 3 configurations tried + the reference",
+              "reference": "final test 0/1 opening · 10 looks at the target, one of them the preview · 3 configurations tried + the reference"
+            },
+            {
+              "index": 244,
+              "buildIndex": 240,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 244,
+              "buildIndex": 240,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 244,
+              "buildIndex": 240,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            },
+            {
+              "index": 305,
+              "buildIndex": 301,
+              "anchor": "path:structural_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 325,
+              "buildIndex": 321,
+              "anchor": "path:train_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "39.89",
+              "reference": "23.53"
+            }
+          ],
+          "13-final_test": [
+            {
+              "index": 153,
+              "buildIndex": 129,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 9 looks at the target · 3 configurations tried + the reference",
+              "reference": "final test 0/1 opening · 10 looks at the target, one of them the preview · 3 configurations tried + the reference"
+            },
+            {
+              "index": 165,
+              "buildIndex": 141,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 165,
+              "buildIndex": 141,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 165,
+              "buildIndex": 141,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            },
+            {
+              "index": 226,
+              "buildIndex": 202,
+              "anchor": "path:structural_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 246,
+              "buildIndex": 222,
+              "anchor": "path:train_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "39.89",
+              "reference": "23.53"
+            },
+            {
+              "index": 277,
+              "buildIndex": 253,
+              "anchor": "path:model_choice",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "7.32",
+              "reference": "3.69"
+            },
+            {
+              "index": 277,
+              "buildIndex": 253,
+              "anchor": "path:model_choice",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "10.73",
+              "reference": "7.16"
+            }
+          ]
+        },
+        "path": {
+          "01-discover_data review": [
+            {
+              "index": 3,
+              "buildIndex": 3,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 0 looks at the target",
+              "reference": "final test 0/1 opening · 1 look at the target, one of them the preview"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            },
+            {
+              "index": 36,
+              "buildIndex": 36,
+              "anchor": "path:discover_data",
+              "check": "structure",
+              "build": "p.sc-pending[data-status]",
+              "reference": "div.sc-ra[data-answer]",
+              "buildRecord": {
+                "tag": "p",
+                "classes": [
+                  "sc-pending"
+                ],
+                "data": [
+                  "data-status"
+                ],
+                "values": {},
+                "text": "Not computed yet."
+              },
+              "referenceRecord": {
+                "tag": "div",
+                "classes": [
+                  "sc-ra"
+                ],
+                "data": [
+                  "data-answer"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 37,
+              "buildIndex": null,
+              "anchor": "path:discover_data",
+              "check": "structure",
+              "build": null,
+              "reference": "span[data-verbatim]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "span",
+                "classes": [],
+                "data": [
+                  "data-verbatim"
+                ],
+                "values": {},
+                "text": "Distinct values of car name: ; rows sharing their value with another row: ; exact duplicates: ."
+              }
+            },
+            {
+              "index": 38,
+              "buildIndex": null,
+              "anchor": "path:discover_data",
+              "check": "structure",
+              "build": null,
+              "reference": "b",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "b",
+                "classes": [],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 39,
+              "buildIndex": null,
+              "anchor": "path:discover_data",
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "254"
+              }
+            },
+            {
+              "index": 40,
+              "buildIndex": null,
+              "anchor": "path:discover_data",
+              "check": "structure",
+              "build": null,
+              "reference": "b",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "b",
+                "classes": [],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 41,
+              "buildIndex": null,
+              "anchor": "path:discover_data",
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "107"
+              }
+            },
+            {
+              "index": 42,
+              "buildIndex": null,
+              "anchor": "path:discover_data",
+              "check": "structure",
+              "build": null,
+              "reference": "b",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "b",
+                "classes": [],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 43,
+              "buildIndex": null,
+              "anchor": "path:discover_data",
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "0"
+              }
+            },
+            {
+              "index": 44,
+              "buildIndex": null,
+              "anchor": "path:discover_data",
+              "check": "structure",
+              "build": null,
+              "reference": "details.sc-show[data-fold-default][data-fold-id][data-lazy][data-show-chart]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "details",
+                "classes": [
+                  "sc-show"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy",
+                  "data-show-chart"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 45,
+              "buildIndex": null,
+              "anchor": "path:discover_data",
+              "check": "structure",
+              "build": null,
+              "reference": "summary[data-focus-id]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "See the chart"
+              }
+            }
+          ],
+          "02-prediction_time review": [
+            {
+              "index": 3,
+              "buildIndex": 3,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 0 looks at the target",
+              "reference": "final test 0/1 opening · 1 look at the target, one of them the preview"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            }
+          ],
+          "03-feature_availability review": [
+            {
+              "index": 3,
+              "buildIndex": 3,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 0 looks at the target",
+              "reference": "final test 0/1 opening · 1 look at the target, one of them the preview"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            }
+          ],
+          "04-split review": [
+            {
+              "index": 3,
+              "buildIndex": 3,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 0 looks at the target",
+              "reference": "final test 0/1 opening · 1 look at the target, one of them the preview"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            },
+            {
+              "index": 59,
+              "buildIndex": 59,
+              "anchor": "path:split",
+              "check": "text",
+              "build": "The  sealed rows were drawn when the study was created; the  others are the development rows. The draw is recorded, not drawn here.",
+              "reference": "The  sealed rows were drawn at random within  bands of the target; the  others are the development rows."
+            },
+            {
+              "index": 61,
+              "buildIndex": 61,
+              "anchor": "path:split",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "80"
+            },
+            {
+              "index": 63,
+              "buildIndex": null,
+              "anchor": "path:split",
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "5"
+              }
+            },
+            {
+              "index": 64,
+              "buildIndex": null,
+              "anchor": "path:split",
+              "check": "structure",
+              "build": null,
+              "reference": "b",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "b",
+                "classes": [],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 65,
+              "buildIndex": 63,
+              "anchor": "path:split",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 75,
+              "buildIndex": 73,
+              "anchor": "path:split",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 79,
+              "buildIndex": 77,
+              "anchor": "path:split",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "80",
+              "reference": "63"
+            },
+            {
+              "index": 81,
+              "buildIndex": 79,
+              "anchor": "path:split",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "80",
+              "reference": "64"
+            },
+            {
+              "index": 83,
+              "buildIndex": 81,
+              "anchor": "path:split",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "40",
+              "reference": "80"
+            }
+          ],
+          "05-error_metric review": [
+            {
+              "index": 3,
+              "buildIndex": 3,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 0 looks at the target",
+              "reference": "final test 0/1 opening · 1 look at the target, one of them the preview"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            }
+          ],
+          "06-success_criterion review": [
+            {
+              "index": 3,
+              "buildIndex": 3,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 0 looks at the target",
+              "reference": "final test 0/1 opening · 1 look at the target, one of them the preview"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            }
+          ],
+          "07-structural_eda review": [
+            {
+              "index": 3,
+              "buildIndex": 3,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 0 looks at the target",
+              "reference": "final test 0/1 opening · 1 look at the target, one of them the preview"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            },
+            {
+              "index": 76,
+              "buildIndex": 76,
+              "anchor": "path:structural_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 86,
+              "buildIndex": 86,
+              "anchor": "path:structural_eda",
+              "check": "text",
+              "build": "No column has a missing cell in the  development rows.",
+              "reference": "Columns with missing cells: ; the most affected, horsepower, misses  of  rows ()."
+            },
+            {
+              "index": 88,
+              "buildIndex": 88,
+              "anchor": "path:structural_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "1"
+            },
+            {
+              "index": 89,
+              "buildIndex": null,
+              "anchor": "path:structural_eda",
+              "check": "structure",
+              "build": null,
+              "reference": "b",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "b",
+                "classes": [],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 90,
+              "buildIndex": null,
+              "anchor": "path:structural_eda",
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "6"
+              }
+            },
+            {
+              "index": 91,
+              "buildIndex": null,
+              "anchor": "path:structural_eda",
+              "check": "structure",
+              "build": null,
+              "reference": "b",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "b",
+                "classes": [],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 92,
+              "buildIndex": null,
+              "anchor": "path:structural_eda",
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "318"
+              }
+            },
+            {
+              "index": 93,
+              "buildIndex": null,
+              "anchor": "path:structural_eda",
+              "check": "structure",
+              "build": null,
+              "reference": "b",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "b",
+                "classes": [],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 94,
+              "buildIndex": null,
+              "anchor": "path:structural_eda",
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "1.9%"
+              }
+            },
+            {
+              "index": 95,
+              "buildIndex": null,
+              "anchor": "path:structural_eda",
+              "check": "structure",
+              "build": null,
+              "reference": "span.sc-chip.sc-chip-over[data-verdict]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "span",
+                "classes": [
+                  "sc-chip",
+                  "sc-chip-over"
+                ],
+                "data": [
+                  "data-verdict"
+                ],
+                "values": {},
+                "text": "under the limit"
+              }
+            },
+            {
+              "index": 105,
+              "buildIndex": 98,
+              "anchor": "path:structural_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "1.08",
+              "reference": "1.05"
+            }
+          ],
+          "08-preprocessing review": [
+            {
+              "index": 3,
+              "buildIndex": 3,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 0 looks at the target",
+              "reference": "final test 0/1 opening · 1 look at the target, one of them the preview"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            },
+            {
+              "index": 76,
+              "buildIndex": 76,
+              "anchor": "path:structural_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 102,
+              "buildIndex": 102,
+              "anchor": "path:preprocessing",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "1.08",
+              "reference": "1.05"
+            }
+          ],
+          "09-train_eda review": [
+            {
+              "index": 3,
+              "buildIndex": 3,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 8 looks at the target · 1 configurations tried + the reference",
+              "reference": "final test 0/1 opening · 9 looks at the target, one of them the preview · 1 configurations tried + the reference"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            },
+            {
+              "index": 76,
+              "buildIndex": 76,
+              "anchor": "path:structural_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 96,
+              "buildIndex": 96,
+              "anchor": "path:train_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "39.89",
+              "reference": "23.53"
+            },
+            {
+              "index": 108,
+              "buildIndex": 108,
+              "anchor": "path:train_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "15.9",
+              "reference": "9.0"
+            },
+            {
+              "index": 110,
+              "buildIndex": 110,
+              "anchor": "path:train_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "84.8",
+              "reference": "46.6"
+            },
+            {
+              "index": 112,
+              "buildIndex": 112,
+              "anchor": "path:train_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "38.6",
+              "reference": "23.0"
+            },
+            {
+              "index": 114,
+              "buildIndex": 114,
+              "anchor": "path:train_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 122,
+              "buildIndex": 122,
+              "anchor": "path:train_eda",
+              "check": "text",
+              "build": "Along horsepower, the mean of mpg goes from  in the lowest band to  in the highest.",
+              "reference": "Along weight, the mean of mpg goes from  in the lowest band to  in the highest."
+            },
+            {
+              "index": 124,
+              "buildIndex": 124,
+              "anchor": "path:train_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "32.0",
+              "reference": "33.2"
+            },
+            {
+              "index": 126,
+              "buildIndex": 126,
+              "anchor": "path:train_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "54.8",
+              "reference": "14.3"
+            },
+            {
+              "index": 134,
+              "buildIndex": 134,
+              "anchor": "path:train_eda",
+              "check": "text",
+              "build": " pairs of predictors reach  or more in absolute value; the strongest, cylinders and origin, reach .",
+              "reference": " pairs of predictors reach  or more in absolute value; the strongest, displacement and weight, reach ."
+            },
+            {
+              "index": 136,
+              "buildIndex": 136,
+              "anchor": "path:train_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "1",
+              "reference": "6"
+            },
+            {
+              "index": 140,
+              "buildIndex": 140,
+              "anchor": "path:train_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "1.00",
+              "reference": "0.94"
+            }
+          ],
+          "10-models review": [
+            {
+              "index": 3,
+              "buildIndex": 3,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 8 looks at the target · 1 configurations tried + the reference",
+              "reference": "final test 0/1 opening · 9 looks at the target, one of them the preview · 1 configurations tried + the reference"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            },
+            {
+              "index": 76,
+              "buildIndex": 76,
+              "anchor": "path:structural_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 96,
+              "buildIndex": 96,
+              "anchor": "path:train_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "39.89",
+              "reference": "23.53"
+            },
+            {
+              "index": 119,
+              "buildIndex": 119,
+              "anchor": "path:models",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "7.32",
+              "reference": "3.69"
+            },
+            {
+              "index": 121,
+              "buildIndex": 121,
+              "anchor": "path:models",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "10.73",
+              "reference": "7.16"
+            },
+            {
+              "index": 133,
+              "buildIndex": 133,
+              "anchor": "path:models",
+              "check": "text",
+              "build": "Over the  rows predicted out of fold, the size of the error barely moves with the prediction: rank correlation  between them.",
+              "reference": "Over the  rows predicted out of fold, the size of the error grows with the prediction: rank correlation  between them."
+            },
+            {
+              "index": 135,
+              "buildIndex": 135,
+              "anchor": "path:models",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 137,
+              "buildIndex": 137,
+              "anchor": "path:models",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "0.01",
+              "reference": "0.40"
+            }
+          ],
+          "11-model_variant review": [
+            {
+              "index": 3,
+              "buildIndex": 3,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 8 looks at the target · 3 configurations tried + the reference",
+              "reference": "final test 0/1 opening · 9 looks at the target, one of them the preview · 3 configurations tried + the reference"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            },
+            {
+              "index": 76,
+              "buildIndex": 76,
+              "anchor": "path:structural_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 96,
+              "buildIndex": 96,
+              "anchor": "path:train_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "39.89",
+              "reference": "23.53"
+            },
+            {
+              "index": 131,
+              "buildIndex": 131,
+              "anchor": "path:model_variant",
+              "check": "text",
+              "build": "Along weight, the mean residual by band goes from  to  mpg.",
+              "reference": "Along horsepower, the mean residual by band goes from  to  mpg."
+            },
+            {
+              "index": 133,
+              "buildIndex": 133,
+              "anchor": "path:model_variant",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "-3.5",
+              "reference": "-2.4"
+            },
+            {
+              "index": 135,
+              "buildIndex": 135,
+              "anchor": "path:model_variant",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "3.5",
+              "reference": "2.0"
+            }
+          ],
+          "12-model_choice review": [
+            {
+              "index": 3,
+              "buildIndex": 3,
+              "anchor": "path",
+              "check": "text",
+              "build": "final test 0/1 opening · 9 looks at the target · 3 configurations tried + the reference",
+              "reference": "final test 0/1 opening · 10 looks at the target, one of them the preview · 3 configurations tried + the reference"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "440",
+              "reference": "398"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 15,
+              "buildIndex": 15,
+              "anchor": "path:discover_data",
+              "check": "number",
+              "numberIndex": 2,
+              "build": "40",
+              "reference": "80"
+            },
+            {
+              "index": 76,
+              "buildIndex": 76,
+              "anchor": "path:structural_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "400",
+              "reference": "318"
+            },
+            {
+              "index": 96,
+              "buildIndex": 96,
+              "anchor": "path:train_eda",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "39.89",
+              "reference": "23.53"
+            },
+            {
+              "index": 127,
+              "buildIndex": 127,
+              "anchor": "path:model_choice",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "7.32",
+              "reference": "3.69"
+            },
+            {
+              "index": 127,
+              "buildIndex": 127,
+              "anchor": "path:model_choice",
+              "check": "number",
+              "numberIndex": 1,
+              "build": "10.73",
+              "reference": "7.16"
+            },
+            {
+              "index": 143,
+              "buildIndex": 143,
+              "anchor": "path:model_choice",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "6.94",
+              "reference": "3.40"
+            },
+            {
+              "index": 145,
+              "buildIndex": 145,
+              "anchor": "path:model_choice",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "7.32",
+              "reference": "3.70"
+            },
+            {
+              "index": 156,
+              "buildIndex": 156,
+              "anchor": "path:model_choice",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "8.38",
+              "reference": "4.01"
+            },
+            {
+              "index": 158,
+              "buildIndex": 158,
+              "anchor": "path:model_choice",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "1.44",
+              "reference": "0.61"
+            }
+          ]
+        }
+      }
     }
   ]
 }

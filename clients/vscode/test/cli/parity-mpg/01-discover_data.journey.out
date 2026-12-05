@@ -728,6 +728,7 @@
   }
  },
  "ok": true,
+ "path_records": {},
  "pause": {
   "change_note": null,
   "choice_options": [],
