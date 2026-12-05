@@ -409,7 +409,10 @@
   function questionParts(ctx?: any, now?: any) {
     const c = C();
     const about = { kind: now.kind === 'review' || now.kind === 'reopened' ? 'decision' : 'step', id: now.step || 'done' };
-    const copy = el('div', { className: 'ht-acts' }, [copyButton(ctx, about, askQuestion(now.step, now.kind, now.title, ctx.snapshot.task))]);
+    // The button copies the question "The chat waits for" shows, so the person answers that pause in the chat (#586); a step
+    // with no pause question keeps the panel's own question for the step.
+    const asked = now.question && typeof now.question.text === 'string' && now.question.text.trim() ? now.question.text : null;
+    const copy = el('div', { className: 'ht-acts' }, [copyButton(ctx, about, asked ?? askQuestion(now.step, now.kind, now.title, ctx.snapshot.task))]);
     // HON-9: an engine without the question (P1 §17.2.3) still gets "Copy the question", with
     // the panel's own question for the step.
     if (!now.question && !now.options.length) return now.step || now.kind === 'done' ? [copy] : [];
