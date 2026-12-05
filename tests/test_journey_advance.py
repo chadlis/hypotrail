@@ -130,6 +130,26 @@ def test_advances_two_writers_with_the_printed_observation_id_and_child_sequence
     ]
 
 
+def test_a_client_that_asks_gets_one_progress_line_per_command_before_it_starts(study, monkeypatch):
+    # #589: "command n of N" while the planned work runs; stdout's JSON stays the outcome.
+    plan = [RUN, ASSESS]
+    _, child = journal_child(study)
+    monkeypatch.setattr(cli, "_advance_view", lambda folder: plan_view(folder, plan), raising=False)
+    monkeypatch.setattr(cli, "_advance_child", child, raising=False)
+    monkeypatch.setenv("HYPOTRAIL_PROGRESS", "1")
+
+    code, reply, err = advance(study)
+
+    assert code == 0 and reply["ok"] is True
+    lines = err.splitlines()
+    assert all(line.startswith("hypotrail-progress ") for line in lines)
+    progress = [json.loads(line.removeprefix("hypotrail-progress ")) for line in lines]
+    assert [(item["index"], item["total"]) for item in progress] == [(1, 2), (2, 2)]
+    assert progress[0]["command"] == "run ml --config=linear --partition=dev"
+    assert progress[1]["command"].startswith("assess --scorer=mae --references=synthetic-references-id --observations=")
+    assert all("--request-id" not in item["command"] for item in progress)
+
+
 def test_refusal_in_the_second_writer_keeps_the_completed_prefix_and_unstarted_suffix(study, monkeypatch):
     plan = [RUN, ASSESS, COMPARE]
     calls, child = journal_child(study, refuse_assess=True)
