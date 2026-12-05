@@ -77,7 +77,8 @@ export const deliverTool: vscode.LanguageModelTool<DeliverInput> = {
       message: [
         `Study folder: ${JSON.stringify(input.study)}`,
         `File: ${JSON.stringify(input.out)}`,
-        "Continue: the CLI writes the file from the Study as last read and records its receipt in the Study. A file you edited is kept beside it first.",
+        "Continue: the CLI writes the file from the Study as last read and records its receipt in the Study."
+          + (input.kind === "lesson" ? " An existing lesson page there is replaced." : " A copy of this file that you edited is kept beside it first."),
         "Cancel: nothing is written.",
       ].join("\n"),
     } };

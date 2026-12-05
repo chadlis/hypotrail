@@ -81,10 +81,17 @@ def test_the_marimo_writer_refuses_a_name_no_cell_defines_and_a_name_defined_twi
         marimo.source([marimo.Cell("x + 1", ("x",))], header="h")
     with pytest.raises(ValueError, match="again"):
         marimo.source([marimo.Cell("x = 1", (), ("x",)), marimo.Cell("x = 2", (), ("x",))], header="h")
-    written = marimo.source([marimo.Cell("import marimo as mo", (), ("mo",)), marimo.markdown('a "quoted" \\ text')], header="one\ntwo")
+    awkward = ['a "quoted" \\ text', 'ends with "', "nul \x00 here", "line\u2028separator", 'three """ quotes', "plain\nlines"]
+    written = marimo.source([marimo.Cell("import json\nimport marimo as mo", (), ("json", "mo")),
+                             *(marimo.markdown(value) for value in awkward),
+                             marimo.Cell(f"DATA = {marimo.literal(awkward)}", ("json",), ("DATA",))], header="one\ntwo")
     text = written.decode()
     assert text.startswith("# one\n# two\n") and "@app.cell(hide_code=True)" in text
-    ast.parse(text)
+    tree = ast.parse(text)
+    strings = [node.value for node in ast.walk(tree) if isinstance(node, ast.Constant) and isinstance(node.value, str)]
+    for value in awkward[:-1]:
+        assert value in strings, value
+    assert json.loads(next(value for value in strings if value.startswith("["))) == awkward
 
 
 @pytest.mark.parametrize("state", ["01-discover_data", "08-preprocessing-pause", "12-model_variant-pause", "18-done"])
@@ -151,7 +158,9 @@ def test_the_cli_writes_both_marimo_files_at_step_one_keeps_an_edited_copy_and_r
 
     receipts = {item["name"]: item for item in command("journey", "--study", study, "--part", "path")["deliverables"]}
     assert set(receipts) == {"notebook", "workbench"}
-    assert receipts["workbench"]["status"] == "current"
+    assert receipts["workbench"]["status"] == "current" and receipts["notebook"]["status"] == "stale"
+    # A Marimo file is written at any step: one out of date is no item of "To handle".
+    assert all(item["kind"] != "deliverables" for item in command("journey", "--study", study, "--part", "all")["todo"])
     assert receipts["notebook"]["files"] == [{"name": "notebook.py", "sha256": canonical.sha256_hex((out / "notebook.py").read_bytes())}]
 
     # Unchanged, the file is replaced; edited, it is kept beside the new one first, and an earlier copy is never replaced.
@@ -164,6 +173,11 @@ def test_the_cli_writes_both_marimo_files_at_step_one_keeps_an_edited_copy_and_r
         kept_copy = out / f"notebook.user-edits-{number}.py"
         assert again["report"]["kept_edits"] == str(kept_copy) and kept_copy.read_bytes() == edited
         assert b"# my note" not in (out / "notebook.py").read_bytes()
+
+    link = out / "link.py"
+    link.symlink_to(out / "notebook.py")
+    code, refused, _ = run_json("report", "--study", study, "--notebook", "--out", link, "--read-sequence", str(sequence(study)))
+    assert code != 0 and refused["error"]["details"]["reason"] == "is_link"
 
 
 def test_the_chat_tool_writes_the_notebook_beside_the_study_and_refuses_an_unknown_deliverable(tmp_path, monkeypatch):

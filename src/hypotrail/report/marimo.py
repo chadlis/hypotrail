@@ -29,9 +29,13 @@ def literal(value) -> str:
     return f"json.loads({json.dumps(json.dumps(value, ensure_ascii=False, sort_keys=True), ensure_ascii=False)})"
 
 
+# Characters a raw block cannot hold as they are: a NUL is refused in source, and the others end a line for `str.splitlines`.
+_NOT_IN_A_BLOCK = ("\x00", "\r", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029")
+
+
 def text(value: str) -> str:
     """A Python string expression for `value`: a raw triple-quoted block when that is exact, else its repr."""
-    if '"""' in value or "\\" in value or value.endswith('"') or "\r" in value:
+    if '"""' in value or "\\" in value or value.endswith('"') or any(char in value for char in _NOT_IN_A_BLOCK):
         return repr(value)
     return 'r"""\n' + value + '\n"""'
 
@@ -41,7 +45,8 @@ def markdown(value: str, *, reads=("mo",)) -> Cell:
 
 
 def _indent(code: str) -> str:
-    return "".join(f"    {line}" if line.strip() else line for line in code.splitlines(keepends=True))
+    # Split on "\n" only: `str.splitlines` also breaks inside a string literal at U+2028 and the like, and would indent its data.
+    return "\n".join(f"    {line}" if line.strip() else line for line in code.split("\n"))
 
 
 def _function(cell: Cell) -> str:

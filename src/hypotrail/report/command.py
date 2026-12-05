@@ -135,6 +135,8 @@ def publish_delivery(study, out, *, read_sequence, kind, read, render_delivery, 
     check_output(study, out)
     if kind in deliverables.MARIMO_KINDS and out.suffix != ".py":
         raise _refuse("REPORT_OUTPUT_INVALID", f"--out {out} must end in .py: Marimo opens a Python file.", out=str(out), reason="not_python")
+    if kind in deliverables.MARIMO_KINDS and out.is_symlink():
+        raise _refuse("REPORT_OUTPUT_INVALID", f"--out {out} is a link: give the file itself, so that an edited copy can be kept.", out=str(out), reason="is_link")
     if kind == "handoff" and (out.exists() or out.is_symlink()):
         raise _refuse("REPORT_OUTPUT_INVALID", "Give a new output directory for the handoff pack.", out=str(out), reason="exists")
     with study_write.locked(study, study_write.REPORT, read_sequence=read_sequence, evaluator_stage=STAGE, run_tool=run_tool) as write:
