@@ -89,9 +89,9 @@
       title: ok(v.value) && ok(v.bound) ? `${v.value} · ${v.bound}` : null, text: v.label });
   }
 
-  /** True when a part of the reading cites a figure of the Study, with its source. */
-  function citesStudy(r: any) {
-    return ['see', 'conclude', 'cannot'].some((key) => Array.isArray(r[key])
+  /** True when a part of the reading that is shown cites a figure of the Study, with its source. */
+  function citesStudy(r: any, onlySee: boolean) {
+    return (onlySee ? ['see'] : ['see', 'conclude', 'cannot']).some((key) => Array.isArray(r[key])
       && r[key].some((segment: any) => segment && segment.record_id && segment.path));
   }
 
@@ -109,7 +109,7 @@
       el('p', { className: 'sc-src', 'data-cited-revision': q.resultRevision === null ? '' : String(q.resultRevision),
         text: illustrative ? c.citedNone : q.resultRevision !== null ? c.cited(ctx.format.number(q.resultRevision, 'int'))
           // A reading that cites figures of the Study with no single recorded result is not a made-up example (#588 item 1).
-          : citesStudy(r) ? c.citedStudy : c.citedNone }),
+          : citesStudy(r, onlySee) ? c.citedStudy : c.citedNone }),
     ]);
   }
 

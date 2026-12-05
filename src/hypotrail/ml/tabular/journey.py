@@ -1782,18 +1782,20 @@ def _model_choice_pause(study, declaration, steps, choice, value, measure, copy)
     # The old engine's fixed texts are used word for word; a model without one is restated by the guide in the chat
     # (owner decision "A", chadlis/hypotrail#75 comment 7282959254, which lifts D-630).
     restatement = restatements.get(value)
+    picked = (comparison.selection(study, cited, metric=measure).get("one_se") or {}).get("pick")
     if value == late.LINEAR and restatement is not None:
         # The approved sentence claims the one-standard-error pick and the criterion met on the development rows.
         criterion = applied_criterion(declaration, steps)
         linear = next(record for record in late_records(study) if record["comparison_id"] == choice["by_candidate"][late.LINEAR])
-        picked = (comparison.selection(study, cited, metric=measure).get("one_se") or {}).get("pick")
         if picked != late.LINEAR or criterion_assessment(criterion, linear, configuration=late.LINEAR)["status"] != "met":
             restatement = None
     if restatement is None:
         context, templates = _guide_restated(value, cited)
         return context, {**templates, "explain": explain, "_resolver": resolver}
+    # The twin marked "I adopt this decision" recommended for every model; the owner's demo found it marked on a model the
+    # one-standard-error rule did not pick (#588 item 3). Only the rule's pick keeps the mark.
     return (
-        {"restatement": restatement, "cited_ids": cited},
+        {"restatement": restatement, "cited_ids": cited, **({"unrecommended": True} if picked != value else {})},
         {
             "value": {"id": value, "words": restatement}, "proposal": _guided_proposal(_MODEL_CHOICE, restatement, copy),
             "explain": explain, "_resolver": resolver,

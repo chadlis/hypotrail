@@ -16123,8 +16123,8 @@
     },
     {
       "ticket": 586,
-      "ownerDecision": "https://github.com/chadlis/hypotrail/issues/586",
-      "reason": "The owner's live demo on 2026-12-05 found that the copy button copies a learning question of the step, not the question \"The chat waits for\" shows, and the owner said it is not intended (\u00ab ok c pas voulu \u00bb, 2026-12-05). The button now copies the pause's question when the pause has one, so its label names that question where the twin's names its step's ready question. A step with no pause question keeps the twin's question. Provisional, owner sign-off at final review.",
+      "ownerWords": "https://github.com/chadlis/hypotrail/issues/586#issuecomment-7442033071",
+      "reason": "The owner's live demo on 2026-12-05 found that the copy button copies a learning question of the step, not the question \"The chat waits for\" shows, and the owner said it is not intended (\u00ab ok c pas voulu \u00bb, 2026-12-05, recorded on #586). The button now copies the pause's question when the pause has one, so its label names that question where the twin's names its step's ready question. A step with no pause question keeps the twin's question. Provisional, owner sign-off at final review.",
       "observations": {
         "now": {
           "01-discover_data current": [
@@ -16464,8 +16464,7 @@
     },
     {
       "ticket": 588,
-      "ownerDecision": "https://github.com/chadlis/hypotrail/issues/588",
-      "reason": "The owner's live demo on 2026-12-05 found the line \"made-up example: no number of the study\" under real figures of the Study (#588 item 1). The twin shows that line whenever a question has no single recorded result, even when its reading cites figures of the Study's declaration or of the engine. The build keeps that line for an illustration and for a reading that cites no figure, and shows \"numbers of the study \u00b7 the source of each one is in its hover\" for a reading that cites figures with no single recorded result. Provisional, owner sign-off at final review.",
+      "reason": "The owner's live demo on 2026-12-05 found the line \"made-up example: no number of the study\" under real figures of the Study (#588 item 1). The twin shows that line whenever a question has no single recorded result, even when its reading cites figures of the Study's declaration or of the engine. The build keeps that line for an illustration and for a reading that cites no figure, and shows \"numbers of the study \u00b7 hover a cited figure for its source\" for a reading that cites figures with no single recorded result. Provisional, owner sign-off at final review.",
       "observations": {
         "now": {
           "01-discover_data current": [
@@ -16474,7 +16473,7 @@
               "buildIndex": 71,
               "anchor": "now",
               "check": "text",
-              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "build": "numbers of the study \u00b7 hover a cited figure for its source",
               "reference": "made-up example: no number of the study"
             }
           ],
@@ -16484,7 +16483,7 @@
               "buildIndex": 117,
               "anchor": "now",
               "check": "text",
-              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "build": "numbers of the study \u00b7 hover a cited figure for its source",
               "reference": "made-up example: no number of the study"
             }
           ],
@@ -16494,7 +16493,7 @@
               "buildIndex": 117,
               "anchor": "now",
               "check": "text",
-              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "build": "numbers of the study \u00b7 hover a cited figure for its source",
               "reference": "made-up example: no number of the study"
             }
           ],
@@ -16504,7 +16503,7 @@
               "buildIndex": 145,
               "anchor": "now",
               "check": "text",
-              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "build": "numbers of the study \u00b7 hover a cited figure for its source",
               "reference": "made-up example: no number of the study"
             }
           ],
@@ -16514,7 +16513,7 @@
               "buildIndex": 145,
               "anchor": "now",
               "check": "text",
-              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "build": "numbers of the study \u00b7 hover a cited figure for its source",
               "reference": "made-up example: no number of the study"
             }
           ],
@@ -16524,7 +16523,7 @@
               "buildIndex": 79,
               "anchor": "now",
               "check": "text",
-              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "build": "numbers of the study \u00b7 hover a cited figure for its source",
               "reference": "made-up example: no number of the study"
             },
             {
@@ -16532,7 +16531,7 @@
               "buildIndex": 157,
               "anchor": "now",
               "check": "text",
-              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "build": "numbers of the study \u00b7 hover a cited figure for its source",
               "reference": "made-up example: no number of the study"
             }
           ],
@@ -16542,7 +16541,7 @@
               "buildIndex": 79,
               "anchor": "now",
               "check": "text",
-              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "build": "numbers of the study \u00b7 hover a cited figure for its source",
               "reference": "made-up example: no number of the study"
             },
             {
@@ -16550,7 +16549,7 @@
               "buildIndex": 157,
               "anchor": "now",
               "check": "text",
-              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "build": "numbers of the study \u00b7 hover a cited figure for its source",
               "reference": "made-up example: no number of the study"
             }
           ],
@@ -16560,7 +16559,7 @@
               "buildIndex": 75,
               "anchor": "now",
               "check": "text",
-              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "build": "numbers of the study \u00b7 hover a cited figure for its source",
               "reference": "made-up example: no number of the study"
             }
           ],
@@ -16570,7 +16569,7 @@
               "buildIndex": 75,
               "anchor": "now",
               "check": "text",
-              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "build": "numbers of the study \u00b7 hover a cited figure for its source",
               "reference": "made-up example: no number of the study"
             }
           ]
@@ -16582,7 +16581,7 @@
               "buildIndex": 137,
               "anchor": "now",
               "check": "text",
-              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "build": "numbers of the study \u00b7 hover a cited figure for its source",
               "reference": "made-up example: no number of the study"
             }
           ],
@@ -16592,7 +16591,7 @@
               "buildIndex": 155,
               "anchor": "now",
               "check": "text",
-              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "build": "numbers of the study \u00b7 hover a cited figure for its source",
               "reference": "made-up example: no number of the study"
             }
           ],
@@ -16602,7 +16601,7 @@
               "buildIndex": 183,
               "anchor": "now",
               "check": "text",
-              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "build": "numbers of the study \u00b7 hover a cited figure for its source",
               "reference": "made-up example: no number of the study"
             }
           ],
@@ -16612,7 +16611,7 @@
               "buildIndex": 117,
               "anchor": "now",
               "check": "text",
-              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "build": "numbers of the study \u00b7 hover a cited figure for its source",
               "reference": "made-up example: no number of the study"
             },
             {
@@ -16620,7 +16619,7 @@
               "buildIndex": 195,
               "anchor": "now",
               "check": "text",
-              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "build": "numbers of the study \u00b7 hover a cited figure for its source",
               "reference": "made-up example: no number of the study"
             }
           ],
@@ -16630,7 +16629,7 @@
               "buildIndex": 113,
               "anchor": "now",
               "check": "text",
-              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "build": "numbers of the study \u00b7 hover a cited figure for its source",
               "reference": "made-up example: no number of the study"
             }
           ]

@@ -408,7 +408,7 @@ test("the #555 and #561 product gaps stay on their ticket paths and out of the o
     for (const entries of Object.values(source.observations[scope])) {
       for (const entry of entries as { check: string; build?: string; reference?: string }[]) {
         assert.deepEqual([entry.check, entry.build, entry.reference],
-          ["text", "numbers of the study · the source of each one is in its hover", "made-up example: no number of the study"]);
+          ["text", "numbers of the study · hover a cited figure for its source", "made-up example: no number of the study"]);
       }
     }
   }

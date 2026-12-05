@@ -264,6 +264,8 @@ def test_choosing_the_ebm_uses_its_fixed_text_then_opens_the_final_test_for_it(m
     proposal = read_pause(study, "--step", "model_choice", "--value", "ebm")["pause"]
     assert "restatement_by" not in proposal
     assert proposal["question"] == f"Choose the Explainable Boosting Machine.\n\n{ADOPT}"
+    # #588 item 3: the one-standard-error rule does not pick the EBM here, so its adoption is not marked recommended.
+    assert {option["id"]: option["recommended"] for option in proposal["options"]}["adopt"] is False
     code, refused = _answer(study, picker, value="ebm", restatement="Another sentence.", request_id="ebm-12-refused")
     assert code != 0 and refused["error"]["code"] == "RESTATEMENT_NOT_ACCEPTED"
     code, reply = _answer(study, picker, value="ebm", request_id="ebm-12")

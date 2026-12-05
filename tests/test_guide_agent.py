@@ -627,8 +627,7 @@ def test_the_guide_loads_a_deferred_picker_before_asking_in_plain_text():
 def test_the_guide_marks_no_option_the_core_does_not_mark():
     # #588 item 3: the guide marked "I adopt this decision" recommended on a model the rule did not pick.
     assert (
-        "When no option's `recommended` is true, mark none: an option is never marked recommended by you, "
-        "and a value the guide restates is never recommended."
+        "When no option's `recommended` is true, mark none: never mark an option recommended on your own."
     ) in guide()
 
 
