@@ -97,7 +97,33 @@ export function checkNumbers(root: string, study: string, text: string, userText
   return start(root, [...args, "--json"], contract.read_timeout_ms, { PYTHONIOENCODING: "utf-8" }, input);
 }
 
-function start(root: string, args: string[], timeout: number, env?: NodeJS.ProcessEnv, input?: string, keepRefusal = false): Promise<Outcome> {
+// One planned command of `journey advance`, told on stderr before it starts (cli.py `_advance_progress`).
+export type AdvanceProgress = {
+  index: number; total: number; step: string | null; stepN: number | null; stepsTotal: number | null; stepName: string | null; command: string;
+};
+const PROGRESS_PREFIX = "hypotrail-progress ";
+
+// A progress line, or undefined: stderr still decides nothing, a line that does not read is dropped.
+function progressOf(line: string): AdvanceProgress | undefined {
+  if (!line.startsWith(PROGRESS_PREFIX)) return undefined;
+  let value: unknown;
+  try {
+    value = JSON.parse(line.slice(PROGRESS_PREFIX.length));
+  } catch {
+    return undefined;
+  }
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const v = value as Record<string, unknown>;
+  const count = (x: unknown) => (typeof x === "number" && Number.isSafeInteger(x) && x > 0 ? x : null);
+  const words = (x: unknown) => (typeof x === "string" && x !== "" ? x : null);
+  const index = count(v.index);
+  const total = count(v.total);
+  if (index === null || total === null || index > total || typeof v.command !== "string") return undefined;
+  return { index, total, step: words(v.step), stepN: count(v.step_n), stepsTotal: count(v.steps_total), stepName: words(v.step_name), command: v.command };
+}
+
+function start(root: string, args: string[], timeout: number, env?: NodeJS.ProcessEnv, input?: string, keepRefusal = false,
+  onProgress?: (progress: AdvanceProgress) => void): Promise<Outcome> {
   const childEnv = { ...process.env, ...env };
   delete childEnv.GITHUB_ACTIONS;
   delete childEnv.GITHUB_WORKFLOW_REF;
@@ -105,6 +131,22 @@ function start(root: string, args: string[], timeout: number, env?: NodeJS.Proce
     const child = execFile(contract.program, [...contract.first_arguments, ...args], { cwd: root, timeout, maxBuffer: contract.max_buffer_bytes, env: childEnv }, (error, stdout) => {
       resolve(outcomeOf(error as ExecError, String(stdout), keepRefusal));
     });
+    if (onProgress && child.stderr) {
+      let pending = "";
+      // A character cut across two chunks is decoded whole.
+      child.stderr.setEncoding("utf8");
+      child.stderr.on("data", (chunk: Buffer | string) => {
+        pending += String(chunk);
+        const lines = pending.split("\n");
+        pending = lines.pop() ?? "";
+        for (const line of lines) {
+          const progress = progressOf(line.trim());
+          if (progress) {
+            try { onProgress(progress); } catch { /* A progress display never changes the outcome. */ }
+          }
+        }
+      });
+    }
     if (input !== undefined && child.stdin) {
       // A CLI refusal can close the pipe before consuming input. Keep the exit status and JSON as the outcome.
       child.stdin.on("error", () => {});
@@ -217,9 +259,11 @@ export async function answerJourney(root: string, study: string, answer: Journey
 }
 
 // A refusal can still report earlier completed writers, so keep its whole output object.
-export function advanceJourney(root: string, study: string, readSequence: number, requestId: string): Promise<Outcome> {
+// `onProgress` hears each planned command as it starts ("command n of N"); it decides nothing.
+export function advanceJourney(root: string, study: string, readSequence: number, requestId: string,
+  onProgress?: (progress: AdvanceProgress) => void): Promise<Outcome> {
   const args = ["journey", "advance", `--study=${study}`, `--read-sequence=${readSequence}`, `--request-id=${requestId}`, "--json"];
-  return start(root, args, contract.write_timeout_ms, { HYPOTRAIL_RUN_TOOL: "1" }, undefined, true);
+  return start(root, args, contract.write_timeout_ms, { HYPOTRAIL_RUN_TOOL: "1", ...(onProgress ? { HYPOTRAIL_PROGRESS: "1" } : {}) }, undefined, true, onProgress);
 }
 
 // Native report buttons can publish recorded evidence with an Exposure. Give this
