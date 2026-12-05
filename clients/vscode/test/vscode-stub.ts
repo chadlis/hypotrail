@@ -30,6 +30,8 @@ export type StubTool = {
 };
 
 type StubTextProvider = { provideTextDocumentContent(uri: { path: string }): string | undefined };
+type ConfigurationListener = (event: { affectsConfiguration(section: string): boolean }) => void;
+const configurationListeners = new Set<ConfigurationListener>();
 
 export const calls: Call[] = [];
 
@@ -52,6 +54,7 @@ export function reset(): void {
   calls.length = 0;
   state.folders = [];
   state.settings = {};
+  configurationListeners.clear();
   state.pick = (items) => items[0];
   state.informationChoice = undefined;
   state.warningChoice = undefined;
@@ -80,7 +83,16 @@ export const Uri = {
   from: (uri: { scheme: string; path: string }) => ({ ...uri }),
 };
 
+export function updateSetting(name: string, value: unknown): void {
+  state.settings[name] = value;
+  for (const listener of configurationListeners) listener({ affectsConfiguration: (section) => section === name });
+}
+
 export const workspace = {
+  onDidChangeConfiguration(listener: ConfigurationListener) {
+    configurationListeners.add(listener);
+    return { dispose: () => configurationListeners.delete(listener) };
+  },
   // The settings a test sets, by their full name; a setting not set gives its default.
   getConfiguration(section: string) {
     return { get: <T>(key: string, fallback: T): T => (Object.hasOwn(state.settings, `${section}.${key}`) ? state.settings[`${section}.${key}`] as T : fallback) };

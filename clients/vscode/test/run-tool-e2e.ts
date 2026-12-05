@@ -66,8 +66,11 @@ async function readJourneyPanel(): Promise<string> {
     throw new Error("The journey document did not open.");
   }
   panel.send({ v: 2, type: "ready" });
-  const [, snapshot] = panel.updates as { type: string; model?: { schema_version?: string } }[];
-  return snapshot?.type === "snapshot" ? snapshot.model?.schema_version ?? "" : "";
+  const [init, learning, snapshot] = panel.updates as { type: string; model?: { schema_version?: string } }[];
+  if (init?.type !== "init" || learning?.type !== "learn_state" || snapshot?.type !== "snapshot") {
+    throw new Error("The Journey panel did not send its initial snapshot after the saved learning state.");
+  }
+  return snapshot.model?.schema_version ?? "";
 }
 
 function withoutDocumentNonce(document: string): string {

@@ -12,8 +12,8 @@ import { pageModel } from "../src/journey/models/page";
 import * as stub from "./vscode-stub";
 import { hasChrome, startChrome } from "./chrome";
 import { livePage, until } from "./journey-live";
-import { BRIEF, PREDICT, nowRegion, writeSequence } from "./journey-states";
-import { KEPT_READS, SCREENS, compare, excluding, renderScreen, keptState, region, twin } from "./parity-harness";
+import { BRIEF, nowRegion, writeSequence } from "./journey-states";
+import { KEPT_READS, SCREENS, compare, renderScreen, keptState, region, twin } from "./parity-harness";
 import { assertT29AcceptedDifferences, observeT29ScopedDifferences, t29PreOpeningViews, t29ReplayLoader, type ObservedView } from "./parity-t29-accepted";
 import { keptObject, panelOf, runCommand, success, workspace } from "./panel-harness";
 import { recorder } from "./recorder";
@@ -94,7 +94,7 @@ test("on every sealed screen of the twin, Now differs from the reference's only 
       const key = `${screen.id} ${view}`;
       if (!t29PreOpeningViews.now.includes(key)) continue;
       const build = nowRegion(await renderScreen(t, address, screen, view, t29ReplayLoader("now", key)));
-      const reference = writeSequence(excluding(nowRegion(twin(screen.id)[view]), [PREDICT]));
+      const reference = writeSequence(nowRegion(twin(screen.id)[view]));
       assert.ok(reference.length > 0, key);
       views[key] = observeT29ScopedDifferences("now", key, build, reference);
     }

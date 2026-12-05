@@ -3,8 +3,10 @@
 //
 // - notions(ctx, page): the body of the "My notions" drawer, the notions met so far (the term first, then what it means in this
 //   Study), then the concept card of the step that waits, collapsed after its second sighting ("Show the concept"), and the
-//   "Hide concept cards" control. Both post `learn_set` and apply to the open panel; no host keeps them yet, and a
-//   `learn_state` message restores them.
+//   "Hide concept cards" control. The sightings and that preference live in the extension's globalState through `learn_set`.
+// - prediction(ctx, step): "Predict before you look" in Now at the step it belongs to, from the read's `predictions` (`learn.json`
+//   with the core's filled reveal): the question, its choices, then after an answer "What the study shows" beside it. The answer
+//   is kept on this computer only (`learn_set` to the extension's globalState), never sent to the CLI, the chat or the Study.
 //
 // The data is the read itself, no other load: the panel's read lists `journey.notions` in the order the core met them, and a read
 // without them falls back to `journey.glossary`, the terms of the current screen. The concept card is the pause's `explain`. No
@@ -156,6 +158,57 @@
     return [c ? card(ctx, c) : el('p', { className: 'muted', text: t.noCards }), toggle];
   }
 
+  // --- predict before you look ----------------------------------------------------------------
+
+  type Prediction = { id: string; step: string; question: string; choices: { id: string; label: string }[]; reveal?: unknown; available?: boolean };
+
+  /**
+   * The read's predictions, each with an id, a step, a question and two to four choices, one of them "Not sure" (spec 5.6);
+   * anything else is not drawn.
+   */
+  function predictionsOf(journey: Record<string, any>): Prediction[] {
+    return (Array.isArray(journey.predictions) ? journey.predictions : []).filter((q: any) => q && typeof q.id === 'string'
+      && typeof q.step === 'string' && typeof q.question === 'string' && Array.isArray(q.choices)
+      && q.choices.length >= 2 && q.choices.length <= 4 && q.choices.some((c: any) => c && c.id === 'not_sure')
+      && q.choices.every((c: any) => c && typeof c.id === 'string' && typeof c.label === 'string'));
+  }
+
+  function predictions(ctx: Ctx, items: Prediction[]): Child[] {
+    const c = L();
+    const answers = local.learn.predictions || {};
+    if (!items.length) return [el('p', { className: 'muted', text: c.noPredictions })];
+    const boxes = items.map((q) => {
+      const answer = answers[q.id];
+      const chosen = q.choices.find((x) => x.id === answer);
+      const reveal = q.available === true ? HT.terms.segments(q.reveal) : null;
+      return el('section', { className: 'ht-predict', 'data-prediction': q.id, 'aria-label': c.predictTag }, [
+        el('p', { className: 'ht-tag', text: c.predictTag }),
+        el('p', { className: 'ht-question', text: q.question }),
+        // A choice's focus id, which the webview keeps across reloads, names the question and never the choice.
+        answer ? el('p', { 'data-answer': answer, text: c.yourAnswer(chosen ? chosen.label : answer) })
+          : el('div', { className: 'ht-row', role: 'group', 'aria-label': q.question }, q.choices.map((x) => el('button', {
+            type: 'button', className: 'secondary', 'data-choice': x.id, 'data-focus-id': `predict:${q.id}`, text: x.label,
+            onclick: () => send(ctx, { type: 'learn_set', key: 'prediction', id: q.id, value: x.id }) }))),
+        answer ? el('div', { className: 'ht-reveal', 'data-reveal': reveal ? 'shown' : 'later' }, [
+          el('p', { className: 'ht-tag', text: c.revealTitle }),
+          reveal ? el('p', {}, reveal) : el('p', { text: c.revealLater }),
+        ]) : null,
+        el('p', { className: 'muted', 'data-kept-local': true, text: c.keptLocal }),
+      ]);
+    });
+    const any = items.some((q) => answers[q.id]);
+    return [...boxes, any ? el('button', { type: 'button', className: 'secondary', 'data-reset-predictions': true,
+      text: c.resetAnswers, onclick: () => send(ctx, { type: 'learn_set', key: 'reset_predictions', id: 'study' }) }) : null];
+  }
+
+  /** Predict before you look, in Now at the step it belongs to: kept on this computer only. */
+  function predictionFor(ctx: Ctx, journey: Record<string, any>, step: string | null) {
+    if (!step) return null;
+    const items = predictionsOf(journey).filter((q) => q.step === step);
+    if (!items.length) return null;
+    return el('div', { className: 'ht-predict-now', 'data-predict-now': step }, predictions(ctx, items));
+  }
+
   // --- the one page: My notions -------------------------------------------------------------------
 
   /** My notions: the notions met so far, then the concept card of the step that waits. */
@@ -184,6 +237,7 @@
   function onMessage(m: Record<string, any>) {
     if (m.type === 'init') {
       HT.terms.configure(m);
+      HT.terms.setGlossary(local.journey?.glossary);
       if (m.task === 'regression' || m.task === 'binary') local.task = m.task;
     } else if (m.type === 'snapshot') {
       local.journey = m.model && typeof m.model === 'object' ? m.model : null;
@@ -208,6 +262,11 @@
       if (!HT.terms.active() || !local.journey) return null;
       local.ctx = ctx;
       return notionsDrawer(ctx, local.journey);
+    },
+    prediction: (ctx: Ctx, step: string | null) => {
+      if (!HT.terms.active() || !local.journey) return null;
+      local.ctx = ctx;
+      return predictionFor(ctx, local.journey, step);
     },
   };
 })();

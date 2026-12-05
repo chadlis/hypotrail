@@ -1,6 +1,6 @@
 import * as path from "node:path";
-import { createHash } from "node:crypto";
 import { COPIED, deliver, labelOf, template, type About } from "./ask";
+import { studyKey, type LearnState, type Store } from "./localstore";
 import type { Outcome } from "../bridge";
 import { protocol, type PanelMessage } from "./protocol";
 import { chartEvidence } from "./chart-evidence";
@@ -11,10 +11,8 @@ export function servesLegacyPanel(result: Outcome): boolean {
   return "code" in result.error && result.error.code === "UNSUPPORTED_CAPABILITY";
 }
 
-// The key of a Study in the panel's kept state: the first 16 hexadecimal characters of the SHA-256 of its absolute path.
-export function studyKey(study: string): string {
-  return createHash("sha256").update(study).digest("hex").slice(0, 16);
-}
+// The key of a Study in the panel's kept state is the learning store's: one folder written two ways gives one key.
+export { studyKey };
 
 // The receiver of the document's messages; `refresh()` reads again, as the watch of the write journal asks.
 // Where the panel theme is kept: the extension's global state (spec 5.4), this panel only.
@@ -29,18 +27,21 @@ export type JourneyOptions = {
   reviewer?: boolean;
   switchStudy?: () => Promise<void>;
   learningLayer?: boolean;
+  store?: Store;
 };
 const THEMES = ["auto", "dark", "light"];
 
-export type JourneyReceiver = ((message: unknown) => void) & { refresh(): Promise<void> };
+export type JourneyReceiver = ((message: unknown) => void) & { refresh(): Promise<void>; setLearningLayer(enabled: boolean): void };
+
 
 export function journeyReceiver(
   first: Outcome,
   read: (since?: number) => Promise<Outcome>,
   post: (message: PanelMessage) => void,
-  { study, themes, clipboard, readView, openDelivery, write, reviewer = false, switchStudy, learningLayer: layer }: JourneyOptions = {},
+  { study, themes, clipboard, readView, openDelivery, write, reviewer = false, switchStudy, learningLayer: layer, store: learnStore }: JourneyOptions = {},
 ): JourneyReceiver {
-  const learningLayer = layer !== false;
+  let learningLayer = layer !== false;
+  let ready = false;
   let result = first;
   let previousSequence = sequenceOf(first);
   let reading: Promise<void> | null = null;
@@ -51,6 +52,8 @@ export function journeyReceiver(
     const kept = themes?.get(THEME_KEY);
     return typeof kept === "string" && THEMES.includes(kept) ? kept : "auto";
   }
+  // Cards counted in this panel session: a card counts once per session.
+  const counted = new Set<string>();
 
   function send(type: string, fields: Record<string, unknown>): void {
     const message = protocol.validateOutgoing(protocol.envelope(type, fields));
@@ -159,16 +162,82 @@ export function journeyReceiver(
     }
   }
 
+  function learnState(state: LearnState): void {
+    send("learn_state", { prefs: state.prefs, seen: state.seen, predictions: state.predictions });
+  }
+
+  /** The journey last read, when it is one: `seen` and `prediction` must name an item of its own lists, never free text. */
+  function journey(): Record<string, any> | null {
+    return result.outcome === "success" && result.object.schema_version === "journey/1" ? result.object : null;
+  }
+
+  function known(key: string, id: string, value: unknown): boolean {
+    const read = journey();
+    if (!read) return false;
+    if (key === "seen") {
+      const parts = id.split(":");
+      if (parts.length !== 2) return false;
+      const [scope, name] = parts;
+      if (scope === "term") return Boolean(read.glossary) && Object.hasOwn(read.glossary, name);
+      return scope === "regression" && (read.steps?.list ?? []).some((step: any) => step.step === name);
+    }
+    const question = (Array.isArray(read.predictions) ? read.predictions : []).find((q: any) => q && q.id === id);
+    return Boolean(question) && (question.choices ?? []).some((choice: any) => choice && choice.id === value);
+  }
+
+  // A refused learn_set shows the person nothing: the extension host's log names the key alone, never a value, and the
+  // panel gets the kept state back unchanged.
+  function refused(key: unknown, store: Store): void {
+    console.warn(`Hypotrail: a learn_set for ${String(key)} was refused; nothing was stored.`);
+    learnState(store.state());
+  }
+
+  async function learnSet(message: PanelMessage): Promise<void> {
+    const store = learnStore;
+    if (!learningLayer || !store) return;
+    const { key, id, value } = message as PanelMessage & { key: string; id: string; value?: unknown };
+    if (key === "reset_predictions") return learnState(await store.resetPredictions());
+    if (key === "prefs") return learnState(await store.setPrefs(value));
+    if (!known(key, id, value)) return refused(key, store);
+    if (key === "seen") {
+      if (counted.has(id)) return learnState(store.state());
+      counted.add(id);
+      return learnState(await store.markSeen(id));
+    }
+    learnState(await store.setPrediction(id, value as string));
+  }
+
+  function initialize(): void {
+    // The journey is the companion's last stage (spec 8: "v1 is the old v3").
+    send("init", { stage: "v3", reviewer, learningLayer, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE,
+      study: study === undefined ? undefined : studyKey(study), theme: theme(), canSwitch: switchStudy === undefined ? undefined : true,
+      writesAvailable: write && !reviewer ? true : undefined });
+  }
+
+  function sendSavedLearningState(): void {
+    if (learningLayer && learnStore) learnState(learnStore.state());
+  }
+
+  function setLearningLayer(enabled: boolean): void {
+    if (learningLayer === enabled) return;
+    learningLayer = enabled;
+    if (!ready) return;
+    initialize();
+    sendSavedLearningState();
+  }
+
   const receive = (value: unknown): void => {
     const message = protocol.validateIncoming(value);
     if (message?.type === "ready") {
-      // The journey is the companion's last stage (spec 8: "v1 is the old v3").
-      send("init", { stage: "v3", reviewer, learningLayer, chatInsert: false, task: "regression", language: "en", surface: protocol.PANEL_SURFACE,
-        study: study === undefined ? undefined : studyKey(study), theme: theme(), canSwitch: switchStudy === undefined ? undefined : true,
-        writesAvailable: write && !reviewer ? true : undefined });
+      ready = true;
+      initialize();
+      sendSavedLearningState();
       snapshot();
     } else if (message?.type === "load" && (message.view === "data" || message.view === "evidence")) {
       void loadView(message.view);
+    } else if (message?.type === "learn_set") {
+      // The store refuses what its schema or its limits do not take: nothing is stored.
+      learnSet(message).catch(() => { if (learnStore) refused(message.key, learnStore); });
     } else if (message?.type === "refresh") {
       void refresh();
     } else if (message?.type === "run_panel_write") {
@@ -201,5 +270,5 @@ export function journeyReceiver(
       void themes?.update(THEME_KEY, message.theme === "auto" ? undefined : message.theme);
     }
   };
-  return Object.assign(receive, { refresh });
+  return Object.assign(receive, { refresh, setLearningLayer });
 }

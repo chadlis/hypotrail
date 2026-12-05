@@ -14,6 +14,7 @@ import { checkoutRoot, isLessonTrack, newRequestId, readDeliveryFile, readFigure
 import { bodyOf, cardsOf, packStationsOf, pendingLessonPart, usableFigures, usableLesson, type View } from "./content";
 
 import { journeyReceiver, servesLegacyPanel, type JourneyReceiver, type ThemeStore } from "./journey/controller";
+import { createStore, type Memento } from "./journey/localstore";
 import { renderHtml } from "./journey/html";
 import { writeChart, writeDelivery } from "./journey/handlers/writes";
 import { forgetPick, pickAt, watchPicks } from "./journey/picked";
@@ -46,6 +47,20 @@ let opening = 0;
 // The store of the Journey panel's theme (spec 5.4) is the extension's global state.
 export function useThemeStore(store: ThemeStore | undefined): void {
   themes = store;
+}
+let learnMemento: Memento | null = null;
+
+// The extension's own store of the learning layer (spec 5.6): its three keys only, through src/journey/localstore.ts.
+export function useLearnMemento(memento: Memento | null): void {
+  learnMemento = memento;
+}
+
+function learningLayerEnabled(): boolean {
+  return vscode.workspace.getConfiguration("hypotrail").get<boolean>("learningLayer", true) !== false;
+}
+
+export function refreshLearningLayer(): void {
+  journey?.setLearningLayer(learningLayerEnabled());
 }
 
 function stopWatching(): void {
@@ -139,7 +154,6 @@ export async function openStudyRoute(next: Target): Promise<void> {
     if (!panelFor(next)) return;
     const opened = panel!;
     opened.title = `Hypotrail · ${path.basename(next.study)}`;
-    const learningLayer = vscode.workspace.getConfiguration("hypotrail").get<boolean>("learningLayer", true) !== false;
     const receiver = journeyReceiver(result, async (since) => readPanel(await readStatus(), since), (message) => {
       if (panel === opened && journey === receiver) void opened.webview.postMessage(message);
     }, { study: next.study, themes, reviewer: next.reviewer, readView: (view) => readJourney(ROOT, next.study, view), clipboard: (text) => vscode.env.clipboard.writeText(text),
@@ -161,7 +175,7 @@ export async function openStudyRoute(next: Target): Promise<void> {
         if (destination?.scheme !== "file" || panel !== opened || journey !== receiver) return;
         return writeDelivery(ROOT, next.study, op, destination.fsPath, sequence);
       },
-      learningLayer,
+      learningLayer: learningLayerEnabled(), store: createStore(learnMemento, next.study),
     });
     journey = receiver;
     refresh = () => {
