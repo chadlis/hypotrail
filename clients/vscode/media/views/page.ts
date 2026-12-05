@@ -463,8 +463,10 @@
   function nowBlock(ctx?: any, page?: any) {
     const c = C();
     const now = page.now;
-    // "What the study can claim", the end's table and "And after" come with T38.
-    if (now.kind === 'done') return PARTS('done').block ? PARTS('done').block(ctx, page) : [];
+    if (now.kind === 'done') {
+      return PARTS('done').block ? PARTS('done').block(ctx, page, { questionParts: () => questionParts(ctx, now), engine,
+        limitWords: (id: any) => limitWords(ctx, id), writeButton: (op: string, label: string, attrs?: any) => writeButton(ctx, op, label, attrs) }) : [];
+    }
     const learn = PARTS('learn');
     const sc = PARTS('stepcard');
     if (ctx.atLeast('v2') && sc.now && CARD_KINDS.includes(now.kind) && sc.cardFor(ctx, now.step)) {
@@ -642,7 +644,6 @@
   function deliveryFiles(ctx: any) {
     const receipts = Array.isArray(ctx.snapshot.deliverables) ? ctx.snapshot.deliverables : [];
     const canWrite = ctx.init.writesAvailable && !ctx.reviewer;
-    if (!receipts.length && !ctx.snapshot.deliverables_empty && !canWrite) return null;
     const c = C();
     const drawer = ctx.fold('t-deliverables', {
       summary: c.drawers.deliverables, className: 'ht-drawer ht-p',
@@ -661,7 +662,7 @@
         }),
         el('p', { text: deliveryState(ctx, receipt) }),
         canWrite ? null : el('p', { text: c.askInChat }),
-      ]))) : ctx.snapshot.deliverables_empty ? el('p', { text: ctx.snapshot.deliverables_empty }) : null,
+      ]))) : PARTS('drawers').notGenerated ? PARTS('drawers').notGenerated(ctx) : null,
       canWrite ? el('div', { className: 'ht-acts' }, [
         writeButton(ctx, 'W5', c.regenerate), writeButton(ctx, 'W7', 'Export the handoff pack'),
       ]) : null,
@@ -670,10 +671,10 @@
   }
 
 
-  function writeButton(ctx: any, op: string, label: string) {
+  function writeButton(ctx: any, op: string, label: string, attrs: any = {}) {
     const outcome = ctx.outcome(op);
     return [
-      el('button', { type: 'button', text: label, 'data-write': op, disabled: ctx.busy ? true : null,
+      el('button', { type: 'button', text: label, 'data-write': op, disabled: ctx.busy ? true : null, ...attrs,
         onclick: () => ctx.send({ type: 'run_panel_write', op, revision: ctx.snapshot.write_sequence }) }),
       op === 'W5' && outcome?.kind === 'ok'
         ? el('p', { role: 'status', 'data-outcome': 'ok', 'data-op': op, text: 'Regenerated the lesson.' })
@@ -681,12 +682,20 @@
     ];
   }
 
-  function chartDrawer(ctx: any) {
-    if (!ctx.init.writesAvailable || ctx.reviewer) return null;
+  // The companion's data drawer from v2 (media/views/page.js, toolsBlock): the data card (media/views/overview.ts), then
+  // "Run another chart" for a panel that writes.
+  function dataDrawer(ctx: any, page: any) {
+    if (!ctx.atLeast('v2')) return null;
+    const c = C();
+    const canWrite = ctx.init.writesAvailable && !ctx.reviewer;
     const afterSplit = arr(ctx.snapshot.steps?.list).some((step: any) => step.step === 'split' && step.state === 'done');
-    return ctx.fold('tools:data', { summary: C().drawers.data, className: 'ht-drawer ht-p', attrs: { 'data-drawer': 'data', 'data-anchor': 'tools:data' } }, () =>
-      afterSplit ? el('div', { className: 'ht-acts' }, writeButton(ctx, 'W4', 'Run another chart'))
-        : el('p', { text: C().anotherChartLater }));
+    return ctx.fold('t-data', { summary: c.drawers.data, className: 'ht-drawer ht-p',
+      attrs: { 'data-drawer': 'data', 'data-anchor': 'tools:data', 'data-stage': 'v2' } }, () => el('div', { className: 'ht-drawer-body' }, [
+      ...(PARTS('drawers').data ? PARTS('drawers').data(ctx, page) : []),
+      !afterSplit ? el('p', { className: 'ht-off', 'data-chart-after-split': true, text: c.anotherChartLater })
+        : canWrite ? [el('div', { className: 'ht-acts' }, writeButton(ctx, 'W4', 'Run another chart')),
+          el('p', { className: 'ht-faint', 'data-chart-filed': true, text: c.anotherChartFiled })] : null,
+    ]));
   }
 
   // The companion's What if? drawer from v2, once the read holds saved predictions to replay (media/views/whatif.ts).
@@ -712,7 +721,7 @@
 
   // The companion's order of the drawers: The data, What if?, My notions, Deliverables, then "How this panel works".
   function toolsBlock(ctx: any, page: any) {
-    const drawers = [chartDrawer(ctx), whatifDrawer(ctx), notionsDrawer(ctx, page), deliveryFiles(ctx), howItWorks(ctx)].filter(Boolean);
+    const drawers = [dataDrawer(ctx, page), whatifDrawer(ctx), notionsDrawer(ctx, page), deliveryFiles(ctx), howItWorks(ctx)].filter(Boolean);
     return el('section', { className: 'ht-tools', 'data-block': 'tools', 'aria-labelledby': 'ht-tools-h' }, [
       el('h2', { id: 'ht-tools-h', text: C().tools }), ...drawers,
     ]);
