@@ -411,6 +411,8 @@ def read(
             raise _quality_unavailable()
     if card_read and journal and journal[-1]["phase"] == write_journal.BEGIN:
         raise _data_card_unavailable()
+    if step_card_read and journal and journal[-1]["phase"] == write_journal.BEGIN:
+        raise _step_card_unavailable()
     declaration = canonical.loads(artifacts.read_verified(study, workload))
     event = final_test.recorded_opening(journal)
     opening_position = event[0] if event else (
@@ -953,7 +955,7 @@ def read(
         pause["card_fold"] = {"title": card_fold.TITLE, "write_sequence": sequence}
     if step_card_read:
         if not fold_lines:
-            raise InvalidInputError("NO_STEP_CARD", "The current pause has no step card fold.", stage="journey")
+            raise _step_card_unavailable()
         current_sequence, updates = write_journal.since(study, sequence)
         if current_sequence != sequence:
             raise write_journal.study_changed(sequence, current_sequence, updates)
@@ -1229,6 +1231,10 @@ def _preparation_draft(study, spec, workload, evidence):
 
 def _data_card_unavailable() -> InvalidInputError:
     return InvalidInputError("NO_DATA_CARD", "The current pause has no data card fold.", stage="journey")
+
+
+def _step_card_unavailable() -> InvalidInputError:
+    return InvalidInputError("NO_STEP_CARD", "The current pause has no step card fold.", stage="journey")
 
 
 def _quality_unavailable() -> InvalidInputError:

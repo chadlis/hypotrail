@@ -14,11 +14,13 @@ from collections.abc import Mapping, Sequence
 from ...core.cite import CitedValue, Segment, Unavailable, fill
 
 SCHEMA = "journey-step-card/1"
-TITLE = "The step's card as the engine reads it, figures included (what the panel shows)"
-DEVELOPMENT = "Development evidence, out-of-fold predictions on the development rows (paired interval at {level}):"
-FINAL = "Final evidence, the holdout (final test) opened once (paired interval at {level}):"
+TITLE = "The step's card as the engine reads it: its readings and its models' figures"
+DEVELOPMENT = "Development evidence, out-of-fold predictions on the development rows (intervals at {level}; the differences are paired):"
+FINAL = "Final evidence, the holdout (final test) opened once (intervals at {level}; the differences are paired):"
 MODEL = "- {name}: MAE {mae} {unit} [{mae_low}; {mae_high}], RMSE {rmse} {unit} [{rmse_low}; {rmse_high}], mean residual {bias} {unit}."
-AGAINST = "- {name} against {reference}: MAE difference {difference} {unit}, paired interval [{low}; {high}]."
+AGAINST = "- {name} against {reference}: {measure} difference {difference} {unit}, paired interval [{low}; {high}]."
+AGAINST_LINEAR = "- {name} against the linear model, fold by fold: mean {measure} difference {difference} {unit}, paired interval [{low}; {high}]."
+RULE = "- The one-standard-error rule picks {name}: the simplest configuration whose mean {measure} is at most {bound} {unit}."
 
 # The steps whose card the fold shows, by the id of the pause that waits. Models has no pause of its own: its card
 # comes with the Variants pause, the next one. The conclusion's card stays the end's once every step is done.
@@ -68,28 +70,55 @@ def _model_line(record_id: str, role: str, models: Mapping, name: str, unit: str
     return _filled(MODEL.replace("{name}", name).replace("{unit}", unit), values)
 
 
-def _difference_line(record: Mapping, name: str, reference: str, unit: str) -> list[Segment]:
-    difference = (record["tabular"].get("differences") or {}).get("mae") or {}
+def _difference_line(record: Mapping, name: str, reference: str, unit: str, measure: str) -> list[Segment]:
+    difference = (record["tabular"].get("differences") or {}).get(measure) or {}
     if not all(isinstance(difference.get(end), (int, float)) for end in ("point", "low", "high")):
         return []
     record_id = record["comparison_id"]
     values = {
-        key: CitedValue(difference[end], f"tabular.differences.mae.{end}", record_id, "f2")
+        key: CitedValue(difference[end], f"tabular.differences.{measure}.{end}", record_id, "f2")
         for key, end in (("difference", "point"), ("low", "low"), ("high", "high"))
     }
-    return _filled(AGAINST.replace("{name}", name).replace("{reference}", reference.lower()).replace("{unit}", unit), values)
+    template = AGAINST.replace("{name}", name).replace("{reference}", reference.lower()).replace("{unit}", unit)
+    return _filled(template.replace("{measure}", measure.upper()), values)
+
+
+def _selection_lines(x) -> list[list[Segment]]:
+    """Model choice's chart beside the readings: each variant's paired fold difference with the linear model, then the
+    configuration the one-standard-error rule picks, each value cited to the selection the linear model's Comparison serves."""
+    from .step_cards import model_name as _model_name, model_selection as _selection
+
+    found = _selection(x)
+    if found is None:
+        return []
+    selection, comparisons = found
+    source = comparisons["linear"]["comparison_id"]
+    measure, unit = x.measure, x.unit
+    lines = []
+    for name, difference in (selection.get("differences") or {}).items():
+        if difference.get("against") != "linear" or name == "linear":
+            continue
+        values = {
+            key: CitedValue(difference[key], f"selection.differences.{name}.{key}", source, "f2") for key in ("mean", "low", "high")
+        }
+        template = AGAINST_LINEAR.replace("{name}", _model_name(x, name, capital=True)).replace("{unit}", unit)
+        lines.append(_filled(template.replace("{measure}", measure.upper()).replace("{difference}", "{mean}"), values))
+    one_se = selection["one_se"]
+    rule = RULE.replace("{name}", _model_name(x, one_se["pick"])).replace("{unit}", unit).replace("{measure}", measure.upper())
+    lines.append(_filled(rule, {"bound": CitedValue(one_se["bound"], "selection.one_se.bound", source, "f2")}))
+    return lines
 
 
 def _heading(template: str, record: Mapping) -> list[Segment]:
     level = record["tabular"].get("level")
     if not isinstance(level, (int, float)):
-        return [{"text": template.replace(" (paired interval at {level})", "")}]
+        return [{"text": template.split(" (intervals at", 1)[0] + ":"}]
     return _filled(template, {"level": CitedValue(level, "tabular.level", record["comparison_id"], "pct0")})
 
 
 def _figures(x, heading: str, records: Sequence[tuple[str, Mapping]]) -> list[list[Segment]]:
     """One line for the reference, then for each Configuration its line and its paired difference with the reference."""
-    from .step_cards import _model_name
+    from .step_cards import model_name as _model_name
 
     if not records:
         return []
@@ -100,7 +129,7 @@ def _figures(x, heading: str, records: Sequence[tuple[str, Mapping]]) -> list[li
     for configuration, record in records:
         name = _model_name(x, configuration, capital=True)
         lines.append(_model_line(record["comparison_id"], "candidate", record["tabular"]["models"], name, unit))
-        lines.append(_difference_line(record, name, reference, unit))
+        lines.append(_difference_line(record, name, reference, unit, x.measure or "mae"))
     return [line for line in lines if line]
 
 
@@ -131,6 +160,8 @@ def fold_lines(x, key: str) -> list[list[Segment]]:
         if final is not None:
             development = [(name, record) for name, record in development if name == final[1]]
         lines += _figures(x, DEVELOPMENT, development)
+        if key == "model_choice":
+            lines += _selection_lines(x)
     return lines
 
 

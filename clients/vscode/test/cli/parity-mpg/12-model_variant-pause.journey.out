@@ -4408,7 +4408,7 @@
  },
  "pause": {
   "card_fold": {
-   "title": "The step's card as the engine reads it, figures included (what the panel shows)",
+   "title": "The step's card as the engine reads it: its readings and its models' figures",
    "write_sequence": 56
   },
   "change_note": null,

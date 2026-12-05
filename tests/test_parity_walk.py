@@ -845,6 +845,9 @@ def comparison_walk(tmp_path_factory):
                     reads[f"{state}.step-card-stale"] = run_cli(
                         "journey", "--study", study, "--part", "step-card", "--at-sequence", sequence - 1, "--json",
                     )
+                    reads[f"{state}.step-card-ahead"] = run_cli(
+                        "journey", "--study", study, "--part", "step-card", "--at-sequence", sequence + 1, "--json",
+                    )
                     reads[f"{state}.step-card-tool"] = the_tool(
                         study.parent, {"study": str(study), "part": "fold", "fold": "step_card", "at_sequence": sequence},
                         tool="hypotrail_read_study",
@@ -1247,6 +1250,25 @@ def test_the_data_card_is_refused_while_a_write_is_in_progress_and_once_the_stud
     assert code != 0 and json.loads(raw)["error"]["code"] == "STUDY_CHANGED", raw
 
 
+def test_the_step_card_read_needs_its_sequence_alone_and_waits_for_no_write(first_pause):
+    study, read = first_pause
+    sequence = read["write_sequence"]
+    for extra in ((), ("--at-sequence", sequence, "--since", 0), ("--at-sequence", sequence, "--step", "split"),
+                  ("--at-sequence", sequence, "--quality-part", "first")):
+        code, _, err = run_cli("journey", "--study", study, "--part", "step-card", *extra, "--json")
+        assert code == 2 and "Read the step card at the pause sequence." in err, (extra, err)
+    code, _, err = run_cli("journey", "--study", study, "--part", "pause", "--at-sequence", sequence, "--json")
+    assert code == 2 and "Select --part preparation-quality, data-card or step-card to read a fold." in err, err
+    with pytest.raises(Exception, match="Give the pause sequence of the step card"):
+        journey.read(study, None, None, part=journey.STEP_CARD_PART, since=None, language="en")
+    # Step 1 decides on no result: no fold, and none while a write is in progress either.
+    assert "card_fold" not in read["pause"]
+    with study_write.locked(study, study_write.EXPLORE, "synthetic-in-progress") as write:
+        write.begin()
+        code, raw, _ = run_cli("journey", "--study", study, "--part", "step-card", "--at-sequence", sequence + 1, "--json")
+        assert code != 0 and json.loads(raw)["error"]["code"] == "NO_STEP_CARD", raw
+
+
 def test_the_quality_fold_parts_are_read_by_the_guides_tool(comparison_walk):
     _, reads, _, _ = comparison_walk
     for text, cli in zip(reads["08-quality-tool"], reads["08-quality-cli"], strict=True):
@@ -1276,6 +1298,8 @@ def test_the_step_card_fold_serves_the_cards_and_their_figures_to_the_chat(compa
             assert isinstance(served, (int, float)) and math.isclose(served, value, rel_tol=1e-9, abs_tol=1e-12), (state, path)
         code, raw, _ = reads[f"{state}.step-card-stale"]
         assert code != 0 and json.loads(raw)["error"]["code"] == "STUDY_CHANGED", (state, raw)
+        code, raw, _ = reads[f"{state}.step-card-ahead"]
+        assert code != 0 and json.loads(raw)["error"]["code"] == "WRITE_SEQUENCE_AHEAD", (state, raw)
         tool = reads[f"{state}.step-card-tool"]
         assert tool.startswith("Study fold:") and len(tool.encode("utf-8")) <= 8000, (state, tool)
         assert json.loads(tool.split("\n", 1)[1]) == {"write_sequence": card["write_sequence"], "title": card["title"], "text": text}
@@ -1287,6 +1311,9 @@ def test_the_step_card_fold_serves_the_cards_and_their_figures_to_the_chat(compa
         "- The first variant · penalty chosen by nested cross-validation against the mean baseline",
         "- The second variant · an Explainable Boosting Machine",
         "- The second variant · an Explainable Boosting Machine against the mean baseline",
+        "- The first variant · penalty chosen by nested cross-validation against the linear model, fold by fold",
+        "- The second variant · an Explainable Boosting Machine against the linear model, fold by fold",
+        "- The one-standard-error rule picks the linear model",
     ]
     end = _joined(json.loads(reads["18-done.step-card"][1])["segments"])
     assert end.index("Final evidence") < end.index("Development evidence") and "- The linear model: MAE " in end
