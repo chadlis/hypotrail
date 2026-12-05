@@ -130,10 +130,11 @@ test("distinguishes DOM structures that share a display label", () => {
 
 test("rejects omission of a compared view with no listed differences", () => {
   const name = "02-prediction_time review";
-  // Its only records are product gaps (#586's copy button).
+  // Its only records are product gaps (#586's copy button, #589's owner changes).
   const gaps = (manifest.provisionalProductGaps ?? []).flatMap(({ observations }) => observations.now[name] ?? []);
   const complete: Record<string, ObservedView> = { ...baseline, [name]: { differences: gaps } };
   assertT29AcceptedDifferences("now", complete);
+  assert.throws(() => assertT29AcceptedDifferences("now", { ...complete, [name]: empty }), /02-prediction_time review/);
   delete complete[name];
   assert.throws(() => assertT29AcceptedDifferences("now", complete), /02-prediction_time review/);
 });
@@ -355,8 +356,12 @@ test("a chart on a review view is compared strictly whatever step its Now card s
 });
 
 test("the #555 and #561 product gaps stay on their ticket paths and out of the owner-slice list", () => {
-  const gaps = manifest.provisionalProductGaps ?? [];
-  assert.deepEqual(gaps.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561, 561, 574, 586, 588]);
+  const all = manifest.provisionalProductGaps ?? [];
+  assert.deepEqual(all.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561, 561, 574, 588, 589]);
+  // Row G-38: the records of the owner's #589 decisions are their own set, counted apart below.
+  const changes = all.filter(({ ticket }) => ticket === 589);
+  assert.equal((changes[0] as { ownerDecision?: string }).ownerDecision, "https://github.com/chadlis/hypotrail/issues/589#issuecomment-7441367754");
+  const gaps = all.filter(({ ticket }) => ticket !== 589);
   // Every #561 record stays provisional under D-974 until the owner's sign-off at final review.
   for (const gap of gaps.filter(({ ticket }) => ticket === 561)) {
     assert.equal((gap as { provisionalDecision?: string }).provisionalDecision, "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586");
@@ -388,20 +393,22 @@ test("the #555 and #561 product gaps stay on their ticket paths and out of the o
     + "#561: 12 provisional product observations, #561: 327 provisional product observations, #561: 183 provisional product observations, "
     + "#561: 18 provisional product observations, #561: 110 provisional product observations, "
     + "#561: 178 provisional product observations, #561: 38 provisional product observations, "
-    + "#574: 27 provisional product observations, #586: 33 provisional product observations, #588: 17 provisional product observations"));
-  // #586: one record per sealed view, the copy button's label naming the pause's question, never a listed record.
-  const copy = gaps.find(({ ticket }) => ticket === 586)!;
+    + "#574: 27 provisional product observations, #588: 17 provisional product observations, #589: 885 provisional product observations"));
+  // #586 (the copy button names the pause's question): since G-38 moved the button with "The chat waits for", each
+  // sealed view records it in #589's set as a structure pair, its build label naming the copied question.
+  const moved = changes[0];
   for (const scope of ["now", "document"] as const) {
-    for (const [view, entries] of Object.entries(copy.observations[scope])) {
-      assert.equal(entries.length, 1, `${scope} ${view}`);
-      const [entry] = entries as { check: string; build?: string; reference?: string }[];
-      assert.equal(entry.check, "text");
-      assert.match(String(entry.build), /^Copy "/);
-      assert.match(String(entry.reference), /^Copy "/);
-      assert.ok(!(manifest.scopes[scope]?.[view]?.differences ?? []).some((other) => isDeepStrictEqual(other, entry)));
+    for (const [view, entries] of Object.entries(moved.observations[scope])) {
+      type Pair = { check: string; buildRecord?: { classes: string[]; text: string } | null; referenceRecord?: { classes: string[]; text: string } | null };
+      const copies = (entries as Pair[]).filter(({ check }) => check === "structure");
+      const built = copies.filter(({ buildRecord }) => buildRecord?.classes.includes("ht-copy"));
+      const referred = copies.filter(({ referenceRecord }) => referenceRecord?.classes.includes("ht-copy"));
+      assert.deepEqual([built.length, referred.length], [1, 1], `${scope} ${view}`);
+      assert.match(String(built[0].buildRecord!.text), /^Copy "/);
+      assert.match(String(referred[0].referenceRecord!.text), /^Copy "/);
     }
   }
-  assert.deepEqual([Object.keys(copy.observations.now).length, Object.keys(copy.observations.document).length], [21, 12]);
+  assert.deepEqual([Object.keys(moved.observations.now).length, Object.keys(moved.observations.document).length], [25, 13]);
   // #588 item 1: only the source line under a reading that cites figures of the Study with no single recorded result.
   const source = gaps.find(({ ticket }) => ticket === 588)!;
   for (const scope of ["now", "document"] as const) {

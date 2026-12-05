@@ -59,7 +59,8 @@ type StepchartsNamespace = {
   // --- SVG helpers --------------------------------------------------------------------------
 
   type TextOptions = { fs?: number; a?: string; c?: string; w?: number; st?: string; op?: number; tr?: string };
-  type ShapeOptions = { s?: string; rx?: number; op?: number; sw?: number; da?: string; mark?: string };
+  // `tip`: the mark's values, kept on the node (not in its markup) for the #589 layer (components/interactive.ts) to show on hover.
+  type ShapeOptions = { s?: string; rx?: number; op?: number; sw?: number; da?: string; mark?: string; tip?: string };
 
   const r2 = (v: number) => Math.round(v * 100) / 100;
   function T(x: number, y: number, s: string, o: TextOptions = {}): SVGElement {
@@ -69,14 +70,18 @@ type StepchartsNamespace = {
   function Ln(x1: number, y1: number, x2: number, y2: number, c = "muted", w = 1, da: string | null = null): SVGElement {
     return S("line", { x1: r2(x1), y1: r2(y1), x2: r2(x2), y2: r2(y2), className: `sc-s-${c}`, "stroke-width": w, "stroke-dasharray": da });
   }
+  function tipped(node: SVGElement, o: ShapeOptions): SVGElement {
+    if (o.tip) (node as SVGElement & { htTip?: string }).htTip = o.tip;
+    return node;
+  }
   function Rc(x: number, y: number, w: number, h: number, c: string, o: ShapeOptions = {}): SVGElement {
-    return S("rect", { x: r2(x), y: r2(y), width: r2(Math.max(0, w)), height: r2(Math.max(0, h)),
+    return tipped(S("rect", { x: r2(x), y: r2(y), width: r2(Math.max(0, w)), height: r2(Math.max(0, h)),
       className: `sc-f-${c}${o.s ? ` sc-s-${o.s}` : ""}`, rx: o.rx || null, opacity: o.op || null,
-      "stroke-width": o.sw || null, "stroke-dasharray": o.da || null, "data-mark": o.mark || null });
+      "stroke-width": o.sw || null, "stroke-dasharray": o.da || null, "data-mark": o.mark || null }), o);
   }
   function Ci(cx: number, cy: number, r: number, c: string, o: ShapeOptions = {}): SVGElement {
-    return S("circle", { cx: r2(cx), cy: r2(cy), r, className: `sc-f-${c}${o.s ? ` sc-s-${o.s}` : ""}`, opacity: o.op || null,
-      "stroke-width": o.sw || null, "data-mark": o.mark || null });
+    return tipped(S("circle", { cx: r2(cx), cy: r2(cy), r, className: `sc-f-${c}${o.s ? ` sc-s-${o.s}` : ""}`, opacity: o.op || null,
+      "stroke-width": o.sw || null, "data-mark": o.mark || null }), o);
   }
   function P(d: string, c: string, o: { fill?: string; w?: number; da?: string } = {}): SVGElement {
     return S("path", { d, className: `sc-f-${o.fill || "none"} sc-s-${c}`, "stroke-width": o.w || 1.5, "stroke-dasharray": o.da || null });
@@ -471,12 +476,12 @@ type StepchartsNamespace = {
     e.forEach((v, i) => {
       const x = 12 + i * (128 / e.length);
       const h = (v / me) * 95;
-      kids.push(Rc(x, base - h, bw, h, "pen", { op: 0.8, mark: "error" }), T(x + bw / 2, base - h - 4, f(v), { fs: 11, a: "middle", c: "ink" }));
+      kids.push(Rc(x, base - h, bw, h, "pen", { op: 0.8, mark: "error", tip: f(v) }), T(x + bw / 2, base - h - 4, f(v), { fs: 11, a: "middle", c: "ink" }));
     });
     sq.forEach((v, i) => {
       const x = 168 + i * (128 / sq.length);
       const h = (v / ms) * 95;
-      kids.push(Rc(x, base - h, bw, h, "orange", { op: 0.75, mark: "square" }), T(x + bw / 2, base - h - 4, f(v), { fs: 11, a: "middle", c: "ink" }));
+      kids.push(Rc(x, base - h, bw, h, "orange", { op: 0.75, mark: "square", tip: f(v) }), T(x + bw / 2, base - h - 4, f(v), { fs: 11, a: "middle", c: "ink" }));
     });
     if (ok(d.mae)) {
       const y = base - (d.mae / me) * 95;
@@ -509,7 +514,8 @@ type StepchartsNamespace = {
     bars.forEach((b, i) => {
       const y = 10 + i * 27;
       kids.push(T(104, y + 9, b.label || "", { fs: 11, a: "end", c: "ink", w: 600 }), T(104, y + 21, b.note || "", { fs: 9.5, a: "end" }),
-        Rc(X(0), y + 2, X(b.value) - X(0), 16, b.tone && tone.includes(b.tone) ? b.tone : tone[i % tone.length], { op: 0.8, mark: b.id || "bar" }),
+        Rc(X(0), y + 2, X(b.value) - X(0), 16, b.tone && tone.includes(b.tone) ? b.tone : tone[i % tone.length], { op: 0.8, mark: b.id || "bar",
+          tip: `${b.label || ""}: ${ctx.format.number(b.value, b.fmt || "f1")}${d.unit ? ` ${d.unit}` : ""}` }),
         T(X(b.value) + 4, y + 14, `${ctx.format.number(b.value, b.fmt || "f1")}${d.unit ? ` ${d.unit}` : ""}`, { fs: 10.5, c: "ink" }));
     });
     if (d.axis_label) kids.push(T(180, 40 + bars.length * 27, d.axis_label, { fs: 10, a: "middle", st: "italic" }));
@@ -624,7 +630,7 @@ type StepchartsNamespace = {
     rows.forEach(([label, v, tone], i) => {
       const y = 18 + i * 36;
       const w = (v / max) * 230;
-      kids.push(T(0, y, label, { fs: 11, c: "ink" }), Rc(0, y + 5, Math.max(w, 1.5), 13, tone, { op: 0.75 }),
+      kids.push(T(0, y, label, { fs: 11, c: "ink" }), Rc(0, y + 5, Math.max(w, 1.5), 13, tone, { op: 0.75, tip: `${label}: ${ctx.format.number(v, "int")}` }),
         T(w + 5, y + 16, ctx.format.number(v, "int"), { fs: 11, c: "ink", w: 600 }));
     });
     return [box(300, 18 + rows.length * 36, c.aria, kids, { "data-structure-bars": String(rows.length) })];
@@ -691,7 +697,8 @@ type StepchartsNamespace = {
     const kids = [Ln(X(0), 6, X(0), 10 + rows.length * 22, 'muted')];
     rows.forEach((r: any, i: any) => {
       const y = 10 + i * 22;
-      kids.push(T(78, y + 11, colName(ctx, r.column), { fs: 11, a: 'end', c: 'ink' }), Rc(X(0), y, Math.max(X(r.share) - X(0), 1.5), 14, r.share > 0 ? 'orange' : 'grey'),
+      kids.push(T(78, y + 11, colName(ctx, r.column), { fs: 11, a: 'end', c: 'ink' }), Rc(X(0), y, Math.max(X(r.share) - X(0), 1.5), 14, r.share > 0 ? 'orange' : 'grey',
+          { tip: `${colName(ctx, r.column)}: ${ctx.format.number(r.share, 'pct1')} (${ctx.format.number(r.n_missing, 'int')})` }),
         T(X(r.share) + 5, y + 11, r.share > 0 ? `${ctx.format.number(r.share, 'pct1')} (${ctx.format.number(r.n_missing, 'int')})` : '0', { fs: 11, c: 'ink' }));
     });
     return [box(300, 18 + rows.length * 22, c.missingAria, kids, { 'data-missing-bars': rid || '' })];
@@ -735,8 +742,18 @@ type StepchartsNamespace = {
     const hi = bins[bins.length - 1].high;
     const width = w - x0 - 10;
     const X = (v: any) => x0 + ((v - lo) / (hi - lo || 1)) * width;
-    const max = Math.max(...bins.map((b: any) => b.n_rows), 1);
-    const kids = bins.map((b: any) => Rc(X(b.low), 115 - (b.n_rows / max) * 100, Math.max(1, X(b.high) - X(b.low) - 1.5), (b.n_rows / max) * 100, tone, { op: 0.75 }));
+    // #589: a Y axis of whole counts, the scale's top the largest count or tick, and each bar's range and count on hover.
+    const tk = ticks(0, Math.max(...bins.map((b: any) => b.n_rows), 1), 4);
+    tk.list = tk.list.filter((t: number) => Number.isInteger(t));
+    const max = Math.max(tk.list[tk.list.length - 1], ...bins.map((b: any) => b.n_rows), 1);
+    const Y = (n: number) => 115 - (n / max) * 100;
+    const rows = C().histogramRows;
+    // The Y axis of counts first, before the old component's own elements: its line, its ticks and what it counts.
+    const kids: SVGElement[] = [Ln(x0, 115, x0, 12)];
+    tk.list.forEach((t: number) => kids.push(Ln(x0 - 3, Y(t), x0, Y(t)), T(x0 - 5, Y(t) + 4, ctx.format.number(t, 'int'), { a: 'end', fs: 10 })));
+    kids.push(T(0, 8, rows.axis, { fs: 10 }));
+    kids.push(...bins.map((b: any) => Rc(X(b.low), Y(b.n_rows), Math.max(1, X(b.high) - X(b.low) - 1.5), (b.n_rows / max) * 100, tone,
+      { op: 0.75, tip: rows.tip(ctx.format.number(b.low, 'auto'), ctx.format.number(b.high, 'auto'), ctx.format.number(b.n_rows, 'int')) })));
     kids.push(Ln(x0, 115, x0 + width, 115));
     ticks(lo, hi, 4).list.forEach((t: any) => kids.push(T(X(t), 130, ctx.format.number(t, 'auto'), { a: 'middle' })));
     if (xAt) kids.push(T(x0 + width / 2, 146, xAt, { a: 'middle' }));
@@ -786,7 +803,8 @@ type StepchartsNamespace = {
     if (ok(v.overall_mean)) kids.push(Ln(40, Y(v.overall_mean), 292, Y(v.overall_mean), 'muted', 1.2, '4 3'), T(290, Y(v.overall_mean) - 4, c.overall, { fs: 9.5, a: 'end' }));
     let d = '';
     g.forEach((x: any, i: any) => {
-      kids.push(Ln(X(i), Y(lows[i]), X(i), Y(highs[i]), 'ink', 1.4), Ci(X(i), Y(x.mean), 3.6, 'ink'));
+      kids.push(Ln(X(i), Y(lows[i]), X(i), Y(highs[i]), 'ink', 1.4), Ci(X(i), Y(x.mean), 3.6, 'ink',
+        { tip: `${ctx.format.number(x.mean, 'f2')} [${ctx.format.number(lows[i], 'f2')}, ${ctx.format.number(highs[i], 'f2')}]` }));
       d += `${d ? 'L' : 'M'}${r2(X(i))},${r2(Y(x.mean))}`;
       kids.push(T(X(i), 144, String(i + 1), { fs: 9.5, a: 'middle' }));
     });
@@ -819,7 +837,8 @@ type StepchartsNamespace = {
         const p = i === j ? { value: 1 } : pair(a, b);
         const x = p && ok(p.value) ? p.value : null;
         const ax = x === null ? 0 : Math.abs(x);
-        kids.push(Rc(x0 + j * cell, y0 + i * cell, cell - 2, cell - 2, x === null ? 'grid' : x > 0 ? 'pen' : 'orange', { op: (0.12 + ax * 0.75).toFixed(2) as any }));
+        kids.push(Rc(x0 + j * cell, y0 + i * cell, cell - 2, cell - 2, x === null ? 'grid' : x > 0 ? 'pen' : 'orange', { op: (0.12 + ax * 0.75).toFixed(2) as any,
+          tip: x === null ? undefined : `${colName(ctx, a)} · ${colName(ctx, b)}: ${i === j ? '1' : ctx.format.number(x, 'f2')}` }));
         if (x !== null) kids.push(T(x0 + j * cell + cell / 2 - 1, y0 + i * cell + cell / 2 + 4, i === j ? '1' : ctx.format.number(x, 'f2'), { fs: 9.5, a: 'middle', c: ax > 0.6 ? 'white' : 'ink' }));
       });
     });
@@ -870,8 +889,8 @@ type StepchartsNamespace = {
     rows.forEach((r: any, i: any) => {
       const y = 38 + i * 42;
       kids.push(T(12, y - 20, r.label, { fs: 10.5, c: 'ink', w: 600 }));
-      r.perFold.forEach((v: any) => kids.push(Ci(X(v), y - 8, 3, 'none', { s: 'muted', sw: 1.3, mark: 'fold' })));
-      if (ok(r.mean)) kids.push(Ci(X(r.mean), y + 6, 4.5, 'ink', { mark: 'mean' }), T(X(r.mean) + (X(r.mean) > 240 ? -8 : 8), y + 10, ctx.format.number(r.mean, 'f2'), { fs: 10.5, a: X(r.mean) > 240 ? 'end' : 'start', c: 'ink', w: 600 }));
+      r.perFold.forEach((v: any) => kids.push(Ci(X(v), y - 8, 3, 'none', { s: 'muted', sw: 1.3, mark: 'fold', tip: `${r.label}: ${ctx.format.number(v, 'f2')}` })));
+      if (ok(r.mean)) kids.push(Ci(X(r.mean), y + 6, 4.5, 'ink', { mark: 'mean', tip: `${r.label}: ${ctx.format.number(r.mean, 'f2')}` }), T(X(r.mean) + (X(r.mean) > 240 ? -8 : 8), y + 10, ctx.format.number(r.mean, 'f2'), { fs: 10.5, a: X(r.mean) > 240 ? 'end' : 'start', c: 'ink', w: 600 }));
     });
     const yb = 46 + rows.length * 42;
     kids.push(T(160, yb, c.axis(C().measures[metric] || metric), { a: 'middle' }),
@@ -922,7 +941,8 @@ type StepchartsNamespace = {
     kids.push(Ln(X(lo), Y(lo), X(hi), Y(hi), 'leaf', 1.6, '5 3'),
       T(X(dm), Y(dm) - 6, c.perfect, { fs: 10.5, c: 'leaf', tr: `rotate(-45 ${r2(X(dm))} ${r2(Y(dm) - 6)})` }));
     const final = slot === 'diag.final_test';
-    pts.forEach((p: any) => kids.push(Ci(X(p.prediction), Y(p.observed), pts.length > 100 ? 2.2 : 2.8, final ? 'pen' : 'ink', { op: final ? 0.75 : 0.5 })));
+    pts.forEach((p: any) => kids.push(Ci(X(p.prediction), Y(p.observed), pts.length > 100 ? 2.2 : 2.8, final ? 'pen' : 'ink', { op: final ? 0.75 : 0.5,
+      tip: `${c.x(unit)}: ${ctx.format.number(p.prediction, 'f1')} · ${c.y(unit)}: ${ctx.format.number(p.observed, 'f1')}` })));
     kids.push(T(P0, 8, c.y(unit), { fs: 10.5, c: 'ink' }), T(P0 + PS, 12 + PS + 30, c.x(unit), { fs: 10.5, a: 'end', c: 'ink' }));
     const fmt0 = (x: any) => ctx.format.number(x, 'auto');
     const out: Node[] = [box(300, 12 + PS + 36, c.aria(mname(ctx, fit), fmt0(lo), fmt0(hi)), kids,
@@ -953,7 +973,7 @@ type StepchartsNamespace = {
     const kids = [Ln(40, Y(0), 292, Y(0), 'ink', 1.2), T(290, Y(0) - 4, c.zero, { a: 'end', c: 'ink', fs: 10 })];
     let d = '';
     g.forEach((x: any, i: any) => {
-      kids.push(Ci(X(i), Y(x.mean_residual), 3.6, 'ink'), T(X(i), 160, String(i + 1), { fs: 9.5, a: 'middle' }));
+      kids.push(Ci(X(i), Y(x.mean_residual), 3.6, 'ink', { tip: ctx.format.number(x.mean_residual, 'f2') }), T(X(i), 160, String(i + 1), { fs: 9.5, a: 'middle' }));
       d += `${d ? 'L' : 'M'}${r2(X(i))},${r2(Y(x.mean_residual))}`;
     });
     kids.push(P(d, 'orange', { w: 2.2 }), T(40, 12, c.y(m.unit || v.unit || ''), { c: 'ink' }), T(166, 174, colName(ctx, f.column), { a: 'middle' }));
@@ -979,7 +999,8 @@ type StepchartsNamespace = {
     groups.forEach((x: any, i: any) => {
       const y = 22 + i * 22;
       kids.push(T(56, y + 4, x.label || x.value, { fs: 11, a: 'end', c: 'ink' }),
-        Rc(Math.min(X(0), X(x.mean_residual)), y - 7, Math.abs(X(x.mean_residual) - X(0)), 14, x.mean_residual > 0 ? 'orange' : 'pen', { op: 0.85 }),
+        Rc(Math.min(X(0), X(x.mean_residual)), y - 7, Math.abs(X(x.mean_residual) - X(0)), 14, x.mean_residual > 0 ? 'orange' : 'pen',
+          { op: 0.85, tip: `${x.label || x.value}: ${x.mean_residual > 0 ? '+' : ''}${ctx.format.number(x.mean_residual, 'f2')}` }),
         T(x.mean_residual > 0 ? X(x.mean_residual) + 4 : X(x.mean_residual) - 4, y + 4, `${x.mean_residual > 0 ? '+' : ''}${ctx.format.number(x.mean_residual, 'f2')}`,
           { fs: 11, a: x.mean_residual > 0 ? 'start' : 'end', c: 'ink' }));
     });
@@ -1057,7 +1078,7 @@ type StepchartsNamespace = {
       const name = `${mname(ctx, x.slot)} − ${mname(ctx, x.difference.against)}`;
       kids.push(T(12, y - 14, name, { fs: 10.5, c: 'ink', w: 600 }), Ln(X(x.difference.low), y, X(x.difference.high), y, 'muted', 2.2),
         Ln(X(x.difference.low), y - 5, X(x.difference.low), y + 5, 'muted', 2), Ln(X(x.difference.high), y - 5, X(x.difference.high), y + 5, 'muted', 2),
-        Ci(X(x.difference.mean), y, 4.5, 'ink'),
+        Ci(X(x.difference.mean), y, 4.5, 'ink', { tip: `${name}: ${ctx.format.number(x.difference.mean, 'f2')} [${ctx.format.number(x.difference.low, 'f2')}, ${ctx.format.number(x.difference.high, 'f2')}]` }),
         T(Math.min(X(x.difference.high) + 6, 288), y + 4, ctx.format.number(x.difference.mean, 'f2'), { fs: 10, a: X(x.difference.high) + 6 > 260 ? 'end' : 'start', c: 'ink', w: 600 }));
     });
     const yb = 50 + rows.length * H;
@@ -1080,8 +1101,8 @@ type StepchartsNamespace = {
     rows.forEach((x: any, i: any) => {
       const y = 24 + i * 30;
       kids.push(T(12, y - 9, mname(ctx, x.slot), { fs: 10, c: 'ink', w: 600 }));
-      x.per_fold.forEach((v: any) => kids.push(Ci(X(v), y, 3, 'none', { s: 'muted', sw: 1.3 })));
-      if (ok(x.mean)) kids.push(Ci(X(x.mean), y, 4.5, 'ink'));
+      x.per_fold.forEach((v: any) => kids.push(Ci(X(v), y, 3, 'none', { s: 'muted', sw: 1.3, tip: `${mname(ctx, x.slot)}: ${ctx.format.number(v, 'f2')}` })));
+      if (ok(x.mean)) kids.push(Ci(X(x.mean), y, 4.5, 'ink', { tip: `${mname(ctx, x.slot)}: ${ctx.format.number(x.mean, 'f2')}` }));
     });
     return [box(300, 40 + rows.length * 30, c.aria, kids, { 'data-per-fold': String(rows.length) })];
   }
@@ -1112,7 +1133,7 @@ type StepchartsNamespace = {
       const picked = x.slot === one.pick;
       kids.push(T(0, y + 1, mname(ctx, x.slot), { fs: 11.5, c: 'ink', w: picked ? 600 : undefined }),
         T(0, y + 13, picked ? c.picked : x.slot === (one.best || s.best) ? c.best : '', { fs: 9.5, c: picked ? 'acc' : 'muted', w: picked ? 600 : undefined }),
-        Ci(X(x.mean), y, 4.5, 'ink', { mark: picked ? 'picked' : 'config' }),
+        Ci(X(x.mean), y, 4.5, 'ink', { mark: picked ? 'picked' : 'config', tip: `${mname(ctx, x.slot)}: ${ctx.format.number(x.mean, 'f2')}` }),
         T(X(x.mean), y - 8, ctx.format.number(x.mean, 'f2'), { fs: 10.5, a: 'middle', c: 'ink' }));
     });
     return [box(300, 64 + rows.length * 30, c.aria, kids, { 'data-one-se': one.pick || '' })];
@@ -1174,9 +1195,9 @@ type StepchartsNamespace = {
     rows.forEach((r: any, i: any) => {
       const y = 40 + i * 40;
       kids.push(T(12, y - 10, mname(ctx, r.slot), { fs: 10.5, c: 'ink', w: 600 }));
-      if (r.d !== null) kids.push(Ci(X(r.d), y, 4.5, 'card', { s: 'ink', sw: 1.8, mark: 'development' }));
+      if (r.d !== null) kids.push(Ci(X(r.d), y, 4.5, 'card', { s: 'ink', sw: 1.8, mark: 'development', tip: `${mname(ctx, r.slot)} · ${c.dev}: ${ctx.format.number(r.d, 'f2')}` }));
       if (ok(r.fl) && ok(r.fh)) kids.push(Ln(X(r.fl), y + 15, X(r.fh), y + 15, 'pen', 2));
-      if (ok(r.f)) kids.push(Ci(X(r.f), y + 15, 4.5, 'pen', { mark: 'final' }));
+      if (ok(r.f)) kids.push(Ci(X(r.f), y + 15, 4.5, 'pen', { mark: 'final', tip: `${mname(ctx, r.slot)} · ${c.final}: ${ctx.format.number(r.f, 'f2')}` }));
     });
     const yb = 52 + rows.length * 40;
     kids.push(Ci(8, yb, 4, 'card', { s: 'ink', sw: 1.6 }), T(16, yb + 4, c.dev, { fs: 10.5 }), Ci(150, yb, 4, 'pen'), T(158, yb + 4, c.final, { fs: 10.5 }));
@@ -1195,7 +1216,7 @@ type StepchartsNamespace = {
     [0, 0.25, 0.5, 0.75, 1].forEach((t: any) => kids.push(T(X(t), 72, ctx.format.number(t, 'pct0'), { a: t === 1 ? 'end' : t === 0 ? 'start' : 'middle' })));
     if (ok(k.minimum)) kids.push(Ln(X(k.minimum), 8, X(k.minimum), 58, 'leaf', 1.8), T(X(k.minimum) + 3, 16, c.minimum(pct(k.minimum)), { c: 'leaf' }));
     if (ok(k.low) && ok(k.high)) kids.push(Ln(X(k.low), 38, X(k.high), 38, 'pen', 2.4));
-    kids.push(Ci(X(k.gain), 38, 5, 'pen'), T(X(k.gain), 28, pct(k.gain), { a: 'middle', c: 'ink', w: 600 }));
+    kids.push(Ci(X(k.gain), 38, 5, 'pen', { tip: pct(k.gain) }), T(X(k.gain), 28, pct(k.gain), { a: 'middle', c: 'ink', w: 600 }));
     // R67: the business bar, when the criterion has two levels, is said under the gauge.
     return [box(300, 80, c.aria(pct(k.gain), ok(k.minimum) ? pct(k.minimum) : ''), kids, { 'data-criterion-gauge': k.status || '' })];
   }
