@@ -76,7 +76,7 @@
     if (v.kind === 'drop_group') return `without ${str(v.group)}`;
     return null;
   }
-  const variantLabel = (slot: any) => (variantShort(slot) ? `${variantShort(slot)} variant` : null);
+  const variantLabel = (slot: any, variants?: any[]) => (variantShort(slot, variants) ? `${variantShort(slot, variants)} variant` : null);
   // `variants`, when given, are the Study's variants in their slots' order, in place of the page's.
   const modelName = (slot: any, task: any, variants?: any[]) => (slot === 'fit.baseline'
     ? (regression(task) ? 'the reference (predict the mean)' : 'the baseline')

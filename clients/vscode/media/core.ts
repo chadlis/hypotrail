@@ -313,6 +313,7 @@
     state.epoch += 1;
     state.requested = {};
     delete state.errors.evidence;
+    delete state.errors.whatif;
     send({ type: "refresh" });
   }
 
@@ -695,6 +696,7 @@
       state.notice = null;
       state.copied = null;
       delete state.errors.evidence;
+      delete state.errors.whatif;
     }
     state.snapshot = message.model;
     state.revision = message.revision;

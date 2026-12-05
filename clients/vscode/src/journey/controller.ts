@@ -18,7 +18,7 @@ export { studyKey };
 // Where the panel theme is kept: the extension's global state (spec 5.4), this panel only.
 export const THEME_KEY = "hypotrail.panelTheme";
 export type ThemeStore = { get(key: string): unknown; update(key: string, value: unknown): Thenable<void> | Promise<void> | void };
-type View = "data" | "evidence";
+type View = "data" | "evidence" | "whatif";
 export type JourneyOptions = {
   readView?: (view: View) => Promise<Outcome>;
   study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void>;
@@ -30,6 +30,11 @@ export type JourneyOptions = {
   store?: Store;
 };
 const THEMES = ["auto", "dark", "light"];
+const VIEW_ERRORS: Record<View, string> = {
+  data: "The Data preview could not be read.",
+  evidence: "The Evidence could not be read.",
+  whatif: "The What if? data could not be read.",
+};
 
 export type JourneyReceiver = ((message: unknown) => void) & { refresh(): Promise<void>; setLearningLayer(enabled: boolean): void };
 
@@ -114,10 +119,12 @@ export function journeyReceiver(
     }
     if (revision !== sequenceOf(result)) return;
     if (answer?.outcome === "success" && sequenceOf(answer) === revision) {
-      const model = view === "evidence" && result.outcome === "success" ? chartEvidence(answer.object, result.object) : answer.object;
+      let model = answer.object;
+      if (view === "evidence" && result.outcome === "success") model = chartEvidence(answer.object, result.object);
+      if (view === "whatif") model = answer.object.whatif as Record<string, unknown> ?? {};
       send("view_data", { view, revision, model });
     } else {
-      send("load_error", { view, message: view === "data" ? "The Data preview could not be read." : "The Evidence could not be read.", detail: "" });
+      send("load_error", { view, message: VIEW_ERRORS[view], detail: "" });
     }
   }
 
@@ -233,7 +240,7 @@ export function journeyReceiver(
       initialize();
       sendSavedLearningState();
       snapshot();
-    } else if (message?.type === "load" && (message.view === "data" || message.view === "evidence")) {
+    } else if (message?.type === "load" && (message.view === "data" || message.view === "evidence" || message.view === "whatif")) {
       void loadView(message.view);
     } else if (message?.type === "learn_set") {
       // The store refuses what its schema or its limits do not take: nothing is stored.
