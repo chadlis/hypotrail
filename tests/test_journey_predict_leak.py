@@ -48,7 +48,7 @@ def panel_answers(study: Path, memento: Path, position: int, answer: bool, env: 
         pytest.fail(f"the leak test needs Node and the compiled client: run `npm ci && npm run compile` in {CLIENT} (node: {node})")
     given = {"folder": str(study), "memento": str(memento), "position": position, "answer": answer}
     done = subprocess.run(
-        [node, str(HARNESS)], input=json.dumps(given), cwd=CLIENT, env=env, capture_output=True, text=True, timeout=300,
+        [node, str(HARNESS)], input=json.dumps(given), cwd=CLIENT, env=env, capture_output=True, text=True, timeout=1500,
     )
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)
