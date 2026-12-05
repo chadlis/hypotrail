@@ -16,7 +16,7 @@ import { bodyOf, cardsOf, packStationsOf, pendingLessonPart, usableFigures, usab
 import { journeyReceiver, servesLegacyPanel, type JourneyReceiver, type ThemeStore } from "./journey/controller";
 import { createStore, type Memento } from "./journey/localstore";
 import { renderHtml } from "./journey/html";
-import { writeChart, writeDelivery } from "./journey/handlers/writes";
+import { writeChart, writeDelivery, writeSample } from "./journey/handlers/writes";
 import { forgetPick, pickAt, watchPicks } from "./journey/picked";
 import { watchStudy, type StudyWatch } from "./journey/watch";
 import { chooseStudy } from "./studies";
@@ -178,6 +178,7 @@ export async function openStudyRoute(next: Target): Promise<void> {
           await openStudyRoute({ study, reviewer: next.reviewer });
         }
       },
+      recordSample: async (sequence) => panel === opened && journey === receiver ? writeSample(ROOT, next.study, sequence) : undefined,
       write: async (op, sequence) => {
         if (panel !== opened || journey !== receiver) return;
         if (op === "W4") return writeChart(ROOT, next.study, sequence);
