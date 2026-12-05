@@ -44,7 +44,7 @@ RESIDUAL_SHAPE_MIN = 1.0
 DRIFT_BOUND = 1.0
 SHAPE_RULES = ("signed_log", "cap_extreme_tail")
 
-# The Case display content (journey/case_display.json), captured from the old tool's English walk of its pinned Case and
+# The case display content (journey/case_display.json), captured from the old tool's English walk of its pinned example assignment and
 # cited under this record ID at its path in that file's `data`; no record of the Study holds it.
 CASE_DISPLAY = "case_display"
 
@@ -311,7 +311,7 @@ def _engine(x: "Evidence", path: str, value, fmt: str = "auto") -> CitedValue:
 
 
 def _case(x: "Evidence", path: str, value, fmt: str) -> CitedValue:
-    """A value of the Case display content, served under the record ID `case_display` at its path there."""
+    """A value of the case display content, served under the record ID `case_display` at its path there."""
     path = f"{x.spec['workload']}.{path}"
     _serve(x, CASE_DISPLAY, path, value)
     return CitedValue(value, path, CASE_DISPLAY, fmt)
@@ -542,7 +542,7 @@ def f_metric(x: Evidence) -> Fill:
 
 
 def _unit_note(x: Evidence) -> str | None:
-    # Verbatim the old engine's `unit_note` of this chart for the pinned Case, in the step 5 pause the old tool's English
+    # Verbatim the old engine's `unit_note` of this chart for the pinned example assignment, in the step 5 pause the old tool's English
     # walk captured (`sources.unit_note` of case_display.json); its numbers are that capture's, not a Study's.
     note = _case_display(x).get("unit_note")
     return note["text"] if note and note["unit"] == x.unit else None
