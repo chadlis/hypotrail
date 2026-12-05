@@ -16123,7 +16123,7 @@
     },
     {
       "ticket": 586,
-      "ownerWords": "https://github.com/chadlis/hypotrail/issues/586#issuecomment-7442033071",
+      "ownerAnswerReported": "https://github.com/chadlis/hypotrail/issues/586#issuecomment-7442033071",
       "reason": "The owner's live demo on 2026-12-05 found that the copy button copies a learning question of the step, not the question \"The chat waits for\" shows, and the owner said it is not intended (\u00ab ok c pas voulu \u00bb, 2026-12-05, recorded on #586). The button now copies the pause's question when the pause has one, so its label names that question where the twin's names its step's ready question. A step with no pause question keeps the twin's question. Provisional, owner sign-off at final review.",
       "observations": {
         "now": {

@@ -291,6 +291,8 @@ def test_choosing_the_reference_leaves_the_final_test_sealed_and_concludes(model
     picker = read_pause(study)
     proposal = read_pause(study, "--step", "model_choice", "--value", "mean_baseline")["pause"]
     assert proposal["question"] == f"Choose the mean baseline.\n\n{ADOPT}"
+    # The rule does not rank the reference: its adoption keeps the twin's mark (#588 item 3 concerns the candidates only).
+    assert {option["id"]: option["recommended"] for option in proposal["options"]}["adopt"] is True
     code, reply = _answer(study, picker, value="mean_baseline", request_id="reference-12")
     assert code == 0, reply
     verdicts = read_pause(study)
