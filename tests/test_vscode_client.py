@@ -979,7 +979,7 @@ TOOLS = {
             "part": {"type": "string", "enum": ["pause", "cards", "path", "glossary", "status", "lesson", "fold", "resume"]},
             "step": {"type": "string"},
             "value": {"type": "string"},
-            "fold": {"type": "string", "enum": ["data_card", "quality_first", "quality_second"]},
+            "fold": {"type": "string", "enum": ["data_card", "quality_first", "quality_second", "step_card"]},
             "at_sequence": {"type": "integer", "minimum": 0},
             "since": {"type": "integer", "minimum": 0},
             "station": {"type": "string"},

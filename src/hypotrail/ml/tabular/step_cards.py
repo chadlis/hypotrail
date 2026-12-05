@@ -1908,3 +1908,8 @@ def data(x: Evidence) -> dict:
             sample = {"result_id": write.identifier, **record["values"]["rows"]}
     return {"target": {"column": x.target, "unit": x.unit}, "development": {"rows": x.dev}, "columns": dictionary,
             "sample": sample}
+
+
+# What the chat's step card (`card_fold`, chadlis/hypotrail#589 item 1) reads of the cards' own evidence.
+model_name = _model_name
+model_selection = _selection

@@ -18,6 +18,7 @@ from test_journey_read import REFERENCE
 from test_parity_walk import _same
 
 from hypotrail.core import decisions
+from hypotrail.ml.tabular import card_fold
 
 STEPS = (
     "discover_data", "prediction_time", "feature_availability", "split", "error_metric", "success_criterion", "preprocessing",
@@ -70,6 +71,19 @@ def test_each_assembled_turn_equals_the_twins_chat_turn(walked):
         "the conclusion's explanation at its adoption picker (step 14)", "the handoff pack's fold at the end",
         "the panel lines between the analyses of step 9 (the advance gives only the last)",
     ])
+
+
+def test_the_chat_shows_the_step_card_before_each_results_picker(walked):
+    """#589 item 1: the Exploration read, Variants, Model choice, Conclusion and the end each show the step's card in chat,
+    right before their picker; no other pause does."""
+    _, result = walked
+    stream = result["walk"]["stream"]
+    cards = [index for index, item in enumerate(stream) if item["kind"] == "card"]
+    assert len(cards) == 5, cards
+    for index in cards:
+        assert stream[index]["text"] == f"fold: {card_fold.TITLE}"
+        following = next(item for item in stream[index + 1:] if item["kind"] in ("picker", "card"))
+        assert following["kind"] == "picker", following
 
 
 def test_each_advance_report_ends_with_its_details_line(walked):

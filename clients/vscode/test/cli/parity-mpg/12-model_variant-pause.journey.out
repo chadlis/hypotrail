@@ -4407,6 +4407,10 @@
   }
  },
  "pause": {
+  "card_fold": {
+   "title": "The step's card as the engine reads it",
+   "write_sequence": 56
+  },
   "change_note": null,
   "choice_max": 3,
   "choice_options": [

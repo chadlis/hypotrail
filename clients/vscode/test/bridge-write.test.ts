@@ -95,9 +95,11 @@ test("the bridge's exports are the test's list and the run tool's starter, both 
     } else if (name === "readJourneyFold") {
       await exported[name](ROOT, STUDY, "data_card", 3);
       await exported[name](ROOT, STUDY, "quality_second", 20);
+      await exported[name](ROOT, STUDY, "step_card", 72);
       assert.deepEqual(calls.slice(before).map((call) => call.args), [
         [...FIRST, "journey", `--study=${STUDY}`, "--part=data-card", "--at-sequence=3", "--json"],
         [...FIRST, "journey", `--study=${STUDY}`, "--part=preparation-quality", "--quality-part=second", "--at-sequence=20", "--json"],
+        [...FIRST, "journey", `--study=${STUDY}`, "--part=step-card", "--at-sequence=72", "--json"],
       ]);
       continue;
     } else if (name === "answerJourney") {
