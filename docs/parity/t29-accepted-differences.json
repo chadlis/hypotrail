@@ -15408,8 +15408,26 @@
               "reference": "5.97"
             },
             {
+              "index": 116,
+              "buildIndex": 116,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "8.09",
+              "reference": "5.97"
+            },
+            {
+              "index": 118,
+              "buildIndex": 118,
+              "anchor": "now",
+              "check": "number",
+              "numberIndex": 0,
+              "build": "5.80",
+              "reference": "2.88"
+            },
+            {
               "index": 158,
-              "buildIndex": 126,
+              "buildIndex": 132,
               "anchor": "now",
               "check": "number",
               "numberIndex": 2,
@@ -15428,100 +15446,6 @@
         "document": {},
         "end": {
           "15-done current": [
-            {
-              "index": 53,
-              "buildIndex": 53,
-              "anchor": "now",
-              "check": "text",
-              "build": "MAE with its interval, development (◐) and final test (●), on one scale",
-              "reference": "MAE with its interval, development (◐) and final test (●), on one scale (bootstrap interval, 95%)"
-            },
-            {
-              "index": 56,
-              "buildIndex": 56,
-              "anchor": "now",
-              "check": "text",
-              "build": "MAE with its interval, development (◐) and final test (●), on one scale",
-              "reference": "MAE with its interval, development (◐) and final test (●), on one scale (bootstrap interval, 95%)"
-            },
-            {
-              "index": 115,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "p.ht-crit[data-config][data-config-status][data-criterion]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "p",
-                "classes": [
-                  "ht-crit"
-                ],
-                "data": [
-                  "data-config",
-                  "data-config-status",
-                  "data-criterion"
-                ],
-                "values": {},
-                "text": "Your criterion, error (MAE) on the final test at least 10% below the reference (predict the mean), and at most 4.5 (business bar) ( or better): ; the linear model reaches ."
-              }
-            },
-            {
-              "index": 116,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "data[data-path][data-result-id][data-value]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "data",
-                "classes": [],
-                "data": [
-                  "data-path",
-                  "data-result-id",
-                  "data-value"
-                ],
-                "values": {},
-                "text": "5.97 mpg"
-              }
-            },
-            {
-              "index": 117,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "b",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "b",
-                "classes": [],
-                "data": [],
-                "values": {},
-                "text": "met"
-              }
-            },
-            {
-              "index": 118,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "data[data-path][data-result-id][data-value]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "data",
-                "classes": [],
-                "data": [
-                  "data-path",
-                  "data-result-id",
-                  "data-value"
-                ],
-                "values": {},
-                "text": "2.88 mpg"
-              }
-            },
             {
               "index": 122,
               "buildIndex": null,
@@ -15988,42 +15912,12 @@
               }
             },
             {
-              "index": 151,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "p.ht-next[data-after-study]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "p",
-                "classes": [
-                  "ht-next"
-                ],
-                "data": [
-                  "data-after-study"
-                ],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
               "index": 152,
-              "buildIndex": null,
+              "buildIndex": 128,
               "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "span[data-verbatim]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "span",
-                "classes": [],
-                "data": [
-                  "data-verbatim"
-                ],
-                "values": {},
-                "text": "What comes next: the handoff pack collects your decisions, the cited results and the limits for a reviewer. The chosen model, the linear regression, can also be exported as an Azure ML project: the export plan lists the files first and writes nothing. No Azure job or endpoint has ever been run from these exports: they are checked on this computer only."
-              }
+              "check": "text",
+              "build": "What comes next: the handoff pack collects your decisions, the cited results and the limits for a reviewer.",
+              "reference": "What comes next: the handoff pack collects your decisions, the cited results and the limits for a reviewer. The chosen model, the linear regression, can also be exported as an Azure ML project: the export plan lists the files first and writes nothing. No Azure job or endpoint has ever been run from these exports: they are checked on this computer only."
             },
             {
               "index": 156,
