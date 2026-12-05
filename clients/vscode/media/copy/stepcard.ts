@@ -24,6 +24,7 @@
     // G-2: the counter is the Write sequence, "write N (Write sequence)", not the companion's "revision N".
     cited: (rev: any) => `numbers cited from the registered result · write ${rev} (Write sequence)`,
     citedNone: 'made-up example: no number of the study',
+    citedStudy: 'numbers of the study · hover a cited figure for its source',
     how: 'How to read it',
     trap: 'Watch out',
     others: (n: any) => `Other charts (${n})`,

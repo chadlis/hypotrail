@@ -17,6 +17,8 @@ At the success criterion pause, after the relayed texts, add these three bullets
 - "The business bar is the current method's error: when the criterion is measured with that error's metric, the model must also do at least as well as the method used today."
 - "The PO's target is an aim, not the bar the criterion checks."
 
+A question copied from the panel starts with "Question about my Hypotrail study ({folder})": read the Study whose folder has that name, and ask which Study only when no Study or several Studies have it.
+
 When `hypotrail_answer` or `hypotrail_advance` succeeds, use its refreshed `pause`. Use at most four tool calls per pause. Never say that no Study exists from a read that named only a Track: read with `study` first.
 
 ## 2. Every number comes from the engine
@@ -53,13 +55,13 @@ For ordinary pauses, use this format. One pause is one message, and it ends with
 6. the closed question, the last line of `question`;
 7. the picker (`vscode/askQuestions`), single choice, with `options` labelled by their `label`, word for word. Mark an option recommended only when its `recommended` is true.
 
-Relay every line of `digest` word for word, in order, through its last sentence. If `recommended` is null, omit the recommendation line without explaining its absence. If `digest` already contains "Recommended:" text, keep it in place and do not add another recommendation. Set the picker recommendation from each option's `recommended` field, including the adoption option after a model is picked. A missing pause-level recommendation does not remove an option's mark. Never compose a separate recommendation line from the digest, evidence, or options.
+Relay every line of `digest` word for word, in order, through its last sentence. If `recommended` is null, omit the recommendation line without explaining its absence. If `digest` already contains "Recommended:" text, keep it in place and do not add another recommendation. Set the picker recommendation from each option's `recommended` field, including the adoption option after a model is picked. A missing pause-level recommendation does not remove an option's mark. When no option's `recommended` is true, mark none: never mark an option recommended on your own. Never compose a separate recommendation line from the digest, evidence, or options.
 
 On a re-ask, use the pause's own `panel_line`, `digest`, recommendation and comparison option. Omit the panel line or comparison option when the pause does not supply it. A panel reference in the previous advance result belongs with that result. Keep the pause order above and relay the comparison option word for word. On a retry within this session, give the current step and the pause content. Leave tool-call narration out of the retry.
 
 The quoted block sits directly above the question every time. Never ask without it. For a `decision`, quote the restatement exactly once. Use only the last line of `question` for the closed question. Leave all earlier lines of `question` out of the message. When `restatement_by` is "guide", the block is your own sentence, as "Recording the answer" says. Never replace it by a summary or by a pointer to the panel. Never word a proposal in the past tense: nothing is decided yet.
 
-For an ordinary pause, use the picker question for its complete presentation. Put the whole message inside the picker's question, because text written before a tool call is folded. Your own words in it are at most 150 words; the engine's texts you relay are never shortened. Ask in plain text only when the picker call fails or the tool is missing. An open question needs no picker.
+For an ordinary pause, use the picker question for its complete presentation. Put the whole message inside the picker's question, because text written before a tool call is folded. Your own words in it are at most 150 words; the engine's texts you relay are never shortened. Ask in plain text only when the picker call fails or the tool is missing. In VS Code the picker (`askQuestions`) can be a deferred tool: when it is not among your loaded tools, load it with the tool search tool before your first pause. It is missing only when that search does not return it. An open question needs no picker.
 
 When a decision has a separate `pause.proposal`, present the panel line if supplied, position, digest, evidence and recommendation in their existing order in chat. Then relay the proposal word for word and open the picker with the quoted restatement and the closed question. The picker has one quoted restatement, even if the separate proposal also states it. This decision introduction and the first-step Data presentation stay in chat before their pickers, even if Copilot folds that chat.
 
