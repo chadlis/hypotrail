@@ -16120,6 +16120,522 @@
           ]
         }
       }
+    },
+    {
+      "ticket": 586,
+      "ownerDecision": "https://github.com/chadlis/hypotrail/issues/586",
+      "reason": "The owner's live demo on 2026-12-05 found that the copy button copies a learning question of the step, not the question \"The chat waits for\" shows, and the owner said it is not intended (\u00ab ok c pas voulu \u00bb, 2026-12-05). The button now copies the pause's question when the pause has one, so its label names that question where the twin's names its step's ready question. A step with no pause question keeps the twin's question. Provisional, owner sign-off at final review.",
+      "observations": {
+        "now": {
+          "01-discover_data current": [
+            {
+              "index": 43,
+              "buildIndex": 43,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"The data card is shown. Shall we move on to the prediction moment?\"",
+              "reference": "Copy \"What should I look at first in these data?\""
+            }
+          ],
+          "01-discover_data review": [
+            {
+              "index": 42,
+              "buildIndex": 42,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"What does the prediction moment change in my study?\""
+            }
+          ],
+          "02-prediction_time current": [
+            {
+              "index": 42,
+              "buildIndex": 42,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"What does the prediction moment change in my study?\""
+            }
+          ],
+          "02-prediction_time review": [
+            {
+              "index": 42,
+              "buildIndex": 42,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"How do I know a variable is available at prediction time?\""
+            }
+          ],
+          "03-feature_availability current": [
+            {
+              "index": 42,
+              "buildIndex": 42,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"How do I know a variable is available at prediction time?\""
+            }
+          ],
+          "03-feature_availability review": [
+            {
+              "index": 42,
+              "buildIndex": 42,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"Why split the data before exploring it?\""
+            }
+          ],
+          "04-split current": [
+            {
+              "index": 42,
+              "buildIndex": 42,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"Why split the data before exploring it?\""
+            }
+          ],
+          "04-split review": [
+            {
+              "index": 43,
+              "buildIndex": 43,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"When should one big miss count more than several small ones?\""
+            }
+          ],
+          "05-error_metric current": [
+            {
+              "index": 43,
+              "buildIndex": 43,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"When should one big miss count more than several small ones?\""
+            }
+          ],
+          "05-error_metric review": [
+            {
+              "index": 39,
+              "buildIndex": 39,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"How do I choose a success criterion before seeing a model?\""
+            }
+          ],
+          "06-success_criterion current": [
+            {
+              "index": 39,
+              "buildIndex": 39,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"How do I choose a success criterion before seeing a model?\""
+            }
+          ],
+          "07-structural_eda review": [
+            {
+              "index": 56,
+              "buildIndex": 56,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"What changed for this preparation, and what depends on it?\""
+            }
+          ],
+          "08-preprocessing current": [
+            {
+              "index": 56,
+              "buildIndex": 56,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"What changed for this preparation, and what depends on it?\""
+            }
+          ],
+          "09-train_eda current": [
+            {
+              "index": 55,
+              "buildIndex": 55,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"The exploration's charts are shown. Shall we move on to the models?\"",
+              "reference": "Copy \"What can I read in the exploration without fooling myself?\""
+            }
+          ],
+          "09-train_eda review": [
+            {
+              "index": 58,
+              "buildIndex": 58,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"How do I choose the variants to compare?\""
+            }
+          ],
+          "10-models current": [
+            {
+              "index": 58,
+              "buildIndex": 58,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"How do I choose the variants to compare?\""
+            }
+          ],
+          "10-models review": [
+            {
+              "index": 58,
+              "buildIndex": 58,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"How do I choose the variants to compare?\""
+            }
+          ],
+          "11-model_variant current": [
+            {
+              "index": 58,
+              "buildIndex": 58,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"How do I choose the variants to compare?\""
+            }
+          ],
+          "12-model_choice current": [
+            {
+              "index": 55,
+              "buildIndex": 55,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"How do I choose between these configurations?\""
+            }
+          ],
+          "12-model_choice review": [
+            {
+              "index": 31,
+              "buildIndex": 39,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"What does opening the final test change?\""
+            }
+          ],
+          "13-final_test current": [
+            {
+              "index": 39,
+              "buildIndex": 39,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"What does opening the final test change?\""
+            }
+          ]
+        },
+        "document": {
+          "01-discover_data": [
+            {
+              "index": 109,
+              "buildIndex": 109,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"The data card is shown. Shall we move on to the prediction moment?\"",
+              "reference": "Copy \"What should I look at first in these data?\""
+            }
+          ],
+          "02-prediction_time": [
+            {
+              "index": 83,
+              "buildIndex": 80,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"What does the prediction moment change in my study?\""
+            }
+          ],
+          "03-feature_availability": [
+            {
+              "index": 83,
+              "buildIndex": 80,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"How do I know a variable is available at prediction time?\""
+            }
+          ],
+          "04-split": [
+            {
+              "index": 83,
+              "buildIndex": 80,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"Why split the data before exploring it?\""
+            }
+          ],
+          "05-error_metric": [
+            {
+              "index": 84,
+              "buildIndex": 81,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"When should one big miss count more than several small ones?\""
+            }
+          ],
+          "06-success_criterion": [
+            {
+              "index": 80,
+              "buildIndex": 77,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"How do I choose a success criterion before seeing a model?\""
+            }
+          ],
+          "08-preprocessing": [
+            {
+              "index": 97,
+              "buildIndex": 94,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"What changed for this preparation, and what depends on it?\""
+            }
+          ],
+          "09-train_eda": [
+            {
+              "index": 96,
+              "buildIndex": 93,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"The exploration's charts are shown. Shall we move on to the models?\"",
+              "reference": "Copy \"What can I read in the exploration without fooling myself?\""
+            }
+          ],
+          "10-models": [
+            {
+              "index": 99,
+              "buildIndex": 96,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"How do I choose the variants to compare?\""
+            }
+          ],
+          "11-model_variant": [
+            {
+              "index": 99,
+              "buildIndex": 96,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"How do I choose the variants to compare?\""
+            }
+          ],
+          "12-model_choice": [
+            {
+              "index": 96,
+              "buildIndex": 96,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"How do I choose between these configurations?\""
+            }
+          ],
+          "13-final_test": [
+            {
+              "index": 80,
+              "buildIndex": 77,
+              "anchor": "now",
+              "check": "text",
+              "build": "Copy \"Do you adopt this decision?\"",
+              "reference": "Copy \"What does opening the final test change?\""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "ticket": 588,
+      "ownerDecision": "https://github.com/chadlis/hypotrail/issues/588",
+      "reason": "The owner's live demo on 2026-12-05 found the line \"made-up example: no number of the study\" under real figures of the Study (#588 item 1). The twin shows that line whenever a question has no single recorded result, even when its reading cites figures of the Study's declaration or of the engine. The build keeps that line for an illustration and for a reading that cites no figure, and shows \"numbers of the study \u00b7 the source of each one is in its hover\" for a reading that cites figures with no single recorded result. Provisional, owner sign-off at final review.",
+      "observations": {
+        "now": {
+          "01-discover_data current": [
+            {
+              "index": 176,
+              "buildIndex": 71,
+              "anchor": "now",
+              "check": "text",
+              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "reference": "made-up example: no number of the study"
+            }
+          ],
+          "01-discover_data review": [
+            {
+              "index": 117,
+              "buildIndex": 117,
+              "anchor": "now",
+              "check": "text",
+              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "reference": "made-up example: no number of the study"
+            }
+          ],
+          "02-prediction_time current": [
+            {
+              "index": 117,
+              "buildIndex": 117,
+              "anchor": "now",
+              "check": "text",
+              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "reference": "made-up example: no number of the study"
+            }
+          ],
+          "02-prediction_time review": [
+            {
+              "index": 145,
+              "buildIndex": 145,
+              "anchor": "now",
+              "check": "text",
+              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "reference": "made-up example: no number of the study"
+            }
+          ],
+          "03-feature_availability current": [
+            {
+              "index": 145,
+              "buildIndex": 145,
+              "anchor": "now",
+              "check": "text",
+              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "reference": "made-up example: no number of the study"
+            }
+          ],
+          "03-feature_availability review": [
+            {
+              "index": 102,
+              "buildIndex": 79,
+              "anchor": "now",
+              "check": "text",
+              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "reference": "made-up example: no number of the study"
+            },
+            {
+              "index": 180,
+              "buildIndex": 157,
+              "anchor": "now",
+              "check": "text",
+              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "reference": "made-up example: no number of the study"
+            }
+          ],
+          "04-split current": [
+            {
+              "index": 102,
+              "buildIndex": 79,
+              "anchor": "now",
+              "check": "text",
+              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "reference": "made-up example: no number of the study"
+            },
+            {
+              "index": 180,
+              "buildIndex": 157,
+              "anchor": "now",
+              "check": "text",
+              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "reference": "made-up example: no number of the study"
+            }
+          ],
+          "12-model_choice review": [
+            {
+              "index": 88,
+              "buildIndex": 75,
+              "anchor": "now",
+              "check": "text",
+              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "reference": "made-up example: no number of the study"
+            }
+          ],
+          "13-final_test current": [
+            {
+              "index": 96,
+              "buildIndex": 75,
+              "anchor": "now",
+              "check": "text",
+              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "reference": "made-up example: no number of the study"
+            }
+          ]
+        },
+        "document": {
+          "01-discover_data": [
+            {
+              "index": 242,
+              "buildIndex": 137,
+              "anchor": "now",
+              "check": "text",
+              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "reference": "made-up example: no number of the study"
+            }
+          ],
+          "02-prediction_time": [
+            {
+              "index": 158,
+              "buildIndex": 155,
+              "anchor": "now",
+              "check": "text",
+              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "reference": "made-up example: no number of the study"
+            }
+          ],
+          "03-feature_availability": [
+            {
+              "index": 186,
+              "buildIndex": 183,
+              "anchor": "now",
+              "check": "text",
+              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "reference": "made-up example: no number of the study"
+            }
+          ],
+          "04-split": [
+            {
+              "index": 143,
+              "buildIndex": 117,
+              "anchor": "now",
+              "check": "text",
+              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "reference": "made-up example: no number of the study"
+            },
+            {
+              "index": 221,
+              "buildIndex": 195,
+              "anchor": "now",
+              "check": "text",
+              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "reference": "made-up example: no number of the study"
+            }
+          ],
+          "13-final_test": [
+            {
+              "index": 137,
+              "buildIndex": 113,
+              "anchor": "now",
+              "check": "text",
+              "build": "numbers of the study \u00b7 the source of each one is in its hover",
+              "reference": "made-up example: no number of the study"
+            }
+          ]
+        }
+      }
     }
   ]
 }

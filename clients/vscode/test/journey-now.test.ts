@@ -117,7 +117,7 @@ test("on every sealed screen, the whole document differs from the twin's only by
   assertT29AcceptedDifferences("document", views);
 });
 
-test("the copy button writes the clipboard and starts no CLI process", async (t) => {
+test("the copy button copies the question the chat waits for, writes the clipboard and starts no CLI process", async (t) => {
   if (!hasChrome(t, "The copy button")) return;
   const [study] = workspace(t, ["study-mpg"]);
   activate({ subscriptions: [] } as never);
@@ -128,7 +128,7 @@ test("the copy button writes the clipboard and starts no CLI process", async (t)
   assert.ok(address);
   const page = await livePage(t, address, panel, panel.documents[0], 420, 700);
   await until(page.evaluate, `document.querySelector('[data-chat-block] button.ht-copy')`);
-  assert.equal(await page.evaluate(`document.querySelector('[data-chat-block] button.ht-copy').textContent`), 'Copy "Why split the data before exploring it?"');
+  assert.equal(await page.evaluate(`document.querySelector('[data-chat-block] button.ht-copy').textContent`), 'Copy "Do you adopt this decision?"');
   const before = calls.length;
   await page.evaluate(`document.querySelector('[data-chat-block] button.ht-copy').click()`);
   await until(page.evaluate, `document.querySelector('[data-copied]') && document.querySelector('[data-notice]')`);
@@ -137,7 +137,7 @@ test("the copy button writes the clipboard and starts no CLI process", async (t)
   assert.deepEqual(written, [[
     "Question about my Hypotrail study (study-mpg), write 8 (Write sequence).",
     "About: step split (Split the data before exploring it, current).",
-    "My question: Why split the data before exploring it?",
+    "My question: Do you adopt this decision?",
     "This is a question, not a confirmation of anything.",
   ].join("\n")]);
   assert.equal(await page.evaluate(`document.querySelector('[data-notice]').textContent`), "Copied. Paste it into the chat with your assistant.");

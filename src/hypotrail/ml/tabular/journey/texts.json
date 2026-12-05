@@ -1615,6 +1615,7 @@
           ]
         },
         "citedNone": "made-up example: no number of the study",
+        "citedStudy": "numbers of the study · the source of each one is in its hover",
         "how": "How to read it",
         "trap": "Watch out",
         "others": {
