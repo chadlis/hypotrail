@@ -41,7 +41,7 @@ test("the extension registers exactly the commands the manifest contributes, and
   assert.equal(stub.callsOf("registerUriHandler").length, 1);
 });
 
-test("with one Study the command opens one panel, with no pick, and its options are the four values", async (t) => {
+test("with one Study the command opens one panel, with no pick, and its options are the five values", async (t) => {
   activated();
   workspace(t, ["bike"]);
   await runCommand();
@@ -49,12 +49,13 @@ test("with one Study the command opens one panel, with no pick, and its options 
   const created = stub.callsOf("createWebviewPanel");
   assert.equal(created.length, 1);
   const options = created[0].args[3] as Record<string, unknown>;
-  assert.deepEqual(Object.keys(options).sort(), ["enableCommandUris", "enableForms", "enableScripts", "localResourceRoots"]);
+  assert.deepEqual(Object.keys(options).sort(), ["enableCommandUris", "enableFindWidget", "enableForms", "enableScripts", "localResourceRoots"]);
   assert.equal(options.enableScripts, true);
   assert.equal(options.enableCommandUris, false);
   assert.equal(options.enableForms, false);
+  assert.equal(options.enableFindWidget, true);
   assert.deepEqual(options.localResourceRoots, []);
-  assert.deepEqual(contract.panel_options, ["enableScripts=true", "enableCommandUris=false", "enableForms=false", "localResourceRoots=[]"]);
+  assert.deepEqual(contract.panel_options, ["enableScripts=true", "enableCommandUris=false", "enableForms=false", "enableFindWidget=true", "localResourceRoots=[]"]);
   closeAll();
 });
 
