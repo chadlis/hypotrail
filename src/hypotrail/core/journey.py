@@ -88,6 +88,8 @@ class PauseContext(TypedDict, total=False):
     value_unchanged: bool
     reconfirm_question: str
     review: bool
+    # The value is not the one the step's rule recommends: "I adopt this decision" is not marked recommended (#588 item 3).
+    unrecommended: bool
     restatement_by: Literal["guide"]
     alternatives: list[Choice]
     choice_max: int
@@ -311,7 +313,7 @@ def pause(step_view: Mapping, revision: str, context: PauseContext) -> dict:
             question = restatement + suffix
         else:
             question = [*restatement, {"text": suffix}]
-        options = _options(("adopt", "change", "explain"), None if context.get("review") else "adopt")
+        options = _options(("adopt", "change", "explain"), None if context.get("review") or context.get("unrecommended") else "adopt")
         options[0]["description"] = restatement
         # The values "Change something" offers instead (spec v2 §4.1, OD-1 A′); a pick records nothing.
         choices = [dict(choice) for choice in context.get("alternatives", ())]

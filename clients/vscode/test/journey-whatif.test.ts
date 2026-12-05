@@ -35,12 +35,16 @@ test("the What if drawer reads once and changing models redraws saved prediction
       { configuration: "linear", predicted: [2, 4], comparison: {
         id: "comparison-linear", level: 0.95, mae: {point: 0, low: 0, high: 0.5},
         difference: {point: -1, low: -1, high: -0.5},
-      }, by_feature: [{column: "weight", groups: [{value: "1800", n: 2, mean_residual: 0, mae: 0}]}] },
+      }, by_feature: [{column: "weight", groups: [{value: "1800", n: 2, mean_residual: 0, mae: 0},
+        {value: "2400", n: 1, small_cell: true}]}] },
     ],
   } }]);
   await until(page.evaluate, `${drawer}?.querySelector('[data-paired-mae]')`);
   assert.match(await page.evaluate(`${drawer}.querySelector('[data-paired-mae]').textContent`), /Paired difference of MAE/);
   assert.match(await page.evaluate(`${drawer}.querySelector('[data-grouped-residuals]').textContent`), /weight.*1800/);
+  // A small group draws its label with the catalog's small-cell word (#584: it used to stop the drawer).
+  assert.equal(await page.evaluate(`${drawer}.textContent.includes("could not be read")`), false);
+  assert.ok(await page.evaluate(`${drawer}.querySelector('[data-bias="weight"] [data-small="true"] text')`));
   assert.equal(await page.evaluate(`${drawer}.textContent.includes("Ask the agent to propose this model")`), false);
   await page.evaluate(`${drawer}.querySelector('input[value="1"]').click()`);
   await until(page.evaluate, `${drawer}.querySelector('[data-replay-summary]').textContent.includes("1.00")`);

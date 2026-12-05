@@ -38,7 +38,7 @@ test("the panel command routes a journey-capable Study to one guarded document",
   assert.ok(document.includes('<div id="app"></div>'));
   assert.ok(!document.includes(snapshot.pause.question));
   assert.deepEqual(cspProblems(document), []);
-  assert.deepEqual(panel.options, { enableScripts: true, enableCommandUris: false, enableForms: false, localResourceRoots: [] });
+  assert.deepEqual(panel.options, { enableScripts: true, enableCommandUris: false, enableForms: false, enableFindWidget: true, localResourceRoots: [] });
 
   for (const message of [
     { v: 2, type: "unknown" },

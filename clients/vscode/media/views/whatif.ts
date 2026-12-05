@@ -123,15 +123,15 @@
         'data-literal': 'axis', text: '0' }),
     ]);
     // Lesson style (R30): the group predicted the most too low and the most too high.
-    const R = HT.copy.lesson.concl;
+    const concl = HT.copy.lesson.concl;
     const known = items.filter(i => i.raw !== null && i.raw !== undefined);
     const read = known.some(i => !i.small) ? known.filter(i => !i.small) : known;
     const hi = read.length ? read.reduce((a, b) => (b.value > a.value ? b : a)) : null;
     const lo = read.length ? read.reduce((a, b) => (b.value < a.value ? b : a)) : null;
     return ctx.components.figure(container, {
       title, chart,
-      reading: { kind: 'points', concl: !hi || !lo ? null : hi !== lo ? R.points(hi.label, HT.components.quote(hi.valueText), lo.label,
-        HT.components.quote(lo.valueText)) : R.one(hi.label, HT.components.quote(hi.valueText)), steps: HT.copy.lesson.whatifBias },
+      reading: { kind: 'points', concl: !hi || !lo ? null : hi !== lo ? concl.points(hi.label, HT.components.quote(hi.valueText), lo.label,
+        HT.components.quote(lo.valueText)) : concl.one(hi.label, HT.components.quote(hi.valueText)), steps: HT.copy.lesson.whatifBias },
       columns: [{ key: 'label', label: '' }, { key: 'value', label: '' }, { key: 'small', label: '' }],
       rows: items.map(i => ({ label: i.label, value: i.valueText, small: i.small ? HT.copy.core.small : '' })),
     });

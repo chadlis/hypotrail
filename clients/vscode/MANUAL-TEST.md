@@ -9,7 +9,7 @@ Record each run in the gate's issue, one line per item: pass, fail (with what yo
 1. `uv sync --locked --all-extras` at the checkout root; `npm ci && npm run compile` in `clients/vscode/`.
 2. Make an Auto MPG Study **outside the repository**, in a folder whose path holds a space, for example `~/hypotrail studies/mpg`: `uv run python -m hypotrail init --workload auto_mpg --memberships-file /path/to/private/assignment.csv --study "<folder>"`. Make a Bike Study beside it.
 3. Install the extension from `clients/vscode/` (`Developer: Install Extension from Location...`) and open the folder of the Studies.
-4. Copy `clients/vscode/hypotrail-guide.agent.md` to the workspace's `.github/agents/` and select "Hypotrail Guide" in Copilot Chat.
+4. Copy `clients/vscode/hypotrail-guide.agent.md` to the workspace's `.github/agents/` and select "Hypotrail Guide" in Copilot Chat. It is not under the "Interactive" mode menu: pick it in the agent selector at the bottom of the chat input, next to "+". "Configure Custom Agents" lists it too.
 5. Do every item marked "themes" in Dark Modern, Light Modern, Dark High Contrast and Light High Contrast.
 
 ## Opening and routing

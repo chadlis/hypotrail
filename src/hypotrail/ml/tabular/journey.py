@@ -1809,18 +1809,30 @@ def _model_choice_pause(study, declaration, steps, choice, value, measure, copy)
     # The old engine's fixed texts are used word for word; a model without one is restated by the guide in the chat
     # (owner decision "A", chadlis/hypotrail#75 comment 7282959254, which lifts D-630).
     restatement = restatements.get(value)
+    picked = None
+    if value == late.LINEAR and restatement is not None:
+        picked = (comparison.selection(study, cited, metric=measure).get("one_se") or {}).get("pick")
+    elif restatement is not None and value != late.BASELINE:
+        # Only to know whether the rule picks this model: a read that fails keeps the twin's mark, as before #588.
+        try:
+            picked = (comparison.selection(study, cited, metric=measure).get("one_se") or {}).get("pick")
+        except Exception:
+            picked = None
     if value == late.LINEAR and restatement is not None:
         # The approved sentence claims the one-standard-error pick and the criterion met on the development rows.
         criterion = applied_criterion(declaration, steps)
         linear = next(record for record in late_records(study) if record["comparison_id"] == choice["by_candidate"][late.LINEAR])
-        picked = (comparison.selection(study, cited, metric=measure).get("one_se") or {}).get("pick")
         if picked != late.LINEAR or criterion_assessment(criterion, linear, configuration=late.LINEAR)["status"] != "met":
             restatement = None
     if restatement is None:
         context, templates = _guide_restated(value, cited)
         return context, {**templates, "explain": explain, "_resolver": resolver}
+    # The twin marked "I adopt this decision" recommended for every model; the owner's demo found it marked on a candidate
+    # the one-standard-error rule did not pick (#588 item 3). A candidate keeps the mark only when the rule picks it; the
+    # mean baseline, which the rule does not rank, keeps the twin's mark.
+    unrecommended = value != late.BASELINE and picked is not None and picked != value
     return (
-        {"restatement": restatement, "cited_ids": cited},
+        {"restatement": restatement, "cited_ids": cited, **({"unrecommended": True} if unrecommended else {})},
         {
             "value": {"id": value, "words": restatement}, "proposal": _guided_proposal(_MODEL_CHOICE, restatement, copy),
             "explain": explain, "_resolver": resolver,
