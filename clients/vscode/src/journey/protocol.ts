@@ -72,6 +72,11 @@ export function protocolFactory() {
       view_data: { view, revision, currency, model, resultId: optional(resultId) },
       load_error: { view: nullable(view), message: text(), detail: text() },
       busy: { busy: boolean, op: oneOf(...WRITE_OPS, "read"), target: optional(nullable(text())) },
+      // The chat's planned work while it runs (#589): command `index` of `total` of the step; `running: false` clears it.
+      progress: {
+        running: boolean, index: optional(integer(1)), total: optional(integer(1)), stepN: optional(nullable(integer(1))),
+        stepsTotal: optional(nullable(integer(1))), stepName: optional(nullable(text())), command: optional(text()),
+      },
       outcome: {
         op: oneOf(...WRITE_OPS), kind: oneOf("ok", "ok_with_problems", "not_promoted", "refused", "failed", "invalid", "cancelled"),
         target: optional(nullable(text())), revision: optional(nullable(revision)), exitCode: optional(nullable(integer())), message: optional(text()),

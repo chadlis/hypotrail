@@ -2,7 +2,8 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import contract from "../contract.json";
-import { advanceJourney, checkoutRoot, newRequestId, readJourney, type Outcome } from "./bridge";
+import { advanceJourney, checkoutRoot, newRequestId, readJourney, type AdvanceProgress, type Outcome } from "./bridge";
+import { showAdvanceProgress } from "./panel";
 import { studyOf } from "./tools";
 
 type AdvanceInput = { study?: unknown; read_sequence?: unknown };
@@ -46,6 +47,30 @@ function planText(read: Record<string, unknown>): string {
   return lines.every((line) => typeof line === "string") ? lines.join("") : "";
 }
 
+// The step and its planned commands, as the read gives them: "Step 9/14 · Exploration: 14 planned commands".
+function stepLabel(read: Record<string, unknown>): string {
+  const steps = record(read.steps);
+  const current = record(steps?.current);
+  const row = (Array.isArray(steps?.list) ? steps.list : []).map(record).find((each) => each?.step === current?.step);
+  const name = typeof row?.name === "string" ? row.name : typeof current?.step === "string" ? current.step : "";
+  const n = typeof current?.n === "number" ? current.n : row?.n;
+  const total = steps?.total;
+  return typeof n === "number" && typeof total === "number" ? `Step ${n}/${total} · ${name}` : name;
+}
+
+function plannedCount(read: Record<string, unknown>): number {
+  const pause = record(read.pause);
+  const work = record(pause === undefined ? record(record(read.steps)?.current)?.work : pause.then);
+  return Array.isArray(work?.commands) ? work.commands.length : 0;
+}
+
+/** "Step 9/14 · Exploration · command 3 of 14: explore --analysis=mean_by --column=cylinders" (#589). */
+export function progressLine(progress: AdvanceProgress): string {
+  const step = progress.stepN !== null && progress.stepsTotal !== null ? `Step ${progress.stepN}/${progress.stepsTotal}` : "";
+  const head = [step, progress.stepName ?? ""].filter((part) => part !== "").join(" · ");
+  return `${head ? `${head} · ` : ""}command ${progress.index} of ${progress.total}: ${progress.command}`;
+}
+
 function relay(object: Record<string, unknown>): string {
   const progress = (Array.isArray(object.ran) ? object.ran : [])
     .map((item: unknown) => record(item)?.line)
@@ -71,11 +96,32 @@ export const advanceTool: vscode.LanguageModelTool<AdvanceInput> = {
     }
     const plan = planText(read.object);
     if (plan === "") throw new Error(refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered."));
-    return { confirmationMessages: { title: "Advance the Hypotrail Study?", message: plan } };
+    const count = plannedCount(read.object);
+    const label = stepLabel(read.object);
+    return {
+      // Shown in the chat while the work runs (#589).
+      invocationMessage: `${label ? `${label}: ` : ""}running ${count} planned command${count === 1 ? "" : "s"}…`,
+      confirmationMessages: { title: "Advance the Hypotrail Study?", message: plan },
+    };
   },
   async invoke(options) {
     const input = await checked(options.input);
-    const text = "refusal" in input ? input.refusal : response(await advanceJourney(ROOT, input.study, input.readSequence, newRequestId()));
-    return new vscode.LanguageModelToolResult([new vscode.LanguageModelTextPart(text)]);
+    if ("refusal" in input) return new vscode.LanguageModelToolResult([new vscode.LanguageModelTextPart(input.refusal)]);
+    const study = input.study;
+    // Command n of N, beside the chat while it runs and in the open panel of the Study (#589).
+    const outcome = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Hypotrail" }, async (shown) => {
+      let done = 0;
+      try {
+        return await advanceJourney(ROOT, study, input.readSequence, newRequestId(), (progress) => {
+          const increment = Math.max(0, ((progress.index - 1 - done) / progress.total) * 100);
+          done = progress.index - 1;
+          shown.report({ message: progressLine(progress), increment });
+          showAdvanceProgress(study, progress);
+        });
+      } finally {
+        showAdvanceProgress(study, null);
+      }
+    });
+    return new vscode.LanguageModelToolResult([new vscode.LanguageModelTextPart(response(outcome))]);
   },
 };

@@ -376,3 +376,8 @@ body.vscode-high-contrast *, body.vscode-high-contrast-light * { text-shadow: no
   .ht-hbars .ht-bar.ht-ref, .ht-zero .ht-zero-bar > i { background: GrayText; forced-color-adjust: none; }
   :focus-visible { outline: 2px solid Highlight; }
 }
+
+/* #589: facts the engine runs on with ";", shown as a bulleted list. */
+.ht-listlead { display: block; }
+ul.ht-listed { margin: 2px 0 4px; padding-left: 1.2em; }
+ul.ht-listed li { margin: 1px 0; }

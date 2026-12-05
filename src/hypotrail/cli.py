@@ -1780,6 +1780,28 @@ def _advance_child(arguments):
     return error.exit_code, {"ok": False, "error": error.to_dict()}
 
 
+ADVANCE_PROGRESS_PREFIX = "hypotrail-progress "
+# A client that shows the planned work as it runs asks for its progress lines with this variable set to "1".
+ADVANCE_PROGRESS_ENV = "HYPOTRAIL_PROGRESS"
+
+
+def _advance_progress(index, total, step, row, steps_total, command):
+    """One line on stderr before each planned command starts, when the client asks: it shows "command n of N" (#589).
+
+    Stderr decides nothing (the outcome stays the JSON on stdout); a client that does not ask gets no line.
+    """
+    if os.environ.get(ADVANCE_PROGRESS_ENV) != "1":
+        return
+    line = {
+        "index": index, "total": total, "step": step, "step_n": row.get("n"), "steps_total": steps_total,
+        "step_name": row.get("name"), "command": " ".join(command),
+    }
+    try:
+        print(ADVANCE_PROGRESS_PREFIX + json.dumps(line, ensure_ascii=False), file=sys.stderr, flush=True)
+    except (OSError, ValueError):
+        pass  # A closed stderr never stops the advance.
+
+
 def _advance_exploration_matches(record, values, written, expected):
     from hypotrail.core import study_write
     from hypotrail.ml.tabular.explore import TARGET_ANALYSES
@@ -1904,6 +1926,7 @@ def _advance_journey_steps(args, *, automatic_progress=False):
     sequence, previous, assessed = args.read_sequence, {}, []
     ran, details = [], []
     not_run = planned[start:]
+    step_row = next((row for row in (view.get("steps") or {}).get("list", []) if row.get("step") == current.get("step")), {})
     error, exit_code = None, EXIT_OK
     refused = None
     for index, plan in enumerate(not_run, start):
@@ -1938,6 +1961,10 @@ def _advance_journey_steps(args, *, automatic_progress=False):
                 *prefix, f"--study={args.study}", *(f"{name}={value}" for name, value in values.items()),
                 f"--read-sequence={sequence}", "--json",
             ]
+            _advance_progress(
+                index + 1, len(planned), current.get("step"), step_row, (view.get("steps") or {}).get("total"),
+                [*prefix, *(f"{name}={value}" for name, value in values.items() if name != "--request-id")],
+            )
             exit_code, reply = _advance_child(arguments)
             started = True
             not_run = planned[index + 1:]

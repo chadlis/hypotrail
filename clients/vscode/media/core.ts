@@ -24,7 +24,7 @@
   // The keys that belong to one study (decision CR.2): dropped when `init` names another.
   const STUDY_KEYS = ["askDraft", "folds", "scroll", "focus", "whatif"];
   // Messages the frame handles itself; the others (learn_state) are only forwarded to the views' onMessage.
-  const CORE_TYPES = ["init", "snapshot", "view_data", "load_error", "busy", "outcome", "notice", "navigate"];
+  const CORE_TYPES = ["init", "snapshot", "view_data", "load_error", "busy", "progress", "outcome", "notice", "navigate"];
   const FOCUSABLE = 'button, summary, select, input, textarea, [tabindex="0"], [tabindex="-1"][data-anchor]';
 
   type Ui = Record<string, any>;
@@ -33,7 +33,7 @@
   const diagnostics = { dropped: 0, ignored: 0 };
   const state: Record<string, any> = {
     init: { stage: "v0", reviewer: false, learningLayer: true, chatInsert: false, task: null, language: "auto", panelContract: null, surface: "panel" },
-    snapshot: null, data: {}, errors: {}, busy: null, outcomes: {}, lastOutcome: null,
+    snapshot: null, data: {}, errors: {}, busy: null, progress: null, outcomes: {}, lastOutcome: null,
     loadError: null, notice: null, lastRead: null, requested: {}, pendingNav: null, popover: null, copied: null,
     epoch: 0, loadEpoch: {},
   };
@@ -87,7 +87,52 @@
   function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: JourneyAttributes = {}, children: JourneyChild[] = []): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
     setAttrs(node, attrs, false);
-    return append(node, children);
+    append(node, children);
+    if (tag === "p") listParagraph(node);
+    return node;
+  }
+
+  /**
+   * #589 (owner, 2026-12-05): facts that run on with ";" are listed as bullets, in the same words. Splits at a ";"
+   * outside brackets and quotes: the sentences before the run lead it, the sentences after its last fact follow it.
+   * A run is three facts or more, or two announced by a colon.
+   */
+  function listed(text: string): { lead: string; items: string[]; tail: string } | null {
+    const cuts: number[] = [];
+    let depth = 0;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if ("([{«“".includes(ch)) depth++;
+      else if (")]}»”".includes(ch)) depth = Math.max(0, depth - 1);
+      else if (depth === 0 && ch === ";" && text[i + 1] === " ") cuts.push(i);
+    }
+    if (!cuts.length) return null;
+    const head = text.slice(0, cuts[0]);
+    // The lead: the sentences before the one the run starts in, or the words before a colon of that sentence.
+    const sentence = Math.max(head.lastIndexOf(". "), head.lastIndexOf("? "));
+    const colon = head.indexOf(": ", sentence + 1);
+    const leadEnd = colon >= 0 ? colon + 1 : sentence >= 0 ? sentence + 1 : 0;
+    const pieces = [text.slice(leadEnd, cuts[0]), ...cuts.map((cut, k) => text.slice(cut + 2, k + 1 < cuts.length ? cuts[k + 1] : undefined))];
+    // The tail: the sentences after the one the run ends in.
+    const last = pieces[pieces.length - 1];
+    const stop = last.search(/[.?] (?=[A-Z«“])/);
+    const tail = stop >= 0 ? last.slice(stop + 2) : "";
+    if (stop >= 0) pieces[pieces.length - 1] = last.slice(0, stop + 1);
+    const items = pieces.map((piece) => piece.trim()).filter(Boolean);
+    // A run: three facts or more, or two after a colon that announces them. One ";" between two clauses stays a sentence.
+    return items.length >= (colon >= 0 ? 2 : 3) ? { lead: text.slice(0, leadEnd).trim(), items, tail: tail.trim() } : null;
+  }
+
+  /** A paragraph of plain text whose facts run on with ";" becomes its lead, a bulleted list and its tail. */
+  function listParagraph(node: HTMLElement): void {
+    if (node.childNodes.length === 0 || [...node.childNodes].some((child) => child.nodeType !== Node.TEXT_NODE)) return;
+    const parts = listed(node.textContent || "");
+    if (!parts) return;
+    node.textContent = "";
+    node.setAttribute("data-listed", String(parts.items.length));
+    if (parts.lead) node.appendChild(el("span", { className: "ht-listlead", text: parts.lead }));
+    node.appendChild(el("ul", { className: "ht-listed" }, parts.items.map((item) => el("li", { text: item }))));
+    if (parts.tail) node.appendChild(el("span", { className: "ht-listlead", text: parts.tail }));
   }
 
   /** An SVG element; geometry by attributes, colour by palette name. */
@@ -548,6 +593,8 @@
       data: (name: string) => state.data[name] || null,
       error: (name: string) => state.errors[name] || null,
       busy: Boolean(state.busy), busyOp: state.busy ? state.busy.op : null, busyTarget: state.busy ? state.busy.target : null,
+      // The chat's planned work while it runs (#589), else null.
+      progress: () => state.progress,
       send, load: (name: string, extra?: Record<string, unknown>) => send({ type: "load", view: name, ...(extra || {}) }),
       wanted: (name: string) => Boolean(state.requested[`${name}@${version()}`]) && !state.errors[name],
       /** Ask for a data view once per version (CR.1); a closed fold never calls it. */
@@ -742,6 +789,10 @@
         else state.errors[m.view] = { message: m.message, detail: m.detail };
         break;
       case "busy": state.busy = m.busy ? { op: m.op, target: m.target || null } : null; break;
+      case "progress":
+        state.progress = m.running ? { index: m.index, total: m.total, stepN: m.stepN ?? null, stepsTotal: m.stepsTotal ?? null,
+          stepName: m.stepName ?? null, command: m.command || "" } : null;
+        break;
       case "outcome":
         state.lastOutcome = m;
         if (m.target) state.outcomes[m.target] = m;
@@ -776,6 +827,11 @@
     restoring = ui.scroll !== undefined || ui.focus !== undefined;
     keep();
     root = document.getElementById("app");
+    // #589: a zoomed chart (components/interactive.ts) keeps its level when a read or a fold draws it again.
+    if (root && typeof MutationObserver === "function" && Hypotrail.components && typeof Hypotrail.components.restoreZoom === "function") {
+      const restore = Hypotrail.components.restoreZoom as (node: ParentNode) => void;
+      new MutationObserver(() => { if (root) restore(root); }).observe(root, { childList: true, subtree: true });
+    }
     window.addEventListener("message", onMessage);
     window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("toggle", onToggle, true);
@@ -798,7 +854,7 @@
   const registered = (): { name: string; stage: string }[] => views.map((view) => ({ name: view.name, stage: view.stage }));
 
   Object.assign(Hypotrail, {
-    el, svg, wordsArea, register, send, modal, tooltip, navigate, renderOutcome, start, PALETTE, SVG_NS, STAGES,
+    el, svg, listed, wordsArea, register, send, modal, tooltip, navigate, renderOutcome, start, PALETTE, SVG_NS, STAGES,
     diagnostics, registered, _state: state, fresh, version, language, LANGUAGES, THEMES,
     fold, currentPage: pageModel, theme, highContrast, foldOpen: isOpen, setFold, rerender: () => render(),
   });
