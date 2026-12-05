@@ -24,6 +24,8 @@ export type JourneyOptions = {
   study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void>;
   openDelivery?: (receipt: string, fileName: string) => Promise<boolean>;
   write?: (operation: PanelWrite, revision: number) => Promise<Outcome | undefined>;
+  // Records step 1's counted sample (`explore --analysis=data_card`) at the given Write sequence.
+  recordSample?: (revision: number) => Promise<Outcome | undefined>;
   reviewer?: boolean;
   switchStudy?: () => Promise<void>;
   learningLayer?: boolean;
@@ -45,7 +47,7 @@ export function journeyReceiver(
   first: Outcome,
   read: (since?: number) => Promise<Outcome>,
   post: (message: PanelMessage) => void,
-  { study, themes, clipboard, readView, openDelivery, write, reviewer = false, switchStudy, learningLayer: layer, store: learnStore }: JourneyOptions = {},
+  { study, themes, clipboard, readView, openDelivery, write, recordSample, reviewer = false, switchStudy, learningLayer: layer, store: learnStore }: JourneyOptions = {},
 ): JourneyReceiver {
   let learningLayer = layer !== false;
   let ready = false;
@@ -57,6 +59,7 @@ export function journeyReceiver(
   let reading: Promise<void> | null = null;
   let again = false;
   let writing = false;
+  let sampleAsked = false;
 
   function theme(): string {
     const kept = themes?.get(THEME_KEY);
@@ -142,8 +145,24 @@ export function journeyReceiver(
       if (view === "evidence" && result.outcome === "success") model = chartEvidence(answer.object, result.object);
       if (view === "whatif") model = answer.object.whatif as Record<string, unknown> ?? {};
       send("view_data", { view, revision, model });
+      if (view === "data") void drawSample(answer.object, revision);
     } else {
       send("load_error", { view, message: VIEW_ERRORS[view], detail: "" });
+    }
+  }
+
+  // Step 1's data card shows eight development rows drawn at random, target included: the old `hypotrail data` counted that
+  // look when it showed the card (twin 01-discover_data). The panel records it once, the first time step 1 reads the Data
+  // view without a sample; the CLI replays the same request instead of drawing a second time (#563, D23).
+  async function drawSample(model: Record<string, unknown>, revision: number): Promise<void> {
+    const current = (journey()?.steps as { current?: { step?: unknown } } | undefined)?.current?.step;
+    if (sampleAsked || reviewer || !recordSample || model.sample !== null || current !== "discover_data") return;
+    sampleAsked = true;
+    try {
+      const outcome = await recordSample(revision);
+      if (outcome?.outcome === "success") await refresh();
+    } catch {
+      // The card keeps its dictionary without the rows; the chat can still ask for the look.
     }
   }
 

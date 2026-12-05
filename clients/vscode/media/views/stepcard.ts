@@ -89,6 +89,12 @@
       title: ok(v.value) && ok(v.bound) ? `${v.value} · ${v.bound}` : null, text: v.label });
   }
 
+  /** True when a part of the reading that is shown cites a figure of the Study, with its source. */
+  function citesStudy(r: any, onlySee: boolean) {
+    return (onlySee ? ['see'] : ['see', 'conclude', 'cannot']).some((key) => Array.isArray(r[key])
+      && r[key].some((segment: any) => segment && segment.record_id && segment.path));
+  }
+
   /** ST-3: the three labelled parts; while learning a stale result keeps only "What we see" (ST-11). */
   function reading(ctx: any, q: any, { review = false } = {}) {
     const r = q.reading;
@@ -101,7 +107,9 @@
       !onlySee && r.conclude ? el('p', { className: 'sc-r2', 'data-part': 'conclude' }, [el('span', { className: 'sc-rl', text: c.conclude }), cited(ctx, r.conclude)]) : null,
       !onlySee && r.cannot ? el('p', { className: 'sc-r3', 'data-part': 'cannot' }, [el('span', { className: 'sc-rl', text: c.cannot }), cited(ctx, r.cannot)]) : null,
       el('p', { className: 'sc-src', 'data-cited-revision': q.resultRevision === null ? '' : String(q.resultRevision),
-        text: illustrative || q.resultRevision === null ? c.citedNone : c.cited(ctx.format.number(q.resultRevision, 'int')) }),
+        text: illustrative ? c.citedNone : q.resultRevision !== null ? c.cited(ctx.format.number(q.resultRevision, 'int'))
+          // A reading that cites figures of the Study with no single recorded result is not a made-up example (#588 item 1).
+          : citesStudy(r, onlySee) ? c.citedStudy : c.citedNone }),
     ]);
   }
 
