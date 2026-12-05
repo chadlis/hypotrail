@@ -1,0 +1,8 @@
+{
+  "sources": {
+    "note": "tests/fixtures/parity/reference-en/14-model_choice-pause@whatif.json"
+  },
+  "data": {
+    "note": "Draft only: nothing was recorded. Proposing creates a proposal, not a decision."
+  }
+}

@@ -44,9 +44,25 @@ def test_split_reading_uses_only_the_matching_recorded_draw():
     assert fill["variant"] == "strata" and data["method"] == "quantile_stratified" and data["bins"] == 5
     assert sum(row["development"] for row in data["strata"]) == evidence.dev
     assert sum(row["sealed"] for row in data["strata"]) == evidence.sealed
-    assert evidence.derived["workload-test"]["derived"]["sealed_draw_bins"] == 5
+    # The band count is the Case display's, captured from the old tool, not a value of the Workload record.
+    assert fill["values"]["bins"].record_id == "case_display" and fill["values"]["bins"].path == "auto_mpg.sealed_draw.bins"
+    assert evidence.derived["case_display"]["auto_mpg"]["sealed_draw"]["bins"] == 5
+    assert "workload-test" not in evidence.derived
     other = step_cards.f_split_sealed(_case_evidence(change_assignment=True))
     assert other["variant"] == "recorded" and other["chart_data"]["strata"] is None
+
+
+def test_the_case_display_draw_is_the_old_split_pause_chart_it_cites():
+    case = journey._panel_catalogs()["case_display"]["auto_mpg"]
+    sources = json.loads((WORKLOAD.parents[2] / "src" / "hypotrail" / "ml" / "tabular" / "journey" / "case_display.json")
+                         .read_bytes())["sources"]
+    recorded, = [
+        question["chart_data"]
+        for step in json.loads((WORKLOAD.parents[2] / sources["sealed_draw"]).read_bytes())["digest"]["texts"]["en"]["step_cards"]["steps"]
+        for question in step["questions"] if question["id"] == "split.sealed"
+    ]
+    draw = case["sealed_draw"]
+    assert {key: draw[key] for key in ("method", "bins", "strata")} == {key: recorded[key] for key in ("method", "bins", "strata")}
 
 
 def test_the_final_test_partition_draws_the_same_matching_recorded_draw_as_the_split():
