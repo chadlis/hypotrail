@@ -385,8 +385,8 @@ test("the #555 and #561 product gaps stay on their ticket paths and out of the o
   assert.throws(() => assertT29FinalScope(), new RegExp("#555: 2 provisional product observations, #555: 8 provisional product observations, "
     + "#561: 12 provisional product observations, #561: 327 provisional product observations, #561: 183 provisional product observations, "
     + "#561: 18 provisional product observations, #561: 110 provisional product observations, "
-    + "#561: 178 provisional product observations, #561: 36 provisional product observations, "
-    + "#574: 34 provisional product observations"));
+    + "#561: 178 provisional product observations, #561: 38 provisional product observations, "
+    + "#574: 27 provisional product observations"));
 });
 
 test("a #555 record keeps its order within its own list when merged with the listed records of its view", () => {

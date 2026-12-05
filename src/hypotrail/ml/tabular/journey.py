@@ -978,7 +978,8 @@ def read(
         "predictions": step_cards.predictions(evidence) if part == "all" else [],
         **({"brief": step_cards.brief(evidence) if step_cards.now_step(steps) == _DISCOVER_DATA else None} if part == "all" else {}),
         "whatif": None,
-        "after": {"text": copy["after_study"]["handoff"], "handoff": handoff} if path_read and handoff else None,
+        # The old end screen says what comes next once the journey is done, before any handoff pack exists (#574 item 4).
+        "after": {"text": copy["after_study"]["handoff"], "handoff": handoff} if path_read and (handoff or steps["current"] is None) else None,
         "claims": claim,
     }
 
