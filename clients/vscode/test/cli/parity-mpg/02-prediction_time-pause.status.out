@@ -5,24 +5,39 @@
  "comparisons": [],
  "decisions": [
   {
+   "agent": {
+    "authenticated": false,
+    "client": null,
+    "guide_sha256": null,
+    "model": null,
+    "version": null
+   },
    "applies": true,
    "author": "human",
    "cited_ids": [
     "SHA256"
    ],
+   "decision_authority": "accompanied",
    "decision_id": "UUID",
    "evidence_change": null,
+   "guidance_depth": null,
    "kind": "decision",
    "level": "relayed",
    "option": "Let's continue",
    "option_id": "continue",
    "question": "The data card is shown. Shall we move on to the prediction moment?",
    "question_id": "journey:discover_data",
+   "rationale": {
+    "origin": "person",
+    "texts": [
+     "Let's continue"
+    ]
+   },
    "read_sequence": 2,
    "reasons": [],
    "request_id": "synthetic-parity-walk-1",
    "revision": "SHA256",
-   "schema_version": "decision/2",
+   "schema_version": "decision/3",
    "source": null,
    "words": {
     "authenticated": false,
