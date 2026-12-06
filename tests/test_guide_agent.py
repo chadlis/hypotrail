@@ -461,7 +461,7 @@ def test_reopening_the_variants_picker_restates_the_position():
 def test_the_data_card_preserves_a_counted_look_at_the_target():
     assert (
         "When the data card describes its sample as a counted look at the target, say that it reads the target "
-        'and that the look is counted. Never describe that sample as "without the target".'
+        'and that the look is counted when the sample is first recorded. Never describe that sample as "without the target".'
     ) in guide()
 
 
@@ -683,6 +683,20 @@ def test_a_question_copied_from_the_panel_names_its_study():
         'A question copied from the panel starts with "Question about my Hypotrail study ({folder})": read the Study whose '
         "folder has that name, and ask which Study only when no Study or several Studies have it."
     ) in guide()
+
+
+def test_the_chat_s_data_card_says_its_sample_rows_are_in_the_study_notebook():
+    """The chat shows no row of the step 1 sample: the data card says where the rows are and when the look is counted."""
+    instructions = guide()
+    assert (
+        'After the data card, add this line, in these words: "This chat shows no row of the data card\'s sample: its rows are in '
+        "the Study notebook. The look at the target is counted once, when the sample is first recorded: by this chat, just before "
+        'it writes the Study notebook at this step, or by the panel."'
+    ) in instructions
+    assert (
+        "When the tool's answer says that the data card's sample is recorded by this chat, was recorded meanwhile by another "
+        "surface and is reused, or is recorded by this chat or by another surface, relay that sentence word for word."
+    ) in instructions
 
 
 def test_the_deliverables_are_written_from_the_chat_after_the_final_test_is_opened():

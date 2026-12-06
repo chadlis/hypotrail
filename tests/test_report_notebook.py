@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from _parity_late_walk import answer, read_pause
+from _parity_late_walk import answer, late_walk_study, read_pause
 from _study_helpers import run_json
 from test_final_test_gate import (  # noqa: F401 (opened_walk is a fixture)
     FINAL_TARGETS, _development_study, assess, command, compare, develop, fit, open_final_test, opened_walk, sequence,
@@ -243,8 +243,99 @@ def test_the_chat_tool_writes_the_notebook_beside_the_study_and_refuses_an_unkno
     target = tmp_path / "study deliverables" / "notebook.py"
     assert "Write the Study notebook (Marimo)?" not in written["text"]
     assert str(target) in written["confirmation"] and target.is_file()
-    assert written["calls"][-1] == ["report", f"--study={study}", "--notebook", f"--out={target}", f"--read-sequence={given['read_sequence']}", "--json"]
+    # At step 1 the tool first records the data card's sample, then writes from the Write sequence that recording made.
+    starts = [call[0] for call in written["calls"] if call[0] in ("explore", "report")]
+    assert starts == ["explore", "report"]
+    assert written["calls"][-1] == ["report", f"--study={study}", "--notebook", f"--out={target}",
+                                    f"--read-sequence={_after_the_sample(study)}", "--json"]
     assert f"The Study notebook (Marimo) is written at {target}." in written["text"] and "marimo edit" in written["text"]
+
+
+def _frozen_study(path: Path) -> dict:
+    """The `STUDY` value the notebook file freezes, read from its source without running it."""
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Assign) and [getattr(target, "id", None) for target in node.targets] == ["STUDY"]:
+            return json.loads(node.value.args[0].value)
+    raise AssertionError("the notebook holds no STUDY value")
+
+
+def _target_looks(study) -> int:
+    from hypotrail.core import write_journal
+    from hypotrail.ml.tabular.exploration_records import target_looks
+
+    return target_looks(study, write_journal.entries(study))
+
+
+def _explores(calls: list) -> list:
+    return [call for call in calls if call[0] == "explore"]
+
+
+def _sample_writes(study) -> list:
+    """The request id of each completed data card exploration in the Study's journal."""
+    from hypotrail.core import write_journal
+
+    return [entry["request_id"] for entry in write_journal.entries(study)
+            if entry["command"] == "explore" and entry.get("outcome") == "completed"]
+
+
+def _after_the_sample(study) -> int:
+    """The Write sequence the Study reached once its data card exploration completed."""
+    from hypotrail.core import write_journal
+
+    entries = write_journal.entries(study)
+    return max(at for at, entry in enumerate(entries, 1) if entry["command"] == "explore" and entry.get("outcome") == "completed")
+
+
+def test_the_chat_s_notebook_at_step_one_shows_the_eight_sampled_rows_and_the_column_meanings(tmp_path, monkeypatch):
+    study = late_walk_study(tmp_path, monkeypatch)
+    assert read_pause(study)["pause"]["id"] == "discover_data"
+    given = {"study": str(study), "deliverable": "notebook", "read_sequence": sequence(study)}
+    written = the_tool(tmp_path, given, tool="hypotrail_deliver")
+    assert "counts the look at the target once, just before the notebook is written" in written["confirmation"]
+    frozen = _frozen_study(tmp_path / "study deliverables" / "notebook.py")
+    rows = frozen["data"]["sample"]
+    development = {line.split(",")[0] for line in (tmp_path / "inputs" / "assignment.csv").read_text().splitlines()[1:]
+                   if line.split(",")[1] == "dev"}
+    # The step 1 sample: eight development rows, target included, and never a final-test row.
+    assert len(rows) == 8 and all(row["row"] in development for row in rows) and all("mpg" in row for row in rows)
+    assert not any(row["row"].startswith("synthetic-sealed-") for row in rows)
+    # The column dictionary carries each column's meaning.
+    assert frozen["data"]["columns"] and all(column["description"] for column in frozen["data"]["columns"])
+    # The rows reach the notebook only: no row of the sample is in the tool's answer to the chat.
+    assert not any(row["row"] in written["text"] for row in rows)
+    assert "The data card's sample is recorded for the notebook by this chat" in written["text"]
+
+
+def test_the_counted_look_at_the_target_is_recorded_once_wherever_it_is_displayed(tmp_path, monkeypatch):
+    # The chat writes the notebook twice at step 1: one look, journaled under the chat's own request.
+    chat = late_walk_study(tmp_path / "chat", monkeypatch)
+    first = sequence(chat)
+    for _ in range(2):
+        written = the_tool(tmp_path / "chat", {"study": str(chat), "deliverable": "notebook", "read_sequence": sequence(chat)},
+                           tool="hypotrail_deliver")
+        assert "is written at" in written["text"], written["text"]
+    assert _target_looks(chat) == 1 and _sample_writes(chat) == [f"chat-data-card-{first}"]
+    # The panel, then, finds the sample recorded and records none; had it drawn at the chat's Write sequence, the CLI refuses it.
+    assert command("journey", "--study", chat, "--part", "data")["sample"] is not None
+    code, refused, _ = run_json("explore", "--study", chat, "--analysis", "data_card", "--request-id", f"panel-data-card-{first}",
+                                "--read-sequence", str(first))
+    assert code != 0 and refused["ok"] is False and _target_looks(chat) == 1
+
+    # The panel recorded the look first, with its own request: the chat's notebook shows those rows and records none.
+    panel = late_walk_study(tmp_path / "panel", monkeypatch)
+    at = sequence(panel)
+    command("explore", "--study", panel, "--analysis", "data_card", "--request-id", f"panel-data-card-{at}", "--read-sequence", str(at))
+    written = the_tool(tmp_path / "panel", {"study": str(panel), "deliverable": "notebook", "read_sequence": sequence(panel)},
+                       tool="hypotrail_deliver")
+    assert _explores(written["calls"]) == [] and _target_looks(panel) == 1
+    assert len(_frozen_study(tmp_path / "panel" / "study deliverables" / "notebook.py")["data"]["sample"]) == 8
+
+    # After step 1, a notebook written for the first time records no look.
+    late = late_walk_study(tmp_path / "late", monkeypatch)
+    assert answer(late, read_pause(late), option="continue", request_id="step-one-done")[0] == 0
+    written = the_tool(tmp_path / "late", {"study": str(late), "deliverable": "notebook", "read_sequence": sequence(late)},
+                       tool="hypotrail_deliver")
+    assert _explores(written["calls"]) == [] and _target_looks(late) == 0
 
 
 def _final_rows(study) -> list[str]:
@@ -313,3 +404,23 @@ def test_the_deliver_tool_writes_nothing_for_a_study_whose_public_check_attempt_
     refused = the_tool(tmp_path, given, tool="hypotrail_deliver")
     assert "PUBLIC_CHECK_REFUSED" in refused["text"], refused["text"]
     assert not (tmp_path / "bike deliverables" / "lesson.html").exists()
+
+
+def test_a_notebook_written_with_no_confirmation_still_records_the_chat_s_look_and_says_so(tmp_path, monkeypatch):
+    study = late_walk_study(tmp_path, monkeypatch)
+    at = sequence(study)
+    written = the_tool(tmp_path, {"study": str(study), "deliverable": "notebook", "read_sequence": at}, tool="hypotrail_deliver",
+                       invoke_alone=True)
+    assert written.get("confirmation") is None
+    assert _sample_writes(study) == [f"chat-data-card-{at}"] and _target_looks(study) == 1
+    assert "The data card's sample is recorded for the notebook by this chat" in written["text"]
+
+
+def test_the_confirmation_says_a_look_is_counted_even_when_the_notebook_file_exists(tmp_path, monkeypatch):
+    study = late_walk_study(tmp_path, monkeypatch)
+    folder = tmp_path / "study deliverables"
+    folder.mkdir()
+    (folder / "notebook.py").write_text("# an earlier file\n", encoding="utf-8")
+    written = the_tool(tmp_path, {"study": str(study), "deliverable": "notebook", "read_sequence": sequence(study)},
+                       tool="hypotrail_deliver")
+    assert written.get("confirmation") is not None and "counts the look at the target once, just before the notebook is written" in written["confirmation"]
