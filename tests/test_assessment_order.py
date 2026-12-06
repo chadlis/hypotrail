@@ -94,30 +94,45 @@ def test_two_assessments_whose_journal_order_and_recorded_at_disagree_are_ordere
 
 ORDER_FUNCTION = "hypotrail.core.write_journal.assessment_order"
 CALLERS = {"hypotrail.core.decisions", "hypotrail.core.rescoring", "hypotrail.report.gather", "hypotrail.report.gather_agent"}
-# The functions under `src/` that read the key `recorded_at`: the order function, and the Exposure table of the page, which shows an Exposure entry's `recorded_at` and orders no Assessment.
+# The functions under `src/` that read the key `recorded_at`: the order function; the Exposure table of the page, which shows an Exposure
+# entry's `recorded_at`; and the audit read, which copies the time a write-journal entry declares onto its line and shows it. None but the
+# first orders anything.
 RECORDED_AT_READS = {
     "hypotrail.core.write_journal:assessment_order": "the order of the Assessments",
     "hypotrail.report.render:_exposure": "shows the `recorded_at` of an Exposure entry, orders no Assessment",
+    "hypotrail.core.audit:read": "copies the time a write-journal entry declares onto the audit line, orders nothing",
+    "hypotrail.core.audit:text": "shows the time of an audit line, orders nothing",
 }
 
 
 def recorded_at_reads(trees: dict) -> set:
-    """The functions (the outermost one that holds the read, `module:function`; `module:<module>` outside any) that read the key `recorded_at`: a subscript or a `.get` whose key is that string constant.
+    """The functions (the outermost one that holds the read, `module:function`; `module:<module>` outside any) that read the key `recorded_at`: a subscript or a `.get` whose key is that string constant, or a name the module assigns that constant to.
 
-    The conventions that bound it: a read spelled with the literal key. A key held in a variable is outside it; no code under `src/` reads it that way, and a planted one
-    is a stated limit of this test.
+    The conventions that bound it: a key spelled as the literal, or as a name of the same module bound to it by a plain assignment. A key built
+    another way (imported from another module, computed, or passed as an argument) is outside it; no code under `src/` reads it that way, and
+    a planted one is a stated limit of this test.
     """
     found = set()
     for module, tree in trees.items():
+        names = {
+            target.id
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) and node.value.value == "recorded_at"
+            for target in node.targets
+            if isinstance(target, ast.Name)
+        }
+
+        def is_key(key, names=names) -> bool:
+            return (isinstance(key, ast.Constant) and key.value == "recorded_at") or (isinstance(key, ast.Name) and key.id in names)
+
         for node, owner in owners_in(module, tree):
-            subscript = isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant) and node.slice.value == "recorded_at"
+            subscript = isinstance(node, ast.Subscript) and is_key(node.slice)
             get = (
                 isinstance(node, ast.Call)
                 and isinstance(node.func, ast.Attribute)
                 and node.func.attr == "get"
                 and bool(node.args)
-                and isinstance(node.args[0], ast.Constant)
-                and node.args[0].value == "recorded_at"
+                and is_key(node.args[0])
             )
             if subscript or get:
                 found.add(owner)
@@ -128,8 +143,19 @@ def test_the_modules_that_call_the_order_function_of_write_journal_are_decisions
     assert {site.module for site in calls(parse_all(SOURCE)) if site.callee == ORDER_FUNCTION} == CALLERS
 
 
-def test_no_code_under_src_reads_recorded_at_but_the_order_function_and_the_exposure_table_of_the_page():
+def test_no_code_under_src_reads_recorded_at_but_the_order_function_the_exposure_table_of_the_page_and_the_audit_read():
     assert recorded_at_reads(parse_all(SOURCE)) == set(RECORDED_AT_READS)
+
+
+def test_a_sort_by_recorded_at_through_a_module_constant_planted_in_a_module_of_core_is_found(tmp_path):
+    root = tmp_path / "src"
+    (root / "hypotrail" / "core").mkdir(parents=True)
+    (root / "hypotrail" / "__init__.py").write_text("", encoding="utf-8")
+    (root / "hypotrail" / "core" / "__init__.py").write_text("", encoding="utf-8")
+    (root / "hypotrail" / "core" / "x.py").write_text(
+        'TIME = "recorded_at"\n\ndef f(entries):\n    return sorted(entries, key=lambda e: e.get(TIME))\n', encoding="utf-8"
+    )
+    assert recorded_at_reads(parse_all(root)) == {"hypotrail.core.x:f"}
 
 
 def test_a_sort_by_recorded_at_planted_in_a_module_of_report_is_found(tmp_path):
