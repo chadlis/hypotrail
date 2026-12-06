@@ -8,6 +8,7 @@ import * as path from "node:path";
 import contract from "../contract.json";
 import { checkoutRoot, isLessonTrack, missingInputs, newRequestId, readJourney, readJourneyFold, readLesson, readStudy, readTrackLesson, recordDecision, recordInterruption, runCommand, type Outcome } from "./bridge";
 import { keepPick } from "./journey/picked";
+import { decisionUnconfirmed, levelLine, PERSON_ONLY_STEPS, recordedInModal } from "./person-only";
 import { findStudies, workspaceFolders } from "./studies";
 
 type ReadInput = {
@@ -112,6 +113,7 @@ function sourceOf(input: DecideInput): unknown {
 // words either: the words are the user's, on a Decision whose author is human.
 function proxyRefusal(input: DecideInput): string | undefined {
   if (input.author !== "proxy") return undefined;
+  if (personOnlyQuestion(input)) return PERSON_ONLY_PROXY;
   if (sourceOf(input) === undefined) {
     return `Nothing was sent to the CLI: a Decision whose author is proxy needs a source, which names the rule it was chosen by. Call ${DECIDE} again with source set to that rule.`;
   }
@@ -191,6 +193,30 @@ async function finalTestConfirmed(study: string, input: DecideInput): Promise<bo
   return choice === OPEN_FINAL_TEST;
 }
 
+// A Decision at Model choice or Conclusion is the person's (chadlis/hypotrail#625, #269): a proxy Decision there is refused, and a
+// human one is recorded in the extension's own modal, as `hypotrail_answer` asks it. The final test keeps its own modal above.
+const PERSON_ONLY_PROXY = "Refused (PERSON_ONLY_STEP): model choice and conclusion stay the person's, never a proxy Decision. Nothing was sent to the CLI.";
+
+function personOnlyQuestion(input: DecideInput): boolean {
+  return input.question_id !== FINAL_TEST_QUESTION && PERSON_ONLY_STEPS.some((step) => input.question_id === `journey:${step}`);
+}
+
+// The step's place and name come from the journey's path, as the answer tool's modal shows them.
+async function personOnlyRefusal(study: string, input: DecideInput): Promise<string | undefined> {
+  if (input.author !== "human" || !personOnlyQuestion(input)) return undefined;
+  const read = await readJourney(ROOT, study, "path");
+  const steps = read.outcome === "success" ? read.object.steps as { total?: unknown; list?: unknown } | undefined : undefined;
+  const step = (input.question_id as string).slice("journey:".length);
+  const row = Array.isArray(steps?.list) ? steps.list.find((each) => each?.step === step) : undefined;
+  if (typeof row?.n !== "number" || typeof row.name !== "string" || typeof steps?.total !== "number") {
+    return `Nothing was sent to the CLI: the journey's path could not be read for the extension's dialog. ${READ_AGAIN}`;
+  }
+  const words = input.words as string[] | undefined;
+  const lines = [input.question as string, ...(words ?? [input.option as string]), levelLine(words !== undefined)];
+  if (await recordedInModal(`Step ${row.n}/${steps.total} · ${row.name}`, lines)) return undefined;
+  return `Refused (${decisionUnconfirmed.code}): ${decisionUnconfirmed.message}`;
+}
+
 export const decideTool: vscode.LanguageModelTool<DecideInput> = {
   // Runs the checks and the walk and nothing else: it starts no process and writes nothing. A refusal is thrown, so
   // that no confirmation is asked for a Decision that would not be sent.
@@ -208,6 +234,8 @@ export const decideTool: vscode.LanguageModelTool<DecideInput> = {
     if (!(await finalTestConfirmed(resolved.study, input))) {
       return answer(`Nothing was sent to the CLI: the user did not open the final test in the extension's dialog. Ask the user whether to open it, then call ${DECIDE} again.`);
     }
+    const personOnly = await personOnlyRefusal(resolved.study, input);
+    if (personOnly !== undefined) return answer(personOnly);
     const source = sourceOf(input);
     const outcome = await recordDecision(ROOT, resolved.study, {
       question: input.question as string,

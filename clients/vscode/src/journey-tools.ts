@@ -2,6 +2,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import contract from "../contract.json";
 import { answerJourney, checkoutRoot, newRequestId, readJourney, type Outcome } from "./bridge";
+import { decisionUnconfirmed, levelLine, PERSON_ONLY_STEPS, recordedInModal } from "./person-only";
 import { findStudies, workspaceFolders } from "./studies";
 
 type AnswerInput = {
@@ -96,11 +97,6 @@ function restatedMoment(message: string): string {
 }
 
 const finalTestUnconfirmed = { code: "FINAL_TEST_NOT_CONFIRMED", message: "The final test was not confirmed." };
-const decisionUnconfirmed = { code: "DECISION_NOT_CONFIRMED", message: "The Decision was not confirmed." };
-// The steps the person answers alone (`PERSON_ONLY_STEPS` of the core's journey, which a test compares with this list). Their answer
-// is confirmed in the extension's own modal, which VS Code's "Always Allow" for the tool does not skip, as the final test is.
-const PERSON_ONLY_STEPS: readonly string[] = contract.person_only_steps;
-const RECORD = "Record";
 
 function validWords(words: unknown): words is string[] | undefined {
   return words === undefined
@@ -233,10 +229,8 @@ function where(ready: Ready): string {
 // What is recorded, below the step: the value's words, marked when the guide wrote them, the person's answer and its level.
 function recordedLines(ready: Ready): string[] {
   const statement = ready.restatement ?? (text(object(ready.pause.value)?.words) || text(ready.pause.question));
-  const mode = ready.words === undefined ? "picked" : "typed";
-  const recordedAs = ready.delegated ? "your delegated decision" : "your decision";
   return [statement, ...(ready.guided ? [GUIDE_PROVENANCE] : []), ...(ready.words ?? [ready.label]),
-    `Recorded as: ${recordedAs}, ${mode} in the chat and relayed by the guide · not authenticated`];
+    levelLine(ready.words !== undefined, ready.delegated)];
 }
 
 function confirmation(ready: Ready): string {
@@ -267,13 +261,8 @@ export const answerTool: vscode.LanguageModelTool<AnswerInput> = {
           || token.isCancellationRequested) {
         return reply(refusalText(finalTestUnconfirmed));
       }
-    } else if (PERSON_ONLY_STEPS.includes(ready.pauseId)) {
-      const shown = { modal: true, detail: recordedLines(ready).join("\n") };
-      if (token.isCancellationRequested
-          || await vscode.window.showWarningMessage(`Record your Decision at ${where(ready)}?`, shown, RECORD) !== RECORD
-          || token.isCancellationRequested) {
-        return reply(refusalText(decisionUnconfirmed));
-      }
+    } else if (PERSON_ONLY_STEPS.includes(ready.pauseId) && !(await recordedInModal(where(ready), recordedLines(ready), token))) {
+      return reply(refusalText(decisionUnconfirmed));
     }
     const outcome = await answerJourney(ROOT, ready.study, {
       pauseId: ready.pauseId, optionId: ready.optionId, valueId: ready.valueId, words: ready.words, restatement: ready.restatement,

@@ -45,7 +45,16 @@ test("the write tool's code, its manifest entry and its registration are byte fo
   assert.ok(from < modalFrom && modalFrom < modalEnd);
   const withModal = source.slice(from, modalFrom) + source.slice(modalEnd, end);
   assert.equal(withModal.split(modalCall).length, 2);
-  const checked = withModal.replace(modalCall, "");
+  // chadlis/hypotrail#625 (#269) refuses a proxy Decision at Model choice or Conclusion and asks the person's modal for a human one,
+  // with helpers that sit in the modal's interval above. Hash main's interval with these two additions taken out too.
+  const proxyLine = "  if (personOnlyQuestion(input)) return PERSON_ONLY_PROXY;\n";
+  const personCall = [
+    "    const personOnly = await personOnlyRefusal(resolved.study, input);",
+    "    if (personOnly !== undefined) return answer(personOnly);",
+    "",
+  ].join("\n");
+  for (const added of [proxyLine, personCall]) assert.equal(withModal.split(added).length, 2, added);
+  const checked = withModal.replace(modalCall, "").replace(proxyLine, "").replace(personCall, "");
   assert.equal(sha256(checked), DECIDE_CODE_SHA256);
   assert.equal(sha256(checked.slice(0, checked.indexOf("\n};\n") + "\n};\n".length)), DECIDE_INPUT_SHA256);
   assert.equal(sha256(checked.slice(checked.indexOf("export const decideTool"))), DECIDE_TOOL_SHA256);

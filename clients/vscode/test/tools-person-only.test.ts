@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { exit, recorder } from "./recorder";
-import { FIRST, invoke, invokeAlone, workspace } from "./tools-harness";
+import { CALLERS, FIRST, invoke, invokeAlone, keptAnswer, workspace, WRITE_INPUT, WRITE_TOOL } from "./tools-harness";
 import * as stub from "./vscode-stub";
 
 // A Decision recorded as the person's at a step they answer alone goes through the extension's own modal, which VS Code's
@@ -82,3 +82,63 @@ test("the modal marks a value the guide restated as the guide's, as the VS Code 
   ]]);
   assert.ok(calls[1].args.includes(`--restatement=${sentence}`));
 });
+
+// The write tool reads the journey's path for the step's place and name, then asks the same modal before a human Decision there.
+function pathRead() {
+  return exit(0, JSON.stringify({ ok: true, write_sequence: 12, steps: { total: 14, list: [
+    { step: "model_choice", name: "Model choice", n: 12 }, { step: "final_test", name: "Final test", n: 13 }, { step: "conclusion", name: "Conclusion", n: 14 },
+  ] } }));
+}
+
+const CHOICE = {
+  ...WRITE_INPUT,
+  question: "Which model do you choose?",
+  option: "The linear model",
+  question_id: "journey:model_choice",
+  option_id: "linear",
+  words: ["Yes, the linear model."],
+};
+
+for (const [how, call] of CALLERS) {
+  test(`the write tool called ${how} for a human model choice sends nothing unless the person records it in the modal`, async (t) => {
+    const { studies } = workspace(t, ["bike"]);
+    for (const choice of [undefined, "Cancel"]) {
+      stub.state.warningChoice = choice;
+      const calls = recorder(t, pathRead(), keptAnswer("decide-success"));
+      const text = await call(WRITE_TOOL, { ...CHOICE, study: studies[0] });
+      assert.equal(text, "Refused (DECISION_NOT_CONFIRMED): The Decision was not confirmed.");
+      assert.ok(calls.every(({ args }) => !args.includes("decide")), JSON.stringify(calls.map(({ args }) => args)));
+    }
+    assert.deepEqual(stub.callsOf("showWarningMessage").map(({ args }) => args), Array(2).fill([
+      "Record your Decision at Step 12/14 · Model choice?",
+      { modal: true, detail: ["Which model do you choose?", "Yes, the linear model.", TYPED_LEVEL].join("\n") }, "Record",
+    ]));
+  });
+
+  test(`the write tool called ${how} for a human conclusion starts decide once after the person records it in the modal`, async (t) => {
+    const { studies } = workspace(t, ["bike"]);
+    stub.state.warningChoice = "Record";
+    const calls = recorder(t, pathRead(), keptAnswer("decide-success"));
+    await call(WRITE_TOOL, { ...CHOICE, question_id: "journey:conclusion", option_id: "adopt_model", words: undefined, study: studies[0] });
+    assert.deepEqual(stub.callsOf("showWarningMessage").map(({ args }) => args), [[
+      "Record your Decision at Step 14/14 · Conclusion?",
+      { modal: true, detail: ["Which model do you choose?", "The linear model", PICKED_LEVEL].join("\n") }, "Record",
+    ]]);
+    const decided = calls.filter(({ args }) => args.includes("decide"));
+    assert.equal(decided.length, 1);
+    assert.ok(decided[0].args.includes("--question-id=journey:conclusion"));
+  });
+
+  test(`the write tool called ${how} refuses a proxy Decision at Model choice or Conclusion and starts nothing`, async (t) => {
+    const { studies } = workspace(t, ["bike"]);
+    for (const question_id of ["journey:model_choice", "journey:conclusion"]) {
+      const calls = recorder(t, keptAnswer("decide-success"));
+      const text = await call(WRITE_TOOL, {
+        ...CHOICE, question_id, author: "proxy", words: undefined, source: "the one-standard-error rule", study: studies[0],
+      });
+      assert.match(text, /^Refused \(PERSON_ONLY_STEP\): /);
+      assert.equal(calls.length, 0);
+    }
+    assert.equal(stub.callsOf("showWarningMessage").length, 0);
+  });
+}
