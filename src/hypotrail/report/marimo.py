@@ -98,36 +98,52 @@ def _dedent(lines: list[str]) -> str:
     return textwrap.dedent("\n".join(lines))
 
 
-def content(data: bytes) -> bytes | None:
-    """What a person can change in a Marimo file, as bytes to compare and digest; None when it is no UTF-8 Python.
+def _alone(last: ast.stmt, before: ast.stmt | None, lines: list[str], comments: dict) -> bool:
+    """Whether a cell's last statement is a `return` with its lines to itself: nothing before it on its first line, no comment."""
+    return (isinstance(last, ast.Return) and (before is None or before.end_lineno < last.lineno)
+            and lines[last.lineno - 1].lstrip().startswith("return")
+            and not any(row in comments for row in range(last.lineno, last.end_lineno + 1)))
 
-    That is each cell's code and its configuration, and every other line that is not blank, in file order. Marimo's save
-    of an unchanged file changes none of it: it rewrites the version stamp, the blank lines around and at the end of a
-    cell, a cell's parameters and its last `return` (which it derives from the code), and writes a cell that only defines
-    a function as that function at the top level."""
+
+def content(data: bytes) -> bytes | None:
+    """What a person can change in a Marimo file, as bytes to compare and digest; None when it is no UTF-8 Python with "\\n"
+    line ends.
+
+    That is every line that is not blank, in file order, except what Marimo itself rewrites when it saves a file it did not
+    change, which is read as follows. The `__generated_with` stamp is left out. A cell is its decorators, the cell's own one
+    by its settings, its name, the comments of its decorator and `def` lines, and its code without the blank lines around
+    it: its parameters are left out, and so is its last statement when it is a `return` on lines of its own with no comment,
+    since Marimo derives both from the code. A cell Marimo writes as a function or a class at the top level
+    (`@app.function`) reads as the unnamed cell that holds that function."""
     try:
         text = data.decode("utf-8")
         tree = ast.parse(text)
-        newlines = {token.start[0] for token in tokenize.generate_tokens(io.StringIO(text).readline) if token.type == tokenize.NEWLINE}
+        tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
     except (UnicodeDecodeError, SyntaxError, ValueError, tokenize.TokenError):
         return None
     if "\r" in text:  # the line numbers below count "\n" alone
         return None
+    newlines = {token.start[0] for token in tokens if token.type == tokenize.NEWLINE}
+    comments: dict[int, str] = {token.start[0]: token.string for token in tokens if token.type == tokenize.COMMENT}
     lines, consumed, parts = text.split("\n"), set(), []
     for node in tree.body:
         decorators = getattr(node, "decorator_list", [])
         cell = next((item for item in decorators if ast.unparse(getattr(item, "func", item)) in _CELLS), None)
         if cell is not None:
-            first = min(item.lineno for item in decorators) - 1
+            first = min(item.lineno for item in decorators)
+            settings = {item.arg: ast.unparse(item.value) for item in getattr(cell, "keywords", ())}
+            marks = [settings if item is cell else ast.unparse(item) for item in decorators]
             if ast.unparse(getattr(cell, "func", cell)) == "app.cell":
                 header = min(row for row in newlines if row >= node.lineno)
-                last = node.body[-1]
-                code = _dedent(lines[header:last.lineno - 1 if isinstance(last, ast.Return) else node.end_lineno])
+                body = node.body
+                end = body[-1].lineno - 1 if _alone(body[-1], body[-2] if len(body) > 1 else None, lines, comments) else node.end_lineno
+                name, code = node.name, _dedent(lines[header:end])
             else:
-                code = _dedent(lines[node.lineno - 1:node.end_lineno])
-            settings = {item.arg: ast.unparse(item.value) for item in getattr(cell, "keywords", ())}
-            parts.append((first, ["cell", settings, code]))
-            consumed.update(range(first, node.end_lineno))
+                header = node.lineno - 1
+                name, code = "_", _dedent(lines[node.lineno - 1:node.end_lineno])
+            notes = [comments[row] for row in range(first, header + 1) if row in comments]
+            parts.append((first - 1, ["cell", marks, name, notes, code]))
+            consumed.update(range(first - 1, node.end_lineno))
         elif isinstance(node, ast.Assign) and [ast.unparse(target) for target in node.targets] == ["__generated_with"]:
             consumed.update(range(node.lineno - 1, node.end_lineno))
     parts += [(index, ["line", line.rstrip()]) for index, line in enumerate(lines) if index not in consumed and line.strip()]

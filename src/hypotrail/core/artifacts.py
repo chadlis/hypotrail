@@ -142,29 +142,37 @@ def replace_atomically(target: Path, data: bytes) -> None:
     _fsync_dir(target.parent)
 
 
-def replace_holding(target: Path, data: bytes) -> Path | None:
-    """Replace `target` as `replace_atomically` does, and return a second name of the file it replaced (None when there was none).
+def replace_holding(target: Path, data: bytes, holding) -> Path | None:
+    """Replace `target` as `replace_atomically` does, after giving the file there a second name: the first free `holding(n)`,
+    n = 1, 2, … Return that name, or None when no file was there.
 
-    The second name, beside `target`, is a hard link made just before the rename: an edit written in place to `target` up to the
-    rename is in it, so the caller reads the replaced file after the rename, then removes the second name. A folder that holds no
-    hard link gets a copy instead, which misses an edit written between the copy and the rename."""
+    The second name is a hard link made before the rename, so an edit written in place to `target` until the rename is in
+    it, and no byte is written twice. A folder that holds no hard link gets a copy instead, which misses an edit written
+    between the copy and the rename. When the call fails, `target` is as it was and the second name is gone; once it
+    succeeds, the caller reads the replaced file under that name, and removes it only when it is not the person's."""
     target = Path(target)
-    stem = f".{target.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}"
-    temporary, held = target.with_name(stem + TEMP_SUFFIX), target.with_name(stem + ".replaced")
+    temporary = target.with_name(f".{target.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}{TEMP_SUFFIX}")
+    held = None
     try:
+        number = 1
+        while held is None and target.is_file() and not target.is_symlink():
+            candidate = Path(holding(number))
+            try:
+                try:
+                    os.link(target, candidate, follow_symlinks=False)
+                except (FileExistsError, FileNotFoundError):
+                    raise
+                except (OSError, NotImplementedError):
+                    create_exclusively(candidate, target.read_bytes())
+                held = candidate
+            except FileExistsError:
+                number += 1
+            except FileNotFoundError:
+                continue  # `target` went away meanwhile: the loop looks again
         with open(temporary, "wb") as handle:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-        try:
-            os.link(target, held, follow_symlinks=False)
-        except FileNotFoundError:
-            held = None
-        except OSError:
-            try:
-                create_exclusively(held, target.read_bytes())
-            except FileNotFoundError:
-                held = None
         os.replace(temporary, target)
     except BaseException:
         temporary.unlink(missing_ok=True)
@@ -181,9 +189,13 @@ def create_exclusively(target: Path, data: bytes) -> None:
     The path is not checked against the Study. It keeps a person's copy of a file that `report` is about to replace (#590)."""
     target = Path(target)
     with open(target, "xb") as handle:
-        handle.write(data)
-        handle.flush()
-        os.fsync(handle.fileno())
+        try:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        except BaseException:
+            target.unlink(missing_ok=True)  # a part of `data` is never left under the name
+            raise
     _fsync_dir(target.parent)
 
 

@@ -17,7 +17,7 @@ from pathlib import Path
 
 from hypotrail.core import artifacts, canonical, evaluator, exposure, study_write
 from hypotrail.core import study as layout
-from hypotrail.core.errors import InvalidInputError
+from hypotrail.core.errors import EXIT_INFRASTRUCTURE, HypotrailError, InvalidInputError
 from hypotrail.report import gather, marimo, render
 
 STAGE = "report"
@@ -101,26 +101,38 @@ def report(study, out, *, live_basis=None, read_sequence: int | None = None, pro
     return _result(out, model["spec"] if run_tool else spec, model, entry)
 
 
-def _keep_edited(replaced: Path, out: Path, output: bytes, published: set[str]) -> str | None:
-    """Copy the replaced Marimo file to `NAME.user-edits-N.py` beside `out` when the person edited it, never over another file (#590).
-
-    A file is the person's when neither its bytes nor its content as Marimo reads it (`marimo.content`) are any that a
-    delivery receipt of the Study names: Hypotrail wrote it, and someone changed it since. A save by Marimo that changes no
-    content is not an edit. The copy is created exclusively, so an earlier copy is never replaced."""
+def _edited(replaced: Path, output: bytes, published: set[str]) -> bool:
+    """Whether the Marimo file `report` replaced is the person's (#590): neither its bytes nor its content as Marimo reads it
+    (`marimo.content`) are any that a delivery receipt of the Study names. Hypotrail wrote it, and someone changed it since;
+    a save by Marimo that changes no content is not an edit."""
     if not replaced.is_file():
-        return None
+        return False
     data = replaced.read_bytes()
     content = marimo.content(data)
-    if data == output or canonical.sha256_hex(data) in published or (content is not None and canonical.sha256_hex(content) in published):
+    return not (data == output or canonical.sha256_hex(data) in published
+                or (content is not None and canonical.sha256_hex(content) in published))
+
+
+def _replace_keeping_edits(out: Path, output: bytes, published: set[str]) -> str | None:
+    """Replace the Marimo file at `out`, the file there first kept as `NAME.user-edits-N.py` beside it, never over another
+    file; return that copy's path when it is the person's, and remove it otherwise.
+
+    The copy is a second name of the replaced file, read after the rename, so it holds every edit written to the file in
+    place until then. A failure after the rename leaves it, and says where."""
+    held = artifacts.replace_holding(out, output, lambda number: out.with_name(f"{out.stem}.user-edits-{number}{out.suffix}"))
+    if held is None:
         return None
-    number = 1
-    while True:
-        kept = out.with_name(f"{out.stem}.user-edits-{number}{out.suffix}")
-        try:
-            artifacts.create_exclusively(kept, data)
-            return str(kept)
-        except FileExistsError:
-            number += 1
+    try:
+        edited = _edited(held, output, published)
+    except Exception as error:
+        raise HypotrailError(
+            "INFRASTRUCTURE_FAILURE", f"The replaced file is kept at {held}: look at it before you delete it.", stage=STAGE,
+            details={"type": type(error).__name__, "kept_edits": str(held)}, exit_code=EXIT_INFRASTRUCTURE,
+        ) from error
+    if edited:
+        return str(held)
+    held.unlink(missing_ok=True)
+    return None
 
 
 def _content_digest(kind: str, data: bytes) -> dict:
@@ -179,13 +191,7 @@ def publish_delivery(
         write.begin()
         kept = None
         if kind in deliverables.MARIMO_KINDS:
-            # Read after the rename, the replaced file holds every edit written to it in place until then.
-            replaced = artifacts.replace_holding(out, output)
-            if replaced is not None:
-                try:
-                    kept = _keep_edited(replaced, out, output, published)
-                finally:
-                    replaced.unlink(missing_ok=True)
+            kept = _replace_keeping_edits(out, output, published)
             files = {out.name: output}
         elif kind == "handoff":
             try:

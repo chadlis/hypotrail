@@ -14,7 +14,7 @@ lesson page:
 
 The values are frozen in the file at the Write sequence it was written from, so the file needs Marimo, pandas and Altair
 (declared as inline script metadata) and nothing of Hypotrail to run. The editable copy becomes the person's own file: `report` keeps a file the person edited beside the
-new one when it writes (`command.publish_delivery`).
+new one before it writes (`command.publish_delivery`).
 """
 
 from hypotrail.report import frames, lesson

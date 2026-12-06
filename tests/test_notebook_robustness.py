@@ -1,6 +1,7 @@
 """The Marimo files survive what happens to them between two writes: Marimo's own save, an edit while one is replaced,
 and data whose column names Altair would misread (#620)."""
 
+import errno
 import json
 import os
 import re
@@ -9,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from _parity_late_walk import answer, read_pause
+from _study_helpers import run_json
 from test_final_test_gate import _development_study, command, sequence  # noqa: F401
 from test_report_notebook import kept, run_with_fake_marimo
 
@@ -56,6 +58,29 @@ def test_marimo_saves_of_an_unchanged_file_have_its_content():
                    text.replace("if __name__", "@app.cell\ndef _():\n    mine = 2\n    return (mine,)\n\n\nif __name__")):
         assert edited != text and marimo.content(edited.encode()) != content, edited
     assert marimo.content(b"not python (") != content and marimo.content(b"\xff") != content
+
+
+def test_every_real_edit_changes_the_content_marimo_reads():
+    text = (FIXTURES / "written.py").read_text(encoding="utf-8")
+    saved = (FIXTURES / "saved-by-0.26.1.py").read_text(encoding="utf-8")
+    one_line_return = text.replace("    unused = 1\n    return (unused,)", "    unused = 1; return (unused,)")
+    edits = {
+        "a cell renamed": (text, text.replace("def _(json):", "def load(json):")),
+        "a comment on a cell's def line": (text, text.replace("def _(json):", "def _(json):  # loads the data")),
+        "a decorator above a function cell": (saved, saved.replace("@app.function(hide_code=True)\ndef draw",
+                                                                   "@functools.cache\n@app.function(hide_code=True)\ndef draw")),
+        "a decorator below a function cell's": (saved, saved.replace("@app.function(hide_code=True)\ndef draw",
+                                                                     "@app.function(hide_code=True)\n@functools.cache\ndef draw")),
+        "code on the return line": (one_line_return, one_line_return.replace("unused = 1; return", "unused = 2; return")),
+        "a comment on the return line": (text, text.replace("    return (total,)", "    return (total,)  # the sum")),
+        "a cell's settings": (text, text.replace("@app.cell\ndef _(DATA, draw, mo)", "@app.cell(disabled=True)\ndef _(DATA, draw, mo)")),
+        "a comment": (text, text.replace("# a comment first", "# my comment")),
+        "a markdown text": (text, text.replace("Two paragraphs", "Two short paragraphs")),
+        "a comment between decorators": (text, text.replace("@app.cell\ndef _():\n    unused", "@app.cell\n# mine\ndef _():\n    unused")),
+    }
+    for name, (before, after) in edits.items():
+        assert before != after, name
+        assert marimo.content(after.encode()) != marimo.content(before.encode()), name
 
 
 def _write(study, out, kind="notebook"):
@@ -111,6 +136,99 @@ def test_an_edit_written_while_the_notebook_is_replaced_is_kept(tmp_path, monkey
     assert (out / "notebook.user-edits-1.py").read_bytes() == edited
     assert b"saved by Marimo while" not in target.read_bytes()
     assert [path.name for path in out.iterdir() if path.name.startswith(".")] == []
+
+
+def _edit(out) -> bytes:
+    target = out / "notebook.py"
+    edited = target.read_bytes() + b"\n# my note\n"
+    target.write_bytes(edited)
+    return edited
+
+
+def _files(out) -> dict:
+    return {path.name: path.read_bytes() for path in out.iterdir()}
+
+
+def test_a_failed_copy_of_an_edited_notebook_loses_no_edit(tmp_path, monkeypatch):
+    from hypotrail.core import artifacts
+
+    study, _ = _development_study(tmp_path, monkeypatch)
+    out = tmp_path / "deliverables"
+    out.mkdir()
+    _write(study, out)
+    edited = _edit(out)
+
+    def no_space(*args, **kwargs):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(artifacts, "create_exclusively", no_space)
+    code, printed, _ = run_json("report", "--study", study, "--notebook", "--out", out / "notebook.py", "--read-sequence", str(sequence(study)))
+    # The edit is in a file the person can find, whether the write succeeded or not.
+    assert edited in _files(out).values(), (code, printed, sorted(_files(out)))
+    assert [name for name in _files(out) if name.startswith(".")] == []
+
+
+def _path_of(descriptor) -> str:
+    return os.readlink(f"/proc/self/fd/{descriptor}")
+
+
+@pytest.mark.skipif(not Path("/proc/self/fd").is_dir(), reason="reads the path of a descriptor from /proc")
+def test_without_hard_links_an_edited_notebook_is_copied_and_a_failed_copy_leaves_no_part(tmp_path, monkeypatch):
+    study, _ = _development_study(tmp_path, monkeypatch)
+    out = tmp_path / "deliverables"
+    out.mkdir()
+    _write(study, out)
+    edited = _edit(out)
+
+    def no_link(*args, **kwargs):
+        raise NotImplementedError("link: follow_symlinks unavailable on this platform")
+
+    monkeypatch.setattr(os, "link", no_link)
+    fsync = os.fsync
+
+    def no_space_for_a_copy(descriptor):
+        if ".user-edits-" in _path_of(descriptor):
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return fsync(descriptor)
+
+    monkeypatch.setattr(os, "fsync", no_space_for_a_copy)
+    code, printed, _ = run_json("report", "--study", study, "--notebook", "--out", out / "notebook.py", "--read-sequence", str(sequence(study)))
+    assert code != 0 and printed["error"]["code"] == "INFRASTRUCTURE_FAILURE", printed
+    # Nothing was replaced, and no part of a copy is left.
+    assert _files(out) == {"notebook.py": edited}
+    monkeypatch.setattr(os, "fsync", fsync)
+    again = _write(study, out)
+    assert again["report"]["kept_edits"] == str(out / "notebook.user-edits-1.py")
+    assert (out / "notebook.user-edits-1.py").read_bytes() == edited and (out / "notebook.py").read_bytes() != edited
+    assert [name for name in _files(out) if name.startswith(".")] == []
+
+
+@pytest.mark.parametrize("edited_before", [True, False])
+def test_a_failure_after_the_rename_leaves_the_replaced_notebook_where_the_person_finds_it(edited_before, tmp_path, monkeypatch):
+    study, _ = _development_study(tmp_path, monkeypatch)
+    out = tmp_path / "deliverables"
+    out.mkdir()
+    _write(study, out)
+    replaced = _edit(out) if edited_before else (out / "notebook.py").read_bytes()
+    content, calls = marimo.content, []
+
+    def crash_once(data):
+        if not calls:
+            calls.append(True)
+            raise RuntimeError("the process stopped")
+        return content(data)
+
+    monkeypatch.setattr(marimo, "content", crash_once)
+    code, printed, _ = run_json("report", "--study", study, "--notebook", "--out", out / "notebook.py", "--read-sequence", str(sequence(study)))
+    assert calls == [True] and code != 0, printed
+    leftover = out / "notebook.user-edits-1.py"
+    assert _files(out).get(leftover.name) == replaced and str(leftover) in printed["error"]["message"], (printed, sorted(_files(out)))
+    assert [name for name in _files(out) if name.startswith(".")] == []
+    # The next write keeps the leftover as it is, beside its own copy when the file was edited again.
+    edited = _edit(out)
+    again = _write(study, out)
+    assert again["report"]["kept_edits"] == str(out / "notebook.user-edits-2.py")
+    assert leftover.read_bytes() == replaced and (out / "notebook.user-edits-2.py").read_bytes() == edited
 
 
 CHARTS = json.loads((Path(__file__).resolve().parent / "fixtures" / "notebook" / "charts.json").read_text(encoding="utf-8"))
