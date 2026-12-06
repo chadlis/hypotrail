@@ -2,8 +2,8 @@
 // workbench, the last two as Marimo files. The tool chooses the file, beside the Study and never inside it, and starts the CLI's
 // `report` with the run tool's guard, after the run tool's own checks of the Study (`runChecked`).
 //
-// At step 1 the Study notebook shows the data card's sample, which the chat never shows (D-981, D6): before the first notebook of
-// that step, the tool records the sample as the panel does, a look at the target counted in the exposure ledger.
+// "the step 1 sample rows go in the notebook, not in the chat" (D-981 on chadlis/hypotrail#75): before the first notebook of step 1,
+// the tool records the sample as the panel does, a look at the target counted in the exposure ledger.
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
