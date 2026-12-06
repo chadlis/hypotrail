@@ -126,7 +126,7 @@ def _replace_keeping_edits(out: Path, output: bytes, published: set[str]) -> str
         edited = _edited(held, output, published)
     except Exception as error:
         raise HypotrailError(
-            "INFRASTRUCTURE_FAILURE", f"The replaced file is kept at {held}: look at it before you delete it.", stage=STAGE,
+            "INFRASTRUCTURE_FAILURE", f"The replaced file is kept at {held}: look at it before you delete it.", stage="infrastructure",
             details={"type": type(error).__name__, "kept_edits": str(held)}, exit_code=EXIT_INFRASTRUCTURE,
         ) from error
     if edited:
