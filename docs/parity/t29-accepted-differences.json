@@ -33070,7 +33070,7 @@
     {
       "ticket": 609,
       "listRule": "https://github.com/chadlis/hypotrail/issues/589#issuecomment-7441367754",
-      "reason": "Row G-41. The open What if drawer against the twin's What if view, compared on the kept 14-model_choice-pause and 18-done reads. In each of the five rows of the largest errors the twin cites the residual (a data element with its path, result ID and value) where the build writes it as text in the cell: the residual is the observed value minus the saved prediction, and no registered record holds a per-row residual for the largest errors. The mean-residual sentence above the charts is a lead and a bulleted list under the issue 589 list rule (row G-38); the signed G-38 set holds the panel's records, not the drawer's, so these records are kept here. The residual charts by column put first the columns the registered linear checks flag, horsepower and weight on the walk's rows, as the old residual explorer did; the twin's capture shows the binned order alone, displacement, horsepower, weight: its explorer reads the flags from the trials read, which it does not ask for itself. Provisional, owner sign-off on issue 609.",
+      "reason": "Row G-41. The open What if drawer against the twin's What if view, compared on the kept 14-model_choice-pause and 18-done reads. In each of the five rows of the largest errors the twin cites the residual (a data element with its path, result ID and value) where the build writes it as text in the cell: the residual is the observed value minus the saved prediction, and no registered record holds a per-row residual for the largest errors. The mean-residual sentence above the charts is a lead and a bulleted list under the issue 589 list rule (row G-38); the signed G-38 set holds the panel's records, not the drawer's, so these records are kept here. Provisional, owner sign-off on issue 609.",
       "observations": {
         "now": {},
         "document": {},
@@ -33170,54 +33170,6 @@
                 "text": "above zero, the model predicts too low on average."
               },
               "referenceRecord": null
-            },
-            {
-              "index": 37,
-              "buildIndex": 41,
-              "anchor": null,
-              "check": "text",
-              "build": "Mean residual by horsepower · linear model",
-              "reference": "Mean residual by displacement · linear model"
-            },
-            {
-              "index": 40,
-              "buildIndex": 44,
-              "anchor": null,
-              "check": "text",
-              "build": "Mean residual by horsepower · linear model",
-              "reference": "Mean residual by displacement · linear model"
-            },
-            {
-              "index": 57,
-              "buildIndex": 61,
-              "anchor": null,
-              "check": "text",
-              "build": "Mean residual by weight · linear model",
-              "reference": "Mean residual by horsepower · linear model"
-            },
-            {
-              "index": 60,
-              "buildIndex": 64,
-              "anchor": null,
-              "check": "text",
-              "build": "Mean residual by weight · linear model",
-              "reference": "Mean residual by horsepower · linear model"
-            },
-            {
-              "index": 77,
-              "buildIndex": 81,
-              "anchor": null,
-              "check": "text",
-              "build": "Mean residual by displacement · linear model",
-              "reference": "Mean residual by weight · linear model"
-            },
-            {
-              "index": 80,
-              "buildIndex": 84,
-              "anchor": null,
-              "check": "text",
-              "build": "Mean residual by displacement · linear model",
-              "reference": "Mean residual by weight · linear model"
             },
             {
               "index": 158,
@@ -33455,54 +33407,6 @@
                 "text": "above zero, the model predicts too low on average."
               },
               "referenceRecord": null
-            },
-            {
-              "index": 37,
-              "buildIndex": 41,
-              "anchor": null,
-              "check": "text",
-              "build": "Mean residual by horsepower · linear model",
-              "reference": "Mean residual by displacement · linear model"
-            },
-            {
-              "index": 40,
-              "buildIndex": 44,
-              "anchor": null,
-              "check": "text",
-              "build": "Mean residual by horsepower · linear model",
-              "reference": "Mean residual by displacement · linear model"
-            },
-            {
-              "index": 57,
-              "buildIndex": 61,
-              "anchor": null,
-              "check": "text",
-              "build": "Mean residual by weight · linear model",
-              "reference": "Mean residual by horsepower · linear model"
-            },
-            {
-              "index": 60,
-              "buildIndex": 64,
-              "anchor": null,
-              "check": "text",
-              "build": "Mean residual by weight · linear model",
-              "reference": "Mean residual by horsepower · linear model"
-            },
-            {
-              "index": 77,
-              "buildIndex": 81,
-              "anchor": null,
-              "check": "text",
-              "build": "Mean residual by displacement · linear model",
-              "reference": "Mean residual by weight · linear model"
-            },
-            {
-              "index": 80,
-              "buildIndex": 84,
-              "anchor": null,
-              "check": "text",
-              "build": "Mean residual by displacement · linear model",
-              "reference": "Mean residual by weight · linear model"
             },
             {
               "index": 158,

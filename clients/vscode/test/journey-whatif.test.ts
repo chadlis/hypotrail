@@ -236,7 +236,7 @@ test("the residual explorer redraws the chosen configuration locally and shows n
   assert.equal(await page.evaluate("window.posted.length"), count);
 });
 
-test("the residual explorer shows first the columns the linear checks flag, then the binned columns", async (t) => {
+test("the residual explorer shows the binned columns before the categories, each in the read's order", async (t) => {
   const address = await startChrome(t);
   assert.ok(address);
   const study = keptState("14-model_choice-pause");
@@ -247,7 +247,7 @@ test("the residual explorer shows first the columns the linear checks flag, then
   const feature = (column: string, binned: boolean) => ({ column, binned, groups: [{ value: "a", n: 40, mean_residual: 1, mae: 1 },
     { value: "b", n: 40, mean_residual: -1, mae: 1 }] });
   await page.deliver([{ v: 2, type: "view_data", view: "whatif", revision: study.write_sequence, model: {
-    partition: "dev", unit: "mpg", observed: [2, 4], flagged: ["origin", "weight"], models: [
+    partition: "dev", unit: "mpg", observed: [2, 4], models: [
       { configuration: "mean_baseline", predicted: [3, 3] },
       { configuration: "linear", comparison: { id: "comparison-linear" }, predicted: [2, 3],
         scatter: { n_rows: 2, n_shown: 2, points: [] }, largest: [],
@@ -256,7 +256,7 @@ test("the residual explorer shows first the columns the linear checks flag, then
   } }]);
   await until(page.evaluate, `${drawer}.querySelector('[data-figure="residual-by-feature"]')`);
   assert.deepEqual(await page.evaluate(`[...${drawer}.querySelectorAll('[data-figure="residual-by-feature"]')]
-    .map((figure) => figure.getAttribute('data-column'))`), ["weight", "origin", "displacement", "cylinders"]);
+    .map((figure) => figure.getAttribute('data-column'))`), ["displacement", "weight", "cylinders", "origin"]);
 });
 
 test("the open drawer names the models with the catalog's fits, as the twin's What if surface does", async (t) => {
@@ -305,10 +305,10 @@ const DATA_FIGURES: { where: (record: DomRecord) => boolean; figures: (text: str
     figures: (text) => splitNumbers(text).skeleton },
 ];
 
-// The largest errors' rows are the walk's own: each row's key and figures are left aside, and so is a value the row lacks in a
-// column after the residual. Every cell stays compared.
+// The largest errors' rows are the walk's own: each row's key and figures are left aside, and so is, in the twin's list only, a
+// value its row lacks in a column after the residual. An empty cell of the build stays as it is. Every cell stays compared.
 const RESIDUAL_CELL = 4;
-function largestErrors(records: DomRecord[]): DomRecord[] {
+function largestErrors(records: DomRecord[], twin: boolean): DomRecord[] {
   let table = false;
   let body = false;
   let cell = 0;
@@ -320,18 +320,18 @@ function largestErrors(records: DomRecord[]): DomRecord[] {
     if (record.tag === "td") cell += 1;
     if (!body || record.tag === "tbody" || record.tag === "tr") return record;
     if (record.classes.includes("ht-mono")) return { ...record, text: "(row)" };
-    return { ...record, text: cell > RESIDUAL_CELL && record.text === "" ? "#" : splitNumbers(record.text).skeleton };
+    return { ...record, text: twin && cell > RESIDUAL_CELL && record.text === "" ? "#" : splitNumbers(record.text).skeleton };
   });
 }
 
-function comparable(records: DomRecord[]): DomRecord[] {
+function comparable(records: DomRecord[], twin: boolean): DomRecord[] {
   // The bias by period names its highest and lowest group: a group's label is data, as a figure is.
   const bias = records.findIndex((record) => record.classes.includes("ht-wi-bias"));
   const section = bias < 0 ? [] : records.slice(bias, records.findIndex((record, index) => index > bias && record.data.includes("data-propose-area")));
   const labels = section.filter((record) => record.classes.includes("ht-label") || record.classes.includes("ht-lab"))
     .map((record) => record.text).filter(Boolean).sort((a, b) => b.length - a.length);
   const conclusion = section.find((record) => record.data.includes("data-concl"));
-  return largestErrors(excluding(records, DRAWN)).map((record) => {
+  return largestErrors(excluding(records, DRAWN), twin).map((record) => {
     let text = record === conclusion ? labels.reduce((shown, label) => shown.split(label).join("(group)"), record.text) : record.text;
     for (const { where, figures } of DATA_FIGURES) if (where(record)) text = figures(text);
     return { ...record, text: text.replace(/\(result (?:[0-9a-f]{8}|SHORT)\)/, "(result ID)").replace(WHISKERS, " (whiskers).") };
@@ -356,7 +356,7 @@ test("the open drawer body is the twin's What if view element by element, beside
     await until(page.evaluate, `document.querySelector('[data-drawer="whatif"] [data-residuals]')`);
     const drawn: DomRecord[] = await page.evaluate(project('[data-drawer="whatif"]'));
     const body = drawn.slice(drawn.findIndex((record) => record.tag === "h2"));
-    observed[state] = observeT29Differences("now", comparable(body), comparable(reference));
+    observed[state] = observeT29Differences("now", comparable(body, false), comparable(reference, true));
     // The largest errors name the row, its observed and predicted values and its residual, then the columns the model used.
     const linear = whatif.models.find((model: { configuration: string }) => model.configuration === "linear");
     const headings = (records: DomRecord[]) => {

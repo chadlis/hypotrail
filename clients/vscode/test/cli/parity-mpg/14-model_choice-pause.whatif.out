@@ -3,10 +3,6 @@
  "ok": true,
  "schema_version": "journey/1",
  "whatif": {
-  "flagged": [
-   "horsepower",
-   "weight"
-  ],
   "models": [
    {
     "by_feature": [

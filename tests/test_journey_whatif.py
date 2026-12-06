@@ -34,7 +34,7 @@ def test_the_whatif_part_contains_only_aligned_saved_development_points(assessed
     ]
     assert small
     assert all(set(group) == {"value", "n", "small_cell"} for group in small)
-    assert set(projection) == {"partition", "unit", "observed", "models", "residuals_by", "flagged"}
+    assert set(projection) == {"partition", "unit", "observed", "models", "residuals_by"}
     assert sequence(study) == prefix
 
 
@@ -90,23 +90,6 @@ def test_a_column_the_study_excluded_is_in_no_largest_error_and_no_residual_grou
     for model in projection["models"]:
         assert {feature["column"] for feature in model["by_feature"]} == set(fitted)
         assert all(set(row["values"]) == set(fitted) for row in model["largest"])
-
-
-def test_the_whatif_part_names_the_columns_the_registered_linear_checks_flag(assessed_study, monkeypatch):
-    from hypotrail.ml.tabular.diagnostics import read_development
-
-    study, _, _, assessments = assessed_study
-    monkeypatch.setattr(step_cards.Evidence, "models_assessments", lambda _: {
-        name: {"id": row["assessment_id"]} for name, row in assessments.items()
-    })
-    prefix = sequence(study)
-    projection = command("journey", "--study", study, "--part", "whatif")["whatif"]
-    checks = read_development(study, linear_assessment_id=assessments["linear"]["assessment_id"],
-                              baseline_assessment_id=assessments["mean_baseline"]["assessment_id"])["linear_checks"]
-    flagged = [flag["feature"] for flag in checks["flags"] if flag["feature"]]
-    assert flagged
-    assert projection["flagged"] == flagged
-    assert sequence(study) == prefix
 
 
 def fitted_features(study, observation_set_id):
