@@ -69,6 +69,14 @@ An exploration that reads the target on development Items, recorded by `explore`
 _In ML_: looking at the labels of the development set.
 _Avoid_: exposure (for this meaning), peek
 
+**Decision authority**:
+Who takes the Decisions of a Study's journey: `accompanied`, where the person takes each one, the agent prepares and relays, and only a `human` Decision opens the final test; or `automatic`, where the agent takes every step with the engine's default, the opening of the final test included, each as a traced `proxy` Decision never presented as human (ADR 0012; D-981 on chadlis/hypotrail#75). It is to be carried by the Study, chosen at its creation and changed by a recorded act, and by each Decision, which keeps the value in force at its write (chadlis/hypotrail#624 and #628). It is not the sense of "the Study is the only decision authority" (ADR 0004 and the entry **Decision**), which says where a Decision is recorded.
+_Avoid_: mode (for this meaning), automation level
+
+**Guidance depth**:
+How much the chat teaches the person along a Study's journey: `junior`, with the old tool's teaching layers, or `senior`, which removes teaching layers and rewords no engine text (ADR 0012; D-981 on chadlis/hypotrail#75). It is an interaction preference and changes no evidence. It is to be carried by the Study, chosen at its creation and changed by a recorded act, and by each Decision, which keeps the value in force at its write (chadlis/hypotrail#624 and #628).
+_Avoid_: mode (for this meaning), level, teaching mode
+
 **Plan**:
 The record of a Study, kept outside the Protocol digest, that holds the `rule`, the `budget` and the `delegation` a person ratified, the `delegation` being the kinds of question a proxy may answer; the rules on when information is available stay in the Protocol, and a Plan is not a Campaign's `plan.json`.
 _Avoid_: methodology, strategy, policy

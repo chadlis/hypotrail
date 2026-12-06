@@ -128,6 +128,7 @@ For guided use, copy [the Hypotrail Guide agent](clients/vscode/hypotrail-guide.
 - [`clients/claude-code/`](clients/claude-code/): the Claude Code `UserPromptSubmit` hook template (the script and the settings fragment that registers it).
 - [`GLOSSARY.md`](GLOSSARY.md): the domain vocabulary.
 - [`docs/adr/`](docs/adr/): architecture decisions and why they were made.
+- [`docs/adr/0012-chat-first-the-panel-frozen.md`](docs/adr/0012-chat-first-the-panel-frozen.md): phase 1, the tabular journey in the chat with the live Marimo notebook beside it; the panel is frozen until the owner brings it back.
 - `src/hypotrail/ml/contracts/` and `src/hypotrail/agentic/contracts/`: the file formats that chadlis/mlkit and chadlis/agentkit write for `import ml` and `import agent` (JSON Schemas, examples, refused cases), with their changes in [`docs/contracts/CHANGELOG.md`](docs/contracts/CHANGELOG.md). The ranking Track's contract, [`docs/contracts/ranking-track.md`](docs/contracts/ranking-track.md), says what the ranking Track will read from chadlis/mlkit.
 - [`docs/product/PRODUCT.md`](docs/product/PRODUCT.md): product direction: users, journeys and product boundaries.
 - [`docs/product/ROADMAP.md`](docs/product/ROADMAP.md): milestone direction: current work, the selected milestones L2 and L3, later options and legacy reuse.
