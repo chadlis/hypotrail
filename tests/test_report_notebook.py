@@ -291,7 +291,7 @@ def test_the_chat_s_notebook_at_step_one_shows_the_eight_sampled_rows_and_the_co
     assert read_pause(study)["pause"]["id"] == "discover_data"
     given = {"study": str(study), "deliverable": "notebook", "read_sequence": sequence(study)}
     written = the_tool(tmp_path, given, tool="hypotrail_deliver")
-    assert "the look at the target is counted" in written["confirmation"]
+    assert "counts the look at the target once, just before the notebook is written" in written["confirmation"]
     frozen = _frozen_study(tmp_path / "study deliverables" / "notebook.py")
     rows = frozen["data"]["sample"]
     development = {line.split(",")[0] for line in (tmp_path / "inputs" / "assignment.csv").read_text().splitlines()[1:]
@@ -423,4 +423,4 @@ def test_the_confirmation_says_a_look_is_counted_even_when_the_notebook_file_exi
     (folder / "notebook.py").write_text("# an earlier file\n", encoding="utf-8")
     written = the_tool(tmp_path, {"study": str(study), "deliverable": "notebook", "read_sequence": sequence(study)},
                        tool="hypotrail_deliver")
-    assert written.get("confirmation") is not None and "the look at the target is counted" in written["confirmation"]
+    assert written.get("confirmation") is not None and "counts the look at the target once, just before the notebook is written" in written["confirmation"]

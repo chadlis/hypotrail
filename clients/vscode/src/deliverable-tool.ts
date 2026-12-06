@@ -71,7 +71,7 @@ const SAMPLE = {
   recorded: "The data card's sample is recorded for the notebook by this chat: development rows drawn at random, target included, and the look at the target is counted once. Its rows are in the notebook, not in this chat.",
   reused: "The data card's sample was recorded meanwhile by another surface and is reused: no second look at the target is counted. Its rows are in the notebook, not in this chat.",
   unknown: "The data card's sample is recorded, by this chat or by another surface (the CLI gave this chat no usable answer), and the look at the target is counted once. Its rows are in the notebook, not in this chat.",
-  confirm: "At this step it first records the data card's sample of development rows, target included, for the notebook: the look at the target is counted once, when the notebook is written, unless another surface has recorded the sample by then, in which case that sample is reused. The rows go in the notebook, never in the chat.",
+  confirm: "At this step it first records the data card's sample of development rows, target included, for the notebook: recording it counts the look at the target once, just before the notebook is written, and the look stays counted if that write then fails. If another surface has recorded the sample by then, that sample is reused and this chat counts no look. The rows go in the notebook, never in the chat.",
 };
 
 // What a failed read of the Study after the recording was: the read writes nothing.
@@ -90,7 +90,7 @@ function sampleNotRecorded(kind: Kind, outcome: Outcome, read?: Outcome): string
       + `The ${label} is not written. Read the Study again before trying again.`;
   }
   const why = outcome.outcome === "refusal" ? `The CLI refused it, with exit code ${outcome.exit_code}. Its error, as printed:\n${JSON.stringify(outcome.error)}` : "Nothing was sent to the CLI.";
-  return `The data card's sample could not be recorded, so the ${label} is not written.${reread} This tool does not start it again. Read the Study again before any other write. ${why}`;
+  return `The data card's sample could not be recorded, so the ${label} is not written. This chat counted no look at the target.${reread} This tool does not start it again. Read the Study again before any other write. ${why}`;
 }
 
 function opening(kind: Kind, out: string): string {
