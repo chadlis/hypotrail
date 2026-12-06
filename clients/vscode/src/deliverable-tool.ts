@@ -1,6 +1,7 @@
-// The chat writes a deliverable of the Study at any step (chadlis/hypotrail#590): the lesson page, the Study notebook or the
-// workbench, the last two as Marimo files. The tool chooses the file, beside the Study and never inside it, and starts the CLI's
-// `report` with the run tool's guard, after the run tool's own checks of the Study (`runChecked`).
+// The chat writes a deliverable of the Study at any step (chadlis/hypotrail#590), the opened final test included: the lesson
+// page, the Study notebook or the workbench, the last two as Marimo files. The tool chooses the file, beside the Study and never
+// inside it, and starts the CLI's `report` with the run tool's guard, after the run tool's own checks of the Study (`runChecked`)
+// but its scan of public_check Attempts, which the CLI admits for these three files once the final test is opened.
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
@@ -40,7 +41,7 @@ async function checked(input: DeliverInput): Promise<{ study: string; kind: Kind
   const resolved = await studyOf(input.study, DELIVER);
   if ("refusal" in resolved) return { refusal: `Refused (STUDY_NOT_FOUND): ${resolved.refusal}` };
   const out = path.join(deliveryFolder(resolved.study), DELIVERABLES[input.deliverable].file);
-  const result = await runChecked({ study: resolved.study, command: "report", arguments: [`--${input.deliverable}`, `--out=${out}`], read_sequence: input.read_sequence });
+  const result = await runChecked({ study: resolved.study, command: "report", arguments: [`--${input.deliverable}`, `--out=${out}`], read_sequence: input.read_sequence }, true);
   if ("refusal" in result) return { refusal: `Refused (${result.refusal.code}): ${result.refusal.reason} Nothing was started.` };
   if (!("args" in result)) return { refusal: "Refused (ARGUMENTS_NOT_VALID): Nothing was started." };
   return { study: result.study, kind: input.deliverable, args: result.args, out };

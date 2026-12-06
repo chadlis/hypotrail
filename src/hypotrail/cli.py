@@ -1045,7 +1045,7 @@ def _report_command(args) -> int:
             if workload is None:
                 raise InvalidInputError("UNSUPPORTED_CAPABILITY", "This Study's Track does not serve a journey.", stage="report")
             opened = final_test.has_opened_before(args.study)
-            if opened and _from_run_tool():
+            if opened and _from_run_tool() and kind not in command.CHAT_DELIVERABLES:
                 raise InvalidInputError("PUBLIC_CHECK_REFUSED", "The run tool cannot report on final-test evidence.", stage="report")
             reads = {name: journey.read(args.study, spec, workload, part=part, since=None, language="en")
                      for name, part in parts.items()}
@@ -1069,6 +1069,7 @@ def _report_command(args) -> int:
         result = command.publish_delivery(
             args.study, args.out, read_sequence=args.read_sequence, kind=kind, read=read_parts,
             render_delivery=renderers[kind], live_basis=basis, run_tool=_from_run_tool(),
+            final_test_opened=final_test.has_opened_before(args.study),
         )
         names = {"handoff": "Handoff pack", "lesson": "Lesson", "notebook": "Study notebook", "workbench": "Workbench"}
         human = f"{names[kind]} written to {result['out']}"

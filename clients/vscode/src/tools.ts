@@ -631,8 +631,9 @@ function publicTouched(args: string[], read: Record<string, unknown>): string[] 
 }
 
 // Every check of the contract, in its order: the Study, the input, and for assess, compare and report a read of the Study. Otherwise
-// the arguments the command is started with.
-export async function runChecked(input: RunInput): Promise<
+// the arguments the command is started with. A `delivery` (the deliver tool's lesson page, notebook or workbench) skips the scan of
+// public_check Attempts: the CLI admits them under its lock only once the final test is opened.
+export async function runChecked(input: RunInput, delivery = false): Promise<
   { study: string; args: string[] } | { study: string; recovery: Recovery; text: string } | { refusal: Refusal }
 > {
   const resolved = typeof input.study === "string" && input.study !== "" ? await studyOf(input.study, RUN) : { refusal: await noStudyGivenTo(RUN) };
@@ -655,7 +656,7 @@ export async function runChecked(input: RunInput): Promise<
     return refused(RANKING_HELD_OUT_REFUSED, PROTECTED_RANKING_REASON);
   }
   if (read.outcome !== "success") return refused("STATUS_UNREADABLE", `the read of the Study did not succeed (${read.outcome}), so what the command would touch is not known.`);
-  const touched = publicTouched(result.args, read.object);
+  const touched = delivery ? [] : publicTouched(result.args, read.object);
   if (touched.length > 0) return refused("PUBLIC_CHECK_REFUSED", `the command would touch Attempts on public_check, the held-out pass, where the chat has no place: ${json(touched)}.`);
   return { study: resolved.study, args: result.args };
 }

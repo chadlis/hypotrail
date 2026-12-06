@@ -55,6 +55,17 @@ async function main(): Promise<void> {
   } catch (caught) {
     error = (caught as Error).stack ?? String(caught);
   }
+  // After the end, the final test opened, the person asks for the three deliverables: each is written from a fresh read. These calls
+  // are kept apart from the walk's, which the replay test answers in order.
+  const walked = calls.length;
+  const deliveries: { deliverable: string; answer: string }[] = [];
+  if (walk !== undefined) {
+    for (const deliverable of ["lesson", "notebook", "workbench"]) {
+      const read = await call(chat.READ, { study: given.study });
+      const sequence = JSON.parse(read.split(/\n(.*)/s)[1]).write_sequence;
+      deliveries.push({ deliverable, answer: await call("hypotrail_deliver", { study: given.study, deliverable, read_sequence: sequence }) });
+    }
+  }
   const twin = chat.twinStream();
   process.stdout.write(JSON.stringify({
     error,
@@ -63,7 +74,9 @@ async function main(): Promise<void> {
     gaps: twin.gaps.map(({ screen, name }) => ({ screen, name })),
     gaps_served: walk === undefined ? [] : chat.gapsServed(walk, twin.gaps),
     modals: stub.callsOf("showWarningMessage").map(({ args }) => args),
-    calls,
+    calls: calls.slice(0, walked),
+    deliveries,
+    delivery_calls: calls.slice(walked),
   }));
 }
 

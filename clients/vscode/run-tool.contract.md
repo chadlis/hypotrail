@@ -107,6 +107,8 @@ For the scans of live Mode and protected Partitions, an argument or Partition va
 
 `decide` and `deviation` are refused because they are act writers: "The chat prepares and relays." (ADR 0006, Decision 1). `llm_live` is refused because it is a paid live run (D-174 item 4). A `public_check` read is refused because there is no chat at the held-out pass (D-165 item 3). The opened final test of a tabular Study (D-280, OD-2) is not started by this tool: the tool's scan above is unchanged, and the opening's writes run in the CLI under its gate.
 
+`hypotrail_deliver` starts `report` with `--lesson`, `--notebook` or `--workbench` through the same checks, except the `PUBLIC_CHECK_REFUSED` row on the Attempts a `report` would touch. Under the Study's writer lock, the CLI admits `public_check` Attempts for these three files only once the tabular Study's final test is opened, and records the Exposure as a direct report does; before the opening it refuses them with `PUBLIC_CHECK_REFUSED`, and it always refuses them for an ordinary `report` and for `--handoff`. The three files show the final test's recorded aggregates, never one of its rows. D-981 item D3 on chadlis/hypotrail#75: "the chat writes the lesson page, the notebook and the workbench after the final test is opened". This tool's own checks, `report --lesson` included, are unchanged.
+
 The ranking `held_out` Partition is available only in the declared evaluator CLI context (D-264). The tool and the panel start their CLI processes without the evaluator declaration. Their status reads refuse the protected Study before opening its records.
 
 ## What the tool gives back

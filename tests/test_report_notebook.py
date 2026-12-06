@@ -11,7 +11,9 @@ import pytest
 
 from _parity_late_walk import answer, read_pause
 from _study_helpers import run_json
-from test_final_test_gate import _development_study, command, sequence
+from test_final_test_gate import (  # noqa: F401 (opened_walk is a fixture)
+    FINAL_TARGETS, _development_study, assess, command, compare, develop, fit, open_final_test, opened_walk, sequence,
+)
 from test_run_tool_end_to_end import the_tool
 
 from hypotrail.core import canonical
@@ -242,3 +244,25 @@ def test_the_chat_tool_writes_the_notebook_beside_the_study_and_refuses_an_unkno
     assert str(target) in written["confirmation"] and target.is_file()
     assert written["calls"][-1] == ["report", f"--study={study}", "--notebook", f"--out={target}", f"--read-sequence={given['read_sequence']}", "--json"]
     assert f"The Study notebook (Marimo) is written at {target}." in written["text"] and "marimo edit" in written["text"]
+
+
+def test_after_the_opening_the_run_tool_writes_the_three_deliverables_with_no_final_test_row(opened_walk, monkeypatch, tmp_path):
+    study, _, _ = opened_walk
+    attempts = develop(study)
+    open_final_test(study, [attempts["mean_baseline"], attempts["linear"]])
+    observations = {name: fit(study, name, "public_check")[1]["observation_set_id"] for name in ("linear", "mean_baseline")}
+    assessed = {name: assess(study, observation)[1]["assessment"]["assessment_id"] for name, observation in observations.items()}
+    assert compare(study, assessed["mean_baseline"], assessed["linear"])[0] == 0
+    monkeypatch.setenv("HYPOTRAIL_RUN_TOOL", "1")
+    out = tmp_path / "deliverables"
+    out.mkdir()
+    for kind, name in (("lesson", "lesson.html"), ("notebook", "notebook.py"), ("workbench", "workbench.py")):
+        code, printed, err = run_json("report", "--study", study, f"--{kind}", "--out", out / name, "--read-sequence", str(sequence(study)))
+        assert code == 0, (kind, printed, err)
+        written = (out / name).read_text(encoding="utf-8") + json.dumps(printed)
+        # The final test's aggregates may be shown; none of its rows, by key or by target value, is written or printed.
+        assert [row for row in ("final-7", "final-8", *map(repr, FINAL_TARGETS.values())) if row in written] == [], kind
+    # An ordinary report and the handoff pack still refuse public_check from the run tool.
+    for given in (("--out", out / "report.html"), ("--handoff", "--out", out / "handoff")):
+        code, refused_payload, _ = run_json("report", "--study", study, *given, "--read-sequence", str(sequence(study)))
+        assert code != 0 and refused_payload["error"]["code"] == "PUBLIC_CHECK_REFUSED", refused_payload

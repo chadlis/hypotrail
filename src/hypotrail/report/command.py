@@ -121,8 +121,19 @@ def _keep_edited(out: Path, output: bytes, published: set[str]) -> str | None:
             number += 1
 
 
-def publish_delivery(study, out, *, read_sequence, kind, read, render_delivery, live_basis, run_tool=False) -> dict:
-    """Bind the rendered delivery and its receipt to the exact Study read under the writer lock."""
+# The deliverables the chat writes after the final test is opened, as the CLI and the panel do: D-981 item D3 reads "the chat
+# writes the lesson page, the notebook and the workbench after the final test is opened". They show the final test's recorded
+# aggregates only, never a final-test row.
+CHAT_DELIVERABLES = ("lesson", "notebook", "workbench")
+
+
+def publish_delivery(
+    study, out, *, read_sequence, kind, read, render_delivery, live_basis, run_tool=False, final_test_opened=False,
+) -> dict:
+    """Bind the rendered delivery and its receipt to the exact Study read under the writer lock.
+
+    From the run tool, a Study with `public_check` Attempts is refused, except for a deliverable of `CHAT_DELIVERABLES` once
+    `final_test_opened` (the opening is never undone, so a value read before the lock only refuses more)."""
     from hypotrail.core import deliverables
 
     study, out = Path(study), Path(out)
@@ -141,8 +152,9 @@ def publish_delivery(study, out, *, read_sequence, kind, read, render_delivery, 
     with study_write.locked(study, study_write.REPORT, read_sequence=read_sequence, evaluator_stage=STAGE, run_tool=run_tool) as write:
         write.require_current()
         spec = layout.read_spec(study)
+        after_opening = final_test_opened and kind in CHAT_DELIVERABLES
         if run_tool:
-            gather.verify_report_scope(study)
+            gather.verify_report_scope(study, public_check_allowed=after_opening)
         reads = read(spec)
         if any(part["write_sequence"] != read_sequence for part in reads.values()):
             raise _refuse("STUDY_CHANGED", "The report reads must match the requested Write sequence.")
@@ -150,7 +162,7 @@ def publish_delivery(study, out, *, read_sequence, kind, read, render_delivery, 
         final_id = reads["evidence"]["values"]["bySlot"].get("final_test.evaluation")
         entry = None
         if (final_id and final_id in cited) or (kind in ("lesson", "notebook") and reads["journey"].get("lesson_opened")):
-            if run_tool:
+            if run_tool and not after_opening:
                 raise _refuse("PUBLIC_CHECK_REFUSED", "The run tool cannot report on final-test evidence.")
             entry = exposure.record(study, write, spec, live_basis, comparison_ids=[final_id] if final_id else [])
         published = deliverables.published_digests(study) if kind in deliverables.MARIMO_KINDS else set()

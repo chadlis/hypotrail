@@ -96,7 +96,7 @@ The `recover` command of `hypotrail_run` records a stopped Development fit as in
 
 `hypotrail_answer` records your answer to the current accompanied journey pause through `journey answer`. The extension asks for separate confirmation before opening the final test.
 
-`hypotrail_deliver` writes, at any step of the journey, the lesson page (HTML), the Study notebook or the workbench (a playground on the recorded development predictions), the last two as Marimo files, in a folder beside the Study. Once written, the chat writes them again after each step, so a notebook opened with `--watch` fills in as the journey goes, until the final test is opened: the notebook reads each reached step's recorded data with pandas and draws it with Altair. Hypotrail does not install Marimo: open them with `uvx marimo edit --sandbox --watch FILE`. The CLI writes them with `report --lesson`, `--notebook` or `--workbench`.
+`hypotrail_deliver` writes, at any step of the journey, the lesson page (HTML), the Study notebook or the workbench (a playground on the recorded development predictions), the last two as Marimo files, in a folder beside the Study. Once written, the chat writes them again after each step, the opened final test included, so a notebook opened with `--watch` fills in to the conclusion: the notebook reads each reached step's recorded data with pandas and draws it with Altair. Hypotrail does not install Marimo: open them with `uvx marimo edit --sandbox --watch FILE`. The CLI writes them with `report --lesson`, `--notebook` or `--workbench`.
 
 ## Give Claude Code the Study at every prompt
 
