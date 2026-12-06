@@ -218,7 +218,7 @@
     "draft": {
      "note": "Draft only: nothing was recorded. Proposing creates a proposal, not a decision.",
      "proposable": true,
-     "rationale": "Chosen by the junior in the companion's What if? view (result 998a40f8).",
+     "rationale": "Chosen by the junior in the companion's What if? view (result SHORT).",
      "restatement": "Keep the mean as the model. On the out-of-fold predictions of the 400 development rows its mean absolute error is 10.73 mpg against 7.32 for the linear model (paired difference of the linear model -3.41, interval -4.19 to -2.65). These predictions were used to choose, so the figures are development evidence and optimistic."
     },
     "largest": [
@@ -1521,7 +1521,7 @@
     "draft": {
      "note": "Draft only: nothing was recorded. Proposing creates a proposal, not a decision.",
      "proposable": true,
-     "rationale": "Chosen by the junior in the companion's What if? view (result 998a40f8).",
+     "rationale": "Chosen by the junior in the companion's What if? view (result SHORT).",
      "restatement": "Adopt the linear model. On the out-of-fold predictions of the 400 development rows its mean absolute error is 7.32 mpg against 10.73 for the mean (paired difference -3.41, interval -4.19 to -2.65). These predictions were used to choose, so the figures are development evidence and optimistic."
     },
     "largest": [

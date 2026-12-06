@@ -279,7 +279,7 @@ function comparable(records: DomRecord[]): DomRecord[] {
   return excluding(records, DRAWN).map((record) => ({
     ...record,
     text: (record.data.includes("data-concl") ? labels.reduce((text, label) => text.split(label).join("(group)"), record.text) : record.text)
-      .replace(/\(result [0-9a-f]{8}\)/, "(result ID)").replace(/\+(?=\d)/g, "").replace(WHISKERS, " (whiskers)."),
+      .replace(/\(result (?:[0-9a-f]{8}|SHORT)\)/, "(result ID)").replace(/\+(?=\d)/g, "").replace(WHISKERS, " (whiskers)."),
   }));
 }
 
