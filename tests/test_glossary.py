@@ -39,6 +39,9 @@ def test_decision_authority_and_guidance_depth_are_entries_with_their_values_and
         assert "ADR 0012" in entry, entry
         assert not re.search(r"\bMode\b", entry.split("_Avoid_:", 1)[0].replace("**Mode**", "")), entry
         assert re.search(r"^_Avoid_: mode\b", entry, re.MULTILINE), entry
+    # `automatic` is decided, not built: the entry says what the CLI does today and which ticket builds it
+    assert "`PERSON_ONLY_STEPS`" in authority and "chadlis/hypotrail#630 builds the `automatic` value" in authority, authority
+    assert '"the junior" is the person, not this value' in depth, depth
 
 
 def test_mode_keeps_its_meaning_the_provenance_of_an_attempt():
