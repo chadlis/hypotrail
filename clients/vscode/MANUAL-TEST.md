@@ -6,6 +6,8 @@ Record each run in the gate's issue, one line per item: pass, fail (with what yo
 
 ## Setup
 
+For a demo without the private assignment, `scripts/demo/setup.sh` does steps 1 to 4 with inputs it makes from the public UCI file, and reopens VS Code with the exports in its environment; its figures differ from the reference's.
+
 1. `uv sync --locked --all-extras` at the checkout root; `npm ci && npm run compile` in `clients/vscode/`.
 2. Make an Auto MPG Study **outside the repository**, in a folder whose path holds a space, for example `~/hypotrail studies/mpg`: `uv run python -m hypotrail init --workload auto_mpg --memberships-file /path/to/private/assignment.csv --study "<folder>"`. Make a Bike Study beside it.
 3. Install the extension from `clients/vscode/` (`Developer: Install Extension from Location...`) and open the folder of the Studies.
