@@ -394,7 +394,7 @@ test("the #555 and #561 product gaps stay on their ticket paths and out of the o
   });
   assert.deepEqual(Object.keys(manifest.scopes).sort(), ["document", "now"]);
   assert.throws(() => assertT29FinalScope(),
-    /outstanding exclusions or product gaps: Discovery reading: T31 \(#445\), #574: 32 provisional product observations$/);
+    /outstanding exclusions or product gaps: Discovery reading: T31 \(#445\), #574: 3 provisional product observations$/);
   // #586 (the copy button names the pause's question): since G-38 moved the button with "The chat waits for", each
   // sealed view records it in #589's set as a structure pair, its build label naming the copied question.
   const moved = changes[0];
