@@ -336,6 +336,35 @@ def test_without_the_picker_the_same_pause_message_ends_with_its_options_as_bull
     assert paragraph.index(fallback) > paragraph.index("It is missing only when that search does not return it.")
 
 
+PLAIN_TEXT_ANSWERS = {
+    "4. The pause message": "The person answers it by typing, and the answer is recorded as typed words, never as a pick.",
+    "4. The pause message, variants": (
+        "Without the picker, list the `choice_options` as bullets by their `label`, none marked, and ask the person to type the labels "
+        "they pick, at most `choice_max`; read the pause again with the ids of the labels they typed, in the offered order."
+    ),
+    "5. Recording the answer": (
+        "- After a pause asked in plain text, every answer is typed, even one that copies a label exactly: call `hypotrail_answer` with "
+        "`words`, the person's message whole and unchanged, so that it is recorded as relayed. "
+        "Only an option selected in the picker is sent without `words`."
+    ),
+    "5. Recording the answer, reopening": (
+        "- Without the picker there is nothing to reopen: to ask again, say \"Nothing is recorded yet: here is the decision again.\" once "
+        "and send the same plain-text pause, that sentence after the panel line if present and before the rest of the pause."
+    ),
+}
+
+
+def test_after_a_plain_text_pause_each_answer_is_typed_and_recorded_as_relayed_and_asking_again_resends_the_same_pause():
+    text = guide()
+    sections = {heading.split(" ", 1)[1]: body for heading, body in re.findall(r"(?ms)^## (\d+\. [^\n]+)\n(.*?)(?=^## |\Z)", text)}
+    for place, sentence in PLAIN_TEXT_ANSWERS.items():
+        section = sections[place.split(", ")[0].split(". ", 1)[1]]
+        assert sentence in section, place
+    # The variants rule in plain text follows the multi-select picker it stands in for.
+    pause_message = sections["The pause message"]
+    assert pause_message.index(PLAIN_TEXT_ANSWERS["4. The pause message, variants"]) > pause_message.index("offer them in one multi-select picker")
+
+
 def test_a_closed_picker_or_cancelled_confirmation_reopens_the_same_picker():
     instructions = guide()
     assert (

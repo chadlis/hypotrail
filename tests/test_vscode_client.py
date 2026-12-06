@@ -1297,4 +1297,10 @@ def test_the_manual_checklist_says_where_to_pick_the_guide_and_how_to_check_the_
     [picker] = [line for line in checklist.splitlines() if line.startswith("16. **The picker in Copilot.**")]
     # The plain-text fallback is checked by taking the picker tool out of the copied agent file.
     assert 'With "vscode/askQuestions" removed from the copied agent file\'s `tools`' in picker
-    assert '"(recommended)"' in picker
+    # The mark as the guide writes it, and the record of a typed answer, not of a pick: item 17 keeps the picker's own record.
+    guide = (CLIENT / "hypotrail-guide.agent.md").read_text(encoding="utf-8")
+    assert 'followed by " (recommended)" only when its `recommended` is true' in guide
+    assert 'the recommended one followed by " (recommended)"' in picker
+    assert "type the label of the option word for word" in picker
+    assert '"Recorded as: your decision, typed in the chat and relayed by the guide · not authenticated"' in picker
+    assert "never \"picked in the chat\"" in picker
