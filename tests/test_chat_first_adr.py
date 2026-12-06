@@ -26,7 +26,9 @@ def test_the_adr_quotes_the_owner_verbatim_and_says_what_is_frozen_what_stays_gr
     assert "no new work" in text and "no new parity row" in text  # what is frozen
     # what stays green: the panel's tests on every pull request, the one test waiting for the owner's signatures apart, and no branch protection
     assert "the panel's tests keep running in CI on every pull request: a change that breaks one of them is fixed before merge" in text
-    assert "runs apart in the job `parity-final-signoff` (moved by [#638]" in text and "stays red until he signs" in text
+    assert "the `client` job is red on `main` for one test" in text and "stays red until he signs" in text
+    assert "open and waiting for the owner's choice, proposes to run that test apart in a job `parity-final-signoff`" in text
+    assert "it is not the owner's decision and stays provisional until his review at the end of phase 1" in text
     assert "no branch protection: it is a rule for agents" in text
     assert "blocking" not in text
     assert "`panel-later`" in text
