@@ -36,8 +36,8 @@ def _per_fold(configurations) -> list[dict]:
             for fold, value in enumerate(item.get("per_fold") or (), 1) if _number(value)]
 
 
-def frame(question: dict) -> tuple[list[dict], dict | None]:
-    """The rows of a question's chart data and how to draw them, or no rows when it has no data."""
+def _shorthand(question: dict) -> tuple[list[dict], dict | None]:
+    """The rows of a question's chart data and how to draw them in Altair's shorthand, "column:type"."""
     data, kind = question.get("chart_data"), question.get("chart")
     if not isinstance(data, dict):
         return [], None
@@ -90,3 +90,24 @@ def frame(question: dict) -> tuple[list[dict], dict | None]:
     if kind in ("variables_board", "moment_timeline", "verdicts_table"):
         return _board(data.get("columns")), None
     return [], None
+
+
+_TYPES = {"Q": "quantitative", "N": "nominal", "O": "ordinal"}
+
+
+def _channel(shorthand: str) -> dict:
+    # A column name comes from the data (a feature, a measure): Altair would read a ":" in it as the type, and Vega-Lite a
+    # "." or a bracket as a nested field. The type is given apart, and those characters are escaped for Vega-Lite.
+    name, code = shorthand.rsplit(":", 1)
+    escaped = "".join("\\" + char if char in ".[]\\" else char for char in name)
+    return {"field": escaped, "type": _TYPES[code]}
+
+
+def frame(question: dict) -> tuple[list[dict], dict | None]:
+    """The rows of a question's chart data and how to draw them, or no rows when it has no data.
+
+    Each channel of the drawing is the keywords of an Altair channel: `alt.X(**chart["x"])`."""
+    rows, chart = _shorthand(question)
+    if chart is None:
+        return rows, None
+    return rows, {key: value if key == "mark" else _channel(value) for key, value in chart.items()}

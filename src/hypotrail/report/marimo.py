@@ -8,7 +8,11 @@ names start with `_`, which Marimo keeps private to the cell. The file also runs
 """
 
 from dataclasses import dataclass
+import ast
+import io
 import json
+import textwrap
+import tokenize
 
 # The Marimo version stamp of the file. Marimo ignores it when it reads the file and rewrites it on save.
 GENERATED_WITH = "0.17.0"
@@ -79,3 +83,52 @@ def source(cells: list[Cell], *, header: str) -> bytes:
         'if __name__ == "__main__":\n    app.run()\n',
     ]
     return "\n\n".join(parts).encode("utf-8")
+
+
+# The decorators of a Marimo file's cells. Marimo writes a cell that only defines a function or a class as that function or
+# class at the top level, decorated with the last two.
+_CELLS = ("app.cell", "app.function", "app.class_definition")
+
+
+def _dedent(lines: list[str]) -> str:
+    while lines and not lines[-1].strip():
+        lines = lines[:-1]
+    while lines and not lines[0].strip():
+        lines = lines[1:]
+    return textwrap.dedent("\n".join(lines))
+
+
+def content(data: bytes) -> bytes | None:
+    """What a person can change in a Marimo file, as bytes to compare and digest; None when it is no UTF-8 Python.
+
+    That is each cell's code and its configuration, and every other line that is not blank, in file order. Marimo's save
+    of an unchanged file changes none of it: it rewrites the version stamp, the blank lines around and at the end of a
+    cell, a cell's parameters and its last `return` (which it derives from the code), and writes a cell that only defines
+    a function as that function at the top level."""
+    try:
+        text = data.decode("utf-8")
+        tree = ast.parse(text)
+        newlines = {token.start[0] for token in tokenize.generate_tokens(io.StringIO(text).readline) if token.type == tokenize.NEWLINE}
+    except (UnicodeDecodeError, SyntaxError, ValueError, tokenize.TokenError):
+        return None
+    if "\r" in text:  # the line numbers below count "\n" alone
+        return None
+    lines, consumed, parts = text.split("\n"), set(), []
+    for node in tree.body:
+        decorators = getattr(node, "decorator_list", [])
+        cell = next((item for item in decorators if ast.unparse(getattr(item, "func", item)) in _CELLS), None)
+        if cell is not None:
+            first = min(item.lineno for item in decorators) - 1
+            if ast.unparse(getattr(cell, "func", cell)) == "app.cell":
+                header = min(row for row in newlines if row >= node.lineno)
+                last = node.body[-1]
+                code = _dedent(lines[header:last.lineno - 1 if isinstance(last, ast.Return) else node.end_lineno])
+            else:
+                code = _dedent(lines[node.lineno - 1:node.end_lineno])
+            settings = {item.arg: ast.unparse(item.value) for item in getattr(cell, "keywords", ())}
+            parts.append((first, ["cell", settings, code]))
+            consumed.update(range(first, node.end_lineno))
+        elif isinstance(node, ast.Assign) and [ast.unparse(target) for target in node.targets] == ["__generated_with"]:
+            consumed.update(range(node.lineno - 1, node.end_lineno))
+    parts += [(index, ["line", line.rstrip()]) for index, line in enumerate(lines) if index not in consumed and line.strip()]
+    return json.dumps([part for _, part in sorted(parts, key=lambda item: item[0])], ensure_ascii=False).encode("utf-8")

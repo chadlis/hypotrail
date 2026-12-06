@@ -67,18 +67,39 @@ def _defines(function):
 '''
 
 
-# A stand-in for Altair: each call returns the chart, and the encodings a cell gives must name columns of its DataFrame.
+# A stand-in for Altair: each call returns the chart, and the encodings a cell gives must name columns of its DataFrame as
+# Vega-Lite reads a field: an unescaped "." steps into a nested field, and Altair's shorthand takes the type after the first
+# ":". At exit it prints each chart's fields and its DataFrame's columns.
 FAKE_ALTAIR = '''
-CHARTS = []
+import atexit, json
 
-def _field(shorthand):
-    return shorthand.field if isinstance(shorthand, X) else shorthand.split(":")[0]
+CHARTS, DRAWN = [], []
+atexit.register(lambda: print(json.dumps(DRAWN)))
+
+def _path(field):
+    parts, part, escaped = [], "", False
+    for char in field:
+        if escaped:
+            part, escaped = part + char, False
+        elif char == "\\\\":
+            escaped = True
+        elif char == ".":
+            parts, part = parts + [part], ""
+        else:
+            part += char
+    return parts + [part]
 
 class X:
-    def __init__(self, shorthand, **kwargs):
-        self.field = shorthand.split(":")[0]
+    def __init__(self, shorthand=None, field=None, type=None, **kwargs):
+        if shorthand is not None:
+            field, _, type = shorthand.partition(":")
+            assert type in ("Q", "N", "O", "T", "G"), (shorthand, "is read as the field", field, "of type", type)
+        assert field and type, (field, type)
+        path = _path(field)
+        assert len(path) == 1, (field, "is read as the nested path", path)
+        self.field = path[0]
 
-Y = X
+Y = Color = Column = X
 
 class Chart:
     def __init__(self, frame):
@@ -91,8 +112,10 @@ class Chart:
         return lambda **kwargs: self
 
     def encode(self, **channels):
-        for channel in channels.values():
-            assert _field(channel) in self.frame.columns, (_field(channel), list(self.frame.columns))
+        fields = [(channel if isinstance(channel, X) else X(channel)).field for channel in channels.values()]
+        DRAWN.append([fields, [str(column) for column in self.frame.columns]])
+        for field in fields:
+            assert field in self.frame.columns, (field, list(self.frame.columns))
         return self
 
     def resolve_scale(self, **kwargs):

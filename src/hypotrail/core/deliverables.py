@@ -38,7 +38,7 @@ def _receipt(study: Path, digest: str, source_sequence: int) -> dict | None:
         or not isinstance(record.get("files"), list) or not record["files"]
     ):
         return None
-    files = []
+    files, contents = [], []
     for item in record["files"]:
         if not isinstance(item, dict):
             return None
@@ -49,8 +49,10 @@ def _receipt(study: Path, digest: str, source_sequence: int) -> dict | None:
         ):
             return None
         files.append({"name": name, "sha256": sha256})
+        if isinstance(item.get("content_sha256"), str) and _SHA256.fullmatch(item["content_sha256"]):
+            contents.append(item["content_sha256"])
     directory = record.get("directory")
-    return {"name": record["kind"], "write_sequence": source_sequence, "files": files,
+    return {"name": record["kind"], "write_sequence": source_sequence, "files": files, "contents": contents,
             "directory": directory if isinstance(directory, str) and Path(directory).is_absolute() else None}
 
 
@@ -70,9 +72,10 @@ def _completed_receipts(study: Path, journal: Sequence[Mapping]):
 
 
 def published_digests(study: Path) -> set[str]:
-    """The SHA-256 of every file a completed delivery receipt of the Study names."""
+    """The SHA-256 of every file a completed delivery receipt of the Study names, and of each Marimo file's content it names."""
     journal = write_journal.entries(study)
-    return {file["sha256"] for _, _, found in _completed_receipts(study, journal) for file in found["files"]}
+    return {digest for _, _, found in _completed_receipts(study, journal)
+            for digest in (*(file["sha256"] for file in found["files"]), *found["contents"])}
 
 
 def states(study: Path, journal: Sequence[Mapping]) -> list[dict]:
@@ -80,6 +83,7 @@ def states(study: Path, journal: Sequence[Mapping]) -> list[dict]:
     current = {}
     for completed, identifier, found in _completed_receipts(study, journal):
         directory = found.pop("directory")
+        found.pop("contents")
         stale_since = completed + 1 if completed < len(journal) else None
         current[found["name"]] = {
             **found, "completed_sequence": completed, "status": "current" if stale_since is None else "stale",

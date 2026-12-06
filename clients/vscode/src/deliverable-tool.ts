@@ -93,8 +93,12 @@ export const deliverTool: vscode.LanguageModelTool<DeliverInput> = {
     const input = await checked(options.input);
     if ("refusal" in input) return text(input.refusal);
     if (token?.isCancellationRequested) return text("Refused (CANCELLED): nothing was written.");
-    await fs.mkdir(path.dirname(input.out), { recursive: true });
-    return text(response(input.kind, input.out, await runCommand(ROOT, input.args, true)));
+    // The CLI writes into a folder that exists, so the folder is made first; a write that does not succeed leaves no folder of
+    // its own behind. `rmdir` removes an empty folder only, so a file put there meanwhile keeps it.
+    const created = await fs.mkdir(path.dirname(input.out), { recursive: true });
+    const outcome = await runCommand(ROOT, input.args, true);
+    if (created !== undefined && outcome.outcome !== "success") await fs.rmdir(created).catch(() => undefined);
+    return text(response(input.kind, input.out, outcome));
   },
 };
 

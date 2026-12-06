@@ -18,7 +18,7 @@ from pathlib import Path
 from hypotrail.core import artifacts, canonical, evaluator, exposure, study_write
 from hypotrail.core import study as layout
 from hypotrail.core.errors import InvalidInputError
-from hypotrail.report import gather, render
+from hypotrail.report import gather, marimo, render
 
 STAGE = "report"
 
@@ -101,15 +101,17 @@ def report(study, out, *, live_basis=None, read_sequence: int | None = None, pro
     return _result(out, model["spec"] if run_tool else spec, model, entry)
 
 
-def _keep_edited(out: Path, output: bytes, published: set[str]) -> str | None:
-    """Copy a Marimo file the person edited to `NAME.user-edits-N.py` beside it, never over another file (#590).
+def _keep_edited(replaced: Path, out: Path, output: bytes, published: set[str]) -> str | None:
+    """Copy the replaced Marimo file to `NAME.user-edits-N.py` beside `out` when the person edited it, never over another file (#590).
 
-    A file is the person's when its bytes are none that a delivery receipt of the Study names: Hypotrail wrote it, and
-    someone changed it since. The copy is created exclusively, so an earlier copy is never replaced."""
-    if not out.is_file() or out.is_symlink():
+    A file is the person's when neither its bytes nor its content as Marimo reads it (`marimo.content`) are any that a
+    delivery receipt of the Study names: Hypotrail wrote it, and someone changed it since. A save by Marimo that changes no
+    content is not an edit. The copy is created exclusively, so an earlier copy is never replaced."""
+    if not replaced.is_file():
         return None
-    data = out.read_bytes()
-    if data == output or canonical.sha256_hex(data) in published:
+    data = replaced.read_bytes()
+    content = marimo.content(data)
+    if data == output or canonical.sha256_hex(data) in published or (content is not None and canonical.sha256_hex(content) in published):
         return None
     number = 1
     while True:
@@ -119,6 +121,14 @@ def _keep_edited(out: Path, output: bytes, published: set[str]) -> str | None:
             return str(kept)
         except FileExistsError:
             number += 1
+
+
+def _content_digest(kind: str, data: bytes) -> dict:
+    """A Marimo file's receipt also names its content as Marimo reads it, so that Marimo's own save of it is no edit."""
+    from hypotrail.core import deliverables
+
+    content = marimo.content(data) if kind in deliverables.MARIMO_KINDS else None
+    return {"content_sha256": canonical.sha256_hex(content)} if content is not None else {}
 
 
 # The deliverables the chat's deliver tool writes after the final test's recorded opening, as the CLI and the panel do (D-981 on
@@ -167,8 +177,17 @@ def publish_delivery(
             entry = exposure.record(study, write, spec, live_basis, comparison_ids=[final_id] if final_id else [])
         published = deliverables.published_digests(study) if kind in deliverables.MARIMO_KINDS else set()
         write.begin()
-        kept = _keep_edited(out, output, published) if kind in deliverables.MARIMO_KINDS else None
-        if kind == "handoff":
+        kept = None
+        if kind in deliverables.MARIMO_KINDS:
+            # Read after the rename, the replaced file holds every edit written to it in place until then.
+            replaced = artifacts.replace_holding(out, output)
+            if replaced is not None:
+                try:
+                    kept = _keep_edited(replaced, out, output, published)
+                finally:
+                    replaced.unlink(missing_ok=True)
+            files = {out.name: output}
+        elif kind == "handoff":
             try:
                 artifacts.publish_directory(out, output)
             except FileExistsError:
@@ -179,7 +198,8 @@ def publish_delivery(
             files = {out.name: output}
         directory = out.resolve() if kind == "handoff" else out.parent.resolve()
         receipt = {"kind": kind, "write_sequence": read_sequence, "directory": str(directory),
-                   "files": [{"name": name, "sha256": canonical.sha256_hex(data)} for name, data in sorted(files.items())]}
+                   "files": [{"name": name, "sha256": canonical.sha256_hex(data), **_content_digest(kind, data)}
+                             for name, data in sorted(files.items())]}
         digest = canonical.digest(receipt)
         artifacts.publish_record(study, deliverables.receipt_path(digest), receipt, role=study_write.DELIVERABLE)
         write.wrote(study_write.DELIVERABLE, digest)

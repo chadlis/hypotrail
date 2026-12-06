@@ -142,6 +142,39 @@ def replace_atomically(target: Path, data: bytes) -> None:
     _fsync_dir(target.parent)
 
 
+def replace_holding(target: Path, data: bytes) -> Path | None:
+    """Replace `target` as `replace_atomically` does, and return a second name of the file it replaced (None when there was none).
+
+    The second name, beside `target`, is a hard link made just before the rename: an edit written in place to `target` up to the
+    rename is in it, so the caller reads the replaced file after the rename, then removes the second name. A folder that holds no
+    hard link gets a copy instead, which misses an edit written between the copy and the rename."""
+    target = Path(target)
+    stem = f".{target.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}"
+    temporary, held = target.with_name(stem + TEMP_SUFFIX), target.with_name(stem + ".replaced")
+    try:
+        with open(temporary, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            os.link(target, held, follow_symlinks=False)
+        except FileNotFoundError:
+            held = None
+        except OSError:
+            try:
+                create_exclusively(held, target.read_bytes())
+            except FileNotFoundError:
+                held = None
+        os.replace(temporary, target)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        if held is not None:
+            held.unlink(missing_ok=True)
+        raise
+    _fsync_dir(target.parent)
+    return held
+
+
 def create_exclusively(target: Path, data: bytes) -> None:
     """Write `data` to `target` only when no file is there (`FileExistsError` otherwise), flush and fsync it, then fsync the folder.
 

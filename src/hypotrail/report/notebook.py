@@ -14,7 +14,7 @@ lesson page:
 
 The values are frozen in the file at the Write sequence it was written from, so the file needs Marimo, pandas and Altair
 (declared as inline script metadata) and nothing of Hypotrail to run. The editable copy becomes the person's own file: `report` keeps a file the person edited beside the
-new one before it writes (`command.publish_delivery`).
+new one when it writes (`command.publish_delivery`).
 """
 
 from hypotrail.report import frames, lesson
@@ -35,8 +35,8 @@ _DRAW = '''def draw(frame, chart):
     if chart is None or frame.empty:
         return mo.md("")
     # Keep the order the Journey recorded the rows in, on both axes.
-    encoding = {key: chart[key] for key in ("color", "column") if key in chart}
-    encoding["x"], encoding["y"] = alt.X(chart["x"], sort=None), alt.Y(chart["y"], sort=None)
+    encoding = {key: getattr(alt, key.capitalize())(**chart[key]) for key in ("color", "column") if key in chart}
+    encoding["x"], encoding["y"] = alt.X(**chart["x"], sort=None), alt.Y(**chart["y"], sort=None)
     drawn = getattr(alt.Chart(frame), "mark_" + chart["mark"])().encode(**encoding)
     if "column" in chart:
         drawn = drawn.resolve_scale(x="independent")
