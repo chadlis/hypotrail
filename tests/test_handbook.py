@@ -5862,7 +5862,7 @@ def test_the_copilot_tools_table_of_chapter_18_equals_the_manifest_both_ways(pag
     tools = {(row["data-tool"], row["data-reference"], row["data-activation"]) for row in rows if "data-reference" in row}
     inputs = {(row["data-tool"], row["data-input"], row["data-required"]) for row in rows if "data-input" in row}
     expected_tools, expected_inputs = copilot_rows_of_the_manifest()
-    assert len(expected_tools) == 6 and len(expected_inputs) == 40
+    assert len(expected_tools) == 7 and len(expected_inputs) == 43
     assert sorted(tools - expected_tools) == [] and sorted(expected_tools - tools) == []
     assert sorted(inputs - expected_inputs) == [] and sorted(expected_inputs - inputs) == []
     assert len(rows) == len(tools) + len(inputs)
@@ -5882,7 +5882,8 @@ def test_the_prose_of_the_copilot_tools_section_restates_no_value_of_its_table(p
 
 def test_the_readme_names_the_six_copilot_tools():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    for name in ("hypotrail_read_study", "hypotrail_decide", "hypotrail_run", "hypotrail_advance", "hypotrail_check_text", "hypotrail_answer"):
+    for name in ("hypotrail_read_study", "hypotrail_decide", "hypotrail_run", "hypotrail_advance", "hypotrail_check_text", "hypotrail_answer",
+                 "hypotrail_deliver"):
         assert re.search(rf"`{name}`", readme), name
 
 
@@ -5957,7 +5958,7 @@ def test_the_table_of_the_template_gives_the_one_tracked_markdown_file_of_the_cl
 def test_chapter_18_and_readme_show_how_to_install_the_guide_and_what_it_can_call():
     chapter = chapter_text(CLIENT_CHAPTER)
     section = chapter.split('<p class="sub2" id="copilot-guide-agent">', 1)[1].split('<p class="sub2"', 1)[0]
-    guide_tools = ("hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_run", "hypotrail_check_text")
+    guide_tools = ("hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_run", "hypotrail_check_text", "hypotrail_deliver")
     for value in (GUIDE_PATH, ".github/agents/", *guide_tools, "read", "search", "todo", "vscode/askQuestions"):
         assert f"<code>{value}</code>" in section
     assert GUIDE_PATH in (ROOT / "README.md").read_text(encoding="utf-8")
@@ -6010,7 +6011,7 @@ def test_the_template_names_both_kinds_of_decider(page):
 
 # The template keeps its tool list after the Parity v1 guide rewrite (T24): the journey tools are the guide agent's. The run tool
 # was left out of the template when it was contributed, as required by chadlis/hypotrail#281.
-NOT_IN_THE_TEMPLATE = {"hypotrail_run", "hypotrail_advance", "hypotrail_check_text", "hypotrail_answer"}
+NOT_IN_THE_TEMPLATE = {"hypotrail_run", "hypotrail_advance", "hypotrail_check_text", "hypotrail_answer", "hypotrail_deliver"}
 
 
 def test_the_tools_the_template_names_are_the_tools_the_manifest_contributes_for_the_legacy_guide_both_ways(page):

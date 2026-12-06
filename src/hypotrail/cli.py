@@ -375,7 +375,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     journey = commands.add_parser("journey", help="read the accompanied journey of a tabular Study")
     journey.add_argument("--study", type=Path, metavar="DIR", help="the Study to read")
-    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "preparation-quality", "data-card", "data", "evidence", "delivery-file", "all"), default="all")
+    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "preparation-quality", "data-card", "step-card", "data", "evidence", "delivery-file", "all"), default="all")
     journey.add_argument("--receipt", metavar="SHA256", help="read the file named by a verified completed delivery receipt")
     journey.add_argument("--file-name", metavar="NAME", help="the exact file name in the delivery receipt")
     journey.add_argument("--quality-part", choices=("first", "second"))
@@ -537,6 +537,11 @@ def build_parser() -> argparse.ArgumentParser:
     delivery = report.add_mutually_exclusive_group()
     delivery.add_argument("--lesson", action="store_true", help="write the accompanied Journey lesson")
     delivery.add_argument("--handoff", action="store_true", help="write the accompanied Journey handoff pack")
+    delivery.add_argument("--notebook", action="store_true",
+                          help="write the accompanied Journey's Study notebook, a Marimo file (--out FILE.py), at any step; an edited copy is kept beside it")
+    delivery.add_argument("--workbench", action="store_true",
+                          help="write the accompanied Journey's workbench, a Marimo file (--out FILE.py) replaying the recorded development predictions; "
+                          "an edited copy is kept beside it")
     report.add_argument("--out", required=True, type=Path, metavar="FILE", help="the page to write (an existing file is replaced; not inside the Study)")
     report.add_argument(
         "--examples-dir",
@@ -1025,11 +1030,15 @@ def _compare(args) -> int:
 def _report_command(args) -> int:
     from hypotrail.report import command
 
-    if args.lesson or args.handoff:
+    if args.lesson or args.handoff or args.notebook or args.workbench:
         from hypotrail.core import artifacts, canonical, decisions, write_journal
         from hypotrail.core import study as layout
         from hypotrail.ml.tabular import final_test, journey
-        from hypotrail.report import handoff, lesson
+        from hypotrail.report import handoff, lesson, notebook
+
+        kind = "handoff" if args.handoff else "notebook" if args.notebook else "workbench" if args.workbench else "lesson"
+        parts = {"journey": "all", "evidence": "evidence", **({"data": "data"} if kind == "notebook" else {}),
+                 **({"whatif": "whatif"} if kind == "workbench" else {})}
 
         def read_parts(spec):
             workload = layout.tabular_workload_ref(spec)
@@ -1039,7 +1048,7 @@ def _report_command(args) -> int:
             if opened and _from_run_tool():
                 raise InvalidInputError("PUBLIC_CHECK_REFUSED", "The run tool cannot report on final-test evidence.", stage="report")
             reads = {name: journey.read(args.study, spec, workload, part=part, since=None, language="en")
-                     for name, part in (("journey", "all"), ("evidence", "evidence"))}
+                     for name, part in parts.items()}
             if args.handoff:
                 reads["decisions"] = {"write_sequence": write_journal.write_sequence(args.study),
                                       "decisions": decisions.history(args.study)}
@@ -1051,12 +1060,21 @@ def _report_command(args) -> int:
             workload = canonical.loads(artifacts.read_verified(args.study, layout.tabular_workload_ref(spec)))
             return final_test.freeze_basis(args.study, workload)(spec)
 
+        renderers = {
+            "handoff": handoff.render,
+            "lesson": lambda reads: lesson.render(reads["journey"], journey.lesson_catalog()),
+            "notebook": lambda reads: notebook.render_notebook(reads["journey"], journey.lesson_catalog(), reads["data"]),
+            "workbench": lambda reads: notebook.render_workbench(reads["journey"], reads["whatif"].get("whatif"), journey.lesson_catalog()),
+        }
         result = command.publish_delivery(
-            args.study, args.out, read_sequence=args.read_sequence, kind="handoff" if args.handoff else "lesson", read=read_parts,
-            render_delivery=handoff.render if args.handoff else lambda reads: lesson.render(reads["journey"], journey.lesson_catalog()),
-            live_basis=basis, run_tool=_from_run_tool(),
+            args.study, args.out, read_sequence=args.read_sequence, kind=kind, read=read_parts,
+            render_delivery=renderers[kind], live_basis=basis, run_tool=_from_run_tool(),
         )
-        _emit_run_tool_write(args, {"ok": True, "report": result}, f"{'Handoff pack' if args.handoff else 'Lesson'} written to {result['out']}")
+        names = {"handoff": "Handoff pack", "lesson": "Lesson", "notebook": "Study notebook", "workbench": "Workbench"}
+        human = f"{names[kind]} written to {result['out']}"
+        if result.get("kept_edits"):
+            human += f"; your edited copy is kept at {result['kept_edits']}"
+        _emit_run_tool_write(args, {"ok": True, "report": result}, human)
         return EXIT_OK
 
     result = command.report(
@@ -1259,11 +1277,11 @@ def _journey(args) -> int:
     if quality_read:
         if args.quality_part is None or args.at_sequence is None or args.since is not None or args.step != "current" or args.value is not None:
             args.journey_parser.error("Read one Preparation Quality part at the pause sequence.")
-    elif card_read:
+    elif card_read or args.part == journey.STEP_CARD_PART:
         if args.quality_part is not None or args.at_sequence is None or args.since is not None or args.step != "current" or args.value is not None:
-            args.journey_parser.error("Read the data card at the pause sequence.")
+            args.journey_parser.error(f"Read the {'data' if card_read else 'step'} card at the pause sequence.")
     elif args.quality_part is not None or args.at_sequence is not None:
-        args.journey_parser.error("Select --part preparation-quality or data-card to read a fold.")
+        args.journey_parser.error("Select --part preparation-quality, data-card or step-card to read a fold.")
     picked = None
     prefetched = None
     selected_from = None
@@ -1360,7 +1378,7 @@ def _journey(args) -> int:
         # The panel's views of the registered values (#306): a JSON object, never a chat answer.
         print(json.dumps({"ok": True, **read}, ensure_ascii=False, separators=(",", ":")))
         return EXIT_OK
-    if quality_read or card_read:
+    if quality_read or card_read or args.part == journey.STEP_CARD_PART:
         if args.json:
             print(json.dumps({"ok": True, **read}, ensure_ascii=False, separators=(",", ":")))
         else:

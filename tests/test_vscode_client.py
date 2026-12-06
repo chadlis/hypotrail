@@ -853,6 +853,16 @@ def test_the_readme_says_the_first_pending_decision_is_in_now_the_others_under_w
     assert "with the pending decisions and their evidence" not in paragraph, paragraph
 
 
+def test_the_readme_attaches_the_learning_layer_setting_to_the_learning_aids_only():
+    """ADR 0010 point 9: "No setting hides a piece of evidence, a warning, a limitation or a decision's level." The README names
+    the setting in the sentence that lists the aids it governs, before the drawers and the end's figures that it does not touch."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    panel = readme.split("## Use the VS Code panel\n", 1)[1].split("\n## ", 1)[0]
+    sentence, = [line for line in re.split(r"(?<=\.) ", panel) if "`hypotrail.learningLayer`" in line]
+    assert '"My notions"' in sentence and "glossary hovers" in sentence and '"Predict before you look"' in sentence, sentence
+    assert panel.index("`hypotrail.learningLayer`") < panel.index('"What if?"') < panel.index('"The data"'), sentence
+
+
 # --- the bridge's writes ----------------------------------------------------------------------------------------------------------
 
 
@@ -979,7 +989,7 @@ TOOLS = {
             "part": {"type": "string", "enum": ["pause", "cards", "path", "glossary", "status", "lesson", "fold", "resume"]},
             "step": {"type": "string"},
             "value": {"type": "string"},
-            "fold": {"type": "string", "enum": ["data_card", "quality_first", "quality_second"]},
+            "fold": {"type": "string", "enum": ["data_card", "quality_first", "quality_second", "step_card"]},
             "at_sequence": {"type": "integer", "minimum": 0},
             "since": {"type": "integer", "minimum": 0},
             "station": {"type": "string"},
@@ -1036,6 +1046,15 @@ TOOLS = {
         },
         "required": ["study", "pause_id", "option_id", "read_sequence"],
     },
+    "hypotrail_deliver": {
+        "toolReferenceName": "hypotrailDeliver",
+        "properties": {
+            "study": {"type": "string"},
+            "deliverable": {"type": "string", "enum": ["lesson", "notebook", "workbench"]},
+            "read_sequence": {"type": "integer", "minimum": 0},
+        },
+        "required": ["study", "deliverable", "read_sequence"],
+    },
     "hypotrail_run": {
         "toolReferenceName": "hypotrailRun",
         "properties": {
@@ -1068,6 +1087,7 @@ def test_the_manifest_contributes_the_six_copilot_tools_their_reference_names_an
     expected = [
         "onUri", "onLanguageModelTool:hypotrail_read_study", "onLanguageModelTool:hypotrail_decide",
         "onLanguageModelTool:hypotrail_run", "onLanguageModelTool:hypotrail_advance", "onLanguageModelTool:hypotrail_check_text", "onLanguageModelTool:hypotrail_answer",
+        "onLanguageModelTool:hypotrail_deliver",
     ]
     assert sorted(events) == sorted(expected)
     for event in expected:

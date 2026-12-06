@@ -13,7 +13,7 @@ TWIN = ROOT / "tests" / "fixtures" / "parity" / "reference-en"
 TRANSLATED = ROOT / "docs" / "parity" / "translated.md"
 BUILT_INS = {"read", "search", "todo", "vscode/askQuestions"}
 GUIDE_TOOL_IDS = {
-    "hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_run", "hypotrail_check_text",
+    "hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_run", "hypotrail_check_text", "hypotrail_deliver",
 }
 # The tools that record a Decision. The guide reaches exactly one of them.
 ACT_WRITERS = {"hypotrail_answer", "hypotrail_decide"}
@@ -37,6 +37,9 @@ RULES = (
 # The rules of spec v2 §4.1 and §4.3 that make the pause loop, the recording and the checks of numbers, each with the tool it names.
 LOOP = (
     "Use at most four tool calls per pause.",
+    "The step card fold read does not count toward them.",
+    'add there, after the digest, the line "The step\'s card is above."',
+    "Never leave the fold out to save a tool call.",
     "Never say that no Study exists from a read that named only a Track: read with `study` first.",
     "Before you send a sentence of your own that holds a number, check it with `hypotrail_check_text` and fix every finding.",
     "A figure the person gave you passes when you give their message as `user_text`.",

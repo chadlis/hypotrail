@@ -44,6 +44,10 @@ RESIDUAL_SHAPE_MIN = 1.0
 DRIFT_BOUND = 1.0
 SHAPE_RULES = ("signed_log", "cap_extreme_tail")
 
+# The case display content (journey/case_display.json), captured from the old tool's English walk of its pinned example assignment and
+# cited under this record ID at its path in that file's `data`; no record of the Study holds it.
+CASE_DISPLAY = "case_display"
+
 _MODELS = "models"
 _TRAIN_EDA = "train_eda"
 _SLOT = {"linear": "fit.linear", "mean_baseline": "fit.baseline"}
@@ -306,6 +310,13 @@ def _engine(x: "Evidence", path: str, value, fmt: str = "auto") -> CitedValue:
     return CitedValue(value, path, ENGINE, fmt)
 
 
+def _case(x: "Evidence", path: str, value, fmt: str) -> CitedValue:
+    """A value of the case display content, served under the record ID `case_display` at its path there."""
+    path = f"{x.spec['workload']}.{path}"
+    _serve(x, CASE_DISPLAY, path, value)
+    return CitedValue(value, path, CASE_DISPLAY, fmt)
+
+
 def _record(record_id: str, path: str, value, fmt: str) -> CitedValue:
     return CitedValue(value, path, record_id, fmt)
 
@@ -473,7 +484,7 @@ def f_split_sealed(x: Evidence) -> Fill:
     values = {"sealed": x.sealed_value(), "development": x.dev_value()}
     data = _drawn_strata(x)
     if data["strata"] is not None:
-        values["bins"] = _derived(x, x.workload_id, "sealed_draw_bins", data["bins"], "int")
+        values["bins"] = _case(x, "sealed_draw.bins", data["bins"], "int")
         return _fill(variant="strata", values=values, chart_data=data)
     return _fill(variant="recorded", values=values, chart_data=data)
 
@@ -531,6 +542,8 @@ def f_metric(x: Evidence) -> Fill:
 
 
 def _unit_note(x: Evidence) -> str | None:
+    # Verbatim the old engine's `unit_note` of this chart for the pinned example assignment, in the step 5 pause the old tool's English
+    # walk captured (`sources.unit_note` of case_display.json); its numbers are that capture's, not a Study's.
     note = _case_display(x).get("unit_note")
     return note["text"] if note and note["unit"] == x.unit else None
 
@@ -1908,3 +1921,8 @@ def data(x: Evidence) -> dict:
             sample = {"result_id": write.identifier, **record["values"]["rows"]}
     return {"target": {"column": x.target, "unit": x.unit}, "development": {"rows": x.dev}, "columns": dictionary,
             "sample": sample}
+
+
+# What the chat's step card (`card_fold`, chadlis/hypotrail#589 item 1) reads of the cards' own evidence.
+model_name = _model_name
+model_selection = _selection

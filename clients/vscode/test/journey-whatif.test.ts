@@ -65,6 +65,11 @@ test("the What if drawer reads once and changing models redraws saved prediction
   assert.ok(await page.evaluate(`${drawer}.querySelector('.ht-boxplot')`));
   assert.equal(await page.evaluate(`${drawer}.textContent.includes("Ask the agent to propose this model")`), true);
   assert.match(await page.evaluate(`${drawer}.querySelector('[data-experiment]').textContent`), /Computed from saved predictions/);
+  // The companion's media/css/whatif.css lays out the banner and the model selector as flexible rows.
+  for (const selector of [".ht-wi-banner", ".ht-wi-models"]) {
+    assert.equal(await page.evaluate(`getComputedStyle(${drawer}.querySelector('${selector}')).display`), "flex", selector);
+  }
+  assert.equal(await page.evaluate(`getComputedStyle(${drawer}.querySelector('.ht-wi-icon')).fontWeight`), "600");
   const count = await page.evaluate("window.posted.length");
   assert.match(await page.evaluate(`${drawer}.querySelector('[data-replay-summary]').textContent`), /0\.00/);
   await page.evaluate(`${drawer}.querySelector('input[value="1"]').click()`);
