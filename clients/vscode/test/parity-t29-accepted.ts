@@ -28,10 +28,15 @@ export const t29PreOpeningViews: Record<Scope, readonly string[]> = {
 };
 
 const file = join(__dirname, "..", "..", "..", "..", "docs", "parity", "t29-accepted-differences.json");
-const { scopes, provisionalProductGaps = [] } = JSON.parse(readFileSync(file, "utf8")) as {
+type GapSet = { ticket: number; observations: Partial<Record<Scope | "end", Record<string, ExactDifference[]>>> };
+const { scopes, provisionalProductGaps = [], ownerAcceptedProductGaps = [] } = JSON.parse(readFileSync(file, "utf8")) as {
   scopes: Partial<Record<Scope, Views>>;
-  provisionalProductGaps?: { ticket: number; observations: Partial<Record<Scope | "end", Record<string, ExactDifference[]>>> }[];
+  provisionalProductGaps?: GapSet[];
+  ownerAcceptedProductGaps?: GapSet[];
 };
+// A set the owner signed is still a product gap: its records stay in every comparison, and only the provisional sets
+// keep the final walk open.
+const productGaps = [...ownerAcceptedProductGaps, ...provisionalProductGaps];
 
 type StateLoader = (state: string) => JourneyState;
 
@@ -317,10 +322,10 @@ function merges(actual: ExactDifference[], lists: ExactDifference[][]): boolean 
 }
 
 export function assertT29AcceptedDifferences(scope: Scope, views: Views): void {
-  // The path scope has no list of accepted differences: each of its differences is a provisional product gap.
+  // The path scope has no list of accepted differences: each of its differences is a product gap.
   const expected = scopes[scope] ?? Object.fromEntries(t29PreOpeningViews[scope].map((name) => [name, { differences: [] }]));
   const required = new Set(t29PreOpeningViews[scope]);
-  const gapViews = provisionalProductGaps.map(({ observations }) => observations[scope] ?? {});
+  const gapViews = productGaps.map(({ observations }) => observations[scope] ?? {});
   const names = new Set([...required, ...Object.keys(views), ...Object.keys(expected), ...gapViews.flatMap(Object.keys)]);
   const changed: string[] = [];
   for (const name of names) {
@@ -346,7 +351,7 @@ export function observeEndDifferences(build: DomRecord[], reference: DomRecord[]
 }
 
 export function assertEndDifferences(views: Views): void {
-  const gapViews = provisionalProductGaps.map(({ observations }) => observations.end ?? {});
+  const gapViews = productGaps.map(({ observations }) => observations.end ?? {});
   const changed: string[] = [];
   for (const name of new Set([...endViews, ...Object.keys(views), ...gapViews.flatMap(Object.keys)])) {
     const actual = views[name]?.differences;
