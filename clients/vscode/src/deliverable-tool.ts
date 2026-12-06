@@ -1,6 +1,8 @@
-// The chat writes a deliverable of the Study at any step (chadlis/hypotrail#590): the lesson page, the Study notebook or the
-// workbench, the last two as Marimo files. The tool chooses the file, beside the Study and never inside it, and starts the CLI's
-// `report` with the run tool's guard, after the run tool's own checks of the Study (`runChecked`).
+// The chat writes a deliverable of the Study at any step (chadlis/hypotrail#590), the opened final test included: the lesson
+// page, the Study notebook or the workbench, the last two as Marimo files. The tool chooses the file, beside the Study and never
+// inside it, and starts the CLI's `report` with the run tool's guard, after the run tool's own checks of the Study (`runChecked`)
+// but its scan of public_check Attempts: marked as the deliver tool's, the CLI admits them for these three files once the Study
+// records the final test's opening.
 //
 // "the step 1 sample rows go in the notebook, not in the chat" (D-981 on chadlis/hypotrail#75): before the first notebook of step 1,
 // the tool records the sample as the panel does, a look at the target counted in the exposure ledger.
@@ -57,7 +59,7 @@ async function checked(input: DeliverInput): Promise<Checked | { refusal: string
   const resolved = await studyOf(input.study, DELIVER);
   if ("refusal" in resolved) return { refusal: `Refused (STUDY_NOT_FOUND): ${resolved.refusal}` };
   const out = path.join(deliveryFolder(resolved.study), DELIVERABLES[input.deliverable].file);
-  const result = await runChecked({ study: resolved.study, command: "report", arguments: [`--${input.deliverable}`, `--out=${out}`], read_sequence: input.read_sequence });
+  const result = await runChecked({ study: resolved.study, command: "report", arguments: [`--${input.deliverable}`, `--out=${out}`], read_sequence: input.read_sequence }, true);
   if ("refusal" in result) return { refusal: `Refused (${result.refusal.code}): ${result.refusal.reason} Nothing was started.` };
   if (!("args" in result)) return { refusal: "Refused (ARGUMENTS_NOT_VALID): Nothing was started." };
   return { study: result.study, kind: input.deliverable, args: result.args, out,
@@ -121,13 +123,13 @@ export const deliverTool: vscode.LanguageModelTool<DeliverInput> = {
       // The notebook is written from the Study as it stands after the sample, at the Write sequence that recording made.
       const after = await readJourney(ROOT, input.study, "data");
       if (after.outcome !== "success") return text(response(input.kind, input.out, after));
-      const again = await runChecked({ study: input.study, command: "report", arguments: [`--${input.kind}`, `--out=${input.out}`], read_sequence: after.object.write_sequence });
+      const again = await runChecked({ study: input.study, command: "report", arguments: [`--${input.kind}`, `--out=${input.out}`], read_sequence: after.object.write_sequence }, true);
       if ("refusal" in again) return text(`Refused (${again.refusal.code}): ${again.refusal.reason} The data card's sample is recorded; the notebook is not written.`);
       if (!("args" in again)) return text("Refused (ARGUMENTS_NOT_VALID): The data card's sample is recorded; the notebook is not written.");
       args = again.args;
     }
     await fs.mkdir(path.dirname(input.out), { recursive: true });
-    return text(response(input.kind, input.out, await runCommand(ROOT, args), input.sample));
+    return text(response(input.kind, input.out, await runCommand(ROOT, args, true), input.sample));
   },
 };
 

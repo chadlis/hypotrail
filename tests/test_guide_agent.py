@@ -651,3 +651,8 @@ def test_the_chat_s_data_card_says_its_sample_rows_are_in_the_study_notebook():
         'Writing it at this step records that look at the target, once."'
     ) in instructions
     assert "When the tool says that it recorded the data card's sample, relay that sentence too." in instructions
+def test_the_deliverables_are_written_from_the_chat_after_the_final_test_is_opened():
+    """D-981 item D3: "the chat writes the lesson page, the notebook and the workbench after the final test is opened"."""
+    section = guide().split("## 15. Deliverables at any step\n", 1)[1].split("\n## ", 1)[0]
+    assert "The opened final test does not stop these writes." in section
+    assert "outside the chat" not in section and "refuses because the final test is opened" not in section
