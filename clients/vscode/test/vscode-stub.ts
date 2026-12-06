@@ -213,6 +213,11 @@ export const window = {
     record("showTextDocument", args);
     return state.shown(...args);
   },
+  // The terminal the client opens: its options are recorded, and `show` is recorded as a call of its own.
+  createTerminal(options: unknown) {
+    record("createTerminal", [options]);
+    return { show: () => record("terminal.show", []), dispose(): void {} };
+  },
   registerUriHandler(handler: { handleUri(uri: unknown): unknown }) {
     record("registerUriHandler", [handler]);
     state.uriHandlers.push(handler);
