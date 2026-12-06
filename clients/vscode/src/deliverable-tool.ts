@@ -1,7 +1,8 @@
 // The chat writes a deliverable of the Study at any step (chadlis/hypotrail#590), the opened final test included: the lesson
 // page, the Study notebook or the workbench, the last two as Marimo files. The tool chooses the file, beside the Study and never
 // inside it, and starts the CLI's `report` with the run tool's guard, after the run tool's own checks of the Study (`runChecked`)
-// but its scan of public_check Attempts, which the CLI admits for these three files once the final test is opened.
+// but its scan of public_check Attempts: marked as the deliver tool's, the CLI admits them for these three files once the Study
+// records the final test's opening.
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
@@ -93,7 +94,7 @@ export const deliverTool: vscode.LanguageModelTool<DeliverInput> = {
     if ("refusal" in input) return text(input.refusal);
     if (token?.isCancellationRequested) return text("Refused (CANCELLED): nothing was written.");
     await fs.mkdir(path.dirname(input.out), { recursive: true });
-    return text(response(input.kind, input.out, await runCommand(ROOT, input.args)));
+    return text(response(input.kind, input.out, await runCommand(ROOT, input.args, true)));
   },
 };
 

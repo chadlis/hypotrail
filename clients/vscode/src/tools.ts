@@ -632,7 +632,7 @@ function publicTouched(args: string[], read: Record<string, unknown>): string[] 
 
 // Every check of the contract, in its order: the Study, the input, and for assess, compare and report a read of the Study. Otherwise
 // the arguments the command is started with. A `delivery` (the deliver tool's lesson page, notebook or workbench) skips the scan of
-// public_check Attempts: the CLI admits them under its lock only once the final test is opened.
+// public_check Attempts: the CLI admits them under its lock only for the deliver tool, once the final test's opening is recorded.
 export async function runChecked(input: RunInput, delivery = false): Promise<
   { study: string; args: string[] } | { study: string; recovery: Recovery; text: string } | { refusal: Refusal }
 > {

@@ -3,6 +3,7 @@
 import ast
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -246,23 +247,69 @@ def test_the_chat_tool_writes_the_notebook_beside_the_study_and_refuses_an_unkno
     assert f"The Study notebook (Marimo) is written at {target}." in written["text"] and "marimo edit" in written["text"]
 
 
-def test_after_the_opening_the_run_tool_writes_the_three_deliverables_with_no_final_test_row(opened_walk, monkeypatch, tmp_path):
+def _final_rows(study) -> list[str]:
+    """Each per-row value of the final test's fits, as text: row ids, targets, predictions, and the signed residuals whose size
+    is not one of the recorded aggregates (a size equal to an MAE cannot be told from it)."""
+    from hypotrail.core import artifacts
+    from hypotrail.core import study as layout
+    from hypotrail.ml.tabular.assess import csv_rows
+
+    aggregates = {round(metric["value"], 9) for record in layout.assessment_records(study) for metric in record["metrics"]}
+    shown = ["final-7", "final-8", *map(repr, FINAL_TARGETS.values())]
+    for attempt_id in layout.attempt_ids(study):
+        manifest = layout.read_manifest(study, attempt_id)
+        if manifest["effective_config"].get("partition") != "public_check":
+            continue
+        for ref in layout.observation_set_refs(manifest):
+            record = layout.read_record(study, ref["path"])
+            for row in csv_rows(artifacts.read_verified(study, record["normalized_ref"])):
+                predicted = float(row["y_pred"])
+                residual = FINAL_TARGETS[int(row["row_id"].split("-")[1])] - predicted
+                shown += [row["y_pred"], repr(predicted)]
+                if round(abs(residual), 9) not in aggregates:
+                    shown += [repr(residual), repr(-residual)]
+    return shown
+
+
+def test_after_the_opening_the_deliver_tool_writes_the_three_deliverables_with_no_final_test_row(opened_walk, monkeypatch, tmp_path):
     study, _, _ = opened_walk
     attempts = develop(study)
     open_final_test(study, [attempts["mean_baseline"], attempts["linear"]])
     observations = {name: fit(study, name, "public_check")[1]["observation_set_id"] for name in ("linear", "mean_baseline")}
     assessed = {name: assess(study, observation)[1]["assessment"]["assessment_id"] for name, observation in observations.items()}
     assert compare(study, assessed["mean_baseline"], assessed["linear"])[0] == 0
+    final_rows = _final_rows(study)
+    assert len(final_rows) > 8
     monkeypatch.setenv("HYPOTRAIL_RUN_TOOL", "1")
     out = tmp_path / "deliverables"
     out.mkdir()
+    # Without the deliver tool's marker, the run tool's report of the three files still refuses public_check.
+    for kind, name in (("lesson", "lesson.html"), ("notebook", "notebook.py"), ("workbench", "workbench.py")):
+        code, refused_payload, _ = run_json("report", "--study", study, f"--{kind}", "--out", out / name, "--read-sequence", str(sequence(study)))
+        assert code != 0 and refused_payload["error"]["code"] == "PUBLIC_CHECK_REFUSED", (kind, refused_payload)
+        assert not (out / name).exists()
+    monkeypatch.setenv("HYPOTRAIL_DELIVER_TOOL", "1")
     for kind, name in (("lesson", "lesson.html"), ("notebook", "notebook.py"), ("workbench", "workbench.py")):
         code, printed, err = run_json("report", "--study", study, f"--{kind}", "--out", out / name, "--read-sequence", str(sequence(study)))
         assert code == 0, (kind, printed, err)
         written = (out / name).read_text(encoding="utf-8") + json.dumps(printed)
-        # The final test's aggregates may be shown; none of its rows, by key or by target value, is written or printed.
-        assert [row for row in ("final-7", "final-8", *map(repr, FINAL_TARGETS.values())) if row in written] == [], kind
-    # An ordinary report and the handoff pack still refuse public_check from the run tool.
+        # The final test's aggregates may be shown; none of its per-row values is written or printed.
+        # A value counts as written when it stands alone, not inside a longer number such as a version string.
+        assert [value for value in final_rows if re.search(rf"(?<![\w.]){re.escape(value)}(?![\w])", written)] == [], kind
+    # An ordinary report and the handoff pack still refuse public_check, with the marker too.
     for given in (("--out", out / "report.html"), ("--handoff", "--out", out / "handoff")):
         code, refused_payload, _ = run_json("report", "--study", study, *given, "--read-sequence", str(sequence(study)))
         assert code != 0 and refused_payload["error"]["code"] == "PUBLIC_CHECK_REFUSED", refused_payload
+
+
+def test_the_deliver_tool_writes_nothing_for_a_study_whose_public_check_attempt_has_no_recorded_opening(tmp_path):
+    """A non-tabular Study with a public_check Attempt a person ran: no final test was opened through the journey."""
+    from test_run_tool_end_to_end import ok
+
+    study = tmp_path / "bike"
+    ok("init", "--workload", "bike_day", "--study", study, "--json")
+    ok("run", "ml", "--study", study, "--config", "seasonal_7", "--partition", "public_check", "--request-id", "person-public", "--json")
+    given = {"study": str(study), "deliverable": "lesson", "read_sequence": sequence(study)}
+    refused = the_tool(tmp_path, given, tool="hypotrail_deliver")
+    assert "PUBLIC_CHECK_REFUSED" in refused["text"], refused["text"]
+    assert not (tmp_path / "bike deliverables" / "lesson.html").exists()

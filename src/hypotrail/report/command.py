@@ -121,19 +121,19 @@ def _keep_edited(out: Path, output: bytes, published: set[str]) -> str | None:
             number += 1
 
 
-# The deliverables the chat writes after the final test is opened, as the CLI and the panel do: D-981 item D3 reads "the chat
-# writes the lesson page, the notebook and the workbench after the final test is opened". They show the final test's recorded
-# aggregates only, never a final-test row.
+# The deliverables the chat's deliver tool writes after the final test's recorded opening, as the CLI and the panel do (D-981 on
+# chadlis/hypotrail#75). They show the final test's recorded aggregates only, never a final-test row.
 CHAT_DELIVERABLES = ("lesson", "notebook", "workbench")
 
 
 def publish_delivery(
-    study, out, *, read_sequence, kind, read, render_delivery, live_basis, run_tool=False, final_test_opened=False,
+    study, out, *, read_sequence, kind, read, render_delivery, live_basis, run_tool=False, deliver_after_opening=False,
 ) -> dict:
     """Bind the rendered delivery and its receipt to the exact Study read under the writer lock.
 
-    From the run tool, a Study with `public_check` Attempts is refused, except for a deliverable of `CHAT_DELIVERABLES` once
-    `final_test_opened` (the opening is never undone, so a value read before the lock only refuses more)."""
+    From the run tool, a Study with `public_check` Attempts is refused, except when `deliver_after_opening`: the deliver tool's
+    deliverable of `CHAT_DELIVERABLES` once the Study records its final test's opening (never undone, so a value read before the
+    lock only refuses more)."""
     from hypotrail.core import deliverables
 
     study, out = Path(study), Path(out)
@@ -152,7 +152,7 @@ def publish_delivery(
     with study_write.locked(study, study_write.REPORT, read_sequence=read_sequence, evaluator_stage=STAGE, run_tool=run_tool) as write:
         write.require_current()
         spec = layout.read_spec(study)
-        after_opening = final_test_opened and kind in CHAT_DELIVERABLES
+        after_opening = deliver_after_opening and kind in CHAT_DELIVERABLES
         if run_tool:
             gather.verify_report_scope(study, public_check_allowed=after_opening)
         reads = read(spec)

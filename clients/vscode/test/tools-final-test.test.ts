@@ -70,9 +70,11 @@ const OPENED = {
 test("after the final test is opened, the chat delivers the lesson page, the notebook and the workbench, and the run tool still refuses public_check", async (t) => {
   const { studies: [study] } = workspace(t, ["bike"]);
   const started: string[][] = [];
-  t.mock.method(childProcess, "execFile", (_program: string, args: string[], _options: unknown, callback: (error: unknown, stdout: string, stderr: string) => void) => {
+  const markers: unknown[] = [];
+  t.mock.method(childProcess, "execFile", (_program: string, args: string[], options: { env: Record<string, unknown> }, callback: (error: unknown, stdout: string, stderr: string) => void) => {
     const argv = args.slice(FIRST.length);
     if (argv[0] !== "status") started.push(argv);
+    markers.push(options.env.HYPOTRAIL_DELIVER_TOOL);
     const stdout = argv[0] === "status" ? OPENED : { ok: true, report: { out: argv.find((each) => each.startsWith("--out="))?.slice(6), receipt: "r" } };
     setImmediate(() => callback(null, JSON.stringify(stdout), ""));
     return {};
@@ -84,6 +86,8 @@ test("after the final test is opened, the chat delivers the lesson page, the not
     assert.ok(started.at(-1)?.includes(`--${deliverable}`), JSON.stringify(started.at(-1)));
   }
   assert.equal(started.length, 3);
+  // Only the deliver tool's report carries the marker that lets the CLI write after the opening; its status reads do not.
+  assert.deepEqual(markers, Array(3).fill([undefined, undefined, "1"]).flat());
   // The run tool's own guard is unchanged: no assess, compare, run or report that touches public_check is started.
   const refusedByRunTool = [
     { command: "assess", arguments: ["--observations=0b5e0000-0000-4000-8000-000000000003", "--scorer=regression_mae_v1", "--references=r"] },
@@ -97,4 +101,5 @@ test("after the final test is opened, the chat delivers the lesson page, the not
     assert.ok(text.startsWith("Refused (PUBLIC_CHECK_REFUSED):"), text);
   }
   assert.equal(started.length, 3);
+  assert.ok(markers.slice(9).every((marker) => marker === undefined), JSON.stringify(markers));
 });
