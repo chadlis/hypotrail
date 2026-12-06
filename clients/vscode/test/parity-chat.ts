@@ -18,7 +18,9 @@ export type Item =
   | { kind: "text"; text: string }
   | { kind: "picker"; question: string; options: Option[]; message?: string; ownWords?: number }
   | { kind: "explain"; text: string }
-  | { kind: "recorded"; text: string };
+  | { kind: "recorded"; text: string }
+  // The step's card the chat shows before a results pause's picker: the owner's addition beyond the twin (#589 item 1).
+  | { kind: "card"; text: string };
 
 export type Walk = {
   stream: Item[];
@@ -137,6 +139,7 @@ export async function walkChat(call: Call, study: string, replies: Reply[] = per
   const folds = async (pause: Json): Promise<void> => {
     const offered: [Json, string[]][] = [
       [pause.data_card_fold, ["data_card"]], [pause.quality_fold, (pause.quality_fold?.parts ?? []).map((part: string) => `quality_${part}`)],
+      [pause.card_fold, ["step_card"]],
     ];
     for (const [fold, names] of offered) {
       if (fold === undefined || fold === null) continue;
@@ -144,7 +147,9 @@ export async function walkChat(call: Call, study: string, replies: Reply[] = per
         const text = await use(READ, { part: "fold", fold: name, at_sequence: fold.write_sequence });
         if (!text.startsWith("Study fold:")) throw new Error(`The fold ${name} was not read: ${text}`);
       }
-      say(`fold: ${fold.title}`);
+      // The step's card is the owner's addition beyond the twin (chadlis/hypotrail#589, item 1): shown, never compared with it.
+      if (names[0] === "step_card") walk.stream.push({ kind: "card", text: `fold: ${fold.title}` });
+      else say(`fold: ${fold.title}`);
     }
   };
   const message = async (current: Json, first: boolean): Promise<Message> => {
@@ -182,6 +187,7 @@ export async function walkChat(call: Call, study: string, replies: Reply[] = per
     }
     if (pause.kind === "complete") {
       say(joined(pause.digest));
+      await folds(pause);
       walk.stream.push({
         kind: "picker", question: END_QUESTION,
         options: [END_PRESENT, END_HANDOFF].map((label) => ({ label, recommended: false })),
@@ -397,12 +403,13 @@ export function collapsed(stream: Item[]): Item[] {
 export type Comparison = { differences: string[]; exact: number; masked: string[]; items: number; repeated: number };
 
 export function compare(ours: Item[], twin: Item[]): Comparison {
-  const left = ours.filter((item, index) => {
-    const before = ours[index - 1];
+  const shown = ours.filter((item) => item.kind !== "card");
+  const left = shown.filter((item, index) => {
+    const before = shown[index - 1];
     return !(item.kind === "text" && item.text.startsWith("Recommended: ") && before?.kind === "text" && before.text.includes(item.text));
   });
   const right = collapsed(twin);
-  const result: Comparison = { differences: [], exact: 0, masked: [], items: right.length, repeated: ours.length - left.length };
+  const result: Comparison = { differences: [], exact: 0, masked: [], items: right.length, repeated: shown.length - left.length };
   const matches = (mine: string, theirs: string): boolean => {
     const match = same(mine, theirs);
     if (match === "exact") result.exact += 1;

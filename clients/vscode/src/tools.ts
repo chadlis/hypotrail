@@ -230,7 +230,12 @@ export const decideTool: vscode.LanguageModelTool<DecideInput> = {
 const READ_LIMIT = 8_000;
 const ASK_FOR_ONE = "Ask for one part, one step or one station.";
 const READ_PARTS = ["pause", "cards", "path", "glossary", "status", "lesson", "fold", "resume"] as const;
-const FOLDS = ["data_card", "quality_first", "quality_second"] as const;
+const FOLDS = ["data_card", "quality_first", "quality_second", "step_card"] as const;
+
+// The text of an engine fold's segments, in order.
+function text(segments: unknown): string {
+  return Array.isArray(segments) ? segments.map((segment) => typeof segment?.text === "string" ? segment.text : "").join("") : "";
+}
 
 function isFold(value: unknown): value is (typeof FOLDS)[number] {
   return FOLDS.some((fold) => fold === value);
@@ -393,7 +398,7 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
     }
     if ((part === "fold") !== (fold !== undefined) || (part === "fold") !== (at_sequence !== undefined)
         || (fold !== undefined && !isFold(fold)) || (at_sequence !== undefined && !(Number.isSafeInteger(at_sequence) && (at_sequence as number) >= 0))) {
-      return readText("For a fold read, give part fold, the fold (data_card, quality_first or quality_second) and the fold's write_sequence as at_sequence.");
+      return readText("For a fold read, give part fold, the fold (data_card, quality_first, quality_second or step_card) and the fold's write_sequence as at_sequence.");
     }
     if (step !== undefined && (!nonempty(step) || (part !== "pause" && part !== "cards"))) {
       return readText("Give a step for a pause or cards read.");
@@ -417,6 +422,10 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
       const outcome = await readJourneyFold(ROOT, resolved.study, fold as (typeof FOLDS)[number], at_sequence as number);
       if (outcome.outcome !== "success") return readRefusal(outcome);
       const { write_sequence, title, segments } = outcome.object;
+      if (fold === "step_card") {
+        // The card's figures cite their records segment by segment: as text it stays within the read's byte bound.
+        return readResult("Study fold: show it under its title, word for word.", { write_sequence, title, text: text(segments) });
+      }
       return readResult("Study fold: show it folded under its title, word for word.", { write_sequence, title, segments });
     }
     if (part === "status") {
