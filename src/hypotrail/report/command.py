@@ -13,6 +13,7 @@ The order (nothing is written before the checks that precede it):
 5. the report is written to a temporary file beside `--out` and renamed onto it by `artifacts.replace_atomically`, which then fsyncs the folder of `--out`; an existing file is replaced.
 """
 
+import contextlib
 from pathlib import Path
 
 from hypotrail.core import artifacts, canonical, evaluator, exposure, study_write
@@ -170,6 +171,22 @@ def _content_digest(kind: str, data: bytes) -> dict:
 CHAT_DELIVERABLES = ("lesson", "notebook", "workbench")
 
 
+@contextlib.contextmanager
+def _naming_unfinished(out: Path, replaced: dict):
+    """Once `replaced` holds the rename of the Marimo file at `out`, turn any later failure of the Write, the end of its
+    journal entry included, into the error that names the written file and the kept copy."""
+    try:
+        yield
+    except HypotrailError as error:
+        if replaced and "written" not in (error.details or {}):
+            raise _unfinished(out, replaced["kept"], error) from error
+        raise
+    except Exception as error:
+        if replaced:
+            raise _unfinished(out, replaced["kept"], error) from error
+        raise
+
+
 def publish_delivery(
     study, out, *, read_sequence, kind, read, render_delivery, live_basis, run_tool=False, deliver_after_opening=False,
 ) -> dict:
@@ -194,22 +211,9 @@ def publish_delivery(
     if kind == "handoff" and (out.exists() or out.is_symlink()):
         raise _refuse("REPORT_OUTPUT_INVALID", "Give a new output directory for the handoff pack.", out=str(out), reason="exists")
     replaced: dict = {}
-    try:
-        return _publish(study, out, read_sequence, kind, read, render_delivery, live_basis, run_tool, deliver_after_opening, replaced)
-    except HypotrailError as error:
-        if replaced and "written" not in (error.details or {}):
-            raise _unfinished(out, replaced["kept"], error) from error
-        raise
-    except Exception as error:
-        if replaced:
-            raise _unfinished(out, replaced["kept"], error) from error
-        raise
-
-
-def _publish(study, out, read_sequence, kind, read, render_delivery, live_basis, run_tool, deliver_after_opening, replaced) -> dict:
-    from hypotrail.core import deliverables
-
-    with study_write.locked(study, study_write.REPORT, read_sequence=read_sequence, evaluator_stage=STAGE, run_tool=run_tool) as write:
+    with _naming_unfinished(out, replaced), study_write.locked(
+        study, study_write.REPORT, read_sequence=read_sequence, evaluator_stage=STAGE, run_tool=run_tool,
+    ) as write:
         write.require_current()
         spec = layout.read_spec(study)
         after_opening = deliver_after_opening and kind in CHAT_DELIVERABLES
