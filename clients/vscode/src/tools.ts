@@ -230,7 +230,12 @@ export const decideTool: vscode.LanguageModelTool<DecideInput> = {
 const READ_LIMIT = 8_000;
 const ASK_FOR_ONE = "Ask for one part, one step or one station.";
 const READ_PARTS = ["pause", "cards", "path", "glossary", "status", "lesson", "fold", "resume"] as const;
-const FOLDS = ["data_card", "quality_first", "quality_second"] as const;
+const FOLDS = ["data_card", "quality_first", "quality_second", "step_card"] as const;
+
+// The text of an engine fold's segments, in order.
+function text(segments: unknown): string {
+  return Array.isArray(segments) ? segments.map((segment) => typeof segment?.text === "string" ? segment.text : "").join("") : "";
+}
 
 function isFold(value: unknown): value is (typeof FOLDS)[number] {
   return FOLDS.some((fold) => fold === value);
@@ -393,7 +398,7 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
     }
     if ((part === "fold") !== (fold !== undefined) || (part === "fold") !== (at_sequence !== undefined)
         || (fold !== undefined && !isFold(fold)) || (at_sequence !== undefined && !(Number.isSafeInteger(at_sequence) && (at_sequence as number) >= 0))) {
-      return readText("For a fold read, give part fold, the fold (data_card, quality_first or quality_second) and the fold's write_sequence as at_sequence.");
+      return readText("For a fold read, give part fold, the fold (data_card, quality_first, quality_second or step_card) and the fold's write_sequence as at_sequence.");
     }
     if (step !== undefined && (!nonempty(step) || (part !== "pause" && part !== "cards"))) {
       return readText("Give a step for a pause or cards read.");
@@ -417,6 +422,10 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
       const outcome = await readJourneyFold(ROOT, resolved.study, fold as (typeof FOLDS)[number], at_sequence as number);
       if (outcome.outcome !== "success") return readRefusal(outcome);
       const { write_sequence, title, segments } = outcome.object;
+      if (fold === "step_card") {
+        // The card's figures cite their records segment by segment: as text it stays within the read's byte bound.
+        return readResult("Study fold: show it under its title, word for word.", { write_sequence, title, text: text(segments) });
+      }
       return readResult("Study fold: show it folded under its title, word for word.", { write_sequence, title, segments });
     }
     if (part === "status") {
@@ -473,7 +482,7 @@ export const RUN_COMMANDS = [
   { command: "assess", track: null, options: ["--observations", "--scorer", "--references"], read_sequence: true },
   { command: "compare", track: null, options: ["--control", "--candidate", "--factor"], read_sequence: true },
   { command: "profile", track: null, options: [], read_sequence: false },
-  { command: "report", track: null, options: ["--out", "--lesson", "--handoff"], read_sequence: true },
+  { command: "report", track: null, options: ["--out", "--lesson", "--handoff", "--notebook", "--workbench"], read_sequence: true },
   { command: "explore", track: null, options: ["--analysis", "--column", "--request-id"], read_sequence: true },
   { command: "recover", track: null, options: ["--attempt", "--words"], read_sequence: true },
 ];
@@ -524,7 +533,7 @@ function parsed(list: string[], allowed: string[]): { options: [string, string |
     if (!argument.startsWith("-")) return refused("ARGUMENTS_NOT_VALID", `${json(argument)} stands where no value is taken.`);
     const name = nameOf(argument);
     if (!allowed.includes(name)) return refused("OPTION_NOT_ALLOWED", `${json(name)} is not an option this command takes from the chat: ${json(allowed)}.`);
-    if (name === "--lesson" || name === "--handoff") {
+    if (name === "--lesson" || name === "--handoff" || name === "--notebook" || name === "--workbench") {
       if (argument !== name) return refused("ARGUMENTS_NOT_VALID", `${json(name)} takes no value.`);
       options.push([name, null]);
       continue;
@@ -623,7 +632,7 @@ function publicTouched(args: string[], read: Record<string, unknown>): string[] 
 
 // Every check of the contract, in its order: the Study, the input, and for assess, compare and report a read of the Study. Otherwise
 // the arguments the command is started with.
-async function runChecked(input: RunInput): Promise<
+export async function runChecked(input: RunInput): Promise<
   { study: string; args: string[] } | { study: string; recovery: Recovery; text: string } | { refusal: Refusal }
 > {
   const resolved = typeof input.study === "string" && input.study !== "" ? await studyOf(input.study, RUN) : { refusal: await noStudyGivenTo(RUN) };

@@ -1,7 +1,7 @@
 import * as path from "node:path";
 import { COPIED, deliver, labelOf, template, type About } from "./ask";
 import { studyKey, type LearnState, type Store } from "./localstore";
-import type { Outcome } from "../bridge";
+import type { AdvanceProgress, Outcome } from "../bridge";
 import { protocol, type PanelMessage } from "./protocol";
 import { chartEvidence } from "./chart-evidence";
 import type { PanelWrite } from "./handlers/writes";
@@ -24,6 +24,8 @@ export type JourneyOptions = {
   study?: string; themes?: ThemeStore; clipboard?: (text: string) => Thenable<void> | Promise<void>;
   openDelivery?: (receipt: string, fileName: string) => Promise<boolean>;
   write?: (operation: PanelWrite, revision: number) => Promise<Outcome | undefined>;
+  // Records step 1's counted sample (`explore --analysis=data_card`) at the given Write sequence.
+  recordSample?: (revision: number) => Promise<Outcome | undefined>;
   reviewer?: boolean;
   switchStudy?: () => Promise<void>;
   learningLayer?: boolean;
@@ -36,22 +38,29 @@ const VIEW_ERRORS: Record<View, string> = {
   whatif: "The What if? data could not be read.",
 };
 
-export type JourneyReceiver = ((message: unknown) => void) & { refresh(): Promise<void>; setLearningLayer(enabled: boolean): void };
+export type JourneyReceiver = ((message: unknown) => void) & {
+  refresh(): Promise<void>; navigate(anchor: string): void; hidden(): void; setLearningLayer(enabled: boolean): void;
+  progress(value: AdvanceProgress | null): void;
+};
 
 
 export function journeyReceiver(
   first: Outcome,
   read: (since?: number) => Promise<Outcome>,
   post: (message: PanelMessage) => void,
-  { study, themes, clipboard, readView, openDelivery, write, reviewer = false, switchStudy, learningLayer: layer, store: learnStore }: JourneyOptions = {},
+  { study, themes, clipboard, readView, openDelivery, write, recordSample, reviewer = false, switchStudy, learningLayer: layer, store: learnStore }: JourneyOptions = {},
 ): JourneyReceiver {
   let learningLayer = layer !== false;
   let ready = false;
   let result = first;
+  // The anchor a link names, kept until the document says it reached it: a document made again receives it again.
+  let anchor: string | undefined;
+  let navigationSent = false;
   let previousSequence = sequenceOf(first);
   let reading: Promise<void> | null = null;
   let again = false;
   let writing = false;
+  let sampleAsked = false;
 
   function theme(): string {
     const kept = themes?.get(THEME_KEY);
@@ -69,6 +78,19 @@ export function journeyReceiver(
     if (outcome.outcome !== "success" || outcome.object.schema_version !== "journey/1") return undefined;
     const sequence = outcome.object.write_sequence;
     return typeof sequence === "number" && Number.isSafeInteger(sequence) && sequence >= 0 ? sequence : undefined;
+  }
+
+  function flushNavigation(): void {
+    if (!ready || navigationSent || !anchor || sequenceOf(result) === undefined) return;
+    navigationSent = true;
+    send("navigate", { anchor });
+  }
+
+  function navigate(target: string): void {
+    if (!protocol.validateOutgoing(protocol.envelope("navigate", { anchor: target }))) return;
+    anchor = target;
+    navigationSent = false;
+    flushNavigation();
   }
 
   function snapshot(): void {
@@ -100,6 +122,7 @@ export function journeyReceiver(
             result = { outcome: "no_answer", cause: "not_started", exit_code: null };
           }
           snapshot();
+          flushNavigation();
         } while (again);
       } finally {
         reading = null;
@@ -123,8 +146,24 @@ export function journeyReceiver(
       if (view === "evidence" && result.outcome === "success") model = chartEvidence(answer.object, result.object);
       if (view === "whatif") model = answer.object.whatif as Record<string, unknown> ?? {};
       send("view_data", { view, revision, model });
+      if (view === "data") void drawSample(answer.object, revision);
     } else {
       send("load_error", { view, message: VIEW_ERRORS[view], detail: "" });
+    }
+  }
+
+  // Step 1's data card shows eight development rows drawn at random, target included: the old `hypotrail data` counted that
+  // look when it showed the card (twin 01-discover_data). The panel records it once, the first time step 1 reads the Data
+  // view without a sample; the CLI replays the same request instead of drawing a second time (#563, D23).
+  async function drawSample(model: Record<string, unknown>, revision: number): Promise<void> {
+    const current = (journey()?.steps as { current?: { step?: unknown } } | undefined)?.current?.step;
+    if (sampleAsked || reviewer || !recordSample || model.sample !== null || current !== "discover_data") return;
+    sampleAsked = true;
+    try {
+      const outcome = await recordSample(revision);
+      if (outcome?.outcome === "success") await refresh();
+    } catch {
+      // The card keeps its dictionary without the rows; the chat can still ask for the look.
     }
   }
 
@@ -237,9 +276,13 @@ export function journeyReceiver(
     const message = protocol.validateIncoming(value);
     if (message?.type === "ready") {
       ready = true;
+      navigationSent = false;
       initialize();
       sendSavedLearningState();
       snapshot();
+      flushNavigation();
+    } else if (message?.type === "navigated") {
+      if (message.anchor === anchor) anchor = undefined;
     } else if (message?.type === "load" && (message.view === "data" || message.view === "evidence" || message.view === "whatif")) {
       void loadView(message.view);
     } else if (message?.type === "learn_set") {
@@ -277,5 +320,15 @@ export function journeyReceiver(
       void themes?.update(THEME_KEY, message.theme === "auto" ? undefined : message.theme);
     }
   };
-  return Object.assign(receive, { refresh, setLearningLayer });
+  // The chat's planned work as it runs (#589); the read that follows each write draws its result.
+  function progress(value: AdvanceProgress | null): void {
+    if (value === null) {
+      send("progress", { running: false });
+      return;
+    }
+    send("progress", { running: true, index: value.index, total: value.total, stepN: value.stepN, stepsTotal: value.stepsTotal,
+      stepName: value.stepName, command: value.command });
+  }
+
+  return Object.assign(receive, { refresh, navigate, hidden: () => { ready = false; }, setLearningLayer, progress });
 }

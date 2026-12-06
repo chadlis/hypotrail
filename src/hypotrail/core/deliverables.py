@@ -9,7 +9,9 @@ import stat
 from . import artifacts, canonical, study_write, write_journal
 from .errors import HypotrailError, InvalidInputError
 
-KINDS = ("lesson", "handoff")
+KINDS = ("lesson", "handoff", "notebook", "workbench")
+# The Marimo files a person may edit: `report` keeps an edited one beside the new file before it writes (#590).
+MARIMO_KINDS = ("notebook", "workbench")
 DIRECTORY = "deliverables"
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 MAX_PREVIEW_BYTES = 2 * 1024 * 1024
@@ -65,6 +67,12 @@ def _completed_receipts(study: Path, journal: Sequence[Mapping]):
                 found = _receipt(study, item["id"], completed - 2)
                 if found is not None:
                     yield completed, item["id"], found
+
+
+def published_digests(study: Path) -> set[str]:
+    """The SHA-256 of every file a completed delivery receipt of the Study names."""
+    journal = write_journal.entries(study)
+    return {file["sha256"] for _, _, found in _completed_receipts(study, journal) for file in found["files"]}
 
 
 def states(study: Path, journal: Sequence[Mapping]) -> list[dict]:
@@ -124,5 +132,6 @@ def open_file(study: Path, digest: str, name: str) -> dict:
         content = data.decode("utf-8")
     except (OSError, UnicodeError):
         raise unavailable from None
-    language = "html" if receipt["name"] == "lesson" else "markdown" if name == "handoff.md" else "json"
+    language = ("html" if receipt["name"] == "lesson" else "python" if receipt["name"] in MARIMO_KINDS
+                else "markdown" if name == "handoff.md" else "json")
     return {"name": name, "language": language, "content": content}

@@ -14,6 +14,9 @@ import type * as Extension from "../src/extension";
 import type * as PanelHarness from "./panel-harness";
 import type * as Stub from "./vscode-stub";
 
+// How long the script waits for each read of the panel, and for the panel to send what the walk waits for.
+const WAIT_MS = 600_000;
+
 // `require("vscode")` gives the stub of this folder, as the tests' hook makes it give, and nothing else of the hook is taken.
 type Resolver = (request: string, ...rest: unknown[]) => string;
 const loader = Module as unknown as { _resolveFilename: Resolver };
@@ -22,6 +25,11 @@ loader._resolveFilename = function (this: unknown, request: string, ...rest: unk
   return request === "vscode" ? path.join(__dirname, "vscode-stub.js") : resolve.call(this, request, ...rest);
 };
 const stub: typeof Stub = require("./vscode-stub");
+// The walk drives the real CLI, which a loaded machine (a parallel test run) can slow past the panel's 30-second read limit:
+// the panel then shows "no answer" instead of a snapshot and the walk fails without a leak. The script waits as long as its
+// caller does instead. The limit is read at each call, so the bridge sees this value; the comparison never reads it.
+const contract: { read_timeout_ms: number; write_timeout_ms: number } = require("../contract.json");
+contract.read_timeout_ms = contract.write_timeout_ms = WAIT_MS;
 const { activate }: typeof Extension = require("../src/extension");
 const { panelOf, runCommand }: typeof PanelHarness = require("./panel-harness");
 
@@ -43,7 +51,7 @@ function fileMemento(file: string) {
 }
 
 async function until<T>(found: () => T | undefined, what: string): Promise<T> {
-  const deadline = Date.now() + 120_000;
+  const deadline = Date.now() + WAIT_MS;
   while (Date.now() < deadline) {
     const value = found();
     if (value !== undefined) return value;

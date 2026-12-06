@@ -45,7 +45,7 @@ The tool runs only these commands, each with only the options its row lists. An 
 | `assess` | none | `--observations`, `--scorer`, `--references` | passed |
 | `compare` | none | `--control`, `--candidate`, `--factor` | passed |
 | `profile` | none | none | not passed |
-| `report` | none | `--out`, `--lesson`, `--handoff` | passed |
+| `report` | none | `--out`, `--lesson`, `--handoff`, `--notebook`, `--workbench` | passed |
 | `explore` | none | `--analysis`, `--column`, `--request-id` | passed |
 | `recover` | none | `--attempt`, `--words` | passed |
 

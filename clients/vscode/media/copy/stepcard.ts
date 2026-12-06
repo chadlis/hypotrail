@@ -24,6 +24,7 @@
     // G-2: the counter is the Write sequence, "write N (Write sequence)", not the companion's "revision N".
     cited: (rev: any) => `numbers cited from the registered result · write ${rev} (Write sequence)`,
     citedNone: 'made-up example: no number of the study',
+    citedStudy: 'numbers of the study · hover a cited figure for its source',
     how: 'How to read it',
     trap: 'Watch out',
     others: (n: any) => `Other charts (${n})`,
@@ -173,6 +174,12 @@
       madeUp: 'made-up example · no data of the study',
       aria: (list: any, mae: any, rmse: any) => `Made-up example: errors ${list}; their mean, the MAE, is ${mae}; the root of the mean of their squares, the RMSE, is about ${rmse}.`,
     },
+    // #589 point 6: the key under the criterion's example.
+    criterionKey: {
+      e: "E, in the criterion's options: the error of the reference (predict the mean), measured on the same rows as the model's.",
+      bar: (v: any) => `The business bar, ${v}, is the current method's error: a criterion measured with that error's metric also asks the model to do at least as well as the method used today.`,
+      target: (v: any) => `The PO's target, ${v}, is an aim, not the bar the criterion checks.`,
+    },
     criterionExample: {
       aria: "Made-up example: the reference, the criterion's minimum, the current method, the PO's target",
       labels: { reference: 'reference', minimum: (pct: any) => `criterion ${pct}%`, current_method: 'current method', target: "PO's target" },
@@ -217,6 +224,10 @@
       valueBound: 'Value · limit',
       verdict: 'Verdict',
     },
+    // #589: the hover bar of a chart.
+    zoom: { toolbar: 'Chart zoom', label: 'Zoom the chart. Ctrl or Cmd with the wheel also zooms, and a drag moves within it.',
+      value: (v: any) => `${v}%`, reset: 'Reset' },
+    histogramRows: { axis: 'rows', tip: (lo: any, hi: any, n: any) => `${lo} to ${hi}: ${n} rows` },
     summary: {
       min: 'min', q25: 'low quartile', median: 'median', q75: 'high quartile', max: 'max',
       axis: (target: any, unit: any, n: any) => `${target}${unit && unit !== target ? ` (${unit})` : ''} · ${n} rows`,

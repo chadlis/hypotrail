@@ -13,7 +13,7 @@ TWIN = ROOT / "tests" / "fixtures" / "parity" / "reference-en"
 TRANSLATED = ROOT / "docs" / "parity" / "translated.md"
 BUILT_INS = {"read", "search", "todo", "vscode/askQuestions"}
 GUIDE_TOOL_IDS = {
-    "hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_run", "hypotrail_check_text",
+    "hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_run", "hypotrail_check_text", "hypotrail_deliver",
 }
 # The tools that record a Decision. The guide reaches exactly one of them.
 ACT_WRITERS = {"hypotrail_answer", "hypotrail_decide"}
@@ -37,6 +37,9 @@ RULES = (
 # The rules of spec v2 §4.1 and §4.3 that make the pause loop, the recording and the checks of numbers, each with the tool it names.
 LOOP = (
     "Use at most four tool calls per pause.",
+    "The step card fold read does not count toward them.",
+    'add there, after the digest, the line "The step\'s card is above."',
+    "Never leave the fold out to save a tool call.",
     "Never say that no Study exists from a read that named only a Track: read with `study` first.",
     "Before you send a sentence of your own that holds a number, check it with `hypotrail_check_text` and fix every finding.",
     "A figure the person gave you passes when you give their message as `user_text`.",
@@ -614,3 +617,26 @@ def test_the_guide_agent_tools_drive_bike_to_its_pending_decision(tmp_path):
 def test_the_guide_relays_advance_results_and_reasks_from_their_own_outputs(section, rule):
     block = guide().split(section, 1)[1].split("\n## ", 1)[0].replace("`", "")
     assert rule in folded(block)
+
+
+def test_the_guide_loads_a_deferred_picker_before_asking_in_plain_text():
+    # #587: in VS Code 1.149 a Claude model gets `askQuestions` as a deferred tool, and the guide asked in plain text.
+    assert (
+        "In VS Code the picker (`askQuestions`) can be a deferred tool: when it is not among your loaded tools, "
+        "load it with the tool search tool before your first pause. It is missing only when that search does not return it."
+    ) in guide()
+
+
+def test_the_guide_marks_no_option_the_core_does_not_mark():
+    # #588 item 3: the guide marked "I adopt this decision" recommended on a model the rule did not pick.
+    assert (
+        "When no option's `recommended` is true, mark none: never mark an option recommended on your own."
+    ) in guide()
+
+
+def test_a_question_copied_from_the_panel_names_its_study():
+    # #586 item 2: the copied text names the Study's folder; the guide asked which Study although the panel named it.
+    assert (
+        'A question copied from the panel starts with "Question about my Hypotrail study ({folder})": read the Study whose '
+        "folder has that name, and ask which Study only when no Study or several Studies have it."
+    ) in guide()

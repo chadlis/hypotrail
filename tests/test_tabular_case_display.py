@@ -173,3 +173,28 @@ def test_metric_example_gives_the_case_unit_note_only_for_its_unit():
     other = _case_evidence()
     other.declaration["target_column"] = "weight"
     assert step_cards.f_metric(other)["chart_data"]["unit_note"] is None
+
+
+def test_data_view_gives_the_twins_column_definitions_and_the_quality_missing_counts(monkeypatch):
+    """#563: the step 1 dictionary fold reads each column's definition and missing count from the `data` part."""
+    card = json.loads((WORKLOAD.parents[2] / "tests" / "fixtures" / "parity" / "reference-en" / "01-discover_data.json")
+                      .read_bytes())["data_card"]
+    evidence = _case_evidence()
+    monkeypatch.setattr(evidence, "explored", lambda step, analysis: None)
+    columns = step_cards.data(evidence)["columns"]
+    assert {column["name"] for column in columns} == set(evidence.declaration["columns"])
+    for column in columns:
+        assert f"): {column['description']}\n    fr: {column['description_fr']}\n" in card, column["name"]
+        assert column["n_missing"] is None
+
+    quality = {"missing": [{"column": "horsepower", "n_missing": 6, "share": 0.02}, {"column": "weight", "n_missing": 0}]}
+    monkeypatch.setattr(evidence, "explored", lambda step, analysis: ("exploration-test", quality)
+                        if (step, analysis) == ("structural_eda", "quality") else None)
+    counts = {column["name"]: column["n_missing"] for column in step_cards.data(evidence)["columns"]}
+    assert counts["horsepower"] == 6 and counts["weight"] == 0 and counts["mpg"] is None
+
+
+def test_data_view_gives_no_definition_for_another_case():
+    evidence = _case_evidence()
+    evidence.declaration["target_column"] = "weight"
+    assert all(column["description"] is None for column in step_cards.data(evidence)["columns"])

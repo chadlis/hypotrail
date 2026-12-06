@@ -14,7 +14,7 @@ export type PanelMessage = Record<string, unknown> & { v: 2; type: string };
 export function protocolFactory() {
   const VERSION = 2;
   const PANEL_SURFACE = "panel";
-  const ANCHOR = /^(now|todo:(execution|deliverables|checks|sources|integrity)|path|path:[a-z][a-z0-9_]*(\/[^\u0000-\u001f\u007f]+)?|tools:(data|whatif|notions|deliverables|how))$/;
+  const ANCHOR = /^(now|todo:(execution|deliverables|checks|sources|integrity|reopened)|path|path:[a-z][a-z0-9_]*(\/[^\u0000-\u001f\u007f]+)?|tools:(data|whatif|notions|deliverables|how))$/;
   const VIEWS = ["summary", "decisions", "eda", "evidence", "whatif", "explain", "check", "session_report", "data", "scenario", "trials", "azureml"];
   const WRITE_OPS = ["W4", "W5", "W7", "W8"];
   const NAV_KINDS = ["result", "decision", "proposal", "step", "limit", "execution", "term"];
@@ -39,6 +39,7 @@ export function protocolFactory() {
   const schema: Record<"incoming" | "outgoing", Record<string, Fields>> = {
     incoming: {
       ready: {},
+      navigated: { anchor: text(1, 200, ANCHOR) },
       refresh: {},
       load: { view, resultId: optional(resultId), since: optional(revision) },
       ask_agent: {
@@ -71,6 +72,11 @@ export function protocolFactory() {
       view_data: { view, revision, currency, model, resultId: optional(resultId) },
       load_error: { view: nullable(view), message: text(), detail: text() },
       busy: { busy: boolean, op: oneOf(...WRITE_OPS, "read"), target: optional(nullable(text())) },
+      // The chat's planned work while it runs (#589): command `index` of `total` of the step; `running: false` clears it.
+      progress: {
+        running: boolean, index: optional(integer(1)), total: optional(integer(1)), stepN: optional(nullable(integer(1))),
+        stepsTotal: optional(nullable(integer(1))), stepName: optional(nullable(text())), command: optional(text()),
+      },
       outcome: {
         op: oneOf(...WRITE_OPS), kind: oneOf("ok", "ok_with_problems", "not_promoted", "refused", "failed", "invalid", "cancelled"),
         target: optional(nullable(text())), revision: optional(nullable(revision)), exitCode: optional(nullable(integer())), message: optional(text()),
