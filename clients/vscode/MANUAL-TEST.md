@@ -9,7 +9,7 @@ Record each run in the gate's issue, one line per item: pass, fail (with what yo
 1. `uv sync --locked --all-extras` at the checkout root; `npm ci && npm run compile` in `clients/vscode/`.
 2. Make an Auto MPG Study **outside the repository**, in a folder whose path holds a space, for example `~/hypotrail studies/mpg`: `uv run python -m hypotrail init --workload auto_mpg --memberships-file /path/to/private/assignment.csv --study "<folder>"`. Make a Bike Study beside it.
 3. Install the extension from `clients/vscode/` (`Developer: Install Extension from Location...`) and open the folder of the Studies.
-4. Copy `clients/vscode/hypotrail-guide.agent.md` to the workspace's `.github/agents/` and select "Hypotrail Guide" in Copilot Chat. It is not under the "Interactive" mode menu: pick it in the agent selector at the bottom of the chat input, next to "+". "Configure Custom Agents" lists it too.
+4. Copy `clients/vscode/hypotrail-guide.agent.md` to the workspace's `.github/agents/` and select "Hypotrail Guide" in Copilot Chat. In a new chat session, keep the harness VS Code shows in the Session Target control (Copilot, the default) and note it in the run's record, then pick "Hypotrail Guide" in the **Agent** dropdown at the bottom of the chat input, next to "+". It is not under the "Interactive" mode menu; "Configure Custom Agents" lists it too. In "Chat: Open Customizations", note in the run's record whether **Migrations** lists the guide and what it proposes, and check under **Tools** that the ask-questions tool (`askQuestions`) is enabled.
 5. Do every item marked "themes" in Dark Modern, Light Modern, Dark High Contrast and Light High Contrast.
 
 ## Opening and routing
@@ -41,7 +41,7 @@ Record each run in the gate's issue, one line per item: pass, fail (with what yo
 
 ## The chat beside the panel (spec 4.1)
 
-16. **The picker in Copilot.** At each pause the guide's message ends with one picker whose options are the pause's labels, the recommended one marked; with Copilot the whole message is the picker's question. "Explain first" shows the explanation and the picker again; closing the picker unanswered says "Nothing is recorded yet: here is the decision again.".
+16. **The picker in Copilot.** At each pause the guide's message ends with one picker whose options are the pause's labels, the recommended one marked; with Copilot the whole message is the picker's question. "Explain first" shows the explanation and the picker again; closing the picker unanswered says "Nothing is recorded yet: here is the decision again.". With "vscode/askQuestions" removed from the copied agent file's `tools`, each pause sends the same message and ends with its options in plain text, one bullet each, the recommended one followed by " (recommended)". Answer by typing: type the label of the option word for word, for example "I adopt this decision". The confirmation reads "Recorded as: your decision, typed in the chat and relayed by the guide · not authenticated", never "picked in the chat". Put the line back afterwards.
 17. **Recorded.** Picking "I adopt this decision" shows the confirmation "Recorded as: your decision, picked in the chat and relayed by the guide · not authenticated", then the "Recorded" card; the panel's path shows the step done with those words. A typed yes is recorded whole as "typed in the chat".
 18. **Final test.** At step 13 the extension's own modal asks "Open the final test once, for {configuration}?" even with "Always Allow" set; dismissing it writes nothing. The panel offers no control to open the final test.
 

@@ -1,0 +1,12 @@
+[
+  {"source": null, "words": false, "level": "undeclared"},
+  {"source": null, "words": true, "level": "relayed"},
+  {"source": "the one-standard-error rule", "words": false, "level": "undeclared"},
+  {"source": "the one-standard-error rule", "words": true, "level": "relayed"},
+  {"source": "https://github.com/chadlis/hypotrail/pull/640@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "words": false, "level": "pr"},
+  {"source": "https://github.com/chadlis/hypotrail/pull/640@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "words": true, "level": "pr"},
+  {"source": "https://github.com/chadlis/hypotrail/pull/640@abc1234", "words": true, "level": "relayed"},
+  {"source": "see https://github.com/chadlis/hypotrail/pull/640@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "words": false, "level": "undeclared"},
+  {"source": "https://github.com/chadlis/hypotrail/pull/640@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n", "words": false, "level": "undeclared"},
+  {"source": "https://github.com/chadlis/hypotrail/pull/0640@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "words": false, "level": "undeclared"}
+]

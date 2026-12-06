@@ -73,6 +73,12 @@ test("after the final test is opened, the chat delivers the lesson page, the not
   const markers: unknown[] = [];
   t.mock.method(childProcess, "execFile", (_program: string, args: string[], options: { env: Record<string, unknown> }, callback: (error: unknown, stdout: string, stderr: string) => void) => {
     const argv = args.slice(FIRST.length);
+    // The deliver tool's reads of the current step and the data card's sample, before a notebook: past step 1, it records none.
+    if (argv[0] === "journey") {
+      const read = { ok: true, write_sequence: OPENED.write_sequence, steps: { current: { step: "final_test" } }, sample: null };
+      setImmediate(() => callback(null, JSON.stringify(read), ""));
+      return {};
+    }
     if (argv[0] !== "status") started.push(argv);
     markers.push(options.env.HYPOTRAIL_DELIVER_TOOL);
     const stdout = argv[0] === "status" ? OPENED : { ok: true, report: { out: argv.find((each) => each.startsWith("--out="))?.slice(6), receipt: "r" } };

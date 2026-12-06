@@ -7,6 +7,7 @@ import re
 import stat
 
 from . import artifacts, canonical, study_write, write_journal
+from . import study as layout
 from .errors import HypotrailError, InvalidInputError
 
 KINDS = ("lesson", "handoff", "notebook", "workbench")
@@ -70,9 +71,24 @@ def _completed_receipts(study: Path, journal: Sequence[Mapping]):
 
 
 def published_digests(study: Path) -> set[str]:
-    """The SHA-256 of every file a completed delivery receipt of the Study names."""
-    journal = write_journal.entries(study)
-    return {file["sha256"] for _, _, found in _completed_receipts(study, journal) for file in found["files"]}
+    """The SHA-256 of every file a delivery receipt in the Study names, and of each Marimo file's content it names: the files
+    Hypotrail wrote. Every receipt whose name is its digest counts, whatever the journal says: `report` records a Marimo
+    file's receipt before it replaces the file, so a Write that did not end (an `end` entry failed, missing, or never
+    appended) still names its file as Hypotrail's. Only completed Writes are listed as delivered (`states`)."""
+    found = set()
+    for name in layout.record_names(study, DIRECTORY):
+        digest = name.removesuffix(".json")
+        try:
+            data = artifacts.resolve(study, receipt_path(digest)).read_bytes()
+            record = canonical.loads(data) if canonical.sha256_hex(data) == digest else None
+        except (OSError, ValueError, HypotrailError):
+            continue
+        for item in (record.get("files") if isinstance(record, dict) else None) or ():
+            for key in ("sha256", "content_sha256"):
+                value = item.get(key) if isinstance(item, dict) else None
+                if isinstance(value, str) and _SHA256.fullmatch(value):
+                    found.add(value)
+    return found
 
 
 def states(study: Path, journal: Sequence[Mapping]) -> list[dict]:
