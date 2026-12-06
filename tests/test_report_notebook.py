@@ -243,7 +243,10 @@ def test_the_chat_tool_writes_the_notebook_beside_the_study_and_refuses_an_unkno
     target = tmp_path / "study deliverables" / "notebook.py"
     assert "Write the Study notebook (Marimo)?" not in written["text"]
     assert str(target) in written["confirmation"] and target.is_file()
-    assert written["calls"][-1] == ["report", f"--study={study}", "--notebook", f"--out={target}", f"--read-sequence={given['read_sequence']}", "--json"]
+    # At step 1 the tool first records the data card's sample, then writes from the Write sequence that recording made.
+    *command_line, read_at, last = written["calls"][-1]
+    assert command_line == ["report", f"--study={study}", "--notebook", f"--out={target}"] and last == "--json"
+    assert int(read_at.removeprefix("--read-sequence=")) > given["read_sequence"]
     assert f"The Study notebook (Marimo) is written at {target}." in written["text"] and "marimo edit" in written["text"]
 
 
