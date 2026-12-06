@@ -867,7 +867,7 @@ def read(
     else:
         cards["current"] = step_cards.build(evidence, select="none")["current"]
     screen_glossary = step_cards.glossary(evidence, pause) if part in ("glossary", "all") else {}
-    claim = claims.claims(study, steps, declaration, comparison) if path_read else None
+    claim = claims.claims(study, steps, declaration, comparison, workload_id) if path_read else None
     revision = {}
     if path_read and revised_criterion is not None:
         revision["criterion_revision"] = {
@@ -986,7 +986,10 @@ def read(
         # The ledger line is drawn at the foot of the path: it comes with the path's parts.
         "ledger": {"target_looks": look_count, "lines": handle.ledger_lines(
             study, journal, steps, final_pill, look_count, bool(declaration["memberships"].get(PUBLIC_CHECK)),
-        ) if part in ("path", "all") else [], **({"variants": step_cards.variants(evidence)} if part in ("path", "all") else {})},
+        ) if part in ("path", "all") else [], **({
+            "variants": step_cards.variants(evidence),
+            "marks": handle.ledger_marks(study, journal, steps, opening_position if final_pill["state"] != "sealed" else None),
+        } if part in ("path", "all") else {})},
         "deliverables": deliverables if path_read else [],
         **delivery_empty,
         "pills": {
@@ -1001,7 +1004,8 @@ def read(
         "predictions": step_cards.predictions(evidence) if part == "all" else [],
         **({"brief": step_cards.brief(evidence) if step_cards.now_step(steps) == _DISCOVER_DATA else None} if part == "all" else {}),
         "whatif": None,
-        "after": {"text": copy["after_study"]["handoff"], "handoff": handoff} if path_read and handoff else None,
+        # The old engine said what comes next once every step was done (`next_action.after_study`).
+        "after": {"text": copy["after_study"]["handoff"], "handoff": handoff} if path_read and (handoff or steps["current"] is None) else None,
         "claims": claim,
     }
 
@@ -2943,6 +2947,30 @@ def criterion_bar_fields(bar: float) -> dict[str, str]:
 def criterion_metric_fields(name: str) -> dict[str, str]:
     """Bind the selected error measure to its population-specific label."""
     return {"metric": name}
+
+
+def criterion_words(criterion: _CriterionValue, *, decision_id: str, workload_id: str) -> list[Segment]:
+    """The old engine's words for a criterion judged on the final test, its minimum and business bar cited.
+
+    The minimum cites the criterion Decision's derived `min_share`, as the step cards serve it; the bar cites the
+    Workload's brief.
+    """
+    words = _catalog("texts")["python"]["criterion"]
+    error = words["final_error"].format(**criterion_metric_fields(criterion["metric"].removesuffix("_reduction").upper()))
+    minimum = CitedValue(criterion["min_share"], "derived.min_share", decision_id, "pts0")
+    unresolved = lambda *_: Unavailable.MISSING
+    segments = fill(words["relative_minimum"], unresolved, values={"error": error, "minimum_percent": minimum})
+    bar = criterion.get("business_max_error")
+    if bar is not None:
+        cited_bar = CitedValue(bar, "brief.current_method_error.value", workload_id, "f1")
+        segments += fill(words["business_bar"], unresolved, values={"business_bar": cited_bar})
+    merged: list[Segment] = []
+    for segment in segments:
+        if merged and "record_id" not in merged[-1] and "record_id" not in segment:
+            merged[-1] = {"text": merged[-1]["text"] + segment["text"]}
+        else:
+            merged.append(segment)
+    return merged
 
 
 def criterion_unit_fields(unit: str | None) -> dict[str, str]:

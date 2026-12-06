@@ -3,9 +3,9 @@
 // (`drawer`). The page view calls them through `Hypotrail.parts.done` and `Hypotrail.parts.drawers`.
 //
 // The end draws the read's `claims`: the conclusion's recorded text, the cited Development and final-test figures of each
-// Configuration, their paired difference and the criterion's bounds. Left out: the Azure ML lines and plan (G-6); the
-// criterion's sentence and the Exposure ledger's timeline, whose criterion words and per-look Write sequences the read
-// does not serve; and the handoff export's button without the panel's writes (T44).
+// Configuration, their paired difference, the criterion's bounds and its line in the engine's words; then the Exposure
+// ledger's timeline from the read's `ledger.marks`. Left out: the Azure ML lines and plan (G-6), and the handoff export's
+// button without the panel's writes (T44). The timeline's counter is the Write sequence (G-2).
 ((HT: HypotrailNamespace) => {
   const el = (...a: any) => HT.el(...a);
   const P = () => HT.copy.page;
@@ -89,11 +89,61 @@
     if (dotRows.length && ctx.components.dotScale) {
       const metric = E().measures[claim.metric] || str(claim.metric);
       const final = criterion?.final?.bound?.value;
-      ctx.components.dotScale(box, { title: fill(c.chart, { metric }), rows: dotRows,
+      const level = typeof claim.level?.text === 'string' ? fill(F().intervalKind.bootstrap, { level: claim.level.text }) : '';
+      ctx.components.dotScale(box, { title: `${fill(c.chart, { metric })}${level}`, rows: dotRows,
         refs: Number.isFinite(final) ? [{ value: final, label: `${c.bound} ${f2(final)}` }] : [], plain: true });
     }
     return el('div', { className: 'ht-devfinal-wrap', 'data-frame': 'final' }, [
       el('p', { className: 'ht-frame' }, [el('strong', { text: F().frames.final })]), wrap, box]);
+  }
+
+  // The criterion judged on the final test, in the engine's words (media/views/page.js, `criterionLine`).
+  function criterionLine(ctx: any) {
+    const claim = ctx.snapshot.claims;
+    const final = claim?.criterion?.final;
+    const chosen = arr(claim?.configurations).find((model: any) => model?.chosen === true);
+    if (!Array.isArray(final?.words) || typeof final.bound?.text !== 'string' || !chosen) return null;
+    const c = P().criterion;
+    const unit = typeof claim.unit === 'string' && claim.unit ? ` ${claim.unit}` : '';
+    const raw = final.words.map((segment: any) => str(segment?.text)).join('');
+    const words = raw ? raw.charAt(0).toLowerCase() + raw.slice(1).replace(/[.]$/, '') : '';
+    const figure = (cell: any) => cited(ctx, { ...cell, text: `${cell.text}${unit}` });
+    const slot = slotOf(ctx, chosen.configuration);
+    const ordered = VARIANT_SLOTS.map((each) => variantsOf(ctx).find((entry: any) => entry?.slot === each));
+    const model = (slot && HT.copy.junior?.modelName?.(slot, 'regression', ordered)) || chosen.configuration;
+    return el('p', { className: 'ht-crit', 'data-criterion': 'final', 'data-config': slot || chosen.configuration, 'data-config-status': str(final.status) },
+      c.lineFinalWords(words, figure(final.bound), el('b', { text: c.status[final.status] || str(final.status) }), model,
+        typeof final.value?.text === 'string' ? figure(final.value) : null));
+  }
+
+  // The Exposure ledger's timeline (media/views/figures.js, `ledgerTimeline`) in its method frame (`block`): each look at the
+  // target and the opening of the final test on the write where it happened.
+  function ledgerTimeline(ctx: any) {
+    const c = F().diagrams.ledger;
+    const marks = arr(ctx.snapshot.ledger?.marks).filter((mark: any) => Number.isSafeInteger(mark?.write_sequence)
+      && (mark.kind === 'look' || mark.kind === 'opening'));
+    const now = Number.isSafeInteger(ctx.snapshot.write_sequence) ? ctx.snapshot.write_sequence : 1;
+    const write = (n: number) => HT.copy.decisions.atRevision(ctx.format.number(n, 'int'));
+    const x = (n: number) => ((Math.max(0, n - 1) / Math.max(1, now - 1)) * 100).toFixed(2);
+    const opened = marks.some((mark: any) => mark.kind === 'opening');
+    const diagram = !marks.length
+      ? el('div', { className: 'ht-diagram', 'data-diagram': 'ledger' }, [
+        el('p', { className: 'ht-figtitle', text: c.title }), el('p', { className: 'ht-faint', text: c.none })])
+      : el('div', { className: 'ht-diagram', 'data-diagram': 'ledger' }, [
+        el('p', { className: 'ht-figtitle', text: c.title }),
+        el('div', { className: 'ht-timeline', role: 'img',
+          'aria-label': `${ctx.format.number(marks.filter((mark: any) => mark.kind === 'look').length, 'int')} · ${c.look}` }, [
+          el('span', { className: 'ht-tl-line' }),
+          ...marks.map((mark: any) => el('span', { className: `ht-tl-mark ht-tl-${mark.kind}`, 'data-ledger-mark': mark.kind,
+            title: `${c[mark.kind]} · ${write(mark.write_sequence)}`, css: { '--x': x(mark.write_sequence) } })),
+        ]),
+        el('p', { className: 'ht-legend', 'aria-hidden': 'true' }, [el('span', {}, [el('i', { className: 'ht-tl-key-look' }), c.look]),
+          opened ? el('span', {}, [el('i', { className: 'ht-tl-key-opening' }), c.opening]) : null,
+          el('span', { className: 'ht-faint', text: ` · ${write(now)} = ${c.now}` })]),
+        el('p', { className: 'ht-faint', text: c.reading }),
+      ]);
+    return el('div', { className: 'ht-figblock', 'data-figure-frame': 'method', 'data-method-diagram': 'ledger' }, [
+      el('p', { className: 'ht-frame', 'data-frame': 'method' }, [el('strong', { text: F().frames.method })]), diagram]);
   }
 
   // The basis of the conclusion's current Decision, as its review form names it.
@@ -127,10 +177,12 @@
       el('h3', { className: 'ht-concl-part', 'data-conclusion-part': 'establishes', text: parts.establishes }),
       el('p', { 'data-conclusion': true }, [own.engine({ text: str(claim?.conclusion?.text) })]),
       claim ? devFinal(ctx) : null,
+      claim ? criterionLine(ctx) : null,
       // What it does not establish: the engine's caveats, one fold away (their texts name data columns).
       caveats.length ? ctx.fold('not-say', { summary: [el('span', { className: 'ht-concl-part', 'data-conclusion-part': 'not', text: parts.notEstablish })],
         className: 'ht-f' }, () => el('ul', { 'data-not-say': String(caveats.length) },
         caveats.map((item: any) => el('li', { 'data-item': item.id }, [own.engine(own.limitWords(item.id))])))) : null,
+      ledgerTimeline(ctx),
     ]);
     const after = ctx.snapshot.after;
     const ledger = page.path?.ledger;

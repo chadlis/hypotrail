@@ -184,8 +184,14 @@ def legacy_data_card(study: Path, identifier: str) -> bool:
 
 def target_looks(study: Path, entries: Sequence[Mapping]) -> int:
     """Count distinct target looks from completed exploration Writes in one journal prefix."""
+    return len(target_look_sequences(study, entries))
+
+
+def target_look_sequences(study: Path, entries: Sequence[Mapping]) -> dict[str, int]:
+    """Each distinct target look of a journal prefix, with the Write sequence of the write that recorded it."""
     observed: dict[str, bool] = {}
-    for entry in entries:
+    sequences: dict[str, int] = {}
+    for position, entry in enumerate(entries, 1):
         if entry["command"] != study_write.EXPLORE or entry.get("outcome") != write_journal.COMPLETED:
             continue
         written = entry["written"]
@@ -202,7 +208,8 @@ def target_looks(study: Path, entries: Sequence[Mapping]) -> int:
             else:
                 record_path(identifier)
                 observed[identifier] = identifier in target
-    return sum(observed.values())
+            sequences[identifier] = position
+    return {identifier: sequences[identifier] for identifier, looked in observed.items() if looked}
 
 
 def preparation_evidence(
