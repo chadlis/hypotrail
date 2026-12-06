@@ -15421,6 +15421,973 @@
       }
     },
     {
+      "ticket": 561,
+      "provisionalDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586",
+      "reason": "The owner's D23 (D-979) brings the step 1 Discovery reading into the strict scope: the reading of the structure question in three parts with its source line and its \"How to read it\" and \"Watch out\" folds, and the sample's two folds, \"The 9 columns and their meaning\" and the rows with \"?\". On the sealed replay the build draws none of them. Two causes are not synthetic data; D-979 (its D12) accepts them for v1 within this set and keeps them as defects to fix. The kept read serves the structure question as pending, so its reading is not drawn: no record of this Track holds the rows' repeated groups (#564). The replay serves no Data view, so neither fold is drawn (#565). A third cause stays once #565 is fixed: the data part serves no rows with \"?\", so the build never draws that fold; no record of the Study holds those rows at step 1. Provisional, owner sign-off at final review (D-974).",
+      "observations": {
+        "now": {
+          "01-discover_data current": [
+            {
+              "index": 178,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "summary[data-focus-id]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "The 9 columns and their meaning"
+              }
+            },
+            {
+              "index": 179,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "details.sc-f[data-fold-default][data-fold-id][data-lazy]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "details",
+                "classes": [
+                  "sc-f"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 180,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "summary[data-focus-id]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "The 6 rows with \"?\", without the target"
+              }
+            },
+            {
+              "index": 181,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "details.sc-f[data-fold-default][data-fold-id][data-lazy]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "details",
+                "classes": [
+                  "sc-f"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 203,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "div.sc-readx[data-reading]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "div",
+                "classes": [
+                  "sc-readx"
+                ],
+                "data": [
+                  "data-reading"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 204,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "p.sc-r1[data-part]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "p",
+                "classes": [
+                  "sc-r1"
+                ],
+                "data": [
+                  "data-part"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 205,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "span.sc-rl",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "span",
+                "classes": [
+                  "sc-rl"
+                ],
+                "data": [],
+                "values": {},
+                "text": "What we see"
+              }
+            },
+            {
+              "index": 206,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "span[data-verbatim]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "span",
+                "classes": [],
+                "data": [
+                  "data-verbatim"
+                ],
+                "values": {},
+                "text": "Distinct values of car name: ; rows sharing their value with another row: ; exact duplicates: ."
+              }
+            },
+            {
+              "index": 207,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "b",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "b",
+                "classes": [],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 208,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "254"
+              }
+            },
+            {
+              "index": 209,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "b",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "b",
+                "classes": [],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 210,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "107"
+              }
+            },
+            {
+              "index": 211,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "b",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "b",
+                "classes": [],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 212,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "0"
+              }
+            },
+            {
+              "index": 213,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "p.sc-r2[data-part]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "p",
+                "classes": [
+                  "sc-r2"
+                ],
+                "data": [
+                  "data-part"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 214,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "span.sc-rl",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "span",
+                "classes": [
+                  "sc-rl"
+                ],
+                "data": [],
+                "values": {},
+                "text": "What we conclude"
+              }
+            },
+            {
+              "index": 215,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "span[data-verbatim]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "span",
+                "classes": [],
+                "data": [
+                  "data-verbatim"
+                ],
+                "values": {},
+                "text": "The same entity comes back from one row to another; a split can put one row in training and its twin in validation, which would flatter the error a little."
+              }
+            },
+            {
+              "index": 216,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "p.sc-r3[data-part]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "p",
+                "classes": [
+                  "sc-r3"
+                ],
+                "data": [
+                  "data-part"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 217,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "span.sc-rl",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "span",
+                "classes": [
+                  "sc-rl"
+                ],
+                "data": [],
+                "values": {},
+                "text": "What we cannot conclude"
+              }
+            },
+            {
+              "index": 218,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "span[data-verbatim]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "span",
+                "classes": [],
+                "data": [
+                  "data-verbatim"
+                ],
+                "values": {},
+                "text": "A shared name does not prove a shared entity, and the count does not say by how much the error would be flattered."
+              }
+            },
+            {
+              "index": 219,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "p.sc-src[data-cited-revision]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "p",
+                "classes": [
+                  "sc-src"
+                ],
+                "data": [
+                  "data-cited-revision"
+                ],
+                "values": {},
+                "text": "made-up example: no number of the study"
+              }
+            },
+            {
+              "index": 220,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "details.sc-f[data-fold-default][data-fold-id][data-lazy]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "details",
+                "classes": [
+                  "sc-f"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 221,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "summary[data-focus-id]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "How to read it"
+              }
+            },
+            {
+              "index": 222,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "details.sc-f[data-fold-default][data-fold-id][data-lazy]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "details",
+                "classes": [
+                  "sc-f"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 223,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "summary[data-focus-id]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "Watch out"
+              }
+            }
+          ]
+        },
+        "document": {
+          "01-discover_data": [
+            {
+              "index": 244,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "summary[data-focus-id]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "The 9 columns and their meaning"
+              }
+            },
+            {
+              "index": 245,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "details.sc-f[data-fold-default][data-fold-id][data-lazy]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "details",
+                "classes": [
+                  "sc-f"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 246,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "summary[data-focus-id]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "The 6 rows with \"?\", without the target"
+              }
+            },
+            {
+              "index": 247,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "details.sc-f[data-fold-default][data-fold-id][data-lazy]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "details",
+                "classes": [
+                  "sc-f"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 269,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "div.sc-readx[data-reading]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "div",
+                "classes": [
+                  "sc-readx"
+                ],
+                "data": [
+                  "data-reading"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 270,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "p.sc-r1[data-part]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "p",
+                "classes": [
+                  "sc-r1"
+                ],
+                "data": [
+                  "data-part"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 271,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "span.sc-rl",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "span",
+                "classes": [
+                  "sc-rl"
+                ],
+                "data": [],
+                "values": {},
+                "text": "What we see"
+              }
+            },
+            {
+              "index": 272,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "span[data-verbatim]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "span",
+                "classes": [],
+                "data": [
+                  "data-verbatim"
+                ],
+                "values": {},
+                "text": "Distinct values of car name: ; rows sharing their value with another row: ; exact duplicates: ."
+              }
+            },
+            {
+              "index": 273,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "b",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "b",
+                "classes": [],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 274,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "254"
+              }
+            },
+            {
+              "index": 275,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "b",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "b",
+                "classes": [],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 276,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "107"
+              }
+            },
+            {
+              "index": 277,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "b",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "b",
+                "classes": [],
+                "data": [],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 278,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "0"
+              }
+            },
+            {
+              "index": 279,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "p.sc-r2[data-part]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "p",
+                "classes": [
+                  "sc-r2"
+                ],
+                "data": [
+                  "data-part"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 280,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "span.sc-rl",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "span",
+                "classes": [
+                  "sc-rl"
+                ],
+                "data": [],
+                "values": {},
+                "text": "What we conclude"
+              }
+            },
+            {
+              "index": 281,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "span[data-verbatim]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "span",
+                "classes": [],
+                "data": [
+                  "data-verbatim"
+                ],
+                "values": {},
+                "text": "The same entity comes back from one row to another; a split can put one row in training and its twin in validation, which would flatter the error a little."
+              }
+            },
+            {
+              "index": 282,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "p.sc-r3[data-part]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "p",
+                "classes": [
+                  "sc-r3"
+                ],
+                "data": [
+                  "data-part"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 283,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "span.sc-rl",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "span",
+                "classes": [
+                  "sc-rl"
+                ],
+                "data": [],
+                "values": {},
+                "text": "What we cannot conclude"
+              }
+            },
+            {
+              "index": 284,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "span[data-verbatim]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "span",
+                "classes": [],
+                "data": [
+                  "data-verbatim"
+                ],
+                "values": {},
+                "text": "A shared name does not prove a shared entity, and the count does not say by how much the error would be flattered."
+              }
+            },
+            {
+              "index": 285,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "p.sc-src[data-cited-revision]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "p",
+                "classes": [
+                  "sc-src"
+                ],
+                "data": [
+                  "data-cited-revision"
+                ],
+                "values": {},
+                "text": "made-up example: no number of the study"
+              }
+            },
+            {
+              "index": 286,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "details.sc-f[data-fold-default][data-fold-id][data-lazy]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "details",
+                "classes": [
+                  "sc-f"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 287,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "summary[data-focus-id]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "How to read it"
+              }
+            },
+            {
+              "index": 288,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "details.sc-f[data-fold-default][data-fold-id][data-lazy]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "details",
+                "classes": [
+                  "sc-f"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy"
+                ],
+                "values": {},
+                "text": ""
+              }
+            },
+            {
+              "index": 289,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "summary[data-focus-id]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "Watch out"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
       "ticket": 574,
       "reason": "T38 draws the end screen from the read's claims. Five parts of the twin's end need what the kept 18-done read does not serve, or a write: the criterion's sentence (the engine's criterion words), the Exposure ledger's timeline (the Write sequence of each look), the bootstrap level in the dots' title, the \"And after\" text (served only once a handoff receipt exists), and the handoff export's button with its folder sentence (the parity render is read-only). Provisional, owner sign-off at final review.",
       "observations": {

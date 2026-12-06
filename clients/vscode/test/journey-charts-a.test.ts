@@ -312,3 +312,24 @@ test("the structure bars draw from the question's chart_data of a journey/1 read
   assert.deepEqual(compare(actual, expected), []);
   assert.equal(markup, GOLDEN.structure_bars.drawn);
 });
+
+// Spec v2 T31 lists media/css/lesson.css among the files it ports: the companion's style sheet at 4ef4925, as the English twin
+// embeds it, gives the lesson pattern's folds, readings and lead their look.
+test("the lesson pattern's folds, conclusion and lead take the old lesson style sheet", async (t) => {
+  const evaluate = await page(t);
+  const styles = await evaluate(`(() => {
+    const { fold, intro } = Hypotrail.components;
+    const lire = fold("lire", "How to read it", ["Each bar counts rows."]);
+    const more = fold("more", "Learn more", ["A fold for a chip."]);
+    const lead = intro("At this step, a lead.");
+    const conclusion = Hypotrail.el("p", { className: "ht-concl" }, ["What we conclude."]);
+    document.getElementById("app").append(lire, more, lead, conclusion);
+    const style = (node) => getComputedStyle(node);
+    return {
+      fold: style(lire).borderLeftWidth, rounded: style(lire).borderTopLeftRadius !== "0px",
+      marker: getComputedStyle(lire.querySelector("summary"), "::before").content,
+      more: style(more).borderLeftWidth, lead: style(lead).borderLeftWidth, conclusion: style(conclusion).borderLeftWidth,
+    };
+  })()`);
+  assert.deepEqual(styles, { fold: "4px", rounded: true, marker: '"▸"', more: "4px", lead: "2px", conclusion: "3px" });
+});

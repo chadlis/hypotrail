@@ -49,13 +49,11 @@ export function t29ReplayLoader(
 }
 
 type ChartRegion = "Charts of steps 1 to 6" | "Charts of steps 7 to 9" | "Charts of steps 10 and 11" | "Charts of steps 12 to 14";
-type Region = "Discovery reading" | ChartRegion | "Path" | "Tools frame" | "My notions" | "How this panel works"
+type Region = ChartRegion | "Path" | "Tools frame" | "My notions" | "How this panel works"
   | "What if?" | "The data" | "Deliverables";
 
 // Each owning PR removes its entry when its region joins the strict comparison.
-const excludedRegions: Readonly<Partial<Record<Region, string>>> = {
-  "Discovery reading": "T31 (#445)",
-};
+const excludedRegions: Readonly<Partial<Record<Region, string>>> = {};
 
 const drawers: Record<string, Region> = {
   "tools:notions": "My notions",
@@ -121,12 +119,10 @@ function withoutExcludedDrawings(records: DomRecord[]): DomRecord[] {
   return kept;
 }
 
-function scopeRegions(records: DomRecord[], discoveryCurrent: boolean): Map<number, Region> {
+function scopeRegions(records: DomRecord[]): Map<number, Region> {
   const regions = new Map<number, Region>();
   let path = false;
   let drawer: Region | undefined;
-  let discoveryCard = false;
-  let discoveryReading = false;
   for (const [index, record] of records.entries()) {
     const block = record.values["data-block"];
     const anchor = record.values["data-anchor"] ?? "";
@@ -142,20 +138,6 @@ function scopeRegions(records: DomRecord[], discoveryCurrent: boolean): Map<numb
       if (records[index + 1]?.tag === "h2") regions.set(index + 1, "Tools frame");
     }
     if (drawer) regions.set(index, drawer);
-
-    if (!discoveryCurrent) continue;
-    if (block || record.classes.includes("sc-ev")) {
-      discoveryCard = false;
-      discoveryReading = false;
-    }
-    if (record.classes.includes("sc-qn")) discoveryCard = record.text === "Q2";
-    if (discoveryCard && record.classes.includes("sc-readx")) discoveryReading = true;
-    if (discoveryReading) regions.set(index, "Discovery reading");
-    if (record.tag === "summary" && records[index - 1]?.classes.includes("sc-f")
-      && (record.text === "The 9 columns and their meaning" || record.text === 'The 6 rows with "?", without the target')) {
-      regions.set(index - 1, "Discovery reading");
-      regions.set(index, "Discovery reading");
-    }
   }
   return regions;
 }
@@ -177,11 +159,10 @@ export function observeT29ScopedDifferences(
   assert.ok(t29PreOpeningViews[scope].includes(view), `T29 comparison requires a sealed view: ${view}`);
   const build = withoutExcludedDrawings(withCharts);
   const reference = withoutExcludedDrawings(referenceWithCharts);
-  const discoveryCurrent = view === (scope === "now" ? "01-discover_data current" : "01-discover_data");
-  for (const region of new Set([...drawnLater(withCharts, view), ...scopeRegions(build, discoveryCurrent).values()])) {
+  for (const region of new Set([...drawnLater(withCharts, view), ...scopeRegions(build).values()])) {
     assert.ok(!excludedRegions[region], `${view}: ${region} is rendered while excluded for ${excludedRegions[region]}`);
   }
-  const omitted = new Set([...scopeRegions(reference, discoveryCurrent)]
+  const omitted = new Set([...scopeRegions(reference)]
     .filter(([, region]) => excludedRegions[region]).map(([index]) => index));
   return compareProjected(project(build), project(reference, omitted));
 }
