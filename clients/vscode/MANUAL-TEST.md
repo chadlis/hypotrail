@@ -50,3 +50,7 @@ Record each run in the gate's issue, one line per item: pass, fail (with what yo
 19. **Glossary.** Hover and focus a marked term: the term, its definition, this Study's example. "My notions" lists the notions met so far. With `hypotrail.learningLayer` off, no hover, card or prediction exists.
 20. **Predict before you look.** Answer a prediction at step 9, reload the window: the answer persists. The learning store in the extension's `globalState` is the three keys `hypotrail.learn.prefs`, `hypotrail.learn.seen` and `hypotrail.learn.predictions`, keyed by a digest of the Study's path, with no path, words, Write sequence or id; the only other key is the panel theme's choice (spec 5.4); the Study folder holds no trace of the answer.
 21. **What if?** From step 11, the banner says nothing changes the Study; moving a slider starts no process and writes nothing.
+
+## The Study notebook in Marimo
+
+22. **Open the notebook.** After the chat wrote the Study notebook, run "Hypotrail: Open the Study notebook in Marimo" with Marimo on the PATH: a terminal "Marimo: Study notebook" runs `marimo edit --watch` on the notebook beside the Study, and the notebook follows the file the chat writes again after the next step. Without Marimo on the PATH, the warning gives `uvx marimo edit --sandbox --watch "{notebook}"`, and "Copy the command" puts that command on the clipboard; run it in a terminal: the notebook opens.
