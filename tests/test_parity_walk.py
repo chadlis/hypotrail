@@ -1739,3 +1739,84 @@ def test_the_end_claims_what_the_twin_claims(comparison_walk):
         bound = side["bound"]
         assert bound["reference"] == at(bound["record_id"], bound["path"]) and bound["minimum"] == minimum
         assert math.isclose(bound["value"], bound["reference"] * (1 - minimum))
+
+
+def _twin_end(selector):
+    """The records of the twin's completed end screen that `selector` keeps."""
+    return [element for element in json.loads(REFERENCE.with_name("15-done.dom.json").read_bytes())["current"] if selector(element)]
+
+
+def test_the_end_serves_the_twins_criterion_words_with_their_numbers_cited(comparison_walk):
+    study, _, _, kept = comparison_walk
+    final = json.loads(kept["18-done.journey.out"])["claims"]["criterion"]["final"]
+    line, = _twin_end(lambda element: "ht-crit" in element["classes"])
+    twin_words = line["text"].removeprefix("Your criterion, ").split(" ( or better)")[0]
+    assert "".join(segment["text"] for segment in final["words"]) == twin_words
+    criterion = _decision(study, "success_criterion")
+    workload = json.loads((ROOT / "examples" / "auto_mpg" / "workload.json").read_bytes())
+    cited = [segment for segment in final["words"] if "record_id" in segment]
+    assert cited == [
+        {"text": "10", "value": 0.1, "path": "derived.min_share", "record_id": "UUID", "format": "pts0"},
+        {"text": "4.5", "value": workload["brief"]["current_method_error"]["value"], "path": "brief.current_method_error.value",
+         "record_id": "workload-SHORT", "format": "f1"},
+    ]
+    code, read, err = run_json("journey", "--study", study, "--part", "all")
+    assert code == 0 and err == ""
+    served = [segment["record_id"] for segment in read["claims"]["criterion"]["final"]["words"] if "record_id" in segment]
+    assert served[0] == criterion["decision_id"]
+    evidence = json.loads(run_cli("journey", "--study", study, "--part", "evidence", "--json")[1])
+    assert evidence["values"]["byId"][served[0]]["derived"]["min_share"] == 0.1
+    assert evidence["values"]["byId"][served[1]]["brief"]["current_method_error"]["value"] == workload["brief"]["current_method_error"]["value"]
+    # The chosen model's final error, beside the bound, as the twin's line cites it.
+    chosen = next(row for row in read["claims"]["configurations"] if row["chosen"])
+    value = read["claims"]["criterion"]["final"]["value"]
+    assert (value["record_id"], value["path"], value["value"]) == (chosen["final"]["record_id"], chosen["final"]["path"], chosen["final"]["value"])
+    assert value["text"] == chosen["final"]["text"].split(" [")[0]
+
+
+def test_the_end_serves_the_bootstrap_level_of_the_final_comparison(comparison_walk):
+    study, _, _, kept = comparison_walk
+    level = json.loads(kept["18-done.journey.out"])["claims"]["level"]
+    title, = _twin_end(lambda element: element["tag"] == "figcaption" and "on one scale" in element["text"])
+    assert f"(bootstrap interval, {level['text']})" in title["text"]
+    code, read, err = run_json("journey", "--study", study, "--part", "all")
+    assert code == 0 and err == ""
+    level = read["claims"]["level"]
+    final = next(row for row in read["claims"]["configurations"] if row["chosen"])["final"]
+    record = next(record for record in layout_comparisons(study) if record["comparison_id"] == level["record_id"])
+    assert (level["record_id"], level["path"], level["format"]) == (final["record_id"], "tabular.level", "pct0")
+    assert record["tabular"]["level"] == level["value"] == 0.95
+
+
+def test_the_end_says_what_comes_next_without_a_handoff_receipt(comparison_walk):
+    _, _, _, kept = comparison_walk
+    read = json.loads(kept["18-done.journey.out"])
+    span, = _twin_end(lambda element: "data-verbatim" in element["data"] and element["text"].startswith("What comes next"))
+    # The twin's text goes on with the Azure ML export, which row G-6 omits.
+    handoff, azure = span["text"].split(" The chosen model, ", 1)
+    assert azure.startswith("the linear regression, can also be exported as an Azure ML project")
+    assert read["deliverables"] == [] and read["after"] == {"text": handoff, "handoff": None}
+    for state in KEPT_STATES[:-1]:
+        assert json.loads(kept[f"{state}.journey.out"])["after"] is None, state
+
+
+def test_the_end_serves_the_write_sequence_of_each_look_and_of_the_opening(comparison_walk):
+    study, _, _, kept = comparison_walk
+    ledger = json.loads(kept["18-done.journey.out"])["ledger"]
+    looks = [mark for mark in ledger["marks"] if mark["kind"] == "look"]
+    openings = [mark for mark in ledger["marks"] if mark["kind"] == "opening"]
+    counted = next(line for line in ledger["lines"] if line["id"] == "target_looks")
+    twin_marks = _twin_end(lambda element: "data-ledger-mark" in element["data"])
+    assert len(looks) == counted["eda"] == len([mark for mark in twin_marks if "ht-tl-look" in mark["classes"]])
+    assert len(openings) == 1 == len([mark for mark in twin_marks if "ht-tl-opening" in mark["classes"]])
+    assert ledger["marks"] == [*looks, *openings]
+    sequences = [mark["write_sequence"] for mark in looks]
+    assert sequences == sorted(sequences)
+    journal = write_journal.entries(study)
+    written = {position: [item["kind"] for item in entry.get("written", ())] for position, entry in enumerate(journal, 1)}
+    # Each exploration look is the write that recorded it with its target mark; the two diagnostics follow the Models' fits
+    # and the variants' Comparisons.
+    assert sum(study_write.TARGET_LOOK in written[sequence] for sequence in sequences) == counted["eda"] - 2
+    opening, = openings
+    assert "final_test_opening" in journal[opening["write_sequence"] - 1]
+    assert all(sequence < opening["write_sequence"] for sequence in sequences)

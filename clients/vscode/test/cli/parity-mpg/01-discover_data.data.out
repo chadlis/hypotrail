@@ -228,6 +228,21 @@
   "target_shown": true
  },
  "schema_version": "journey/1",
+ "special_rows": {
+  "columns": [
+   "cylinders",
+   "displacement",
+   "horsepower",
+   "weight",
+   "acceleration",
+   "model_year",
+   "origin",
+   "car_name"
+  ],
+  "items": [],
+  "n_rows": 0,
+  "result_id": "exploration-SHA256"
+ },
  "target": {
   "column": "mpg",
   "unit": "mpg"

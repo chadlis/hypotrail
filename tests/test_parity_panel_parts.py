@@ -261,16 +261,16 @@ def test_the_brief_is_the_twins_block_zero_at_step_one():
         assert _read(state)["brief"] is None, state
 
 
-def _keys(value):
-    """The keys that hold something other than a count: the structure question's `duplicates.rows` counts rows."""
+def _keys(value, path=()):
+    """Each key with its path, but the structure question's `duplicates.rows`, the twin's count of duplicate rows."""
     if isinstance(value, dict):
         for key, item in value.items():
-            if not (isinstance(item, int) and not isinstance(item, bool)):
+            if (*path, key) != ("data.structure", "duplicates", "rows") or type(item) is not int:
                 yield key
-            yield from _keys(item)
+            yield from _keys(item, (*path, key))
     elif isinstance(value, list):
         for item in value:
-            yield from _keys(item)
+            yield from _keys(item, path)
 
 
 def test_no_chart_data_holds_a_row_and_the_variants_follow_their_decision():
@@ -278,7 +278,7 @@ def test_no_chart_data_holds_a_row_and_the_variants_follow_their_decision():
         read = _read(state)
         for card in read["cards"]["steps"]:
             for question in card["questions"]:
-                keys = set(_keys(question["chart_data"]))
+                keys = set(_keys(question["chart_data"], (question["id"],)))
                 assert not keys & {"row_id", "rows", "items", "points", "cells"}, (state, question["id"])
         variants = read["ledger"]["variants"]
         assert variants["max"] == 3

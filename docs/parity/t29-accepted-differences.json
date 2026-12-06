@@ -2331,7 +2331,7 @@
       "ownerSignature": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7456217411",
       "provisionalDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586",
       "priorOwnerDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7382366847",
-      "reason": "T31 adds the charts of steps 1 to 6 to the strict scope. On the sealed replay one of them differs from the twin for a reason outside the chart code: the replay writes its own memberships, so the step 4 split has no strata. The step 1 sample and structure bars, which this entry held while the replay served no Data view (#565) and the structure question stayed pending (#564), are drawn since both were fixed; the walk's own values in them are in the provisional #564 and #565 sets. Provisional, owner sign-off at final review (D-974).",
+      "reason": "T31 adds the charts of steps 1 to 6 to the strict scope. The replay writes its own memberships, so the step 4 split has no strata. Provisional, owner sign-off at final review (D-974).",
       "observations": {
         "now": {
           "03-feature_availability review": [
@@ -8915,7 +8915,7 @@
       "ticket": 561,
       "ownerSignature": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7456217411",
       "provisionalDecision": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586",
-      "reason": "T34 adds the path to the strict scope: on each current view, and on each sealed review view with the step's review form open. On the sealed replay its texts and figures come from the synthetic walk, where the twin shows the pinned Case's walk. The step 1 line counts the synthetic declaration's 440 rows, 400 to develop and 40 sealed, where the twin counts 398, 318 and 80; the later lines and review forms carry the synthetic rows' own figures: 400 development rows checked at step 7, a mean target of 39.89 mpg at step 9, and the linear model's and the reference's out-of-fold errors at steps 10 and 12. Where the synthetic rows lead the old rule to another reading variant, the review form shows that variant: the missing cells at step 7, the strongest band and pair at step 9, the rank correlation at step 10 (models.where) and the residual feature at step 11. The step 4 review form describes the walk's own draw of the sealed rows, which has no bands of the target. The ledger line, which this entry held while the walk recorded no step 1 sample, compares since the walk records the panel's sample (#565); the step 1 review form, held while the structure question stayed pending, now has its structure counts in the provisional #564 set. Provisional, owner sign-off at final review (D-974).",
+      "reason": "T34 adds the path to the strict scope: on each current view, and on each sealed review view with the step's review form open. On the sealed replay its texts and figures come from the synthetic walk, where the twin shows the pinned Case's walk. The step 1 line counts the synthetic declaration's 440 rows, 400 to develop and 40 sealed, where the twin counts 398, 318 and 80; the later lines and review forms carry the synthetic rows' own figures: 400 development rows checked at step 7, a mean target of 39.89 mpg at step 9, and the linear model's and the reference's out-of-fold errors at steps 10 and 12. Where the synthetic rows lead the old rule to another reading variant, the review form shows that variant: the missing cells at step 7, the strongest band and pair at step 9, the rank correlation at step 10 (models.where) and the residual feature at step 11. The step 4 review form describes the walk's own draw of the sealed rows, which has no bands of the target. Provisional, owner sign-off at final review (D-974).",
       "observations": {
         "now": {},
         "document": {
@@ -27676,608 +27676,38 @@
   "provisionalProductGaps": [
     {
       "ticket": 574,
-      "reason": "T38 draws the end screen from the read's claims. Four parts of the twin's end need what the kept 18-done read does not serve: the criterion's sentence (the engine's criterion words), the Exposure ledger's timeline (the Write sequence of each look), the bootstrap level in the dots' title, and the \"And after\" text (served only once a handoff receipt exists). The core is to serve them (D-979, row G-36); they stay provisional until then. The fifth part, the handoff export, is accepted (row G-40).",
+      "reason": "T38 draws the end screen from the read's claims. Since the core serves the criterion's words, the Write sequence of each look and of the opening, the bootstrap level and \"And after\" once every step is done (D-979, row G-36), the four parts compare strictly. Three figures they draw come from the synthetic walk, where the twin shows the pinned Case's: the criterion line's bound and value, 8.09 and 5.80 mpg (the twin's 5.97 and 2.88), and the timeline's current write, 90 (the twin's revision 71). Provisional, owner sign-off at final review.",
       "observations": {
         "now": {},
         "document": {},
         "end": {
           "15-done current": [
             {
-              "index": 53,
-              "buildIndex": 53,
-              "anchor": "now",
-              "check": "text",
-              "build": "MAE with its interval, development (\u25d0) and final test (\u25cf), on one scale",
-              "reference": "MAE with its interval, development (\u25d0) and final test (\u25cf), on one scale (bootstrap interval, 95%)"
-            },
-            {
-              "index": 56,
-              "buildIndex": 56,
-              "anchor": "now",
-              "check": "text",
-              "build": "MAE with its interval, development (\u25d0) and final test (\u25cf), on one scale",
-              "reference": "MAE with its interval, development (\u25d0) and final test (\u25cf), on one scale (bootstrap interval, 95%)"
-            },
-            {
-              "index": 115,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "p.ht-crit[data-config][data-config-status][data-criterion]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "p",
-                "classes": [
-                  "ht-crit"
-                ],
-                "data": [
-                  "data-config",
-                  "data-config-status",
-                  "data-criterion"
-                ],
-                "values": {},
-                "text": "Your criterion, error (MAE) on the final test at least 10% below the reference (predict the mean), and at most 4.5 (business bar) ( or better): ; the linear model reaches ."
-              }
-            },
-            {
               "index": 116,
-              "buildIndex": null,
+              "buildIndex": 116,
               "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "data[data-path][data-result-id][data-value]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "data",
-                "classes": [],
-                "data": [
-                  "data-path",
-                  "data-result-id",
-                  "data-value"
-                ],
-                "values": {},
-                "text": "5.97 mpg"
-              }
-            },
-            {
-              "index": 117,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "b",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "b",
-                "classes": [],
-                "data": [],
-                "values": {},
-                "text": "met"
-              }
+              "check": "number",
+              "numberIndex": 0,
+              "build": "8.09",
+              "reference": "5.97"
             },
             {
               "index": 118,
-              "buildIndex": null,
+              "buildIndex": 118,
               "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "data[data-path][data-result-id][data-value]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "data",
-                "classes": [],
-                "data": [
-                  "data-path",
-                  "data-result-id",
-                  "data-value"
-                ],
-                "values": {},
-                "text": "2.88 mpg"
-              }
-            },
-            {
-              "index": 122,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "div.ht-figblock[data-figure-frame][data-method-diagram]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "div",
-                "classes": [
-                  "ht-figblock"
-                ],
-                "data": [
-                  "data-figure-frame",
-                  "data-method-diagram"
-                ],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 123,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "p.ht-frame[data-frame=method]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "p",
-                "classes": [
-                  "ht-frame"
-                ],
-                "data": [
-                  "data-frame"
-                ],
-                "values": {
-                  "data-frame": "method"
-                },
-                "text": ""
-              }
-            },
-            {
-              "index": 124,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "strong",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "strong",
-                "classes": [],
-                "data": [],
-                "values": {},
-                "text": "\u25c7 how the study is run \u00b7 no result"
-              }
-            },
-            {
-              "index": 125,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "div.ht-diagram[data-diagram]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "div",
-                "classes": [
-                  "ht-diagram"
-                ],
-                "data": [
-                  "data-diagram"
-                ],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 126,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "p.ht-figtitle",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "p",
-                "classes": [
-                  "ht-figtitle"
-                ],
-                "data": [],
-                "values": {},
-                "text": "Exposure ledger: when the target was looked at"
-              }
-            },
-            {
-              "index": 127,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "div.ht-timeline",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "div",
-                "classes": [
-                  "ht-timeline"
-                ],
-                "data": [],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 128,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "span.ht-tl-line",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "span",
-                "classes": [
-                  "ht-tl-line"
-                ],
-                "data": [],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 129,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "span.ht-tl-mark.ht-tl-look[data-ledger-mark]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "span",
-                "classes": [
-                  "ht-tl-mark",
-                  "ht-tl-look"
-                ],
-                "data": [
-                  "data-ledger-mark"
-                ],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 130,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "span.ht-tl-mark.ht-tl-look[data-ledger-mark]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "span",
-                "classes": [
-                  "ht-tl-mark",
-                  "ht-tl-look"
-                ],
-                "data": [
-                  "data-ledger-mark"
-                ],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 131,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "span.ht-tl-mark.ht-tl-look[data-ledger-mark]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "span",
-                "classes": [
-                  "ht-tl-mark",
-                  "ht-tl-look"
-                ],
-                "data": [
-                  "data-ledger-mark"
-                ],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 132,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "span.ht-tl-mark.ht-tl-look[data-ledger-mark]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "span",
-                "classes": [
-                  "ht-tl-mark",
-                  "ht-tl-look"
-                ],
-                "data": [
-                  "data-ledger-mark"
-                ],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 133,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "span.ht-tl-mark.ht-tl-look[data-ledger-mark]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "span",
-                "classes": [
-                  "ht-tl-mark",
-                  "ht-tl-look"
-                ],
-                "data": [
-                  "data-ledger-mark"
-                ],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 134,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "span.ht-tl-mark.ht-tl-look[data-ledger-mark]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "span",
-                "classes": [
-                  "ht-tl-mark",
-                  "ht-tl-look"
-                ],
-                "data": [
-                  "data-ledger-mark"
-                ],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 135,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "span.ht-tl-mark.ht-tl-look[data-ledger-mark]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "span",
-                "classes": [
-                  "ht-tl-mark",
-                  "ht-tl-look"
-                ],
-                "data": [
-                  "data-ledger-mark"
-                ],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 136,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "span.ht-tl-mark.ht-tl-look[data-ledger-mark]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "span",
-                "classes": [
-                  "ht-tl-mark",
-                  "ht-tl-look"
-                ],
-                "data": [
-                  "data-ledger-mark"
-                ],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 137,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "span.ht-tl-mark.ht-tl-look[data-ledger-mark]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "span",
-                "classes": [
-                  "ht-tl-mark",
-                  "ht-tl-look"
-                ],
-                "data": [
-                  "data-ledger-mark"
-                ],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 138,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "span.ht-tl-mark.ht-tl-opening[data-ledger-mark]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "span",
-                "classes": [
-                  "ht-tl-mark",
-                  "ht-tl-opening"
-                ],
-                "data": [
-                  "data-ledger-mark"
-                ],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 139,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "p.ht-legend",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "p",
-                "classes": [
-                  "ht-legend"
-                ],
-                "data": [],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 140,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "span",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "span",
-                "classes": [],
-                "data": [],
-                "values": {},
-                "text": "a look at the target"
-              }
-            },
-            {
-              "index": 141,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "i.ht-tl-key-look",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "i",
-                "classes": [
-                  "ht-tl-key-look"
-                ],
-                "data": [],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 142,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "span",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "span",
-                "classes": [],
-                "data": [],
-                "values": {},
-                "text": "the final test opened"
-              }
-            },
-            {
-              "index": 143,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "i.ht-tl-key-opening",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "i",
-                "classes": [
-                  "ht-tl-key-opening"
-                ],
-                "data": [],
-                "values": {},
-                "text": ""
-              }
+              "check": "number",
+              "numberIndex": 0,
+              "build": "5.80",
+              "reference": "2.88"
             },
             {
               "index": 144,
-              "buildIndex": null,
+              "buildIndex": 144,
               "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "span.ht-faint",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "span",
-                "classes": [
-                  "ht-faint"
-                ],
-                "data": [],
-                "values": {},
-                "text": " \u00b7 revision 71 = now"
-              }
-            },
-            {
-              "index": 145,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "p.ht-faint",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "p",
-                "classes": [
-                  "ht-faint"
-                ],
-                "data": [],
-                "values": {},
-                "text": "Every look at the target is counted; the final test is opened once. Changing the split later does not make what was seen unseen."
-              }
-            },
-            {
-              "index": 151,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "p.ht-next[data-after-study]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "p",
-                "classes": [
-                  "ht-next"
-                ],
-                "data": [
-                  "data-after-study"
-                ],
-                "values": {},
-                "text": ""
-              }
-            },
-            {
-              "index": 152,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "span[data-verbatim]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "span",
-                "classes": [],
-                "data": [
-                  "data-verbatim"
-                ],
-                "values": {},
-                "text": "What comes next: the handoff pack collects your decisions, the cited results and the limits for a reviewer. The chosen model, the linear regression, can also be exported as an Azure ML project: the export plan lists the files first and writes nothing. No Azure job or endpoint has ever been run from these exports: they are checked on this computer only."
-              }
+              "check": "number",
+              "numberIndex": 0,
+              "build": "90",
+              "reference": "71"
             }
           ]
         }
@@ -28285,7 +27715,7 @@
     },
     {
       "ticket": 565,
-      "reason": "The owner's D23 (D-979) brings the step 1 Discovery reading into the strict scope. The walk records the step 1 sample as the panel does, and the sealed replay answers the panel's Data view with the kept one (#565), so the build draws the sample and its columns fold. They differ from the twin only by the synthetic walk's rows: the eight sampled rows' keys and cells (invented values, every car name \"synthetic\") and the 400 development rows of the sample's caption where the twin has 318. Recorded after the owner's final review, these records are in none of the issue 561 sets the owner signed (D-979): provisional, awaiting the owner's sign-off.",
+      "reason": "The owner's D23 (D-979) brings the step 1 Discovery reading into the strict scope. The walk records the step 1 sample as the panel does, and the sealed replay answers the panel's Data view with the kept one (#565), so the build draws the sample and its columns fold. They differ from the twin only by the synthetic walk's rows: the eight sampled rows' keys and cells (invented values, every car name \"synthetic\") and the 400 development rows of the sample's caption where the twin has 318. The same look lists the development rows that hold a declared special value, without the target; the walk's rows have no empty horsepower cell, so the build draws no fold of rows with \"?\" where the twin shows 6. Recorded after the owner's final review, these records are in none of the issue 561 sets the owner signed (D-979): provisional, awaiting the owner's sign-off.",
       "observations": {
         "now": {
           "01-discover_data current": [
@@ -28938,6 +28368,46 @@
               "check": "text",
               "build": "synthetic",
               "reference": "mazda glc custom l"
+            },
+            {
+              "index": 180,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "summary[data-focus-id]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "The 6 rows with \"?\", without the target"
+              }
+            },
+            {
+              "index": 181,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "details.sc-f[data-fold-default][data-fold-id][data-lazy]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "details",
+                "classes": [
+                  "sc-f"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy"
+                ],
+                "values": {},
+                "text": ""
+              }
             }
           ]
         },
@@ -29592,6 +29062,46 @@
               "check": "text",
               "build": "synthetic",
               "reference": "mazda glc custom l"
+            },
+            {
+              "index": 246,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "summary[data-focus-id]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "summary",
+                "classes": [],
+                "data": [
+                  "data-focus-id"
+                ],
+                "values": {},
+                "text": "The 6 rows with \"?\", without the target"
+              }
+            },
+            {
+              "index": 247,
+              "buildIndex": null,
+              "anchor": "now",
+              "check": "structure",
+              "build": null,
+              "reference": "details.sc-f[data-fold-default][data-fold-id][data-lazy]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "details",
+                "classes": [
+                  "sc-f"
+                ],
+                "data": [
+                  "data-fold-default",
+                  "data-fold-id",
+                  "data-lazy"
+                ],
+                "values": {},
+                "text": ""
+              }
             }
           ]
         }
@@ -30379,100 +29889,6 @@
                 "text": "exact duplicates: ."
               },
               "referenceRecord": null
-            }
-          ]
-        }
-      }
-    },
-    {
-      "ticket": 607,
-      "reason": "The twin's step 1 sample has a second fold, the rows with \"?\" shown without the target. The data part serves no such rows, so the build never draws that fold, on the replay or on a real Study; the synthetic walk's rows hold no \"?\" either. Where those rows would come from at step 1 is an open owner question (issue 607, the look accounting #583 raised). Provisional, owner decision pending.",
-      "observations": {
-        "now": {
-          "01-discover_data current": [
-            {
-              "index": 180,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "summary[data-focus-id]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "summary",
-                "classes": [],
-                "data": [
-                  "data-focus-id"
-                ],
-                "values": {},
-                "text": "The 6 rows with \"?\", without the target"
-              }
-            },
-            {
-              "index": 181,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "details.sc-f[data-fold-default][data-fold-id][data-lazy]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "details",
-                "classes": [
-                  "sc-f"
-                ],
-                "data": [
-                  "data-fold-default",
-                  "data-fold-id",
-                  "data-lazy"
-                ],
-                "values": {},
-                "text": ""
-              }
-            }
-          ]
-        },
-        "document": {
-          "01-discover_data": [
-            {
-              "index": 246,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "summary[data-focus-id]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "summary",
-                "classes": [],
-                "data": [
-                  "data-focus-id"
-                ],
-                "values": {},
-                "text": "The 6 rows with \"?\", without the target"
-              }
-            },
-            {
-              "index": 247,
-              "buildIndex": null,
-              "anchor": "now",
-              "check": "structure",
-              "build": null,
-              "reference": "details.sc-f[data-fold-default][data-fold-id][data-lazy]",
-              "buildRecord": null,
-              "referenceRecord": {
-                "tag": "details",
-                "classes": [
-                  "sc-f"
-                ],
-                "data": [
-                  "data-fold-default",
-                  "data-fold-id",
-                  "data-lazy"
-                ],
-                "values": {},
-                "text": ""
-              }
             }
           ]
         }

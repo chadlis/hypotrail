@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from _parity_late_walk import late_walk_development_study, walk
-from test_final_test_gate import _development_study, command, sequence
+from test_final_test_gate import _authorize, _development_study, _row, _write_export, command, sequence
 
 ROOT = Path(__file__).resolve().parent.parent
 CASE_DISPLAY = ROOT / "src" / "hypotrail" / "ml" / "tabular" / "journey" / "case_display.json"
@@ -70,3 +70,27 @@ def test_the_sample_is_served_only_from_the_authenticated_development_look(tmp_p
     monkeypatch.setattr(explorations, "read_header", lambda *args, **kwargs: None)
     monkeypatch.setattr(explorations, "verify_body", forbidden)
     assert sample() is None
+
+
+def test_the_rows_with_a_declared_special_value_are_served_without_the_target_from_the_same_look(tmp_path, monkeypatch):
+    study, development = _development_study(tmp_path, monkeypatch)
+    # Auto MPG declares "?" in horsepower; the export carries it as an empty cell, here in two development rows.
+    rows = [_row(f"dev-{item}", (item - 1) // 3 + 1, item, 2 * item + 1) for item in range(6, 0, -1)]
+    for row in rows:
+        if row["row_id"] in ("dev-2", "dev-5"):
+            row["horsepower"] = ""
+    _write_export(development, rows)
+    _authorize(monkeypatch, development)
+
+    def special():
+        return command("journey", "--study", study, "--part", "data")["special_rows"]
+
+    assert special() is None
+    recorded = command("explore", "--study", study, "--analysis", "data_card",
+                       "--read-sequence", str(sequence(study)), "--request-id", "data-preview")
+    served = special()
+    assert served["result_id"] == recorded["exploration"]["exploration_id"] and served["n_rows"] == 2
+    assert "mpg" not in served["columns"] and all("mpg" not in item["values"] for item in served["items"])
+    assert [(item["row_key"], item["values"]["horsepower"]) for item in served["items"]] == [("dev-2", "?"), ("dev-5", "?")]
+    # The look stays one look at the target: the sample's eight rows at most.
+    assert recorded["exploration"]["rows_read"] == 6

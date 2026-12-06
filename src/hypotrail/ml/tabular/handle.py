@@ -26,7 +26,7 @@ from ...core.errors import IntegrityError
 from ...core.deliverables import MARIMO_KINDS
 from ..partitions import PUBLIC_CHECK
 from . import final_test
-from .exploration_records import legacy_data_card
+from .exploration_records import legacy_data_card, target_look_sequences
 
 # The old digest lists the newest items only (`view.DIGEST_MAX_ITEMS`).
 MAX_SINCE = 50
@@ -412,6 +412,27 @@ def ledger_lines(study: Path, journal: Sequence[Mapping], steps: Mapping, final_
     lines.append({"id": "target_looks", "eda": eda, "sample": sample, "total": eda + sample})
     lines.append({"id": "configurations", "tried": len(tried), "reference": reference})
     return lines
+
+
+def ledger_marks(study: Path, journal: Sequence[Mapping], steps: Mapping, opening: int | None) -> list[dict]:
+    """The marks of the Exposure ledger's timeline (`views/figures.js`, `ledgerTimeline`): the Write sequence of each look
+    the ledger line counts besides the step-1 sample, in order, then the final test's opening.
+
+    An exploration look sits on the write that recorded it; a development diagnostic, which the read computes from the
+    step's results, on the last write that recorded one of them."""
+    from .comparison_steps import written_after
+
+    headers = exploration_headers(study, journal)
+    looks = [sequence for identifier, sequence in target_look_sequences(study, journal).items()
+             if headers.get(identifier, (None, None))[0] != _SAMPLE]
+    rows = {row["step"]: row for row in steps["list"]}
+    written = written_after(journal, 0)
+    for step in _DIAGNOSTIC_STEPS:
+        recorded = [written[identifier] for identifier in (rows[step]["results"] if step in rows else ()) if identifier in written]
+        if recorded:
+            looks.append(max(recorded))
+    marks = [{"kind": "look", "write_sequence": sequence} for sequence in sorted(looks)]
+    return marks + ([{"kind": "opening", "write_sequence": opening}] if opening is not None else [])
 
 
 def _openings(study: Path, journal: Sequence[Mapping]) -> int:

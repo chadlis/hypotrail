@@ -109,6 +109,19 @@ def _structure(columns: Mapping, names: tuple[str, ...], rows: Sequence[tuple]) 
     }
 
 
+def _special_rows(columns: Mapping, names: tuple[str, ...], ids: Sequence[str], rows: Sequence[tuple]) -> dict:
+    """The old card's rows that hold a declared special value, in source order. A declared special value is read as a
+    missing cell, so the cell shows the declared value again."""
+    markers = {name: columns[name]["special_missing"]["value"] for name in names if "special_missing" in columns[name]}
+    items = [
+        {"row_key": key, "values": {name: markers[name] if name in markers and value is None else _plain(value)
+                                    for name, value in zip(names, row, strict=True)}}
+        for key, row in sorted(zip(ids, rows, strict=True), key=lambda pair: _source_line(pair[0]))
+        if any(value is None and name in markers for name, value in zip(names, row, strict=True))
+    ]
+    return {"columns": list(names), "n_rows": len(items), "items": items}
+
+
 def _share(count: int, total: int) -> float | None:
     return count / total if total else None
 
@@ -403,9 +416,12 @@ def compute(
         if not seed:
             raise ValueError("The data card requires the declared sample seed.")
         sample = _sample(source, (target, *structural), seed)
-        # `rows_read` stays the look's rows: the structure reads every development row, but not their target.
-        structure = _structure(columns, structural, _project(source, source.ids, structural))
-        return {"values": {"rows": sample, "structure": structure}, "rows_read": sample["n_rows"],
+        # `rows_read` stays the look's rows: the structure and the special rows read every development row, but not
+        # their target.
+        rows = _project(source, source.ids, structural)
+        structure = _structure(columns, structural, rows)
+        special = _special_rows(columns, structural, source.ids, rows)
+        return {"values": {"rows": sample, "structure": structure, "special_rows": special}, "rows_read": sample["n_rows"],
                 "reads_target": sample["target_shown"]}
     if analysis == "quality":
         rows = _project(source, source.ids, structural)

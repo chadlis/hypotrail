@@ -1929,7 +1929,8 @@ def _large(group: Mapping) -> dict:
 
 def data(x: Evidence) -> dict:
     """The old `data` view (#306 item 7), within the access boundary: the counted sample's rows only once a write has
-    recorded that look (`explore --analysis data_card`), and the declared column dictionary.
+    recorded that look (`explore --analysis data_card`), the development rows that look found holding a declared special
+    value, without the target, and the declared column dictionary.
 
     Each column carries the pinned Case's definition (`case_display.json`, from the twin's step 1 card) and its missing
     count once the structural step's Quality look holds it; without either, the field is None (#563)."""
@@ -1946,8 +1947,9 @@ def data(x: Evidence) -> dict:
                   for name, column in columns.items()]
     found = _data_card(x)
     sample = {"result_id": found[0], **found[1]["values"]["rows"]} if found else None
+    special = found[1]["values"].get("special_rows") if found else None
     return {"target": {"column": x.target, "unit": x.unit}, "development": {"rows": x.dev}, "columns": dictionary,
-            "sample": sample}
+            "sample": sample, "special_rows": {"result_id": found[0], **special} if special else None}
 
 
 # What the chat's step card (`card_fold`, chadlis/hypotrail#589 item 1) reads of the cards' own evidence.

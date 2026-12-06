@@ -4810,6 +4810,44 @@
     "tried": 3
    }
   ],
+  "marks": [
+   {
+    "kind": "look",
+    "write_sequence": 26
+   },
+   {
+    "kind": "look",
+    "write_sequence": 28
+   },
+   {
+    "kind": "look",
+    "write_sequence": 30
+   },
+   {
+    "kind": "look",
+    "write_sequence": 32
+   },
+   {
+    "kind": "look",
+    "write_sequence": 34
+   },
+   {
+    "kind": "look",
+    "write_sequence": 36
+   },
+   {
+    "kind": "look",
+    "write_sequence": 38
+   },
+   {
+    "kind": "look",
+    "write_sequence": 58
+   },
+   {
+    "kind": "look",
+    "write_sequence": 74
+   }
+  ],
   "target_looks": 8,
   "variants": {
    "items": [

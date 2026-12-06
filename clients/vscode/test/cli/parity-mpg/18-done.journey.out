@@ -1,5 +1,8 @@
 {
- "after": null,
+ "after": {
+  "handoff": null,
+  "text": "What comes next: the handoff pack collects your decisions, the cited results and the limits for a reviewer."
+ },
  "brief": null,
  "cards": {
   "current": null,
@@ -5210,7 +5213,39 @@
      "text": "8.09",
      "value": 8.09172
     },
-    "status": "met"
+    "status": "met",
+    "value": {
+     "format": "f2",
+     "path": "tabular.models.candidate.mae",
+     "record_id": "UUID",
+     "text": "5.80",
+     "value": 5.79531
+    },
+    "words": [
+     {
+      "text": "error (MAE) on the final test at least "
+     },
+     {
+      "format": "pts0",
+      "path": "derived.min_share",
+      "record_id": "UUID",
+      "text": "10",
+      "value": 0.1
+     },
+     {
+      "text": "% below the reference (predict the mean), and at most "
+     },
+     {
+      "format": "f1",
+      "path": "brief.current_method_error.value",
+      "record_id": "workload-SHORT",
+      "text": "4.5",
+      "value": 4.5
+     },
+     {
+      "text": " (business bar)"
+     }
+    ]
    }
   },
   "difference": {
@@ -5233,6 +5268,13 @@
     "text": "-3.20 [-5.44 ; -1.04]",
     "value": -3.19549
    }
+  },
+  "level": {
+   "format": "pct0",
+   "path": "tabular.level",
+   "record_id": "UUID",
+   "text": "95%",
+   "value": 0.95
   },
   "metric": "mae",
   "unit": "mpg"
@@ -5270,6 +5312,48 @@
     "id": "configurations",
     "reference": true,
     "tried": 3
+   }
+  ],
+  "marks": [
+   {
+    "kind": "look",
+    "write_sequence": 26
+   },
+   {
+    "kind": "look",
+    "write_sequence": 28
+   },
+   {
+    "kind": "look",
+    "write_sequence": 30
+   },
+   {
+    "kind": "look",
+    "write_sequence": 32
+   },
+   {
+    "kind": "look",
+    "write_sequence": 34
+   },
+   {
+    "kind": "look",
+    "write_sequence": 36
+   },
+   {
+    "kind": "look",
+    "write_sequence": 38
+   },
+   {
+    "kind": "look",
+    "write_sequence": 58
+   },
+   {
+    "kind": "look",
+    "write_sequence": 74
+   },
+   {
+    "kind": "opening",
+    "write_sequence": 79
    }
   ],
   "target_looks": 8,

@@ -8,7 +8,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { renderHtml } from "../src/journey/html";
 import { CHROME, openDocument, opened, startChrome } from "./chrome";
-import { CHARTS, IDENTITY, SCREENS as TWIN_SCREENS, compare, region, keptState, renderScreen, twin, type DomRecord } from "./parity-harness";
+import { CHARTS, IDENTITY, SCREENS as TWIN_SCREENS, compare, region, keptData, keptState, renderScreen, twin, type DomRecord } from "./parity-harness";
 
 // The harness's projection, applied to one drawing instead of the whole #app.
 const PROJECT = `((node) => [node, ...node.querySelectorAll("*")].map((element) => {
@@ -257,6 +257,31 @@ test("the sample's folds name the dictionary and the rows with a question mark a
   ]);
 });
 
+test("the rows with a question mark that a journey/1 data part serves draw the twin's fold, without the target", async (t) => {
+  const evaluate = await page(t);
+  const kept = keptData("01-discover_data") as unknown as { sample: { columns: string[] } };
+  const columns = kept.sample.columns.filter((name) => name !== "mpg");
+  // As `journey --part data` serves the data card's special rows: each cell under its column, "?" where it was declared.
+  const items = [2, 5, 9, 11, 13, 17].map((n) => ({ row_key: `L${n}`,
+    values: Object.fromEntries(columns.map((name) => [name, name === "horsepower" ? "?" : n])) }));
+  const model = { ...kept, special_rows: { result_id: "exploration-1", columns, n_rows: items.length, items } };
+  const result = await evaluate(`(() => {
+    const ctx = { format: Hypotrail.format, snapshot: null, data: (view) => (view === "data" ? { model: ${JSON.stringify(model)} } : null) };
+    const folds = Hypotrail.components.stepSampleFolds(ctx, (id, summary, body) => {
+      const node = Hypotrail.el("details", {}, [Hypotrail.el("summary", { text: summary })]);
+      node.appendChild(body());
+      return node;
+    }, "sc-now-discover_data-data.row");
+    const fold = folds[1];
+    if (!fold) return { summary: null, rows: 0, marks: 0, heads: [] };
+    return { summary: fold.querySelector("summary").textContent, rows: fold.querySelectorAll("tr").length,
+      marks: fold.querySelectorAll(".sc-q").length, heads: [...fold.querySelectorAll("th")].map((th) => th.textContent).slice(1) };
+  })()`);
+  const summaries = twin("01-discover_data").current.filter((e: DomRecord, i: number, list: DomRecord[]) => e.tag === "summary" && list[i - 1].classes.includes("sc-f")).map((e: DomRecord) => e.text);
+  assert.equal(result.summary, summaries[1]);
+  assert.deepEqual([result.rows, result.marks, result.heads.length], [7, 6, columns.length]);
+});
+
 test("a chart kind not drawn yet, a missing input and a failing drawing each say so in one line", async (t) => {
   const evaluate = await page(t);
   const result = await evaluate(`(() => {
@@ -340,7 +365,7 @@ test("the sealed replay of step 1 draws the sample, its folds and the structure 
     };
   };
   const expected = shape(twin("01-discover_data").current);
-  // The walk's rows hold no "?": the build has no fold of those rows (an open question, not the replay's).
+  // The walk's invented rows hold no empty horsepower cell, so its data card finds no row with "?" and draws no such fold.
   expected.folds = expected.folds.filter((summary) => !summary.includes('"?"'));
   assert.deepEqual(shape(drawn), expected);
 });

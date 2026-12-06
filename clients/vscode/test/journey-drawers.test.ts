@@ -115,6 +115,39 @@ test("the completed Study's end differs from the twin's only by its recorded pro
   assert.throws(() => assertEndDifferences({ "15-done current": { differences: observed.differences.slice(1) } }), /15-done current/);
 });
 
+test("the completed Study's end draws the read's criterion words, Exposure timeline, interval level and what comes next", async (t) => {
+  const address = await startChrome(t);
+  assert.ok(address);
+  const read: any = keptState("18-done");
+  const page = await learnPage(t, address, read, { mount: false });
+  await until(page.evaluate, `document.querySelector('[data-now="done"] [data-figure="dev-final-dots"] figcaption')`);
+  const drawn = await page.evaluate(`(() => {
+    const now = document.querySelector('[data-now="done"]');
+    const line = now.querySelector('p.ht-crit');
+    return {
+      line: line && [...line.childNodes].map((node) => [node.nodeName.toLowerCase(), node.textContent]),
+      marks: [...now.querySelectorAll('[data-ledger-mark]')].map((mark) => [mark.className, mark.style.getPropertyValue('--x')]),
+      legend: [...now.querySelectorAll('[data-method-diagram="ledger"] .ht-legend span')].map((span) => span.textContent),
+      title: now.querySelector('[data-figure="dev-final-dots"] figcaption').textContent,
+      after: document.querySelector('[data-after-study]').textContent,
+    };
+  })()`);
+  const final = read.claims.criterion.final;
+  assert.deepEqual(drawn.line, [
+    ["#text", `Your criterion, ${final.words.map((segment: any) => segment.text).join("")} (`], ["data", `${final.bound.text} mpg`],
+    ["#text", " or better): "], ["b", "met"], ["#text", "; the linear model reaches "], ["data", `${final.value.text} mpg`], ["#text", "."],
+  ]);
+  // Each mark sits on its write, from the first write to the read's.
+  const at = (sequence: number) => (((sequence - 1) / (read.write_sequence - 1)) * 100).toFixed(2);
+  assert.deepEqual(drawn.marks, read.ledger.marks.map((mark: any) => [`ht-tl-mark ht-tl-${mark.kind}`, at(mark.write_sequence)]));
+  assert.equal(read.ledger.marks.filter((mark: any) => mark.kind === "look").length, 9);
+  assert.deepEqual(drawn.legend, ["a look at the target", "the final test opened", ` · write ${read.write_sequence} (Write sequence) = now`]);
+  assert.ok(drawn.title.endsWith(`on one scale (bootstrap interval, ${read.claims.level.text})`), drawn.title);
+  assert.equal(read.claims.level.text, "95%");
+  assert.equal(drawn.after, read.after.text);
+  assert.equal(read.after.handoff, null);
+});
+
 test("the read-only data drawer says where the card is at step 1, then reads the Data view, and offers no write", async (t) => {
   const address = await startChrome(t);
   assert.ok(address);
