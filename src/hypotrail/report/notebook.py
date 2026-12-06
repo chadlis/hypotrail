@@ -35,8 +35,8 @@ _DRAW = '''def draw(frame, chart):
     if chart is None or frame.empty:
         return mo.md("")
     # Keep the order the Journey recorded the rows in, on both axes.
-    encoding = {key: chart[key] for key in ("color", "column") if key in chart}
-    encoding["x"], encoding["y"] = alt.X(chart["x"], sort=None), alt.Y(chart["y"], sort=None)
+    encoding = {key: getattr(alt, key.capitalize())(**chart[key]) for key in ("color", "column") if key in chart}
+    encoding["x"], encoding["y"] = alt.X(**chart["x"], sort=None), alt.Y(**chart["y"], sort=None)
     drawn = getattr(alt.Chart(frame), "mark_" + chart["mark"])().encode(**encoding)
     if "column" in chart:
         drawn = drawn.resolve_scale(x="independent")

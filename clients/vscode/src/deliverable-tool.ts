@@ -106,8 +106,22 @@ function response(kind: Kind, out: string, outcome: Outcome, sample?: keyof type
       const kept = typeof report.kept_edits === "string" ? ` The copy the person had edited is kept at ${report.kept_edits}.` : "";
       return `The ${label} is written at ${out}.${kept}${sample ? ` ${SAMPLE[sample]}` : ""} ${opening(kind, out)}\nThe CLI printed:\n${JSON.stringify(outcome.object)}`;
     }
-    case "refusal":
-      return `The CLI refused to write the ${label}, with exit code ${outcome.exit_code}. This tool does not start it again. Read the Study again before any other write. Its error, as printed:\n${JSON.stringify(outcome.error)}`;
+    case "refusal": {
+      // The CLI's refusals come before anything is replaced. A technical error (exit 4) may come after the rename: its details
+      // name the written file and the kept copy when the CLI knows them.
+      const details = (outcome.error as { details?: Record<string, unknown> } | undefined)?.details ?? {};
+      const again = "This tool does not start it again. Read the Study again before any other write.";
+      const printed = `The CLI's error, as printed:\n${JSON.stringify(outcome.error)}`;
+      if (typeof details.written === "string") {
+        const kept = typeof details.kept_edits === "string" ? ` The file it replaced is kept at ${details.kept_edits}.` : "";
+        return `The ${label} is written at ${details.written}, but the Write did not finish: it is not recorded as completed, so the Study does not list this file as delivered.${kept} ${again} ${printed}`;
+      }
+      if (outcome.exit_code === 4) {
+        const copy = kind === "lesson" ? "" : ` A file it replaced, if any, is kept beside it as ${path.basename(out, ".py")}.user-edits-N.py.`;
+        return `The Write of the ${label} did not finish: whether the file at ${out} was replaced is not known.${copy} Read the Study again before any other write. ${printed}`;
+      }
+      return `The CLI refused to write the ${label}, with exit code ${outcome.exit_code}. ${again} Its error, as printed:\n${JSON.stringify(outcome.error)}`;
+    }
     case "no_answer":
       return `The CLI gave no usable answer (${outcome.cause}): ${contract.write_no_answer_words}. Read the Study again before any other write.`;
     case "client_refusal":
@@ -164,8 +178,11 @@ export const deliverTool: vscode.LanguageModelTool<DeliverInput> = {
       if (!("args" in again)) return text(`${SAMPLE[sample]} The ${label} is not written: Refused (ARGUMENTS_NOT_VALID).`);
       args = again.args;
     }
-    await fs.mkdir(path.dirname(input.out), { recursive: true });
+    // The CLI writes into a folder that exists, so the folder is made first; a write that does not succeed leaves no folder of
+    // its own behind. `rmdir` removes an empty folder only, so a file put there meanwhile keeps it.
+    const created = await fs.mkdir(path.dirname(input.out), { recursive: true });
     const written = await runCommand(ROOT, args, true);
+    if (created !== undefined && written.outcome !== "success") await fs.rmdir(created).catch(() => undefined);
     // A notebook that failed after the sample was recorded still says that the look is counted.
     const recordedFirst = sample !== undefined && written.outcome !== "success" ? `${SAMPLE[sample]}\n` : "";
     return text(recordedFirst + response(input.kind, input.out, written, sample));
