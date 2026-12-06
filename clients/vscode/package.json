@@ -378,7 +378,8 @@
   },
   "scripts": {
     "compile": "tsc -p . && tsc -p tsconfig.media.json",
-    "test": "npm run compile && node --require ./out/test/vscode-stub-hook.js --test \"out/test/**/*.test.js\""
+    "test": "npm run compile && node --require ./out/test/vscode-stub-hook.js --test \"out/test/**/*.test.js\"",
+    "test:signoff": "npm run compile && node --require ./out/test/vscode-stub-hook.js --test out/test/parity-final-scope.signoff.js"
   },
   "devDependencies": {
     "@types/node": "^22",
