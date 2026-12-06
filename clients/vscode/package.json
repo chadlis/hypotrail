@@ -340,7 +340,7 @@
         "toolReferenceName": "hypotrailDeliver",
         "displayName": "Write a Hypotrail deliverable",
         "userDescription": "Writes the lesson page, the Study notebook or the workbench (a Marimo playground) of a Hypotrail Study, at any step, beside the Study folder, after you confirm it, unless you chose \"Always Allow\" for this tool.",
-        "modelDescription": "Writes one deliverable of a Hypotrail Study with the CLI's report, at any step of the journey, when the person asks for it: deliverable lesson (the lesson page, HTML), notebook (the Study notebook, a Marimo file) or workbench (a Marimo playground on the recorded development predictions). Give study, the absolute folder of the Study, deliverable, and read_sequence, the Write sequence of the Study as last read. The tool chooses the file, in a folder beside the Study, and returns where it is and how to open it: relay that line. Writing again replaces the file; for the notebook and the workbench, a copy the person edited is kept beside it first, and the result says where. It records a receipt in the Study, which advances its Write sequence: read the Study again before the next write. It records no Decision. Once the final test is opened it refuses: say that this deliverable is then written outside the chat.",
+        "modelDescription": "Writes one deliverable of a Hypotrail Study with the CLI's report, at any step of the journey, when the person asks for it: deliverable lesson (the lesson page, HTML), notebook (the Study notebook, a Marimo file) or workbench (a Marimo playground on the recorded development predictions). Give study, the absolute folder of the Study, deliverable, and read_sequence, the Write sequence of the Study as last read. The tool chooses the file, in a folder beside the Study, and returns where it is and how to open it: relay that line. Writing again replaces the file; for the notebook and the workbench, a copy the person edited is kept beside it first, and the result says where. It records a receipt in the Study, which advances its Write sequence: read the Study again before the next write. It records no Decision. After the final test is opened it still writes them, with the final test's recorded figures and none of its rows.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
@@ -378,7 +378,8 @@
   },
   "scripts": {
     "compile": "tsc -p . && tsc -p tsconfig.media.json",
-    "test": "npm run compile && node --require ./out/test/vscode-stub-hook.js --test \"out/test/**/*.test.js\""
+    "test": "npm run compile && node --require ./out/test/vscode-stub-hook.js --test \"out/test/**/*.test.js\"",
+    "test:signoff": "npm run compile && node --require ./out/test/vscode-stub-hook.js --test out/test/parity-final-scope.signoff.js"
   },
   "devDependencies": {
     "@types/node": "^22",

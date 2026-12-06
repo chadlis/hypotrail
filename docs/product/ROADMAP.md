@@ -33,6 +33,8 @@ This was decided without evidence from the engineer's walk. The engineer's walk 
 
 Where these decisions and the text below disagree, the decisions prevail.
 
+**Phase 1, 2026-12-06.** The owner put the chat first: the tabular journey in the chat, with the live Marimo notebook as the only visual companion, and the panel frozen until he brings it back after phase 1 ([ADR 0012](../adr/0012-chat-first-the-panel-frozen.md); tracking issue [#636](https://github.com/chadlis/hypotrail/issues/636)).
+
 ## L1 complete the current evaluation milestone
 
 The agreed endpoint is two public Workloads, temporal regression on Bike and a tool-using agent on Chinook, with native execution, Imports, retained outputs, Assessments, Comparisons, rescoring and an offline report.

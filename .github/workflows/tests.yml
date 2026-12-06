@@ -67,6 +67,26 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  # The one test that waits for the owner: it is red while a parity set is unsigned or a region is left out of the strict comparison
+  # (docs/parity/table.md, Pending rows). It runs apart so that `client` shows a regression of the frozen panel. Nothing requires it.
+  parity-final-signoff:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: clients/vscode
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EXPECTED_SHA }}
+          persist-credentials: false
+      - name: Verify exact source commit
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm run test:signoff
+
   branch-walk:
     runs-on: ubuntu-latest
     # pytest loads no installed plugin of its own accord: each one the suite uses is named with -p in the pytest step
