@@ -540,7 +540,7 @@
    "option_id": "continue",
    "question": "The data card is shown. Shall we move on to the prediction moment?",
    "question_id": "journey:discover_data",
-   "read_sequence": 2,
+   "read_sequence": 4,
    "reasons": [],
    "request_id": "synthetic-parity-walk-1",
    "revision": "SHA256",
@@ -552,36 +552,6 @@
     "channel": "chat_choice",
     "texts": [
      "Let's continue"
-    ]
-   },
-   "write_sequence": 3
-  },
-  {
-   "applies": true,
-   "author": "human",
-   "cited_ids": [
-    "SHA256"
-   ],
-   "decision_id": "UUID",
-   "evidence_change": null,
-   "kind": "decision",
-   "level": "relayed",
-   "option": "I adopt this decision",
-   "option_id": "declared",
-   "question": "You predict when the technical characteristics are fixed, before fuel efficiency is measured.\n\nDo you adopt this decision?",
-   "question_id": "journey:prediction_time",
-   "read_sequence": 4,
-   "reasons": [],
-   "request_id": "synthetic-parity-walk-2",
-   "revision": "SHA256",
-   "schema_version": "decision/2",
-   "source": null,
-   "words": {
-    "authenticated": false,
-    "by": null,
-    "channel": "chat_choice",
-    "texts": [
-     "I adopt this decision"
     ]
    },
    "write_sequence": 5
@@ -597,12 +567,12 @@
    "kind": "decision",
    "level": "relayed",
    "option": "I adopt this decision",
-   "option_id": "keep:[]",
-   "question": "You keep cylinders, displacement, horsepower, weight and origin, known when the technical characteristics are fixed; you exclude acceleration because its availability at the prediction moment is not documented.\n\nDo you adopt this decision?",
-   "question_id": "journey:feature_availability",
+   "option_id": "declared",
+   "question": "You predict when the technical characteristics are fixed, before fuel efficiency is measured.\n\nDo you adopt this decision?",
+   "question_id": "journey:prediction_time",
    "read_sequence": 6,
    "reasons": [],
-   "request_id": "synthetic-parity-walk-3",
+   "request_id": "synthetic-parity-walk-2",
    "revision": "SHA256",
    "schema_version": "decision/2",
    "source": null,
@@ -627,12 +597,12 @@
    "kind": "decision",
    "level": "relayed",
    "option": "I adopt this decision",
-   "option_id": "declared",
-   "question": "You evaluate with a five-fold cross-validation on the development rows, in contiguous blocks ordered by model year; the final test stays sealed.\n\nDo you adopt this decision?",
-   "question_id": "journey:split",
+   "option_id": "keep:[]",
+   "question": "You keep cylinders, displacement, horsepower, weight and origin, known when the technical characteristics are fixed; you exclude acceleration because its availability at the prediction moment is not documented.\n\nDo you adopt this decision?",
+   "question_id": "journey:feature_availability",
    "read_sequence": 8,
    "reasons": [],
-   "request_id": "synthetic-parity-walk-4",
+   "request_id": "synthetic-parity-walk-3",
    "revision": "SHA256",
    "schema_version": "decision/2",
    "source": null,
@@ -657,12 +627,12 @@
    "kind": "decision",
    "level": "relayed",
    "option": "I adopt this decision",
-   "option_id": "mae",
-   "question": "You measure the error with the mean absolute error (MAE), in mpg, the unit of the target.\n\nDo you adopt this decision?",
-   "question_id": "journey:error_metric",
-   "read_sequence": 12,
+   "option_id": "declared",
+   "question": "You evaluate with a five-fold cross-validation on the development rows, in contiguous blocks ordered by model year; the final test stays sealed.\n\nDo you adopt this decision?",
+   "question_id": "journey:split",
+   "read_sequence": 10,
    "reasons": [],
-   "request_id": "synthetic-parity-walk-5",
+   "request_id": "synthetic-parity-walk-4",
    "revision": "SHA256",
    "schema_version": "decision/2",
    "source": null,
@@ -674,7 +644,7 @@
      "I adopt this decision"
     ]
    },
-   "write_sequence": 13
+   "write_sequence": 11
   },
   {
    "applies": true,
@@ -687,12 +657,12 @@
    "kind": "decision",
    "level": "relayed",
    "option": "I adopt this decision",
-   "option_id": "mae_reduction:0.1",
-   "question": "You call the model useful if its out-of-fold mean absolute error is at least 10% below that of the mean baseline, with the business bar of the brief, an error of at most 4.5 mpg.\n\nDo you adopt this decision?",
-   "question_id": "journey:success_criterion",
+   "option_id": "mae",
+   "question": "You measure the error with the mean absolute error (MAE), in mpg, the unit of the target.\n\nDo you adopt this decision?",
+   "question_id": "journey:error_metric",
    "read_sequence": 14,
    "reasons": [],
-   "request_id": "synthetic-parity-walk-6",
+   "request_id": "synthetic-parity-walk-5",
    "revision": "SHA256",
    "schema_version": "decision/2",
    "source": null,
@@ -710,6 +680,36 @@
    "applies": true,
    "author": "human",
    "cited_ids": [
+    "SHA256"
+   ],
+   "decision_id": "UUID",
+   "evidence_change": null,
+   "kind": "decision",
+   "level": "relayed",
+   "option": "I adopt this decision",
+   "option_id": "mae_reduction:0.1",
+   "question": "You call the model useful if its out-of-fold mean absolute error is at least 10% below that of the mean baseline, with the business bar of the brief, an error of at most 4.5 mpg.\n\nDo you adopt this decision?",
+   "question_id": "journey:success_criterion",
+   "read_sequence": 16,
+   "reasons": [],
+   "request_id": "synthetic-parity-walk-6",
+   "revision": "SHA256",
+   "schema_version": "decision/2",
+   "source": null,
+   "words": {
+    "authenticated": false,
+    "by": null,
+    "channel": "chat_choice",
+    "texts": [
+     "I adopt this decision"
+    ]
+   },
+   "write_sequence": 17
+  },
+  {
+   "applies": true,
+   "author": "human",
+   "cited_ids": [
     "SHA256",
     "exploration-SHA256",
     "exploration-SHA256"
@@ -722,7 +722,7 @@
    "option_id": "draft",
    "question": "You apply a signed log to horsepower because its distribution is very skewed; you change nothing else: no missing-value indicator, no rare-category grouping, no cap.\n\nDo you adopt this decision?",
    "question_id": "journey:preprocessing",
-   "read_sequence": 20,
+   "read_sequence": 22,
    "reasons": [],
    "request_id": "synthetic-parity-walk-8",
    "revision": "SHA256",
@@ -736,7 +736,7 @@
      "I adopt this decision"
     ]
    },
-   "write_sequence": 21
+   "write_sequence": 23
   },
   {
    "applies": true,
@@ -752,7 +752,7 @@
    "option_id": "continue",
    "question": "The exploration's charts are shown. Shall we move on to the models?",
    "question_id": "journey:train_eda",
-   "read_sequence": 46,
+   "read_sequence": 48,
    "reasons": [],
    "request_id": "synthetic-parity-walk-10",
    "revision": "SHA256",
@@ -766,7 +766,7 @@
      "Let's continue"
     ]
    },
-   "write_sequence": 47
+   "write_sequence": 49
   },
   {
    "applies": true,
@@ -784,7 +784,7 @@
    "option_id": "variants:[\"ridge_nested_cv\",\"ebm\"]",
    "question": "You compare two variants with the linear model under the same evaluation: the ridge penalty chosen by nested cross-validation, and the Explainable Boosting Machine (EBM), because the diagnostics flag the shape of horsepower and weight.\n\nDo you adopt this decision?",
    "question_id": "journey:model_variant",
-   "read_sequence": 56,
+   "read_sequence": 58,
    "reasons": [],
    "request_id": "synthetic-parity-walk-12",
    "revision": "SHA256",
@@ -798,7 +798,7 @@
      "I adopt this decision"
     ]
    },
-   "write_sequence": 57
+   "write_sequence": 59
   }
  ],
  "declared_deviations": [],
@@ -929,6 +929,6 @@
   "study_id": "UUID",
   "workload": "auto_mpg"
  },
- "write_sequence": 66,
+ "write_sequence": 68,
  "writer_alive": false
 }

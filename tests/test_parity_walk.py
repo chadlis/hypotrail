@@ -887,7 +887,7 @@ def comparison_walk(tmp_path_factory):
                     "journey", "--study", study, "--part", "all", "--step", "current", "--value", "linear", "--json",
                 )
 
-        replies = {state: reply for state, _, reply in late_walk(study, observe)}
+        replies = {state: reply for state, _, reply in late_walk(study, observe, panel=True)}
         yield study, reads, replies, kept
 
 
@@ -1526,7 +1526,7 @@ def _keys(value):
 
 def test_the_panel_parts_the_chat_and_the_panel_read_at_each_state(comparison_walk):
     """`--part cards` serves Now's card alone (the read tool's bound is checked on it in tools-read.test.ts);
-    `--part glossary` the screen's terms; `data` holds no sampled row before a write records that look;
+    `--part glossary` the screen's terms; `data` holds the sample the walk's step 1 look recorded;
     `evidence` holds aggregates and no per-row value (D-627, #306)."""
     _, reads, _, _ = comparison_walk
     for state in KEPT_STATES:
@@ -1538,7 +1538,8 @@ def test_the_panel_parts_the_chat_and_the_panel_read_at_each_state(comparison_wa
         # The whole read with no picked value: at states 6 and 14 the kept read shows the picked value's proposal and its terms.
         assert set(glossary) == set(json.loads(reads[f"{state}.all"])["glossary"]), state
         data = json.loads(reads[f"{state}.data"])
-        assert data["sample"] is None and data["development"]["rows"] == 400, state
+        # The walk records the panel's step 1 sample, so every kept state serves it.
+        assert data["sample"]["n_rows"] == 8 and data["development"]["rows"] == 400, state
         evidence = json.loads(reads[f"{state}.evidence"])["values"]
         assert not set(_keys(evidence)) & {"row_id", "points", "rows", "items", "cells", "per_item"}, state
     final = json.loads(reads["18-done.evidence"])["values"]

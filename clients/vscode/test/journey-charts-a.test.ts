@@ -8,7 +8,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { renderHtml } from "../src/journey/html";
 import { CHROME, openDocument, opened, startChrome } from "./chrome";
-import { CHARTS, IDENTITY, SCREENS as TWIN_SCREENS, compare, region, keptState, twin, type DomRecord } from "./parity-harness";
+import { CHARTS, IDENTITY, SCREENS as TWIN_SCREENS, compare, region, keptState, renderScreen, twin, type DomRecord } from "./parity-harness";
 
 // The harness's projection, applied to one drawing instead of the whole #app.
 const PROJECT = `((node) => [node, ...node.querySelectorAll("*")].map((element) => {
@@ -89,6 +89,9 @@ const sixDigits = (value: unknown): unknown => typeof value === "number" ? Numbe
   : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sixDigits(item)])) : value;
 // The sealed replay writes its own memberships: 400 development and 40 sealed rows, with no recorded strata (#561).
 const REPLAY_SPLIT = ["split.sealed", "split.folds"];
+const shapeOf = (value: unknown): unknown => Array.isArray(value) ? value.map(shapeOf)
+  : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, shapeOf(item)]))
+  : typeof value;
 
 test("the kept reads serve the twin's chart data at steps 1 to 6, the replay's own split apart", () => {
   for (const screen of SCREENS) {
@@ -97,6 +100,11 @@ test("the kept reads serve the twin's chart data at steps 1 to 6, the replay's o
     assert.deepEqual(kept.map(({ id, n, chart }) => ({ id, n, chart })), twinInputs.map(({ id, n, chart }) => ({ id, n, chart })), screen);
     kept.forEach((q, index) => {
       if (REPLAY_SPLIT.includes(q.id)) return;
+      // The twin carried the structure beside its cards; the kept read serves it in the question, from the walk's own rows.
+      if (q.id === "data.structure") {
+        assert.deepEqual(shapeOf(q.chartData), shapeOf(STRUCTURE), `${screen}: ${q.id}`);
+        return;
+      }
       assert.deepEqual(q.chartData, sixDigits(twinInputs[index].chartData ?? null), `${screen}: ${q.id}`);
     });
   }
@@ -311,6 +319,30 @@ test("the structure bars draw from the question's chart_data of a journey/1 read
   })()`);
   assert.deepEqual(compare(actual, expected), []);
   assert.equal(markup, GOLDEN.structure_bars.drawn);
+});
+
+// The sealed replay of step 1 as the panel draws it: the kept Data view answers the page's request (#565), and the kept read
+// answers the structure question from the data card's look (#564). Only the walk's own numbers and rows may differ from the twin.
+test("the sealed replay of step 1 draws the sample, its folds and the structure question's reading as the twin does", async (t) => {
+  const address = await startChrome(t);
+  assert.ok(address, "Chromium must start for the replay check.");
+  const screen = TWIN_SCREENS.find((entry) => entry.id === "01-discover_data")!;
+  const drawn = await renderScreen(t, address, screen, "current");
+  const shape = (records: DomRecord[]) => {
+    const card = records.slice(records.findIndex((record) => record.values["data-block"] === "answer"),
+      records.findIndex((record) => record.values["data-block"] === "limit"));
+    return {
+      rows: card.filter((record) => record.classes.includes("sc-key")).length,
+      folds: card.filter((record, index) => record.tag === "summary" && card[index - 1]?.classes.includes("sc-f")).map((record) => record.text),
+      parts: card.filter((record) => record.classes.includes("sc-rl")).map((record) => record.text),
+      pending: card.filter((record) => record.classes.includes("sc-pending") || record.classes.includes("sc-unavailable")).length,
+      structure: card.filter((record) => record.data.includes("data-structure-bars")).length,
+    };
+  };
+  const expected = shape(twin("01-discover_data").current);
+  // The walk's rows hold no "?": the build has no fold of those rows (an open question, not the replay's).
+  expected.folds = expected.folds.filter((summary) => !summary.includes('"?"'));
+  assert.deepEqual(shape(drawn), expected);
 });
 
 // Spec v2 T31 lists media/css/lesson.css among the files it ports: the companion's style sheet at 4ef4925, as the English twin

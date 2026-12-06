@@ -69,6 +69,12 @@ export function keptState(state: string): JourneyState {
   return readJson(file);
 }
 
+// The Data view the walk kept beside a state's read (`journey --part=data`), or null when it kept none.
+export function keptData(state: string): JourneyState | null {
+  const file = path.join(KEPT_READS, `${path.basename(state)}.data.out`);
+  return fs.existsSync(file) ? readJson(file) : null;
+}
+
 // The ids of the rows of the parity table: an exception must name one of them.
 export function tableRows(): string[] {
   return fs.readFileSync(TABLE, "utf8").split("\n").flatMap((line) => /^\| ([A-Z]+-[0-9A-Za-z]+) \|/.exec(line)?.[1] ?? []);
@@ -118,7 +124,11 @@ const UNHIGHLIGHTED = (limit: number) => `new Promise((resolve) => {
   })();
 })`;
 
-export type RenderOptions = { width?: number; height?: number; review?: string; quietMs?: number; limitMs?: number; study?: string };
+// `data` answers the page's Data view request as the host does with `journey --part=data`. The kept reads hold no Evidence
+// or What if? view: those requests, and a Data view of another Write sequence, stay unanswered.
+export type RenderOptions = {
+  width?: number; height?: number; review?: string; quietMs?: number; limitMs?: number; study?: string; data?: JourneyState | null;
+};
 
 // Render one journey state in the real document: the host receiver answers the webview's "ready" with the
 // messages it sends for that read, those messages are delivered to the page, and the settled page is projected.
@@ -140,15 +150,31 @@ export async function renderState(t: TestContext, address: string, state: Journe
   await evaluate(`document.body.classList.add("vscode-dark"); document.body.dataset.vscodeThemeKind = "vscode-dark"`);
   const outcome: Outcome = { outcome: "success", object: state };
   const sent: PanelMessage[] = [];
-  const receive = journeyReceiver(outcome, async () => outcome, (message) => sent.push(message), { study: options.study ?? STUDY });
-  for (const message of await evaluate("window.posted")) receive(message);
+  const data = options.data?.write_sequence === state.write_sequence ? options.data : null;
+  const readView = (view: string): Promise<Outcome> => view === "data" && data
+    ? Promise.resolve({ outcome: "success", object: data }) : new Promise<Outcome>(() => {});
+  const receive = journeyReceiver(outcome, async () => outcome, (message) => sent.push(message), { study: options.study ?? STUDY, readView });
+  const ready: unknown[] = await evaluate("window.posted");
+  let consumed = ready.length;
+  for (const message of ready) receive(message);
   if (options.review !== undefined) {
     const navigate = protocol.validateOutgoing(protocol.envelope("navigate", { anchor: `path:${options.review}`, kind: "decision", id: options.review }));
     if (!navigate) throw new Error(`No navigate message for ${options.review}`);
     sent.push(navigate);
   }
-  await evaluate(`(${JSON.stringify(sent)}).forEach((data) => window.dispatchEvent(new MessageEvent("message", { data })))`);
-  if (!await evaluate(SETTLE(quietMs, limitMs))) throw new Error(`The page did not settle within ${limitMs} ms`);
+  let delivered = 0;
+  // The page asks for its views once drawn: each request is answered as the host answers it, until none is left.
+  for (;;) {
+    const batch = sent.slice(delivered);
+    delivered = sent.length;
+    await evaluate(`(${JSON.stringify(batch)}).forEach((data) => window.dispatchEvent(new MessageEvent("message", { data })))`);
+    if (!await evaluate(SETTLE(quietMs, limitMs))) throw new Error(`The page did not settle within ${limitMs} ms`);
+    const posted: { type?: string }[] = await evaluate("window.posted");
+    for (const message of posted.slice(consumed)) if (message?.type === "load") receive(message);
+    consumed = posted.length;
+    await new Promise((resolve) => setImmediate(resolve));
+    if (sent.length === delivered) break;
+  }
   if (options.review !== undefined && !await evaluate(UNHIGHLIGHTED(limitMs))) throw new Error("The review target kept its highlight");
   return evaluate(PROJECT);
 }
@@ -161,7 +187,7 @@ export async function renderScreen(
 ): Promise<DomRecord[]> {
   const state = view === "review" && screen.review !== null ? screen.review : screen.state;
   const navigate = screen.navigate || (view === "review" && screen.review !== null);
-  return renderState(t, address, load(state), { ...options, review: navigate ? screen.step : undefined });
+  return renderState(t, address, load(state), { data: keptData(state), ...options, review: navigate ? screen.step : undefined });
 }
 
 // --- regions of the flat element list ----------------------------------------------------------------------------------

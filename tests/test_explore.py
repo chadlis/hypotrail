@@ -47,13 +47,35 @@ def test_data_card_only_reads_the_seeded_development_sample_and_counts_one_look(
     result = compute("data_card", DECLARATION, source, seed=seed)
 
     ids = ("L3", "L4", "L6", "L7", "L8", "L10", "L13", "L14")
-    assert calls == [(ids, ("target", "power", "mass", "origin", "group", "period"))]
+    # The target is read for the eight sampled rows only; the structure reads every row without it.
+    assert calls == [(ids, ("target", "power", "mass", "origin", "group", "period")),
+                     (tuple(rows), ("power", "mass", "origin", "group", "period"))]
     assert result["rows_read"] == 8 and result["reads_target"] is True
     sample = result["values"]["rows"]
     assert sample["target_shown"] and sample["n_rows"] == 8 and sample["seed"] == seed
     assert [(item["row_key"], item["values"]["target"]) for item in sample["items"]] == [
         (key, rows[key]["target"]) for key in ids
     ]
+
+
+def test_data_card_counts_the_repeated_groups_and_duplicates_of_every_development_row_without_the_target():
+    from hypotrail.ml.tabular.explore import compute, sample_seed
+
+    declaration = {**DECLARATION, "columns": {**DECLARATION["columns"], "group": {"role": "group_id", "type": "string"}}}
+    names = ["a", "a", "b", "c", "c", "c", "d", "e", "f", "g"]
+    rows = {f"L{i}": dict(power=i, mass=2, origin="x", group=name, period=1, target=i) for i, name in enumerate(names, 1)}
+    # L11 repeats L1 on every column but the target; L12 repeats L2 on every feature only.
+    rows["L11"] = {**rows["L1"], "target": 99}
+    rows["L12"] = {**rows["L2"], "period": 2}
+    source, calls = projected(rows, target_allowed=True)
+    result = compute("data_card", declaration, source, seed=sample_seed("synthetic", "2030-01-01T00:00:00Z", "0" * 64))
+
+    assert calls[1] == (tuple(rows), ("power", "mass", "origin", "group", "period"))
+    assert result["values"]["structure"] == {
+        "duplicates": {"rows": 1, "identical_feature_rows": 2},
+        "groups": [{"column": "group", "groups": 7, "rows_in_repeated_groups": 7}],
+    }
+    assert compute("data_card", DECLARATION, source, seed="0" * 16)["values"]["structure"]["groups"] == []
 
 
 def test_split_uses_only_assignments_and_the_sealed_count():

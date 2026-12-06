@@ -206,8 +206,43 @@
      },
      {
       "chart": "structure_bars",
-      "chart_data": null,
-      "cites": [],
+      "chart_data": {
+       "development_rows": 400,
+       "duplicates": {
+        "identical_feature_rows": 0,
+        "rows": 0
+       },
+       "groups": [
+        {
+         "column": "car_name",
+         "groups": 1,
+         "rows_in_repeated_groups": 400
+        }
+       ]
+      },
+      "cites": [
+       {
+        "name": "n_groups",
+        "path": "derived.groups",
+        "result_id": "exploration-SHA256",
+        "text": "1",
+        "value": 1
+       },
+       {
+        "name": "repeated",
+        "path": "derived.rows_in_repeated_groups",
+        "result_id": "exploration-SHA256",
+        "text": "400",
+        "value": 400
+       },
+       {
+        "name": "duplicates",
+        "path": "derived.duplicate_rows",
+        "result_id": "exploration-SHA256",
+        "text": "0",
+        "value": 0
+       }
+      ],
       "folds": {
        "how": "Each bar counts rows.",
        "trap": "No exact duplicate does not mean no repeated entity; two rows can differ by one column only."
@@ -233,7 +268,45 @@
       "id": "data.structure",
       "n": 2,
       "other_charts": [],
-      "reading": null,
+      "reading": {
+       "cannot": "A shared name does not prove a shared entity, and the count does not say by how much the error would be flattered.",
+       "conclude": "The same entity comes back from one row to another; a split can put one row in training and its twin in validation, which would flatter the error a little.",
+       "see": [
+        {
+         "text": "Distinct values of car name: "
+        },
+        {
+         "format": "int",
+         "path": "derived.groups",
+         "record_id": "exploration-SHA256",
+         "text": "1",
+         "value": 1
+        },
+        {
+         "text": "; rows sharing their value with another row: "
+        },
+        {
+         "format": "int",
+         "path": "derived.rows_in_repeated_groups",
+         "record_id": "exploration-SHA256",
+         "text": "400",
+         "value": 400
+        },
+        {
+         "text": "; exact duplicates: "
+        },
+        {
+         "format": "int",
+         "path": "derived.duplicate_rows",
+         "record_id": "exploration-SHA256",
+         "text": "0",
+         "value": 0
+        },
+        {
+         "text": "."
+        }
+       ]
+      },
       "result_id": null,
       "result_revision": null,
       "source": {
@@ -241,7 +314,7 @@
        "kind": "digest",
        "slot": null
       },
-      "status": "pending",
+      "status": "answered",
       "text": "Could a split separate a row from its twin?",
       "verdict": null
      }
@@ -1404,7 +1477,7 @@
        ]
       },
       "result_id": "exploration-SHA256",
-      "result_revision": 12,
+      "result_revision": 14,
       "source": {
        "key": null,
        "kind": "result",
@@ -2010,7 +2083,7 @@
        ]
       },
       "result_id": "exploration-SHA256",
-      "result_revision": 18,
+      "result_revision": 20,
       "source": {
        "key": null,
        "kind": "result",
@@ -2357,7 +2430,7 @@
        ]
       },
       "result_id": "exploration-SHA256",
-      "result_revision": 18,
+      "result_revision": 20,
       "source": {
        "key": "quality_verdicts",
        "kind": "digest",
@@ -2551,7 +2624,7 @@
        ]
       },
       "result_id": "exploration-SHA256",
-      "result_revision": 20,
+      "result_revision": 22,
       "source": {
        "key": "quality_verdicts",
        "kind": "digest",
@@ -2864,7 +2937,7 @@
        ]
       },
       "result_id": "exploration-SHA256",
-      "result_revision": 18,
+      "result_revision": 20,
       "source": {
        "key": "quality_verdicts",
        "kind": "digest",
@@ -2987,8 +3060,8 @@
          "format": "int",
          "path": "derived.target_looks",
          "record_id": "SHA256",
-         "text": "7",
-         "value": 7
+         "text": "8",
+         "value": 8
         },
         {
          "text": ")"
@@ -3001,7 +3074,7 @@
        {
         "chart": "bars",
         "result_id": "exploration-SHA256",
-        "result_revision": 26,
+        "result_revision": 28,
         "slot": "eda.special_values",
         "status": "answered"
        }
@@ -3090,7 +3163,7 @@
        ]
       },
       "result_id": "exploration-SHA256",
-      "result_revision": 24,
+      "result_revision": 26,
       "source": {
        "key": null,
        "kind": "result",
@@ -3214,8 +3287,8 @@
          "format": "int",
          "path": "derived.target_looks",
          "record_id": "SHA256",
-         "text": "7",
-         "value": 7
+         "text": "8",
+         "value": 8
         },
         {
          "text": ")"
@@ -3228,28 +3301,28 @@
        {
         "chart": "trend_by_bins",
         "result_id": "exploration-SHA256",
-        "result_revision": 34,
+        "result_revision": 36,
         "slot": "eda.mean_by:weight",
         "status": "answered"
        },
        {
         "chart": "trend_by_bins",
         "result_id": "exploration-SHA256",
-        "result_revision": 28,
+        "result_revision": 30,
         "slot": "eda.mean_by:cylinders",
         "status": "answered"
        },
        {
         "chart": "trend_by_bins",
         "result_id": "exploration-SHA256",
-        "result_revision": 36,
+        "result_revision": 38,
         "slot": "eda.mean_by:origin",
         "status": "answered"
        },
        {
         "chart": "trend_by_bins",
         "result_id": "exploration-SHA256",
-        "result_revision": 30,
+        "result_revision": 32,
         "slot": "eda.mean_by:displacement",
         "status": "answered"
        }
@@ -3284,7 +3357,7 @@
        ]
       },
       "result_id": "exploration-SHA256",
-      "result_revision": 32,
+      "result_revision": 34,
       "source": {
        "key": null,
        "kind": "result",
@@ -3526,7 +3599,7 @@
        ]
       },
       "result_id": "exploration-SHA256",
-      "result_revision": 38,
+      "result_revision": 40,
       "source": {
        "key": null,
        "kind": "result",
@@ -3733,8 +3806,8 @@
    {
     "eda": 7,
     "id": "target_looks",
-    "sample": 0,
-    "total": 7
+    "sample": 1,
+    "total": 8
    },
    {
     "id": "configurations",
@@ -3742,7 +3815,7 @@
     "tried": 0
    }
   ],
-  "target_looks": 7,
+  "target_looks": 8,
   "variants": {
    "items": [],
    "max": 3,
@@ -3761,7 +3834,7 @@
       "metric": "mae"
      },
      "words": "I adopt this decision",
-     "write_sequence": 13
+     "write_sequence": 15
     }
    ],
    "results": []
@@ -3781,7 +3854,7 @@
       "weight": "available_at_prediction"
      },
      "words": "I adopt this decision",
-     "write_sequence": 7
+     "write_sequence": 9
     }
    ],
    "results": []
@@ -3794,7 +3867,7 @@
      "current": true,
      "value": "When technical characteristics are fixed, before measuring fuel efficiency",
      "words": "I adopt this decision",
-     "write_sequence": 5
+     "write_sequence": 7
     }
    ],
    "results": []
@@ -3817,7 +3890,7 @@
       "rare_category_min_rows": 0
      },
      "words": "I adopt this decision",
-     "write_sequence": 21
+     "write_sequence": 23
     }
    ],
    "results": []
@@ -3834,7 +3907,7 @@
       "seed": 20261017
      },
      "words": "I adopt this decision",
-     "write_sequence": 9
+     "write_sequence": 11
     }
    ],
    "results": [
@@ -3869,7 +3942,7 @@
       "min_share": 0.1
      },
      "words": "I adopt this decision",
-     "write_sequence": 15
+     "write_sequence": 17
     }
    ],
    "results": []
@@ -4430,5 +4503,5 @@
  },
  "todo": [],
  "whatif": null,
- "write_sequence": 48
+ "write_sequence": 50
 }

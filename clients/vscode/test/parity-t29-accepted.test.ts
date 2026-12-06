@@ -365,7 +365,7 @@ test("a chart on a review view is compared strictly whatever step its Now card s
 
 test("the #555 and #561 product gaps stay on their ticket paths and out of the owner-slice list", () => {
   const all = manifest.provisionalProductGaps ?? [];
-  assert.deepEqual(all.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561, 561, 561, 574, 588, 589]);
+  assert.deepEqual(all.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561, 561, 561, 561, 574, 588, 589, 607]);
   // Row G-38: the records of the owner's #589 decisions are their own set, counted apart below.
   const changes = all.filter(({ ticket }) => ticket === 589);
   assert.equal((changes[0] as { ownerDecision?: string }).ownerDecision, "https://github.com/chadlis/hypotrail/issues/589#issuecomment-7441367754");
@@ -386,22 +386,23 @@ test("the #555 and #561 product gaps stay on their ticket paths and out of the o
   }
   assert.deepEqual(counts, {
     now: { "03-feature_availability review": 31, "04-split current": 31, "12-model_choice review": 40, "13-final_test current": 30,
-      "01-discover_data current": 145, "07-structural_eda review": 25, "08-preprocessing current": 25, "09-train_eda current": 54,
-      "09-train_eda review": 3, "10-models current": 3, "10-models review": 3, "11-model_variant current": 3,
-      "12-model_choice current": 13 },
-    document: { "04-split": 35, "13-final_test": 38, "01-discover_data": 146, "08-preprocessing": 30, "09-train_eda": 59,
-      "10-models": 14, "11-model_variant": 9, "12-model_choice": 19, "02-prediction_time": 4, "03-feature_availability": 4,
-      "05-error_metric": 4, "06-success_criterion": 4, "07-structural_eda": 4 },
-    path: { "01-discover_data review": 14, "02-prediction_time review": 4, "03-feature_availability review": 4, "04-split review": 13,
-      "05-error_metric review": 4, "06-success_criterion review": 4, "07-structural_eda review": 15, "08-preprocessing review": 6,
-      "09-train_eda review": 16, "10-models review": 11, "11-model_variant review": 9, "12-model_choice review": 12 },
+      "01-discover_data current": 79, "07-structural_eda review": 27, "08-preprocessing current": 27, "09-train_eda current": 57,
+      "09-train_eda review": 5, "10-models current": 5, "10-models review": 5, "11-model_variant current": 5,
+      "11-model_variant review": 1, "12-model_choice current": 16 },
+    document: { "04-split": 34, "13-final_test": 37, "01-discover_data": 79, "08-preprocessing": 31, "09-train_eda": 61,
+      "10-models": 15, "11-model_variant": 10, "12-model_choice": 21, "02-prediction_time": 3, "03-feature_availability": 3,
+      "05-error_metric": 3, "06-success_criterion": 3, "07-structural_eda": 3 },
+    path: { "01-discover_data review": 5, "02-prediction_time review": 3, "03-feature_availability review": 3, "04-split review": 12,
+      "05-error_metric review": 3, "06-success_criterion review": 3, "07-structural_eda review": 14, "08-preprocessing review": 5,
+      "09-train_eda review": 15, "10-models review": 10, "11-model_variant review": 8, "12-model_choice review": 11 },
   });
   assert.deepEqual(Object.keys(manifest.scopes).sort(), ["document", "now"]);
   assert.throws(() => assertT29FinalScope(), new RegExp("#555: 2 provisional product observations, #555: 8 provisional product observations, "
-    + "#561: 12 provisional product observations, #561: 327 provisional product observations, #561: 183 provisional product observations, "
+    + "#561: 12 provisional product observations, #561: 87 provisional product observations, #561: 183 provisional product observations, "
     + "#561: 18 provisional product observations, #561: 110 provisional product observations, "
-    + "#561: 178 provisional product observations, #561: 36 provisional product observations, #561: 50 provisional product observations, "
-    + "#574: 34 provisional product observations, #588: 17 provisional product observations, #589: 885 provisional product observations"));
+    + "#561: 143 provisional product observations, #561: 35 provisional product observations, #561: 160 provisional product observations, "
+    + "#561: 31 provisional product observations, #574: 34 provisional product observations, #588: 19 provisional product observations, "
+    + "#589: 900 provisional product observations, #607: 4 provisional product observations"));
   // #586 (the copy button names the pause's question): since G-38 moved the button with "The chat waits for", each
   // sealed view records it in #589's set as a structure pair, its build label naming the copied question.
   const moved = changes[0];

@@ -26,9 +26,6 @@ TWIN = ROOT / "tests" / "fixtures" / "parity" / "reference-en"
 TEXTS = json.loads((ROOT / "src" / "hypotrail" / "ml" / "tabular" / "journey" / "texts.json").read_bytes())["data"]
 GUIDE = TEXTS["python"]["audience"]["guide_status"]
 DIGEST = TEXTS["yaml"]["digest"]
-# The one ledger count the walk cannot reproduce: the step-1 sample of eight rows, a look at the target, is the data card's
-# `explore --analysis=data_card`, which the walk's step 1 does not run (its pause lists no command). Every other count equals the twin's.
-SAMPLE_GAP = 1
 
 
 def _journey(study, *more):
@@ -88,13 +85,12 @@ def _twin_ledger(state):
 
 
 @pytest.mark.parametrize("state", KEPT_STATES)
-def test_each_kept_state_has_the_twins_ledger_line_but_for_the_sample_the_walk_does_not_draw(state):
+def test_each_kept_state_has_the_twins_ledger_line(state):
     lines = {line["id"]: {key: value for key, value in line.items() if key != "id"} for line in _kept(state)["ledger"]["lines"]}
     twin = _twin_ledger(state)
     assert lines["final_test"] == twin["final_test"]
     assert lines["configurations"] == twin["configurations"]
-    looks = twin["target_looks"]
-    assert lines["target_looks"] == {"eda": looks["eda"], "sample": looks["sample"] - SAMPLE_GAP, "total": looks["total"] - SAMPLE_GAP}
+    assert lines["target_looks"] == twin["target_looks"]
     assert list(lines) == ["final_test", "target_looks", "configurations"]
 
 

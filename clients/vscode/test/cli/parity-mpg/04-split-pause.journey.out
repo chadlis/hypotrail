@@ -206,8 +206,43 @@
      },
      {
       "chart": "structure_bars",
-      "chart_data": null,
-      "cites": [],
+      "chart_data": {
+       "development_rows": 400,
+       "duplicates": {
+        "identical_feature_rows": 0,
+        "rows": 0
+       },
+       "groups": [
+        {
+         "column": "car_name",
+         "groups": 1,
+         "rows_in_repeated_groups": 400
+        }
+       ]
+      },
+      "cites": [
+       {
+        "name": "n_groups",
+        "path": "derived.groups",
+        "result_id": "exploration-SHA256",
+        "text": "1",
+        "value": 1
+       },
+       {
+        "name": "repeated",
+        "path": "derived.rows_in_repeated_groups",
+        "result_id": "exploration-SHA256",
+        "text": "400",
+        "value": 400
+       },
+       {
+        "name": "duplicates",
+        "path": "derived.duplicate_rows",
+        "result_id": "exploration-SHA256",
+        "text": "0",
+        "value": 0
+       }
+      ],
       "folds": {
        "how": "Each bar counts rows.",
        "trap": "No exact duplicate does not mean no repeated entity; two rows can differ by one column only."
@@ -233,7 +268,45 @@
       "id": "data.structure",
       "n": 2,
       "other_charts": [],
-      "reading": null,
+      "reading": {
+       "cannot": "A shared name does not prove a shared entity, and the count does not say by how much the error would be flattered.",
+       "conclude": "The same entity comes back from one row to another; a split can put one row in training and its twin in validation, which would flatter the error a little.",
+       "see": [
+        {
+         "text": "Distinct values of car name: "
+        },
+        {
+         "format": "int",
+         "path": "derived.groups",
+         "record_id": "exploration-SHA256",
+         "text": "1",
+         "value": 1
+        },
+        {
+         "text": "; rows sharing their value with another row: "
+        },
+        {
+         "format": "int",
+         "path": "derived.rows_in_repeated_groups",
+         "record_id": "exploration-SHA256",
+         "text": "400",
+         "value": 400
+        },
+        {
+         "text": "; exact duplicates: "
+        },
+        {
+         "format": "int",
+         "path": "derived.duplicate_rows",
+         "record_id": "exploration-SHA256",
+         "text": "0",
+         "value": 0
+        },
+        {
+         "text": "."
+        }
+       ]
+      },
       "result_id": null,
       "result_revision": null,
       "source": {
@@ -241,7 +314,7 @@
        "kind": "digest",
        "slot": null
       },
-      "status": "pending",
+      "status": "answered",
       "text": "Could a split separate a row from its twin?",
       "verdict": null
      }
@@ -1621,8 +1694,8 @@
    {
     "eda": 0,
     "id": "target_looks",
-    "sample": 0,
-    "total": 0
+    "sample": 1,
+    "total": 1
    },
    {
     "id": "configurations",
@@ -1630,7 +1703,7 @@
     "tried": 0
    }
   ],
-  "target_looks": 0,
+  "target_looks": 1,
   "variants": {
    "items": [],
    "max": 3,
@@ -1654,7 +1727,7 @@
       "weight": "available_at_prediction"
      },
      "words": "I adopt this decision",
-     "write_sequence": 7
+     "write_sequence": 9
     }
    ],
    "results": []
@@ -1667,7 +1740,7 @@
      "current": true,
      "value": "When technical characteristics are fixed, before measuring fuel efficiency",
      "words": "I adopt this decision",
-     "write_sequence": 5
+     "write_sequence": 7
     }
    ],
    "results": []
@@ -2162,5 +2235,5 @@
  },
  "todo": [],
  "whatif": null,
- "write_sequence": 8
+ "write_sequence": 10
 }

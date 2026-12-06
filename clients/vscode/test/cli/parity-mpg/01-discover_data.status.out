@@ -66,6 +66,6 @@
   "study_id": "UUID",
   "workload": "auto_mpg"
  },
- "write_sequence": 2,
+ "write_sequence": 4,
  "writer_alive": false
 }

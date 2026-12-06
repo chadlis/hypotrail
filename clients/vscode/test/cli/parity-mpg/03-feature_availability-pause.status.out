@@ -18,7 +18,7 @@
    "option_id": "continue",
    "question": "The data card is shown. Shall we move on to the prediction moment?",
    "question_id": "journey:discover_data",
-   "read_sequence": 2,
+   "read_sequence": 4,
    "reasons": [],
    "request_id": "synthetic-parity-walk-1",
    "revision": "SHA256",
@@ -32,7 +32,7 @@
      "Let's continue"
     ]
    },
-   "write_sequence": 3
+   "write_sequence": 5
   },
   {
    "applies": true,
@@ -48,7 +48,7 @@
    "option_id": "declared",
    "question": "You predict when the technical characteristics are fixed, before fuel efficiency is measured.\n\nDo you adopt this decision?",
    "question_id": "journey:prediction_time",
-   "read_sequence": 4,
+   "read_sequence": 6,
    "reasons": [],
    "request_id": "synthetic-parity-walk-2",
    "revision": "SHA256",
@@ -62,7 +62,7 @@
      "I adopt this decision"
     ]
    },
-   "write_sequence": 5
+   "write_sequence": 7
   }
  ],
  "declared_deviations": [],
@@ -138,6 +138,6 @@
   "study_id": "UUID",
   "workload": "auto_mpg"
  },
- "write_sequence": 6,
+ "write_sequence": 8,
  "writer_alive": false
 }

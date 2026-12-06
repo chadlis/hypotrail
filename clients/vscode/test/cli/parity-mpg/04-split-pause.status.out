@@ -18,7 +18,7 @@
    "option_id": "continue",
    "question": "The data card is shown. Shall we move on to the prediction moment?",
    "question_id": "journey:discover_data",
-   "read_sequence": 2,
+   "read_sequence": 4,
    "reasons": [],
    "request_id": "synthetic-parity-walk-1",
    "revision": "SHA256",
@@ -30,36 +30,6 @@
     "channel": "chat_choice",
     "texts": [
      "Let's continue"
-    ]
-   },
-   "write_sequence": 3
-  },
-  {
-   "applies": true,
-   "author": "human",
-   "cited_ids": [
-    "SHA256"
-   ],
-   "decision_id": "UUID",
-   "evidence_change": null,
-   "kind": "decision",
-   "level": "relayed",
-   "option": "I adopt this decision",
-   "option_id": "declared",
-   "question": "You predict when the technical characteristics are fixed, before fuel efficiency is measured.\n\nDo you adopt this decision?",
-   "question_id": "journey:prediction_time",
-   "read_sequence": 4,
-   "reasons": [],
-   "request_id": "synthetic-parity-walk-2",
-   "revision": "SHA256",
-   "schema_version": "decision/2",
-   "source": null,
-   "words": {
-    "authenticated": false,
-    "by": null,
-    "channel": "chat_choice",
-    "texts": [
-     "I adopt this decision"
     ]
    },
    "write_sequence": 5
@@ -75,10 +45,40 @@
    "kind": "decision",
    "level": "relayed",
    "option": "I adopt this decision",
+   "option_id": "declared",
+   "question": "You predict when the technical characteristics are fixed, before fuel efficiency is measured.\n\nDo you adopt this decision?",
+   "question_id": "journey:prediction_time",
+   "read_sequence": 6,
+   "reasons": [],
+   "request_id": "synthetic-parity-walk-2",
+   "revision": "SHA256",
+   "schema_version": "decision/2",
+   "source": null,
+   "words": {
+    "authenticated": false,
+    "by": null,
+    "channel": "chat_choice",
+    "texts": [
+     "I adopt this decision"
+    ]
+   },
+   "write_sequence": 7
+  },
+  {
+   "applies": true,
+   "author": "human",
+   "cited_ids": [
+    "SHA256"
+   ],
+   "decision_id": "UUID",
+   "evidence_change": null,
+   "kind": "decision",
+   "level": "relayed",
+   "option": "I adopt this decision",
    "option_id": "keep:[]",
    "question": "You keep cylinders, displacement, horsepower, weight and origin, known when the technical characteristics are fixed; you exclude acceleration because its availability at the prediction moment is not documented.\n\nDo you adopt this decision?",
    "question_id": "journey:feature_availability",
-   "read_sequence": 6,
+   "read_sequence": 8,
    "reasons": [],
    "request_id": "synthetic-parity-walk-3",
    "revision": "SHA256",
@@ -92,7 +92,7 @@
      "I adopt this decision"
     ]
    },
-   "write_sequence": 7
+   "write_sequence": 9
   }
  ],
  "declared_deviations": [],
@@ -173,6 +173,6 @@
   "study_id": "UUID",
   "workload": "auto_mpg"
  },
- "write_sequence": 8,
+ "write_sequence": 10,
  "writer_alive": false
 }

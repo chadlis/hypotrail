@@ -89,6 +89,26 @@ def _sample(source: DevelopmentView, columns: tuple[str, ...], seed: str) -> dic
     }
 
 
+def _structure(columns: Mapping, names: tuple[str, ...], rows: Sequence[tuple]) -> dict:
+    """The old card's `data_structure`: each group column's distinct values and the rows sharing theirs with another row,
+    and the duplicates counted as the Quality look counts them, on every column but the target, and on the features."""
+    features = [index for index, name in enumerate(names) if columns[name]["role"] == "feature"]
+    groups = []
+    for index, name in enumerate(names):
+        if columns[name]["role"] == "group_id":
+            counts = Counter(row[index] for row in rows if row[index] is not None)
+            groups.append({"column": name, "groups": len(counts),
+                           "rows_in_repeated_groups": sum(count for count in counts.values() if count > 1)})
+
+    def repeats(keys) -> int:
+        return sum(count - 1 for count in Counter(keys).values())
+
+    return {
+        "duplicates": {"rows": repeats(rows), "identical_feature_rows": repeats(tuple(row[i] for i in features) for row in rows)},
+        "groups": groups,
+    }
+
+
 def _share(count: int, total: int) -> float | None:
     return count / total if total else None
 
@@ -383,7 +403,10 @@ def compute(
         if not seed:
             raise ValueError("The data card requires the declared sample seed.")
         sample = _sample(source, (target, *structural), seed)
-        return {"values": {"rows": sample}, "rows_read": sample["n_rows"], "reads_target": sample["target_shown"]}
+        # `rows_read` stays the look's rows: the structure reads every development row, but not their target.
+        structure = _structure(columns, structural, _project(source, source.ids, structural))
+        return {"values": {"rows": sample, "structure": structure}, "rows_read": sample["n_rows"],
+                "reads_target": sample["target_shown"]}
     if analysis == "quality":
         rows = _project(source, source.ids, structural)
         values = _quality(columns, structural, rows)
