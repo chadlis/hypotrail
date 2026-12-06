@@ -640,3 +640,14 @@ def test_a_question_copied_from_the_panel_names_its_study():
         'A question copied from the panel starts with "Question about my Hypotrail study ({folder})": read the Study whose '
         "folder has that name, and ask which Study only when no Study or several Studies have it."
     ) in guide()
+
+
+def test_the_chat_s_data_card_says_its_sample_rows_are_in_the_study_notebook():
+    """The chat shows no row of the step 1 sample: the data card says where the rows are and that writing them records the look."""
+    instructions = guide()
+    assert (
+        'After the data card, add this line, in these words: "This chat shows no row of the data card\'s sample: '
+        "its development rows drawn at random are in the Study notebook, which I write when you ask for it. "
+        'Writing it at this step records that look at the target, once."'
+    ) in instructions
+    assert "When the tool says that it recorded the data card's sample, relay that sentence too." in instructions

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from _parity_late_walk import answer, read_pause
+from _parity_late_walk import answer, late_walk_study, read_pause
 from _study_helpers import run_json
 from test_final_test_gate import _development_study, command, sequence
 from test_run_tool_end_to_end import the_tool
@@ -242,3 +242,68 @@ def test_the_chat_tool_writes_the_notebook_beside_the_study_and_refuses_an_unkno
     assert str(target) in written["confirmation"] and target.is_file()
     assert written["calls"][-1] == ["report", f"--study={study}", "--notebook", f"--out={target}", f"--read-sequence={given['read_sequence']}", "--json"]
     assert f"The Study notebook (Marimo) is written at {target}." in written["text"] and "marimo edit" in written["text"]
+
+
+def _frozen_study(path: Path) -> dict:
+    """The `STUDY` value the notebook file freezes, read from its source without running it."""
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Assign) and [getattr(target, "id", None) for target in node.targets] == ["STUDY"]:
+            return json.loads(node.value.args[0].value)
+    raise AssertionError("the notebook holds no STUDY value")
+
+
+def _target_looks(study) -> int:
+    from hypotrail.core import write_journal
+    from hypotrail.ml.tabular.exploration_records import target_looks
+
+    return target_looks(study, write_journal.entries(study))
+
+
+def _explores(calls: list) -> list:
+    return [call for call in calls if call[0] == "explore"]
+
+
+def test_the_chat_s_notebook_at_step_one_shows_the_eight_sampled_rows_and_the_column_meanings(tmp_path, monkeypatch):
+    study = late_walk_study(tmp_path, monkeypatch)
+    assert read_pause(study)["pause"]["id"] == "discover_data"
+    given = {"study": str(study), "deliverable": "notebook", "read_sequence": sequence(study)}
+    written = the_tool(tmp_path, given, tool="hypotrail_deliver")
+    assert "records the data card's sample" in written["confirmation"]
+    frozen = _frozen_study(tmp_path / "study deliverables" / "notebook.py")
+    rows = frozen["data"]["sample"]
+    development = {line.split(",")[0] for line in (tmp_path / "inputs" / "assignment.csv").read_text().splitlines()[1:]
+                   if line.split(",")[1] == "dev"}
+    # The step 1 sample: eight development rows, target included, and never a final-test row.
+    assert len(rows) == 8 and all(row["row"] in development for row in rows) and all("mpg" in row for row in rows)
+    assert not any(row["row"].startswith("synthetic-sealed-") for row in rows)
+    # The column dictionary carries each column's meaning.
+    assert frozen["data"]["columns"] and all(column["description"] for column in frozen["data"]["columns"])
+    # The rows reach the notebook only: no row of the sample is in the tool's answer to the chat.
+    assert not any(row["row"] in written["text"] for row in rows)
+    assert "The data card's sample is recorded for the notebook" in written["text"]
+
+
+def test_the_counted_look_at_the_target_is_recorded_once_wherever_it_is_displayed(tmp_path, monkeypatch):
+    # The chat writes the notebook twice at step 1: one look.
+    chat = late_walk_study(tmp_path / "chat", monkeypatch)
+    for _ in range(2):
+        written = the_tool(tmp_path / "chat", {"study": str(chat), "deliverable": "notebook", "read_sequence": sequence(chat)},
+                           tool="hypotrail_deliver")
+        assert "is written at" in written["text"], written["text"]
+    assert _target_looks(chat) == 1
+
+    # The panel recorded the look first, with its own request: the chat's notebook shows those rows and records none.
+    panel = late_walk_study(tmp_path / "panel", monkeypatch)
+    at = sequence(panel)
+    command("explore", "--study", panel, "--analysis", "data_card", "--request-id", f"panel-data-card-{at}", "--read-sequence", str(at))
+    written = the_tool(tmp_path / "panel", {"study": str(panel), "deliverable": "notebook", "read_sequence": sequence(panel)},
+                       tool="hypotrail_deliver")
+    assert _explores(written["calls"]) == [] and _target_looks(panel) == 1
+    assert len(_frozen_study(tmp_path / "panel" / "study deliverables" / "notebook.py")["data"]["sample"]) == 8
+
+    # After step 1, a notebook written for the first time records no look.
+    late = late_walk_study(tmp_path / "late", monkeypatch)
+    assert answer(late, read_pause(late), option="continue", request_id="step-one-done")[0] == 0
+    written = the_tool(tmp_path / "late", {"study": str(late), "deliverable": "notebook", "read_sequence": sequence(late)},
+                       tool="hypotrail_deliver")
+    assert _explores(written["calls"]) == [] and _target_looks(late) == 0
