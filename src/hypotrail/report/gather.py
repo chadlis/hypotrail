@@ -133,11 +133,12 @@ def _partition_metadata_valid(partition) -> bool:
     return partition is None or (isinstance(partition, str) and bool(partition.strip()))
 
 
-def verify_report_scope(study) -> None:
-    """Refuse an unverified scope before a guarded report gathers evidence."""
+def verify_report_scope(study, *, public_check_allowed: bool = False) -> None:
+    """Refuse an unverified scope before a guarded report gathers evidence, and `public_check` Attempts unless allowed."""
     manifests = [layout.read_manifest(study, attempt_id) for attempt_id in layout.attempt_ids(study)]
     for manifest in manifests:
-        exposure.refuse_public_check(PUBLIC_CHECK, manifest["effective_config"].get("partition"))
+        if not public_check_allowed:
+            exposure.refuse_public_check(PUBLIC_CHECK, manifest["effective_config"].get("partition"))
     observation_ids = set()
     for manifest in manifests:
         declared = manifest["effective_config"].get("partition")
@@ -148,7 +149,8 @@ def verify_report_scope(study) -> None:
         for ref in refs:
             observation_set = layout.read_record(study, ref["path"])
             recorded = partition_of(manifest, observation_set)
-            exposure.refuse_public_check(PUBLIC_CHECK, recorded)
+            if not public_check_allowed:
+                exposure.refuse_public_check(PUBLIC_CHECK, recorded)
             if not _partition_metadata_valid(recorded) or (recorded is None and declared is None and not fixture):
                 raise _unverified_scope("attempt", manifest["attempt_id"])
             observation_ids.add(observation_set["observation_set_id"])
