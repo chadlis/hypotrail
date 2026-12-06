@@ -11,8 +11,11 @@ from _study_helpers import EXAMPLES, run_cli
 from test_tabular_init import initialize
 from test_tabular_run import authorize_export
 
+from hypotrail.ml.tabular import explore
+
 FOLDS = 5
 SEALED = 40
+SAMPLE_SEED = "6f4a89106655ef82"
 
 
 def _rows(seed=3):
@@ -76,6 +79,9 @@ def late_walk_study(tmp_path, monkeypatch):
         writer.writerows(sealed)
     monkeypatch.setenv("HYPOTRAIL_TABULAR_FINAL_FILE", str(final))
     monkeypatch.setenv("HYPOTRAIL_TABULAR_FINAL_SHA256", hashlib.sha256(final.read_bytes()).hexdigest())
+    # A Study derives its step 1 sample seed from its own stamp, new at each walk: the walk pins one, so the kept
+    # reads and the parity records hold the same eight rows from one walk to the next.
+    monkeypatch.setattr(explore, "sample_seed", lambda *_: SAMPLE_SEED)
     return study
 
 

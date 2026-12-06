@@ -25,8 +25,6 @@ NUMBER = re.compile(r"[-\u2212]?\d+(?:,\d{3})*(?:\.\d+)?%?")
 
 # The questions whose old reading needs a value no record of this Track holds, and what the read serves instead.
 GAPS = {
-    # The old data card read the rows' repeated groups at step 1; no exploration records them.
-    "data.structure": ("pending", None),
     # The synthetic walk's assignment is not the pinned Case's recorded draw, whose bands of the target the strata
     # reading needs.
     "split.sealed": ("answered", "recorded"),
@@ -264,9 +262,11 @@ def test_the_brief_is_the_twins_block_zero_at_step_one():
 
 
 def _keys(value):
+    """The keys that hold something other than a count: the structure question's `duplicates.rows` counts rows."""
     if isinstance(value, dict):
         for key, item in value.items():
-            yield key
+            if not (isinstance(item, int) and not isinstance(item, bool)):
+                yield key
             yield from _keys(item)
     elif isinstance(value, list):
         for item in value:
