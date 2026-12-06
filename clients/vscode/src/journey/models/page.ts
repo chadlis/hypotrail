@@ -272,9 +272,10 @@ export function pageModelFactory() {
 
   // The path's mark of a step: a done step that came back, waits on a held condition or was delegated shows it.
   function stateOf(row: Record<string, any>, card: Record<string, any> | undefined) {
-    // While Models runs without a pause, Now stays on the Exploration card (D-634), and the path keeps Models to come.
-    if (row.state === "upcoming" || (row.state === "current" && card?.state === "upcoming")) return "later";
-    if (row.state !== "done") return row.state;
+    // The step's place is its card's state when the read serves the cards: the core computes it with Now's step.
+    const place = card?.state ?? row.state;
+    if (place === "upcoming") return "later";
+    if (place !== "done") return place;
     if (row.reopened) return "again";
     if (arr(row.holds).length) return "held";
     return obj(row.decision).basis === "delegated" ? "delegated" : "done";

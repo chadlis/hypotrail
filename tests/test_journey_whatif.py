@@ -172,3 +172,28 @@ def test_after_the_final_test_opens_the_whatif_read_holds_no_final_test_value(op
     with pytest.raises(HypotrailError) as refusal:
         whatif.read(study, {"linear": final["linear"]}, unit="mpg")
     assert refusal.value.code == "PUBLIC_CHECK_REFUSED"
+
+
+def test_the_linear_draft_is_the_old_what_if_draft_byte_for_byte():
+    """The restatement, rationale and note of the old What if drawer, as the old tool's English walk captured them."""
+    from pathlib import Path
+
+    from hypotrail.ml.tabular import whatif
+
+    root = Path(__file__).resolve().parents[1]
+    sources = json.loads((root / "src" / "hypotrail" / "ml" / "tabular" / "journey" / "whatif.json").read_bytes())["sources"]
+    elements = json.loads((root / sources["note"]).read_bytes())["elements"]
+    start = next(index for index, element in enumerate(elements) if "ht-wi-draft" in element["classes"])
+    title, label, quoted, rationale = elements[start + 1:start + 5]
+    assert "ht-wi-label" in label["classes"] and "data-draft-restatement" in quoted["data"]
+    # The captured linear Comparison's figures (shown to two decimals) and its result ID.
+    record = {
+        "comparison_id": "5cb4ede72a3b13032fc12e6b3579f0351729e779a418a2735a3c9b18f2db8cd7", "coverage": {"paired": 318},
+        "tabular": {"models": {"candidate": {"mae": 3.69}, "control": {"mae": 7.16}},
+                    "differences": {"mae": {"point": -3.4711084159252765, "low": -3.965386759546768, "high": -2.962045859596586}}},
+    }
+    draft = whatif.draft(record, "linear", "mpg")
+    assert draft["restatement"] == quoted["text"]
+    assert draft["rationale"] == rationale["text"]
+    # The old title holds the label's element, then a space and the note.
+    assert " " + draft["note"] == title["text"]
