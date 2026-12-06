@@ -229,7 +229,7 @@ export const decideTool: vscode.LanguageModelTool<DecideInput> = {
 
 const READ_LIMIT = 8_000;
 const ASK_FOR_ONE = "Ask for one part, one step or one station.";
-const READ_PARTS = ["pause", "cards", "path", "glossary", "status", "lesson", "fold", "resume"] as const;
+const READ_PARTS = ["pause", "cards", "path", "glossary", "status", "lesson", "fold", "resume", "audit"] as const;
 const FOLDS = ["data_card", "quality_first", "quality_second", "step_card"] as const;
 
 // The text of an engine fold's segments, in order.
@@ -281,6 +281,25 @@ function resumeResult(write_sequence: number, recap: string, changes: unknown[])
     page = next;
   }
   return readResult(line, { ...base, since });
+}
+
+// The audit's lines from the first, as many as the read's byte bound holds; `next_since` names where the next page starts.
+function auditResult(write_sequence: number, lines: unknown[]): vscode.LanguageModelToolResult {
+  const line = "Study audit: one line per write, in write order. Relay these lines; add no figure of your own.";
+  const full = renderRead(line, { write_sequence, audit: lines });
+  if (Buffer.byteLength(full) <= READ_LIMIT) return answer(full);
+  const page: unknown[] = [];
+  let last: string | undefined;
+  for (const item of lines) {
+    const row = item as Record<string, unknown> | null;
+    const end = row?.end_sequence ?? row?.write_sequence;
+    if (!isWriteSequence(end)) break;
+    const next = renderRead(line, { write_sequence, audit: [...page, item], next_since: end });
+    if (Buffer.byteLength(next) > READ_LIMIT) break;
+    page.push(item);
+    last = next;
+  }
+  return last === undefined ? readText(`${json(["write_sequence", "audit"])}\n${ASK_FOR_ONE}`) : answer(last);
 }
 
 function readRefusal(outcome: Exclude<Outcome, { outcome: "success" }>): vscode.LanguageModelToolResult {
@@ -389,8 +408,11 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
     const { study, track, step, value, station, fields, fold, at_sequence, since, delegation } = options.input;
     const requested = options.input.part;
     const part = requested === undefined ? (track === undefined ? "pause" : "lesson") : requested;
-    if (!isReadPart(part)) return readText("Choose pause, cards, path, glossary, status, lesson, fold or resume.");
-    if (part === "resume" ? !isWriteSequence(since) || !nonempty(study) : since !== undefined) {
+    if (!isReadPart(part)) return readText("Choose pause, cards, path, glossary, status, lesson, fold, resume or audit.");
+    if (part === "audit" && since !== undefined && !isWriteSequence(since)) {
+      return readText("For an audit page, give as since the next_since of the previous page.");
+    }
+    if (part !== "audit" && (part === "resume" ? !isWriteSequence(since) || !nonempty(study) : since !== undefined)) {
       return readText("For a resumed read, give part resume, the Study and its last Write sequence from this conversation as since.");
     }
     if (delegation !== undefined && (typeof delegation !== "boolean" || part !== "pause")) {
@@ -442,6 +464,15 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
         return readText("The Study did not return a usable recap and changes. Read it again before continuing.");
       }
       return resumeResult(write_sequence, steps.recap, changes);
+    }
+    if (part === "audit") {
+      const read = await readJourney(ROOT, resolved.study, "audit", undefined, undefined, since as number | undefined);
+      if (read.outcome !== "success") return readRefusal(read);
+      const { write_sequence, audit } = read.object;
+      if (!isWriteSequence(write_sequence) || !Array.isArray(audit)) {
+        return readText("The Study did not return a usable audit. Read it again.");
+      }
+      return auditResult(write_sequence, audit);
     }
     const currentStep = step ?? (part === "pause" || part === "cards" ? "current" : undefined);
     const outcome = await readJourney(ROOT, resolved.study, part, currentStep, value, undefined, delegation === true);

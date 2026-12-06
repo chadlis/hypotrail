@@ -3,6 +3,7 @@
 import contextlib
 import copy
 import csv
+import datetime
 import hashlib
 import io
 import json
@@ -20,6 +21,13 @@ def run_cli(*args):
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         code = cli.main([str(a) for a in args])
     return code, out.getvalue(), err.getvalue()
+
+
+def untimed(entry: dict) -> dict:
+    """A write-journal entry without the time its writer declared, once that time is checked to be a UTC ISO string."""
+    at = entry.get("recorded_at")
+    assert isinstance(at, str) and datetime.datetime.fromisoformat(at).utcoffset() == datetime.timedelta(0), entry
+    return {key: value for key, value in entry.items() if key != "recorded_at"}
 
 
 def run_json(*args):

@@ -1565,7 +1565,7 @@
     },
     "WriteJournalBegin": {
       "type": "object",
-      "description": "The entry a command appends to the write journal just before its first write (chadlis/hypotrail#107).",
+      "description": "The entry a command appends to the write journal just before its first write (chadlis/hypotrail#107). `recorded_at` is the UTC time its writer declared, outside the identity of every record; an entry written before it existed has none.",
       "properties": {
         "phase": {
           "const": "begin"
@@ -1579,6 +1579,10 @@
             "string",
             "null"
           ]
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
         }
       },
       "required": [
@@ -1595,6 +1599,7 @@
         "phase": {"const": "begin"},
         "command": {"const": "run ml"},
         "request_id": {"type": "string", "minLength": 1},
+        "recorded_at": {"type": "string", "format": "date-time"},
         "final_test_opening": {
           "type": "object",
           "properties": {
@@ -1610,8 +1615,12 @@
     },
     "WriteJournalEnd": {
       "type": "object",
-      "description": "The entry a command appends to the write journal after its last write. `outcome` may gain values: a reader does not treat `completed`, `refused` and `failed` as closed.",
+      "description": "The entry a command appends to the write journal after its last write. `outcome` may gain values: a reader does not treat `completed`, `refused` and `failed` as closed. `recorded_at` is the UTC time its writer declared, outside the identity of every record; an entry written before it existed has none.",
       "properties": {
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
         "phase": {
           "const": "end"
         },

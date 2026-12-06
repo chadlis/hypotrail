@@ -986,7 +986,7 @@ TOOLS = {
             "delegation": {"type": "boolean"},
             "study": {"type": "string"},
             "track": {"type": "string", "enum": ["temporal_regression", "tool_using_agent"]},
-            "part": {"type": "string", "enum": ["pause", "cards", "path", "glossary", "status", "lesson", "fold", "resume"]},
+            "part": {"type": "string", "enum": ["pause", "cards", "path", "glossary", "status", "lesson", "fold", "resume", "audit"]},
             "step": {"type": "string"},
             "value": {"type": "string"},
             "fold": {"type": "string", "enum": ["data_card", "quality_first", "quality_second", "step_card"]},

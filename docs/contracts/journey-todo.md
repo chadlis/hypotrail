@@ -71,3 +71,12 @@ At the 18 kept states every count equals the twin's but `sample`: the journey's 
 is empty), so no `explore --analysis=data_card` is recorded and `sample` is 0 where the reference shows 1 ("one of them the
 preview"). Recording that look means planning the data card's exploration at step 1 (the step wiring of T19 and the data card of
 T14b), which moves the Write sequence of every later kept state; `tests/test_explore.py` shows the count once it is recorded.
+
+## `--part audit`: what was done so far
+
+`journey --study DIR --part audit --json` reads the write journal and the Decisions, and nothing else: one line per write, in write order
+(`src/hypotrail/core/audit.py` gives the keys; the end-to-end tests are `tests/test_journey_audit.py`). It is not a port of the old
+engine: the old digest had no such list. Each entry of the write journal carries `recorded_at`, the time its writer declared, outside the
+identity of the records; a line's time is that of its `end` entry, and null for an entry written before entries carried one. A Decision's
+`automation_review` reads the automation review queue: `waiting` for a journey default no later human Decision of its step has cited,
+`reviewed` once one has. The chat relays these lines when asked what was done so far (the guide's rule in section 3).

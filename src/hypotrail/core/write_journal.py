@@ -13,6 +13,12 @@ Every command that writes appends two entries (D-033 on chadlis/hypotrail#75, am
   `[{"kind", "id"}]`. `outcome` is `completed` (the command wrote what it set out to write), `refused` (a coded refusal stopped
   it after its first write) or `failed` (D-035 on chadlis/hypotrail#75, amended by D-036 on chadlis/hypotrail#75 and D-037 on chadlis/hypotrail#75). A reader does not treat that list as closed.
 
+Each entry also carries `recorded_at`, the UTC time its writer declares when it appends the entry, as an ISO 8601 string from
+`hypotrail.core.attempts.now`, the one clock of the records (owner decision D7 of D-981 on chadlis/hypotrail#75: "the write journal carries a declared
+time, outside the identity of the records"). It is declared, not proven: nothing checks it against another clock. It is outside the identity of
+every record: no digest, request identity, replay comparison or order reads it, and the order of the writes stays the entries' positions. An entry
+written before the key existed has none, and a reader takes its time as unknown (null).
+
 A command refused before its first write appends nothing: a replay, `STUDY_LOCKED`, `REQUEST_CONFLICT`, `PROTOCOL_CHANGED`, a
 refusal of its arguments or of the ids a `decide` cites, and a `report` whose page shows `dev` Items only. A writer killed between its two entries leaves the
 `begin` entry only: a killed writer has still written. A Study written before this slice holds no journal and shows 0.
@@ -32,7 +38,7 @@ lock, so the position of an entry is the count of entries plus one.
 import contextlib
 from pathlib import Path
 
-from hypotrail.core import artifacts, contracts
+from hypotrail.core import artifacts, attempts, contracts
 from hypotrail.core import study as layout
 from hypotrail.core.errors import EXIT_INFRASTRUCTURE, EXIT_LOCK_OR_CONFLICT, HypotrailError, InvalidInputError, coded_error
 
@@ -40,6 +46,7 @@ JOURNAL_DIR = "write_journal"
 BEGIN, END = "begin", "end"
 COMPLETED, REFUSED, FAILED = "completed", "refused", "failed"
 SEQUENCE_STAGE = "sequence"
+RECORDED_AT = "recorded_at"
 
 def write_sequence(study) -> int:
     """The write sequence of the Study: the number of entries of its journal (0 for a Study written before the journal)."""
@@ -145,7 +152,13 @@ def require_current(study, read_sequence) -> None:
         raise study_changed(read_sequence, current, entries(study)[read_sequence:])
 
 
+def recorded_at(entry: dict) -> str | None:
+    """The time the entry's writer declared, or None for an entry written before entries carried one."""
+    return entry.get(RECORDED_AT)
+
+
 def _append(study, entry: dict) -> None:
+    entry = {**entry, RECORDED_AT: attempts.now()}  # read through the module, so that a test that freezes `attempts.now` freezes it here too
     contracts.validate(entry)
     position = write_sequence(study) + 1
     artifacts.publish_record(study, f"{JOURNAL_DIR}/{position:06d}.json", entry, role="write_journal")

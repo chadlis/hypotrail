@@ -40,7 +40,7 @@
         "toolReferenceName": "hypotrailStudy",
         "displayName": "Read a Hypotrail Study",
         "userDescription": "Reads one part of a Hypotrail Study or the lessons for one station. The read writes nothing.",
-        "modelDescription": "Reads one part of a Hypotrail Study in the workspace. The default gives the journey pause and a summary. Ask for cards, path, glossary, status or lesson separately. For status, name the top-level fields to read. Without fields it lists the keys and their byte sizes. For lesson, name a station or read the available station titles first. When the pause offers a fold (data_card_fold, quality_fold or card_fold), read it with part fold, the fold, and the fold's write_sequence as at_sequence. To read a pack before a Study exists, give track and omit study. With several Studies, give the absolute path of one Study in this workspace. Each reply is limited to 8,000 bytes. The read writes nothing. When continuing the same chat on a later day, give part resume and the last Write sequence already read for this Study in this conversation as since.",
+        "modelDescription": "Reads one part of a Hypotrail Study in the workspace. The default gives the journey pause and a summary. Ask for cards, path, glossary, status or lesson separately. For status, name the top-level fields to read. Without fields it lists the keys and their byte sizes. For lesson, name a station or read the available station titles first. When the pause offers a fold (data_card_fold, quality_fold or card_fold), read it with part fold, the fold, and the fold's write_sequence as at_sequence. To read a pack before a Study exists, give track and omit study. With several Studies, give the absolute path of one Study in this workspace. Each reply is limited to 8,000 bytes. The read writes nothing. When continuing the same chat on a later day, give part resume and the last Write sequence already read for this Study in this conversation as since. Asked what was done so far, give part audit: one line per write, in write order, with each Decision's author and whether it still applies; when a page gives next_since, read part audit again with it as since.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
@@ -56,7 +56,7 @@
             },
             "part": {
               "type": "string",
-              "enum": ["pause", "cards", "path", "glossary", "status", "lesson", "fold", "resume"],
+              "enum": ["pause", "cards", "path", "glossary", "status", "lesson", "fold", "resume", "audit"],
               "description": "The part to read. Defaults to pause for a Study and lesson for a Track."
             },
             "step": {
@@ -93,7 +93,7 @@
             "since": {
               "type": "integer",
               "minimum": 0,
-              "description": "For part resume, the last Write sequence already read for this Study in this conversation."
+              "description": "For part resume, the last Write sequence already read for this Study in this conversation. For part audit, the next_since of the previous page."
             }
           }
         }
