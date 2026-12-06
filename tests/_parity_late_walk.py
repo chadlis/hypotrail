@@ -150,6 +150,9 @@ STATES = (
     ("18-done", None),
 )
 KEPT_STATES = tuple(state for state, _ in STATES if state != "12b-model_variant-run")
+# The kept states the twin also captured with its What if view open (tests/fixtures/parity/reference-en/*@whatif.json)
+# once the Comparisons are registered.
+WHATIF_STATES = ("14-model_choice-pause", "18-done")
 # The value the chat picks at a sealed choice of the approved twin, whose kept view shows the proposal of that pick.
 SELECTED = {"06-success_criterion-pause": "0.1", "14-model_choice-pause": "linear"}
 # The words the person types in the approved twin (spec v2 §1.4, steps 12 to 14).
@@ -227,12 +230,13 @@ def kept_text(raw: str, study) -> str:
 
 
 def kept_reads(study, state) -> dict:
-    """The two reads kept at a state: `status` and the whole `journey` read, as the panel reads it once the chat picked
-    the state's selected value."""
+    """The reads kept at a state: `status` and the whole `journey` read, as the panel reads it once the chat picked
+    the state's selected value, and at the twin's What if captures the `whatif` part the open drawer reads."""
     picked = ("--step", "current", "--value", SELECTED[state]) if state in SELECTED else ()
     reads = {}
+    whatif = (("whatif", ("journey", "--study", study, "--part", "whatif", "--json")),) if state in WHATIF_STATES else ()
     for name, arguments in (("status", ("status", "--study", study, "--json")),
-                            ("journey", ("journey", "--study", study, "--part", "all", *picked, "--json"))):
+                            ("journey", ("journey", "--study", study, "--part", "all", *picked, "--json")), *whatif):
         code, raw, err = run_cli(*arguments)
         assert code == 0 and err == "", (state, name, raw)
         reads[f"{state}.{name}.out"] = kept_text(raw, study)

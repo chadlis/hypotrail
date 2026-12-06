@@ -35,7 +35,7 @@ _SLOPE_BAND = (0.8, 1.2)
 _STAGE = "diagnostics"
 
 
-def _cell_text(value) -> str:
+def cell_text(value) -> str:
     if value is None or value != value:
         return _MISSING
     if isinstance(value, (float, np.floating)) and float(value).is_integer():
@@ -44,7 +44,7 @@ def _cell_text(value) -> str:
 
 
 def _category_labels(values) -> tuple[np.ndarray, list[str]]:
-    labels = [_cell_text(value) for value in values]
+    labels = [cell_text(value) for value in values]
     counts = Counter(labels)
     if len(counts) > 12:
         kept = {label for label, _ in sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))[:11]}
@@ -99,7 +99,7 @@ def residual_columns(feature_types: Mapping[str, str]) -> tuple[list[str], list[
 
 def residual_groups(column: str, values: list, residual: np.ndarray, numeric: bool) -> dict:
     """Group aligned Development residuals and mark groups below the count threshold."""
-    binned = numeric and len({value for value in values if _cell_text(value) != _MISSING}) > _QUANTILES
+    binned = numeric and len({value for value in values if cell_text(value) != _MISSING}) > _QUANTILES
     if binned:
         labels, edges = _quantile_cut(np.asarray(values, dtype=float))
         bins = list(enumerate(_interval_labels(edges)))
@@ -128,8 +128,8 @@ def _number_words(value: float) -> str:
     return f"{value:.3g}" if abs(value) < 1_000 else f"{value:.0f}"
 
 
-def _period_bands(column: str, values: list, residuals: Mapping[str, np.ndarray], unit: str | None) -> dict:
-    distinct = sorted({value for value in values if _cell_text(value) != _MISSING}, key=lambda value: (str(type(value)), value))
+def period_bands(column: str, values: list, residuals: Mapping[str, np.ndarray], unit: str | None) -> dict:
+    distinct = sorted({value for value in values if cell_text(value) != _MISSING}, key=lambda value: (str(type(value)), value))
     binned = len(distinct) > 12
     binning = None
     if binned:
@@ -163,7 +163,7 @@ def _period_bands(column: str, values: list, residuals: Mapping[str, np.ndarray]
     return {"column": column, "binned": binned, "binning": binning, "groups": groups, "min_group_rows": _SMALL_CELL_ROWS}
 
 
-def _scatter(row_keys, observed: np.ndarray, predicted: np.ndarray, order: np.ndarray) -> dict:
+def scatter(row_keys, observed: np.ndarray, predicted: np.ndarray, order: np.ndarray) -> dict:
     count = len(order)
     if count > _SCATTER_POINTS:
         positions = np.unique(np.linspace(0, count - 1, _SCATTER_POINTS).round().astype(int))
@@ -320,11 +320,11 @@ def development_diagnostics(
     predicted = fitted[candidate]
     residual = residuals[candidate]
     order = np.argsort(predicted, kind="stable")
-    period = [_period_bands(period_column, [row[period_column] for row in rows.values()], residuals, period_unit)] if period_column else []
+    period = [period_bands(period_column, [row[period_column] for row in rows.values()], residuals, period_unit)] if period_column else []
     return {
         "by_feature": [residual_groups(name, values[name], residual, name in numeric) for name in (segments + numeric)[:8]],
         "residuals_by": period,
-        "scatter": _scatter(tuple(rows), target, predicted, order),
+        "scatter": scatter(tuple(rows), target, predicted, order),
         "heteroscedasticity": _heteroscedasticity(predicted, residual, order),
         "linear_checks": _linear_checks(candidate, target, predicted, residual, values, numeric, segments),
     }

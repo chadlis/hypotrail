@@ -33,8 +33,61 @@ def test_the_whatif_part_contains_only_aligned_saved_development_points(assessed
     ]
     assert small
     assert all(set(group) == {"value", "n", "small_cell"} for group in small)
-    assert set(projection) == {"partition", "unit", "observed", "models"}
+    assert set(projection) == {"partition", "unit", "observed", "models", "residuals_by"}
     assert sequence(study) == prefix
+
+
+def test_the_whatif_part_groups_every_models_residuals_by_model_year_as_the_old_view(assessed_study, monkeypatch):
+    study, _, rows, assessments = assessed_study
+    monkeypatch.setattr(step_cards.Evidence, "models_assessments", lambda _: {
+        name: {"id": row["assessment_id"]} for name, row in assessments.items()
+    })
+    projection = command("journey", "--study", study, "--part", "whatif")["whatif"]
+    bands = projection["residuals_by"]
+    assert bands["column"] == "model_year" and not bands["binned"]
+    assert [(group["value"], group["n_rows"]) for group in bands["groups"]] == [("70", 40), ("71", 30), ("72", 30)]
+    for model in projection["models"]:
+        residuals = [observed - predicted for observed, predicted in zip(projection["observed"], model["predicted"])]
+        weighted = sum(group["n_rows"] * group["models"][model["configuration"]]["mean_residual"] for group in bands["groups"])
+        assert weighted / len(rows) == pytest.approx(sum(residuals) / len(rows))
+    # Each model's own residuals: the reference's bands are not the linear model's.
+    means = {name: [group["models"][name]["mean_residual"] for group in bands["groups"]] for name in ("linear", "mean_baseline")}
+    assert means["linear"] != pytest.approx(means["mean_baseline"])
+
+
+def test_each_model_of_the_whatif_part_carries_its_scatter_and_five_largest_errors(assessed_study, monkeypatch):
+    study, _, rows, assessments = assessed_study
+    monkeypatch.setattr(step_cards.Evidence, "models_assessments", lambda _: {
+        name: {"id": row["assessment_id"]} for name, row in assessments.items()
+    })
+    projection = command("journey", "--study", study, "--part", "whatif")["whatif"]
+    by_row = {row["row_id"]: row for row in rows}
+    for model in projection["models"]:
+        scatter = model["scatter"]
+        assert (scatter["n_rows"], scatter["n_shown"]) == (len(rows), len(rows))
+        assert sorted(point["prediction"] for point in scatter["points"]) == sorted(model["predicted"])
+        residuals = sorted((abs(observed - predicted) for observed, predicted in zip(projection["observed"], model["predicted"])),
+                           reverse=True)
+        largest = model["largest"]
+        assert [abs(row["residual"]) for row in largest] == pytest.approx(residuals[:5])
+        for row in largest:
+            source = by_row[row["row_key"]]
+            assert row["observed"] == pytest.approx(source["mpg"])
+            assert row["residual"] == pytest.approx(row["observed"] - row["prediction"])
+            assert list(row["values"]) == sorted(row["values"])
+            assert row["values"]["horsepower"] == str(source["horsepower"]) and row["values"]["origin"] == source["origin"]
+
+
+def test_a_model_year_band_under_the_small_count_bound_keeps_only_its_count():
+    import numpy as np
+
+    from hypotrail.ml.tabular import whatif
+
+    bands = whatif.period_groups("model_year", [70] * 30 + [71] * 5, {"linear": np.ones(35)}, "year (19xx)")
+    assert bands["groups"] == [
+        {"value": "70", "n_rows": 30, "small_count": False, "models": {"linear": {"mean_residual": 1.0}}},
+        {"value": "71", "n_rows": 5, "small_count": True},
+    ]
 
 
 def test_a_marked_assessment_is_refused_before_any_prediction_lookup(assessed_study, monkeypatch):

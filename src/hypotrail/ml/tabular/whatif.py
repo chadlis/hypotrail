@@ -115,31 +115,72 @@ def draft(record: Mapping, name: str, unit: str) -> dict | None:
     }
 
 
+def period_groups(column: str, values: list, residuals: Mapping[str, np.ndarray], unit: str | None) -> dict:
+    """The mean residual of each model by period band; a band under the small-count bound keeps its count only."""
+    bands = diagnostics.period_bands(column, values, residuals, unit)
+    for group in bands["groups"]:
+        if group["small_count"]:
+            del group["models"]
+        else:
+            group["models"] = {name: {"mean_residual": errors["mean_residual"]} for name, errors in group["models"].items()}
+    return bands
+
+
+# The old engine's number of largest errors shown per model (diagnostics.py MAX_EXAMPLES at 4ef4925).
+_LARGEST = 5
+
+
+def _written(value):
+    """A cell as the old engine wrote it in the largest errors: None when missing, an integer without its decimal point."""
+    return None if value is None or value != value else diagnostics.cell_text(value)
+
+
 def _groups(study, spec, workload, digest, ids, observed, models):
     declaration = canonical.loads(artifacts.read_verified(study, workload))
     columns = declaration["columns"]
     feature_types = {name: column["type"] for name, column in columns.items() if column["role"] == "feature"}
     segments, numeric = diagnostics.residual_columns(feature_types)
     features = (segments + numeric)[:8]
+    periods = [name for name, column in columns.items() if column["role"] == "time"]
+    period = periods[0] if len(periods) == 1 else None
+    read = features + [period] if period else features
     try:
         export = development.project(study, spec, declaration, expected_digest=digest)
         if set(export.ids) != set(ids):
             raise IntegrityError("DATA_INTEGRITY", "The replay and development groups use different rows.", stage=_STAGE)
-        rows = export.cells(tuple(ids), tuple(features))
+        rows = export.cells(tuple(ids), tuple(read))
     except IntegrityError as error:
         if error.code == "DATA_MISSING":
-            return
+            return None
         raise
-    values = {name: [item[name] for item in rows] for name in features}
+    values = {name: [item[name] for item in rows] for name in read}
+    target = np.asarray(observed, dtype=float)
+    residuals = {}
     for model in models:
-        residuals = np.asarray(observed) - np.asarray(model["predicted"])
-        by_feature = [diagnostics.residual_groups(name, values[name], residuals, name in numeric) for name in features]
+        predicted = np.asarray(model["predicted"], dtype=float)
+        residual = residuals[model["configuration"]] = target - predicted
+        by_feature = [diagnostics.residual_groups(name, values[name], residual, name in numeric) for name in features]
         for feature in by_feature:
             for group in feature["groups"]:
                 if group["small_cell"]:
                     del group["mean_residual"]
                     del group["mae"]
         model["by_feature"] = by_feature
+        shown = diagnostics.scatter(ids, target, predicted, np.argsort(predicted, kind="stable"))
+        model["scatter"] = {
+            "n_rows": shown["n_rows"], "n_shown": shown["n_shown"], "sampling": shown["sampling"],
+            "points": [{"prediction": point["prediction"], "observed": point["observed"]} for point in shown["points"]],
+        }
+        model["largest"] = [{
+            "row_key": ids[index], "observed": float(target[index]), "prediction": float(predicted[index]),
+            "residual": float(residual[index]),
+            "values": {name: _written(values[name][index]) for name in sorted(features)},
+        } for index in np.argsort(-np.abs(residual), kind="stable")[:_LARGEST]]
+    if period is None:
+        return None
+    # As the diagnostics read the period column: an integer column's values as integers.
+    years = [int(value) if columns[period]["type"] == "integer" and value is not None else value for value in values[period]]
+    return period_groups(period, years, residuals, columns[period].get("unit"))
 
 
 def read(study: Path, assessments: Mapping[str, str], *, unit: str) -> dict | None:
@@ -183,6 +224,7 @@ def read(study: Path, assessments: Mapping[str, str], *, unit: str) -> dict | No
             raise IntegrityError("DATA_INTEGRITY", "The development Assessments do not share the same targets.", stage=_STAGE)
         observed, ids = current, current_ids
         models.append({"configuration": name, "predicted": predicted})
+    bands = None
     if len(digests) == 1 and (digest := next(iter(digests))):
-        _groups(study, spec, workload, digest, ids, observed, models)
-    return {"partition": DEV, "unit": unit, "observed": observed, "models": models}
+        bands = _groups(study, spec, workload, digest, ids, observed, models)
+    return {"partition": DEV, "unit": unit, "observed": observed, "models": models, "residuals_by": bands}

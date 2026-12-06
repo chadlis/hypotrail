@@ -4,9 +4,11 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vm from "node:vm";
 import { startChrome } from "./chrome";
-import { SCREENS, keptState, twin } from "./parity-harness";
+import {
+  KEPT_READS, SCREENS, compare, excluding, hasClass, keptState, tag, twin, value, type DomRecord, type Span,
+} from "./parity-harness";
 import { activate } from "../src/extension";
-import { learnPage } from "./journey-learn";
+import { learnPage, project } from "./journey-learn";
 import { livePage, until } from "./journey-live";
 import { keptObject, panelOf, runCommand, success, workspace } from "./panel-harness";
 import { recorder } from "./recorder";
@@ -36,28 +38,31 @@ test("the What if drawer reads once and changing models redraws saved prediction
         id: "comparison-linear", level: 0.95, mae: {point: 0, low: 0, high: 0.5},
         difference: {point: -1, low: -1, high: -0.5},
       }, by_feature: [{column: "weight", groups: [{value: "1800", n: 2, mean_residual: 0, mae: 0},
-        {value: "2400", n: 1, small_cell: true}]}] },
+        {value: "2400", n: 1, small_cell: true}]}], scatter: { n_rows: 2, n_shown: 2, points: [] }, largest: [] },
     ],
+    residuals_by: { column: "model_year", groups: [{ value: "70", n_rows: 40, small_count: false,
+      models: { linear: { mean_residual: 0 }, mean_baseline: { mean_residual: 0 } } }, { value: "71", n_rows: 2, small_count: true }] },
   } }]);
-  await until(page.evaluate, `${drawer}?.querySelector('[data-paired-mae]')`);
-  assert.match(await page.evaluate(`${drawer}.querySelector('[data-paired-mae]').textContent`), /Paired difference of MAE/);
-  assert.match(await page.evaluate(`${drawer}.querySelector('[data-grouped-residuals]').textContent`), /weight.*1800/);
+  await until(page.evaluate, `${drawer}?.querySelector('[data-errors] [data-delta-sentence]')`);
+  assert.match(await page.evaluate(`${drawer}.querySelector('[data-errors]').textContent`), /Paired difference of MAE/);
+  assert.match(await page.evaluate(`${drawer}.querySelector('[data-figure="residual-by-feature"]').textContent`), /weight.*1800/);
   // A small group draws its label with the catalog's small-cell word (#584: it used to stop the drawer).
   assert.equal(await page.evaluate(`${drawer}.textContent.includes("could not be read")`), false);
-  assert.ok(await page.evaluate(`${drawer}.querySelector('[data-bias="weight"] [data-small="true"] text')`));
+  assert.ok(await page.evaluate(`${drawer}.querySelector('[data-bias="model_year"] [data-small="true"] text')`));
   assert.equal(await page.evaluate(`${drawer}.textContent.includes("Ask the agent to propose this model")`), false);
-  await page.evaluate(`${drawer}.querySelector('input[value="1"]').click()`);
-  await until(page.evaluate, `${drawer}.querySelector('[data-replay-summary]').textContent.includes("1.00")`);
-  assert.match(await page.evaluate(`${drawer}.querySelector('[data-paired-mae]')?.textContent`), /Paired difference of MAE/);
-  await page.evaluate(`${drawer}.querySelector('input[value="0"]').click()`);
+  await page.evaluate(`${drawer}.querySelector('[data-model-selector] input[value="1"]').click()`);
+  await until(page.evaluate, `${drawer}.querySelector('[data-residuals]').textContent.includes("1.00")`);
+  assert.match(await page.evaluate(`${drawer}.querySelector('[data-errors]')?.textContent`), /Paired difference of MAE/);
+  await page.evaluate(`${drawer}.querySelector('[data-model-selector] input[value="0"]').click()`);
   await page.deliver([{ v: 2, type: "view_data", view: "whatif", revision: study.write_sequence, model: {
     partition: "dev", unit: "mpg", observed: [2, 4], models: [
-      { configuration: "mean_baseline", predicted: [3, 3],
-        by_feature: [{column: "weight", groups: [{value: "1750", n: 2, mean_residual: 0, mae: 1}]}] },
+      { configuration: "mean_baseline", predicted: [3, 3] },
       { configuration: "linear", predicted: [2, 4], comparison: { id: "comparison-linear" },
         draft: { proposable: true, restatement: "Adopt the linear model.", rationale: "The development comparison.",
           note: "Draft only: nothing was recorded. Proposing creates a proposal, not a decision." } },
     ],
+    residuals_by: { column: "model_year", groups: [{ value: "1975", n_rows: 40, small_count: false,
+      models: { linear: { mean_residual: 0 }, mean_baseline: { mean_residual: 1 } } }] },
   } }]);
   await until(page.evaluate, `${drawer}?.querySelector('[data-draft-restatement]')`);
   assert.match(await page.evaluate(`${drawer}.querySelector('[data-draft-restatement]').textContent`), /Adopt the linear model/);
@@ -71,11 +76,11 @@ test("the What if drawer reads once and changing models redraws saved prediction
   }
   assert.equal(await page.evaluate(`getComputedStyle(${drawer}.querySelector('.ht-wi-icon')).fontWeight`), "600");
   const count = await page.evaluate("window.posted.length");
-  assert.match(await page.evaluate(`${drawer}.querySelector('[data-replay-summary]').textContent`), /0\.00/);
-  await page.evaluate(`${drawer}.querySelector('input[value="1"]').click()`);
-  await until(page.evaluate, `${drawer}.querySelector('[data-replay-summary]').textContent.includes("1.00")`);
+  assert.match(await page.evaluate(`${drawer}.querySelector('[data-residuals]').textContent`), /0\.00/);
+  await page.evaluate(`${drawer}.querySelector('[data-model-selector] input[value="1"]').click()`);
+  await until(page.evaluate, `${drawer}.querySelector('[data-residuals]').textContent.includes("1.00")`);
   assert.equal(await page.evaluate("window.posted.length"), count);
-  assert.match(await page.evaluate(`${drawer}.querySelector('[data-grouped-residuals]').textContent`), /1750/);
+  assert.match(await page.evaluate(`${drawer}.querySelector('[data-bias="model_year"]').textContent`), /1975.*\+1\.00 mpg/);
   assert.equal(await page.evaluate(`${drawer}.textContent.includes("Ask the agent to propose this model")`), false);
 });
 
@@ -97,7 +102,7 @@ test("a refused What if read can be retried inside the open drawer", async (t) =
       { configuration: "ridge_nested_cv", predicted: [3, 4], comparison: { id: "comparison-ridge" } },
     ],
   } }]);
-  await until(page.evaluate, `document.querySelector('[data-drawer=whatif] [data-replay-summary]')`);
+  await until(page.evaluate, `document.querySelector('[data-drawer=whatif] [data-residuals]')`);
   assert.equal(await page.evaluate(`document.querySelector('[data-retry-whatif]') === null`), true);
   assert.match(await page.evaluate(`document.querySelector('[data-model-selector]').textContent`), /ridge variant/);
 });
@@ -171,10 +176,10 @@ test("the open drawer reads the What if part through the host, and changing mode
   const drawer = `document.querySelector('[data-drawer="whatif"]')`;
   await until(page.evaluate, `${drawer}?.querySelector('summary')`);
   await page.evaluate(`${drawer}.querySelector('summary').click()`);
-  await until(page.evaluate, `${drawer}.querySelector('[data-replay-summary]')`);
+  await until(page.evaluate, `${drawer}.querySelector('[data-residuals]')`);
   const reads = calls.filter(({ args }) => args.includes(`--study=${study}`) && args.includes("--part=whatif"));
   assert.equal(reads.length, 1);
-  const shown = `${drawer}.querySelector('[data-replay-summary]').getAttribute('data-residuals')`;
+  const shown = `${drawer}.querySelector('[data-residuals]').getAttribute('data-residuals')`;
   assert.equal(await page.evaluate(shown), "linear");
   const started = calls.length;
   await page.evaluate(`${drawer}.querySelector('input[value="1"]').click()`);
@@ -188,6 +193,46 @@ test("the What if copy is the Track catalog's panel.whatif, word for word", () =
   const Hypotrail: Record<string, any> = { copy: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../journey-media/copy/whatif.js"), "utf8"), { Hypotrail });
   assert.deepEqual(JSON.parse(JSON.stringify(Hypotrail.copy.whatif)), catalog.data.panel.whatif);
+});
+
+test("the residual explorer redraws the chosen configuration locally and shows no value for a group under 30 rows", async (t) => {
+  const address = await startChrome(t);
+  assert.ok(address);
+  const study = keptState("14-model_choice-pause");
+  const page = await learnPage(t, address, study, { mount: false });
+  const drawer = `document.querySelector('[data-drawer="whatif"]')`;
+  await page.evaluate(`${drawer}.querySelector('summary').click()`);
+  await until(page.evaluate, `window.posted.some(message => message.type === "load" && message.view === "whatif")`);
+  const explored = (predicted: number[], mean: number) => ({
+    predicted, scatter: { n_rows: 2, n_shown: 2, points: predicted.map((prediction, index) => ({ prediction, observed: [2, 4][index] })) },
+    by_feature: [{ column: "weight", binned: true, groups: [{ value: "(1500, 1800]", n: 40, mean_residual: mean, mae: 1 },
+      { value: "(1800, 2400]", n: 3, small_cell: true }] }],
+    largest: [{ row_key: "row-7", observed: 4, prediction: predicted[1], residual: 4 - predicted[1], values: { weight: "1900" } }],
+  });
+  await page.deliver([{ v: 2, type: "view_data", view: "whatif", revision: study.write_sequence, model: {
+    partition: "dev", unit: "mpg", observed: [2, 4], models: [
+      { configuration: "mean_baseline", predicted: [3, 3] },
+      { configuration: "linear", comparison: { id: "comparison-linear" }, ...explored([2, 3], 0.5) },
+      { configuration: "ridge_nested_cv", comparison: { id: "comparison-ridge" }, ...explored([1, 3.5], -0.25) },
+    ],
+  } }]);
+  await until(page.evaluate, `${drawer}.querySelector('[data-residuals]')`);
+  const labels = `[...${drawer}.querySelectorAll('[data-tab-configuration] label')].map((label) => label.textContent)`;
+  assert.deepEqual(await page.evaluate(labels), ["Linear model", "Ridge variant"]);
+  const rows = `[...${drawer}.querySelectorAll('[data-figure="residual-by-feature"] [data-dot-row]')]`;
+  // The group under the small-count bound keeps its label, with no point and no value.
+  assert.deepEqual(await page.evaluate(`${rows}.map((row) => [row.querySelector('.ht-lab').textContent,
+    row.querySelector('.ht-pt') !== null, row.querySelector('.ht-val').textContent])`),
+  [["(1500, 1800]", true, "+0.50 mpg"], ["(1800, 2400]", false, ""]]);
+  assert.match(await page.evaluate(`${drawer}.querySelector('[data-largest]').textContent`), /linear model.*row-7.*4\.00.*3\.00.*\+1\.00.*1900/);
+  const count = await page.evaluate("window.posted.length");
+  await page.evaluate(`${drawer}.querySelector('[data-tab-configuration] input[value="1"]').click()`);
+  await until(page.evaluate, `${drawer}.querySelector('[data-figure="observed-predicted"]').getAttribute('data-model') === "ridge_nested_cv"`);
+  assert.match(await page.evaluate(`${drawer}.querySelector('[data-figure="residual-by-feature"]').textContent`), /ridge variant.*-0\.25 mpg/);
+  assert.match(await page.evaluate(`${drawer}.querySelector('[data-largest]').textContent`), /ridge variant.*\+0\.50/);
+  // The sandbox keeps the model it shows, and no read or process starts.
+  assert.equal(await page.evaluate(`${drawer}.querySelector('[data-residuals]').getAttribute('data-residuals')`), "linear");
+  assert.equal(await page.evaluate("window.posted.length"), count);
 });
 
 test("the open drawer names the models with the catalog's fits, as the twin's What if surface does", async (t) => {
@@ -210,4 +255,71 @@ test("the open drawer names the models with the catalog's fits, as the twin's Wh
   await until(page.evaluate, `document.querySelector('[data-drawer="whatif"] [data-model-selector]')`);
   const labels = await page.evaluate(`[...document.querySelectorAll('[data-drawer="whatif"] [data-model-selector] label')].map((label) => label.textContent)`);
   assert.deepEqual(labels, expected);
+});
+
+// The open drawer's body against the twin's What if view, from the residual explorer's heading to its notion card (the twin's
+// view also has the editor tab's own heading, and the page's live region after it). The parts each side draws from its own rows
+// are cut from both lists: the points, bars and axes of each chart, its values table, and the rows of the largest errors. What
+// remains is compared element by element, with each text's numbers and the result ID of the draft's rationale left aside: the
+// kept read is the walk's synthetic Study, not the twin's Auto MPG rows.
+const DRAWN: Span[] = [
+  { from: tag("svg"), until: hasClass("ht-figure-tools") },
+  { from: value("data-chart"), until: hasClass("ht-figure-tools") },
+  { from: hasClass("ht-values"), until: value("data-reading") },
+  { from: tag("thead"), until: hasClass("ht-whatif") },
+];
+
+// The box plot's conclusion ends with the sentence its own whiskers select (media/copy/lesson.ts `concl.boxTail`).
+const WHISKERS = / (The upper whisker is longer: a tail of high values|The lower whisker is longer: a tail of low values|The two whiskers are of similar length)\.$/;
+
+function comparable(records: DomRecord[]): DomRecord[] {
+  // A group's label is data, as a figure is: a conclusion naming the highest and the lowest group is compared without them.
+  const labels = records.filter((record) => record.classes.includes("ht-label") || record.classes.includes("ht-lab"))
+    .map((record) => record.text).filter(Boolean).sort((a, b) => b.length - a.length);
+  return excluding(records, DRAWN).map((record) => ({
+    ...record,
+    text: (record.data.includes("data-concl") ? labels.reduce((text, label) => text.split(label).join("(group)"), record.text) : record.text)
+      .replace(/\(result [0-9a-f]{8}\)/, "(result ID)").replace(/\+(?=\d)/g, "").replace(WHISKERS, " (whiskers)."),
+  }));
+}
+
+// A paragraph the #589 rule lists as bullets (row G-38) is folded back into its own sentence before the projection.
+const FOLD = `document.querySelectorAll('[data-drawer="whatif"] p[data-listed]').forEach((paragraph) => {
+  const leads = [...paragraph.querySelectorAll(':scope > .ht-listlead')].map((span) => span.textContent);
+  const items = [...paragraph.querySelectorAll(':scope > ul > li')].map((item) => item.textContent);
+  const head = paragraph.firstElementChild.classList.contains('ht-listlead') ? leads.shift() : '';
+  paragraph.textContent = [head, items.join('; '), ...leads].filter(Boolean).join(' ');
+  paragraph.removeAttribute('data-listed');
+})`;
+
+test("the open drawer body is the twin's What if view element by element, beside the walk's own figures", async (t) => {
+  const address = await startChrome(t);
+  assert.ok(address);
+  const references = path.join(__dirname, "../../../../tests/fixtures/parity/reference-en");
+  for (const state of ["14-model_choice-pause", "18-done"]) {
+    const { elements }: { elements: DomRecord[] } = JSON.parse(fs.readFileSync(path.join(references, `${state}@whatif.json`), "utf8"));
+    const reference = elements.slice(elements.findIndex((record) => record.tag === "h2"),
+      elements.findIndex((record) => record.classes.includes("ht-live")));
+    const read = keptState(state);
+    const whatif = JSON.parse(fs.readFileSync(path.join(KEPT_READS, `${state}.whatif.out`), "utf8")).whatif;
+    const page = await learnPage(t, address, read, { mount: false });
+    await page.evaluate(`document.querySelector('[data-drawer="whatif"] summary').click()`);
+    await until(page.evaluate, `window.posted.some(message => message.type === 'load' && message.view === 'whatif')`);
+    await page.deliver([{ v: 2, type: "view_data", view: "whatif", revision: read.write_sequence, model: whatif }]);
+    await until(page.evaluate, `document.querySelector('[data-drawer="whatif"] [data-residuals]')`);
+    await page.evaluate(FOLD);
+    const drawn: DomRecord[] = await page.evaluate(project('[data-drawer="whatif"]'));
+    const body = drawn.slice(drawn.findIndex((record) => record.tag === "h2"));
+    const differences = compare(comparable(body), comparable(reference)).filter((difference) => difference.check !== "number");
+    assert.deepEqual(differences, [], state);
+    // The largest errors name the row, its observed and predicted values and its residual, then the model's columns by name.
+    const linear = whatif.models.find((model: { configuration: string }) => model.configuration === "linear");
+    const headings = (records: DomRecord[]) => {
+      const table = records.slice(records.findIndex((record) => record.classes.includes("ht-largest")));
+      return table.slice(0, table.findIndex((record) => record.tag === "tbody")).filter((record) => record.tag === "th").map((record) => record.text);
+    };
+    assert.deepEqual(headings(body).slice(0, 4), headings(reference).slice(0, 4));
+    assert.deepEqual(headings(body).slice(4), Object.keys(linear.largest[0].values).sort());
+    assert.equal(body.filter((record) => record.tag === "td" && record.classes.includes("ht-mono")).length, linear.largest.length);
+  }
 });
