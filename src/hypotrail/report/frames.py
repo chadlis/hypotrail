@@ -24,8 +24,10 @@ def _bins(bins, stage: str) -> list[dict]:
 
 
 def _board(columns) -> list[dict]:
-    keys = ("name", "group", "known_at", "state", "reason", "kept", "changed")
-    return [{key: column.get(key) for key in keys if key in column} for column in columns or () if isinstance(column, dict)]
+    # A board names its column under "name", a verdicts table under "column", as the lesson page reads them.
+    keys = ("group", "known_at", "state", "reason", "kept", "changed", "text")
+    return [{"column": column.get("name") or column.get("column"), **{key: column[key] for key in keys if key in column}}
+            for column in columns or () if isinstance(column, dict)]
 
 
 def _per_fold(configurations) -> list[dict]:

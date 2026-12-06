@@ -157,6 +157,12 @@ def test_the_notebook_carries_the_reached_chapters_the_plan_and_runs_at_every_st
     drawn = sum(1 for card in reached for question in card["questions"] if notebook.frames.frame(question)[1])
     assert text.count("draw(_frame, _question") == sum(len(card["questions"]) for card in reached)
     assert (drawn > 0) == (state != "01-discover_data")
+    # A verdicts table names its column under "column", a board under "name": each row keeps the column it is about.
+    for card in reached:
+        for question in card["questions"]:
+            if question["chart"] in ("variables_board", "moment_timeline", "verdicts_table"):
+                rows, _ = notebook.frames.frame(question)
+                assert rows and all(row["column"] for row in rows), question["id"]
 
 
 def test_the_lesson_page_says_where_the_study_stands_and_which_chapters_wait():

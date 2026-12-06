@@ -47,8 +47,8 @@ async function checked(input: DeliverInput): Promise<{ study: string; kind: Kind
 }
 
 function opening(kind: Kind, out: string): string {
-  if (kind === "lesson") return `Open it in a browser: ${vscode.Uri.file(out).toString()} An open page reloads by itself, so it follows the page written again after each step.`;
-  return `Open it with Marimo, which Hypotrail does not install: marimo edit --watch ${JSON.stringify(out)} (or uvx marimo edit --sandbox --watch ${JSON.stringify(out)}, which installs pandas and Altair for it). With --watch, the open notebook follows the file written again after each step.`;
+  if (kind === "lesson") return `Open it in a browser: ${vscode.Uri.file(out).toString()} Reload an open page after a step to see the page written again.`;
+  return `Open it with Marimo, which Hypotrail does not install: marimo edit --watch ${JSON.stringify(out)} (or uvx marimo edit --sandbox --watch ${JSON.stringify(out)}, which installs pandas and Altair for it). With --watch, the open notebook follows the file written again after each step; keep notes in a copy of it.`;
 }
 
 function response(kind: Kind, out: string, outcome: Outcome): string {

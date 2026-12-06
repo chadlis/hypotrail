@@ -23,7 +23,10 @@ from hypotrail.report.marimo import Cell, literal, markdown, source
 SETUP = Cell("import json\n\nimport marimo as mo", (), ("json", "mo"))
 # The notebook reads its frozen data with pandas and draws it with Altair, the libraries a data scientist uses with Marimo.
 NOTEBOOK_SETUP = Cell("import json\n\nimport altair as alt\nimport marimo as mo\nimport pandas as pd", (), ("alt", "json", "mo", "pd"))
-NOTES = markdown("## Your notes\n\nWrite your observations here. Hypotrail does not read this notebook.")
+# The notebook the chat writes again after each step: a note typed in it would be moved aside at the next step.
+FOLLOWED_NOTES = markdown("## Your notes\n\nThe chat writes this file again after each step, so keep your notes and "
+                          "your own cells in a copy of it (File, then Save as): a copy is never written again. If you "
+                          "edit this file, the next write keeps your version beside it, as NAME.user-edits-N.py.")
 # The inline script metadata (PEP 723) that `uvx marimo edit --sandbox` reads to install what the notebook imports.
 DEPENDENCIES = ("altair", "marimo", "pandas")
 
@@ -157,7 +160,6 @@ def render_notebook(journey: dict, copy: dict, data: dict | None) -> tuple[bytes
             'mo.vstack([columns, sample.head(8) if len(sample) else mo.md("The data card\'s sample is not recorded yet.")])',
             ("STUDY", "mo", "pd"), ("columns", "sample"),
         ),
-        Cell('sample.describe() if len(sample) else mo.md("")', ("mo", "sample")),
     ]
     for chapter in chapters:
         lead = f"# {chapter['title']}\n\n{chapter['intro']}"
@@ -179,7 +181,7 @@ def render_notebook(journey: dict, copy: dict, data: dict | None) -> tuple[bytes
         markdown("## The cited values\n\nEach value the steps cite, with the record it comes from. "
                  "`VALUES` holds them as a DataFrame for your own cells."),
         Cell('VALUES = pd.DataFrame(STUDY["values"])\nVALUES', ("STUDY", "pd"), ("VALUES",)),
-        NOTES,
+        FOLLOWED_NOTES,
     ]
     header = _header("Study notebook", journey["write_sequence"], dependencies=DEPENDENCIES)
     return source(cells, header=header), cited
@@ -265,5 +267,5 @@ def render_workbench(journey: dict, whatif: dict | None, copy: dict) -> tuple[by
     else:
         cells.append(markdown("No predictions are recorded yet: the Models step records them. "
                               "Generate the workbench again after it."))
-    cells.append(NOTES)
+    cells.append(FOLLOWED_NOTES)
     return source(cells, header=_header("workbench", journey["write_sequence"])), set()
