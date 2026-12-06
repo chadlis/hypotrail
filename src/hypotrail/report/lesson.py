@@ -243,21 +243,54 @@ def _verdict(claim: dict, cards: dict, template: str, cited: set[str]) -> str:
     return "" if any(char.isdecimal() for char in text) else escape(text)
 
 
-def render(journey: dict, copy: dict) -> tuple[bytes, set[str]]:
-    """Use the English lesson narrative and the evidence available at the captured Write sequence."""
+STYLE = (
+    'body{font:1rem/1.5 system-ui;max-width:48rem;margin:auto;padding:2rem}'
+    'dt{font-weight:bold}dd{margin:0 0 1rem}section{margin:1rem 0}'
+    'figure{margin:1.5rem 0}svg{width:100%;height:auto;max-height:24rem}svg rect,.model-error{fill:#31766f}'
+    '.reference-error{fill:#f2a65a;stroke:#583015}.validation{fill:#b48631}.training{fill:#9ca5a6}svg line{stroke:currentColor}svg text{font-size:.85rem}'
+    'table{border-collapse:collapse}th,td{border-bottom:1px solid;padding:.25rem .75rem;text-align:left}'
+)
+NOT_REACHED = "Not reached yet: this chapter fills in when the Study reaches {steps}. Generate the report again then."
+
+
+def progress(journey: dict) -> str:
+    """Where the Study stands when the page is written: its current step of the plan, or the end of the plan."""
+    steps = journey.get("steps") or {}
+    names = {item.get("step"): item.get("name") for item in steps.get("list") or () if isinstance(item, dict)}
+    current, total = steps.get("current"), steps.get("total")
+    if isinstance(current, dict) and type(current.get("n")) is int and type(total) is int:
+        return f"Written at step {current['n']} of {total}: {names.get(current.get('step')) or current.get('step')}."
+    if names and all(item.get("state") == "done" for item in steps.get("list") or () if isinstance(item, dict)):
+        return "Written after the last step of the plan."
+    return ""
+
+
+def chapters(journey: dict, copy: dict, cited: set[str]) -> list[dict]:
+    """The nine chapters with the figures of the steps the Study has reached; a chapter not reached yet says so."""
     lesson = copy["lesson"]
     labels = lesson["ui"]
     narrative = copy["report"]["narrative"]["chapters"]
     cards = {card["step"]: card for card in journey["cards"]["steps"] if card["state"] != "upcoming"}
-    cited = set()
-    chapters = []
+    names = {card["step"]: card.get("name") or card["step"] for card in journey["cards"]["steps"]}
+    found = []
     for index, steps in enumerate(_STEPS, 1):
         chapter = f"ch{index}"
-        intro = escape(lesson["chapters"][chapter]["intro"]["en"])
-        heading = escape(narrative[chapter]["title"])
         figures = "".join(_figures(cards[step], labels, cited) for step in steps if step in cards)
-        chapters.append(f'<section id="{chapter}"><h2>{heading}</h2><p>{intro}</p>{figures}</section>')
-    title = escape(labels["h1"]["en"])
+        waiting = ", ".join(names.get(step, step) for step in steps)
+        found.append({
+            "id": chapter, "steps": steps, "title": narrative[chapter]["title"], "intro": lesson["chapters"][chapter]["intro"]["en"],
+            "figures": figures, "reached": bool(figures),
+            "html": (f'<section id="{chapter}"><h2>{escape(narrative[chapter]["title"])}</h2>'
+                     f'<p>{escape(lesson["chapters"][chapter]["intro"]["en"])}</p>'
+                     + (figures or f'<p data-not-reached="{chapter}"><em>{escape(NOT_REACHED.format(steps=waiting))}</em></p>')
+                     + "</section>"),
+        })
+    return found
+
+
+def closing(journey: dict, copy: dict, cited: set[str]) -> str:
+    """The exploratory warning and the recorded verdict, when the Study has them."""
+    cards = {card["step"]: card for card in journey["cards"]["steps"] if card["state"] != "upcoming"}
     claim = journey.get("claims") or {}
     conclusion = claim.get("conclusion") or {}
     revision = journey.get("criterion_revision") or {}
@@ -267,16 +300,20 @@ def render(journey: dict, copy: dict) -> tuple[bytes, set[str]]:
         if note := revision.get("note"):
             warning += f"<p>{escape(note)}</p>"
     verdict = _verdict(claim, cards, copy["conclusion_verdict"], cited)
-    closing = warning + (f"<p>{verdict}</p>" if verdict else "")
-    content = "".join(chapters)
+    return warning + (f"<p>{verdict}</p>" if verdict else "")
+
+
+def render(journey: dict, copy: dict) -> tuple[bytes, set[str]]:
+    """Use the English lesson narrative and the evidence available at the captured Write sequence."""
+    title = escape(copy["lesson"]["ui"]["h1"]["en"])
+    cited = set()
+    content = "".join(chapter["html"] for chapter in chapters(journey, copy, cited))
+    where = progress(journey)
+    lead = f'<p data-progress="">{escape(where)}</p>' if where else ""
     document = (
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        f'<title>{title}</title><style>body{{font:1rem/1.5 system-ui;max-width:48rem;margin:auto;padding:2rem}}'
-        'dt{font-weight:bold}dd{margin:0 0 1rem}section{margin:1rem 0}'
-        'figure{margin:1.5rem 0}svg{width:100%;height:auto;max-height:24rem}svg rect,.model-error{fill:#31766f}'
-        '.reference-error{fill:#f2a65a;stroke:#583015}.validation{fill:#b48631}.training{fill:#9ca5a6}svg line{stroke:currentColor}svg text{font-size:.85rem}'
-        'table{border-collapse:collapse}th,td{border-bottom:1px solid;padding:.25rem .75rem;text-align:left}</style>'
-        f'<main><h1>{title}</h1>{content}{closing}</main></html>'
+        f'<title>{title}</title><style>{STYLE}</style>'
+        f'<main><h1>{title}</h1>{lead}{content}{closing(journey, copy, cited)}</main></html>'
     )
     return document.encode("utf-8"), cited

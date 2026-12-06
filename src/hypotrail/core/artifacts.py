@@ -142,6 +142,18 @@ def replace_atomically(target: Path, data: bytes) -> None:
     _fsync_dir(target.parent)
 
 
+def create_exclusively(target: Path, data: bytes) -> None:
+    """Write `data` to `target` only when no file is there (`FileExistsError` otherwise), flush and fsync it, then fsync the folder.
+
+    The path is not checked against the Study. It keeps a person's copy of a file that `report` is about to replace (#590)."""
+    target = Path(target)
+    with open(target, "xb") as handle:
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
+    _fsync_dir(target.parent)
+
+
 def _rename_new_directory(source: Path, target: Path) -> None:
     """Rename a directory without replacing a destination created by another process."""
     native = ctypes.CDLL(None, use_errno=True)
