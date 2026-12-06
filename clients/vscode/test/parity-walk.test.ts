@@ -30,7 +30,8 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 async function replayed(t: TestContext) {
   const { studies: [study] } = workspace(t, ["study"]);
   const calls = recorder(t, ...CALLS.map((call) => exit(call.exit, call.stdout)));
-  stub.state.warningChoice = "Open the final test";
+  // The person answers each of the extension's modals with its button: Model choice, the final test and Conclusion.
+  stub.state.warningChoice = (_message, _options, button) => button as string;
   const walk = await walkChat(invoke, study);
   const args = calls.map((call) => call.args.slice(FIRST.length).map((argument) => argument.replace(study, "SCRATCH").replace(UUID, "UUID")));
   return { walk, args };
@@ -61,9 +62,18 @@ test("the scripted guide's chat equals the English twin's through the fourteen s
   });
   assert.ok(end?.endsWith(`\n\n${END_QUESTION}`), end);
   assert.equal(walk.stream.filter((item) => item.kind === "explain").length, 8);
-  // The final test opens only through the extension's own modal (spec v2 §4.2).
+  // The final test opens only through the extension's own modal (spec v2 §4.2). Model choice and Conclusion, the person's alone,
+  // are recorded through it too, naming the step and the engine's words for the value.
   assert.deepEqual(stub.callsOf("showWarningMessage").map(({ args: argv }) => argv), [
+    ["Record your decision at Step 12/14 · Model choice?", { modal: true, detail: [
+      "You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows.",
+      "Yes, I adopt the linear model, because it is the simplest within one standard error of the best.",
+    ].join("\n") }, "Record"],
     ["Open the final test once, for linear?", { modal: true }, "Open the final test"],
+    ["Record your decision at Step 14/14 · Conclusion?", { modal: true, detail: [
+      "You adopt the linear model: on the final test it is off by 5.80 mpg on average and the criterion fixed in advance is met, with its limits.",
+      "Yes, I adopt the linear model, because the criterion fixed in advance is met on the final test, with its limits.",
+    ].join("\n") }, "Record"],
   ]);
   // Each run report ends with its details line (B4 of §4.5): the models, the variants and the final test.
   assert.equal(walk.details.length, 3);

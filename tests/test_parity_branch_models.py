@@ -64,9 +64,17 @@ def test_each_other_model_is_recorded_with_its_restatement(walks):
     assert recorded(walks["ebm"][0], "model_choice")["question"] == f"Choose the Explainable Boosting Machine.\n\n{CLOSED}"
     # Choosing the reference leaves the final test sealed: no Decision opens it, and the extension asks nothing.
     copy, walked = walks["mean_baseline"]
-    assert [row for row in write_journal.entries(copy) if "final_test" in str(row)] == [] and walked["modals"] == []
+    assert [row for row in write_journal.entries(copy) if "final_test" in str(row)] == [] and _opening_modals(walked) == []
     for model in ("ridge_nested_cv", "ebm"):
-        assert walks[model][1]["modals"] == [[f"Open the final test once, for {model}?", {"modal": True}, "Open the final test"]]
+        assert _opening_modals(walks[model][1]) == [[f"Open the final test once, for {model}?", {"modal": True}, "Open the final test"]]
+    # Model choice and Conclusion are recorded through the extension's own modal, on every path.
+    for model, (_, walked) in walks.items():
+        steps = [message.rsplit(" · ", 1)[1] for message, shown, button in walked["modals"] if button == "Record" and shown["modal"]]
+        assert steps == ["Model choice?", "Conclusion?"], model
+
+
+def _opening_modals(walked):
+    return [modal for modal in walked["modals"] if modal[2] == "Open the final test"]
 
 
 # The pause messages whose read gives no position line: #504 item 1, pinned (a pick is read through the read with the step

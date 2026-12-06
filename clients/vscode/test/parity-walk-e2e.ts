@@ -36,7 +36,7 @@ async function main(): Promise<void> {
   };
   stub.reset();
   stub.state.folders = [given.folder];
-  stub.state.warningChoice = "Open the final test";
+  stub.state.warningChoice = (_message, _options, button) => button as string;
   activate({ subscriptions: [], extensionPath: "" } as never);
   const call: Chat.Call = async (name, input) => {
     const tool = stub.state.tools.find((each) => each.name === name)!.tool;

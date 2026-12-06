@@ -209,7 +209,8 @@ def test_the_trunk_records_the_persons_picks_and_typed_words(walks):
     assert f'your words: "{MODEL_WORDS}" · restated · guided · typed in the chat, relayed, not authenticated' in cards["model_choice"]
     # The final test opened through the extension's own modal, once, when the person kept its button.
     modals = [each["modals"] for each in walks["trunk"][1] if each["modals"]]
-    assert modals == [[["Open the final test once, for linear?", {"modal": True}, "Open the final test"]]] * 2
+    openings = [[modal for modal in each if modal[2] == "Open the final test"] for each in modals]
+    assert [each for each in openings if each] == [[["Open the final test once, for linear?", {"modal": True}, "Open the final test"]]] * 2
 
 
 def test_keeping_the_reference_or_not_concluding_is_recorded_as_the_persons_conclusion(walks):

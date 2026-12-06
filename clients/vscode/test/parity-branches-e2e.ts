@@ -23,8 +23,10 @@ async function main(): Promise<void> {
   const given: { folder: string; modal?: string | null } & Branches.Request = JSON.parse(fs.readFileSync(0, "utf8"));
   stub.reset();
   stub.state.folders = [given.folder];
-  // The person's answer to the extension's final-test modal: its button, or none (the modal closed).
-  stub.state.warningChoice = given.modal === null ? undefined : given.modal ?? "Open the final test";
+  // The person's answer to the extension's final-test modal: its button, or none (the modal closed). The modal of Model choice and
+  // Conclusion is answered with its button.
+  const opening = given.modal === null ? undefined : given.modal ?? "Open the final test";
+  stub.state.warningChoice = (_message, _options, button) => button === "Open the final test" ? opening : button as string;
   activate({ subscriptions: [], extensionPath: "" } as never);
   const call: Chat.Call = async (name, input) => {
     const tool = stub.state.tools.find((each) => each.name === name)!.tool;

@@ -1,5 +1,8 @@
 """A person may delegate an offered default or record a condition on a Decision."""
 
+import json
+from pathlib import Path
+
 from _parity_late_walk import answer, read_pause
 from _study_helpers import run_json
 from test_final_test_gate import _development_study, command, sequence
@@ -96,3 +99,9 @@ def test_a_condition_blocks_automatic_review_until_withdrawn(tmp_path, monkeypat
     adopted = command(*review, "--read-sequence", str(sequence(study)))["decision"]
     assert adopted["source"] == guide.AUTOMATION_ADOPTION_SOURCE
     assert proxy["decision_id"] in adopted["cited_ids"]
+
+
+def test_the_client_contract_lists_the_core_person_only_steps():
+    # The chat tools confirm a human answer at these steps in the extension's own modal: their list is the core's.
+    contract = json.loads((Path(__file__).resolve().parent.parent / "clients" / "vscode" / "contract.json").read_text(encoding="utf-8"))
+    assert contract["person_only_steps"] == list(guide.PERSON_ONLY_STEPS)
