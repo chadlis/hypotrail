@@ -82,6 +82,8 @@ test("the chat tool confirms and records a person's change to an automatic choic
   assert.equal(calls.length, 1);
   const prepared = await toolOf(TOOL).prepareInvocation!({ input: args }, {}) as { confirmationMessages: { message: string } };
   assert.match(prepared.confirmationMessages.message, /Choose the mean baseline\./);
+  // Model choice is the person's alone: they record it in the extension's modal.
+  stub.state.warningChoice = "Record";
   assert.deepEqual(JSON.parse(await invokeAlone(TOOL, args)), answered);
   assert.equal(calls.length, 6);
   for (const index of [2, 4]) {

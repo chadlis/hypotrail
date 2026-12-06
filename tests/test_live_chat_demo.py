@@ -244,8 +244,13 @@ class Walker:
         return call("hypotrail_answer", answer)
 
 
+# The modals the walk may meet, by their title: the person records Model choice and opens the final test.
+MODEL_CHOICE_MODAL = "Record your Decision at Step 12/14 · Model choice?"
+
+
 class Agreeing:
-    """A person who accepts every dialog, opens the final test when asked, and says "go on" after each turn."""
+    """A person who accepts every confirmation, records the model choice and opens the final test in the extension's modals, and
+    says "go on" after each turn. Any other modal fails the walk."""
 
     def __init__(self, module):
         self.module = module
@@ -255,6 +260,10 @@ class Agreeing:
         if last.startswith(self.module.CONFIRMATION):
             return output(json.dumps({"action": "continue"}))
         if last.startswith(self.module.MODAL):
+            title = last.split("\n")[2]
+            if title == MODEL_CHOICE_MODAL:
+                return output(json.dumps({"action": "choose", "label": "Record"}))
+            assert title.startswith("Open the final test once, for "), f"an unexpected modal: {title}"
             return output(json.dumps({"action": "choose", "label": "Open the final test"}))
         if "I am stuck." in last:
             return output(json.dumps({"action": "end", "reason": "the guide is stuck"}))
@@ -283,7 +292,9 @@ def test_the_walk_stops_at_the_final_test_pause_and_the_judge_grades_steps_1_to_
     transcript = json.loads((out / "transcript.json").read_bytes())
     assert transcript[-1]["who"] == "tool" and '"id":"final_test"' in transcript[-1]["result"]
     assert not [entry for entry in transcript if entry.get("tool") == "hypotrail_answer" and entry["input"]["pause_id"] == "final_test"]
-    assert not [entry for entry in transcript if "modal" in entry]
+    # The only modal is the model choice's, recorded by the person: the walk stops before the final test's.
+    modals = [(entry["tool"], entry["modal"]["message"], entry["modal"]["items"], entry["person"][-1]) for entry in transcript if "modal" in entry]
+    assert modals == [("hypotrail_answer", MODEL_CHOICE_MODAL, ["Record"], {"action": "choose", "label": "Record"})]
     _, status, _ = run_json("status", "--study", Path(summary["study"]))
     assert "journey:model_choice" in [d["question_id"] for d in status["decisions"]]
     assert "journey:final_test" not in [d["question_id"] for d in status["decisions"]]

@@ -62,11 +62,25 @@ def test_each_other_model_is_recorded_with_its_restatement(walks):
     }
     assert recorded(walks["ridge_nested_cv"][0], "model_choice")["question"] == f"{OTHER_MODELS['ridge_nested_cv']}\n\n{CLOSED}"
     assert recorded(walks["ebm"][0], "model_choice")["question"] == f"Choose the Explainable Boosting Machine.\n\n{CLOSED}"
-    # Choosing the reference leaves the final test sealed: no Decision opens it, and the extension asks nothing.
+    # Choosing the reference leaves the final test sealed: no Decision opens it, and the extension asks no opening, only the modals
+    # of Model choice and Conclusion.
     copy, walked = walks["mean_baseline"]
-    assert [row for row in write_journal.entries(copy) if "final_test" in str(row)] == [] and walked["modals"] == []
+    assert [row for row in write_journal.entries(copy) if "final_test" in str(row)] == [] and _modals(walked) == [
+        ["Record your Decision at Step 12/14 · Model choice?", True, "Record"],
+        ["Record your Decision at Step 14/14 · Conclusion?", True, "Record"],
+    ]
     for model in ("ridge_nested_cv", "ebm"):
-        assert walks[model][1]["modals"] == [[f"Open the final test once, for {model}?", {"modal": True}, "Open the final test"]]
+        assert _modals(walks[model][1]) == [
+            ["Record your Decision at Step 12/14 · Model choice?", True, "Record"],
+            [f"Open the final test once, for {model}?", True, "Open the final test"],
+            ["Record your Decision at Step 14/14 · Conclusion?", True, "Record"],
+        ]
+        assert walks[model][1]["modals"][1] == [f"Open the final test once, for {model}?", {"modal": True}, "Open the final test"]
+
+
+def _modals(walked):
+    """Every modal the walk showed, in order: its message, whether it is modal, and its button."""
+    return [[message, shown["modal"], button] for message, shown, button in walked["modals"]]
 
 
 # The pause messages whose read gives no position line: #504 item 1, pinned (a pick is read through the read with the step

@@ -2,6 +2,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import contract from "../contract.json";
 import { answerJourney, checkoutRoot, newRequestId, readJourney, type Outcome } from "./bridge";
+import { decisionUnconfirmed, levelLine, PERSON_ONLY_STEPS, recordedInModal } from "./person-only";
 import { findStudies, workspaceFolders } from "./studies";
 
 type AnswerInput = {
@@ -219,15 +220,21 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   };
 }
 
-function confirmation(ready: Ready): string {
+function where(ready: Ready): string {
   const position = object(ready.pause.position);
   const name = ready.steps.find((step) => step.step === ready.pauseId)?.name;
-  const where = position && nonempty(name) ? `Step ${position.n}/${position.total} · ${name}` : "Current step";
+  return position && nonempty(name) ? `Step ${position.n}/${position.total} · ${name}` : "Current step";
+}
+
+// What is recorded, below the step: the value's words, marked when the guide wrote them, the person's answer and its level.
+function recordedLines(ready: Ready): string[] {
   const statement = ready.restatement ?? (text(object(ready.pause.value)?.words) || text(ready.pause.question));
-  const mode = ready.words === undefined ? "picked" : "typed";
-  const recordedAs = ready.delegated ? "your delegated decision" : "your decision";
-  return [where, statement, ...(ready.guided ? [GUIDE_PROVENANCE] : []), ...(ready.words ?? [ready.label]),
-    `Recorded as: ${recordedAs}, ${mode} in the chat and relayed by the guide · not authenticated`].join("\n");
+  return [statement, ...(ready.guided ? [GUIDE_PROVENANCE] : []), ...(ready.words ?? [ready.label]),
+    levelLine(ready.words !== undefined, ready.delegated)];
+}
+
+function confirmation(ready: Ready): string {
+  return [where(ready), ...recordedLines(ready)].join("\n");
 }
 
 export const answerTool: vscode.LanguageModelTool<AnswerInput> = {
@@ -254,6 +261,11 @@ export const answerTool: vscode.LanguageModelTool<AnswerInput> = {
           || token.isCancellationRequested) {
         return reply(refusalText(finalTestUnconfirmed));
       }
+    } else if (PERSON_ONLY_STEPS.includes(ready.pauseId)) {
+      // At Conclusion the Decision records the engine's conclusion text as its option: the person sees it whole before recording.
+      const [statement, ...rest] = recordedLines(ready);
+      const option = nonempty(ready.pause.conclusion_text) ? [ready.pause.conclusion_text] : [];
+      if (!(await recordedInModal(where(ready), [statement, ...option, ...rest], token))) return reply(refusalText(decisionUnconfirmed));
     }
     const outcome = await answerJourney(ROOT, ready.study, {
       pauseId: ready.pauseId, optionId: ready.optionId, valueId: ready.valueId, words: ready.words, restatement: ready.restatement,
