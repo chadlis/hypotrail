@@ -86,7 +86,7 @@ _Avoid_: reason (a Scorer's text, see **Reason**), justification
 
 **Declared agent**:
 The agent a client says sent a Decision, kept on the Decision: its client, version, model and the digest of its guide file, each null when not declared. It is declared, never authenticated, and every display of it says so (chadlis/hypotrail#624).
-_Avoid_: author (a Decision's `human` or `proxy`), identity
+_Avoid_: identity, signature
 
 **Plan**:
 The record of a Study, kept outside the Protocol digest, that holds the `rule`, the `budget` and the `delegation` a person ratified, the `delegation` being the kinds of question a proxy may answer; the rules on when information is available stay in the Protocol, and a Plan is not a Campaign's `plan.json`.
