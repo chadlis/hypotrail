@@ -418,7 +418,7 @@ def test_reopening_the_variants_picker_restates_the_position():
 def test_the_data_card_preserves_a_counted_look_at_the_target():
     assert (
         "When the data card describes its sample as a counted look at the target, say that it reads the target "
-        'and that the look is counted. Never describe that sample as "without the target".'
+        'and that the look is counted when its rows are first shown. Never describe that sample as "without the target".'
     ) in guide()
 
 
@@ -643,12 +643,12 @@ def test_a_question_copied_from_the_panel_names_its_study():
 
 
 def test_the_chat_s_data_card_says_its_sample_rows_are_in_the_study_notebook():
-    """The chat shows no row of the step 1 sample: the data card says where the rows are and that writing them records the look."""
+    """The chat shows no row of the step 1 sample: the data card says where the rows are and when the look is counted."""
     instructions = guide()
     assert (
-        'After the data card, add this line, in these words: "This chat shows no row of the data card\'s sample: '
-        "its development rows drawn at random are in the Study notebook, which I write when you ask for it. "
-        'Writing it at this step records that look at the target, once."'
+        'After the data card, add this line, in these words: "This chat shows no row of the data card\'s sample: its rows are in '
+        "the Study notebook. The look at the target is counted once, when those rows are first shown: by the Study notebook "
+        'written at this step, or by the panel."'
     ) in instructions
     assert "When the tool says that it recorded the data card's sample, relay that sentence too." in instructions
 def test_the_deliverables_are_written_from_the_chat_after_the_final_test_is_opened():
