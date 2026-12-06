@@ -286,11 +286,13 @@ export async function publishJourneyDelivery(
 }
 
 // Starts one command of the run tool, with the arguments the tool built after the first ones, and the write's limits. One call starts at
-// most one process, whatever its outcome: the bridge never starts a command again.
-export async function runCommand(root: string, args: string[]): Promise<Outcome> {
+// most one process, whatever its outcome: the bridge never starts a command again. `deliver` marks a `report` of the deliver tool, which
+// the CLI alone lets write the lesson page, the notebook or the workbench after the final test's recorded opening.
+export async function runCommand(root: string, args: string[], deliver = false): Promise<Outcome> {
   const outcome = await start(root, args, contract.write_timeout_ms, {
     HYPOTRAIL_RUN_TOOL: "1",
     HYPOTRAIL_RUN_TOOL_RECEIPT: "1",
+    HYPOTRAIL_DELIVER_TOOL: deliver ? "1" : undefined,
   });
   return outcome.outcome === "no_answer" ? { ...outcome, note: contract.write_no_answer_words } : outcome;
 }

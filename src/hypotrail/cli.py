@@ -27,6 +27,11 @@ def _from_run_tool() -> bool:
     return os.environ.get("HYPOTRAIL_RUN_TOOL") == "1"
 
 
+def _from_deliver_tool() -> bool:
+    """A `report` the chat's deliver tool started: the run tool's guard, and the marker only that tool sets."""
+    return _from_run_tool() and os.environ.get("HYPOTRAIL_DELIVER_TOOL") == "1"
+
+
 class _ArgumentParser(argparse.ArgumentParser):
     """An argument error is a Hypotrail error, so `--json` can report it as one."""
 
@@ -1040,12 +1045,17 @@ def _report_command(args) -> int:
         parts = {"journey": "all", "evidence": "evidence", **({"data": "data"} if kind == "notebook" else {}),
                  **({"whatif": "whatif"} if kind == "workbench" else {})}
 
+        def after_recorded_opening() -> bool:
+            # The journey's own opening, never a legacy public_check Attempt that only has_opened_before counts.
+            return (_from_deliver_tool() and kind in command.CHAT_DELIVERABLES
+                    and final_test.recorded_opening(write_journal.entries(args.study)) is not None)
+
         def read_parts(spec):
             workload = layout.tabular_workload_ref(spec)
             if workload is None:
                 raise InvalidInputError("UNSUPPORTED_CAPABILITY", "This Study's Track does not serve a journey.", stage="report")
             opened = final_test.has_opened_before(args.study)
-            if opened and _from_run_tool():
+            if opened and _from_run_tool() and not after_recorded_opening():
                 raise InvalidInputError("PUBLIC_CHECK_REFUSED", "The run tool cannot report on final-test evidence.", stage="report")
             reads = {name: journey.read(args.study, spec, workload, part=part, since=None, language="en")
                      for name, part in parts.items()}
@@ -1069,6 +1079,7 @@ def _report_command(args) -> int:
         result = command.publish_delivery(
             args.study, args.out, read_sequence=args.read_sequence, kind=kind, read=read_parts,
             render_delivery=renderers[kind], live_basis=basis, run_tool=_from_run_tool(),
+            deliver_after_opening=after_recorded_opening(),
         )
         names = {"handoff": "Handoff pack", "lesson": "Lesson", "notebook": "Study notebook", "workbench": "Workbench"}
         human = f"{names[kind]} written to {result['out']}"

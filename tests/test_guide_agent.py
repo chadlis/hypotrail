@@ -642,3 +642,10 @@ def test_a_question_copied_from_the_panel_names_its_study():
         'A question copied from the panel starts with "Question about my Hypotrail study ({folder})": read the Study whose '
         "folder has that name, and ask which Study only when no Study or several Studies have it."
     ) in guide()
+
+
+def test_the_deliverables_are_written_from_the_chat_after_the_final_test_is_opened():
+    """D-981 item D3: "the chat writes the lesson page, the notebook and the workbench after the final test is opened"."""
+    section = guide().split("## 15. Deliverables at any step\n", 1)[1].split("\n## ", 1)[0]
+    assert "The opened final test does not stop these writes." in section
+    assert "outside the chat" not in section and "refuses because the final test is opened" not in section
