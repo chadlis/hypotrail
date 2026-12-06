@@ -33,6 +33,12 @@
 
     // --- the sticky region (§6.1, §6.2) -------------------------------------------------------
     reading: 'Reading the study...',
+    // #589: the chat's planned work while it runs, in the header.
+    running: {
+      title: 'Computing, started from the chat.',
+      step: (i: any, n: any, name: any) => `Step ${i}/${n}${name ? ` · ${name}` : ''}`,
+      command: (i: any, n: any) => `Command ${i} of ${n}`,
+    },
     theme: {
       label: (t: any) => `Panel theme: ${t} (change)`,
       states: { auto: 'follows VS Code', dark: 'dark', light: 'light' },

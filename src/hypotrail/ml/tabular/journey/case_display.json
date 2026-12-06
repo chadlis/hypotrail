@@ -2,7 +2,8 @@
   "sources": {
     "timeline": "tests/fixtures/parity/reference-en/02-prediction_time-pause.json",
     "sealed_draw": "tests/fixtures/parity/reference-en/04-split-pause.json",
-    "unit_note": "tests/fixtures/parity/reference-en/05-error_metric-pause.json"
+    "unit_note": "tests/fixtures/parity/reference-en/05-error_metric-pause.json",
+    "dictionary": "tests/fixtures/parity/reference-en/01-discover_data.json"
   },
   "data": {
     "auto_mpg": {
@@ -203,6 +204,44 @@
       "unit_note": {
         "unit": "mpg",
         "text": "25 mpg ≈ 9.4 L/100 km"
+      },
+      "dictionary": {
+        "mpg": {
+          "description": "Miles per gallon: higher values mean lower fuel consumption.",
+          "description_fr": "Miles par gallon : une valeur plus élevée signifie une consommation de carburant plus faible."
+        },
+        "cylinders": {
+          "description": "Number of cylinders.",
+          "description_fr": "Nombre de cylindres."
+        },
+        "displacement": {
+          "description": "Engine displacement.",
+          "description_fr": "Cylindrée du moteur."
+        },
+        "horsepower": {
+          "description": "Engine horsepower.",
+          "description_fr": "Puissance du moteur."
+        },
+        "weight": {
+          "description": "Vehicle weight.",
+          "description_fr": "Poids du véhicule."
+        },
+        "acceleration": {
+          "description": "Acceleration time; not used by models in this exercise.",
+          "description_fr": "Temps d'accélération ; non utilisé par les modèles dans cet exercice."
+        },
+        "model_year": {
+          "description": "Model year, coded 70 to 82 (read as 1970 to 1982).",
+          "description_fr": "Année du modèle, codée de 70 à 82 (lue comme 1970 à 1982)."
+        },
+        "origin": {
+          "description": "Origin code 1, 2, or 3.",
+          "description_fr": "Code d'origine 1, 2 ou 3."
+        },
+        "car_name": {
+          "description": "Car model name. The documentation states that it is unique for each instance, but some names occur in several rows.",
+          "description_fr": "Nom du modèle de voiture. La documentation indique qu'il est unique pour chaque ligne, mais certains noms apparaissent sur plusieurs lignes."
+        }
       }
     }
   }

@@ -238,6 +238,21 @@
       bar, el('span', { className: 'ht-plbl', 'aria-hidden': 'true' }, label), el('span', { className: 'sr-only', text: sr })]);
   }
 
+  /** The chat's planned work while it runs (#589): the step, "command n of N" and the command, with a bar. */
+  function running(ctx: any) {
+    const r = ctx.progress ? ctx.progress() : null;
+    if (!r || !r.total) return null;
+    const c = C().running;
+    const num2 = (v: any) => ctx.format.number(v, 'int');
+    const step = r.stepN && r.stepsTotal ? c.step(num2(r.stepN), num2(r.stepsTotal), r.stepName || '') : (r.stepName || '');
+    return el('div', { className: 'ht-running', role: 'status', 'aria-live': 'polite', 'data-running': `${r.index}/${r.total}`, 'data-owner-change': '589' }, [
+      el('p', { className: 'ht-run-head', 'data-owner-change': '589' }, [el('b', { text: c.title }), step ? ` ${step}` : '']),
+      el('progress', { className: 'ht-run-bar', 'data-owner-change': '589', max: String(r.total), value: String(r.index - 1), 'aria-label': c.command(num2(r.index), num2(r.total)) }),
+      el('p', { className: 'ht-run-line', 'data-owner-change': '589' }, [c.command(num2(r.index), num2(r.total)), r.command ? ': ' : '',
+        r.command ? el('code', { text: r.command, 'data-owner-change': '589' }) : null]),
+    ]);
+  }
+
   function header(ctx: any, page: any) {
     const c = C();
     const snap = ctx.snapshot;
@@ -266,6 +281,7 @@
         ]) : null,
       ]),
       page && !ctx.loadError() ? progress(ctx, page) : null,
+      running(ctx),
       page && !ctx.loadError() ? automaticReview(ctx) : null,
       pop === 'more' ? morePopover(ctx, page) : null,
       pop === 'def' && h ? defensibilityPopover(ctx, h.defensibility) : null,
@@ -409,7 +425,10 @@
   function questionParts(ctx?: any, now?: any) {
     const c = C();
     const about = { kind: now.kind === 'review' || now.kind === 'reopened' ? 'decision' : 'step', id: now.step || 'done' };
-    const copy = el('div', { className: 'ht-acts' }, [copyButton(ctx, about, askQuestion(now.step, now.kind, now.title, ctx.snapshot.task))]);
+    // The button copies the question "The chat waits for" shows, so the person answers that pause in the chat (#586); a step
+    // with no pause question keeps the panel's own question for the step.
+    const asked = now.question && typeof now.question.text === 'string' && now.question.text.trim() ? now.question.text : null;
+    const copy = el('div', { className: 'ht-acts' }, [copyButton(ctx, about, asked ?? askQuestion(now.step, now.kind, now.title, ctx.snapshot.task))]);
     // HON-9: an engine without the question (P1 §17.2.3) still gets "Copy the question", with
     // the panel's own question for the step.
     if (!now.question && !now.options.length) return now.step || now.kind === 'done' ? [copy] : [];

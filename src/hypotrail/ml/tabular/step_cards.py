@@ -1893,10 +1893,21 @@ def _large(group: Mapping) -> dict:
 
 def data(x: Evidence) -> dict:
     """The old `data` view (#306 item 7), within the access boundary: the counted sample's rows only once a write has
-    recorded that look (`explore --analysis data_card`), and the declared column dictionary."""
+    recorded that look (`explore --analysis data_card`), and the declared column dictionary.
+
+    Each column carries the pinned Case's definition (`case_display.json`, from the twin's step 1 card) and its missing
+    count once the structural step's Quality look holds it; without either, the field is None (#563)."""
     columns = x.declaration["columns"]
+    definitions = _case_display(x).get("dictionary", {})
+    quality = x.explored("structural_eda", "quality")
+    missing = {
+        item["column"]: item["n_missing"] for item in (quality[1].get("missing") if quality else None) or ()
+        if isinstance(item, Mapping) and isinstance(item.get("column"), str) and type(item.get("n_missing")) is int
+    }
     dictionary = [{"name": name, "role": column["role"], "type": column["type"], "group": column.get("group"),
-                   "unit": column.get("unit")} for name, column in columns.items()]
+                   "unit": column.get("unit"), "description": definitions.get(name, {}).get("description"),
+                   "description_fr": definitions.get(name, {}).get("description_fr"), "n_missing": missing.get(name)}
+                  for name, column in columns.items()]
     sample = None
     # Only a completed `explore` write records the look, as `exploration_records.target_looks` counts it; the record must
     # be of the Study's current revision and its frozen memberships, on the development rows.
@@ -1910,3 +1921,8 @@ def data(x: Evidence) -> dict:
             sample = {"result_id": write.identifier, **record["values"]["rows"]}
     return {"target": {"column": x.target, "unit": x.unit}, "development": {"rows": x.dev}, "columns": dictionary,
             "sample": sample}
+
+
+# What the chat's step card (`card_fold`, chadlis/hypotrail#589 item 1) reads of the cards' own evidence.
+model_name = _model_name
+model_selection = _selection

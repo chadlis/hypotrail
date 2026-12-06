@@ -24,7 +24,7 @@
   "walk_max_folders": 500,
   "walk_skipped": ["node_modules", ".venv", ".*"],
   "no_study_message": "No Hypotrail Study was found in this workspace.",
-  "panel_options": ["enableScripts=true", "enableCommandUris=false", "enableForms=false", "localResourceRoots=[]"],
+  "panel_options": ["enableScripts=true", "enableCommandUris=false", "enableForms=false", "enableFindWidget=true", "localResourceRoots=[]"],
   "csp_directives": [
     "default-src 'none'",
     "style-src 'nonce-{nonce}'",
@@ -38,7 +38,8 @@
   ],
   "link_forms": [
     "vscode://hypotrail-local.hypotrail/study?study={path}",
-    "vscode://hypotrail-local.hypotrail/decision/{uuid}?study={path}"
+    "vscode://hypotrail-local.hypotrail/decision/{uuid}?study={path}",
+    "vscode://hypotrail-local.hypotrail/study?study={path}#{anchor}"
   ],
   "link_decision_id": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
   "link_max_path": 4096,

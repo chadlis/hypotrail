@@ -16,7 +16,8 @@
     "onLanguageModelTool:hypotrail_run",
     "onLanguageModelTool:hypotrail_check_text",
     "onLanguageModelTool:hypotrail_answer",
-    "onLanguageModelTool:hypotrail_advance"
+    "onLanguageModelTool:hypotrail_advance",
+    "onLanguageModelTool:hypotrail_deliver"
   ],
   "contributes": {
     "commands": [
@@ -39,7 +40,7 @@
         "toolReferenceName": "hypotrailStudy",
         "displayName": "Read a Hypotrail Study",
         "userDescription": "Reads one part of a Hypotrail Study or the lessons for one station. The read writes nothing.",
-        "modelDescription": "Reads one part of a Hypotrail Study in the workspace. The default gives the journey pause and a summary. Ask for cards, path, glossary, status or lesson separately. For status, name the top-level fields to read. Without fields it lists the keys and their byte sizes. For lesson, name a station or read the available station titles first. When the pause offers a fold (data_card_fold or quality_fold), read it with part fold, the fold, and the fold's write_sequence as at_sequence. To read a pack before a Study exists, give track and omit study. With several Studies, give the absolute path of one Study in this workspace. Each reply is limited to 8,000 bytes. The read writes nothing. When continuing the same chat on a later day, give part resume and the last Write sequence already read for this Study in this conversation as since.",
+        "modelDescription": "Reads one part of a Hypotrail Study in the workspace. The default gives the journey pause and a summary. Ask for cards, path, glossary, status or lesson separately. For status, name the top-level fields to read. Without fields it lists the keys and their byte sizes. For lesson, name a station or read the available station titles first. When the pause offers a fold (data_card_fold, quality_fold or card_fold), read it with part fold, the fold, and the fold's write_sequence as at_sequence. To read a pack before a Study exists, give track and omit study. With several Studies, give the absolute path of one Study in this workspace. Each reply is limited to 8,000 bytes. The read writes nothing. When continuing the same chat on a later day, give part resume and the last Write sequence already read for this Study in this conversation as since.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
@@ -72,8 +73,8 @@
             },
             "fold": {
               "type": "string",
-              "enum": ["data_card", "quality_first", "quality_second"],
-              "description": "For a fold read: the data card of the pause's data_card_fold, or the first or second part of its quality_fold."
+              "enum": ["data_card", "quality_first", "quality_second", "step_card"],
+              "description": "For a fold read: the data card of the pause's data_card_fold, the first or second part of its quality_fold, or the step's card of its card_fold."
             },
             "at_sequence": {
               "type": "integer",
@@ -332,6 +333,35 @@
             "option_id",
             "read_sequence"
           ]
+        }
+      },
+      {
+        "name": "hypotrail_deliver",
+        "toolReferenceName": "hypotrailDeliver",
+        "displayName": "Write a Hypotrail deliverable",
+        "userDescription": "Writes the lesson page, the Study notebook or the workbench (a Marimo playground) of a Hypotrail Study, at any step, beside the Study folder, after you confirm it, unless you chose \"Always Allow\" for this tool.",
+        "modelDescription": "Writes one deliverable of a Hypotrail Study with the CLI's report, at any step of the journey, when the person asks for it: deliverable lesson (the lesson page, HTML), notebook (the Study notebook, a Marimo file) or workbench (a Marimo playground on the recorded development predictions). Give study, the absolute folder of the Study, deliverable, and read_sequence, the Write sequence of the Study as last read. The tool chooses the file, in a folder beside the Study, and returns where it is and how to open it: relay that line. Writing again replaces the file; for the notebook and the workbench, a copy the person edited is kept beside it first, and the result says where. It records a receipt in the Study, which advances its Write sequence: read the Study again before the next write. It records no Decision. Once the final test is opened it refuses: say that this deliverable is then written outside the chat.",
+        "canBeReferencedInPrompt": true,
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "study": {
+              "type": "string",
+              "description": "The absolute path of the Study found in this workspace."
+            },
+            "deliverable": {
+              "type": "string",
+              "enum": ["lesson", "notebook", "workbench"],
+              "description": "lesson: the lesson page (HTML); notebook: the Study notebook (Marimo); workbench: the Marimo playground on the recorded development predictions."
+            },
+            "read_sequence": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The Write sequence of the latest read of this Study."
+            }
+          },
+          "required": ["study", "deliverable", "read_sequence"]
         }
       }
     ],
