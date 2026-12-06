@@ -1,7 +1,9 @@
 """Shared by the client checks: the CLI output that `clients/vscode/test/cli/` keeps, made again offline on a scratch Study.
 
 Each output is kept as three files, `NAME.exit`, `NAME.out` and `NAME.err`, with the scratch Study's folder replaced by `SCRATCH`. A kept
-`status` read whose `ok` is true has its values replaced as `replaced` says; a kept `decide` output has each UUID replaced by `UUID`.
+`status` read whose `ok` is true has its values replaced as `replaced` says; a kept `decide` output has each UUID replaced by `UUID`. Both
+are kept without the `recorded_at` of a write-journal entry: the time its writer declared is outside the identity of the records, and the
+outputs were kept before entries carried one.
 `status-not-found` names no scratch folder and is kept as printed.
 """
 
@@ -18,6 +20,8 @@ ROOT = Path(__file__).resolve().parent.parent
 KEPT = ROOT / "clients" / "vscode" / "test" / "cli"
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?\+00:00")
+# The declared time of a write-journal entry as `json.dumps(..., indent=2)` prints it, followed by a key: never the last key of an entry.
+ENTRY_TIME = re.compile(r'\n *"recorded_at": "' + TIMESTAMP.pattern + '",(?=\n)')
 DIGEST = re.compile(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])")
 
 
@@ -37,8 +41,8 @@ STUDY_PLACEHOLDER = "--study=<study>"
 
 
 def fixed(value):
-    """`value` with the three keyed rules applied at every depth, and the value of `--study=` in a text replaced by `<study>`; a value of
-    another shape under `code_revision` or `python` fails."""
+    """`value` with the three keyed rules applied at every depth, the `recorded_at` of a write-journal entry dropped, and the value of
+    `--study=` in a text replaced by `<study>`; a value of another shape under `code_revision` or `python` fails."""
     if isinstance(value, str) and value.startswith(STUDY_OPTION):
         return STUDY_PLACEHOLDER
     if isinstance(value, list):
@@ -46,7 +50,10 @@ def fixed(value):
     if not isinstance(value, dict):
         return value
     out = {}
+    journal_entry = "phase" in value and "command" in value
     for key, each in value.items():
+        if journal_entry and key == "recorded_at":
+            continue
         if key == "code_revision":
             assert isinstance(each, dict), f"code_revision is not an object: {each!r}"
             out[key] = dict(FIXED_CODE_REVISION)
@@ -106,7 +113,7 @@ def first_difference(kept, made, path="$"):
 
 
 def normalized(text: str, study) -> str:
-    return UUID.sub("UUID", text.replace(str(study), "SCRATCH"))
+    return UUID.sub("UUID", ENTRY_TIME.sub("", text.replace(str(study), "SCRATCH")))
 
 
 def compared_study(tmp_path):
