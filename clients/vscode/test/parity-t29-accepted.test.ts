@@ -7,13 +7,17 @@ import { assertT29AcceptedDifferences, assertT29FinalScope, observeT29ScopedDiff
 import { type DomRecord } from "./parity-harness";
 
 const empty = { differences: [] };
+type GapSet = { ticket: number; observations: Record<"now" | "document", Record<string, ObservedView["differences"]>>
+  & { path?: Record<string, ObservedView["differences"]>; end?: Record<string, ObservedView["differences"]> } };
 const manifest = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "..", "docs", "parity", "t29-accepted-differences.json"), "utf8")) as {
   scopes: Record<"now" | "document", Record<string, ObservedView>> & { path?: Record<string, ObservedView> };
-  provisionalProductGaps?: { ticket: number; observations: Record<"now" | "document", Record<string, ObservedView["differences"]>>
-    & { path?: Record<string, ObservedView["differences"]> } }[];
+  provisionalProductGaps?: GapSet[];
+  ownerAcceptedProductGaps?: (GapSet & { ownerSignature: string })[];
 };
+// The comparisons accept the records of both lists; only the provisional list keeps the final walk open.
+const productGaps: GapSet[] = [...(manifest.ownerAcceptedProductGaps ?? []), ...(manifest.provisionalProductGaps ?? [])];
 const baseline = Object.fromEntries(Object.entries(manifest.scopes.now).map(([view, { differences }]) => [view, {
-  differences: [...differences, ...(manifest.provisionalProductGaps ?? []).flatMap(({ observations }) => observations.now[view] ?? [])],
+  differences: [...differences, ...productGaps.flatMap(({ observations }) => observations.now[view] ?? [])],
 }]));
 const record = (tag: string, text: string, values: Record<string, string> = {}): DomRecord =>
   ({ tag, text, values, classes: [], data: Object.keys(values) });
@@ -131,7 +135,7 @@ test("distinguishes DOM structures that share a display label", () => {
 test("rejects omission of a compared view with no listed differences", () => {
   const name = "02-prediction_time review";
   // Its only records are product gaps (#586's copy button, #589's owner changes).
-  const gaps = (manifest.provisionalProductGaps ?? []).flatMap(({ observations }) => observations.now[name] ?? []);
+  const gaps = productGaps.flatMap(({ observations }) => observations.now[name] ?? []);
   const complete: Record<string, ObservedView> = { ...baseline, [name]: { differences: gaps } };
   assertT29AcceptedDifferences("now", complete);
   assert.throws(() => assertT29AcceptedDifferences("now", { ...complete, [name]: empty }), /02-prediction_time review/);
@@ -356,13 +360,13 @@ test("a chart on a review view is compared strictly whatever step its Now card s
 });
 
 test("the #555 and #561 product gaps stay on their ticket paths and out of the owner-slice list", () => {
-  const all = manifest.provisionalProductGaps ?? [];
-  assert.deepEqual(all.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561, 561, 574, 588, 589]);
+  const all = productGaps;
+  assert.deepEqual(all.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561, 561, 574, 588, 589, 574]);
   // Row G-38: the records of the owner's #589 decisions are their own set, counted apart below.
   const changes = all.filter(({ ticket }) => ticket === 589);
   assert.equal((changes[0] as { ownerDecision?: string }).ownerDecision, "https://github.com/chadlis/hypotrail/issues/589#issuecomment-7441367754");
   const gaps = all.filter(({ ticket }) => ticket !== 589);
-  // Every #561 record stays provisional under D-974 until the owner's sign-off at final review.
+  // Every #561 set keeps the provisional decision (D-974) it was recorded under, beside the owner's later signature.
   for (const gap of gaps.filter(({ ticket }) => ticket === 561)) {
     assert.equal((gap as { provisionalDecision?: string }).provisionalDecision, "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7404352586");
   }
@@ -389,11 +393,8 @@ test("the #555 and #561 product gaps stay on their ticket paths and out of the o
       "09-train_eda review": 16, "10-models review": 11, "11-model_variant review": 9, "12-model_choice review": 12 },
   });
   assert.deepEqual(Object.keys(manifest.scopes).sort(), ["document", "now"]);
-  assert.throws(() => assertT29FinalScope(), new RegExp("#555: 2 provisional product observations, #555: 8 provisional product observations, "
-    + "#561: 12 provisional product observations, #561: 327 provisional product observations, #561: 183 provisional product observations, "
-    + "#561: 18 provisional product observations, #561: 110 provisional product observations, "
-    + "#561: 178 provisional product observations, #561: 36 provisional product observations, "
-    + "#574: 34 provisional product observations, #588: 17 provisional product observations, #589: 885 provisional product observations"));
+  assert.throws(() => assertT29FinalScope(),
+    /outstanding exclusions or product gaps: Discovery reading: T31 \(#445\), #574: 32 provisional product observations$/);
   // #586 (the copy button names the pause's question): since G-38 moved the button with "The chat waits for", each
   // sealed view records it in #589's set as a structure pair, its build label naming the copied question.
   const moved = changes[0];
@@ -422,7 +423,7 @@ test("the #555 and #561 product gaps stay on their ticket paths and out of the o
 });
 
 test("a #555 record keeps its order within its own list when merged with the listed records of its view", () => {
-  const gaps = manifest.provisionalProductGaps ?? [];
+  const gaps = productGaps;
   const view = "12-model_choice review";
   // A record the build lacks has no build position: it sorts just after the record before it in its own list.
   const keys = new Map<ObservedView["differences"][number], number>();
@@ -446,7 +447,7 @@ test("a #555 record keeps its order within its own list when merged with the lis
 });
 
 test("the path scope has no accepted list: each of its differences must be a recorded product gap", () => {
-  const gaps = manifest.provisionalProductGaps ?? [];
+  const gaps = productGaps;
   const recorded = Object.fromEntries(t29PreOpeningViews.path.map((view) => [view, {
     differences: gaps.flatMap(({ observations }) => observations.path?.[view] ?? []),
   }]));
@@ -457,4 +458,16 @@ test("the path scope has no accepted list: each of its differences must be a rec
     new RegExp(view));
   const { [view]: _, ...missing } = recorded;
   assert.throws(() => assertT29AcceptedDifferences("path", missing), new RegExp(view));
+});
+
+test("the owner's final review (D-979) accepts every product-gap set but the four end parts of #574 still to be served", () => {
+  const signature = "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7456217411";
+  const accepted = manifest.ownerAcceptedProductGaps ?? [];
+  assert.deepEqual(accepted.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561, 561, 574, 588, 589]);
+  for (const set of accepted) assert.equal(set.ownerSignature, signature);
+  assert.deepEqual((manifest.provisionalProductGaps ?? []).map(({ ticket }) => ticket), [574]);
+  // Row G-40: of the #574 end parts, only the handoff export's button and its folder sentence are signed.
+  const exported = accepted.find(({ ticket }) => ticket === 574)!;
+  assert.deepEqual(Object.values(exported.observations.end ?? {}).flat().map((entry) => (entry as { referenceRecord?: { text: string } }).referenceRecord?.text),
+    ["Export a handoff pack", "You choose a parent folder; the files written are listed in the Deliverables drawer."]);
 });
