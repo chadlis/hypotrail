@@ -13,7 +13,7 @@ TWIN = ROOT / "tests" / "fixtures" / "parity" / "reference-en"
 TRANSLATED = ROOT / "docs" / "parity" / "translated.md"
 BUILT_INS = {"read", "search", "todo", "vscode/askQuestions"}
 GUIDE_TOOL_IDS = {
-    "hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_run", "hypotrail_check_text",
+    "hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_run", "hypotrail_check_text", "hypotrail_deliver",
 }
 # The tools that record a Decision. The guide reaches exactly one of them.
 ACT_WRITERS = {"hypotrail_answer", "hypotrail_decide"}

@@ -537,6 +537,11 @@ def build_parser() -> argparse.ArgumentParser:
     delivery = report.add_mutually_exclusive_group()
     delivery.add_argument("--lesson", action="store_true", help="write the accompanied Journey lesson")
     delivery.add_argument("--handoff", action="store_true", help="write the accompanied Journey handoff pack")
+    delivery.add_argument("--notebook", action="store_true",
+                          help="write the accompanied Journey's Study notebook, a Marimo file (--out FILE.py), at any step; an edited copy is kept beside it")
+    delivery.add_argument("--workbench", action="store_true",
+                          help="write the accompanied Journey's workbench, a Marimo file (--out FILE.py) replaying the recorded development predictions; "
+                          "an edited copy is kept beside it")
     report.add_argument("--out", required=True, type=Path, metavar="FILE", help="the page to write (an existing file is replaced; not inside the Study)")
     report.add_argument(
         "--examples-dir",
@@ -1025,11 +1030,15 @@ def _compare(args) -> int:
 def _report_command(args) -> int:
     from hypotrail.report import command
 
-    if args.lesson or args.handoff:
+    if args.lesson or args.handoff or args.notebook or args.workbench:
         from hypotrail.core import artifacts, canonical, decisions, write_journal
         from hypotrail.core import study as layout
         from hypotrail.ml.tabular import final_test, journey
-        from hypotrail.report import handoff, lesson
+        from hypotrail.report import handoff, lesson, notebook
+
+        kind = "handoff" if args.handoff else "notebook" if args.notebook else "workbench" if args.workbench else "lesson"
+        parts = {"journey": "all", "evidence": "evidence", **({"data": "data"} if kind == "notebook" else {}),
+                 **({"whatif": "whatif"} if kind == "workbench" else {})}
 
         def read_parts(spec):
             workload = layout.tabular_workload_ref(spec)
@@ -1039,7 +1048,7 @@ def _report_command(args) -> int:
             if opened and _from_run_tool():
                 raise InvalidInputError("PUBLIC_CHECK_REFUSED", "The run tool cannot report on final-test evidence.", stage="report")
             reads = {name: journey.read(args.study, spec, workload, part=part, since=None, language="en")
-                     for name, part in (("journey", "all"), ("evidence", "evidence"))}
+                     for name, part in parts.items()}
             if args.handoff:
                 reads["decisions"] = {"write_sequence": write_journal.write_sequence(args.study),
                                       "decisions": decisions.history(args.study)}
@@ -1051,12 +1060,21 @@ def _report_command(args) -> int:
             workload = canonical.loads(artifacts.read_verified(args.study, layout.tabular_workload_ref(spec)))
             return final_test.freeze_basis(args.study, workload)(spec)
 
+        renderers = {
+            "handoff": handoff.render,
+            "lesson": lambda reads: lesson.render(reads["journey"], journey.lesson_catalog()),
+            "notebook": lambda reads: notebook.render_notebook(reads["journey"], journey.lesson_catalog(), reads["data"]),
+            "workbench": lambda reads: notebook.render_workbench(reads["journey"], reads["whatif"].get("whatif"), journey.lesson_catalog()),
+        }
         result = command.publish_delivery(
-            args.study, args.out, read_sequence=args.read_sequence, kind="handoff" if args.handoff else "lesson", read=read_parts,
-            render_delivery=handoff.render if args.handoff else lambda reads: lesson.render(reads["journey"], journey.lesson_catalog()),
-            live_basis=basis, run_tool=_from_run_tool(),
+            args.study, args.out, read_sequence=args.read_sequence, kind=kind, read=read_parts,
+            render_delivery=renderers[kind], live_basis=basis, run_tool=_from_run_tool(),
         )
-        _emit_run_tool_write(args, {"ok": True, "report": result}, f"{'Handoff pack' if args.handoff else 'Lesson'} written to {result['out']}")
+        names = {"handoff": "Handoff pack", "lesson": "Lesson", "notebook": "Study notebook", "workbench": "Workbench"}
+        human = f"{names[kind]} written to {result['out']}"
+        if result.get("kept_edits"):
+            human += f"; your edited copy is kept at {result['kept_edits']}"
+        _emit_run_tool_write(args, {"ok": True, "report": result}, human)
         return EXIT_OK
 
     result = command.report(

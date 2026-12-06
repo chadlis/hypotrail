@@ -1036,6 +1036,15 @@ TOOLS = {
         },
         "required": ["study", "pause_id", "option_id", "read_sequence"],
     },
+    "hypotrail_deliver": {
+        "toolReferenceName": "hypotrailDeliver",
+        "properties": {
+            "study": {"type": "string"},
+            "deliverable": {"type": "string", "enum": ["lesson", "notebook", "workbench"]},
+            "read_sequence": {"type": "integer", "minimum": 0},
+        },
+        "required": ["study", "deliverable", "read_sequence"],
+    },
     "hypotrail_run": {
         "toolReferenceName": "hypotrailRun",
         "properties": {
@@ -1068,6 +1077,7 @@ def test_the_manifest_contributes_the_six_copilot_tools_their_reference_names_an
     expected = [
         "onUri", "onLanguageModelTool:hypotrail_read_study", "onLanguageModelTool:hypotrail_decide",
         "onLanguageModelTool:hypotrail_run", "onLanguageModelTool:hypotrail_advance", "onLanguageModelTool:hypotrail_check_text", "onLanguageModelTool:hypotrail_answer",
+        "onLanguageModelTool:hypotrail_deliver",
     ]
     assert sorted(events) == sorted(expected)
     for event in expected:
