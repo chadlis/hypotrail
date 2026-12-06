@@ -10,6 +10,7 @@ const TOOL = "hypotrail_answer";
 const CHOSEN = "You choose the linear model: it is the simplest configuration within one standard error of the best one.";
 const CONCLUDED = "You adopt the linear model: the criterion fixed in advance is met, with its limits.";
 const TYPED_LEVEL = "Recorded as: your decision, typed in the chat and relayed by the guide · not authenticated";
+const UNDECLARED_LEVEL = "Recorded as: your decision, with no words of yours, at the level \"undeclared\" · not authenticated";
 const PICKED_LEVEL = "Recorded as: your decision, picked in the chat and relayed by the guide · not authenticated";
 const options = [
   { id: "adopt", label: "I adopt this decision" }, { id: "change", label: "Change something" }, { id: "explain", label: "Explain first" },
@@ -122,11 +123,13 @@ for (const [how, call] of CALLERS) {
     await call(WRITE_TOOL, { ...CHOICE, question_id: "journey:conclusion", option_id: "adopt_model", words: undefined, study: studies[0] });
     assert.deepEqual(stub.callsOf("showWarningMessage").map(({ args }) => args), [[
       "Record your Decision at Step 14/14 · Conclusion?",
-      { modal: true, detail: ["Which model do you choose?", "The linear model", PICKED_LEVEL].join("\n") }, "Record",
+      { modal: true, detail: ["Which model do you choose?", "The linear model", UNDECLARED_LEVEL].join("\n") }, "Record",
     ]]);
     const decided = calls.filter(({ args }) => args.includes("decide"));
     assert.equal(decided.length, 1);
     assert.ok(decided[0].args.includes("--question-id=journey:conclusion"));
+    // With no words the record carries no channel: the core gives it the level "undeclared", which the modal states.
+    assert.ok(!decided[0].args.some((argument) => argument.startsWith("--words") || argument.startsWith("--channel")));
   });
 
   test(`the write tool called ${how} refuses a proxy Decision at Model choice or Conclusion and starts nothing`, async (t) => {

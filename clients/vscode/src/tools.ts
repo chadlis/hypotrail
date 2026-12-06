@@ -8,7 +8,7 @@ import * as path from "node:path";
 import contract from "../contract.json";
 import { checkoutRoot, isLessonTrack, missingInputs, newRequestId, readJourney, readJourneyFold, readLesson, readStudy, readTrackLesson, recordDecision, recordInterruption, runCommand, type Outcome } from "./bridge";
 import { keepPick } from "./journey/picked";
-import { decisionUnconfirmed, levelLine, PERSON_ONLY_STEPS, recordedInModal } from "./person-only";
+import { decisionUnconfirmed, levelLine, PERSON_ONLY_STEPS, recordedInModal, UNDECLARED_LEVEL } from "./person-only";
 import { findStudies, workspaceFolders } from "./studies";
 
 type ReadInput = {
@@ -212,7 +212,8 @@ async function personOnlyRefusal(study: string, input: DecideInput): Promise<str
     return `Nothing was sent to the CLI: the journey's path could not be read for the extension's dialog. ${READ_AGAIN}`;
   }
   const words = input.words as string[] | undefined;
-  const lines = [input.question as string, ...(words ?? [input.option as string]), levelLine(words !== undefined)];
+  // The level line states what is recorded: words go as `chat_relayed`, and none means no channel.
+  const lines = [input.question as string, ...(words ?? [input.option as string]), words === undefined ? UNDECLARED_LEVEL : levelLine(true)];
   if (await recordedInModal(`Step ${row.n}/${steps.total} · ${row.name}`, lines)) return undefined;
   return `Refused (${decisionUnconfirmed.code}): ${decisionUnconfirmed.message}`;
 }

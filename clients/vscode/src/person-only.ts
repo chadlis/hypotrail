@@ -14,6 +14,9 @@ export function levelLine(typed: boolean, delegated = false): string {
   return `Recorded as: ${recordedAs}, ${typed ? "typed" : "picked"} in the chat and relayed by the guide · not authenticated`;
 }
 
+// The level line of a Decision recorded with no words: it carries no channel, and the core gives it the level "undeclared".
+export const UNDECLARED_LEVEL = 'Recorded as: your decision, with no words of yours, at the level "undeclared" · not authenticated';
+
 // Whether the person recorded it in the modal: the step where it is recorded, then the lines of what is recorded.
 export async function recordedInModal(where: string, lines: string[], token?: vscode.CancellationToken): Promise<boolean> {
   if (token?.isCancellationRequested) return false;

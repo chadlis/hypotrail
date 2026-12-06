@@ -62,7 +62,8 @@ def test_each_other_model_is_recorded_with_its_restatement(walks):
     }
     assert recorded(walks["ridge_nested_cv"][0], "model_choice")["question"] == f"{OTHER_MODELS['ridge_nested_cv']}\n\n{CLOSED}"
     assert recorded(walks["ebm"][0], "model_choice")["question"] == f"Choose the Explainable Boosting Machine.\n\n{CLOSED}"
-    # Choosing the reference leaves the final test sealed: no Decision opens it, and the extension asks nothing.
+    # Choosing the reference leaves the final test sealed: no Decision opens it, and the extension asks no opening, only the modals
+    # of Model choice and Conclusion.
     copy, walked = walks["mean_baseline"]
     assert [row for row in write_journal.entries(copy) if "final_test" in str(row)] == [] and _modals(walked) == [
         ["Record your Decision at Step 12/14 · Model choice?", True, "Record"],
