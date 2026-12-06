@@ -586,7 +586,8 @@ EXPECTED_LISTING = {
     # Spec 5.6 of Parity v1: "The answer is kept in the extension's `globalState` under the three keys of `OLD/…/lib/localstore.js`".
     ("clients/vscode/src/extension.ts", "globalState"),
     # chadlis/hypotrail#621: "A VS Code command starts Marimo with `--watch` on the Study's notebook." It opens a VS Code terminal
-    # that runs Marimo itself, with its arguments as a list, and no text is typed into it.
+    # that runs the Marimo program itself (on Windows only a marimo.exe, never a .cmd or .bat that cmd.exe would run), with its
+    # arguments as a list, and no text is typed into it.
     ("clients/vscode/src/notebook-command.ts", "createTerminal"),
 }
 STUDY_FILE_HOLDERS = ["clients/vscode/src/studies.ts"]

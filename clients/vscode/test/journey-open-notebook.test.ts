@@ -7,6 +7,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { activate } from "../src/extension";
 import { deliveryFolder } from "../src/deliverable-tool";
+import { openNotebook } from "../src/notebook-command";
 import * as stub from "./vscode-stub";
 
 type Context = { after(fn: () => void): void };
@@ -74,7 +75,7 @@ test("without Marimo on the PATH, the message gives the exact uvx command and st
   await runOpenNotebook();
   assert.deepEqual(stub.callsOf("createTerminal"), []);
   assert.deepEqual(stub.callsOf("showWarningMessage").map((call) => call.args), [[
-    `Marimo is not installed, or not on the PATH. Open the Study notebook with: ${command}`,
+    `No Marimo program that this command can start directly is on the PATH. Open the Study notebook with: ${command}`,
     "Copy the command",
   ]]);
   assert.deepEqual(stub.callsOf("clipboard.writeText").map((call) => call.args), [[command]]);
@@ -88,4 +89,37 @@ test("before the notebook is written, the command says so and starts nothing", s
   assert.deepEqual(stub.callsOf("showInformationMessage").map((call) => call.args), [[
     `The Study notebook is not written yet (${notebook}). Ask the chat to write it, then run this command again.`,
   ]]);
+});
+
+// Windows starts a .cmd or .bat file through cmd.exe, which would read the notebook path: only a marimo.exe is started
+// directly. The platform is given to the lookup, so this runs on every platform.
+test("on Windows, a marimo.cmd or marimo.bat on the PATH is not started and the message gives the uvx command", async (t) => {
+  const { notebook } = studyWorkspace(t);
+  const bin = temporary(t, "hypotrail-path-");
+  for (const file of ["marimo.cmd", "marimo.bat"]) fs.writeFileSync(path.join(bin, file), "", { mode: 0o755 });
+  await openNotebook(undefined, { platform: "win32", PATH: bin });
+  assert.deepEqual(stub.callsOf("createTerminal"), []);
+  assert.deepEqual(stub.callsOf("showWarningMessage").map((call) => call.args[0]), [
+    `No Marimo program that this command can start directly is on the PATH. Open the Study notebook with: uvx marimo edit --sandbox --watch ${JSON.stringify(notebook)}`,
+  ]);
+});
+
+test("on Windows, a marimo.exe on the PATH is started directly", async (t) => {
+  const { notebook } = studyWorkspace(t);
+  const bin = temporary(t, "hypotrail-path-");
+  for (const file of ["marimo.cmd", "marimo.exe"]) fs.writeFileSync(path.join(bin, file), "", { mode: 0o755 });
+  await openNotebook(undefined, { platform: "win32", PATH: bin });
+  assert.deepEqual(stub.callsOf("createTerminal").map((call) => (call.args[0] as { shellPath: string }).shellPath), [path.join(bin, "marimo.exe")]);
+  assert.deepEqual(stub.callsOf("showWarningMessage"), []);
+  assert.ok(notebook);
+});
+
+test("a relative folder of the PATH is not searched for marimo", async (t) => {
+  studyWorkspace(t);
+  const bin = temporary(t, "hypotrail-path-");
+  fs.writeFileSync(path.join(bin, "marimo"), "", { mode: 0o755 });
+  const platform = process.platform === "win32" ? "linux" : process.platform;
+  await openNotebook(undefined, { platform, PATH: path.relative(process.cwd(), bin) });
+  assert.deepEqual(stub.callsOf("createTerminal"), []);
+  assert.equal(stub.callsOf("showWarningMessage").length, 1);
 });
