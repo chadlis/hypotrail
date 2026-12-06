@@ -31,7 +31,34 @@ for (const kept of [true, false]) {
     });
     const text = await invoke(DELIVER, { study, deliverable: "notebook", read_sequence: STATUS.write_sequence });
     assert.doesNotMatch(text, /refused/, text);
-    assert.match(text, new RegExp(`^The Study notebook \\(Marimo\\) is written at ${out.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}, but the Write did not finish: the Study records no receipt for it\\.`), text);
+    assert.match(text, new RegExp(`^The Study notebook \\(Marimo\\) is written at ${out.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}, but the Write did not finish: it is not recorded as completed, so the Study does not list this file as delivered\\.`), text);
     assert.equal(text.includes(`The file it replaced is kept at ${copy}.`), kept, text);
   });
 }
+
+test("a Write that ended with a technical error and names no written file is not said to be refused", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const out = `${study} deliverables/notebook.py`;
+  const error = { ok: false, error: { code: "INFRASTRUCTURE_FAILURE", message: "OSError", stage: "infrastructure", details: { type: "OSError" } } };
+  t.mock.method(childProcess, "execFile", (_program: string, args: string[], _options: unknown, callback: (error: unknown, stdout: string, stderr: string) => void) => {
+    const status = args.slice(FIRST.length)[0] === "status";
+    setImmediate(() => callback(status ? null : { code: 4, killed: false, signal: null }, JSON.stringify(status ? STATUS : error), ""));
+    return {};
+  });
+  const text = await invoke(DELIVER, { study, deliverable: "notebook", read_sequence: STATUS.write_sequence });
+  assert.doesNotMatch(text, /refused/, text);
+  assert.ok(text.startsWith(`The Write of the Study notebook (Marimo) did not finish: whether the file at ${out} was replaced is not known. `
+    + "A file it replaced, if any, is kept beside it as notebook.user-edits-N.py. Read the Study again before any other write."), text);
+});
+
+test("a refusal of the CLI is still said to be a refusal", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const error = { ok: false, error: { code: "STUDY_CHANGED", message: "changed", stage: "sequence", details: {} } };
+  t.mock.method(childProcess, "execFile", (_program: string, args: string[], _options: unknown, callback: (error: unknown, stdout: string, stderr: string) => void) => {
+    const status = args.slice(FIRST.length)[0] === "status";
+    setImmediate(() => callback(status ? null : { code: 6, killed: false, signal: null }, JSON.stringify(status ? STATUS : error), ""));
+    return {};
+  });
+  const text = await invoke(DELIVER, { study, deliverable: "notebook", read_sequence: STATUS.write_sequence });
+  assert.match(text, /^The CLI refused to write the Study notebook \(Marimo\), with exit code 6\./, text);
+});

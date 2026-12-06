@@ -62,13 +62,20 @@ function response(kind: Kind, out: string, outcome: Outcome): string {
       return `The ${label} is written at ${out}.${kept} ${opening(kind, out)}\nThe CLI printed:\n${JSON.stringify(outcome.object)}`;
     }
     case "refusal": {
-      // A Write that failed after the rename: the file is written, and the error says where the file it replaced is kept.
+      // The CLI's refusals come before anything is replaced. A technical error (exit 4) may come after the rename: its details
+      // name the written file and the kept copy when the CLI knows them.
       const details = (outcome.error as { details?: Record<string, unknown> } | undefined)?.details ?? {};
+      const again = "This tool does not start it again. Read the Study again before any other write.";
+      const printed = `The CLI's error, as printed:\n${JSON.stringify(outcome.error)}`;
       if (typeof details.written === "string") {
         const kept = typeof details.kept_edits === "string" ? ` The file it replaced is kept at ${details.kept_edits}.` : "";
-        return `The ${label} is written at ${details.written}, but the Write did not finish: the Study records no receipt for it.${kept} This tool does not start it again. Read the Study again before any other write. The CLI's error, as printed:\n${JSON.stringify(outcome.error)}`;
+        return `The ${label} is written at ${details.written}, but the Write did not finish: it is not recorded as completed, so the Study does not list this file as delivered.${kept} ${again} ${printed}`;
       }
-      return `The CLI refused to write the ${label}, with exit code ${outcome.exit_code}. This tool does not start it again. Read the Study again before any other write. Its error, as printed:\n${JSON.stringify(outcome.error)}`;
+      if (outcome.exit_code === 4) {
+        const copy = kind === "lesson" ? "" : ` A file it replaced, if any, is kept beside it as ${path.basename(out, ".py")}.user-edits-N.py.`;
+        return `The Write of the ${label} did not finish: whether the file at ${out} was replaced is not known.${copy} Read the Study again before any other write. ${printed}`;
+      }
+      return `The CLI refused to write the ${label}, with exit code ${outcome.exit_code}. ${again} Its error, as printed:\n${JSON.stringify(outcome.error)}`;
     }
     case "no_answer":
       return `The CLI gave no usable answer (${outcome.cause}): ${contract.write_no_answer_words}. Read the Study again before any other write.`;

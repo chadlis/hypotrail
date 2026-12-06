@@ -113,28 +113,35 @@ def _edited(replaced: Path, output: bytes, published: set[str]) -> bool:
                 or (content is not None and canonical.sha256_hex(content) in published))
 
 
-def _replace_keeping_edits(out: Path, output: bytes, published: set[str]) -> str | None:
+def _unfinished(out: Path, kept: Path | None, error: Exception) -> HypotrailError:
+    """The error of a Write that replaced the Marimo file at `out` and did not finish: it names the written file and the copy
+    of the replaced one, when it is kept."""
+    where = f" The file it replaced is kept at {kept}." if kept is not None else ""
+    return HypotrailError(
+        "INFRASTRUCTURE_FAILURE", f"The new file is written at {out}, but the Write did not finish.{where}",
+        stage="infrastructure", exit_code=EXIT_INFRASTRUCTURE,
+        details={"type": type(error).__name__, "written": str(out), **({"kept_edits": str(kept)} if kept is not None else {})},
+    )
+
+
+def _replace_keeping_edits(out: Path, output: bytes, published: set[str], replaced: dict) -> str | None:
     """Replace the Marimo file at `out`, the file there first kept as `NAME.user-edits-N.py` beside it, never over another
     file; return that copy's path when it is the person's, and remove it otherwise.
 
     The copy is a second name of the replaced file, read after the rename, so it holds every edit written to the file in
-    place until then. A failure after the rename keeps it, and its error names the written file and the copy."""
+    place until then. Once the rename is done, `replaced` holds the copy (None once removed), so that any later failure of
+    the Write names the written file and the copy; a failure here keeps the copy."""
     held = artifacts.replace_holding(out, output, lambda number: out.with_name(f"{out.stem}.user-edits-{number}{out.suffix}"))
+    replaced["kept"] = held
     try:
         artifacts.sync_folder(out.parent)
-        edited = held is not None and _edited(held, output, published)
-    except Exception as error:
-        kept = f" The file it replaced is kept at {held}." if held is not None else ""
-        raise HypotrailError(
-            "INFRASTRUCTURE_FAILURE", f"The new file is written at {out}, but the Write did not finish.{kept}",
-            stage="infrastructure", exit_code=EXIT_INFRASTRUCTURE,
-            details={"type": type(error).__name__, "written": str(out), **({"kept_edits": str(held)} if held is not None else {})},
-        ) from error
-    if edited:
-        return str(held)
-    if held is not None:
+        if held is None or _edited(held, output, published):
+            return None if held is None else str(held)
         held.unlink(missing_ok=True)
-    return None
+        replaced["kept"] = None
+        return None
+    except Exception as error:
+        raise _unfinished(out, held, error) from error
 
 
 def _receipt(study: Path, write, kind: str, read_sequence: int, directory: Path, files: dict[str, bytes]) -> str:
@@ -186,6 +193,22 @@ def publish_delivery(
         raise _refuse("REPORT_OUTPUT_INVALID", f"--out {out} is a link: give the file itself, so that an edited copy can be kept.", out=str(out), reason="is_link")
     if kind == "handoff" and (out.exists() or out.is_symlink()):
         raise _refuse("REPORT_OUTPUT_INVALID", "Give a new output directory for the handoff pack.", out=str(out), reason="exists")
+    replaced: dict = {}
+    try:
+        return _publish(study, out, read_sequence, kind, read, render_delivery, live_basis, run_tool, deliver_after_opening, replaced)
+    except HypotrailError as error:
+        if replaced and "written" not in (error.details or {}):
+            raise _unfinished(out, replaced["kept"], error) from error
+        raise
+    except Exception as error:
+        if replaced:
+            raise _unfinished(out, replaced["kept"], error) from error
+        raise
+
+
+def _publish(study, out, read_sequence, kind, read, render_delivery, live_basis, run_tool, deliver_after_opening, replaced) -> dict:
+    from hypotrail.core import deliverables
+
     with study_write.locked(study, study_write.REPORT, read_sequence=read_sequence, evaluator_stage=STAGE, run_tool=run_tool) as write:
         write.require_current()
         spec = layout.read_spec(study)
@@ -208,7 +231,7 @@ def publish_delivery(
         if kind in deliverables.MARIMO_KINDS:
             # The receipt comes first: a Write that fails after the rename still names the file as Hypotrail's.
             digest = _receipt(study, write, kind, read_sequence, out.parent.resolve(), {out.name: output})
-            kept = _replace_keeping_edits(out, output, published)
+            kept = _replace_keeping_edits(out, output, published, replaced)
         elif kind == "handoff":
             try:
                 artifacts.publish_directory(out, output)

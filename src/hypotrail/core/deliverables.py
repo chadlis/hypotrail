@@ -7,6 +7,7 @@ import re
 import stat
 
 from . import artifacts, canonical, study_write, write_journal
+from . import study as layout
 from .errors import HypotrailError, InvalidInputError
 
 KINDS = ("lesson", "handoff", "notebook", "workbench")
@@ -38,7 +39,7 @@ def _receipt(study: Path, digest: str, source_sequence: int) -> dict | None:
         or not isinstance(record.get("files"), list) or not record["files"]
     ):
         return None
-    files, contents = [], []
+    files = []
     for item in record["files"]:
         if not isinstance(item, dict):
             return None
@@ -49,19 +50,17 @@ def _receipt(study: Path, digest: str, source_sequence: int) -> dict | None:
         ):
             return None
         files.append({"name": name, "sha256": sha256})
-        if isinstance(item.get("content_sha256"), str) and _SHA256.fullmatch(item["content_sha256"]):
-            contents.append(item["content_sha256"])
     directory = record.get("directory")
-    return {"name": record["kind"], "write_sequence": source_sequence, "files": files, "contents": contents,
+    return {"name": record["kind"], "write_sequence": source_sequence, "files": files,
             "directory": directory if isinstance(directory, str) and Path(directory).is_absolute() else None}
 
 
-def _completed_receipts(study: Path, journal: Sequence[Mapping], *, failed_too: bool = False):
+def _completed_receipts(study: Path, journal: Sequence[Mapping]):
     for completed, (begin, end) in enumerate(zip(journal, journal[1:]), 2):
         if (
             begin["phase"] != write_journal.BEGIN or end["phase"] != write_journal.END
             or begin["command"] != study_write.REPORT or end["command"] != study_write.REPORT
-            or begin["request_id"] != end["request_id"] or (end["outcome"] != write_journal.COMPLETED and not failed_too)
+            or begin["request_id"] != end["request_id"] or end["outcome"] != write_journal.COMPLETED
         ):
             continue
         for item in end["written"]:
@@ -72,11 +71,24 @@ def _completed_receipts(study: Path, journal: Sequence[Mapping], *, failed_too: 
 
 
 def published_digests(study: Path) -> set[str]:
-    """The SHA-256 of every file a delivery receipt of the Study names, and of each Marimo file's content it names: the files
-    Hypotrail wrote. A receipt of a Write that failed counts too, since `report` records it before it replaces the file."""
-    journal = write_journal.entries(study)
-    return {digest for _, _, found in _completed_receipts(study, journal, failed_too=True)
-            for digest in (*(file["sha256"] for file in found["files"]), *found["contents"])}
+    """The SHA-256 of every file a delivery receipt in the Study names, and of each Marimo file's content it names: the files
+    Hypotrail wrote. Every receipt whose name is its digest counts, whatever the journal says: `report` records a Marimo
+    file's receipt before it replaces the file, so a Write that did not end (an `end` entry failed, missing, or never
+    appended) still names its file as Hypotrail's. Only completed Writes are listed as delivered (`states`)."""
+    found = set()
+    for name in layout.record_names(study, DIRECTORY):
+        digest = name.removesuffix(".json")
+        try:
+            data = artifacts.resolve(study, receipt_path(digest)).read_bytes()
+            record = canonical.loads(data) if canonical.sha256_hex(data) == digest else None
+        except (OSError, ValueError, HypotrailError):
+            continue
+        for item in (record.get("files") if isinstance(record, dict) else None) or ():
+            for key in ("sha256", "content_sha256"):
+                value = item.get(key) if isinstance(item, dict) else None
+                if isinstance(value, str) and _SHA256.fullmatch(value):
+                    found.add(value)
+    return found
 
 
 def states(study: Path, journal: Sequence[Mapping]) -> list[dict]:
@@ -84,7 +96,6 @@ def states(study: Path, journal: Sequence[Mapping]) -> list[dict]:
     current = {}
     for completed, identifier, found in _completed_receipts(study, journal):
         directory = found.pop("directory")
-        found.pop("contents")
         stale_since = completed + 1 if completed < len(journal) else None
         current[found["name"]] = {
             **found, "completed_sequence": completed, "status": "current" if stale_since is None else "stale",

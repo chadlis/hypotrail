@@ -210,8 +210,9 @@ def _report(study, out):
     return run_json("report", "--study", study, "--notebook", "--out", out / "notebook.py", "--read-sequence", str(sequence(study)))
 
 
-@pytest.mark.parametrize("edited_before", [True, False])
-def test_a_failure_after_the_rename_says_where_each_file_is_and_the_next_write_claims_no_edit(edited_before, tmp_path, monkeypatch):
+@pytest.mark.parametrize(("edited_before", "failure"), [(True, OSError(errno.EIO, "Input/output error")), (False, OSError(errno.EIO, "Input/output error")),
+                                                     (True, RuntimeError("a bug")), (False, RuntimeError("a bug"))])
+def test_a_failure_after_the_rename_says_where_each_file_is_and_the_next_write_claims_no_edit(edited_before, failure, tmp_path, monkeypatch):
     from hypotrail.report import command as report_command
 
     study, _ = _development_study(tmp_path, monkeypatch)
@@ -224,7 +225,7 @@ def test_a_failure_after_the_rename_says_where_each_file_is_and_the_next_write_c
     def fails_once(*args):
         if not calls:
             calls.append(True)
-            raise OSError(errno.EIO, "Input/output error")
+            raise failure
         return edited(*args)
 
     monkeypatch.setattr(report_command, "_edited", fails_once)
@@ -241,6 +242,121 @@ def test_a_failure_after_the_rename_says_where_each_file_is_and_the_next_write_c
     again = _write(study, out)
     assert again["report"]["kept_edits"] is None and not (out / "notebook.user-edits-2.py").exists(), again
     assert leftover.read_bytes() == replaced
+    # The person's edit after that is kept under the next free name, the leftover unchanged.
+    edited_later = _edit(out)
+    assert _write(study, out)["report"]["kept_edits"] == str(out / "notebook.user-edits-2.py")
+    assert (out / "notebook.user-edits-2.py").read_bytes() == edited_later and leftover.read_bytes() == replaced
+
+
+@pytest.mark.parametrize("edited_before", [True, False])
+def test_an_end_entry_that_cannot_be_appended_after_the_rename_leaves_the_next_write_claiming_no_edit(edited_before, tmp_path, monkeypatch):
+    from hypotrail.core import write_journal
+
+    study, _ = _development_study(tmp_path, monkeypatch)
+    out = tmp_path / "deliverables"
+    out.mkdir()
+    _write(study, out)
+    replaced = _edit(out) if edited_before else (out / "notebook.py").read_bytes()
+    end, calls = write_journal._Session.end, []
+
+    def no_space_once(self, outcome):
+        if not calls:
+            calls.append(outcome)
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return end(self, outcome)
+
+    monkeypatch.setattr(write_journal._Session, "end", no_space_once)
+    code, printed, _ = _report(study, out)
+    assert calls and code != 0, printed
+    assert (out / "notebook.py").read_bytes() != replaced
+    if edited_before:
+        assert (out / "notebook.user-edits-1.py").read_bytes() == replaced
+    # The Write has a begin and no end: its receipt still names the file as Hypotrail's.
+    again = _write(study, out)
+    assert again["report"]["kept_edits"] is None, again
+    assert sorted(name for name in _files(out) if "user-edits" in name) == (["notebook.user-edits-1.py"] if edited_before else [])
+    assert printed["error"]["details"].get("written") == str(out / "notebook.py"), printed
+    assert printed["error"]["details"].get("kept_edits") == (str(out / "notebook.user-edits-1.py") if edited_before else None), printed
+
+
+def test_an_interrupt_after_the_rename_leaves_the_next_write_claiming_no_edit(tmp_path, monkeypatch):
+    from hypotrail.core import artifacts
+
+    study, _ = _development_study(tmp_path, monkeypatch)
+    out = tmp_path / "deliverables"
+    out.mkdir()
+    _write(study, out)
+    sync, calls = artifacts.sync_folder, []
+
+    def interrupt_once(path):
+        if not calls:
+            calls.append(path)
+            raise KeyboardInterrupt
+        return sync(path)
+
+    monkeypatch.setattr(artifacts, "sync_folder", interrupt_once)
+    with pytest.raises(KeyboardInterrupt):
+        _report(study, out)
+    assert calls
+    again = _write(study, out)
+    assert again["report"]["kept_edits"] is None, again
+
+
+def test_a_failure_before_the_rename_leaves_the_folder_as_it_was(tmp_path, monkeypatch):
+    study, _ = _development_study(tmp_path, monkeypatch)
+    out = tmp_path / "deliverables"
+    out.mkdir()
+    _write(study, out)
+    edited = _edit(out)
+    fsync = os.fsync
+
+    def no_space_for_the_new_file(descriptor):
+        if _path_of(descriptor).startswith(f"{out}/.notebook.py.") and _path_of(descriptor).endswith(".tmp"):
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return fsync(descriptor)
+
+    monkeypatch.setattr(os, "fsync", no_space_for_the_new_file)
+    code, printed, _ = _report(study, out)
+    assert code != 0 and printed["error"]["details"] == {"type": "OSError"}, printed
+    assert _files(out) == {"notebook.py": edited}
+
+
+def test_a_file_that_goes_away_while_it_is_linked_is_looked_at_again(tmp_path, monkeypatch):
+    study, _ = _development_study(tmp_path, monkeypatch)
+    out = tmp_path / "deliverables"
+    out.mkdir()
+    _write(study, out)
+    edited = _edit(out)
+    link, calls = os.link, []
+
+    def missing_once(source, destination, **kwargs):
+        if not calls:
+            calls.append(destination)
+            raise FileNotFoundError(errno.ENOENT, "No such file or directory")
+        return link(source, destination, **kwargs)
+
+    monkeypatch.setattr(os, "link", missing_once)
+    assert _write(study, out)["report"]["kept_edits"] == str(out / "notebook.user-edits-1.py")
+    assert calls and (out / "notebook.user-edits-1.py").read_bytes() == edited
+
+
+def test_the_handbook_row_of_infrastructure_failure_names_the_details_of_an_unfinished_write(tmp_path, monkeypatch):
+    from hypotrail.report import command as report_command
+
+    study, _ = _development_study(tmp_path, monkeypatch)
+    out = tmp_path / "deliverables"
+    out.mkdir()
+    _write(study, out)
+    _edit(out)
+
+    def fails(*args):
+        raise OSError(errno.EIO, "Input/output error")
+
+    monkeypatch.setattr(report_command, "_edited", fails)
+    _, printed, _ = _report(study, out)
+    chapter = (Path(__file__).resolve().parent.parent / "docs" / "handbook" / "chapters" / "04-study-and-attempts.html").read_text(encoding="utf-8")
+    row = re.search(r'<tr data-code="INFRASTRUCTURE_FAILURE"[^>]*data-details="([^"]*)"', chapter)
+    assert printed["error"]["code"] == "INFRASTRUCTURE_FAILURE" and set(row.group(1).split()) == set(printed["error"]["details"]), (row.group(1), printed)
 
 
 def test_a_receipt_that_cannot_be_recorded_leaves_the_edited_notebook_in_place(tmp_path, monkeypatch):
