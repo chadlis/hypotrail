@@ -1285,3 +1285,16 @@ def test_the_manual_checklist_names_each_check_by_hand_of_the_full_walk_and_the_
         assert f"**{heading}.**" in checklist, heading
     assert f"`{read_json(CLIENT / 'contract.json')['link_forms'][2]}`" in checklist
     assert checklist.count("**Status: not run.**") == 1
+
+
+def test_the_manual_checklist_says_where_to_pick_the_guide_and_how_to_check_the_picker_and_its_plain_text_fallback():
+    checklist = (CLIENT / "MANUAL-TEST.md").read_text(encoding="utf-8")
+    [setup] = [line for line in checklist.splitlines() if line.startswith("4. Copy `clients/vscode/hypotrail-guide.agent.md`")]
+    # Where the agent file goes and where the agent is picked, in the words of VS Code's custom agent pages.
+    for place in ("`.github/agents/`", "the Session Target control", "the **Agent** dropdown", '"Chat: Open Customizations"', "**Tools**",
+                  "**Migrations**", "`askQuestions`"):
+        assert place in setup, place
+    [picker] = [line for line in checklist.splitlines() if line.startswith("16. **The picker in Copilot.**")]
+    # The plain-text fallback is checked by taking the picker tool out of the copied agent file.
+    assert 'With "vscode/askQuestions" removed from the copied agent file\'s `tools`' in picker
+    assert '"(recommended)"' in picker

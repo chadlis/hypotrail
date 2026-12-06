@@ -324,6 +324,18 @@ def test_a_typed_continue_at_an_action_pause_preserves_the_persons_words():
     ) in instructions
 
 
+def test_without_the_picker_the_same_pause_message_ends_with_its_options_as_bullets_the_recommended_one_marked():
+    paragraph = next(block for block in guide().split("\n\n") if "Ask in plain text only when the picker call fails or the tool is missing." in block)
+    fallback = (
+        "When you ask in plain text, send the message the picker's question would hold, in the same order, "
+        "and end it with the options, one bullet each: its `label` word for word, "
+        'followed by " (recommended)" only when its `recommended` is true.'
+    )
+    assert fallback in paragraph
+    # The fallback rule follows the rule that says when the picker is missing, in the same paragraph.
+    assert paragraph.index(fallback) > paragraph.index("It is missing only when that search does not return it.")
+
+
 def test_a_closed_picker_or_cancelled_confirmation_reopens_the_same_picker():
     instructions = guide()
     assert (
