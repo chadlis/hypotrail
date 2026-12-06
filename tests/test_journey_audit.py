@@ -16,7 +16,7 @@ from _study_helpers import EXAMPLES, init_study, run_cli, run_json
 from test_final_test_gate import _development_study
 from test_tabular_run import authorize_export
 
-from hypotrail.core import attempts, canonical, decisions, write_journal
+from hypotrail.core import attempts, audit as audit_read, canonical, decisions, write_journal
 
 SEALED = ("sealed-a", "sealed-b")
 LINE_KEYS = {"write_sequence", "end_sequence", "recorded_at", "command", "request_id", "outcome", "written", "decisions"}
@@ -155,6 +155,24 @@ def test_the_audit_tells_a_proxy_default_waiting_for_review_from_the_human_decis
     assert (human["decision_id"], human["author"], human["level"], human["channel"]) == (recorded["decision_id"], "human", "relayed", "chat_relayed")
     assert human["words"] == ["I reviewed this default and keep it."] and human["automation_review"] is None
     assert defaults[0]["decision_id"] in human["cited_ids"] and human["question_id"] == defaults[0]["question_id"]
+
+
+def test_a_decision_recorded_after_the_journal_was_listed_is_left_out_of_that_read(study, monkeypatch):
+    listed = write_journal.write_sequence(study)
+    real = decisions.history
+
+    def history_after_a_later_write(folder, **kwargs):
+        # A writer records a Decision between the read's listing of the journal and its reading of the Decisions.
+        rows = real(folder, **kwargs)
+        later = {**rows[-1], "decision_id": "decided-after-the-listing", "write_sequence": listed + 1, "read_sequence": listed}
+        return [*rows, later]
+
+    monkeypatch.setattr(audit_read.decisions, "history", history_after_a_later_write)
+    read = audit_read.read(study)
+    assert read["write_sequence"] == listed
+    named = [decision["decision_id"] for line in read["audit"] for decision in line["decisions"]]
+    assert "decided-after-the-listing" not in named
+    assert named == [record["decision_id"] for record in real(study)]
 
 
 # --- the read writes nothing, and shows no held-out row ------------------------------------------------------------------------

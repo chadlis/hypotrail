@@ -4,8 +4,9 @@ import { exit, recorder } from "./recorder";
 import { FIRST, invokeAlone, workspace } from "./tools-harness";
 
 const READ = "hypotrail_read_study";
+// `journey answer` journals its write as `decide`, as the engine's audit shows it.
 const line = (n: number, words = "I keep it.") => ({
-  write_sequence: n, end_sequence: n + 1, recorded_at: null, command: "journey answer", request_id: `r-${n}`, outcome: "completed",
+  write_sequence: n, end_sequence: n + 1, recorded_at: null, command: "decide", request_id: `r-${n}`, outcome: "completed",
   written: [{ kind: "decision", id: `d-${n}` }],
   decisions: [{ decision_id: `d-${n}`, author: "human", level: "relayed", words: [words], applies: true, automation_review: null }],
 });

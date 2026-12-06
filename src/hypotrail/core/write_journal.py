@@ -46,7 +46,6 @@ JOURNAL_DIR = "write_journal"
 BEGIN, END = "begin", "end"
 COMPLETED, REFUSED, FAILED = "completed", "refused", "failed"
 SEQUENCE_STAGE = "sequence"
-RECORDED_AT = "recorded_at"
 
 def write_sequence(study) -> int:
     """The write sequence of the Study: the number of entries of its journal (0 for a Study written before the journal)."""
@@ -152,13 +151,8 @@ def require_current(study, read_sequence) -> None:
         raise study_changed(read_sequence, current, entries(study)[read_sequence:])
 
 
-def recorded_at(entry: dict) -> str | None:
-    """The time the entry's writer declared, or None for an entry written before entries carried one."""
-    return entry.get(RECORDED_AT)
-
-
 def _append(study, entry: dict) -> None:
-    entry = {**entry, RECORDED_AT: attempts.now()}  # read through the module, so that a test that freezes `attempts.now` freezes it here too
+    entry = {**entry, "recorded_at": attempts.now()}  # read through the module, so that a test that freezes `attempts.now` freezes it here too
     contracts.validate(entry)
     position = write_sequence(study) + 1
     artifacts.publish_record(study, f"{JOURNAL_DIR}/{position:06d}.json", entry, role="write_journal")

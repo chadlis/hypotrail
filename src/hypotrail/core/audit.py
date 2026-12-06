@@ -81,9 +81,8 @@ def read(study: Path, since: int | None = None) -> dict:
     history = decisions.history(study)
     waiting = {record["decision_id"] for record in journey.automation_review_queue(history)}
     by_write: dict = {}
-    for record in history:
-        if record["write_sequence"] <= sequence:
-            by_write.setdefault(record["write_sequence"], []).append(_decision(record, waiting))
+    for record in history:  # attached by its write's begin position: a Decision of a write the listing did not hold is never shown
+        by_write.setdefault(record["write_sequence"], []).append(_decision(record, waiting))
     lines = []
     for begin_position, begin, end_position, end in _writes(journal):
         if (end_position or begin_position) <= (since or 0):
@@ -92,7 +91,7 @@ def read(study: Path, since: int | None = None) -> dict:
         lines.append({
             "write_sequence": begin_position,
             "end_sequence": end_position,
-            "recorded_at": write_journal.recorded_at(last),
+            "recorded_at": last.get("recorded_at"),  # null for an entry written before entries carried a time
             "command": begin["command"],
             "request_id": last["request_id"],
             "outcome": end["outcome"] if end is not None else None,
