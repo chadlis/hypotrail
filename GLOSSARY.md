@@ -75,7 +75,7 @@ _Avoid_: mode (for this meaning), automation level
 
 **Guidance depth**:
 How much the chat teaches the person along a Study's journey: `junior`, with the old tool's teaching layers, or `senior`, which removes teaching layers and rewords no engine text (ADR 0012; D-981 on chadlis/hypotrail#75). It is an interaction preference and changes no evidence. In the ported journey texts, "the junior" is the person, not this value; those texts are data not reworded (ADR 0010; ADR 0012, point 8). It is to be carried by the Study, chosen at its creation and changed by a recorded act, and by each Decision, which keeps the value in force at its write (chadlis/hypotrail#624 and #628).
-_Avoid_: mode (for this meaning), level, teaching mode
+_Avoid_: mode (for this meaning), guidance level, teaching mode
 
 **Plan**:
 The record of a Study, kept outside the Protocol digest, that holds the `rule`, the `budget` and the `delegation` a person ratified, the `delegation` being the kinds of question a proxy may answer; the rules on when information is available stay in the Protocol, and a Plan is not a Campaign's `plan.json`.
