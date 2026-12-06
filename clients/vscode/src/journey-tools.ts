@@ -261,8 +261,11 @@ export const answerTool: vscode.LanguageModelTool<AnswerInput> = {
           || token.isCancellationRequested) {
         return reply(refusalText(finalTestUnconfirmed));
       }
-    } else if (PERSON_ONLY_STEPS.includes(ready.pauseId) && !(await recordedInModal(where(ready), recordedLines(ready), token))) {
-      return reply(refusalText(decisionUnconfirmed));
+    } else if (PERSON_ONLY_STEPS.includes(ready.pauseId)) {
+      // At Conclusion the Decision records the engine's conclusion text as its option: the person sees it whole before recording.
+      const [statement, ...rest] = recordedLines(ready);
+      const option = nonempty(ready.pause.conclusion_text) ? [ready.pause.conclusion_text] : [];
+      if (!(await recordedInModal(where(ready), [statement, ...option, ...rest], token))) return reply(refusalText(decisionUnconfirmed));
     }
     const outcome = await answerJourney(ROOT, ready.study, {
       pauseId: ready.pauseId, optionId: ready.optionId, valueId: ready.valueId, words: ready.words, restatement: ready.restatement,

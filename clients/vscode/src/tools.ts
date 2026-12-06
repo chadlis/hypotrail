@@ -8,7 +8,7 @@ import * as path from "node:path";
 import contract from "../contract.json";
 import { checkoutRoot, isLessonTrack, missingInputs, newRequestId, readJourney, readJourneyFold, readLesson, readStudy, readTrackLesson, recordDecision, recordInterruption, runCommand, type Outcome } from "./bridge";
 import { keepPick } from "./journey/picked";
-import { decisionUnconfirmed, levelLine, PERSON_ONLY_STEPS, recordedInModal, UNDECLARED_LEVEL } from "./person-only";
+import { decisionLevel, decisionUnconfirmed, levelLine, PERSON_ONLY_STEPS, PR_LEVEL, recordedInModal, UNDECLARED_LEVEL } from "./person-only";
 import { findStudies, workspaceFolders } from "./studies";
 
 type ReadInput = {
@@ -211,9 +211,13 @@ async function personOnlyRefusal(study: string, input: DecideInput): Promise<str
   if (typeof row?.n !== "number" || typeof row.name !== "string" || typeof steps?.total !== "number") {
     return `Nothing was sent to the CLI: the journey's path could not be read for the extension's dialog. ${READ_AGAIN}`;
   }
-  const words = input.words as string[] | undefined;
-  // The level line states what is recorded: words go as `chat_relayed`, and none means no channel.
-  const lines = [input.question as string, ...(words ?? [input.option as string]), words === undefined ? UNDECLARED_LEVEL : levelLine(true)];
+  // What the record holds, in the confirmation's own lines, then the level the core gives it: words go as `chat_relayed`.
+  const source = sourceOf(input);
+  const level = { pr: PR_LEVEL, relayed: levelLine(true), undeclared: UNDECLARED_LEVEL }[decisionLevel(source as string | undefined, input.words !== undefined)];
+  const lines = [
+    `Question: ${json(input.question)}`, `Option: ${json(input.option)}`, ...(source === undefined ? [] : [`Source: ${json(source)}`]),
+    ...wordsLines(input), level,
+  ];
   if (await recordedInModal(`Step ${row.n}/${steps.total} · ${row.name}`, lines)) return undefined;
   return `Refused (${decisionUnconfirmed.code}): ${decisionUnconfirmed.message}`;
 }

@@ -105,3 +105,12 @@ def test_the_client_contract_lists_the_core_person_only_steps():
     # The chat tools confirm a human answer at these steps in the extension's own modal: their list is the core's.
     contract = json.loads((Path(__file__).resolve().parent.parent / "clients" / "vscode" / "contract.json").read_text(encoding="utf-8"))
     assert contract["person_only_steps"] == list(guide.PERSON_ONLY_STEPS)
+
+
+def test_the_client_derives_the_level_of_its_cases_as_the_core_does():
+    # `clients/vscode/test/decision-levels.test.ts` checks the client's rule on the same cases.
+    cases = json.loads((Path(__file__).resolve().parent.parent / "clients" / "vscode" / "test" / "decision-levels.json").read_text(encoding="utf-8"))
+    for case in cases:
+        record = {"author": "human", "source": case["source"],
+                  "words": {"texts": ["Yes."], "channel": "chat_relayed"} if case["words"] else None}
+        assert decisions.level(record) == case["level"], case

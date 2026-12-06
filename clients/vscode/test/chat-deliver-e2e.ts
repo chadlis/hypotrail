@@ -7,6 +7,7 @@ import childProcess = require("node:child_process");
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type * as Extension from "../src/extension";
+import { modalAnswers } from "./modal-answers";
 import type * as Chat from "./parity-chat";
 import type * as Stub from "./vscode-stub";
 
@@ -37,7 +38,8 @@ async function main(): Promise<void> {
   };
   stub.reset();
   stub.state.folders = [given.folder];
-  stub.state.warningChoice = "Open the final test";
+  // The person opens the final test and records Model choice and Conclusion in the extension's modals; any other modal fails.
+  stub.state.warningChoice = modalAnswers("Open the final test");
   activate({ subscriptions: [], extensionPath: "" } as never);
   const call: Chat.Call = async (name, input) => {
     const tool = stub.state.tools.find((each) => each.name === name)!.tool;

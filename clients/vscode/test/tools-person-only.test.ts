@@ -100,6 +100,42 @@ const CHOICE = {
   words: ["Yes, the linear model."],
 };
 
+// The modal shows what the record holds, in the write tool's own confirmation lines, then the level the core gives it.
+const QUESTION_LINE = 'Question: "Which model do you choose?"';
+const OPTION_LINE = 'Option: "The linear model"';
+const PR_LEVEL = 'Recorded as: your decision, at the level "pr": its source cites a pull request at a commit · not authenticated';
+const PULL = `https://github.com/chadlis/hypotrail/pull/640@${"a".repeat(40)}`;
+
+function wordsLines(...words: string[]): string[] {
+  return [
+    "Words, each as Copilot relays it:", ...words.map((word) => JSON.stringify(word)),
+    "These words are recorded as relayed by Copilot (channel chat_relayed); they are not checked against the chat.",
+  ];
+}
+
+for (const [source, words, level] of [
+  [PULL, ["Yes, the linear model."], PR_LEVEL],
+  [PULL, undefined, PR_LEVEL],
+  ["the one-standard-error rule", ["Yes, the linear model."], TYPED_LEVEL],
+  ["the one-standard-error rule", undefined, UNDECLARED_LEVEL],
+] as const) {
+  test(`the write tool's modal states the level ${JSON.stringify(level.slice(0, 40))} of a human Decision with the source ${JSON.stringify(source.slice(0, 20))} and ${words ? "words" : "no words"}`, async (t) => {
+    const { studies } = workspace(t, ["bike"]);
+    stub.state.warningChoice = "Record";
+    const calls = recorder(t, pathRead(), keptAnswer("decide-success"));
+    await invokeAlone(WRITE_TOOL, { ...CHOICE, source, words, by: words ? "the person" : undefined, study: studies[0] });
+    assert.deepEqual(stub.callsOf("showWarningMessage").map(({ args }) => args), [[
+      "Record your Decision at Step 12/14 · Model choice?",
+      { modal: true, detail: [
+        QUESTION_LINE, OPTION_LINE, `Source: ${JSON.stringify(source)}`,
+        ...(words ? [...wordsLines(...words).slice(0, -1), 'By: "the person"', ...wordsLines().slice(-1)] : []), level,
+      ].join("\n") },
+      "Record",
+    ]]);
+    assert.equal(calls.filter(({ args }) => args.includes("decide")).length, 1);
+  });
+}
+
 for (const [how, call] of CALLERS) {
   test(`the write tool called ${how} for a human model choice sends nothing unless the person records it in the modal`, async (t) => {
     const { studies } = workspace(t, ["bike"]);
@@ -112,7 +148,7 @@ for (const [how, call] of CALLERS) {
     }
     assert.deepEqual(stub.callsOf("showWarningMessage").map(({ args }) => args), Array(2).fill([
       "Record your Decision at Step 12/14 · Model choice?",
-      { modal: true, detail: ["Which model do you choose?", "Yes, the linear model.", TYPED_LEVEL].join("\n") }, "Record",
+      { modal: true, detail: [QUESTION_LINE, OPTION_LINE, ...wordsLines("Yes, the linear model."), TYPED_LEVEL].join("\n") }, "Record",
     ]));
   });
 
@@ -123,7 +159,7 @@ for (const [how, call] of CALLERS) {
     await call(WRITE_TOOL, { ...CHOICE, question_id: "journey:conclusion", option_id: "adopt_model", words: undefined, study: studies[0] });
     assert.deepEqual(stub.callsOf("showWarningMessage").map(({ args }) => args), [[
       "Record your Decision at Step 14/14 · Conclusion?",
-      { modal: true, detail: ["Which model do you choose?", "The linear model", UNDECLARED_LEVEL].join("\n") }, "Record",
+      { modal: true, detail: [QUESTION_LINE, OPTION_LINE, UNDECLARED_LEVEL].join("\n") }, "Record",
     ]]);
     const decided = calls.filter(({ args }) => args.includes("decide"));
     assert.equal(decided.length, 1);
@@ -145,3 +181,16 @@ for (const [how, call] of CALLERS) {
     assert.equal(stub.callsOf("showWarningMessage").length, 0);
   });
 }
+
+test("at Conclusion the modal shows the conclusion text the Decision records as its option, whole", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  const recordedText = "On the 40 rows of the final test, set aside before any look, the linear model is off by 5.80 mpg on average.";
+  stub.state.warningChoice = "Record";
+  const calls = recorder(t, pauseRead("conclusion", "Conclusion", 14, CONCLUDED, { conclusion_text: recordedText }), recorded);
+  await invokeAlone(TOOL, { study, pause_id: "conclusion", option_id: "adopt", words: typed, read_sequence: 72 });
+  assert.deepEqual(stub.callsOf("showWarningMessage").map(({ args }) => args), [[
+    "Record your Decision at Step 14/14 · Conclusion?",
+    { modal: true, detail: [CONCLUDED, recordedText, typed[0], TYPED_LEVEL].join("\n") }, "Record",
+  ]]);
+  assert.equal(calls.length, 2);
+});

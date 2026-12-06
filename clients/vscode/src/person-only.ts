@@ -17,6 +17,17 @@ export function levelLine(typed: boolean, delegated = false): string {
 // The level line of a Decision recorded with no words: it carries no channel, and the core gives it the level "undeclared".
 export const UNDECLARED_LEVEL = 'Recorded as: your decision, with no words of yours, at the level "undeclared" · not authenticated';
 
+// The level of a human Decision by the core's rule (`level` in `src/hypotrail/core/decisions.py`, which a test compares on shared
+// cases): a source citing a pull request at a commit first, then words, which carry a channel, else "undeclared".
+const PULL_REQUEST_CITATION = /^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+\/pull\/[1-9][0-9]*@[0-9a-f]{40}$/;
+
+export function decisionLevel(source: string | undefined, words: boolean): "pr" | "relayed" | "undeclared" {
+  if (source !== undefined && PULL_REQUEST_CITATION.test(source)) return "pr";
+  return words ? "relayed" : "undeclared";
+}
+
+export const PR_LEVEL = 'Recorded as: your decision, at the level "pr": its source cites a pull request at a commit · not authenticated';
+
 // Whether the person recorded it in the modal: the step where it is recorded, then the lines of what is recorded.
 export async function recordedInModal(where: string, lines: string[], token?: vscode.CancellationToken): Promise<boolean> {
   if (token?.isCancellationRequested) return false;

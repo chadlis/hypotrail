@@ -74,6 +74,7 @@ test("the scripted guide's chat equals the English twin's through the fourteen s
     ["Open the final test once, for linear?", { modal: true }, "Open the final test"],
     ["Record your Decision at Step 14/14 · Conclusion?", { modal: true, detail: [
       "You adopt the linear model: on the final test it is off by 5.80 mpg on average and the criterion fixed in advance is met, with its limits.",
+      "On the 40 rows of the final test, set aside before any look, the linear model is off by 5.80 mpg on average. The criterion fixed in advance is met. The study says nothing about cars more recent than these data, nor about why: weight is associated with fuel efficiency, nothing more.",
       "Yes, I adopt the linear model, because the criterion fixed in advance is met on the final test, with its limits.",
       "Recorded as: your decision, typed in the chat and relayed by the guide · not authenticated",
     ].join("\n") }, "Record"],
