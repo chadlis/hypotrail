@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { BLOCKS, CHARTS, SCREENS, excluding, keptState, label, region, splitNumbers, value, type Difference, type DomRecord, type JourneyState } from "./parity-harness";
-import { withSince } from "./journey-states";
+import { withSince, writeSequence } from "./journey-states";
 
 type Scope = "now" | "document" | "path";
 type Position = { index: number | null; buildIndex: number | null; anchor: string | null; buildAnchor?: string | null };
@@ -341,13 +341,18 @@ export function assertT29AcceptedDifferences(scope: Scope, views: Views): void {
 }
 
 // The end screen of the completed Study, after the opening (T38): the twin's 15-done current view against the kept 18-done
-// read, Now through "And after". The reference's Azure ML card is cut first: row G-6 omits it. The end has no owner list,
-// so each of its differences is a recorded product gap.
+// read, Now through "And after". The reference's Azure ML card and the Azure ML sentences of "And after" are cut first:
+// row G-6 omits them. Its counter "revision N" reads "write N (Write sequence)", as row G-2 shows it. The end has no owner
+// list, so each of its differences is a recorded product gap.
 export const endViews: readonly string[] = ["15-done current"];
 const AZURE_ML = { from: value("data-azureml"), until: value("data-journey") };
+const withoutAzureSentences = (records: DomRecord[]): DomRecord[] => records.map((record) => ({
+  ...record, text: record.text.split(/(?<=\.) /).filter((sentence) => !/\bAzure\b/.test(sentence)).join(" "),
+}));
 
 export function observeEndDifferences(build: DomRecord[], reference: DomRecord[]): ObservedView {
-  return observeT29Differences("now", region(build, BLOCKS.now), excluding(region(reference, BLOCKS.now), [AZURE_ML]));
+  const twin = withoutAzureSentences(writeSequence(excluding(region(reference, BLOCKS.now), [AZURE_ML])));
+  return observeT29Differences("now", region(build, BLOCKS.now), twin);
 }
 
 // The views of a comparison with no owner list: each of their differences is a recorded product gap.

@@ -17,7 +17,9 @@ that reads "changed", `uncertain_features_included`, `delegated_decisions`, `aut
 `claims` is the end's table "What the study can claim": the conclusion as recorded, each Configuration's development
 and final-test error with its interval, the chosen one's difference from the reference, and the criterion on each
 side, as the old panel's `devFinal` (`views/figures.js`) drew them from the digest's evidence and
-`criterion_configurations`. It is null until the conclusion's Decision applies.
+`criterion_configurations`; on the final test, the criterion's words and the chosen model's error, as the old
+`criterionLine` (`views/page.js`) said them, and the bootstrap level of the final Comparison, as the old chart's title
+named it. It is null until the conclusion's Decision applies.
 
 Every figure is a cited cell of a Comparison record (record ID and path), formatted here: a client formats no number.
 """
@@ -198,10 +200,17 @@ def _criterion(criterion: Mapping | None, record: Mapping, configuration: str, m
     }}
 
 
-def claims(study: Path, steps: Mapping, declaration: Mapping, comparison: Mapping | None) -> dict | None:
+def _level(record: Mapping) -> dict:
+    """The confidence level of the Comparison's bootstrap intervals."""
+    level = record["tabular"]["level"]
+    return {"text": fmt_number(level, "pct0"), "value": level, "path": "tabular.level", "record_id": record["comparison_id"],
+            "format": "pct0"}
+
+
+def claims(study: Path, steps: Mapping, declaration: Mapping, comparison: Mapping | None, workload_id: str) -> dict | None:
     """"What the study can claim" once the conclusion's Decision applies, else null."""
     from ...core import study as layout
-    from .journey import applied_criterion, error_measure
+    from .journey import applied_criterion, criterion_words, error_measure
 
     rows = {row["step"]: row for row in steps["list"]}
     concluded = rows.get("conclusion", {}).get("decision")
@@ -234,7 +243,7 @@ def claims(study: Path, steps: Mapping, declaration: Mapping, comparison: Mappin
         })
         return {
             "conclusion": conclusion, "metric": metric, "unit": declaration["target_unit"],
-            "configurations": configurations, "difference": None, "criterion": None,
+            "configurations": configurations, "difference": None, "criterion": None, "level": None,
         }
     final = records[comparison["conclusion"]["comparison"]]
     configurations = [
@@ -246,14 +255,19 @@ def claims(study: Path, steps: Mapping, declaration: Mapping, comparison: Mappin
         "configuration": _BASELINE, "chosen": False, "development": _cell(development[chosen], "control", metric),
         "final": _cell(final, "control", metric),
     })
+    judged = _criterion(criterion, final, chosen, metric)
+    if criterion is not None:
+        judged["words"] = criterion_words(
+            criterion, decision_id=rows["success_criterion"]["decision"]["decision_id"], workload_id=workload_id,
+        )
+        cell = _cell(final, "candidate", metric)
+        judged["value"] = {key: cell[key] for key in ("value", "path", "record_id", "format")} | {"text": _number(cell["value"])}
     return {
         "conclusion": conclusion,
         "metric": metric,
         "unit": declaration["target_unit"],
         "configurations": configurations,
         "difference": {"configuration": chosen, "development": _difference(development[chosen], metric), "final": _difference(final, metric)},
-        "criterion": {
-            "development": _criterion(criterion, development[chosen], chosen, metric),
-            "final": _criterion(criterion, final, chosen, metric),
-        },
+        "criterion": {"development": _criterion(criterion, development[chosen], chosen, metric), "final": judged},
+        "level": _level(final),
     }

@@ -64,10 +64,47 @@ def _defines(function):
 '''
 
 
+# A stand-in for Altair: each call returns the chart, and the encodings a cell gives must name columns of its DataFrame.
+FAKE_ALTAIR = '''
+CHARTS = []
+
+def _field(shorthand):
+    return shorthand.field if isinstance(shorthand, X) else shorthand.split(":")[0]
+
+class X:
+    def __init__(self, shorthand, **kwargs):
+        self.field = shorthand.split(":")[0]
+
+Y = X
+
+class Chart:
+    def __init__(self, frame):
+        self.frame = frame
+        CHARTS.append(self)
+
+    def __getattr__(self, name):
+        if not name.startswith("mark_"):
+            raise AttributeError(name)
+        return lambda **kwargs: self
+
+    def encode(self, **channels):
+        for channel in channels.values():
+            assert _field(channel) in self.frame.columns, (_field(channel), list(self.frame.columns))
+        return self
+
+    def resolve_scale(self, **kwargs):
+        return self
+
+    def properties(self, **kwargs):
+        return self
+'''
+
+
 def run_with_fake_marimo(path: Path, tmp_path: Path) -> subprocess.CompletedProcess:
     stub = tmp_path / "fake-marimo"
-    (stub / "marimo").mkdir(parents=True, exist_ok=True)
-    (stub / "marimo" / "__init__.py").write_text(FAKE_MARIMO, encoding="utf-8")
+    for name, text in (("marimo", FAKE_MARIMO), ("altair", FAKE_ALTAIR)):
+        (stub / name).mkdir(parents=True, exist_ok=True)
+        (stub / name / "__init__.py").write_text(text, encoding="utf-8")
     environment = {**os.environ, "PYTHONPATH": str(stub)}
     return subprocess.run([sys.executable, str(path)], capture_output=True, text=True, env=environment, timeout=60)
 
@@ -113,6 +150,19 @@ def test_the_notebook_carries_the_reached_chapters_the_plan_and_runs_at_every_st
     path.write_bytes(written)
     done = run_with_fake_marimo(path, tmp_path)
     assert done.returncode == 0, done.stderr
+    # Each reached step is explained, and each of its questions with recorded data is read with pandas and drawn.
+    assert text.startswith('# /// script\n# dependencies = ["altair", "marimo", "pandas"]\n# ///\n')
+    for card in reached:
+        assert f"## Step {card['n']}: {card['name']}" in text
+    drawn = sum(1 for card in reached for question in card["questions"] if notebook.frames.frame(question)[1])
+    assert text.count("draw(_frame, _question") == sum(len(card["questions"]) for card in reached)
+    assert (drawn > 0) == (state != "01-discover_data")
+    # A verdicts table names its column under "column", a board under "name": each row keeps the column it is about.
+    for card in reached:
+        for question in card["questions"]:
+            if question["chart"] in ("variables_board", "moment_timeline", "verdicts_table"):
+                rows, _ = notebook.frames.frame(question)
+                assert rows and all(row["column"] for row in rows), question["id"]
 
 
 def test_the_lesson_page_says_where_the_study_stands_and_which_chapters_wait():

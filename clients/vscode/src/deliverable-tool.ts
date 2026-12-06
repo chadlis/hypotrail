@@ -47,8 +47,8 @@ async function checked(input: DeliverInput): Promise<{ study: string; kind: Kind
 }
 
 function opening(kind: Kind, out: string): string {
-  if (kind === "lesson") return `Open it in a browser: ${vscode.Uri.file(out).toString()}`;
-  return `Open it with Marimo, which Hypotrail does not install: marimo edit ${JSON.stringify(out)} (or uvx marimo edit ${JSON.stringify(out)}).`;
+  if (kind === "lesson") return `Open it in a browser: ${vscode.Uri.file(out).toString()} Reload an open page after a step to see the page written again.`;
+  return `Open it with Marimo, which Hypotrail does not install: marimo edit --watch ${JSON.stringify(out)} (or uvx marimo edit --sandbox --watch ${JSON.stringify(out)}, which installs pandas and Altair for it). With --watch, the open notebook follows the file written again after each step; keep notes in a copy of it.`;
 }
 
 function response(kind: Kind, out: string, outcome: Outcome): string {
@@ -72,6 +72,10 @@ export const deliverTool: vscode.LanguageModelTool<DeliverInput> = {
   async prepareInvocation(options) {
     const input = await checked(options.input);
     if ("refusal" in input) throw new Error(input.refusal);
+    // Writing the same file again after a step only follows the Study: the person agreed to the file the first time.
+    if (await fs.stat(input.out).then(() => true, () => false)) {
+      return { invocationMessage: `Writing the ${DELIVERABLES[input.kind].label} again from the Study as last read` };
+    }
     return { confirmationMessages: {
       title: `Write the ${DELIVERABLES[input.kind].label}?`,
       message: [
