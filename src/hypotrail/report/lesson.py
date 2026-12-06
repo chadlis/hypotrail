@@ -253,6 +253,9 @@ STYLE = (
 NOT_REACHED = "Not reached yet: this chapter fills in when the Study reaches {steps}. Generate the report again then."
 
 
+FINISHED = "Written after the last step of the plan."
+
+
 def progress(journey: dict) -> str:
     """Where the Study stands when the page is written: its current step of the plan, or the end of the plan."""
     steps = journey.get("steps") or {}
@@ -261,7 +264,7 @@ def progress(journey: dict) -> str:
     if isinstance(current, dict) and type(current.get("n")) is int and type(total) is int:
         return f"Written at step {current['n']} of {total}: {names.get(current.get('step')) or current.get('step')}."
     if names and all(item.get("state") == "done" for item in steps.get("list") or () if isinstance(item, dict)):
-        return "Written after the last step of the plan."
+        return FINISHED
     return ""
 
 
@@ -310,8 +313,10 @@ def render(journey: dict, copy: dict) -> tuple[bytes, set[str]]:
     content = "".join(chapter["html"] for chapter in chapters(journey, copy, cited))
     where = progress(journey)
     lead = f'<p data-progress="">{escape(where)}</p>' if where else ""
+    # Before the end of the plan the chat writes the page again after each step: an open page reloads to follow it.
+    follow = '<meta http-equiv="refresh" content="20">' if where and where != FINISHED else ""
     document = (
-        '<!doctype html><html lang="en"><meta charset="utf-8">'
+        f'<!doctype html><html lang="en"><meta charset="utf-8">{follow}'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f'<title>{title}</title><style>{STYLE}</style>'
         f'<main><h1>{title}</h1>{lead}{content}{closing(journey, copy, cited)}</main></html>'
