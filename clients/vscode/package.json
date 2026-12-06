@@ -32,6 +32,10 @@
       {
         "command": "hypotrail.showStations",
         "title": "Hypotrail: Show stations"
+      },
+      {
+        "command": "hypotrail.openNotebook",
+        "title": "Hypotrail: Open the Study notebook in Marimo"
       }
     ],
     "languageModelTools": [
