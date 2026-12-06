@@ -336,6 +336,8 @@ def test_the_counted_look_at_the_target_is_recorded_once_wherever_it_is_displaye
     written = the_tool(tmp_path / "late", {"study": str(late), "deliverable": "notebook", "read_sequence": sequence(late)},
                        tool="hypotrail_deliver")
     assert _explores(written["calls"]) == [] and _target_looks(late) == 0
+
+
 def _final_rows(study) -> list[str]:
     """Each per-row value of the final test's fits, as text: row ids, targets, predictions, and the signed residuals whose size
     is not one of the recorded aggregates (a size equal to an MAE cannot be told from it)."""

@@ -71,14 +71,26 @@ const SAMPLE = {
   recorded: "The data card's sample is recorded for the notebook by this chat: development rows drawn at random, target included, and the look at the target is counted once. Its rows are in the notebook, not in this chat.",
   reused: "The data card's sample was recorded meanwhile by another surface and is reused: no second look at the target is counted. Its rows are in the notebook, not in this chat.",
   unknown: "The data card's sample is recorded, by this chat or by another surface (the CLI gave this chat no usable answer), and the look at the target is counted once. Its rows are in the notebook, not in this chat.",
-  confirm: "At this step it first records the data card's sample of development rows, target included, for the notebook: no surface has shown those rows yet, so the look at the target is counted now, once. The rows go in the notebook, never in the chat.",
+  confirm: "At this step it first records the data card's sample of development rows, target included, for the notebook: the look at the target is counted once, when the notebook is written, unless another surface has recorded the sample by then, in which case that sample is reused. The rows go in the notebook, never in the chat.",
 };
 
-function sampleRefused(kind: Kind, outcome: Outcome): string {
+// What a failed read of the Study after the recording was: the read writes nothing.
+function readFailure(outcome: Outcome): string {
+  if (outcome.outcome === "refusal") return `the CLI refused the read, with exit code ${outcome.exit_code}: ${JSON.stringify(outcome.error)}`;
+  if (outcome.outcome === "no_answer") return `the CLI gave no usable answer to the read: ${outcome.cause}`;
+  return "the read was not sent to the CLI";
+}
+
+// The answer when this chat's recording of the sample did not succeed and no sample is known to be recorded: no notebook is written.
+function sampleNotRecorded(kind: Kind, outcome: Outcome, read?: Outcome): string {
   const label = DELIVERABLES[kind].label;
-  const why = outcome.outcome === "refusal" ? `The CLI refused it, with exit code ${outcome.exit_code}. Its error, as printed:\n${JSON.stringify(outcome.error)}`
-    : outcome.outcome === "no_answer" ? `The CLI gave no usable answer (${outcome.cause}): ${contract.write_no_answer_words}.` : "Nothing was sent to the CLI.";
-  return `The data card's sample could not be recorded, so the ${label} is not written. This tool does not start it again. Read the Study again before any other write. ${why}`;
+  const reread = read === undefined ? "" : ` The Study could not be read again (${readFailure(read)}), so whether another surface recorded the sample is not known.`;
+  if (outcome.outcome === "no_answer") {
+    return `Whether the data card's sample is recorded is not known: the CLI gave no usable answer to its recording (${outcome.cause}).${reread} `
+      + `The ${label} is not written. Read the Study again before trying again.`;
+  }
+  const why = outcome.outcome === "refusal" ? `The CLI refused it, with exit code ${outcome.exit_code}. Its error, as printed:\n${JSON.stringify(outcome.error)}` : "Nothing was sent to the CLI.";
+  return `The data card's sample could not be recorded, so the ${label} is not written.${reread} This tool does not start it again. Read the Study again before any other write. ${why}`;
 }
 
 function opening(kind: Kind, out: string): string {
@@ -137,14 +149,19 @@ export const deliverTool: vscode.LanguageModelTool<DeliverInput> = {
         `--read-sequence=${sequence}`, "--json",
       ]);
       // The notebook is written from the Study as it stands after the sample, at the Write sequence that recording made.
+      const label = DELIVERABLES[input.kind].label;
       const after = await readJourney(ROOT, input.study, "data");
-      if (after.outcome !== "success") return text(recorded.outcome === "success" ? response(input.kind, input.out, after) : sampleRefused(input.kind, recorded));
+      if (after.outcome !== "success") {
+        if (recorded.outcome !== "success") return text(sampleNotRecorded(input.kind, recorded, after));
+        return text(`${SAMPLE.recorded} The Study could not be read again after that recording (${readFailure(after)}), so the ${label} is not written. Read the Study again before any other write.`);
+      }
       // A refused write whose Study now holds a sample lost a race with another surface: that sample is reused, never drawn again.
-      if (recorded.outcome !== "success" && after.object.sample === null) return text(sampleRefused(input.kind, recorded));
+      if (recorded.outcome !== "success" && after.object.sample === null) return text(sampleNotRecorded(input.kind, recorded));
       sample = recorded.outcome === "success" ? "recorded" : recorded.outcome === "refusal" ? "reused" : "unknown";
       const again = await runChecked({ study: input.study, command: "report", arguments: [`--${input.kind}`, `--out=${input.out}`], read_sequence: after.object.write_sequence }, true);
-      if ("refusal" in again) return text(`Refused (${again.refusal.code}): ${again.refusal.reason} The data card's sample is recorded; the notebook is not written.`);
-      if (!("args" in again)) return text("Refused (ARGUMENTS_NOT_VALID): The data card's sample is recorded; the notebook is not written.");
+      if ("refusal" in again) return text(`${SAMPLE[sample]} The ${label} is not written: Refused (${again.refusal.code}): ${again.refusal.reason}`);
+      // Only `recover` takes the run tool's recovery path: a report never reaches this line.
+      if (!("args" in again)) return text(`${SAMPLE[sample]} The ${label} is not written: Refused (ARGUMENTS_NOT_VALID).`);
       args = again.args;
     }
     await fs.mkdir(path.dirname(input.out), { recursive: true });

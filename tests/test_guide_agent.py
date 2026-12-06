@@ -650,7 +650,12 @@ def test_the_chat_s_data_card_says_its_sample_rows_are_in_the_study_notebook():
         "the Study notebook. The look at the target is counted once, when those rows are first shown: by the Study notebook "
         'written at this step, or by the panel."'
     ) in instructions
-    assert "When the tool says that it recorded the data card's sample, relay that sentence too." in instructions
+    assert (
+        "When the tool's answer says that the data card's sample is recorded by this chat, was recorded meanwhile by another "
+        "surface and is reused, or is recorded by this chat or by another surface, relay that sentence word for word."
+    ) in instructions
+
+
 def test_the_deliverables_are_written_from_the_chat_after_the_final_test_is_opened():
     """D-981 item D3: "the chat writes the lesson page, the notebook and the workbench after the final test is opened"."""
     section = guide().split("## 15. Deliverables at any step\n", 1)[1].split("\n## ", 1)[0]
