@@ -585,6 +585,10 @@ EXPECTED_LISTING = {
     # Spec 5.4 (T27): the panel theme is kept in the extension's globalState, this panel only (ADR 0010, rule 10).
     # Spec 5.6 of Parity v1: "The answer is kept in the extension's `globalState` under the three keys of `OLD/…/lib/localstore.js`".
     ("clients/vscode/src/extension.ts", "globalState"),
+    # chadlis/hypotrail#621: "A VS Code command starts Marimo with `--watch` on the Study's notebook." It opens a VS Code terminal
+    # that runs the Marimo program itself (on Windows only a marimo.exe, never a .cmd or .bat that cmd.exe would run), with its
+    # arguments as a list, and no text is typed into it.
+    ("clients/vscode/src/notebook-command.ts", "createTerminal"),
 }
 STUDY_FILE_HOLDERS = ["clients/vscode/src/studies.ts"]
 # Names each found exactly once in the client's sources, in the file given: the one call that creates a webview panel,
@@ -981,12 +985,13 @@ def test_the_client_read_and_write_contract_matches_the_cli_leaf_commands():
 # --- the panel and deep links ---------------------------------------------------------------------------------------------------
 
 
-def test_the_manifest_contributes_the_study_and_stations_commands_and_their_titles():
+def test_the_manifest_contributes_the_study_stations_and_notebook_commands_and_their_titles():
     commands = read_json(CLIENT / "package.json").get("contributes", {}).get("commands")
     assert commands == [
         {"command": "hypotrail.openPanel", "title": "Hypotrail: Open the Study panel"},
         {"command": "hypotrail.openReviewer", "title": "Hypotrail: Open the Study in Reviewer Mode"},
         {"command": "hypotrail.showStations", "title": "Hypotrail: Show stations"},
+        {"command": "hypotrail.openNotebook", "title": "Hypotrail: Open the Study notebook in Marimo"},
     ]
 
 
