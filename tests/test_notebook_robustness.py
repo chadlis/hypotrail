@@ -64,6 +64,7 @@ def test_every_real_edit_changes_the_content_marimo_reads():
     text = (FIXTURES / "written.py").read_text(encoding="utf-8")
     saved = (FIXTURES / "saved-by-0.26.1.py").read_text(encoding="utf-8")
     one_line_return = text.replace("    unused = 1\n    return (unused,)", "    unused = 1; return (unused,)")
+    on_def_line = text.replace("def _():\n    unused = 1\n    return (unused,)", "def _(): unused = 1")
     edits = {
         "a cell renamed": (text, text.replace("def _(json):", "def load(json):")),
         "a comment on a cell's def line": (text, text.replace("def _(json):", "def _(json):  # loads the data")),
@@ -77,6 +78,8 @@ def test_every_real_edit_changes_the_content_marimo_reads():
         "a comment": (text, text.replace("# a comment first", "# my comment")),
         "a markdown text": (text, text.replace("Two paragraphs", "Two short paragraphs")),
         "a comment between decorators": (text, text.replace("@app.cell\ndef _():\n    unused", "@app.cell\n# mine\ndef _():\n    unused")),
+        "code after the version stamp": (text, text.replace('__generated_with = "0.17.0"', '__generated_with = "0.17.0"; secret = 1')),
+        "a cell's code on its def line": (on_def_line, on_def_line.replace("def _(): unused = 1", "def _(): unused = 2")),
     }
     for name, (before, after) in edits.items():
         assert before != after, name
@@ -203,32 +206,83 @@ def test_without_hard_links_an_edited_notebook_is_copied_and_a_failed_copy_leave
     assert [name for name in _files(out) if name.startswith(".")] == []
 
 
+def _report(study, out):
+    return run_json("report", "--study", study, "--notebook", "--out", out / "notebook.py", "--read-sequence", str(sequence(study)))
+
+
 @pytest.mark.parametrize("edited_before", [True, False])
-def test_a_failure_after_the_rename_leaves_the_replaced_notebook_where_the_person_finds_it(edited_before, tmp_path, monkeypatch):
+def test_a_failure_after_the_rename_says_where_each_file_is_and_the_next_write_claims_no_edit(edited_before, tmp_path, monkeypatch):
+    from hypotrail.report import command as report_command
+
     study, _ = _development_study(tmp_path, monkeypatch)
     out = tmp_path / "deliverables"
     out.mkdir()
     _write(study, out)
     replaced = _edit(out) if edited_before else (out / "notebook.py").read_bytes()
-    content, calls = marimo.content, []
+    edited, calls = report_command._edited, []
 
-    def crash_once(data):
+    def fails_once(*args):
         if not calls:
             calls.append(True)
-            raise RuntimeError("the process stopped")
-        return content(data)
+            raise OSError(errno.EIO, "Input/output error")
+        return edited(*args)
 
-    monkeypatch.setattr(marimo, "content", crash_once)
-    code, printed, _ = run_json("report", "--study", study, "--notebook", "--out", out / "notebook.py", "--read-sequence", str(sequence(study)))
+    monkeypatch.setattr(report_command, "_edited", fails_once)
+    code, printed, _ = _report(study, out)
     assert calls == [True] and code != 0, printed
     leftover = out / "notebook.user-edits-1.py"
-    assert _files(out).get(leftover.name) == replaced and str(leftover) in printed["error"]["message"], (printed, sorted(_files(out)))
+    details = printed["error"]["details"]
+    # The answer says the new file is written and where the replaced one is kept.
+    assert (details.get("written"), details.get("kept_edits")) == (str(out / "notebook.py"), str(leftover)), printed
+    assert str(leftover) in printed["error"]["message"] and _files(out).get(leftover.name) == replaced
+    assert (out / "notebook.py").read_bytes() != replaced
     assert [name for name in _files(out) if name.startswith(".")] == []
-    # The next write keeps the leftover as it is, beside its own copy when the file was edited again.
-    edited = _edit(out)
+    # Written again with no edit, the file is Hypotrail's: no edit of the person's is claimed, and the leftover stays.
     again = _write(study, out)
-    assert again["report"]["kept_edits"] == str(out / "notebook.user-edits-2.py")
-    assert leftover.read_bytes() == replaced and (out / "notebook.user-edits-2.py").read_bytes() == edited
+    assert again["report"]["kept_edits"] is None and not (out / "notebook.user-edits-2.py").exists(), again
+    assert leftover.read_bytes() == replaced
+
+
+def test_a_receipt_that_cannot_be_recorded_leaves_the_edited_notebook_in_place(tmp_path, monkeypatch):
+    from hypotrail.core import artifacts
+
+    study, _ = _development_study(tmp_path, monkeypatch)
+    out = tmp_path / "deliverables"
+    out.mkdir()
+    _write(study, out)
+    edited = _edit(out)
+    publish = artifacts.publish_record
+
+    def no_space(study_folder, relative, record, *, role):
+        if relative.startswith("deliverables/"):
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return publish(study_folder, relative, record, role=role)
+
+    monkeypatch.setattr(artifacts, "publish_record", no_space)
+    code, printed, _ = _report(study, out)
+    assert code != 0 and printed["error"]["code"] == "INFRASTRUCTURE_FAILURE", printed
+    # The receipt is recorded before the file is replaced: nothing was replaced, and the edit is where it was.
+    assert _files(out) == {"notebook.py": edited}
+
+
+def test_an_interrupt_just_after_the_rename_loses_no_edit(tmp_path, monkeypatch):
+    study, _ = _development_study(tmp_path, monkeypatch)
+    out = tmp_path / "deliverables"
+    out.mkdir()
+    _write(study, out)
+    edited = _edit(out)
+    target, replace = out / "notebook.py", os.replace
+
+    def rename_then_interrupt(source, destination):
+        replace(source, destination)
+        if Path(destination) == target:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(os, "replace", rename_then_interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        _report(study, out)
+    assert edited in _files(out).values(), sorted(_files(out))
+    assert (out / "notebook.user-edits-1.py").read_bytes() == edited
 
 
 CHARTS = json.loads((Path(__file__).resolve().parent / "fixtures" / "notebook" / "charts.json").read_text(encoding="utf-8"))

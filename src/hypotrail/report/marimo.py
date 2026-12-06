@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import ast
 import io
 import json
+import re
 import textwrap
 import tokenize
 
@@ -98,6 +99,10 @@ def _dedent(lines: list[str]) -> str:
     return textwrap.dedent("\n".join(lines))
 
 
+# The version stamp Marimo rewrites on save, alone on its line.
+_STAMP = re.compile(r'__generated_with = "[^"\\]*"\s*')
+
+
 def _alone(last: ast.stmt, before: ast.stmt | None, lines: list[str], comments: dict) -> bool:
     """Whether a cell's last statement is a `return` with its lines to itself: nothing before it on its first line, no comment."""
     return (isinstance(last, ast.Return) and (before is None or before.end_lineno < last.lineno)
@@ -133,7 +138,11 @@ def content(data: bytes) -> bytes | None:
             first = min(item.lineno for item in decorators)
             settings = {item.arg: ast.unparse(item.value) for item in getattr(cell, "keywords", ())}
             marks = [settings if item is cell else ast.unparse(item) for item in decorators]
-            if ast.unparse(getattr(cell, "func", cell)) == "app.cell":
+            if ast.unparse(getattr(cell, "func", cell)) == "app.cell" and node.body[0].lineno <= min(row for row in newlines if row >= node.lineno):
+                # A body on the `def` line is a shape Marimo does not write: the whole function is the cell's code.
+                header = node.lineno - 1
+                name, code = node.name, _dedent(lines[header:node.end_lineno])
+            elif ast.unparse(getattr(cell, "func", cell)) == "app.cell":
                 header = min(row for row in newlines if row >= node.lineno)
                 body = node.body
                 end = body[-1].lineno - 1 if _alone(body[-1], body[-2] if len(body) > 1 else None, lines, comments) else node.end_lineno
@@ -144,7 +153,8 @@ def content(data: bytes) -> bytes | None:
             notes = [comments[row] for row in range(first, header + 1) if row in comments]
             parts.append((first - 1, ["cell", marks, name, notes, code]))
             consumed.update(range(first - 1, node.end_lineno))
-        elif isinstance(node, ast.Assign) and [ast.unparse(target) for target in node.targets] == ["__generated_with"]:
+        elif (isinstance(node, ast.Assign) and [ast.unparse(target) for target in node.targets] == ["__generated_with"]
+              and node.lineno == node.end_lineno and _STAMP.fullmatch(lines[node.lineno - 1])):
             consumed.update(range(node.lineno - 1, node.end_lineno))
     parts += [(index, ["line", line.rstrip()]) for index, line in enumerate(lines) if index not in consumed and line.strip()]
     return json.dumps([part for _, part in sorted(parts, key=lambda item: item[0])], ensure_ascii=False).encode("utf-8")

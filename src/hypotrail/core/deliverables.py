@@ -56,12 +56,12 @@ def _receipt(study: Path, digest: str, source_sequence: int) -> dict | None:
             "directory": directory if isinstance(directory, str) and Path(directory).is_absolute() else None}
 
 
-def _completed_receipts(study: Path, journal: Sequence[Mapping]):
+def _completed_receipts(study: Path, journal: Sequence[Mapping], *, failed_too: bool = False):
     for completed, (begin, end) in enumerate(zip(journal, journal[1:]), 2):
         if (
             begin["phase"] != write_journal.BEGIN or end["phase"] != write_journal.END
             or begin["command"] != study_write.REPORT or end["command"] != study_write.REPORT
-            or begin["request_id"] != end["request_id"] or end["outcome"] != write_journal.COMPLETED
+            or begin["request_id"] != end["request_id"] or (end["outcome"] != write_journal.COMPLETED and not failed_too)
         ):
             continue
         for item in end["written"]:
@@ -72,9 +72,10 @@ def _completed_receipts(study: Path, journal: Sequence[Mapping]):
 
 
 def published_digests(study: Path) -> set[str]:
-    """The SHA-256 of every file a completed delivery receipt of the Study names, and of each Marimo file's content it names."""
+    """The SHA-256 of every file a delivery receipt of the Study names, and of each Marimo file's content it names: the files
+    Hypotrail wrote. A receipt of a Write that failed counts too, since `report` records it before it replaces the file."""
     journal = write_journal.entries(study)
-    return {digest for _, _, found in _completed_receipts(study, journal)
+    return {digest for _, _, found in _completed_receipts(study, journal, failed_too=True)
             for digest in (*(file["sha256"] for file in found["files"]), *found["contents"])}
 
 

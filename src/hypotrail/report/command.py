@@ -118,21 +118,36 @@ def _replace_keeping_edits(out: Path, output: bytes, published: set[str]) -> str
     file; return that copy's path when it is the person's, and remove it otherwise.
 
     The copy is a second name of the replaced file, read after the rename, so it holds every edit written to the file in
-    place until then. A failure after the rename leaves it, and says where."""
+    place until then. A failure after the rename keeps it, and its error names the written file and the copy."""
     held = artifacts.replace_holding(out, output, lambda number: out.with_name(f"{out.stem}.user-edits-{number}{out.suffix}"))
-    if held is None:
-        return None
     try:
-        edited = _edited(held, output, published)
+        artifacts.sync_folder(out.parent)
+        edited = held is not None and _edited(held, output, published)
     except Exception as error:
+        kept = f" The file it replaced is kept at {held}." if held is not None else ""
         raise HypotrailError(
-            "INFRASTRUCTURE_FAILURE", f"The replaced file is kept at {held}: look at it before you delete it.", stage="infrastructure",
-            details={"type": type(error).__name__, "kept_edits": str(held)}, exit_code=EXIT_INFRASTRUCTURE,
+            "INFRASTRUCTURE_FAILURE", f"The new file is written at {out}, but the Write did not finish.{kept}",
+            stage="infrastructure", exit_code=EXIT_INFRASTRUCTURE,
+            details={"type": type(error).__name__, "written": str(out), **({"kept_edits": str(held)} if held is not None else {})},
         ) from error
     if edited:
         return str(held)
-    held.unlink(missing_ok=True)
+    if held is not None:
+        held.unlink(missing_ok=True)
     return None
+
+
+def _receipt(study: Path, write, kind: str, read_sequence: int, directory: Path, files: dict[str, bytes]) -> str:
+    """Record the delivery receipt of `files` and name it in the Write; return its digest."""
+    from hypotrail.core import deliverables
+
+    receipt = {"kind": kind, "write_sequence": read_sequence, "directory": str(directory),
+               "files": [{"name": name, "sha256": canonical.sha256_hex(data), **_content_digest(kind, data)}
+                         for name, data in sorted(files.items())]}
+    digest = canonical.digest(receipt)
+    artifacts.publish_record(study, deliverables.receipt_path(digest), receipt, role=study_write.DELIVERABLE)
+    write.wrote(study_write.DELIVERABLE, digest)
+    return digest
 
 
 def _content_digest(kind: str, data: bytes) -> dict:
@@ -191,8 +206,9 @@ def publish_delivery(
         write.begin()
         kept = None
         if kind in deliverables.MARIMO_KINDS:
+            # The receipt comes first: a Write that fails after the rename still names the file as Hypotrail's.
+            digest = _receipt(study, write, kind, read_sequence, out.parent.resolve(), {out.name: output})
             kept = _replace_keeping_edits(out, output, published)
-            files = {out.name: output}
         elif kind == "handoff":
             try:
                 artifacts.publish_directory(out, output)
@@ -202,13 +218,9 @@ def publish_delivery(
         else:
             artifacts.replace_atomically(out, output)
             files = {out.name: output}
-        directory = out.resolve() if kind == "handoff" else out.parent.resolve()
-        receipt = {"kind": kind, "write_sequence": read_sequence, "directory": str(directory),
-                   "files": [{"name": name, "sha256": canonical.sha256_hex(data), **_content_digest(kind, data)}
-                             for name, data in sorted(files.items())]}
-        digest = canonical.digest(receipt)
-        artifacts.publish_record(study, deliverables.receipt_path(digest), receipt, role=study_write.DELIVERABLE)
-        write.wrote(study_write.DELIVERABLE, digest)
+        if kind not in deliverables.MARIMO_KINDS:
+            directory = out.resolve() if kind == "handoff" else out.parent.resolve()
+            digest = _receipt(study, write, kind, read_sequence, directory, files)
     return {"out": str(out), "receipt": digest, "exposure": {
         "recorded": entry is not None, "entry_id": entry["entry_id"] if entry else None,
     }, **({"kept_edits": kept} if kind in deliverables.MARIMO_KINDS else {})}

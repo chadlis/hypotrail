@@ -61,8 +61,15 @@ function response(kind: Kind, out: string, outcome: Outcome): string {
       const kept = typeof report.kept_edits === "string" ? ` The copy the person had edited is kept at ${report.kept_edits}.` : "";
       return `The ${label} is written at ${out}.${kept} ${opening(kind, out)}\nThe CLI printed:\n${JSON.stringify(outcome.object)}`;
     }
-    case "refusal":
+    case "refusal": {
+      // A Write that failed after the rename: the file is written, and the error says where the file it replaced is kept.
+      const details = (outcome.error as { details?: Record<string, unknown> } | undefined)?.details ?? {};
+      if (typeof details.written === "string") {
+        const kept = typeof details.kept_edits === "string" ? ` The file it replaced is kept at ${details.kept_edits}.` : "";
+        return `The ${label} is written at ${details.written}, but the Write did not finish: the Study records no receipt for it.${kept} This tool does not start it again. Read the Study again before any other write. The CLI's error, as printed:\n${JSON.stringify(outcome.error)}`;
+      }
       return `The CLI refused to write the ${label}, with exit code ${outcome.exit_code}. This tool does not start it again. Read the Study again before any other write. Its error, as printed:\n${JSON.stringify(outcome.error)}`;
+    }
     case "no_answer":
       return `The CLI gave no usable answer (${outcome.cause}): ${contract.write_no_answer_words}. Read the Study again before any other write.`;
     case "client_refusal":
