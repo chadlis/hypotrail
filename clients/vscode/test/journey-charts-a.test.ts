@@ -257,29 +257,30 @@ test("the sample's folds name the dictionary and the rows with a question mark a
   ]);
 });
 
-test("the rows with a question mark that a journey/1 data part serves draw the twin's fold, without the target", async (t) => {
+test("the rows with a question mark that a journey/1 data part serves draw the fold the twin draws from the same rows", async (t) => {
   const evaluate = await page(t);
-  const kept = keptData("01-discover_data") as unknown as { sample: { columns: string[] } };
-  const columns = kept.sample.columns.filter((name) => name !== "mpg");
-  // As `journey --part data` serves the data card's special rows: each cell under its column, "?" where it was declared.
-  const items = [2, 5, 9, 11, 13, 17].map((n) => ({ row_key: `L${n}`,
-    values: Object.fromEntries(columns.map((name) => [name, name === "horsepower" ? "?" : n])) }));
-  const model = { ...kept, special_rows: { result_id: "exploration-1", columns, n_rows: items.length, items } };
-  const result = await evaluate(`(() => {
-    const ctx = { format: Hypotrail.format, snapshot: null, data: (view) => (view === "data" ? { model: ${JSON.stringify(model)} } : null) };
+  type Special = { nRows: number; columns: string[]; items: { rowKey: string; cells: (string | null)[] }[] };
+  const old = INPUTS.screens["01-discover_data"].data as { specialRows: Special };
+  const twinRows = old.specialRows;
+  // The twin's six rows as `journey --part data` serves them: each cell under its column, the special cell empty.
+  const served = { result_id: "exploration-1", columns: twinRows.columns, n_rows: twinRows.nRows, items: twinRows.items.map((row) => ({
+    row_key: row.rowKey, values: Object.fromEntries(twinRows.columns.map((name, i) => [name, row.cells[i]])) })) };
+  const model = { ...(keptData("01-discover_data") as object), special_rows: served };
+  const drawn = (data: unknown) => evaluate(`(() => {
+    const ctx = { format: Hypotrail.format, snapshot: null, data: (view) => (view === "data" ? { model: ${JSON.stringify(data)} } : null) };
     const folds = Hypotrail.components.stepSampleFolds(ctx, (id, summary, body) => {
       const node = Hypotrail.el("details", {}, [Hypotrail.el("summary", { text: summary })]);
       node.appendChild(body());
       return node;
     }, "sc-now-discover_data-data.row");
-    const fold = folds[1];
-    if (!fold) return { summary: null, rows: 0, marks: 0, heads: [] };
-    return { summary: fold.querySelector("summary").textContent, rows: fold.querySelectorAll("tr").length,
-      marks: fold.querySelectorAll(".sc-q").length, heads: [...fold.querySelectorAll("th")].map((th) => th.textContent).slice(1) };
+    return folds.slice(1).map((fold) => [...fold.querySelectorAll("*")].map((node) => [node.tagName, node.className, node.children.length ? "" : node.textContent]));
   })()`);
+  const [mine, theirs] = [await drawn(model), await drawn(old)];
+  assert.deepEqual(mine, theirs);
+  // The fold's summary is the twin's, and its cells are the twin's: the special cell empty, no target column.
   const summaries = twin("01-discover_data").current.filter((e: DomRecord, i: number, list: DomRecord[]) => e.tag === "summary" && list[i - 1].classes.includes("sc-f")).map((e: DomRecord) => e.text);
-  assert.equal(result.summary, summaries[1]);
-  assert.deepEqual([result.rows, result.marks, result.heads.length], [7, 6, columns.length]);
+  assert.equal(mine[0]?.[0]?.[2], summaries[1]);
+  assert.equal(mine[0].filter(([tag]: string[]) => tag === "TR").length, 7);
 });
 
 test("a chart kind not drawn yet, a missing input and a failing drawing each say so in one line", async (t) => {

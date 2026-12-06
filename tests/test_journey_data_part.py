@@ -91,6 +91,6 @@ def test_the_rows_with_a_declared_special_value_are_served_without_the_target_fr
     served = special()
     assert served["result_id"] == recorded["exploration"]["exploration_id"] and served["n_rows"] == 2
     assert "mpg" not in served["columns"] and all("mpg" not in item["values"] for item in served["items"])
-    assert [(item["row_key"], item["values"]["horsepower"]) for item in served["items"]] == [("dev-2", "?"), ("dev-5", "?")]
+    assert [(item["row_key"], item["values"]["horsepower"]) for item in served["items"]] == [("dev-2", None), ("dev-5", None)]
     # The look stays one look at the target: the sample's eight rows at most.
     assert recorded["exploration"]["rows_read"] == 6

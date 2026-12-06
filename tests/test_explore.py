@@ -84,7 +84,8 @@ def test_data_card_lists_the_development_rows_with_a_declared_special_value_with
     marked = {"role": "feature", "type": "numeric", "special_missing": {"value": "?", "meaning": "Missing value."}}
     declaration = {**DECLARATION, "columns": {**DECLARATION["columns"], "power": marked}}
     rows = {f"L{i}": dict(power=float(i), mass=2, origin="x", group="g", period=1, target=i) for i in range(1, 13)}
-    # A special value is read as a missing cell; a missing cell of an unmarked column is not special.
+    # A special value is read as a missing cell and stays empty, as in the old Data view; a missing cell of an unmarked
+    # column is not special.
     rows["L10"] = {**rows["L10"], "power": None}
     rows["L2"] = {**rows["L2"], "power": None}
     rows["L5"] = {**rows["L5"], "mass": None}
@@ -94,8 +95,8 @@ def test_data_card_lists_the_development_rows_with_a_declared_special_value_with
     assert special == {
         "columns": ["power", "mass", "origin", "group", "period"], "n_rows": 2,
         "items": [
-            {"row_key": "L2", "values": {"power": "?", "mass": 2, "origin": "x", "group": "g", "period": 1}},
-            {"row_key": "L10", "values": {"power": "?", "mass": 2, "origin": "x", "group": "g", "period": 1}},
+            {"row_key": "L2", "values": {"power": None, "mass": 2, "origin": "x", "group": "g", "period": 1}},
+            {"row_key": "L10", "values": {"power": None, "mass": 2, "origin": "x", "group": "g", "period": 1}},
         ],
     }
     assert compute("data_card", DECLARATION, source, seed="0" * 16)["values"]["special_rows"]["n_rows"] == 0
