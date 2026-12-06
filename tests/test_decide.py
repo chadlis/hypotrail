@@ -125,7 +125,7 @@ def test_decide_records_one_decision_and_every_field_is_read_back_from_the_study
         "request_id": "d-1",
         "read_sequence": before,
     }
-    assert (record["kind"], record["schema_version"], record["write_sequence"]) == ("decision", "decision/2", before + 1)
+    assert (record["kind"], record["schema_version"], record["write_sequence"]) == ("decision", "decision/3", before + 1)
     assert (record["question_id"], record["option_id"], record["words"]) == (None, None, None)
     assert file.name == f"000001-{record['decision_id']}.json"
 
@@ -242,6 +242,7 @@ def test_the_record_of_a_human_decision_holds_the_author_kind_and_the_source_and
     assert set(record) == {
         "kind", "schema_version", "decision_id", "request_id", "question", "option", "author", "source",
         "cited_ids", "revision", "read_sequence", "write_sequence", "question_id", "option_id", "words",
+        "decision_authority", "guidance_depth", "rationale", "agent",
     }
 
 
@@ -338,18 +339,22 @@ def test_a_decision_made_on_an_older_sequence_is_refused_with_study_changed_and_
     assert tree(study) == files and len(decision_files(study)) == 1  # the one that moved the sequence on
 
 
-# --- Tightened author: human or proxy, a source optional for either -----------------------------------------------------
+# --- Tightened author: human or proxy, a source optional for a human; a proxy names its stated rule (chadlis/hypotrail#624) ----------
 
 
 @pytest.mark.parametrize("source", [None, "minutes of the review"])
 @pytest.mark.parametrize("author", ["human", "proxy", "committee"])
-def test_the_author_is_human_or_proxy_with_or_without_a_source_and_another_author_is_refused(author, source, study):
+def test_the_author_is_human_with_or_without_a_source_or_proxy_with_one_and_another_author_or_a_proxy_without_one_is_refused(author, source, study):
     files = tree(study)
     code, payload, err = decide(study, author=author, source=source)
     if author == "committee":
         error = error_of(payload)
         assert (code, error["code"], error["stage"]) == (2, "INVALID_ARGUMENTS", "config")
         assert error["details"] == {"command": "hypotrail decide"} and "--author" in error["message"]
+        assert tree(study) == files
+    elif author == "proxy" and source is None:
+        error = error_of(payload)
+        assert (code, error["code"], error["stage"], error["details"]) == (2, "RATIONALE_REQUIRED", "decision", {"author": "proxy"})
         assert tree(study) == files
     else:
         assert code == 0, (payload, err)

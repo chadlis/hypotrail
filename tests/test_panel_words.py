@@ -30,7 +30,7 @@ def test_each_kept_write_of_the_panels_record_is_the_clis_own_once_its_values_ar
 def test_the_record_of_the_panels_record_with_words_holds_the_box_text_byte_for_byte_the_channel_panel_no_by_and_the_two_ids(written):
     made, records = written
     record = records["panel-words"]
-    assert record["schema_version"] == "decision/2"
+    assert record["schema_version"] == "decision/3"
     assert record["words"] == {"texts": [PANEL_WORDS], "channel": "panel", "by": None, "authenticated": False}
     assert record["words"]["texts"][0].encode("utf-8") == PANEL_WORDS.encode("utf-8")
     assert (record["question_id"], record["option_id"]) == ("keep_after_comparison", "keep_control")

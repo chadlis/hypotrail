@@ -10,15 +10,17 @@ decisions/<seq>-<decision_id>.json   one decision each, published atomically and
 contract schema) holds the question it answers and the option chosen, both free text and never empty; the author, `human` or `proxy`, recorded by
 its kind only; a declared `source` text, or null; the ids it cites, de-duplicated and sorted, at least one; its `request_id`; the `revision` of the
 Study's current StudySpec; and two numbers of the write sequence (`hypotrail.core.write_journal`): the `read_sequence` its author read and its
-own `write_sequence`, the position of the `begin` entry of the command that recorded it, always one above the first. `decide` writes
-`decision/2` (`DecisionRecordV2`), which holds three keys more, always present: `question_id` and `option_id`, the ids of the pending question
+own `write_sequence`, the position of the `begin` entry of the command that recorded it, always one above the first. `decision/2`
+(`DecisionRecordV2`) holds three keys more, always present: `question_id` and `option_id`, the ids of the pending question
 and of the option chosen, checked against the offered Comparison options or the ranking review's verdict; and `words`, the person's texts kept whole with the
-channel and `by` label its caller declared and `authenticated` false, never read by a check. Each is null when not given. A `decision/1`
-record stays as it was written. Words with the channel `file_relayed` need a `source` that is not empty, which names the outside act the
+channel and `by` label its caller declared and `authenticated` false, never read by a check. Each is null when not given. `decide` writes
+`decision/3` (`DecisionRecordV3`), which adds its provenance (`PROVENANCE_FIELDS`), declared and never authenticated: the decision authority
+in force, the guidance depth in force or null, the rationale with its origin, and the agent its client declared. A `decision/1` or
+`decision/2` record stays as it was written. Words with the channel `file_relayed` need a `source` that is not empty, which names the outside act the
 file comes from; nothing checks it.
 
 `decide` takes its steps in the order that `hypotrail.core.study_write` gives a writer that has a `request_id` (the checks of the other writers are listed in handbook chapter 04): the arguments and the Study before the lock, then the lock. The arguments (the read sequence value is the library's first argument check, then
-`REQUEST_ID_EMPTY`, the author, that `--read-sequence` is given, that `--artifact` is given, `DECISION_FIELD_EMPTY`, then the ids and the words); `STUDY_NOT_FOUND`. Under the lock: the request identity; the stale sequence (`Write.replay_record` runs both); then `CITED_ID_NOT_FOUND`. A refusal appends nothing to
+`REQUEST_ID_EMPTY`, the author, that `--read-sequence` is given, the declared agent, that `--artifact` is given, `DECISION_FIELD_EMPTY`, then the ids and the words, then `RATIONALE_REQUIRED`); `STUDY_NOT_FOUND`. Under the lock: the request identity; the stale sequence (`Write.replay_record` runs both); then `CITED_ID_NOT_FOUND`. A refusal appends nothing to
 the write journal. The request identity is shared with the Attempts of the Study (one namespace, `hypotrail.core.requests`): the same `request_id` with
 the same decision (question, option, author, source, cited ids, question id, option id and words; the read sequence is not part of it) returns the recorded decision and writes
 nothing, even when the sequence has moved on; with another decision, or when it names an Attempt, it is `REQUEST_CONFLICT`.
@@ -59,7 +61,7 @@ a later Assessment, and no decision that applies cites it. Each comes with the o
 """
 
 import contextlib
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from functools import partial
 import re
 import uuid
@@ -76,7 +78,15 @@ AUTHORS = ("human", "proxy")
 # the fields that make "the same decision" (D-034 on chadlis/hypotrail#75), in the order `differs` lists them; a `decision/1` record holds
 # none of the last three and is compared as holding null for each
 IDENTITY_FIELDS = ("question", "option", "author", "source", "cited_ids", "question_id", "option_id", "words")
-SCHEMA_VERSION = "decision/2"
+SCHEMA_VERSION = "decision/3"
+# The provenance a `decision/3` record adds, outside `IDENTITY_FIELDS`: a replay returns the record of the first write, whatever is
+# declared on the repeat, and a `decision/1` or `decision/2` record, which holds none of these keys, reads as declaring none.
+PROVENANCE_FIELDS = ("decision_authority", "guidance_depth", "rationale", "agent")
+ACCOMPANIED, AUTOMATIC = "accompanied", "automatic"
+# Where a rationale comes from: the engine's reason for its default, the person's words, or the stated rule a proxy was chosen by.
+ENGINE, PERSON, RULE = "engine", "person", "rule"
+AGENT_FIELDS = ("client", "version", "model", "guide_sha256")
+GUIDE_DIGEST = re.compile(r"[0-9a-f]{64}")
 # who declared where the words come from; `authenticated` is false whatever the channel
 CHANNELS = ("panel", "choice", "chat_relayed", "file_relayed", "chat_choice")
 CHOICE, CHAT_RELAYED, FILE_RELAYED = "choice", "chat_relayed", "file_relayed"
@@ -476,6 +486,7 @@ def decide(
     journey_choice=None,
     journey_before_citations: bool = False,
     prepare_answer=None,
+    agent: Mapping | None = None,
 ) -> tuple[dict, bool]:
     """Record (or replay) one decision under the Study's writer lock; return the record and whether it was recorded already.
 
@@ -483,7 +494,9 @@ def decide(
     `journey_pause` reads the current pause for a supported Study and returns None for other Tracks.
     `journey_choice` resolves a typed option against the current pause, if that Track offers one.
     `journey_before_citations` allows that Track to check a restricted evidence scope before general citations.
-    `prepare_answer` builds the journey answer identity from the live pause or an already recorded Decision.
+    `prepare_answer` builds the journey answer identity from the live pause or an already recorded Decision; its answer may hold a
+    `rationale`, which the engine gives for its own default.
+    `agent` holds what the client declared of its agent (`AGENT_FIELDS`), each absent or None when not declared.
     """
     study = Path(study)
     study_write.check_arguments(study_write.DECIDE, read_sequence, request_id)
@@ -491,6 +504,7 @@ def decide(
         raise _invalid(f"the author of a decision is one of {', '.join(AUTHORS)}, not {author!r}")
     if read_sequence is None:
         raise _invalid("a decision is made on the write sequence its author read: --read-sequence is required")
+    declared = _declared_agent(agent or {})
     if prepare_answer is not None:
         spec = layout.read_spec(study)
         evaluator.refuse_protected(spec, stage=STAGE)
@@ -510,7 +524,7 @@ def decide(
         check_new_request=check_new_request,
     ) as write:
         return _decide_locked(
-            study, write, wanted, request_id, read_sequence, journey_pause, journey_choice, journey_before_citations,
+            study, write, wanted, request_id, read_sequence, journey_pause, journey_choice, journey_before_citations, declared,
         )
 
 
@@ -536,6 +550,8 @@ def _decision_input(study, question, option, author, source, cited_ids, question
         if spec is not None:
             evaluator.refuse_protected(spec, stage=STAGE)
     recorded_words = _words(word_inputs, author=author, option=option, option_id=option_id, channel=channel, by=by, source=source)
+    if author == "proxy" and not source:
+        raise _rationale_required()
     spec = layout.read_spec(study)  # a folder that is no Study is refused before a lock file is created in it
     return spec, {
         "question": question, "option": option, "author": author, "source": source, "cited_ids": sorted(set(cited_ids)),
@@ -543,8 +559,67 @@ def _decision_input(study, question, option, author, source, cited_ids, question
     }
 
 
+def _rationale_required() -> InvalidInputError:
+    return InvalidInputError(
+        "RATIONALE_REQUIRED",
+        "a proxy Decision needs a rationale: the stated rule it was chosen by (--source), or the engine's reason for its own default; "
+        "nothing was written",
+        stage=STAGE,
+        details={"author": "proxy"},
+    )
+
+
+def _declared_agent(agent: Mapping) -> dict:
+    """The record's `agent`: each value as its client declared it, None when not declared, and `authenticated` false."""
+    declared = {field: agent.get(field) or None for field in AGENT_FIELDS}
+    if any(value is not None and not isinstance(value, str) for value in declared.values()):
+        raise _invalid("a declared agent's client, version, model and guide digest are texts")
+    if declared["guide_sha256"] is not None and not GUIDE_DIGEST.fullmatch(declared["guide_sha256"]):
+        raise _invalid("the declared digest of the guide file is 64 lowercase hexadecimal characters")
+    return {**declared, "authenticated": False}
+
+
+def _rationale(wanted: dict) -> dict | None:
+    """The record's `rationale`: the one the answer gives, else the person's words, else a proxy's `source`, the stated rule it was chosen
+    by, else None; a proxy Decision without one is refused."""
+    rationale = wanted.get("rationale")
+    if rationale is None and wanted["words"] is not None:
+        rationale = {"origin": PERSON, "texts": list(wanted["words"]["texts"])}
+    if rationale is None and wanted["author"] == "proxy":
+        if not wanted["source"]:
+            raise _rationale_required()
+        rationale = {"origin": RULE, "texts": [wanted["source"]]}
+    return rationale
+
+
+_ORIGIN_WORDS = {ENGINE: "by the engine", PERSON: "in the person's words", RULE: "by stated rule"}
+_AGENT_WORDS = {"client": "client", "version": "version", "model": "model", "guide_sha256": "guide sha256"}
+
+
+def provenance_text(record: Mapping) -> str:
+    """The provenance of a Decision in one line for a person; a key the record does not hold, or holds as null, reads as not declared."""
+    rationale = record.get("rationale")
+    agent = record.get("agent") or {}
+    declared = ", ".join(
+        f"{words} {agent[field]}" if agent.get(field) else f"{words.removesuffix(' sha256')} not declared"
+        for field, words in _AGENT_WORDS.items()
+    )
+    return (
+        f"decision authority {record.get('decision_authority') or 'not declared'}, guidance depth {record.get('guidance_depth') or 'not declared'}, "
+        f"rationale {_ORIGIN_WORDS[rationale['origin']] if rationale else 'not declared'}; agent declared, not authenticated: {declared}"
+    )
+
+
+def _authority(study: Path, spec) -> str:
+    """The decision authority in force: `automatic` when the Study records an automation setting, else `accompanied`."""
+    from .journey import automation_mode
+
+    return AUTOMATIC if automation_mode(study, spec) is not None else ACCOMPANIED
+
+
 def _decide_locked(
     study: Path, write, wanted, request_id: str, read_sequence: int, journey_pause, journey_choice, journey_before_citations: bool,
+    agent: dict,
 ) -> tuple[dict, bool]:
     prepared = callable(wanted)
 
@@ -561,6 +636,7 @@ def _decide_locked(
     spec = layout.read_spec(study)  # read under the lock, after the stale check
     held = held_ids(study)
     wanted = wanted(None) if prepared else wanted
+    rationale = _rationale(wanted)
     journey_reply = not prepared and _is_journey_question(wanted["question_id"])
     if journey_reply and journey_before_citations:
         _check_journey_reply(study, spec, wanted, journey_pause, journey_choice)
@@ -594,6 +670,10 @@ def _decide_locked(
         "question_id": wanted["question_id"],
         "option_id": wanted["option_id"],
         "words": wanted["words"],
+        "decision_authority": _authority(study, spec),
+        "guidance_depth": None,  # no Study stores a guidance depth yet (chadlis/hypotrail#628)
+        "rationale": rationale,
+        "agent": agent,
     }
     contracts.validate(record)
     write.begin()

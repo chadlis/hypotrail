@@ -1684,6 +1684,7 @@ def _journey_answer(args) -> int:
 
     record, replayed = decisions.decide(
         args.study, author="human", request_id=args.request_id, read_sequence=read_sequence, prepare_answer=prepare,
+        agent=_declared_agent(),
     )
     view = read_pause()
     step_id = record["question_id"].removeprefix("journey:")
@@ -2158,6 +2159,7 @@ def _automatic_journey(study: Path) -> dict:
     """Advance only Development work, then return the pause for human review."""
     from hypotrail.core import decisions, journey as guide
     from hypotrail.core import study as layout
+    from hypotrail.ml.tabular.journey import automatic_decision_rationale
 
     spec = layout.read_spec(study)
     view = _advance_view(study, automatic_progress=True)
@@ -2186,9 +2188,10 @@ def _automatic_journey(study: Path) -> dict:
                 "author": "proxy", "source": guide.AUTOMATION_SOURCE, "words": None,
                 "question_id": f"journey:{pause['id']}", "option_id": selection["option_id"],
                 "question": question, "option": selection["option"], "cited_ids": sorted(set(selection["cited_ids"])),
+                "rationale": {"origin": decisions.ENGINE, "texts": [automatic_decision_rationale()]},
             }
             decisions.decide(study, author="proxy", request_id=request_id, read_sequence=sequence,
-                             prepare_answer=lambda _: answer)
+                             prepare_answer=lambda _: answer, agent=_declared_agent())
         view = _advance_view(study, automatic_progress=True)
         if view["write_sequence"] <= sequence:
             break
@@ -2409,6 +2412,20 @@ def _journey_choice(study, spec, pause, option_id):
     return _verified_journey_proposal(pause, option_id, read_pause)
 
 
+# What a client declares of the agent that sends a Decision, read from its environment when the Decision is written: never checked
+# against anything, and recorded with `authenticated` false.
+AGENT_ENVIRONMENT = {
+    "client": "HYPOTRAIL_AGENT_CLIENT",
+    "version": "HYPOTRAIL_AGENT_VERSION",
+    "model": "HYPOTRAIL_AGENT_MODEL",
+    "guide_sha256": "HYPOTRAIL_AGENT_GUIDE_SHA256",
+}
+
+
+def _declared_agent() -> dict:
+    return {field: os.environ.get(name) or None for field, name in AGENT_ENVIRONMENT.items()}
+
+
 def _decide(args) -> int:
     from hypotrail.core import decisions, journey as guide
 
@@ -2432,6 +2449,7 @@ def _decide(args) -> int:
         journey_pause=_journey_pause,
         journey_choice=_journey_choice,
         journey_before_citations=args.question_id == "journey:preprocessing",
+        agent=_declared_agent(),
     )
     if evaluator.inside():
         receipt = {key: record[key] for key in ("kind", "schema_version", "decision_id", "author", "source", "option", "question", "cited_ids", "write_sequence")}
@@ -2443,6 +2461,7 @@ def _decide(args) -> int:
         f"(cites {len(record['cited_ids'])} ids, write sequence {record['write_sequence']})"
         + ("" if words is None else f" (words: {len(words['texts'])} text{'' if len(words['texts']) == 1 else 's'}, channel {words['channel']})")
         + (" (recorded earlier: nothing was written)" if replayed else "")
+        + f"\nProvenance: {decisions.provenance_text(record)}"
     )
     _emit({"ok": True, "replayed": replayed, "decision": record}, args.json, human)
     return EXIT_OK

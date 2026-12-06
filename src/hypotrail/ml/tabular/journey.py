@@ -2343,6 +2343,11 @@ def opening_reconfirmation_fields(
     return {"decisions": _join_guide_words([_guide_decision_words(decision, audience) for decision in again])}
 
 
+def automatic_decision_rationale() -> str:
+    """The engine's reason for a value the automation records, as the ported texts give it."""
+    return _catalog("texts")["python"]["automation"]["decision"]["rationale"]
+
+
 def automatic_decision_fields(decision: str, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:
     """Bind the Decision label shown when an automatic value is recorded."""
     return {"decision": _guide_decision_words(decision, audience)}

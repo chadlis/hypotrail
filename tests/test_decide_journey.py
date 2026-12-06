@@ -47,7 +47,7 @@ def test_the_first_reply_records_words_and_updates_the_read(first_pause, channel
     assert code == 0 and err == ""
     record = result["decision"]
     assert not result["replayed"]
-    assert record["schema_version"] == "decision/2"
+    assert record["schema_version"] == "decision/3"
     assert record["question_id"] == "journey:discover_data"
     assert record["option_id"] == "continue"
     assert record["words"] == {"texts": list(words), "channel": channel, "by": None, "authenticated": False}

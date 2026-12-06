@@ -22,8 +22,13 @@ SEALED = ("sealed-a", "sealed-b")
 LINE_KEYS = {"write_sequence", "end_sequence", "recorded_at", "command", "request_id", "outcome", "written", "decisions"}
 DECISION_KEYS = {
     "decision_id", "question_id", "option", "option_id", "author", "source", "level", "channel", "words", "by",
-    "authority", "guidance", "rationale", "cited_ids", "applies", "automation_review",
+    "authority", "guidance", "rationale", "agent", "cited_ids", "applies", "automation_review",
 }
+ENGINE_REASON = (
+    "Recorded by the automatic mode with the value the engine drafts or recommends, or by its fixed rule where it recommends nothing; "
+    "never the junior's words."
+)
+NOT_DECLARED = {"client": None, "version": None, "model": None, "guide_sha256": None, "authenticated": False}
 
 
 def ok(*args) -> dict:
@@ -143,7 +148,8 @@ def test_the_audit_tells_a_proxy_default_waiting_for_review_from_the_human_decis
         ("proxy", "journey default", None, None, None, "waiting"),
     }
     assert all(d["applies"] is True and d["cited_ids"] for d in defaults)
-    assert all((d["authority"], d["guidance"], d["rationale"]) == (None, None, None) for d in defaults)
+    assert all((d["authority"], d["guidance"], d["agent"]) == ("automatic", None, NOT_DECLARED) for d in defaults)
+    assert all(d["rationale"] == {"origin": "engine", "texts": [ENGINE_REASON]} for d in defaults)
 
     recorded = review_first_default(study)
     lines = audit(study)["audit"]
@@ -155,6 +161,40 @@ def test_the_audit_tells_a_proxy_default_waiting_for_review_from_the_human_decis
     assert (human["decision_id"], human["author"], human["level"], human["channel"]) == (recorded["decision_id"], "human", "relayed", "chat_relayed")
     assert human["words"] == ["I reviewed this default and keep it."] and human["automation_review"] is None
     assert defaults[0]["decision_id"] in human["cited_ids"] and human["question_id"] == defaults[0]["question_id"]
+    assert (human["authority"], human["rationale"]) == ("automatic", {"origin": "person", "texts": ["I reviewed this default and keep it."]})
+
+
+def test_the_audit_gives_the_agent_the_client_declared_and_says_it_is_not_authenticated(study, monkeypatch):
+    monkeypatch.setenv("HYPOTRAIL_AGENT_CLIENT", "vscode")
+    monkeypatch.setenv("HYPOTRAIL_AGENT_VERSION", "0.0.1")
+    monkeypatch.setenv("HYPOTRAIL_AGENT_GUIDE_SHA256", "cd" * 32)
+    monkeypatch.delenv("HYPOTRAIL_AGENT_MODEL", raising=False)
+    recorded = review_first_default(study)
+    (human,) = audit(study)["audit"][-1]["decisions"]
+    assert human["decision_id"] == recorded["decision_id"]
+    assert human.get("agent") == {"client": "vscode", "version": "0.0.1", "model": None, "guide_sha256": "cd" * 32, "authenticated": False}
+    code, out, err = run_cli("journey", "--study", study, "--part", "audit")
+    assert code == 0, err
+    assert out.splitlines()[-1] == (
+        "    Provenance: decision authority automatic, guidance depth not declared, rationale in the person's words; agent declared, "
+        f"not authenticated: client vscode, version 0.0.1, model not declared, guide sha256 {'cd' * 32}"
+    )
+
+
+def test_a_decision_written_before_its_provenance_was_recorded_reads_as_not_declared(study):
+    path = sorted((study / "decisions").glob("*.json"))[0]
+    record = json.loads(path.read_bytes())
+    path.write_bytes(canonical.dumps({**{key: value for key, value in record.items() if key not in decisions.PROVENANCE_FIELDS},
+                                      "schema_version": "decision/2"}))
+    first = audit(study)["audit"]
+    (old,) = [d for line in first for d in line["decisions"] if d["decision_id"] == record["decision_id"]]
+    assert tuple(old.get(key, "absent") for key in ("authority", "guidance", "rationale", "agent")) == (None, None, None, None)
+    code, out, err = run_cli("journey", "--study", study, "--part", "audit")
+    assert code == 0, err
+    assert (
+        "    Provenance: decision authority not declared, guidance depth not declared, rationale not declared; agent declared, "
+        "not authenticated: client not declared, version not declared, model not declared, guide not declared"
+    ) in out.splitlines()
 
 
 def test_a_decision_recorded_after_the_journal_was_listed_is_left_out_of_that_read(study, monkeypatch):

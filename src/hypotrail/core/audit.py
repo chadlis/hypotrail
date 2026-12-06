@@ -13,8 +13,10 @@ then `audit`, the lines. Each line holds:
 - `decisions`, the Decisions the write recorded, in the order they were recorded, each with its question id, option and option id, author
   (`human` or `proxy`), `source`, `level`, the `channel`, `words` (the texts) and `by` of its words, the ids it cites, whether it still applies
   (computed at read, as `status` computes it) and `automation_review`: `waiting` for a journey default still in the automation review queue,
-  `reviewed` once a later human Decision of its step cites it with the person's words, else null. `authority`, `guidance` and `rationale` are
-  null: no Decision record holds them yet (the Study's own automation mode is `automation_mode`).
+  `reviewed` once a later human Decision of its step cites it with the person's words, else null; and its provenance as its record holds
+  it: `authority` and `guidance`, its `decision_authority` and `guidance_depth`, then `rationale` and `agent`, the agent its client declared,
+  never authenticated.
+  Each is null for a Decision recorded before its record held them: it declares none.
 
 The read takes no lock and writes nothing: it reads the journal once, then the Decisions. It shows ids, kinds and the Decisions' own fields only,
 never a row of data nor a per-Case result.
@@ -47,9 +49,10 @@ def _decision(record: dict, waiting: set) -> dict:
         "channel": words["channel"] if words else None,
         "words": list(words["texts"]) if words else None,
         "by": words["by"] if words else None,
-        "authority": None,
-        "guidance": None,
-        "rationale": None,
+        "authority": record.get("decision_authority"),
+        "guidance": record.get("guidance_depth"),
+        "rationale": record.get("rationale"),
+        "agent": record.get("agent"),
         "cited_ids": record["cited_ids"],
         "applies": record["applies"],
         "automation_review": _review_state(record, waiting),
@@ -114,4 +117,7 @@ def text(read_audit: dict) -> str:
             applies = "applies" if decision["applies"] else "no longer applies"
             review = f" · default {decision['automation_review']}" if decision["automation_review"] else ""
             rows.append(f"  Decision {decision['question_id'] or decision['decision_id']}: {decision['option']} · {who} · {applies}{review}")
+            provenance = {"decision_authority": decision["authority"], "guidance_depth": decision["guidance"],
+                          "rationale": decision["rationale"], "agent": decision["agent"]}
+            rows.append(f"    Provenance: {decisions.provenance_text(provenance)}")
     return "\n".join(rows if len(rows) > 1 else [*rows, "No write recorded."])
