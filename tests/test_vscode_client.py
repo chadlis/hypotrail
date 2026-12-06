@@ -139,7 +139,7 @@ def workflow_jobs(text: str) -> dict:
 def test_the_workflow_has_a_second_job_that_sets_up_node_22_and_runs_npm_ci_and_npm_test_in_the_client_and_passes_no_secret():
     text = WORKFLOW.read_text(encoding="utf-8")
     jobs = workflow_jobs(text)
-    assert list(jobs) == ["pytest", "client", "branch-walk"], list(jobs)
+    assert list(jobs) == ["pytest", "client", "parity-final-signoff", "branch-walk"], list(jobs)
     assert list(jobs)[0] == "pytest"
     assert jobs["pytest"].rstrip("\n") + "\n" == PYTEST_JOB_AT_THE_BASE
     second = list(jobs.values())[1]
@@ -148,6 +148,20 @@ def test_the_workflow_has_a_second_job_that_sets_up_node_22_and_runs_npm_ci_and_
     for needle in ('node-version: "22"', "npm ci", "npm test", "clients/vscode"):
         assert needle in second, needle
     assert "secrets." not in text
+
+
+def test_the_final_scope_test_runs_in_its_own_job_and_no_other_client_test_is_left_out_of_npm_test():
+    jobs = workflow_jobs(WORKFLOW.read_text(encoding="utf-8"))
+    signoff = jobs["parity-final-signoff"]
+    assert EXACT_SOURCE_CHECKOUT in signoff
+    for needle in ('node-version: "22"', "npm ci", "npm run test:signoff", "clients/vscode"):
+        assert needle in signoff, needle
+    assert "continue-on-error" not in signoff and "if:" not in signoff
+    scripts = json.loads((CLIENT / "package.json").read_text(encoding="utf-8"))["scripts"]
+    assert scripts["test"].endswith('--test "out/test/**/*.test.js"')
+    assert scripts["test:signoff"].endswith("--test out/test/parity-final-scope.signoff.js")
+    # One file only is run apart from `npm test` as a sign-off.
+    assert sorted(path.name for path in (CLIENT / "test").glob("*.signoff.ts")) == ["parity-final-scope.signoff.ts"]
 
 
 # The pytest options a CI step may give: each takes one value, and none of them leaves a test file out.
