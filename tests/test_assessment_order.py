@@ -98,6 +98,7 @@ CALLERS = {"hypotrail.core.decisions", "hypotrail.core.rescoring", "hypotrail.re
 RECORDED_AT_READS = {
     "hypotrail.core.write_journal:assessment_order": "the order of the Assessments",
     "hypotrail.report.render:_exposure": "shows the `recorded_at` of an Exposure entry, orders no Assessment",
+    "hypotrail.core.audit:text": "shows the time a write's journal entry declares, orders no Assessment",
 }
 
 
