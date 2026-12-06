@@ -1001,7 +1001,8 @@ def read(
         "predictions": step_cards.predictions(evidence) if part == "all" else [],
         **({"brief": step_cards.brief(evidence) if step_cards.now_step(steps) == _DISCOVER_DATA else None} if part == "all" else {}),
         "whatif": None,
-        "after": {"text": copy["after_study"]["handoff"], "handoff": handoff} if path_read and handoff else None,
+        # The old end screen says what comes next once the journey is done, before any handoff pack exists (#574 item 4).
+        "after": {"text": copy["after_study"]["handoff"], "handoff": handoff} if path_read and (handoff or steps["current"] is None) else None,
         "claims": claim,
     }
 
@@ -2938,6 +2939,17 @@ def criterion_option_fields(f: float, unit: str | None) -> dict[str, str | int]:
 def criterion_bar_fields(bar: float) -> dict[str, str]:
     """Bind the formatted business bar from the Workload."""
     return {"business_bar": fmt_number(bar, "f1")}
+
+
+def criterion_words(criterion: Mapping | None, metric: str) -> str | None:
+    """The engine's words for the criterion on the final test, as the old end screen's line said it (#574 item 1)."""
+    if criterion is None:
+        return None
+    texts = _catalog("texts")["python"]["criterion"]
+    error = texts["final_error"].format(metric=metric.upper())
+    words = texts["relative_minimum"].format(error=error, minimum_percent=round(100 * criterion["min_share"]))
+    bar = criterion.get("business_max_error")
+    return words + (texts["business_bar"].format(**criterion_bar_fields(bar)) if bar else "")
 
 
 def criterion_metric_fields(name: str) -> dict[str, str]:

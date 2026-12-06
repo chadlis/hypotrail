@@ -3,9 +3,9 @@
 // (`drawer`). The page view calls them through `Hypotrail.parts.done` and `Hypotrail.parts.drawers`.
 //
 // The end draws the read's `claims`: the conclusion's recorded text, the cited Development and final-test figures of each
-// Configuration, their paired difference and the criterion's bounds. Left out: the Azure ML lines and plan (G-6); the
-// criterion's sentence and the Exposure ledger's timeline, whose criterion words and per-look Write sequences the read
-// does not serve; and the handoff export's button without the panel's writes (T44).
+// Configuration, their paired difference, the criterion's bounds and its sentence. Left out: the Azure ML lines and plan
+// (G-6); the Exposure ledger's timeline, whose per-look Write sequences the read does not serve; and the handoff export's
+// button without the panel's writes (T44).
 ((HT: HypotrailNamespace) => {
   const el = (...a: any) => HT.el(...a);
   const P = () => HT.copy.page;
@@ -89,11 +89,31 @@
     if (dotRows.length && ctx.components.dotScale) {
       const metric = E().measures[claim.metric] || str(claim.metric);
       const final = criterion?.final?.bound?.value;
-      ctx.components.dotScale(box, { title: fill(c.chart, { metric }), rows: dotRows,
+      // The old chart names how its intervals were computed, when the read says it (#574 item 3).
+      const level = claim.interval?.kind === 'bootstrap' && Number.isFinite(claim.interval?.level)
+        ? fill(F().intervalKind.bootstrap, { level: ctx.format.number(claim.interval.level, 'pct1').replace('.0%', '%') }) : '';
+      ctx.components.dotScale(box, { title: fill(c.chart, { metric }) + level, rows: dotRows,
         refs: Number.isFinite(final) ? [{ value: final, label: `${c.bound} ${f2(final)}` }] : [], plain: true });
     }
     return el('div', { className: 'ht-devfinal-wrap', 'data-frame': 'final' }, [
       el('p', { className: 'ht-frame' }, [el('strong', { text: F().frames.final })]), wrap, box]);
+  }
+
+  // The criterion judged on the final test, in the engine's words (media/views/figures.js, devFinal's `ht-crit` line, #574 item 1).
+  function criterionLine(ctx: any) {
+    const c = F().devFinal;
+    const claim = ctx.snapshot.claims;
+    const final = claim?.criterion?.final;
+    if (typeof final?.words !== 'string' || !Number.isFinite(final?.bound?.value)) return null;
+    const unit = typeof claim.unit === 'string' && claim.unit ? ` ${claim.unit}` : '';
+    const chosen = arr(claim.configurations).find((model: any) => model?.chosen === true && model.final);
+    const verdict = ({ met: c.met, not_met: c.notMet, uncertain: c.uncertain } as Record<string, string>)[final.status] || str(final.status);
+    const figure = (side: any) => cited(ctx, { ...side, text: `${ctx.format.number(side.value, 'f2')}${unit}` });
+    const slot = chosen ? slotOf(ctx, chosen.configuration) : null;
+    const ordered = VARIANT_SLOTS.map((each) => variantsOf(ctx).find((entry: any) => entry?.slot === each));
+    const model = chosen ? (slot && HT.copy.junior?.modelName?.(slot, 'regression', ordered)) || chosen.configuration : '';
+    return el('p', { className: 'ht-crit', 'data-config': chosen?.configuration ?? '', 'data-config-status': str(final.status), 'data-criterion': 'final' },
+      P().criterion.lineFinalWords(final.words, figure(final.bound), el('b', { text: verdict }), model, chosen ? figure(chosen.final) : null));
   }
 
   // The basis of the conclusion's current Decision, as its review form names it.
@@ -127,6 +147,7 @@
       el('h3', { className: 'ht-concl-part', 'data-conclusion-part': 'establishes', text: parts.establishes }),
       el('p', { 'data-conclusion': true }, [own.engine({ text: str(claim?.conclusion?.text) })]),
       claim ? devFinal(ctx) : null,
+      claim ? criterionLine(ctx) : null,
       // What it does not establish: the engine's caveats, one fold away (their texts name data columns).
       caveats.length ? ctx.fold('not-say', { summary: [el('span', { className: 'ht-concl-part', 'data-conclusion-part': 'not', text: parts.notEstablish })],
         className: 'ht-f' }, () => el('ul', { 'data-not-say': String(caveats.length) },

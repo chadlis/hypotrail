@@ -1,5 +1,8 @@
 {
- "after": null,
+ "after": {
+  "handoff": null,
+  "text": "What comes next: the handoff pack collects your decisions, the cited results and the limits for a reviewer."
+ },
  "brief": null,
  "cards": {
   "current": null,
@@ -5125,7 +5128,8 @@
      "text": "9.66",
      "value": 9.65756
     },
-    "status": "met"
+    "status": "met",
+    "words": "error (MAE) on the final test at least 10% below the reference (predict the mean), and at most 4.5 (business bar)"
    },
    "final": {
     "bound": {
@@ -5137,7 +5141,8 @@
      "text": "8.09",
      "value": 8.09172
     },
-    "status": "met"
+    "status": "met",
+    "words": "error (MAE) on the final test at least 10% below the reference (predict the mean), and at most 4.5 (business bar)"
    }
   },
   "difference": {
@@ -5160,6 +5165,11 @@
     "text": "-3.20 [-5.44 ; -1.04]",
     "value": -3.19549
    }
+  },
+  "interval": {
+   "kind": "bootstrap",
+   "level": 0.95,
+   "replicates": 2000
   },
   "metric": "mae",
   "unit": "mpg"

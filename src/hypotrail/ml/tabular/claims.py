@@ -184,18 +184,25 @@ def _difference(record: Mapping, metric: str) -> dict:
     }
 
 
+def _interval(record: Mapping) -> dict:
+    """How the intervals of the claims were computed: the old end chart names the bootstrap and its level (#574 item 3)."""
+    tabular = record["tabular"]
+    return {"kind": "bootstrap", "level": tabular["level"], "replicates": tabular["replicates"]}
+
+
 def _criterion(criterion: Mapping | None, record: Mapping, configuration: str, metric: str) -> dict:
     """The criterion on one side: its status and its bound, the reference's error less the minimum share."""
-    from .journey import criterion_assessment
+    from .journey import criterion_assessment, criterion_words
 
     status = criterion_assessment(criterion, record, configuration=configuration)["status"]
     reference = record["tabular"]["models"]["control"][metric]
     minimum = criterion["min_share"] if criterion is not None else None
     bound = None if minimum is None else reference * (1 - minimum)
-    return {"status": status, "bound": None if bound is None else {
+    return {"status": status, "words": criterion_words(criterion, metric), "bound": None if bound is None else {
         "text": _number(bound), "value": bound, "reference": reference, "minimum": minimum,
         "path": f"tabular.models.control.{metric}", "record_id": record["comparison_id"], "format": "f2",
     }}
+
 
 
 def claims(study: Path, steps: Mapping, declaration: Mapping, comparison: Mapping | None) -> dict | None:
@@ -235,6 +242,7 @@ def claims(study: Path, steps: Mapping, declaration: Mapping, comparison: Mappin
         return {
             "conclusion": conclusion, "metric": metric, "unit": declaration["target_unit"],
             "configurations": configurations, "difference": None, "criterion": None,
+            "interval": _interval(development["linear"]),
         }
     final = records[comparison["conclusion"]["comparison"]]
     configurations = [
@@ -251,6 +259,7 @@ def claims(study: Path, steps: Mapping, declaration: Mapping, comparison: Mappin
         "metric": metric,
         "unit": declaration["target_unit"],
         "configurations": configurations,
+        "interval": _interval(final),
         "difference": {"configuration": chosen, "development": _difference(development[chosen], metric), "final": _difference(final, metric)},
         "criterion": {
             "development": _criterion(criterion, development[chosen], chosen, metric),

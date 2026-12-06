@@ -392,8 +392,8 @@ test("the #555 and #561 product gaps stay on their ticket paths and out of the o
   assert.throws(() => assertT29FinalScope(), new RegExp("#555: 2 provisional product observations, #555: 8 provisional product observations, "
     + "#561: 12 provisional product observations, #561: 327 provisional product observations, #561: 183 provisional product observations, "
     + "#561: 18 provisional product observations, #561: 110 provisional product observations, "
-    + "#561: 178 provisional product observations, #561: 36 provisional product observations, "
-    + "#574: 34 provisional product observations, #588: 17 provisional product observations, #589: 885 provisional product observations"));
+    + "#561: 178 provisional product observations, #561: 38 provisional product observations, "
+    + "#574: 27 provisional product observations, #588: 17 provisional product observations, #589: 885 provisional product observations"));
   // #586 (the copy button names the pause's question): since G-38 moved the button with "The chat waits for", each
   // sealed view records it in #589's set as a structure pair, its build label naming the copied question.
   const moved = changes[0];
