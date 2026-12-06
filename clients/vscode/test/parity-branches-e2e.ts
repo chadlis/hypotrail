@@ -6,6 +6,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type * as Extension from "../src/extension";
 import type * as Branches from "./parity-branches";
+import { modalAnswers } from "./modal-answers";
 import type * as Chat from "./parity-chat";
 import type * as Stub from "./vscode-stub";
 
@@ -23,10 +24,9 @@ async function main(): Promise<void> {
   const given: { folder: string; modal?: string | null } & Branches.Request = JSON.parse(fs.readFileSync(0, "utf8"));
   stub.reset();
   stub.state.folders = [given.folder];
-  // The person's answer to the extension's final-test modal: its button, or none (the modal closed). The modal of Model choice and
-  // Conclusion is answered with its button.
-  const opening = given.modal === null ? undefined : given.modal ?? "Open the final test";
-  stub.state.warningChoice = (_message, _options, button) => button === "Open the final test" ? opening : button as string;
+  // The person's answer to the extension's final-test modal: its button, or none (the modal closed). Model choice and Conclusion
+  // are recorded in their modal.
+  stub.state.warningChoice = modalAnswers(given.modal === null ? undefined : given.modal ?? "Open the final test");
   activate({ subscriptions: [], extensionPath: "" } as never);
   const call: Chat.Call = async (name, input) => {
     const tool = stub.state.tools.find((each) => each.name === name)!.tool;

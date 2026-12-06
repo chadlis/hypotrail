@@ -191,23 +191,6 @@ async function finalTestConfirmed(study: string, input: DecideInput): Promise<bo
   return choice === OPEN_FINAL_TEST;
 }
 
-// A human Decision at a step the person answers alone (`PERSON_ONLY_STEPS` of the core's journey) is confirmed in the extension's
-// own modal too, which "Always Allow" does not skip.
-const PERSON_ONLY_QUESTIONS = contract.person_only_steps.map((step) => `journey:${step}`);
-const RECORD = "Record";
-const PERSON_ONLY_MODAL = "Record this Decision as yours?";
-
-async function personConfirmed(study: string, input: DecideInput): Promise<boolean> {
-  if (input.author !== "human" || input.question_id === FINAL_TEST_QUESTION || !PERSON_ONLY_QUESTIONS.includes(input.question_id as string)) {
-    return true;
-  }
-  const detail = [
-    `Study folder: ${json(study)}`, `Question id: ${json(input.question_id)}`, `Question: ${json(input.question)}`, `Option: ${json(input.option)}`,
-    ...wordsLines(input),
-  ].join("\n");
-  return await vscode.window.showWarningMessage(PERSON_ONLY_MODAL, { modal: true, detail }, RECORD) === RECORD;
-}
-
 export const decideTool: vscode.LanguageModelTool<DecideInput> = {
   // Runs the checks and the walk and nothing else: it starts no process and writes nothing. A refusal is thrown, so
   // that no confirmation is asked for a Decision that would not be sent.
@@ -224,9 +207,6 @@ export const decideTool: vscode.LanguageModelTool<DecideInput> = {
     if ("refusal" in resolved) return answer(resolved.refusal);
     if (!(await finalTestConfirmed(resolved.study, input))) {
       return answer(`Nothing was sent to the CLI: the user did not open the final test in the extension's dialog. Ask the user whether to open it, then call ${DECIDE} again.`);
-    }
-    if (!(await personConfirmed(resolved.study, input))) {
-      return answer(`Nothing was sent to the CLI: the user did not confirm the Decision in the extension's dialog. Ask the user whether to record it, then call ${DECIDE} again.`);
     }
     const source = sourceOf(input);
     const outcome = await recordDecision(ROOT, resolved.study, {

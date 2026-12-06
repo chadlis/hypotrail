@@ -97,9 +97,9 @@ def test_each_advance_report_ends_with_its_details_line(walked):
 def test_the_final_test_model_choice_and_conclusion_go_through_the_extensions_modal(walked):
     _, result = walked
     assert [[message, shown["modal"], button] for message, shown, button in result["modals"]] == [
-        ["Record your decision at Step 12/14 · Model choice?", True, "Record"],
+        ["Record your Decision at Step 12/14 · Model choice?", True, "Record"],
         ["Open the final test once, for linear?", True, "Open the final test"],
-        ["Record your decision at Step 14/14 · Conclusion?", True, "Record"],
+        ["Record your Decision at Step 14/14 · Conclusion?", True, "Record"],
     ]
     assert result["modals"][1] == ["Open the final test once, for linear?", {"modal": True}, "Open the final test"]
 

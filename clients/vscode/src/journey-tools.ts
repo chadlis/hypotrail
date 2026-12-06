@@ -96,7 +96,7 @@ function restatedMoment(message: string): string {
 }
 
 const finalTestUnconfirmed = { code: "FINAL_TEST_NOT_CONFIRMED", message: "The final test was not confirmed." };
-const decisionUnconfirmed = { code: "DECISION_NOT_CONFIRMED", message: "The decision was not confirmed." };
+const decisionUnconfirmed = { code: "DECISION_NOT_CONFIRMED", message: "The Decision was not confirmed." };
 // The steps the person answers alone (`PERSON_ONLY_STEPS` of the core's journey, which a test compares with this list). Their answer
 // is confirmed in the extension's own modal, which VS Code's "Always Allow" for the tool does not skip, as the final test is.
 const PERSON_ONLY_STEPS: readonly string[] = contract.person_only_steps;
@@ -230,16 +230,17 @@ function where(ready: Ready): string {
   return position && nonempty(name) ? `Step ${position.n}/${position.total} · ${name}` : "Current step";
 }
 
-function statementOf(ready: Ready): string {
-  return ready.restatement ?? (text(object(ready.pause.value)?.words) || text(ready.pause.question));
+// What is recorded, below the step: the value's words, marked when the guide wrote them, the person's answer and its level.
+function recordedLines(ready: Ready): string[] {
+  const statement = ready.restatement ?? (text(object(ready.pause.value)?.words) || text(ready.pause.question));
+  const mode = ready.words === undefined ? "picked" : "typed";
+  const recordedAs = ready.delegated ? "your delegated decision" : "your decision";
+  return [statement, ...(ready.guided ? [GUIDE_PROVENANCE] : []), ...(ready.words ?? [ready.label]),
+    `Recorded as: ${recordedAs}, ${mode} in the chat and relayed by the guide · not authenticated`];
 }
 
 function confirmation(ready: Ready): string {
-  const statement = statementOf(ready);
-  const mode = ready.words === undefined ? "picked" : "typed";
-  const recordedAs = ready.delegated ? "your delegated decision" : "your decision";
-  return [where(ready), statement, ...(ready.guided ? [GUIDE_PROVENANCE] : []), ...(ready.words ?? [ready.label]),
-    `Recorded as: ${recordedAs}, ${mode} in the chat and relayed by the guide · not authenticated`].join("\n");
+  return [where(ready), ...recordedLines(ready)].join("\n");
 }
 
 export const answerTool: vscode.LanguageModelTool<AnswerInput> = {
@@ -267,9 +268,9 @@ export const answerTool: vscode.LanguageModelTool<AnswerInput> = {
         return reply(refusalText(finalTestUnconfirmed));
       }
     } else if (PERSON_ONLY_STEPS.includes(ready.pauseId)) {
-      const shown = { modal: true, detail: [statementOf(ready), ...(ready.words ?? [ready.label])].join("\n") };
+      const shown = { modal: true, detail: recordedLines(ready).join("\n") };
       if (token.isCancellationRequested
-          || await vscode.window.showWarningMessage(`Record your decision at ${where(ready)}?`, shown, RECORD) !== RECORD
+          || await vscode.window.showWarningMessage(`Record your Decision at ${where(ready)}?`, shown, RECORD) !== RECORD
           || token.isCancellationRequested) {
         return reply(refusalText(decisionUnconfirmed));
       }
