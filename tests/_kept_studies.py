@@ -17,6 +17,8 @@ that is not UTF-8 text is kept as the SHA-256 of its bytes. The rules:
 - each UUID, timestamp and 64-hex digest is replaced by its numbered placeholder, as `tests/_client_helpers.py::replaced` numbers them, in
   one numbering over the Study: `study.json` first, then the write journal in its order, which names every record a command wrote, then
   every other file in the order of its replaced path;
+- a write-journal entry is kept without `recorded_at`, the time its writer declared, as `fixed` drops it: the CLI of `07197ea` wrote
+  none, and the time is outside the identity of the records;
 - the name of the Inspect log of an Attempt (a timestamp and a random suffix) becomes `LOG.eval`, in paths and in texts;
 - a float is written to 12 significant digits, the rule of `tests/_client_helpers.py::first_difference`.
 

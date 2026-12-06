@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from _ranking_helpers import initialize, ranking_paths
-from _study_helpers import init_study, run_json
+from _study_helpers import init_study, run_json, untimed
 from test_run_tool_end_to_end import the_tool
 
 OWNER_WORDS = "  I accept this ranking verdict.\nI checked the aggregate report.  "
@@ -100,7 +100,7 @@ def test_proxy_receipt_is_citable_and_only_matching_applying_panel_words_confirm
     assert after["pending_decisions"] == before["pending_decisions"] == []
     assert after["exposures"] == before["exposures"]
     assert after["write_sequence"] == sequence + 2
-    assert after["writes_since"] == [
+    assert [untimed(entry) for entry in after["writes_since"]] == [
         {"command": "review import", "phase": "begin", "request_id": None},
         {"command": "review import", "phase": "end", "request_id": None, "outcome": "completed",
          "written": [{"kind": "ranking_review", "id": artifact_id}]},
@@ -330,7 +330,7 @@ def test_panel_record_confirms_the_imported_receipt_in_the_real_study(review_stu
     assert decision["read_sequence"] == sequence
     request_id = decision["request_id"]
     assert request_id
-    assert final["writes_since"] == [
+    assert [untimed(entry) for entry in final["writes_since"]] == [
         {"command": "decide", "phase": "begin", "request_id": request_id},
         {
             "command": "decide", "phase": "end", "request_id": request_id, "outcome": "completed",

@@ -53,7 +53,7 @@ On a new tabular Study, add `--automation until_final_test` to `init` to run the
 
 In the protected development proof, `run ml` records out-of-fold predictions for the mean baseline and linear Configurations. `assess` reports MAE, RMSE and mean residual in the target unit.
 
-`explore --analysis target_summary` records a look at the development target. `journey --json` reports the recorded look count and the ledger line, lists what is to handle (an Attempt whose writer is gone, a Decision that came back), and with `--since N` the changes after that write ([contract](docs/contracts/journey-todo.md)).
+`explore --analysis target_summary` records a look at the development target. `journey --json` reports the recorded look count and the ledger line, lists what is to handle (an Attempt whose writer is gone, a Decision that came back), and with `--since N` the changes after that write ([contract](docs/contracts/journey-todo.md)). `journey --part audit` gives the Study's automation mode and lists every write in order: its declared time, command, outcome, what it wrote and, for a Decision, its author, level, words, cited ids and whether it still applies. It writes nothing.
 
 For an accompanied Journey, `report --study DIR --lesson --out lesson.html --read-sequence N` writes an HTML lesson. `report --study DIR --handoff --out NEW_DIR --read-sequence N` publishes Markdown and JSON together in a new directory. Keep both outputs outside the Study. Each successful delivery records a receipt. [Study report](docs/handbook/handbook.html#report)
 
