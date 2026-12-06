@@ -78,5 +78,8 @@ T14b), which moves the Write sequence of every later kept state; `tests/test_exp
 (`src/hypotrail/core/audit.py` gives the keys; the end-to-end tests are `tests/test_journey_audit.py`). It is not a port of the old
 engine: the old digest had no such list. Each entry of the write journal carries `recorded_at`, the time its writer declared, outside the
 identity of the records; a line's time is that of its `end` entry, and null for an entry written before entries carried one. A Decision's
-`automation_review` reads the automation review queue: `waiting` for a journey default no later human Decision of its step has cited,
-`reviewed` once one has. The chat relays these lines when asked what was done so far (the guide's rule in section 3).
+`automation_review` reads the automation review queue: `waiting` for a journey default until a later human Decision of its step both cites
+it and carries the person's words, `reviewed` once one does. The read takes no lock, so a write with no `end` entry yet (`end_sequence` and
+`outcome` null) is either still running or was killed before its last write. The read also gives `automation_mode`, the mode the Study
+recorded at its creation (`init --automation`), or null when it recorded none; the decision authority of each Decision is not recorded yet.
+The chat relays these lines when asked what was done so far (the guide's rule in section 3).

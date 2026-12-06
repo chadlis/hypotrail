@@ -45,7 +45,7 @@ LOOP = (
     "A figure the person gave you passes when you give their message as `user_text`.",
     "You never choose the next step.",
     "On the first message of a session, give `steps.recap` word for word, then the pause.",
-    'Asked what was done so far, read `hypotrail_read_study` with `part` "audit" and relay its lines, one per write, in their order',
+    'Asked what was done so far, read `hypotrail_read_study` with `part` "audit" and relay its lines, one per write, in their order, after the Study\'s automation mode',
     "Add no figure of your own.",
     "call `hypotrail_advance`, say what ran with the lines it returns, and stop at the next pause. It confirms no decision.",
     "1. `panel_line`, when present, as the first line;",

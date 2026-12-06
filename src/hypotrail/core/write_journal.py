@@ -14,8 +14,8 @@ Every command that writes appends two entries (D-033 on chadlis/hypotrail#75, am
   it after its first write) or `failed` (D-035 on chadlis/hypotrail#75, amended by D-036 on chadlis/hypotrail#75 and D-037 on chadlis/hypotrail#75). A reader does not treat that list as closed.
 
 Each entry also carries `recorded_at`, the UTC time its writer declares when it appends the entry, as an ISO 8601 string from
-`hypotrail.core.attempts.now`, the one clock of the records (owner decision D7 of D-981 on chadlis/hypotrail#75: "the write journal carries a declared
-time, outside the identity of the records"). It is declared, not proven: nothing checks it against another clock. It is outside the identity of
+`hypotrail.core.attempts.now`, the one clock of the records (item D7 of the plan recommendations recorded as D-981 on chadlis/hypotrail#75).
+It is declared, not proven: nothing checks it against another clock. It is outside the identity of
 every record: no digest, request identity, replay comparison or order reads it, and the order of the writes stays the entries' positions. An entry
 written before the key existed has none, and a reader takes its time as unknown (null).
 

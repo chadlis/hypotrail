@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from _parity_late_walk import FOLDS, _rows
 from _study_helpers import EXAMPLES, init_study, run_cli, run_json
+from test_final_test_gate import _development_study
 from test_tabular_run import authorize_export
 
 from hypotrail.core import attempts, canonical, decisions, write_journal
@@ -106,18 +107,30 @@ def test_the_audit_gives_each_write_of_the_journal_once_in_write_order_with_its_
     assert named == [record["decision_id"] for record in decisions.records(study)]
 
 
-def test_a_writer_killed_before_its_end_entry_is_one_line_with_no_outcome(study):
-    begin = {"phase": "begin", "command": "explore", "request_id": "killed-explore"}
-    write_journal._append(study, begin)
+def test_a_write_with_no_end_entry_yet_is_one_line_with_no_outcome_told_as_still_running_or_killed(study):
+    begin = {"phase": "begin", "command": "explore", "request_id": "unfinished-explore"}
+    write_journal._append(study, begin)  # a writer still running, or one killed before its end entry: the journal cannot tell them apart
     last = audit(study)["audit"][-1]
     assert (last["write_sequence"], last["end_sequence"], last["outcome"], last["written"]) == (len(write_journal.entries(study)), None, None, [])
     assert last["recorded_at"] == write_journal.entries(study)[-1]["recorded_at"]
+    code, out, _ = run_cli("journey", "--study", study, "--part", "audit")
+    assert code == 0 and " · explore · no end entry yet (still running, or killed) · " in out.splitlines()[-1]
 
 
 def test_since_keeps_the_lines_of_the_writes_that_ended_after_it(study):
     lines = audit(study)["audit"]
     middle = lines[3]["end_sequence"]
     assert audit(study, "--since", middle)["audit"] == lines[4:]
+
+
+# --- the automation mode the Study recorded at its creation -------------------------------------------------------------------
+
+
+def test_the_audit_gives_the_automation_mode_the_study_recorded_and_null_for_a_study_created_without_one(study, tmp_path, monkeypatch):
+    plain, _ = _development_study(tmp_path / "plain", monkeypatch)
+    assert (audit(study).get("automation_mode", "absent"), audit(plain).get("automation_mode", "absent")) == ("until_final_test", None)
+    texts = [run_cli("journey", "--study", each, "--part", "audit")[1].splitlines()[0] for each in (study, plain)]
+    assert texts == ["Automation mode: until_final_test", "Automation mode: none recorded"]
 
 
 # --- the Decisions: author, source, level, words, cited ids, whether each applies, the automation review queue -------------------
@@ -163,7 +176,7 @@ def test_the_human_readable_audit_has_one_line_per_write_and_the_decision_under_
     lines = audit(study)["audit"]
     code, out, err = run_cli("journey", "--study", study, "--part", "audit")
     assert code == 0, err
-    heads = [row for row in out.splitlines() if not row.startswith("  ")]
+    heads = [row for row in out.splitlines()[1:] if not row.startswith("  ")]
     assert len(heads) == len(lines)
     assert all(head.startswith(f"{line['write_sequence']}. ") and line["command"] in head for head, line in zip(heads, lines))
     assert out.count("  Decision ") == sum(len(line["decisions"]) for line in lines)

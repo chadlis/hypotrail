@@ -141,8 +141,8 @@ def test_validation_does_not_change_the_record():
 # "The Decision, Assessment and Comparison records, the write journal and the contract schema stay as they are" (chadlis/hypotrail#159, "Out of scope").
 # M1 appends the optional ranking_dates property for the ranking contract at #341. The required list is unchanged.
 # T16 appends the optional tabular property for development Comparisons. Its required list is unchanged.
-# Each write-journal entry gains the optional `recorded_at`, from "the write journal carries a declared time, outside the identity of the
-# records" (D7 of D-981 on chadlis/hypotrail#75). The required lists are unchanged.
+# Each write-journal entry gains the optional `recorded_at`, a declared time outside the identity of the records (item D7 of the plan
+# recommendations recorded as D-981 on chadlis/hypotrail#75). The required lists are unchanged.
 RECORD_DEFINITIONS_AT_7DB697F = {
     "Assessment": (
         "assessment_id check_informed counts detailed_metrics_ref kind limitations metrics observation_set_id operational_errors per_item_ref primary_criterion "

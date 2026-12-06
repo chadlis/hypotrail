@@ -1,16 +1,20 @@
 """The audit read of a Study: one line per write of its write journal, in write order (chadlis/hypotrail#626).
 
-`journey --study DIR --part audit` serves it. A write is a command's `begin` entry and the `end` entry that follows it (`hypotrail.core.write_journal`);
-a writer killed between the two leaves a write with no `end` entry. Each line holds:
+`journey --study DIR --part audit` serves it. A write is a command's `begin` entry and the `end` entry that follows it (`hypotrail.core.write_journal`).
+The read takes no lock, so a write with no `end` entry yet is either still running or was killed before its last write: the journal cannot tell
+them apart. The read gives `automation_mode`, the mode the Study recorded at its creation (`init --automation`), or null when it recorded none,
+then `audit`, the lines. Each line holds:
 
 - `write_sequence`, the position of the write's `begin` entry (the value a Decision records as its own), and `end_sequence`, the position of its
-  `end` entry, or null for a killed writer;
-- `recorded_at`, the time its writer declared on the `end` entry (on the `begin` entry for a killed writer), or null when the entry carries none;
-- `command`, `request_id`, `outcome` (null for a killed writer) and `written`, the kinds and ids the `end` entry names;
+  `end` entry, or null while it has none;
+- `recorded_at`, the time its writer declared on the `end` entry (on the `begin` entry while there is no `end` entry), or null when the entry
+  carries none;
+- `command`, `request_id`, `outcome` (null while there is no `end` entry) and `written`, the kinds and ids the `end` entry names;
 - `decisions`, the Decisions the write recorded, in the order they were recorded, each with its question id, option and option id, author
   (`human` or `proxy`), `source`, `level`, the `channel`, `words` (the texts) and `by` of its words, the ids it cites, whether it still applies
   (computed at read, as `status` computes it) and `automation_review`: `waiting` for a journey default still in the automation review queue,
-  `reviewed` for one a later human Decision reviewed, else null. `authority`, `guidance` and `rationale` are null: no record holds them yet.
+  `reviewed` once a later human Decision of its step cites it with the person's words, else null. `authority`, `guidance` and `rationale` are
+  null: no Decision record holds them yet (the Study's own automation mode is `automation_mode`).
 
 The read takes no lock and writes nothing: it reads the journal once, then the Decisions. It shows ids, kinds and the Decisions' own fields only,
 never a row of data nor a per-Case result.
@@ -19,6 +23,7 @@ never a row of data nor a per-Case result.
 from pathlib import Path
 
 from hypotrail.core import decisions, journey, write_journal
+from hypotrail.core import study as layout
 
 WAITING, REVIEWED = "waiting", "reviewed"
 
@@ -70,8 +75,9 @@ def _writes(journal: list) -> list:
 
 
 def read(study: Path, since: int | None = None) -> dict:
-    """`{write_sequence, audit}`: the lines of the writes whose last entry is after `since` (every write without it)."""
+    """`{write_sequence, automation_mode, audit}`: the lines of the writes whose last entry is after `since` (every write without it)."""
     sequence, journal = write_journal.since(study, since or 0, include_previous=True)
+    mode = journey.automation_mode(study, layout.read_spec(study))
     history = decisions.history(study)
     waiting = {record["decision_id"] for record in journey.automation_review_queue(history)}
     by_write: dict = {}
@@ -93,15 +99,15 @@ def read(study: Path, since: int | None = None) -> dict:
             "written": end["written"] if end is not None else [],
             "decisions": by_write.get(begin_position, []),
         })
-    return {"write_sequence": sequence, "audit": lines}
+    return {"write_sequence": sequence, "automation_mode": mode, "audit": lines}
 
 
 def text(read_audit: dict) -> str:
-    """The audit as lines for a person: one per write, each Decision indented under its write."""
-    rows = []
+    """The audit as lines for a person: the Study's automation mode, then one line per write, each Decision indented under its write."""
+    rows = [f"Automation mode: {read_audit['automation_mode'] or 'none recorded'}"]
     for line in read_audit["audit"]:
         time = line["recorded_at"] or "time not recorded"
-        outcome = line["outcome"] or "no end entry"
+        outcome = line["outcome"] or "no end entry yet (still running, or killed)"
         written = ", ".join(f"{item['kind']} {item['id']}" for item in line["written"]) or "nothing named"
         rows.append(f"{line['write_sequence']}. {time} · {line['command']} · {outcome} · {written}")
         for decision in line["decisions"]:
@@ -109,4 +115,4 @@ def text(read_audit: dict) -> str:
             applies = "applies" if decision["applies"] else "no longer applies"
             review = f" · default {decision['automation_review']}" if decision["automation_review"] else ""
             rows.append(f"  Decision {decision['question_id'] or decision['decision_id']}: {decision['option']} · {who} · {applies}{review}")
-    return "\n".join(rows) if rows else "No write recorded."
+    return "\n".join(rows if len(rows) > 1 else [*rows, "No write recorded."])
