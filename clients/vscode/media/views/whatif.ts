@@ -72,7 +72,7 @@
       ...list]);
   }
 
-  function residualFigures(ctx: any, fit: any, observed: number[], suffix: string) {
+  function residualFigures(ctx: any, fit: any, observed: number[], suffix: string, flagged: string[]) {
     const c = F().residuals;
     const model = label(fit);
     const f2 = (value: number) => ctx.format.number(value, 'f2');
@@ -99,9 +99,10 @@
     const residuals = observed.map((value, index) => value - fit.predicted[index]);
     const mean = residuals.reduce((sum, value) => sum + value, 0) / residuals.length;
     if (ok(mean)) out.push(el('p', { 'data-bias': fit.configuration, text: fill(c.bias, { model, value: `${signed(ctx, mean)}${suffix}` }) }));
-    // The numeric columns, cut into ranges, before the categories: a curve shows along a range. The old view also put first
-    // the columns its linear checks flagged, from a read this drawer does not make.
-    const columns = [...arr(fit.by_feature)].sort((a: any, b: any) => Number(b?.binned === true) - Number(a?.binned === true))
+    // The columns the linear checks flag first, then the numeric columns, cut into ranges, before the categories: a curve
+    // shows along a range.
+    const score = (feature: any) => (flagged.includes(feature?.column) ? 2 : 0) + (feature?.binned === true ? 1 : 0);
+    const columns = [...arr(fit.by_feature)].sort((a: any, b: any) => score(b) - score(a))
       .filter((feature: any) => arr(feature?.groups).length > 1).slice(0, 6);
     for (const feature of columns) {
       const box = el('div', { 'data-figure': 'residual-by-feature', 'data-column': feature.column });
@@ -139,7 +140,7 @@
     return el('div', { className: 'ht-scrollx', 'data-scroll-ok': true, tabindex: '0', role: 'region', 'aria-label': title }, [table]);
   }
 
-  function explorer(ctx: any, fits: any[], observed: number[], suffix: string) {
+  function explorer(ctx: any, fits: any[], observed: number[], suffix: string, flagged: string[]) {
     const c = F().whatif;
     const diagnosed = fits.filter((fit) => fit.configuration !== 'mean_baseline' && fit.scatter);
     if (!diagnosed.length) return [el('p', { className: 'muted', 'data-no-diagnostics': true, text: c.noDiagnostics })];
@@ -151,7 +152,7 @@
         el('input', { type: 'radio', name: 'ht-tab-fit', value: String(index), checked: index === selected,
           onchange: () => { ctx.ui.set('whatif', { ...(ctx.ui.get('whatif') || {}), explorer: index }); ctx.rerender(); } }),
         cap(label(entry))]))]);
-    const out = [el('h2', { text: c.residualTitle }), picker, block('development', residualFigures(ctx, fit, observed, suffix))];
+    const out = [el('h2', { text: c.residualTitle }), picker, block('development', residualFigures(ctx, fit, observed, suffix, flagged))];
     if (!arr(fit.by_feature).some((feature: any) => /year/i.test(String(feature?.column)))) {
       out.push(el('p', { className: 'ht-faint', 'data-no-chart': 'model_year', text: c.byYearMissing }));
     }
@@ -373,7 +374,7 @@
     const stored = ctx.ui.get('whatif')?.model;
     const shown = fits[Number.isSafeInteger(stored) && stored >= 0 && stored < fits.length ? stored : 0];
     return [
-      ...explorer(ctx, fits, model.observed, suffix),
+      ...explorer(ctx, fits, model.observed, suffix, arr(model.flagged).filter((column: any) => typeof column === 'string')),
       sandbox(el('div', { className: 'ht-wi-body', 'data-whatif': 'regression' }, parts),
         shown ? ctx.components.notions([residualNotion(ctx, model, shown)], { 'data-whatif-notions': true }) : null),
     ];

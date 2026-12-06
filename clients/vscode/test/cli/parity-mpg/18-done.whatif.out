@@ -3,6 +3,10 @@
  "ok": true,
  "schema_version": "journey/1",
  "whatif": {
+  "flagged": [
+   "horsepower",
+   "weight"
+  ],
   "models": [
    {
     "by_feature": [
@@ -31,20 +35,6 @@
         "n": 120,
         "small_cell": false,
         "value": "3"
-       }
-      ]
-     },
-     {
-      "binned": false,
-      "binning": null,
-      "column": "acceleration",
-      "groups": [
-       {
-        "mae": 10.7306,
-        "mean_residual": -1.7053e-15,
-        "n": 400,
-        "small_cell": false,
-        "value": "15"
        }
       ]
      },
@@ -228,7 +218,6 @@
       "residual": 46.955,
       "row_key": "synthetic-19-19",
       "values": {
-       "acceleration": "15",
        "cylinders": "6",
        "displacement": "160",
        "horsepower": "769",
@@ -242,7 +231,6 @@
       "residual": 36.8235,
       "row_key": "synthetic-19-17",
       "values": {
-       "acceleration": "15",
        "cylinders": "6",
        "displacement": "140",
        "horsepower": "769",
@@ -256,7 +244,6 @@
       "residual": 36.4225,
       "row_key": "synthetic-18-18",
       "values": {
-       "acceleration": "15",
        "cylinders": "4",
        "displacement": "120",
        "horsepower": "659.847",
@@ -270,7 +257,6 @@
       "residual": 36.2865,
       "row_key": "synthetic-17-19",
       "values": {
-       "acceleration": "15",
        "cylinders": "8",
        "displacement": "100",
        "horsepower": "562.172",
@@ -284,7 +270,6 @@
       "residual": 32.521,
       "row_key": "synthetic-19-14",
       "values": {
-       "acceleration": "15",
        "cylinders": "6",
        "displacement": "110",
        "horsepower": "769",
@@ -1336,20 +1321,6 @@
      {
       "binned": false,
       "binning": null,
-      "column": "acceleration",
-      "groups": [
-       {
-        "mae": 7.3237,
-        "mean_residual": -3.48934e-09,
-        "n": 400,
-        "small_cell": false,
-        "value": "15"
-       }
-      ]
-     },
-     {
-      "binned": false,
-      "binning": null,
       "column": "cylinders",
       "groups": [
        {
@@ -1531,7 +1502,6 @@
       "residual": 23.6428,
       "row_key": "synthetic-19-19",
       "values": {
-       "acceleration": "15",
        "cylinders": "6",
        "displacement": "160",
        "horsepower": "769",
@@ -1545,7 +1515,6 @@
       "residual": 20.1087,
       "row_key": "synthetic-18-0",
       "values": {
-       "acceleration": "15",
        "cylinders": "4",
        "displacement": "140",
        "horsepower": "659.847",
@@ -1559,7 +1528,6 @@
       "residual": 17.7994,
       "row_key": "synthetic-3-0",
       "values": {
-       "acceleration": "15",
        "cylinders": "4",
        "displacement": "190",
        "horsepower": "42.87",
@@ -1573,7 +1541,6 @@
       "residual": 17.5664,
       "row_key": "synthetic-4-19",
       "values": {
-       "acceleration": "15",
        "cylinders": "6",
        "displacement": "110",
        "horsepower": "46.802",
@@ -1587,7 +1554,6 @@
       "residual": 17.2764,
       "row_key": "synthetic-17-1",
       "values": {
-       "acceleration": "15",
        "cylinders": "8",
        "displacement": "120",
        "horsepower": "562.172",
@@ -2639,20 +2605,6 @@
      {
       "binned": false,
       "binning": null,
-      "column": "acceleration",
-      "groups": [
-       {
-        "mae": 7.32886,
-        "mean_residual": -3.26527e-09,
-        "n": 400,
-        "small_cell": false,
-        "value": "15"
-       }
-      ]
-     },
-     {
-      "binned": false,
-      "binning": null,
       "column": "cylinders",
       "groups": [
        {
@@ -2829,7 +2781,6 @@
       "residual": 23.7086,
       "row_key": "synthetic-19-19",
       "values": {
-       "acceleration": "15",
        "cylinders": "6",
        "displacement": "160",
        "horsepower": "769",
@@ -2843,7 +2794,6 @@
       "residual": 20.1232,
       "row_key": "synthetic-18-0",
       "values": {
-       "acceleration": "15",
        "cylinders": "4",
        "displacement": "140",
        "horsepower": "659.847",
@@ -2857,7 +2807,6 @@
       "residual": 17.7468,
       "row_key": "synthetic-3-0",
       "values": {
-       "acceleration": "15",
        "cylinders": "4",
        "displacement": "190",
        "horsepower": "42.87",
@@ -2871,7 +2820,6 @@
       "residual": 17.5648,
       "row_key": "synthetic-4-19",
       "values": {
-       "acceleration": "15",
        "cylinders": "6",
        "displacement": "110",
        "horsepower": "46.802",
@@ -2885,7 +2833,6 @@
       "residual": 17.2866,
       "row_key": "synthetic-17-1",
       "values": {
-       "acceleration": "15",
        "cylinders": "8",
        "displacement": "120",
        "horsepower": "562.172",
@@ -3937,20 +3884,6 @@
      {
       "binned": false,
       "binning": null,
-      "column": "acceleration",
-      "groups": [
-       {
-        "mae": 6.94348,
-        "mean_residual": 0.000576509,
-        "n": 400,
-        "small_cell": false,
-        "value": "15"
-       }
-      ]
-     },
-     {
-      "binned": false,
-      "binning": null,
       "column": "cylinders",
       "groups": [
        {
@@ -4127,7 +4060,6 @@
       "residual": 14.7216,
       "row_key": "synthetic-18-0",
       "values": {
-       "acceleration": "15",
        "cylinders": "4",
        "displacement": "140",
        "horsepower": "659.847",
@@ -4141,7 +4073,6 @@
       "residual": 14.1855,
       "row_key": "synthetic-19-19",
       "values": {
-       "acceleration": "15",
        "cylinders": "6",
        "displacement": "160",
        "horsepower": "769",
@@ -4155,7 +4086,6 @@
       "residual": 14.132,
       "row_key": "synthetic-1-17",
       "values": {
-       "acceleration": "15",
        "cylinders": "6",
        "displacement": "100",
        "horsepower": "40.106",
@@ -4169,7 +4099,6 @@
       "residual": -14.0708,
       "row_key": "synthetic-13-12",
       "values": {
-       "acceleration": "15",
        "cylinders": "6",
        "displacement": "110",
        "horsepower": "273.505",
@@ -4183,7 +4112,6 @@
       "residual": -13.9469,
       "row_key": "synthetic-3-7",
       "values": {
-       "acceleration": "15",
        "cylinders": "4",
        "displacement": "160",
        "horsepower": "42.87",

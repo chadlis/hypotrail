@@ -135,10 +135,11 @@ def _written(value):
     return None if value is None or value != value else diagnostics.cell_text(value)
 
 
-def _groups(study, spec, workload, digest, ids, observed, models):
+def _groups(study, spec, workload, digest, ids, observed, models, linear_config):
     declaration = canonical.loads(artifacts.read_verified(study, workload))
     columns = declaration["columns"]
-    feature_types = {name: column["type"] for name, column in columns.items() if column["role"] == "feature"}
+    # The columns the linear fit used, as the diagnostics read them: a column the Study excluded has no residual group.
+    feature_types = diagnostics.recorded_features(study, spec, declaration, linear_config)
     segments, numeric = diagnostics.residual_columns(feature_types)
     features = (segments + numeric)[:8]
     periods = [name for name, column in columns.items() if column["role"] == "time"]
@@ -191,6 +192,7 @@ def read(study: Path, assessments: Mapping[str, str], *, unit: str) -> dict | No
     workload = layout.tabular_workload_ref(spec)
     _refuse_exposed(study, "assessment_ids", assessments.values())
     admitted = []
+    configs = {}
     digests = set()
     for name, identifier in assessments.items():
         assessment = layout.find_assessment(study, identifier)
@@ -216,6 +218,7 @@ def read(study: Path, assessments: Mapping[str, str], *, unit: str) -> dict | No
         digest = (config.get("input_digests") or {}).get("dataset")
         digests.add(digest if isinstance(digest, str) else None)
         admitted.append((name, observation, references))
+        configs[name] = config
     observed = ids = None
     models = []
     for name, observation, references in admitted:
@@ -225,6 +228,6 @@ def read(study: Path, assessments: Mapping[str, str], *, unit: str) -> dict | No
         observed, ids = current, current_ids
         models.append({"configuration": name, "predicted": predicted})
     bands = None
-    if len(digests) == 1 and (digest := next(iter(digests))):
-        bands = _groups(study, spec, workload, digest, ids, observed, models)
+    if len(digests) == 1 and (digest := next(iter(digests))) and "linear" in configs:
+        bands = _groups(study, spec, workload, digest, ids, observed, models, configs["linear"])
     return {"partition": DEV, "unit": unit, "observed": observed, "models": models, "residuals_by": bands}

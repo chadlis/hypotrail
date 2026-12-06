@@ -358,7 +358,7 @@ def _assessment_observation(study, spec, workload, configuration, assessment_id)
     return observation, effective, references
 
 
-def _recorded_features(study: Path, spec: dict, declaration: dict, linear_config: dict) -> dict[str, str]:
+def recorded_features(study: Path, spec: dict, declaration: dict, linear_config: dict) -> dict[str, str]:
     """Check the fitted features and read their frozen display order."""
     try:
         expected = Preparation.from_study(study, spec, declaration)
@@ -412,7 +412,7 @@ def read_development(
         raise IntegrityError("DATA_INTEGRITY", "The Assessments require the same recorded development export digest.", stage=_STAGE)
 
     declaration = canonical.loads(artifacts.read_verified(study, workload))
-    feature_types = _recorded_features(study, spec, declaration, linear_config)
+    feature_types = recorded_features(study, spec, declaration, linear_config)
     data = development.read(study, spec, declaration, expected_digest=digest)
     ids, observed, predicted = assess.read_development_observations(study, linear, linear_references, stage=_STAGE)
     baseline_ids, _, baseline_predictions = assess.read_development_observations(study, baseline, baseline_references, stage=_STAGE)

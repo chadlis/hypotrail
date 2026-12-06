@@ -236,6 +236,29 @@ test("the residual explorer redraws the chosen configuration locally and shows n
   assert.equal(await page.evaluate("window.posted.length"), count);
 });
 
+test("the residual explorer shows first the columns the linear checks flag, then the binned columns", async (t) => {
+  const address = await startChrome(t);
+  assert.ok(address);
+  const study = keptState("14-model_choice-pause");
+  const page = await learnPage(t, address, study, { mount: false });
+  const drawer = `document.querySelector('[data-drawer="whatif"]')`;
+  await page.evaluate(`${drawer}.querySelector('summary').click()`);
+  await until(page.evaluate, `window.posted.some(message => message.type === "load" && message.view === "whatif")`);
+  const feature = (column: string, binned: boolean) => ({ column, binned, groups: [{ value: "a", n: 40, mean_residual: 1, mae: 1 },
+    { value: "b", n: 40, mean_residual: -1, mae: 1 }] });
+  await page.deliver([{ v: 2, type: "view_data", view: "whatif", revision: study.write_sequence, model: {
+    partition: "dev", unit: "mpg", observed: [2, 4], flagged: ["origin", "weight"], models: [
+      { configuration: "mean_baseline", predicted: [3, 3] },
+      { configuration: "linear", comparison: { id: "comparison-linear" }, predicted: [2, 3],
+        scatter: { n_rows: 2, n_shown: 2, points: [] }, largest: [],
+        by_feature: [feature("cylinders", false), feature("displacement", true), feature("origin", false), feature("weight", true)] },
+    ],
+  } }]);
+  await until(page.evaluate, `${drawer}.querySelector('[data-figure="residual-by-feature"]')`);
+  assert.deepEqual(await page.evaluate(`[...${drawer}.querySelectorAll('[data-figure="residual-by-feature"]')]
+    .map((figure) => figure.getAttribute('data-column'))`), ["weight", "origin", "displacement", "cylinders"]);
+});
+
 test("the open drawer names the models with the catalog's fits, as the twin's What if surface does", async (t) => {
   const address = await startChrome(t);
   assert.ok(address);
@@ -282,23 +305,22 @@ const DATA_FIGURES: { where: (record: DomRecord) => boolean; figures: (text: str
     figures: (text) => splitNumbers(text).skeleton },
 ];
 
-// The largest errors keep in each row its first four cells, the row, its observed and predicted values and its residual, with
-// the row's key and figures left aside; the model's own columns after them are compared by name below.
-const LEADING_CELLS = 4;
+// The largest errors' rows are the walk's own: each row's key and figures are left aside, and so is a value the row lacks in a
+// column after the residual. Every cell stays compared.
+const RESIDUAL_CELL = 4;
 function largestErrors(records: DomRecord[]): DomRecord[] {
   let table = false;
   let body = false;
   let cell = 0;
-  return records.flatMap((record) => {
+  return records.map((record) => {
     if (record.classes.includes("ht-largest")) table = true;
     else if (table && !["caption", "thead", "tbody", "tr", "th", "td", "data"].includes(record.tag)) table = body = false;
-    if (!table) return [record];
-    if (record.tag === "tbody") body = true;
+    if (record.tag === "tbody" && table) body = true;
     if (record.tag === "tr") cell = 0;
-    if (record.tag === "th" || record.tag === "td") cell += 1;
-    if (cell > LEADING_CELLS) return [];
-    if (!body || record.tag === "tbody" || record.tag === "tr") return [record];
-    return [{ ...record, text: cell === 1 && record.classes.includes("ht-mono") ? "(row)" : splitNumbers(record.text).skeleton }];
+    if (record.tag === "td") cell += 1;
+    if (!body || record.tag === "tbody" || record.tag === "tr") return record;
+    if (record.classes.includes("ht-mono")) return { ...record, text: "(row)" };
+    return { ...record, text: cell > RESIDUAL_CELL && record.text === "" ? "#" : splitNumbers(record.text).skeleton };
   });
 }
 
@@ -335,14 +357,13 @@ test("the open drawer body is the twin's What if view element by element, beside
     const drawn: DomRecord[] = await page.evaluate(project('[data-drawer="whatif"]'));
     const body = drawn.slice(drawn.findIndex((record) => record.tag === "h2"));
     observed[state] = observeT29Differences("now", comparable(body), comparable(reference));
-    // The largest errors name the row, its observed and predicted values and its residual, then the model's columns by name.
+    // The largest errors name the row, its observed and predicted values and its residual, then the columns the model used.
     const linear = whatif.models.find((model: { configuration: string }) => model.configuration === "linear");
     const headings = (records: DomRecord[]) => {
       const table = records.slice(records.findIndex((record) => record.classes.includes("ht-largest")));
       return table.slice(0, table.findIndex((record) => record.tag === "tbody")).filter((record) => record.tag === "th").map((record) => record.text);
     };
-    assert.deepEqual(headings(body).slice(0, 4), headings(reference).slice(0, 4));
-    assert.deepEqual(headings(body).slice(4), Object.keys(linear.largest[0].values).sort());
+    assert.deepEqual(headings(body), headings(reference), state);
     assert.equal(body.filter((record) => record.tag === "td" && record.classes.includes("ht-mono")).length, linear.largest.length);
   }
   assertWhatifDifferences(observed);

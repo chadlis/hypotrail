@@ -10,6 +10,7 @@ from test_final_test_gate import (  # noqa: F401
 from test_tabular_diagnostics import assessed_study  # noqa: F401
 
 from hypotrail.core import exposure
+from hypotrail.core import study as layout
 from hypotrail.core.errors import HypotrailError
 from hypotrail.ml.tabular import assess, step_cards
 
@@ -33,7 +34,7 @@ def test_the_whatif_part_contains_only_aligned_saved_development_points(assessed
     ]
     assert small
     assert all(set(group) == {"value", "n", "small_cell"} for group in small)
-    assert set(projection) == {"partition", "unit", "observed", "models", "residuals_by"}
+    assert set(projection) == {"partition", "unit", "observed", "models", "residuals_by", "flagged"}
     assert sequence(study) == prefix
 
 
@@ -76,6 +77,43 @@ def test_each_model_of_the_whatif_part_carries_its_scatter_and_five_largest_erro
             assert row["residual"] == pytest.approx(row["observed"] - row["prediction"])
             assert list(row["values"]) == sorted(row["values"])
             assert row["values"]["horsepower"] == str(source["horsepower"]) and row["values"]["origin"] == source["origin"]
+
+
+def test_a_column_the_study_excluded_is_in_no_largest_error_and_no_residual_group(assessed_study, monkeypatch):
+    study, _, _, assessments = assessed_study
+    monkeypatch.setattr(step_cards.Evidence, "models_assessments", lambda _: {
+        name: {"id": row["assessment_id"]} for name, row in assessments.items()
+    })
+    projection = command("journey", "--study", study, "--part", "whatif")["whatif"]
+    fitted = fitted_features(study, assessments["linear"]["observation_set_id"])
+    assert "acceleration" not in fitted
+    for model in projection["models"]:
+        assert {feature["column"] for feature in model["by_feature"]} == set(fitted)
+        assert all(set(row["values"]) == set(fitted) for row in model["largest"])
+
+
+def test_the_whatif_part_names_the_columns_the_registered_linear_checks_flag(assessed_study, monkeypatch):
+    from hypotrail.ml.tabular.diagnostics import read_development
+
+    study, _, _, assessments = assessed_study
+    monkeypatch.setattr(step_cards.Evidence, "models_assessments", lambda _: {
+        name: {"id": row["assessment_id"]} for name, row in assessments.items()
+    })
+    prefix = sequence(study)
+    projection = command("journey", "--study", study, "--part", "whatif")["whatif"]
+    checks = read_development(study, linear_assessment_id=assessments["linear"]["assessment_id"],
+                              baseline_assessment_id=assessments["mean_baseline"]["assessment_id"])["linear_checks"]
+    flagged = [flag["feature"] for flag in checks["flags"] if flag["feature"]]
+    assert flagged
+    assert projection["flagged"] == flagged
+    assert sequence(study) == prefix
+
+
+def fitted_features(study, observation_set_id):
+    """The columns the linear fit recorded in its preparation."""
+    _, manifest = layout.find_observation_set(study, observation_set_id)
+    preparation = manifest["effective_config"]["configuration"]["declared"]["preparation"]
+    return {*preparation["numeric"], *preparation["categorical"]}
 
 
 def test_a_model_year_band_under_the_small_count_bound_keeps_only_its_count():

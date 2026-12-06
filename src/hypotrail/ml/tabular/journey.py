@@ -822,6 +822,9 @@ def read(
                 assessed.update(current_fits)
         replay = whatif.read(study, assessed, unit=declaration["target_unit"])
         if replay:
+            # The columns the registered linear checks flag, which the residual explorer shows first, as the old view did.
+            checks = (evidence.diagnostics() or {}).get("linear_checks") or {}
+            replay["flagged"] = [flag["feature"] for flag in checks.get("flags") or () if flag.get("feature")]
             for fit in replay["models"]:
                 name = fit["configuration"]
                 if name in compared:
