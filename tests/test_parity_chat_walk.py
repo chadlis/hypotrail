@@ -94,7 +94,7 @@ def test_each_advance_report_ends_with_its_details_line(walked):
     assert all(re.search(r"Configuration \w+ · request \S+ · Observation set [0-9a-f-]{36}", line) for line in details)
 
 
-def test_the_final_test_model_choice_and_conclusion_go_through_the_extensions_modal(walked):
+def test_the_final_test_opens_only_through_the_extensions_modal(walked):
     _, result = walked
     assert [[message, shown["modal"], button] for message, shown, button in result["modals"]] == [
         ["Record your Decision at Step 12/14 · Model choice?", True, "Record"],
