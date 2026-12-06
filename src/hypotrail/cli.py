@@ -380,7 +380,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     journey = commands.add_parser("journey", help="read the accompanied journey of a tabular Study")
     journey.add_argument("--study", type=Path, metavar="DIR", help="the Study to read")
-    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "preparation-quality", "data-card", "step-card", "data", "evidence", "delivery-file", "all"), default="all")
+    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "preparation-quality", "data-card", "step-card", "data", "evidence", "delivery-file", "audit", "all"), default="all")
     journey.add_argument("--receipt", metavar="SHA256", help="read the file named by a verified completed delivery receipt")
     journey.add_argument("--file-name", metavar="NAME", help="the exact file name in the delivery receipt")
     journey.add_argument("--quality-part", choices=("first", "second"))
@@ -1267,6 +1267,17 @@ def _journey(args) -> int:
             stage="study",
             details={"command": "journey", "study_domain": spec["domain"]},
         )
+    if args.part == "audit":
+        # The writes in order, read from the journal and the Decisions only: no lock, no write, no look.
+        from hypotrail.core import audit
+
+        if args.value is not None or args.step != "current" or args.opening_history or args.delegation or any(
+            value is not None for value in (args.receipt, args.file_name, args.quality_part, args.at_sequence)
+        ):
+            args.journey_parser.error("Read the audit with --part audit, and --since to start after a write.")
+        read = audit.read(args.study, args.since)
+        _emit({"ok": True, "schema_version": "journey/1", "language": args.lang, **read}, args.json, audit.text(read))
+        return EXIT_OK
     if args.opening_history and args.part != "all":
         args.journey_parser.error("Read opening history with --part all.")
     if args.delegation and args.part not in ("pause", "all"):

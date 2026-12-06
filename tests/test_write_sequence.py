@@ -19,7 +19,7 @@ from _report_helpers import report
 from _report_tracks import TRACKS
 from _revision_helpers import corrected_chinook_references, new_revision
 from _run_agent_helpers import fixture
-from _study_helpers import examples_copy, init_study, run_json, run_ml, sha256
+from _study_helpers import examples_copy, init_study, run_json, run_ml, sha256, untimed
 from test_exposure import MAE
 from test_ranking_evaluation_review import import_receipt, write_receipt
 from test_run_ml import Instruments, killed
@@ -413,8 +413,8 @@ def test_a_completed_run_ml_appends_a_begin_entry_with_its_three_keys_and_an_end
     code, payload, err = act()
     assert code == 0, (payload, err)
     begin, end = appended(study, kept)
-    assert begin == {"phase": "begin", "command": "run ml", "request_id": "w-run"}
-    assert set(end) == {"phase", "command", "request_id", "outcome", "written"}
+    assert untimed(begin) == {"phase": "begin", "command": "run ml", "request_id": "w-run"}
+    assert set(untimed(end)) == {"phase", "command", "request_id", "outcome", "written"}
     assert (end["phase"], end["command"], end["request_id"], end["outcome"]) == ("end", "run ml", "w-run", "completed")
     attempt = payload["attempt"]["attempt_id"]
     observation_set = observation_set_id(study, payload["attempt"])
@@ -428,7 +428,7 @@ def test_a_decide_appends_a_begin_entry_with_its_request_id_and_an_end_entry_nam
     code, payload, err = act()
     assert code == 0, (payload, err)
     begin, end = appended(study, kept)
-    assert begin == {"phase": "begin", "command": "decide", "request_id": "w-decide"}
+    assert untimed(begin) == {"phase": "begin", "command": "decide", "request_id": "w-decide"}
     assert (end["request_id"], end["outcome"]) == ("w-decide", "completed")
     assert end["written"] == [{"kind": "decision", "id": payload["decision"]["decision_id"]}]
 
@@ -439,7 +439,7 @@ def test_an_assess_appends_entries_whose_request_id_is_null(tmp_path):
     code, payload, err = act()
     assert code == 0, (payload, err)
     begin, end = appended(study, kept)
-    assert begin == {"phase": "begin", "command": "assess", "request_id": None}
+    assert untimed(begin) == {"phase": "begin", "command": "assess", "request_id": None}
     assert (end["request_id"], end["outcome"]) == (None, "completed")
     assert end["written"] == [{"kind": "assessment", "id": payload["assessment"]["assessment_id"]}]
 
@@ -501,7 +501,7 @@ def test_a_compare_refused_for_its_coverage_after_its_exposure_entry_ends_with_t
 def test_a_writer_killed_after_its_running_manifest_leaves_a_begin_entry_and_no_end_entry(tmp_path):
     study, _ = killed(tmp_path, kill_at=4)
     last = last_entry(study)
-    assert last == {"phase": "begin", "command": "run ml", "request_id": "killed"}
+    assert untimed(last) == {"phase": "begin", "command": "run ml", "request_id": "killed"}
 
 
 @pytest.mark.parametrize("scenario", [locked_scenario, conflict_scenario])
