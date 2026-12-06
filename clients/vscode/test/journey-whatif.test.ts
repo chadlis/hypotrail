@@ -5,8 +5,9 @@ import * as path from "node:path";
 import * as vm from "node:vm";
 import { startChrome } from "./chrome";
 import {
-  KEPT_READS, SCREENS, compare, excluding, hasClass, keptState, tag, twin, value, type DomRecord, type Span,
+  KEPT_READS, SCREENS, excluding, hasClass, keptState, splitNumbers, tag, twin, value, type DomRecord, type Span,
 } from "./parity-harness";
+import { assertWhatifDifferences, observeT29Differences, whatifViews, type ObservedView } from "./parity-t29-accepted";
 import { activate } from "../src/extension";
 import { learnPage, project } from "./journey-learn";
 import { livePage, until } from "./journey-live";
@@ -259,44 +260,68 @@ test("the open drawer names the models with the catalog's fits, as the twin's Wh
 
 // The open drawer's body against the twin's What if view, from the residual explorer's heading to its notion card (the twin's
 // view also has the editor tab's own heading, and the page's live region after it). The parts each side draws from its own rows
-// are cut from both lists: the points, bars and axes of each chart, its values table, and the rows of the largest errors. What
-// remains is compared element by element, with each text's numbers and the result ID of the draft's rationale left aside: the
-// kept read is the walk's synthetic Study, not the twin's Auto MPG rows.
+// are cut from both lists: the points, bars and axes of each chart, and its values table. What remains is compared element by
+// element, with the figures the walk's rows decide left aside where they appear, and the result ID of the draft's rationale:
+// the kept read is the walk's synthetic Study, not the twin's Auto MPG rows. Each difference left must be a recorded product gap.
 const DRAWN: Span[] = [
   { from: tag("svg"), until: hasClass("ht-figure-tools") },
   { from: value("data-chart"), until: hasClass("ht-figure-tools") },
   { from: hasClass("ht-values"), until: value("data-reading") },
-  { from: tag("thead"), until: hasClass("ht-whatif") },
 ];
 
 // The box plot's conclusion ends with the sentence its own whiskers select (media/copy/lesson.ts `concl.boxTail`).
 const WHISKERS = / (The upper whisker is longer: a tail of high values|The lower whisker is longer: a tail of low values|The two whiskers are of similar length)\.$/;
 
-function comparable(records: DomRecord[]): DomRecord[] {
-  // A group's label is data, as a figure is: a conclusion naming the highest and the lowest group is compared without them.
-  const labels = records.filter((record) => record.classes.includes("ht-label") || record.classes.includes("ht-lab"))
-    .map((record) => record.text).filter(Boolean).sort((a, b) => b.length - a.length);
-  return excluding(records, DRAWN).map((record) => ({
-    ...record,
-    text: (record.data.includes("data-concl") ? labels.reduce((text, label) => text.split(label).join("(group)"), record.text) : record.text)
-      .replace(/\(result (?:[0-9a-f]{8}|SHORT)\)/, "(result ID)").replace(/\+(?=\d)/g, "").replace(WHISKERS, " (whiskers)."),
-  }));
+// The figures the rows decide, in the records that show them. Every other figure, such as the 150 points of the scatter or the
+// bootstrap's 2,000 replicates at the 95% level, is compared.
+const ROW_COUNT = /\d[\d,]*(?= (?:development |validation )?rows\b)/g;
+const DATA_FIGURES: { where: (record: DomRecord) => boolean; figures: (text: string) => string }[] = [
+  { where: (record) => record.classes.includes("ht-faint") || record.tag === "h3" || record.tag === "strong",
+    figures: (text) => text.replace(ROW_COUNT, "#") },
+  { where: (record) => ["data-concl-value", "data-draft-restatement", "data-here"].some((name) => record.data.includes(name)),
+    figures: (text) => splitNumbers(text).skeleton },
+];
+
+// The largest errors keep in each row its first four cells, the row, its observed and predicted values and its residual, with
+// the row's key and figures left aside; the model's own columns after them are compared by name below.
+const LEADING_CELLS = 4;
+function largestErrors(records: DomRecord[]): DomRecord[] {
+  let table = false;
+  let body = false;
+  let cell = 0;
+  return records.flatMap((record) => {
+    if (record.classes.includes("ht-largest")) table = true;
+    else if (table && !["caption", "thead", "tbody", "tr", "th", "td", "data"].includes(record.tag)) table = body = false;
+    if (!table) return [record];
+    if (record.tag === "tbody") body = true;
+    if (record.tag === "tr") cell = 0;
+    if (record.tag === "th" || record.tag === "td") cell += 1;
+    if (cell > LEADING_CELLS) return [];
+    if (!body || record.tag === "tbody" || record.tag === "tr") return [record];
+    return [{ ...record, text: cell === 1 && record.classes.includes("ht-mono") ? "(row)" : splitNumbers(record.text).skeleton }];
+  });
 }
 
-// A paragraph the #589 rule lists as bullets (row G-38) is folded back into its own sentence before the projection.
-const FOLD = `document.querySelectorAll('[data-drawer="whatif"] p[data-listed]').forEach((paragraph) => {
-  const leads = [...paragraph.querySelectorAll(':scope > .ht-listlead')].map((span) => span.textContent);
-  const items = [...paragraph.querySelectorAll(':scope > ul > li')].map((item) => item.textContent);
-  const head = paragraph.firstElementChild.classList.contains('ht-listlead') ? leads.shift() : '';
-  paragraph.textContent = [head, items.join('; '), ...leads].filter(Boolean).join(' ');
-  paragraph.removeAttribute('data-listed');
-})`;
+function comparable(records: DomRecord[]): DomRecord[] {
+  // The bias by period names its highest and lowest group: a group's label is data, as a figure is.
+  const bias = records.findIndex((record) => record.classes.includes("ht-wi-bias"));
+  const section = bias < 0 ? [] : records.slice(bias, records.findIndex((record, index) => index > bias && record.data.includes("data-propose-area")));
+  const labels = section.filter((record) => record.classes.includes("ht-label") || record.classes.includes("ht-lab"))
+    .map((record) => record.text).filter(Boolean).sort((a, b) => b.length - a.length);
+  const conclusion = section.find((record) => record.data.includes("data-concl"));
+  return largestErrors(excluding(records, DRAWN)).map((record) => {
+    let text = record === conclusion ? labels.reduce((shown, label) => shown.split(label).join("(group)"), record.text) : record.text;
+    for (const { where, figures } of DATA_FIGURES) if (where(record)) text = figures(text);
+    return { ...record, text: text.replace(/\(result (?:[0-9a-f]{8}|SHORT)\)/, "(result ID)").replace(WHISKERS, " (whiskers).") };
+  });
+}
 
 test("the open drawer body is the twin's What if view element by element, beside the walk's own figures", async (t) => {
   const address = await startChrome(t);
   assert.ok(address);
   const references = path.join(__dirname, "../../../../tests/fixtures/parity/reference-en");
-  for (const state of ["14-model_choice-pause", "18-done"]) {
+  const observed: Record<string, ObservedView> = {};
+  for (const state of whatifViews) {
     const { elements }: { elements: DomRecord[] } = JSON.parse(fs.readFileSync(path.join(references, `${state}@whatif.json`), "utf8"));
     const reference = elements.slice(elements.findIndex((record) => record.tag === "h2"),
       elements.findIndex((record) => record.classes.includes("ht-live")));
@@ -307,11 +332,9 @@ test("the open drawer body is the twin's What if view element by element, beside
     await until(page.evaluate, `window.posted.some(message => message.type === 'load' && message.view === 'whatif')`);
     await page.deliver([{ v: 2, type: "view_data", view: "whatif", revision: read.write_sequence, model: whatif }]);
     await until(page.evaluate, `document.querySelector('[data-drawer="whatif"] [data-residuals]')`);
-    await page.evaluate(FOLD);
     const drawn: DomRecord[] = await page.evaluate(project('[data-drawer="whatif"]'));
     const body = drawn.slice(drawn.findIndex((record) => record.tag === "h2"));
-    const differences = compare(comparable(body), comparable(reference)).filter((difference) => difference.check !== "number");
-    assert.deepEqual(differences, [], state);
+    observed[state] = observeT29Differences("now", comparable(body), comparable(reference));
     // The largest errors name the row, its observed and predicted values and its residual, then the model's columns by name.
     const linear = whatif.models.find((model: { configuration: string }) => model.configuration === "linear");
     const headings = (records: DomRecord[]) => {
@@ -322,4 +345,5 @@ test("the open drawer body is the twin's What if view element by element, beside
     assert.deepEqual(headings(body).slice(4), Object.keys(linear.largest[0].values).sort());
     assert.equal(body.filter((record) => record.tag === "td" && record.classes.includes("ht-mono")).length, linear.largest.length);
   }
+  assertWhatifDifferences(observed);
 });

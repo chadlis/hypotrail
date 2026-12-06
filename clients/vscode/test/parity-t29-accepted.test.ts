@@ -361,7 +361,7 @@ test("a chart on a review view is compared strictly whatever step its Now card s
 
 test("the #555 and #561 product gaps stay on their ticket paths and out of the owner-slice list", () => {
   const all = productGaps;
-  assert.deepEqual(all.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561, 561, 574, 588, 589, 574]);
+  assert.deepEqual(all.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561, 561, 574, 588, 589, 574, 609]);
   // Row G-38: the records of the owner's #589 decisions are their own set, counted apart below.
   const changes = all.filter(({ ticket }) => ticket === 589);
   assert.equal((changes[0] as { ownerDecision?: string }).ownerDecision, "https://github.com/chadlis/hypotrail/issues/589#issuecomment-7441367754");
@@ -394,7 +394,7 @@ test("the #555 and #561 product gaps stay on their ticket paths and out of the o
   });
   assert.deepEqual(Object.keys(manifest.scopes).sort(), ["document", "now"]);
   assert.throws(() => assertT29FinalScope(),
-    /outstanding exclusions or product gaps: Discovery reading: T31 \(#445\), #574: 32 provisional product observations$/);
+    /outstanding exclusions or product gaps: Discovery reading: T31 \(#445\), #574: 32 provisional product observations, #609: 30 provisional product observations$/);
   // #586 (the copy button names the pause's question): since G-38 moved the button with "The chat waits for", each
   // sealed view records it in #589's set as a structure pair, its build label naming the copied question.
   const moved = changes[0];
@@ -460,12 +460,13 @@ test("the path scope has no accepted list: each of its differences must be a rec
   assert.throws(() => assertT29AcceptedDifferences("path", missing), new RegExp(view));
 });
 
-test("the owner's final review (D-979) accepts every product-gap set but the four end parts of #574 still to be served", () => {
+test("the owner's final review (D-979) accepts every product-gap set it reviewed but the four end parts of #574 still to be served", () => {
   const signature = "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7456217411";
   const accepted = manifest.ownerAcceptedProductGaps ?? [];
   assert.deepEqual(accepted.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561, 561, 574, 588, 589]);
   for (const set of accepted) assert.equal(set.ownerSignature, signature);
-  assert.deepEqual((manifest.provisionalProductGaps ?? []).map(({ ticket }) => ticket), [574]);
+  // The #609 set, the open What if drawer's records, was recorded after that review.
+  assert.deepEqual((manifest.provisionalProductGaps ?? []).map(({ ticket }) => ticket), [574, 609]);
   // Row G-40: of the #574 end parts, only the handoff export's button and its folder sentence are signed.
   const exported = accepted.find(({ ticket }) => ticket === 574)!;
   assert.deepEqual(Object.values(exported.observations.end ?? {}).flat().map((entry) => (entry as { referenceRecord?: { text: string } }).referenceRecord?.text),
