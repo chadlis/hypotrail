@@ -139,7 +139,7 @@ def workflow_jobs(text: str) -> dict:
 def test_the_workflow_has_a_second_job_that_sets_up_node_22_and_runs_npm_ci_and_npm_test_in_the_client_and_passes_no_secret():
     text = WORKFLOW.read_text(encoding="utf-8")
     jobs = workflow_jobs(text)
-    assert list(jobs) == ["pytest", "client", "branch-walk"], list(jobs)
+    assert list(jobs) == ["pytest", "client", "parity-final-signoff", "branch-walk"], list(jobs)
     assert list(jobs)[0] == "pytest"
     assert jobs["pytest"].rstrip("\n") + "\n" == PYTEST_JOB_AT_THE_BASE
     second = list(jobs.values())[1]
@@ -148,6 +148,20 @@ def test_the_workflow_has_a_second_job_that_sets_up_node_22_and_runs_npm_ci_and_
     for needle in ('node-version: "22"', "npm ci", "npm test", "clients/vscode"):
         assert needle in second, needle
     assert "secrets." not in text
+
+
+def test_the_final_scope_test_runs_in_its_own_job_and_no_other_client_test_is_left_out_of_npm_test():
+    jobs = workflow_jobs(WORKFLOW.read_text(encoding="utf-8"))
+    signoff = jobs["parity-final-signoff"]
+    assert EXACT_SOURCE_CHECKOUT in signoff
+    for needle in ('node-version: "22"', "npm ci", "npm run test:signoff", "clients/vscode"):
+        assert needle in signoff, needle
+    assert "continue-on-error" not in signoff and "if:" not in signoff
+    scripts = json.loads((CLIENT / "package.json").read_text(encoding="utf-8"))["scripts"]
+    assert scripts["test"].endswith('--test "out/test/**/*.test.js"')
+    assert scripts["test:signoff"].endswith("--test out/test/parity-final-scope.signoff.js")
+    # One file only is run apart from `npm test` as a sign-off.
+    assert sorted(path.name for path in (CLIENT / "test").glob("*.signoff.ts")) == ["parity-final-scope.signoff.ts"]
 
 
 # The pytest options a CI step may give: each takes one value, and none of them leaves a test file out.
@@ -571,6 +585,14 @@ EXPECTED_LISTING = {
     # Spec 5.4 (T27): the panel theme is kept in the extension's globalState, this panel only (ADR 0010, rule 10).
     # Spec 5.6 of Parity v1: "The answer is kept in the extension's `globalState` under the three keys of `OLD/…/lib/localstore.js`".
     ("clients/vscode/src/extension.ts", "globalState"),
+    # chadlis/hypotrail#621: "A VS Code command starts Marimo with `--watch` on the Study's notebook." It opens a VS Code terminal
+    # that runs the Marimo program itself (on Windows only a marimo.exe, never a .cmd or .bat that cmd.exe would run), with its
+    # arguments as a list, and no text is typed into it.
+    ("clients/vscode/src/notebook-command.ts", "createTerminal"),
+    # chadlis/hypotrail#624: "Each Decision carries [...] the declared agent (client, version, model, digest of the guide file)." The
+    # bridge reads the extension's own package.json and guide file to declare them; `readFile` is found inside `readFileSync`.
+    ("clients/vscode/src/bridge.ts", "readFile"),
+    ("clients/vscode/src/bridge.ts", "readFileSync"),
 }
 STUDY_FILE_HOLDERS = ["clients/vscode/src/studies.ts"]
 # Names each found exactly once in the client's sources, in the file given: the one call that creates a webview panel,
@@ -967,12 +989,13 @@ def test_the_client_read_and_write_contract_matches_the_cli_leaf_commands():
 # --- the panel and deep links ---------------------------------------------------------------------------------------------------
 
 
-def test_the_manifest_contributes_the_study_and_stations_commands_and_their_titles():
+def test_the_manifest_contributes_the_study_stations_and_notebook_commands_and_their_titles():
     commands = read_json(CLIENT / "package.json").get("contributes", {}).get("commands")
     assert commands == [
         {"command": "hypotrail.openPanel", "title": "Hypotrail: Open the Study panel"},
         {"command": "hypotrail.openReviewer", "title": "Hypotrail: Open the Study in Reviewer Mode"},
         {"command": "hypotrail.showStations", "title": "Hypotrail: Show stations"},
+        {"command": "hypotrail.openNotebook", "title": "Hypotrail: Open the Study notebook in Marimo"},
     ]
 
 
@@ -986,7 +1009,7 @@ TOOLS = {
             "delegation": {"type": "boolean"},
             "study": {"type": "string"},
             "track": {"type": "string", "enum": ["temporal_regression", "tool_using_agent"]},
-            "part": {"type": "string", "enum": ["pause", "cards", "path", "glossary", "status", "lesson", "fold", "resume"]},
+            "part": {"type": "string", "enum": ["pause", "cards", "path", "glossary", "status", "lesson", "fold", "resume", "audit"]},
             "step": {"type": "string"},
             "value": {"type": "string"},
             "fold": {"type": "string", "enum": ["data_card", "quality_first", "quality_second", "step_card"]},
@@ -1266,3 +1289,22 @@ def test_the_manual_checklist_names_each_check_by_hand_of_the_full_walk_and_the_
         assert f"**{heading}.**" in checklist, heading
     assert f"`{read_json(CLIENT / 'contract.json')['link_forms'][2]}`" in checklist
     assert checklist.count("**Status: not run.**") == 1
+
+
+def test_the_manual_checklist_says_where_to_pick_the_guide_and_how_to_check_the_picker_and_its_plain_text_fallback():
+    checklist = (CLIENT / "MANUAL-TEST.md").read_text(encoding="utf-8")
+    [setup] = [line for line in checklist.splitlines() if line.startswith("4. Copy `clients/vscode/hypotrail-guide.agent.md`")]
+    # Where the agent file goes and where the agent is picked, in the words of VS Code's custom agent pages.
+    for place in ("`.github/agents/`", "the Session Target control", "the **Agent** dropdown", '"Chat: Open Customizations"', "**Tools**",
+                  "**Migrations**", "`askQuestions`"):
+        assert place in setup, place
+    [picker] = [line for line in checklist.splitlines() if line.startswith("16. **The picker in Copilot.**")]
+    # The plain-text fallback is checked by taking the picker tool out of the copied agent file.
+    assert 'With "vscode/askQuestions" removed from the copied agent file\'s `tools`' in picker
+    # The mark as the guide writes it, and the record of a typed answer, not of a pick: item 17 keeps the picker's own record.
+    guide = (CLIENT / "hypotrail-guide.agent.md").read_text(encoding="utf-8")
+    assert 'followed by " (recommended)" only when its `recommended` is true' in guide
+    assert 'the recommended one followed by " (recommended)"' in picker
+    assert "type the label of the option word for word" in picker
+    assert '"Recorded as: your decision, typed in the chat and relayed by the guide · not authenticated"' in picker
+    assert "never \"picked in the chat\"" in picker

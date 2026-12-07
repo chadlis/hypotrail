@@ -69,6 +69,25 @@ An exploration that reads the target on development Items, recorded by `explore`
 _In ML_: looking at the labels of the development set.
 _Avoid_: exposure (for this meaning), peek
 
+**Decision authority**:
+Who takes the Decisions of a Study's journey: `accompanied`, where the person takes each one, the agent prepares and relays, and only a `human` Decision opens the final test; or `automatic`, where the agent is to take every step with the engine's default, model choice, the opening of the final test and the conclusion included, each as a traced `proxy` Decision never presented as human (ADR 0012; D-981 on chadlis/hypotrail#75). Today the CLI's automation stops before the final test, and model choice, the final test and the conclusion are the person's only (`PERSON_ONLY_STEPS`); chadlis/hypotrail#630 builds the `automatic` value as decided. It is to be carried by the Study, chosen at its creation and changed by a recorded act, and by each Decision, which keeps the value in force at its write (chadlis/hypotrail#624 and #628). It is not the sense of "the Study is the only decision authority" (ADR 0004 and the entry **Decision**), which says where a Decision is recorded. Words that stay as they are (ADR 0012, point 8): the ported journey texts say "Automatic mode" for the `automatic` value and are data not reworded (ADR 0010); the code messages that say "Automatic mode" are renamed by #628.
+Clarification, 2026-12-06: each Decision recorded since chadlis/hypotrail#624 carries the value in force as `decision_authority`, read under the writer lock from the Study's automation setting: `automatic` when the Study records one (`init --automation`), else `accompanied`. A Decision recorded before it carries none and reads as not declared.
+_Avoid_: mode (for this meaning), automation level
+
+**Guidance depth**:
+How much the chat teaches the person along a Study's journey: `junior`, with the old tool's teaching layers, or `senior`, which removes teaching layers and rewords no engine text (ADR 0012; D-981 on chadlis/hypotrail#75). It is an interaction preference and changes no evidence. In the ported journey texts, "the junior" is the person, not this value; those texts are data not reworded (ADR 0010; ADR 0012, point 8). It is to be carried by the Study, chosen at its creation and changed by a recorded act, and by each Decision, which keeps the value in force at its write (chadlis/hypotrail#624 and #628).
+Clarification, 2026-12-06: each Decision recorded since chadlis/hypotrail#624 has the key `guidance_depth`, null while the Study declares no guidance depth; #628 adds the value the Study holds.
+_Avoid_: mode (for this meaning), guidance level, teaching mode
+
+**Rationale**:
+Why the option of a Decision was chosen, kept on the Decision with its origin: `engine`, the engine's own reason for the default it recorded; `person`, the person's words; or `rule`, the stated rule a `proxy` Decision was chosen by, its `source`. A `proxy` Decision is refused without one; a `human` Decision without words has none (chadlis/hypotrail#624).
+_In ML_: the justification of a modelling choice.
+_Avoid_: reason (a Scorer's text, see **Reason**), justification
+
+**Declared agent**:
+The agent a client says sent a Decision, kept on the Decision: its client, version, model and the digest of its guide file, each null when not declared. It is declared, never authenticated, and every display of it says so (chadlis/hypotrail#624).
+_Avoid_: identity, signature
+
 **Plan**:
 The record of a Study, kept outside the Protocol digest, that holds the `rule`, the `budget` and the `delegation` a person ratified, the `delegation` being the kinds of question a proxy may answer; the rules on when information is available stay in the Protocol, and a Plan is not a Campaign's `plan.json`.
 _Avoid_: methodology, strategy, policy

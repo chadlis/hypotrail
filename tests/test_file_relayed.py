@@ -60,7 +60,7 @@ def test_decide_with_channel_file_relayed_a_words_file_and_a_source_records_the_
     record = json.loads(file.read_text(encoding="utf-8"))
     assert record["words"] == {"texts": [WORDS], "channel": "file_relayed", "by": None, "authenticated": False}
     assert record["words"]["texts"][0].encode("utf-8") == path.read_bytes()
-    assert (record["source"], record["author"], record["schema_version"]) == (JOB, "human", "decision/2")
+    assert (record["source"], record["author"], record["schema_version"]) == (JOB, "human", "decision/3")
     assert payload["decision"] == record
 
 

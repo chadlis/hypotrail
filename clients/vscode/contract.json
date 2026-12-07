@@ -20,6 +20,7 @@
   "write_no_answer_words": "outcome unknown",
   "client_refusal_fields": ["question", "option", "author", "cited_ids", "source", "question_id", "option_id", "words", "channel", "by", "request_id", "read_sequence"],
   "words_limit_characters": 16000,
+  "person_only_steps": ["model_choice", "final_test", "conclusion"],
   "walk_depth": 2,
   "walk_max_folders": 500,
   "walk_skipped": ["node_modules", ".venv", ".*"],

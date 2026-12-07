@@ -45,6 +45,8 @@ LOOP = (
     "A figure the person gave you passes when you give their message as `user_text`.",
     "You never choose the next step.",
     "On the first message of a session, give `steps.recap` word for word, then the pause.",
+    'Asked what was done so far, read `hypotrail_read_study` with `part` "audit" and relay its lines, one per write, in their order, after the Study\'s automation mode',
+    "Add no figure of your own.",
     "call `hypotrail_advance`, say what ran with the lines it returns, and stop at the next pause. It confirms no decision.",
     "1. `panel_line`, when present, as the first line;",
     "2. where the person is: `steps.recap` on the first message, else \"Current step: {name} ({i} of {n}).\";",
@@ -324,6 +326,47 @@ def test_a_typed_continue_at_an_action_pause_preserves_the_persons_words():
     ) in instructions
 
 
+def test_without_the_picker_the_same_pause_message_ends_with_its_options_as_bullets_the_recommended_one_marked():
+    paragraph = next(block for block in guide().split("\n\n") if "Ask in plain text only when the picker call fails or the tool is missing." in block)
+    fallback = (
+        "When you ask in plain text, send the message the picker's question would hold, in the same order, "
+        "and end it with the options, one bullet each: its `label` word for word, "
+        'followed by " (recommended)" only when its `recommended` is true.'
+    )
+    assert fallback in paragraph
+    # The fallback rule follows the rule that says when the picker is missing, in the same paragraph.
+    assert paragraph.index(fallback) > paragraph.index("It is missing only when that search does not return it.")
+
+
+PLAIN_TEXT_ANSWERS = {
+    "4. The pause message": "The person answers it by typing, and the answer is recorded as typed words, never as a pick.",
+    "4. The pause message, variants": (
+        "Without the picker, list the `choice_options` as bullets by their `label`, none marked, and ask the person to type the labels "
+        "they pick, at most `choice_max`; read the pause again with the ids of the labels they typed, in the offered order."
+    ),
+    "5. Recording the answer": (
+        "- After a pause asked in plain text, every answer is typed, even one that copies a label exactly: call `hypotrail_answer` with "
+        "`words`, the person's message whole and unchanged, so that it is recorded as relayed. "
+        "Only an option selected in the picker is sent without `words`."
+    ),
+    "5. Recording the answer, reopening": (
+        "- Without the picker there is nothing to reopen: to ask again, say \"Nothing is recorded yet: here is the decision again.\" once "
+        "and send the same plain-text pause, that sentence after the panel line if present and before the rest of the pause."
+    ),
+}
+
+
+def test_after_a_plain_text_pause_each_answer_is_typed_and_recorded_as_relayed_and_asking_again_resends_the_same_pause():
+    text = guide()
+    sections = {heading.split(" ", 1)[1]: body for heading, body in re.findall(r"(?ms)^## (\d+\. [^\n]+)\n(.*?)(?=^## |\Z)", text)}
+    for place, sentence in PLAIN_TEXT_ANSWERS.items():
+        section = sections[place.split(", ")[0].split(". ", 1)[1]]
+        assert sentence in section, place
+    # The variants rule in plain text follows the multi-select picker it stands in for.
+    pause_message = sections["The pause message"]
+    assert pause_message.index(PLAIN_TEXT_ANSWERS["4. The pause message, variants"]) > pause_message.index("offer them in one multi-select picker")
+
+
 def test_a_closed_picker_or_cancelled_confirmation_reopens_the_same_picker():
     instructions = guide()
     assert (
@@ -418,7 +461,7 @@ def test_reopening_the_variants_picker_restates_the_position():
 def test_the_data_card_preserves_a_counted_look_at_the_target():
     assert (
         "When the data card describes its sample as a counted look at the target, say that it reads the target "
-        'and that the look is counted. Never describe that sample as "without the target".'
+        'and that the look is counted when the sample is first recorded. Never describe that sample as "without the target".'
     ) in guide()
 
 
@@ -640,3 +683,24 @@ def test_a_question_copied_from_the_panel_names_its_study():
         'A question copied from the panel starts with "Question about my Hypotrail study ({folder})": read the Study whose '
         "folder has that name, and ask which Study only when no Study or several Studies have it."
     ) in guide()
+
+
+def test_the_chat_s_data_card_says_its_sample_rows_are_in_the_study_notebook():
+    """The chat shows no row of the step 1 sample: the data card says where the rows are and when the look is counted."""
+    instructions = guide()
+    assert (
+        'After the data card, add this line, in these words: "This chat shows no row of the data card\'s sample: its rows are in '
+        "the Study notebook. The look at the target is counted once, when the sample is first recorded: by this chat, just before "
+        'it writes the Study notebook at this step, or by the panel."'
+    ) in instructions
+    assert (
+        "When the tool's answer says that the data card's sample is recorded by this chat, was recorded meanwhile by another "
+        "surface and is reused, or is recorded by this chat or by another surface, relay that sentence word for word."
+    ) in instructions
+
+
+def test_the_deliverables_are_written_from_the_chat_after_the_final_test_is_opened():
+    """D-981 item D3: "the chat writes the lesson page, the notebook and the workbench after the final test is opened"."""
+    section = guide().split("## 15. Deliverables at any step\n", 1)[1].split("\n## ", 1)[0]
+    assert "The opened final test does not stop these writes." in section
+    assert "outside the chat" not in section and "refuses because the final test is opened" not in section

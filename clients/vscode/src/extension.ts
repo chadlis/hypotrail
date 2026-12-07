@@ -5,6 +5,7 @@ import { deliverTool } from "./deliverable-tool";
 import { handleLink } from "./links";
 import { openStudyRoute, openStationsPanel, refreshLearningLayer, registerDeliveryPreviews, useLearnMemento, useThemeStore, type Target } from "./panel";
 import { checkTextTool } from "./number-tool";
+import { openNotebook } from "./notebook-command";
 import { chooseStudy } from "./studies";
 import { decideTool, packReadTool as readTool, runTool } from "./tools";
 
@@ -21,6 +22,7 @@ export function activate(context: vscode.ExtensionContext, openStudy: OpenStudy 
     vscode.commands.registerCommand("hypotrail.openPanel", () => openStudyPanel(openStudy)),
     vscode.commands.registerCommand("hypotrail.openReviewer", () => openStudyPanel(openStudy, true)),
     vscode.commands.registerCommand("hypotrail.showStations", openStationsPanel),
+    vscode.commands.registerCommand("hypotrail.openNotebook", () => openNotebook(openStationsPanel)),
     vscode.window.registerUriHandler({ handleUri: (uri) => handleLink(uri) }),
     vscode.lm.registerTool("hypotrail_read_study", readTool),
     vscode.lm.registerTool("hypotrail_decide", decideTool),

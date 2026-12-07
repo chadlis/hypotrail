@@ -204,20 +204,30 @@
   "write_sequence": 28,
   "decisions": [
     {
+      "agent": {
+        "authenticated": false,
+        "client": null,
+        "guide_sha256": null,
+        "model": null,
+        "version": null
+      },
       "author": "human",
       "cited_ids": [
         "00000000-0000-4000-8000-000000000006"
       ],
+      "decision_authority": "accompanied",
       "decision_id": "00000000-0000-4000-8000-000000000007",
+      "guidance_depth": null,
       "kind": "decision",
       "option": "Keep the Control",
       "option_id": null,
       "question": "Which Configuration do we keep after this Comparison?",
       "question_id": null,
+      "rationale": null,
       "read_sequence": 12,
       "request_id": "panel-1",
       "revision": "0000000000000000000000000000000000000000000000000000000000000003",
-      "schema_version": "decision/2",
+      "schema_version": "decision/3",
       "source": null,
       "words": null,
       "write_sequence": 13,
@@ -274,20 +284,30 @@
       "level": "undeclared"
     },
     {
+      "agent": {
+        "authenticated": false,
+        "client": null,
+        "guide_sha256": null,
+        "model": null,
+        "version": null
+      },
       "author": "human",
       "cited_ids": [
         "00000000-0000-4000-8000-00000000000b"
       ],
+      "decision_authority": "accompanied",
       "decision_id": "00000000-0000-4000-8000-00000000000c",
+      "guidance_depth": null,
       "kind": "decision",
       "option": "Keep the Candidate",
       "option_id": null,
       "question": "Which Configuration do we keep after this Comparison?",
       "question_id": null,
+      "rationale": null,
       "read_sequence": 14,
       "request_id": "panel-2",
       "revision": "0000000000000000000000000000000000000000000000000000000000000003",
-      "schema_version": "decision/2",
+      "schema_version": "decision/3",
       "source": null,
       "words": null,
       "write_sequence": 15,

@@ -27,6 +27,11 @@ def _from_run_tool() -> bool:
     return os.environ.get("HYPOTRAIL_RUN_TOOL") == "1"
 
 
+def _from_deliver_tool() -> bool:
+    """A `report` the chat's deliver tool started: the run tool's guard, and the marker only that tool sets."""
+    return _from_run_tool() and os.environ.get("HYPOTRAIL_DELIVER_TOOL") == "1"
+
+
 class _ArgumentParser(argparse.ArgumentParser):
     """An argument error is a Hypotrail error, so `--json` can report it as one."""
 
@@ -375,7 +380,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     journey = commands.add_parser("journey", help="read the accompanied journey of a tabular Study")
     journey.add_argument("--study", type=Path, metavar="DIR", help="the Study to read")
-    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "preparation-quality", "data-card", "step-card", "data", "evidence", "delivery-file", "all"), default="all")
+    journey.add_argument("--part", choices=("pause", "cards", "path", "glossary", "whatif", "preparation-quality", "data-card", "step-card", "data", "evidence", "delivery-file", "audit", "all"), default="all")
     journey.add_argument("--receipt", metavar="SHA256", help="read the file named by a verified completed delivery receipt")
     journey.add_argument("--file-name", metavar="NAME", help="the exact file name in the delivery receipt")
     journey.add_argument("--quality-part", choices=("first", "second"))
@@ -1040,12 +1045,17 @@ def _report_command(args) -> int:
         parts = {"journey": "all", "evidence": "evidence", **({"data": "data"} if kind == "notebook" else {}),
                  **({"whatif": "whatif"} if kind == "workbench" else {})}
 
+        def after_recorded_opening() -> bool:
+            # The journey's own opening, never a legacy public_check Attempt that only has_opened_before counts.
+            return (_from_deliver_tool() and kind in command.CHAT_DELIVERABLES
+                    and final_test.recorded_opening(write_journal.entries(args.study)) is not None)
+
         def read_parts(spec):
             workload = layout.tabular_workload_ref(spec)
             if workload is None:
                 raise InvalidInputError("UNSUPPORTED_CAPABILITY", "This Study's Track does not serve a journey.", stage="report")
             opened = final_test.has_opened_before(args.study)
-            if opened and _from_run_tool():
+            if opened and _from_run_tool() and not after_recorded_opening():
                 raise InvalidInputError("PUBLIC_CHECK_REFUSED", "The run tool cannot report on final-test evidence.", stage="report")
             reads = {name: journey.read(args.study, spec, workload, part=part, since=None, language="en")
                      for name, part in parts.items()}
@@ -1069,6 +1079,7 @@ def _report_command(args) -> int:
         result = command.publish_delivery(
             args.study, args.out, read_sequence=args.read_sequence, kind=kind, read=read_parts,
             render_delivery=renderers[kind], live_basis=basis, run_tool=_from_run_tool(),
+            deliver_after_opening=after_recorded_opening(),
         )
         names = {"handoff": "Handoff pack", "lesson": "Lesson", "notebook": "Study notebook", "workbench": "Workbench"}
         human = f"{names[kind]} written to {result['out']}"
@@ -1256,6 +1267,17 @@ def _journey(args) -> int:
             stage="study",
             details={"command": "journey", "study_domain": spec["domain"]},
         )
+    if args.part == "audit":
+        # The writes in order, read from the journal and the Decisions only: no lock, no write, no look.
+        from hypotrail.core import audit
+
+        if args.value is not None or args.step != "current" or args.opening_history or args.delegation or any(
+            value is not None for value in (args.receipt, args.file_name, args.quality_part, args.at_sequence)
+        ):
+            args.journey_parser.error("Read the audit with --part audit, and --since to start after a write.")
+        read = audit.read(args.study, args.since)
+        _emit({"ok": True, "schema_version": "journey/1", "language": args.lang, **read}, args.json, audit.text(read))
+        return EXIT_OK
     if args.opening_history and args.part != "all":
         args.journey_parser.error("Read opening history with --part all.")
     if args.delegation and args.part not in ("pause", "all"):
@@ -1662,6 +1684,7 @@ def _journey_answer(args) -> int:
 
     record, replayed = decisions.decide(
         args.study, author="human", request_id=args.request_id, read_sequence=read_sequence, prepare_answer=prepare,
+        agent=_declared_agent(),
     )
     view = read_pause()
     step_id = record["question_id"].removeprefix("journey:")
@@ -2136,6 +2159,7 @@ def _automatic_journey(study: Path) -> dict:
     """Advance only Development work, then return the pause for human review."""
     from hypotrail.core import decisions, journey as guide
     from hypotrail.core import study as layout
+    from hypotrail.ml.tabular.journey import automatic_decision_rationale
 
     spec = layout.read_spec(study)
     view = _advance_view(study, automatic_progress=True)
@@ -2164,9 +2188,10 @@ def _automatic_journey(study: Path) -> dict:
                 "author": "proxy", "source": guide.AUTOMATION_SOURCE, "words": None,
                 "question_id": f"journey:{pause['id']}", "option_id": selection["option_id"],
                 "question": question, "option": selection["option"], "cited_ids": sorted(set(selection["cited_ids"])),
+                "rationale": {"origin": decisions.ENGINE, "texts": [automatic_decision_rationale()]},
             }
             decisions.decide(study, author="proxy", request_id=request_id, read_sequence=sequence,
-                             prepare_answer=lambda _: answer)
+                             prepare_answer=lambda _: answer, agent=_declared_agent())
         view = _advance_view(study, automatic_progress=True)
         if view["write_sequence"] <= sequence:
             break
@@ -2387,6 +2412,21 @@ def _journey_choice(study, spec, pause, option_id):
     return _verified_journey_proposal(pause, option_id, read_pause)
 
 
+# What a client declares of the agent that sends a Decision, read from its environment when the Decision is written: never checked
+# against anything, and recorded with `authenticated` false. A client, version or model with a control character or a line separator, or
+# longer than 200 characters, is recorded as not declared (`decisions.AGENT_TEXT_LIMIT`).
+AGENT_ENVIRONMENT = {
+    "client": "HYPOTRAIL_AGENT_CLIENT",
+    "version": "HYPOTRAIL_AGENT_VERSION",
+    "model": "HYPOTRAIL_AGENT_MODEL",
+    "guide_sha256": "HYPOTRAIL_AGENT_GUIDE_SHA256",
+}
+
+
+def _declared_agent() -> dict:
+    return {field: os.environ.get(name) or None for field, name in AGENT_ENVIRONMENT.items()}
+
+
 def _decide(args) -> int:
     from hypotrail.core import decisions, journey as guide
 
@@ -2410,6 +2450,7 @@ def _decide(args) -> int:
         journey_pause=_journey_pause,
         journey_choice=_journey_choice,
         journey_before_citations=args.question_id == "journey:preprocessing",
+        agent=_declared_agent(),
     )
     if evaluator.inside():
         receipt = {key: record[key] for key in ("kind", "schema_version", "decision_id", "author", "source", "option", "question", "cited_ids", "write_sequence")}
@@ -2421,6 +2462,7 @@ def _decide(args) -> int:
         f"(cites {len(record['cited_ids'])} ids, write sequence {record['write_sequence']})"
         + ("" if words is None else f" (words: {len(words['texts'])} text{'' if len(words['texts']) == 1 else 's'}, channel {words['channel']})")
         + (" (recorded earlier: nothing was written)" if replayed else "")
+        + f"\nProvenance: {decisions.provenance_text(record)}"
     )
     _emit({"ok": True, "replayed": replayed, "decision": record}, args.json, human)
     return EXIT_OK

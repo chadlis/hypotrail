@@ -1089,24 +1089,39 @@
  ],
  "decisions": [
   {
+   "agent": {
+    "authenticated": false,
+    "client": null,
+    "guide_sha256": null,
+    "model": null,
+    "version": null
+   },
    "applies": true,
    "author": "human",
    "cited_ids": [
     "SHA256"
    ],
+   "decision_authority": "accompanied",
    "decision_id": "UUID",
    "evidence_change": null,
+   "guidance_depth": null,
    "kind": "decision",
    "level": "relayed",
    "option": "Let's continue",
    "option_id": "continue",
    "question": "The data card is shown. Shall we move on to the prediction moment?",
    "question_id": "journey:discover_data",
+   "rationale": {
+    "origin": "person",
+    "texts": [
+     "Let's continue"
+    ]
+   },
    "read_sequence": 2,
    "reasons": [],
    "request_id": "synthetic-parity-walk-1",
    "revision": "SHA256",
-   "schema_version": "decision/2",
+   "schema_version": "decision/3",
    "source": null,
    "words": {
     "authenticated": false,
@@ -1119,24 +1134,39 @@
    "write_sequence": 3
   },
   {
+   "agent": {
+    "authenticated": false,
+    "client": null,
+    "guide_sha256": null,
+    "model": null,
+    "version": null
+   },
    "applies": true,
    "author": "human",
    "cited_ids": [
     "SHA256"
    ],
+   "decision_authority": "accompanied",
    "decision_id": "UUID",
    "evidence_change": null,
+   "guidance_depth": null,
    "kind": "decision",
    "level": "relayed",
    "option": "I adopt this decision",
    "option_id": "declared",
    "question": "You predict when the technical characteristics are fixed, before fuel efficiency is measured.\n\nDo you adopt this decision?",
    "question_id": "journey:prediction_time",
+   "rationale": {
+    "origin": "person",
+    "texts": [
+     "I adopt this decision"
+    ]
+   },
    "read_sequence": 4,
    "reasons": [],
    "request_id": "synthetic-parity-walk-2",
    "revision": "SHA256",
-   "schema_version": "decision/2",
+   "schema_version": "decision/3",
    "source": null,
    "words": {
     "authenticated": false,
@@ -1149,24 +1179,39 @@
    "write_sequence": 5
   },
   {
+   "agent": {
+    "authenticated": false,
+    "client": null,
+    "guide_sha256": null,
+    "model": null,
+    "version": null
+   },
    "applies": true,
    "author": "human",
    "cited_ids": [
     "SHA256"
    ],
+   "decision_authority": "accompanied",
    "decision_id": "UUID",
    "evidence_change": null,
+   "guidance_depth": null,
    "kind": "decision",
    "level": "relayed",
    "option": "I adopt this decision",
    "option_id": "keep:[]",
    "question": "You keep cylinders, displacement, horsepower, weight and origin, known when the technical characteristics are fixed; you exclude acceleration because its availability at the prediction moment is not documented.\n\nDo you adopt this decision?",
    "question_id": "journey:feature_availability",
+   "rationale": {
+    "origin": "person",
+    "texts": [
+     "I adopt this decision"
+    ]
+   },
    "read_sequence": 6,
    "reasons": [],
    "request_id": "synthetic-parity-walk-3",
    "revision": "SHA256",
-   "schema_version": "decision/2",
+   "schema_version": "decision/3",
    "source": null,
    "words": {
     "authenticated": false,
@@ -1179,24 +1224,39 @@
    "write_sequence": 7
   },
   {
+   "agent": {
+    "authenticated": false,
+    "client": null,
+    "guide_sha256": null,
+    "model": null,
+    "version": null
+   },
    "applies": true,
    "author": "human",
    "cited_ids": [
     "SHA256"
    ],
+   "decision_authority": "accompanied",
    "decision_id": "UUID",
    "evidence_change": null,
+   "guidance_depth": null,
    "kind": "decision",
    "level": "relayed",
    "option": "I adopt this decision",
    "option_id": "declared",
    "question": "You evaluate with a five-fold cross-validation on the development rows, in contiguous blocks ordered by model year; the final test stays sealed.\n\nDo you adopt this decision?",
    "question_id": "journey:split",
+   "rationale": {
+    "origin": "person",
+    "texts": [
+     "I adopt this decision"
+    ]
+   },
    "read_sequence": 8,
    "reasons": [],
    "request_id": "synthetic-parity-walk-4",
    "revision": "SHA256",
-   "schema_version": "decision/2",
+   "schema_version": "decision/3",
    "source": null,
    "words": {
     "authenticated": false,
@@ -1209,24 +1269,39 @@
    "write_sequence": 9
   },
   {
+   "agent": {
+    "authenticated": false,
+    "client": null,
+    "guide_sha256": null,
+    "model": null,
+    "version": null
+   },
    "applies": true,
    "author": "human",
    "cited_ids": [
     "SHA256"
    ],
+   "decision_authority": "accompanied",
    "decision_id": "UUID",
    "evidence_change": null,
+   "guidance_depth": null,
    "kind": "decision",
    "level": "relayed",
    "option": "I adopt this decision",
    "option_id": "mae",
    "question": "You measure the error with the mean absolute error (MAE), in mpg, the unit of the target.\n\nDo you adopt this decision?",
    "question_id": "journey:error_metric",
+   "rationale": {
+    "origin": "person",
+    "texts": [
+     "I adopt this decision"
+    ]
+   },
    "read_sequence": 12,
    "reasons": [],
    "request_id": "synthetic-parity-walk-5",
    "revision": "SHA256",
-   "schema_version": "decision/2",
+   "schema_version": "decision/3",
    "source": null,
    "words": {
     "authenticated": false,
@@ -1239,24 +1314,39 @@
    "write_sequence": 13
   },
   {
+   "agent": {
+    "authenticated": false,
+    "client": null,
+    "guide_sha256": null,
+    "model": null,
+    "version": null
+   },
    "applies": true,
    "author": "human",
    "cited_ids": [
     "SHA256"
    ],
+   "decision_authority": "accompanied",
    "decision_id": "UUID",
    "evidence_change": null,
+   "guidance_depth": null,
    "kind": "decision",
    "level": "relayed",
    "option": "I adopt this decision",
    "option_id": "mae_reduction:0.1",
    "question": "You call the model useful if its out-of-fold mean absolute error is at least 10% below that of the mean baseline, with the business bar of the brief, an error of at most 4.5 mpg.\n\nDo you adopt this decision?",
    "question_id": "journey:success_criterion",
+   "rationale": {
+    "origin": "person",
+    "texts": [
+     "I adopt this decision"
+    ]
+   },
    "read_sequence": 14,
    "reasons": [],
    "request_id": "synthetic-parity-walk-6",
    "revision": "SHA256",
-   "schema_version": "decision/2",
+   "schema_version": "decision/3",
    "source": null,
    "words": {
     "authenticated": false,
@@ -1269,6 +1359,13 @@
    "write_sequence": 15
   },
   {
+   "agent": {
+    "authenticated": false,
+    "client": null,
+    "guide_sha256": null,
+    "model": null,
+    "version": null
+   },
    "applies": true,
    "author": "human",
    "cited_ids": [
@@ -1276,19 +1373,27 @@
     "exploration-SHA256",
     "exploration-SHA256"
    ],
+   "decision_authority": "accompanied",
    "decision_id": "UUID",
    "evidence_change": null,
+   "guidance_depth": null,
    "kind": "decision",
    "level": "relayed",
    "option": "I adopt this decision",
    "option_id": "draft",
    "question": "You apply a signed log to horsepower because its distribution is very skewed; you change nothing else: no missing-value indicator, no rare-category grouping, no cap.\n\nDo you adopt this decision?",
    "question_id": "journey:preprocessing",
+   "rationale": {
+    "origin": "person",
+    "texts": [
+     "I adopt this decision"
+    ]
+   },
    "read_sequence": 20,
    "reasons": [],
    "request_id": "synthetic-parity-walk-8",
    "revision": "SHA256",
-   "schema_version": "decision/2",
+   "schema_version": "decision/3",
    "source": null,
    "words": {
     "authenticated": false,
@@ -1301,24 +1406,39 @@
    "write_sequence": 21
   },
   {
+   "agent": {
+    "authenticated": false,
+    "client": null,
+    "guide_sha256": null,
+    "model": null,
+    "version": null
+   },
    "applies": true,
    "author": "human",
    "cited_ids": [
     "SHA256"
    ],
+   "decision_authority": "accompanied",
    "decision_id": "UUID",
    "evidence_change": null,
+   "guidance_depth": null,
    "kind": "decision",
    "level": "relayed",
    "option": "Let's continue",
    "option_id": "continue",
    "question": "The exploration's charts are shown. Shall we move on to the models?",
    "question_id": "journey:train_eda",
+   "rationale": {
+    "origin": "person",
+    "texts": [
+     "Let's continue"
+    ]
+   },
    "read_sequence": 46,
    "reasons": [],
    "request_id": "synthetic-parity-walk-10",
    "revision": "SHA256",
-   "schema_version": "decision/2",
+   "schema_version": "decision/3",
    "source": null,
    "words": {
     "authenticated": false,
@@ -1331,6 +1451,13 @@
    "write_sequence": 47
   },
   {
+   "agent": {
+    "authenticated": false,
+    "client": null,
+    "guide_sha256": null,
+    "model": null,
+    "version": null
+   },
    "applies": true,
    "author": "human",
    "cited_ids": [
@@ -1338,19 +1465,27 @@
     "UUID",
     "UUID"
    ],
+   "decision_authority": "accompanied",
    "decision_id": "UUID",
    "evidence_change": null,
+   "guidance_depth": null,
    "kind": "decision",
    "level": "relayed",
    "option": "I adopt this decision",
    "option_id": "variants:[\"ridge_nested_cv\",\"ebm\"]",
    "question": "You compare two variants with the linear model under the same evaluation: the ridge penalty chosen by nested cross-validation, and the Explainable Boosting Machine (EBM), because the diagnostics flag the shape of horsepower and weight.\n\nDo you adopt this decision?",
    "question_id": "journey:model_variant",
+   "rationale": {
+    "origin": "person",
+    "texts": [
+     "I adopt this decision"
+    ]
+   },
    "read_sequence": 56,
    "reasons": [],
    "request_id": "synthetic-parity-walk-12",
    "revision": "SHA256",
-   "schema_version": "decision/2",
+   "schema_version": "decision/3",
    "source": null,
    "words": {
     "authenticated": false,
@@ -1363,6 +1498,13 @@
    "write_sequence": 57
   },
   {
+   "agent": {
+    "authenticated": false,
+    "client": null,
+    "guide_sha256": null,
+    "model": null,
+    "version": null
+   },
    "applies": true,
    "author": "human",
    "cited_ids": [
@@ -1371,19 +1513,27 @@
     "UUID",
     "UUID"
    ],
+   "decision_authority": "accompanied",
    "decision_id": "UUID",
    "evidence_change": null,
+   "guidance_depth": null,
    "kind": "decision",
    "level": "relayed",
    "option": "I adopt this decision",
    "option_id": "linear",
    "question": "You choose the linear model: it is the simplest configuration within one standard error of the best one, and it meets the success criterion on the development rows.\n\nDo you adopt this decision?",
    "question_id": "journey:model_choice",
+   "rationale": {
+    "origin": "person",
+    "texts": [
+     "Yes, I adopt the linear model, because it is the simplest within one standard error of the best."
+    ]
+   },
    "read_sequence": 72,
    "reasons": [],
    "request_id": "synthetic-parity-walk-15",
    "revision": "SHA256",
-   "schema_version": "decision/2",
+   "schema_version": "decision/3",
    "source": null,
    "words": {
     "authenticated": false,
