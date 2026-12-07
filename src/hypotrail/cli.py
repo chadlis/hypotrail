@@ -2339,7 +2339,9 @@ def _journey_automatic(args) -> int:
     evaluator.refuse_protected(spec, stage="journey")
     if layout.tabular_workload_ref(spec) is None:
         raise _advance_refusal("NO_JOURNEY", "This Study's Track does not serve a journey.")
-    write_journal.require_current(args.study, args.read_sequence)
+    sequence, journal = write_journal.since(args.study, args.read_sequence, include_previous=True)
+    if sequence != args.read_sequence:
+        raise write_journal.study_changed(args.read_sequence, sequence, journal[args.read_sequence:])
     if decisions.axes_in_force(args.study, spec)["decision_authority"] != decisions.AUTOMATIC:
         raise decisions.automation_not_in_force()
     steps = _automatic_steps(args.study, through_final_test=True)
