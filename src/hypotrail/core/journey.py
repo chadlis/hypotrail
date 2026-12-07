@@ -43,20 +43,45 @@ def final_test_bound(study: Path, spec: Mapping) -> bool:
     return ref is not None and canonical.loads(artifacts.read_verified(study, ref)).get("final_test") != "automatic"
 
 
-def automation_review_queue(history: Sequence[dict]) -> list[dict]:
-    """A default waits until a later human Decision for its step cites it."""
-    defaults = {}
+def held_decisions(rows: Sequence[Mapping], history: Sequence[dict]) -> set[str]:
+    """The journey Decisions that the steps of a journey read hold now: each step's own Decision while the step is not reopened, and the
+    adoptions of a default that its step holds. Any other journey Decision no longer applies to the journey: a later Decision of its step
+    or of a step it depends on took its place, or its step's work no longer accepts it. Nothing is rewritten: this is computed at read."""
+    held = {row["decision"]["decision_id"] for row in rows if row.get("decision") and not row.get("reopened")}
+    held |= {record["decision_id"] for record in history
+             if record.get("source") == AUTOMATION_ADOPTION_SOURCE and held & set(record["cited_ids"])}
+    return held
+
+
+WAITING, REVIEWED, SUPERSEDED = "waiting", "reviewed", "superseded"
+
+
+def automation_review_states(history: Sequence[dict]) -> dict[str, str]:
+    """The review state of each automation default, by its Decision id: `reviewed` once a later human Decision of its step cites it with
+    the person's words; `superseded` once a later Decision of its step takes its place without reviewing it: a redone default, or the
+    person's own answer at a reopened step that does not cite it; `waiting` until either."""
+    states: dict[str, str] = {}
+    steps: dict[str, str] = {}
     for record in sorted(history, key=lambda item: item["write_sequence"]):
         question = record.get("question_id") or ""
         if not question.startswith("journey:"):
             continue
+        earlier = [identifier for identifier, step in steps.items() if step == question and states[identifier] == WAITING]
+        for identifier in earlier:
+            cited = identifier in record["cited_ids"]
+            if cited and record["author"] == "human" and record.get("words"):
+                states[identifier] = REVIEWED
+            elif not cited or record["author"] == "proxy":
+                states[identifier] = SUPERSEDED
         if record["author"] == "proxy" and record.get("source") == AUTOMATION_SOURCE:
-            defaults[record["decision_id"]] = record
-        elif record["author"] == "human" and record.get("words"):
-            for identifier in record["cited_ids"]:
-                if identifier in defaults and defaults[identifier]["question_id"] == question:
-                    del defaults[identifier]
-    return list(defaults.values())
+            states[record["decision_id"]], steps[record["decision_id"]] = WAITING, question
+    return states
+
+
+def automation_review_queue(history: Sequence[dict]) -> list[dict]:
+    """The defaults still waiting for the person's review (`automation_review_states`), in the order they were recorded."""
+    states = automation_review_states(history)
+    return sorted((record for record in history if states.get(record["decision_id"]) == WAITING), key=lambda item: item["write_sequence"])
 
 
 class Step(TypedDict):

@@ -1101,7 +1101,7 @@ def _report_command(args) -> int:
                 reads["journey"]["lesson_opened"] = opened
             if kind in ("lesson", "notebook"):
                 # The Decisions chapter's read, checked against the Write sequence with the others.
-                reads["audit"] = audit.read(args.study)
+                reads["audit"] = audit.read(args.study, rows=reads["journey"]["steps"]["list"])
             return reads
 
         def basis(spec):
@@ -1313,7 +1313,13 @@ def _journey(args) -> int:
             value is not None for value in (args.receipt, args.file_name, args.quality_part, args.at_sequence)
         ):
             args.journey_parser.error("Read the audit with --part audit, and --since to start after a write.")
-        read = audit.read(args.study, args.since)
+        # The steps of the journey say which Decisions still apply to it (`step_applies`). The audit reads the journal and the Decisions
+        # only: where the steps cannot be read, it says null rather than refusing.
+        try:
+            steps = journey.read(args.study, spec, workload, part="pause", since=None, language="en")["steps"]["list"]
+        except HypotrailError:
+            steps = None
+        read = audit.read(args.study, args.since, steps)
         _emit({"ok": True, "schema_version": "journey/1", "language": args.lang, **read}, args.json, audit.text(read))
         return EXIT_OK
     if args.opening_history and args.part != "all":
@@ -1607,6 +1613,8 @@ def _journey_answer(args) -> int:
             step=step, value=value, **proof,
         )
 
+    before = {}  # the steps as the writer read them under the lock, before a new Decision
+
     def prepare(recorded):
         question_id = f"journey:{args.pause}"
         option_id = args.option
@@ -1619,6 +1627,7 @@ def _journey_answer(args) -> int:
             return _automatic_review_answer(args, read_pause, proxy, recorded)
         if recorded is None:
             current_read = read_pause()
+            before["steps"] = current_read["steps"]["list"]
             pause = current_read["pause"]
             if any(row.get("holds") for row in current_read["steps"]["list"]):
                 raise _advance_refusal("PAUSE_NOT_WAITING", "This pause is no longer waiting. Read the Study again.")
@@ -1742,13 +1751,43 @@ def _journey_answer(args) -> int:
         then, panel_line = (view["steps"]["current"] or {}).get("work"), None
     else:
         then, panel_line = pause["then"], pause["panel_line"]
+    gone = None
+    if record.get("source") == guide.AUTOMATION_CHANGE_SOURCE and "steps" in before:
+        gone = _no_longer_apply(args.study, spec, before["steps"], view["steps"]["list"])
     _emit(
         {"ok": True, "recorded": card, "decision": record, "replayed": replayed,
          "write_sequence": view["write_sequence"], "pause": pause,
-         "then": then, "panel_line": panel_line},
-        args.json, card,
+         "then": then, "panel_line": panel_line, **({"no_longer_apply": gone} if gone else {})},
+        args.json, "\n".join([card, *([gone["line"], gone["redo"]] if gone else [])]),
     )
     return EXIT_OK
+
+
+NO_LONGER_APPLY_LINE = "After this change, these no longer apply: {steps}. The earlier Decisions and results stay recorded, marked as no longer applying."
+REDO_AUTOMATIC_LINE = "Ask to continue and the engine's defaults redo them, under the automatic decision authority."
+REDO_ACCOMPANIED_LINE = "Continue the journey to redo them: each comes back at its own step."
+FINAL_TEST_STAYS_LINE = "The final test was opened once and is not opened again: what depends on it is not redone."
+
+
+def _no_longer_apply(study, spec, before: list, after: list) -> dict | None:
+    """After the person changed a default: the steps done before the change that are no longer done after it, in the plan's order, each
+    with the Decision its step held and the results it listed, then the offer to redo them; None when the change left every step done."""
+    from hypotrail.core import decisions, write_journal
+    from hypotrail.ml.tabular import final_test
+
+    state = {row["step"]: row for row in after}
+    gone = [
+        {"step": row["step"], "name": row["name"], "decisions": [row["decision"]["decision_id"]] if row.get("decision") else [],
+         "results": list(row["results"])}
+        for row in before if row["state"] == "done" and state.get(row["step"], {}).get("state") != "done"
+    ]
+    if not gone:
+        return None
+    automatic = decisions.axes_in_force(study, spec)["decision_authority"] == decisions.AUTOMATIC
+    redo = REDO_AUTOMATIC_LINE if automatic else REDO_ACCOMPANIED_LINE
+    if any(item["step"] == "final_test" for item in gone) and final_test.recorded_opening(write_journal.entries(study)) is not None:
+        redo = f"{redo} {FINAL_TEST_STAYS_LINE}"
+    return {"steps": gone, "line": NO_LONGER_APPLY_LINE.format(steps=", ".join(item["name"] for item in gone)), "redo": redo}
 
 
 def _journey_axis_answer(args, read_sequence: int, invalid) -> int:
@@ -2216,6 +2255,8 @@ def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_p
     elif adoption:
         selection = proxy
     else:
+        if args.pause == "final_test":
+            raise _advance_refusal("OPTION_NOT_OFFERED", "The final test was opened once, which cannot be undone: adopt it in your own words.")
         offered = {option["id"] for option in review_pause.get("choice_options", ())}
         composed = args.pause == "model_variant" and review_pause.get("choice_max") and _typed_proposal(args.pause, args.value)
         if args.value not in offered and not composed:
@@ -2225,7 +2266,8 @@ def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_p
         if not selected or selected == proxy["option_id"] or not proposal.get("automatic_review"):
             raise _advance_refusal("OPTION_NOT_OFFERED", "Choose a different value that this step offers.")
         selection = {
-            "question": proposal["question"], "option": guide.adoption_label(), "option_id": selected,
+            # At the conclusion the Decision records the conclusion's text as its option, as at its own pause.
+            "question": proposal["question"], "option": proposal.get("conclusion_text") or guide.adoption_label(), "option_id": selected,
             "cited_ids": proposal["cited_ids"], "restatement_by": proposal.get("restatement_by"),
         }
     question = selection["question"]
@@ -2233,6 +2275,8 @@ def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_p
         if args.restatement is None:
             raise _advance_refusal("RESTATEMENT_REQUIRED", "Give the guide's restatement as shown to the person.")
         question = f"{args.restatement}\n\n{question}"
+        if args.pause == "conclusion":
+            selection = {**selection, "option": args.restatement}
     elif recorded is None and args.restatement is not None:
         raise _advance_refusal("RESTATEMENT_NOT_ACCEPTED", "Give no restatement for a value the Journey restates.")
     if recorded is not None and args.restatement is not None and question.rsplit("\n\n", 1)[0] != args.restatement:
@@ -2267,12 +2311,14 @@ def _automatic_steps(study: Path, *, through_final_test: bool) -> dict:
     """Take the journey's Decisions with the engine's defaults and run its planned work, in the order of the plan.
 
     Without `through_final_test` it stops before the final test. With it, it goes on to the end, the opening of the final test and the
-    conclusion included, and stops earlier on a refusal, on an Attempt that did not finish, or where the engine has no default; a take-over by
+    conclusion included, and stops earlier on a refusal, on an Attempt that did not finish, where the engine has no default, or at a final
+    test that a change reopened after its opening; a take-over by
     the person is a refusal of the next Decision under the writer lock. Returns the Decisions recorded, the lines of the work run and
     `stopped`: `{reason, step}`, with `error` for a refusal.
     """
-    from hypotrail.core import decisions, journey as guide
+    from hypotrail.core import decisions, journey as guide, write_journal
     from hypotrail.core import study as layout
+    from hypotrail.ml.tabular import final_test
     from hypotrail.ml.tabular.journey import automatic_decision_rationale
 
     spec = layout.read_spec(study)
@@ -2292,6 +2338,11 @@ def _automatic_steps(study: Path, *, through_final_test: bool) -> dict:
             break
         if bound and pause.get("id") == "final_test":  # the bound holds the opening only: after the person's opening it concludes
             stopped = {"reason": "final_test_bound", "step": step}
+            break
+        if (through_final_test and pause.get("id") == "final_test" and pause.get("kind") == "decision"
+                and final_test.recorded_opening(write_journal.entries(study)) is not None):
+            # A change reopened the final test after its opening, which counts once: no second opening is recorded.
+            stopped = {"reason": "final_test_opened", "step": step}
             break
         if through_final_test and _running_attempt(study):
             stopped = {"reason": "interrupted", "step": step}
@@ -2342,6 +2393,10 @@ def _automatic_steps(study: Path, *, through_final_test: bool) -> dict:
     return {"decisions": taken, "ran": ran, "stopped": stopped, "view": view}
 
 
+FINAL_TEST_OPENED_LINE = (
+    "I stopped at the final test: it was opened once, for an earlier choice, and is not opened again. "
+    "Its results and the conclusion drawn from them no longer apply."
+)
 FINAL_TEST_BOUND_LINE = (
     "This Study was created to stop before the final test (init --automation until_final_test), so I stopped there. "
     "To let the automation open it, hand the decisions back in your own words."
@@ -2353,7 +2408,7 @@ def _journey_automatic(args) -> int:
     Decision in one line with its reason, why it stopped, and how many defaults wait for the person's review."""
     from hypotrail.core import decisions, journey as guide, write_journal
     from hypotrail.core import study as layout
-    from hypotrail.ml.tabular.journey import automation_words, step_name
+    from hypotrail.ml.tabular.journey import automation_words, review_queue_line, step_name
 
     spec = layout.read_spec(args.study)
     evaluator.refuse_protected(spec, stage="journey")
@@ -2382,13 +2437,13 @@ def _journey_automatic(args) -> int:
     # The ported stop texts, never reworded, one per reason `_automatic_steps` returns.
     said = {"end": reasons["reached_end"], "refused": reasons["refused"], "interrupted": reasons["not_promoted"],
             "no_value": reasons["no_automatic_value"], "limit": reasons["limit"],
-            "final_test": reasons["needs_junior"], "final_test_bound": FINAL_TEST_BOUND_LINE}[stopped["reason"]]
+            "final_test": reasons["needs_junior"], "final_test_bound": FINAL_TEST_BOUND_LINE,
+            "final_test_opened": FINAL_TEST_OPENED_LINE}[stopped["reason"]]
     if "error" in stopped:
         said = f"{said} {stopped['error']['message']}"
-    waiting = guide.automation_review_queue(decisions.history(args.study))
-    waiting_names = [name(step) for step in (record["question_id"].removeprefix("journey:") for record in waiting)]
-    review = words["review_queue"].format(count=len(waiting), decisions=", ".join(waiting_names) or "none")
     view = steps["view"]
+    waiting = guide.automation_review_queue(decisions.history(args.study))
+    review = review_queue_line(waiting)
     decided = [line(record) for record in steps["decisions"]]
     payload = {
         "ok": True, "decisions": decided, "ran": steps["ran"],

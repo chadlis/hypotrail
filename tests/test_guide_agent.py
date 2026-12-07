@@ -773,3 +773,18 @@ def test_before_a_hand_back_the_guide_says_that_the_automatic_decision_authority
     rule = section.split("While the decision authority in force is automatic", 1)[1].split(" - ", 1)[0]
     assert "If it answers `AUTOMATIC_NOT_CONFIRMED`, say that nothing was run and present the pause" in rule
     assert "Reviewing a default changes what applies after it; the opening of the final test stays" in rule
+    assert ("When it stops with `final_test_opened`, its stop line says that a change reopened the final test after its opening: "
+            "relay it word for word, then present the pause; never open the final test again") in rule
+
+
+def test_a_default_of_the_review_queue_is_listed_with_its_count_and_reason_and_reviewed_only_in_the_person_s_words():
+    section = folded(guide().split("## 3. The steps and the pauses, and only these\n", 1)[1].split("\n## ", 1)[0])
+    rule = section.split("When the read's pause has `automatic_review` true", 1)[1].split(" - ", 1)[0]
+    assert "Give its `review_queue.line` word for word first" in rule
+    assert 'with "Reason: " and its `review_reason` word for word after the restatement' in rule
+    assert "only through `hypotrail_answer`, with their whole message as `words`" in rule
+    assert "Never review a default yourself" in rule
+    assert "relay its `change_note` word for word: the opening is reviewed in their words and never undone" in rule
+    assert "relay the answer's `no_longer_apply.line`, then its `no_longer_apply.redo`, word for word" in rule
+    assert "to redo them only after the person asks to continue" in rule
+    assert "When the pause has `no_longer_applies`, relay it word for word after the reason" in rule

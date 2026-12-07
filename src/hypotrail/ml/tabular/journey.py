@@ -594,11 +594,15 @@ def read(
             pause = guide.enrich(guide.pause(review, spec["revision"], {"question": question}), {}, lambda *_: None)
             pause["id"] = _TRAIN_EDA
     elif step == _CONCLUSION:
-        if current and current["step"] == _CONCLUSION and comparison and comparison["conclusion"]:
+        row = next(item for item in steps["list"] if item["step"] == _CONCLUSION)
+        # A recorded conclusion is read with another verdict for its review, which may come after the end of the journey.
+        reviewed = value is not None and row["state"] == "done"
+        if (current and current["step"] == _CONCLUSION or reviewed) and comparison and comparison["conclusion"]:
             context, templates, values, conclusion_text = _conclusion_pause(
                 study, spec, workload, declaration, steps, comparison["conclusion"], value, copy, glossary, content,
             )
-            pause = guide.enrich(guide.pause(steps, spec["revision"], context), templates, lambda *_: None, values=values)
+            view = steps if current and current["step"] == _CONCLUSION else {**steps, "current": {"step": _CONCLUSION, "n": row["n"]}}
+            pause = guide.enrich(guide.pause(view, spec["revision"], context), templates, lambda *_: None, values=values)
             if conclusion_text is not None:
                 pause["conclusion_text"] = conclusion_text
             pause["evidence"] = []
@@ -899,7 +903,9 @@ def read(
                 review_row = next(row for row in steps["list"] if row["step"] == review_step)
                 proxy = waiting[0]
                 revision_id = spec["revision"]
-                alternatives = _automatic_review_alternatives(study, spec, declaration, journal, proxy, copy)
+                alternatives = _automatic_review_alternatives(
+                    study, spec, declaration, journal, proxy, copy, step_done=review_row["state"] == "done",
+                )
                 review = {
                     "restatement": words["automatic_review"].format(decision=names.get(review_step, review_step)),
                     "review": True, "cited_ids": [proxy["decision_id"]], **alternatives,
@@ -910,6 +916,13 @@ def read(
                 templates = {"value": {"id": proxy["option_id"], "words": recorded}}
                 pause = guide.enrich(guide.pause({**steps, "current": review_row}, revision_id, review), templates, lambda *_: None)
                 pause["automatic_review"] = True
+                pause["review_queue"] = {"count": len(waiting), "line": review_queue_line(waiting)}
+                pause["review_reason"] = ((proxy.get("rationale") or {}).get("texts") or [None])[0]
+                if review_step == _FINAL_TEST:
+                    pause["change_note"] = FINAL_TEST_REVIEW_NOTE
+                if proxy["decision_id"] not in guide.held_decisions(steps["list"], decisions.history(study)):
+                    # Its step no longer holds it (the audit's `step_applies` false): it still waits, and the pause says so.
+                    pause["no_longer_applies"] = REVIEW_NO_LONGER_APPLIES
             elif part == "pause" and step == step_ids[0] and value is not None:
                 proxy = waiting[0]
                 if step == _MODEL_CHOICE:
@@ -1036,7 +1049,7 @@ def _review_measure(study, declaration) -> str:
     return error_measure(declaration, spoken["option_id"] if spoken is not None else None)
 
 
-def _automatic_review_alternatives(study, spec, declaration, journal, proxy, copy) -> guide.PauseContext:
+def _automatic_review_alternatives(study, spec, declaration, journal, proxy, copy, *, step_done: bool = True) -> guide.PauseContext:
     step = proxy["question_id"].removeprefix("journey:")
     selected = proxy["option_id"]
     if step == _MODEL_CHOICE:
@@ -1060,6 +1073,19 @@ def _automatic_review_alternatives(study, spec, declaration, journal, proxy, cop
                 **({"review_restatement": restatements[name]} if name in restatements and name != late.LINEAR else {}),
             }
             for name in (late.LINEAR, *variants, late.BASELINE) if name != selected
+        ]}
+    if step == _CONCLUSION:
+        if not step_done:
+            return {}  # another verdict is read back only while the conclusion step is done
+        from . import comparison_steps as late
+
+        # After the reference was chosen, the adopting verdict is not offered, as at the conclusion's own pause.
+        _, applied = guide.step_decisions(decisions.history(study, question_id=f"journey:{_MODEL_CHOICE}"))
+        chosen = applied.get(_MODEL_CHOICE)
+        verdicts = _VERDICTS[1:] if chosen is not None and chosen["option_id"] == late.BASELINE else _VERDICTS
+        labels = copy["pickers"]["verdicts"]
+        return {"alternatives": [
+            {"id": verdict, "label": labels[verdict], "value": verdict} for verdict in verdicts if verdict != selected
         ]}
     if step == _SUCCESS_CRITERION:
         measure = _review_measure(study, declaration)
@@ -2377,6 +2403,24 @@ def opening_reconfirmation_fields(
 def automatic_decision_rationale() -> str:
     """The engine's reason for a value the automation records, as the ported texts give it."""
     return _catalog("texts")["python"]["automation"]["decision"]["rationale"]
+
+
+# The opening of the final test is reviewed in the person's words, never undone.
+FINAL_TEST_REVIEW_NOTE = ("The final test was opened once, which cannot be undone: you can adopt this decision in your own words, "
+                          "not change it. A change of an earlier decision is labelled \"after the final test\".")
+
+
+# A waiting default whose step no longer holds it, because a later change reopened that step.
+REVIEW_NO_LONGER_APPLIES = ("This default no longer applies: a later change reopened its step. "
+                            "Adopting it records your words about it and does not make it apply again.")
+
+
+def review_queue_line(waiting: Sequence[Mapping]) -> str:
+    """The ported review-queue line: how many defaults wait for the person's review, and which."""
+    words = automation_words()
+    steps = [record["question_id"].removeprefix("journey:") for record in waiting]
+    names = [words["decision_names"].get(step) or step_name(step) for step in steps]
+    return words["review_queue"].format(count=len(waiting), decisions=", ".join(names) or "none")
 
 
 def automation_words() -> dict:
