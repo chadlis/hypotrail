@@ -8,13 +8,14 @@ import shutil
 from pathlib import Path
 
 import pytest
-from _study_helpers import init_study, run_cli, run_json, run_ml
+from _study_helpers import before_resampling_examples, init_study, run_cli, run_json, run_ml
 
 from hypotrail.core import contracts, decisions, write_journal
 from hypotrail.core.errors import InvalidInputError
 
 ROOT = Path(__file__).resolve().parent.parent
 KEPT_CAMPAIGN = ROOT / "docs" / "handbook" / "traces" / "campaign-chinook-dev"
+[KEPT_DECISION_1] = sorted((ROOT / "tests" / "fixtures" / "decision_1").glob("*.json"))
 AGENT_ENVIRONMENT = {
     "HYPOTRAIL_AGENT_CLIENT": "vscode",
     "HYPOTRAIL_AGENT_VERSION": "0.0.1",
@@ -55,6 +56,51 @@ def test_a_proxy_decision_recorded_through_decide_without_a_source_is_refused_an
     assert files(study) == before
     code, payload, _ = decide(study, attempt, "--source", "", author="proxy")
     assert (code, payload.get("error", {}).get("code")) == (2, "RATIONALE_REQUIRED"), payload
+
+
+def test_a_proxy_decision_whose_source_is_only_blank_is_refused_and_nothing_is_written(bike):
+    study, attempt = bike
+    before = files(study)
+    code, payload, _ = decide(study, attempt, "--source", "   ", author="proxy")
+    assert (code, payload.get("error", {}).get("code")) == (2, "RATIONALE_REQUIRED"), payload
+    assert files(study) == before
+
+
+def test_an_older_proxy_decision_recorded_without_a_source_still_replays_and_writes_nothing(tmp_path):
+    study, _ = init_study(tmp_path, examples=before_resampling_examples(tmp_path))
+    record = {**json.loads(KEPT_DECISION_1.read_text(encoding="utf-8")), "author": "proxy", "source": None}
+    contracts.validate(record)
+    (study / "decisions").mkdir()
+    (study / "decisions" / KEPT_DECISION_1.name).write_text(json.dumps(record), encoding="utf-8")
+    before = files(study)
+    flags = [part for cited in record["cited_ids"] for part in ("--artifact", cited)]
+    code, payload, err = run_json(
+        "decide", "--study", study, "--question", record["question"], "--option", record["option"], "--author", "proxy", *flags,
+        "--request-id", record["request_id"], "--read-sequence", write_journal.write_sequence(study),
+    )
+    assert code == 0, (payload, err)
+    assert (payload["replayed"], payload["decision"]) == (True, record)
+    assert files(study) == before
+    code, payload, _ = run_json(
+        "decide", "--study", study, "--question", record["question"], "--option", record["option"], "--author", "proxy", *flags,
+        "--request-id", "a-new-one", "--read-sequence", write_journal.write_sequence(study),
+    )
+    assert (code, payload.get("error", {}).get("code")) == (2, "RATIONALE_REQUIRED"), payload
+    assert files(study) == before
+
+
+def test_a_declared_agent_value_with_a_control_character_or_over_200_characters_is_recorded_as_not_declared(bike, monkeypatch):
+    study, attempt = bike
+    monkeypatch.setenv("HYPOTRAIL_AGENT_CLIENT", "vscode\nDecision 9: forged")
+    monkeypatch.setenv("HYPOTRAIL_AGENT_VERSION", "1" * 201)
+    monkeypatch.setenv("HYPOTRAIL_AGENT_MODEL", "a\tmodel")
+    code, payload, err = decide(study, attempt)
+    assert code == 0, (payload, err)
+    assert payload["decision"].get("agent") == NOT_DECLARED
+    monkeypatch.setenv("HYPOTRAIL_AGENT_CLIENT", "c" * 200)
+    code, payload, err = decide(study, attempt, request_id="d-2")
+    assert code == 0, (payload, err)
+    assert payload["decision"]["agent"]["client"] == "c" * 200
 
 
 def test_a_proxy_decision_the_core_is_given_with_neither_a_reason_nor_a_source_is_refused(bike):

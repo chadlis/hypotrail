@@ -20,7 +20,7 @@ in force, the guidance depth in force or null, the rationale with its origin, an
 file comes from; nothing checks it.
 
 `decide` takes its steps in the order that `hypotrail.core.study_write` gives a writer that has a `request_id` (the checks of the other writers are listed in handbook chapter 04): the arguments and the Study before the lock, then the lock. The arguments (the read sequence value is the library's first argument check, then
-`REQUEST_ID_EMPTY`, the author, that `--read-sequence` is given, the declared agent, that `--artifact` is given, `DECISION_FIELD_EMPTY`, then the ids and the words, then `RATIONALE_REQUIRED`); `STUDY_NOT_FOUND`. Under the lock: the request identity; the stale sequence (`Write.replay_record` runs both); then `CITED_ID_NOT_FOUND`. A refusal appends nothing to
+`REQUEST_ID_EMPTY`, the author, that `--read-sequence` is given, the declared agent, that `--artifact` is given, `DECISION_FIELD_EMPTY`, then the ids and the words); `STUDY_NOT_FOUND`. Under the lock: the request identity; the stale sequence (`Write.replay_record` runs both); then `RATIONALE_REQUIRED`, after the replay, so that a `proxy` record written before it without a `source` still replays; then `CITED_ID_NOT_FOUND`. A refusal appends nothing to
 the write journal. The request identity is shared with the Attempts of the Study (one namespace, `hypotrail.core.requests`): the same `request_id` with
 the same decision (question, option, author, source, cited ids, question id, option id and words; the read sequence is not part of it) returns the recorded decision and writes
 nothing, even when the sequence has moved on; with another decision, or when it names an Attempt, it is `REQUEST_CONFLICT`.
@@ -64,6 +64,7 @@ import contextlib
 from collections.abc import Callable, Collection, Mapping, Sequence
 from functools import partial
 import re
+import unicodedata
 import uuid
 from pathlib import Path
 
@@ -87,6 +88,7 @@ ACCOMPANIED, AUTOMATIC = "accompanied", "automatic"
 ENGINE, PERSON, RULE = "engine", "person", "rule"
 AGENT_FIELDS = ("client", "version", "model", "guide_sha256")
 GUIDE_DIGEST = re.compile(r"[0-9a-f]{64}")
+AGENT_TEXT_LIMIT = 200
 # who declared where the words come from; `authenticated` is false whatever the channel
 CHANNELS = ("panel", "choice", "chat_relayed", "file_relayed", "chat_choice")
 CHOICE, CHAT_RELAYED, FILE_RELAYED = "choice", "chat_relayed", "file_relayed"
@@ -550,8 +552,6 @@ def _decision_input(study, question, option, author, source, cited_ids, question
         if spec is not None:
             evaluator.refuse_protected(spec, stage=STAGE)
     recorded_words = _words(word_inputs, author=author, option=option, option_id=option_id, channel=channel, by=by, source=source)
-    if author == "proxy" and not source:
-        raise _rationale_required()
     spec = layout.read_spec(study)  # a folder that is no Study is refused before a lock file is created in it
     return spec, {
         "question": question, "option": option, "author": author, "source": source, "cited_ids": sorted(set(cited_ids)),
@@ -570,10 +570,16 @@ def _rationale_required() -> InvalidInputError:
 
 
 def _declared_agent(agent: Mapping) -> dict:
-    """The record's `agent`: each value as its client declared it, None when not declared, and `authenticated` false."""
+    """The record's `agent`: each value as its client declared it, None when not declared, and `authenticated` false. A client, version or
+    model that holds a control character or a line separator, or is longer than `AGENT_TEXT_LIMIT` characters, is recorded as not declared:
+    it would forge a line of the audit text, and the agent is only declared, so it never blocks the write."""
     declared = {field: agent.get(field) or None for field in AGENT_FIELDS}
     if any(value is not None and not isinstance(value, str) for value in declared.values()):
         raise _invalid("a declared agent's client, version, model and guide digest are texts")
+    for field in ("client", "version", "model"):
+        value = declared[field]
+        if value is not None and (len(value) > AGENT_TEXT_LIMIT or any(unicodedata.category(each) in ("Cc", "Zl", "Zp") for each in value)):
+            declared[field] = None
     if declared["guide_sha256"] is not None and not GUIDE_DIGEST.fullmatch(declared["guide_sha256"]):
         raise _invalid("the declared digest of the guide file is 64 lowercase hexadecimal characters")
     return {**declared, "authenticated": False}
@@ -586,7 +592,7 @@ def _rationale(wanted: dict) -> dict | None:
     if rationale is None and wanted["words"] is not None:
         rationale = {"origin": PERSON, "texts": list(wanted["words"]["texts"])}
     if rationale is None and wanted["author"] == "proxy":
-        if not wanted["source"]:
+        if not (wanted["source"] or "").strip():
             raise _rationale_required()
         rationale = {"origin": RULE, "texts": [wanted["source"]]}
     return rationale

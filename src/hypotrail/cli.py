@@ -2413,7 +2413,8 @@ def _journey_choice(study, spec, pause, option_id):
 
 
 # What a client declares of the agent that sends a Decision, read from its environment when the Decision is written: never checked
-# against anything, and recorded with `authenticated` false.
+# against anything, and recorded with `authenticated` false. A client, version or model with a control character or a line separator, or
+# longer than 200 characters, is recorded as not declared (`decisions.AGENT_TEXT_LIMIT`).
 AGENT_ENVIRONMENT = {
     "client": "HYPOTRAIL_AGENT_CLIENT",
     "version": "HYPOTRAIL_AGENT_VERSION",
