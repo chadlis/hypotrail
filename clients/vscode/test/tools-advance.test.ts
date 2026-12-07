@@ -177,6 +177,8 @@ test("advance with automatic starts the CLI's automatic advance, at a waiting De
   const confirmation = (prepared as { confirmationMessages: { title: string; message: string } }).confirmationMessages;
   assert.match(confirmation.message, /engine's default/);
   assert.match(confirmation.message, /final test/);
+  assert.match(confirmation.message, /opened once, which cannot be undone/);
+  assert.match(confirmation.message, /not the opening/);
   const text = await invokeAlone(ADVANCE, { study: studies[0], read_sequence: 8, automatic: true });
   assert.deepEqual(text.split("\n").slice(0, -1), [decision, PROGRESS, output.stopped.line, output.to_review.line]);
   assert.deepEqual(lastObject(text), output);
