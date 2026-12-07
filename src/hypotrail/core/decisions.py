@@ -528,7 +528,8 @@ def decide(
         spec, wanted = _decision_input(study, question, option, author, source, cited_ids, question_id, option_id, words, channel, by)
         check_new_request = None
         if question_id == FINAL_TEST_QUESTION and author != "human":
-            # OD-2: the final test is opened by the person, never delegated and never automatic.
+            # The command opens the final test only by the person's Decision; the automatic decision authority's default is recorded
+            # by `journey automatic`, never by a hand-written proxy here.
             raise _invalid("the final test is opened by a human Decision only: --author human")
         if _is_journey_question(question_id):
             evaluator.refuse_protected(spec, stage=STAGE)
