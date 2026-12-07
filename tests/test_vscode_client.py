@@ -13,9 +13,9 @@ import sys
 from pathlib import Path
 
 import pytest
-from conftest import BRANCH_WALK, in_branch_walk
+from conftest import BRANCH_WALK, MODE_MATRIX, in_branch_walk, in_mode_matrix
 from _study_helpers import init_study, run_cli
-from test_parity_plugin_autoload import job_pytest_step, pytest_words
+from test_parity_plugin_autoload import job_pytest_step
 
 ROOT = Path(__file__).resolve().parent.parent
 CLIENT = ROOT / "clients" / "vscode"
@@ -84,7 +84,8 @@ def test_the_manifest_contributes_one_setting_the_learning_layer_on_by_default()
 
 # The job `pytest` as it stood at `main` 62b8c8d, its pytest step since run across workers by pytest-xdist, and since chadlis/hypotrail#285
 # with Node 22, pinned as the client job pins it, and the compiled client, which the run tool's end-to-end test drives. Since
-# chadlis/hypotrail#492 it leaves the branch walk to the job `branch-walk` (`tests/conftest.py`).
+# chadlis/hypotrail#492 it leaves the branch walk to the job `branch-walk`, and since chadlis/hypotrail#633 the matrix of modes to the job
+# `mode-matrix` (`tests/conftest.py`).
 EXACT_SOURCE_CHECKOUT = """\
       - uses: actions/checkout@v4
         with:
@@ -117,13 +118,13 @@ PYTEST_JOB_AT_THE_BASE = """\
         working-directory: clients/vscode
       # Offline: the suite blocks outbound network in every test. No secret is
       # passed, so no live model call can run here (AGENTS.md).
-      # The branch walk runs in the job branch-walk, beside this one (tests/conftest.py).
+      # The branch walk runs in the job branch-walk, and the matrix of modes in the job mode-matrix, beside this one (tests/conftest.py).
       # The report goes to a random name under the runner's temporary folder. It stops only a forgery at a fixed path: the name is in pytest's argv.
       # An earlier step can append PYTEST_PLUGINS or PYTEST_ADDOPTS to $GITHUB_ENV, and either loads a plugin by name, so the
       # pytest and required-tests steps clear them (docs/parity/review-kit.md, Limits).
       - id: junit
         run: echo "path=$RUNNER_TEMP/junit-$(openssl rand -hex 16).xml" >> "$GITHUB_OUTPUT"
-      - run: unset PYTEST_PLUGINS PYTEST_ADDOPTS && uv run --locked --all-extras pytest -p xdist -n auto --dist loadfile -m "not branch_walk" --junitxml "${{ steps.junit.outputs.path }}"
+      - run: unset PYTEST_PLUGINS PYTEST_ADDOPTS && uv run --locked --all-extras pytest -p xdist -n auto --dist loadfile -m "not branch_walk and not mode_matrix" --junitxml "${{ steps.junit.outputs.path }}"
       # Every protected parity test of this job's share passed: none missing, skipped or xfailed (docs/parity/review-kit.md).
       - run: unset PYTEST_PLUGINS PYTEST_ADDOPTS && python3 -I scripts/parity/required_tests.py check --share "not branch_walk" --junit "${{ steps.junit.outputs.path }}"
 """
@@ -139,7 +140,7 @@ def workflow_jobs(text: str) -> dict:
 def test_the_workflow_has_a_second_job_that_sets_up_node_22_and_runs_npm_ci_and_npm_test_in_the_client_and_passes_no_secret():
     text = WORKFLOW.read_text(encoding="utf-8")
     jobs = workflow_jobs(text)
-    assert list(jobs) == ["pytest", "client", "parity-final-signoff", "branch-walk"], list(jobs)
+    assert list(jobs) == ["pytest", "client", "parity-final-signoff", "branch-walk", "mode-matrix"], list(jobs)
     assert list(jobs)[0] == "pytest"
     assert jobs["pytest"].rstrip("\n") + "\n" == PYTEST_JOB_AT_THE_BASE
     second = list(jobs.values())[1]
@@ -201,15 +202,24 @@ def _pytest_marks(job: str) -> list:
     return marks
 
 
+# The `-m` expressions a CI pytest step may give, each with whether it selects a file from the marks `conftest.py` gives it.
+MARK_EXPRESSIONS = {
+    BRANCH_WALK: lambda walk, matrix: walk,
+    f"not {BRANCH_WALK}": lambda walk, matrix: not walk,
+    MODE_MATRIX: lambda walk, matrix: matrix,
+    f"not {BRANCH_WALK} and not {MODE_MATRIX}": lambda walk, matrix: not walk and not matrix,
+}
+
+
 def jobs_running(path: str, text: str) -> list:
-    """The jobs of the workflow `text` that run the test file `path`, by each pytest step's `-m` and the mark `conftest.py` gives."""
-    marked = in_branch_walk(path)
+    """The jobs of the workflow `text` that run the test file `path`, by each pytest step's `-m` and the marks `conftest.py` gives."""
+    marks = (in_branch_walk(path), in_mode_matrix(path))
     running = []
     for name, job in workflow_jobs(text).items():
         for expression in _pytest_marks(job):
-            if expression == "" or (expression == BRANCH_WALK and marked) or (expression == f"not {BRANCH_WALK}" and not marked):
+            if expression == "" or (expression in MARK_EXPRESSIONS and MARK_EXPRESSIONS[expression](*marks)):
                 running.append(name)
-            elif expression not in (BRANCH_WALK, f"not {BRANCH_WALK}"):
+            elif expression not in MARK_EXPRESSIONS:
                 running.append(f"{name} (unread pytest step)")
     return running
 
@@ -234,7 +244,8 @@ def not_in_one_job(text: str, *, collected: dict[str, set[str]] | None = None) -
 def collect_test_files(job: str, *, root: Path = ROOT) -> set[str]:
     """Read the selected file paths from a pytest collection without running the tests."""
     script, workflow_env = job_pytest_step(job)
-    words = pytest_words(script)
+    # The job mode-matrix writes no JUnit report, so its command is read here rather than with the `--junitxml` check of `pytest_words`.
+    words = shlex.split(script[script.index(" pytest ") + 1:])
     marker = words[words.index("-m") + 1]
     env = {**os.environ, **workflow_env}
     env.pop("PYTEST_PLUGINS", None)
@@ -248,26 +259,29 @@ def collect_test_files(job: str, *, root: Path = ROOT) -> set[str]:
 
 
 def test_every_test_file_runs_in_exactly_one_ci_job():
-    """The branch walk runs in its own job beside `pytest`: no test file may run in neither, nor in both."""
+    """The branch walk and the matrix of modes run in their own jobs beside `pytest`: no test file may run in none, nor in two."""
     text = WORKFLOW.read_text(encoding="utf-8")
     files = suite_files()
-    assert len(files) > 200 and any(in_branch_walk(name) for name in files)
+    assert len(files) > 200 and any(in_branch_walk(name) for name in files) and any(in_mode_matrix(name) for name in files)
     assert not_in_one_job(text) == {}
-    collected = {job: collect_test_files(job) for job in ("pytest", "branch-walk")}
+    collected = {job: collect_test_files(job) for job in ("pytest", "branch-walk", "mode-matrix")}
     assert not_in_one_job(text, collected=collected) == {}
     walk = next(name for name in files if in_branch_walk(name))
+    matrix = next(name for name in files if in_mode_matrix(name))
     assert jobs_running(walk, text) == ["branch-walk"] and jobs_running("tests/test_repo_rules.py", text) == ["pytest"]
+    assert jobs_running(matrix, text) == ["mode-matrix"]
 
 
 def test_the_one_job_check_detects_files_collected_in_the_wrong_job():
     text = WORKFLOW.read_text(encoding="utf-8")
     files = suite_files()
-    ordinary = {name for name in files if not in_branch_walk(name)}
-    walk = set(files) - ordinary
+    ordinary = {name for name in files if not in_branch_walk(name) and not in_mode_matrix(name)}
+    walk = {name for name in files if in_branch_walk(name)}
+    matrix = {name for name in files if in_mode_matrix(name)}
     missing = "tests/test_repo_rules.py"
     moved = "tests/test_vscode_client.py"
     shared = "tests/test_handbook.py"
-    collected = {"pytest": ordinary - {missing, moved}, "branch-walk": walk | {moved, shared}}
+    collected = {"pytest": ordinary - {missing, moved}, "branch-walk": walk | {moved, shared}, "mode-matrix": matrix}
     assert not_in_one_job(text, collected=collected) == {
         shared: ["pytest", "branch-walk"],
         missing: [],
@@ -304,8 +318,11 @@ def test_collection_honors_the_workflow_jobs_environment(tmp_path, monkeypatch):
 @pytest.mark.parametrize("change, file, jobs", [
     # Without the job branch-walk the walk runs nowhere; without the deselection it runs twice.
     (lambda text: text.split("\n  branch-walk:\n")[0], "tests/test_parity_branch_trunk.py", []),
-    (lambda text: text.replace(' -m "not branch_walk"', ""), "tests/test_parity_branch_trunk.py", ["pytest", "branch-walk"]),
+    (lambda text: text.replace(' -m "not branch_walk and not mode_matrix"', ""), "tests/test_parity_branch_trunk.py", ["pytest", "branch-walk"]),
     (lambda text: text.replace("-m branch_walk", '-m "not branch_walk"'), "tests/test_repo_rules.py", ["pytest", "branch-walk"]),
+    # The same for the matrix of modes and its job mode-matrix.
+    (lambda text: text.split("\n  mode-matrix:\n")[0], "tests/test_mode_matrix_alternatives.py", []),
+    (lambda text: text.replace(' and not mode_matrix"', '"'), "tests/test_mode_matrix_alternatives.py", ["pytest", "mode-matrix"]),
 ])
 def test_a_planted_workflow_runs_a_test_file_in_no_job_or_in_two(change, file, jobs):
     assert jobs_running(file, change(WORKFLOW.read_text(encoding="utf-8"))) == jobs
