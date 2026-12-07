@@ -10,7 +10,8 @@ import pytest
 from _journey_states import KILL, KILL_AT, KILLED_EXIT
 from _parity_late_walk import answer, late_walk_study, read_pause
 from _study_helpers import run_json
-from test_final_test_gate import _development_study
+from test_final_test_gate import OPTION, QUESTION, _development_study
+from test_final_test_gate import pause as final_test_pause
 
 from hypotrail.core import decisions, write_journal
 from hypotrail.core import journey as guide
@@ -142,6 +143,14 @@ def test_a_hand_written_proxy_never_opens_the_final_test_even_in_an_automatic_st
             "--read-sequence", write_journal.write_sequence(study),
         )
         assert code == 2 and payload["error"]["code"] in ("INVALID_ARGUMENTS", "OPTION_NOT_OFFERED"), payload
+        # At the final test's own pause too, where only the author is wrong.
+        with pytest.raises(HypotrailError) as refused:
+            decisions.decide(
+                study, question=QUESTION, option=OPTION, author="proxy", source=source, cited_ids=[layout.read_spec(study)["revision"]],
+                request_id=f"hand-written-at-the-pause-{len(source)}", read_sequence=write_journal.write_sequence(study),
+                question_id="journey:final_test", option_id="continue", words=[], journey_pause=final_test_pause,
+            )
+        assert refused.value.code == "INVALID_ARGUMENTS"
     assert files(study) == before
     assert final_test.opening(study, layout.read_spec(study), {"final_test": {"opened_in_walk": True}}) is None
 
