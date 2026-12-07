@@ -131,8 +131,10 @@ def _read_memberships(path: Path, pin: dict) -> bytes:
     return raw
 
 
-def init_study(workload: str, study: Path, examples: Path, memberships_file: Path | None, *, automation: str | None = None) -> dict:
-    """Check the declaration and private input before creating revision one."""
+def init_study(
+    workload: str, study: Path, examples: Path, memberships_file: Path | None, *, automation: str | None = None, axes: dict | None = None,
+) -> dict:
+    """Check the declaration and private input before creating revision one; `axes` is the decision authority and the guidance depth chosen."""
     if memberships_file is None:
         raise study_write.invalid_arguments("Give --memberships-file for the tabular Workload.", study_write.INIT)
     study = _outside_git(study)
@@ -199,6 +201,13 @@ def init_study(workload: str, study: Path, examples: Path, memberships_file: Pat
             spec["artifacts"].append(revisions.artifact_entry(
                 study, "automation", None, "artifacts/journey-automation.json", canonical.dumps({"mode": automation}),
                 media_type="application/json", role=AUTOMATION_ROLE,
+            ))
+        if axes is not None:
+            from ...core.decisions import AXES_ROLE
+
+            spec["artifacts"].append(revisions.artifact_entry(
+                study, "axes", None, "artifacts/journey-axes.json", canonical.dumps(axes),
+                media_type="application/json", role=AXES_ROLE,
             ))
         spec["revision"] = canonical.digest({key: value for key, value in spec.items() if key not in ("revision", "study_id")})
         contracts.validate(spec)

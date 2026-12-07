@@ -704,3 +704,27 @@ def test_the_deliverables_are_written_from_the_chat_after_the_final_test_is_open
     section = guide().split("## 15. Deliverables at any step\n", 1)[1].split("\n## ", 1)[0]
     assert "The opened final test does not stop these writes." in section
     assert "outside the chat" not in section and "refuses because the final test is opened" not in section
+
+
+def test_the_first_message_offers_the_decision_authority_and_the_guidance_depth_and_a_change_is_the_person_s_recorded_act():
+    """D-981 item D5: "the mode lives in the Study, chosen at creation, changed by a recorded act"."""
+    section = folded(guide().split("## 3. The steps and the pauses, and only these\n", 1)[1].split("\n## ", 1)[0])
+    first = section.split("On the first message of a session, offer how the journey is taken:", 1)[1].split("\n- ", 1)[0]
+    assert '`part` "audit" and `since` set to the Write sequence just read' in first
+    assert "**decision authority**" in first and "**guidance depth**" in first
+    for value in ("`accompanied`", "`automatic`", "`junior`", "`senior`"):
+        assert value in first, value
+    assert "changes nothing else yet" in first  # what automatic and senior do beyond the record comes later (#629 to #632)
+    change = section.split("When the person asks to take the decisions over", 1)[1]
+    assert 'call `hypotrail_answer` with `pause_id` "decision_authority" and `option_id` "accompanied"' in change
+    assert 'when they ask to hand the decisions back, with `option_id` "automatic"' in change
+    assert '`pause_id` "guidance_depth"' in change
+    assert "`words`, the person's message whole and unchanged" in change
+    assert "Never change either without the person's own words" in change
+
+
+def test_handing_the_decisions_back_is_told_apart_from_delegating_one_pause():
+    section = folded(guide().split("## 3. The steps and the pauses, and only these\n", 1)[1].split("\n## ", 1)[0])
+    assert "Handing the decisions back changes the decision authority for the rest of the Study and runs nothing" in section
+    assert "it is not a delegation of the current pause, which follows the delegation rule under \"Recording the answer\"" in section
+    assert "which today only a Study created automatic records" in section

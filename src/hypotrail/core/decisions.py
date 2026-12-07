@@ -15,7 +15,8 @@ own `write_sequence`, the position of the `begin` entry of the command that reco
 and of the option chosen, checked against the offered Comparison options or the ranking review's verdict; and `words`, the person's texts kept whole with the
 channel and `by` label its caller declared and `authenticated` false, never read by a check. Each is null when not given. `decide` writes
 `decision/3` (`DecisionRecordV3`), which adds its provenance (`PROVENANCE_FIELDS`), declared and never authenticated: the decision authority
-in force, the guidance depth in force or null, the rationale with its origin, and the agent its client declared. A `decision/1` or
+(`accompanied` for a `human` Decision, else the one in force), the guidance depth in force or null, the rationale with its origin, and the
+agent its client declared. Both axes in force are read by `axes_in_force`. A `decision/1` or
 `decision/2` record stays as it was written. Words with the channel `file_relayed` need a `source` that is not empty, which names the outside act the
 file comes from; nothing checks it.
 
@@ -68,10 +69,10 @@ import unicodedata
 import uuid
 from pathlib import Path
 
-from hypotrail.core import artifacts, contracts, deviations, evaluator, exposure, ranking_reviews, requests, revisions, study_write, write_journal  # `deviations` imports this module too: each uses the other only when called
+from hypotrail.core import artifacts, canonical, contracts, deviations, evaluator, exposure, ranking_reviews, requests, revisions, study_write, write_journal  # `deviations` imports this module too: each uses the other only when called
 from hypotrail.core import explorations
 from hypotrail.core import study as layout
-from hypotrail.core.errors import InvalidInputError
+from hypotrail.core.errors import IntegrityError, InvalidInputError
 
 DECISIONS_DIR = "decisions"
 STAGE = "decision"
@@ -84,6 +85,17 @@ SCHEMA_VERSION = "decision/3"
 # declared on the repeat, and a `decision/1` or `decision/2` record, which holds none of these keys, reads as declaring none.
 PROVENANCE_FIELDS = ("decision_authority", "guidance_depth", "rationale", "agent")
 ACCOMPANIED, AUTOMATIC = "accompanied", "automatic"
+JUNIOR, SENIOR = "junior", "senior"
+# The two interaction axes of a tabular Study (ADR 0012, point 3), each with its values. `init` stores the ones it is given in the Study
+# artifact of the role `AXES_ROLE`; the person changes one by a Decision whose question id is the axis after `AXIS_QUESTION_PREFIX`,
+# recorded only through `journey answer`, and the latest of them is the value in force.
+AXES = {"decision_authority": (ACCOMPANIED, AUTOMATIC), "guidance_depth": (JUNIOR, SENIOR)}
+AXES_ROLE = "journey_axes"
+AXIS_QUESTION_PREFIX = "interaction:"
+AXIS_QUESTIONS = {
+    "decision_authority": "Who takes the Decisions of this Study's journey from now on: the person (accompanied) or the agent (automatic)?",
+    "guidance_depth": "How much does the chat teach along this Study's journey from now on: junior or senior?",
+}
 # Where a rationale comes from: the engine's reason for its default, the person's words, or the stated rule a proxy was chosen by.
 ENGINE, PERSON, RULE = "engine", "person", "rule"
 AGENT_FIELDS = ("client", "version", "model", "guide_sha256")
@@ -616,11 +628,35 @@ def provenance_text(record: Mapping) -> str:
     )
 
 
-def _authority(study: Path, spec) -> str:
-    """The decision authority in force: `automatic` when the Study records an automation setting, else `accompanied`."""
+def axes_in_force(study, spec) -> dict:
+    """`{decision_authority, guidance_depth}` in force: the latest act that changed each, else what `init` stored, else `automatic` for a
+    Study that records an automation setting (`init --automation`) or `accompanied`, and no guidance depth (null)."""
     from .journey import automation_mode
 
-    return AUTOMATIC if automation_mode(study, spec) is not None else ACCOMPANIED
+    study = Path(study)
+    ref = next((item["ref"] for item in spec["artifacts"] if item["ref"]["role"] == AXES_ROLE), None)
+    stored = canonical.loads(artifacts.read_verified(study, ref)) if ref is not None else {}
+    found = {
+        "decision_authority": stored.get("decision_authority") or (AUTOMATIC if automation_mode(study, spec) is not None else ACCOMPANIED),
+        "guidance_depth": stored.get("guidance_depth"),
+    }
+    for record in records(study):
+        axis = (record.get("question_id") or "").removeprefix(AXIS_QUESTION_PREFIX)
+        if record.get("question_id") == AXIS_QUESTION_PREFIX + axis and axis in AXES:
+            found[axis] = record["option_id"]
+    for axis, value in found.items():
+        if value is not None and value not in AXES[axis]:
+            raise IntegrityError("ARTIFACT_INTEGRITY", f"The Study stores an unknown {axis.replace('_', ' ')}.", stage="artifact")
+    return found
+
+
+def axis_answer(axis: str, value: str, words: Sequence[str], spec) -> dict:
+    """The Decision that changes one axis to `value`, in the person's words relayed by the chat, citing the Study's revision."""
+    return {
+        "question": AXIS_QUESTIONS[axis], "option": value, "author": "human", "source": None, "cited_ids": [spec["revision"]],
+        "question_id": AXIS_QUESTION_PREFIX + axis, "option_id": value,
+        "words": {"texts": list(words), "channel": CHAT_RELAYED, "by": None, "authenticated": False},
+    }
 
 
 def _decide_locked(
@@ -662,6 +698,7 @@ def _decide_locked(
         _check_journey_reply(study, spec, wanted, journey_pause, journey_choice)
     if wanted["question_id"] == ranking_reviews.QUESTION_ID:
         ranking_reviews.require_confirmation(study, spec, wanted)
+    axes = axes_in_force(study, spec)
     decision_id = str(uuid.uuid4())
     five = {field: wanted[field] for field in ("question", "option", "author", "source", "cited_ids")}
     record = {
@@ -676,8 +713,9 @@ def _decide_locked(
         "question_id": wanted["question_id"],
         "option_id": wanted["option_id"],
         "words": wanted["words"],
-        "decision_authority": _authority(study, spec),
-        "guidance_depth": None,  # no Study stores a guidance depth yet (chadlis/hypotrail#628)
+        # A Decision the person took is `accompanied` whatever the Study's setting: only a `proxy` Decision keeps the authority in force.
+        "decision_authority": ACCOMPANIED if wanted["author"] == "human" else axes["decision_authority"],
+        "guidance_depth": axes["guidance_depth"],
         "rationale": rationale,
         "agent": agent,
     }

@@ -134,6 +134,8 @@ def test_since_keeps_the_lines_of_the_writes_that_ended_after_it(study):
 def test_the_audit_gives_the_automation_mode_the_study_recorded_and_null_for_a_study_created_without_one(study, tmp_path, monkeypatch):
     plain, _ = _development_study(tmp_path / "plain", monkeypatch)
     assert (audit(study).get("automation_mode", "absent"), audit(plain).get("automation_mode", "absent")) == ("until_final_test", None)
+    in_force = [(audit(each).get("decision_authority"), audit(each).get("guidance_depth", "absent")) for each in (study, plain)]
+    assert in_force == [("automatic", None), ("accompanied", None)]
     texts = [run_cli("journey", "--study", each, "--part", "audit")[1].splitlines()[0] for each in (study, plain)]
     assert texts == ["Automation mode: until_final_test", "Automation mode: none recorded"]
 
@@ -161,7 +163,7 @@ def test_the_audit_tells_a_proxy_default_waiting_for_review_from_the_human_decis
     assert (human["decision_id"], human["author"], human["level"], human["channel"]) == (recorded["decision_id"], "human", "relayed", "chat_relayed")
     assert human["words"] == ["I reviewed this default and keep it."] and human["automation_review"] is None
     assert defaults[0]["decision_id"] in human["cited_ids"] and human["question_id"] == defaults[0]["question_id"]
-    assert (human["authority"], human["rationale"]) == ("automatic", {"origin": "person", "texts": ["I reviewed this default and keep it."]})
+    assert (human["authority"], human["rationale"]) == ("accompanied", {"origin": "person", "texts": ["I reviewed this default and keep it."]})
 
 
 def test_the_audit_gives_the_agent_the_client_declared_and_says_it_is_not_authenticated(study, monkeypatch):
@@ -176,7 +178,7 @@ def test_the_audit_gives_the_agent_the_client_declared_and_says_it_is_not_authen
     code, out, err = run_cli("journey", "--study", study, "--part", "audit")
     assert code == 0, err
     assert out.splitlines()[-1] == (
-        "    Provenance: decision authority automatic, guidance depth not declared, rationale in the person's words; agent declared, "
+        "    Provenance: decision authority accompanied, guidance depth not declared, rationale in the person's words; agent declared, "
         f"not authenticated: client vscode, version 0.0.1, model not declared, guide sha256 {'cd' * 32}"
     )
 

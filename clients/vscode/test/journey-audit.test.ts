@@ -61,3 +61,12 @@ test("an audit page refuses a since that is not a Write sequence without startin
   }
   assert.equal(calls.length, 0);
 });
+
+test("the audit read relays the decision authority and the guidance depth in force, with no line after the given since", async (t) => {
+  const { studies: [study] } = workspace(t, ["study"]);
+  recorder(t, exit(0, JSON.stringify({
+    ok: true, schema_version: "journey/1", write_sequence: 4, automation_mode: null, decision_authority: "accompanied", guidance_depth: null, audit: [],
+  })));
+  const [, body] = (await invokeAlone(READ, { study, part: "audit", since: 4 })).split("\n");
+  assert.deepEqual(JSON.parse(body), { write_sequence: 4, automation_mode: null, decision_authority: "accompanied", guidance_depth: null, audit: [] });
+});

@@ -96,6 +96,13 @@ function restatedMoment(message: string): string {
   return pair !== undefined && !inner.includes(pair[0]) && !inner.includes(pair[1]) ? stripSpaces(inner) : moment;
 }
 
+// The two axes the person changes by an act in their own words (`AXES` of `src/hypotrail/core/decisions.py`): `pause_id` names the
+// axis and `option_id` its new value. No pause is read: the CLI checks the value in force under its writer lock.
+const AXES: Record<string, { name: string; values: string[] }> = {
+  decision_authority: { name: "Decision authority", values: ["accompanied", "automatic"] },
+  guidance_depth: { name: "Guidance depth", values: ["junior", "senior"] },
+};
+
 const finalTestUnconfirmed = { code: "FINAL_TEST_NOT_CONFIRMED", message: "The final test was not confirmed." };
 
 function validWords(words: unknown): words is string[] | undefined {
@@ -133,6 +140,7 @@ type Ready = {
   momentMessage?: string;
   guided: boolean;
   delegated?: boolean;
+  axis?: boolean;
   readSequence: number;
 };
 
@@ -145,6 +153,7 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   }
   const { delegated } = input;
   if (delegated !== undefined && typeof delegated !== "boolean") return badArgument;
+  if (typeof input.pause_id === "string" && Object.hasOwn(AXES, input.pause_id)) return axisChange(study, input);
   const current = await readJourney(ROOT, study, "pause", "current", undefined, undefined, delegated === true);
   if (current.outcome !== "success") return fromCli(current, false);
   const { pause_id, option_id, value_id, words, restatement, moment_message, read_sequence } = input;
@@ -220,7 +229,23 @@ async function check(input: AnswerInput): Promise<Ready | Refusal> {
   };
 }
 
+function axisChange(study: string, input: AnswerInput): Ready | Refusal {
+  const axis = AXES[input.pause_id as string];
+  const { option_id, words, read_sequence } = input;
+  if (input.value_id !== undefined || input.restatement !== undefined || input.moment_message !== undefined || input.delegated !== undefined
+      || words === undefined || !validWords(words) || !words.some((word) => stripSpaces(word) !== "") || !nonempty(option_id)
+      || typeof read_sequence !== "number" || !Number.isSafeInteger(read_sequence) || read_sequence < 0) {
+    return { code: "ARGUMENTS_NOT_VALID", message: "Give the new value and the person's words, whole and unchanged." };
+  }
+  if (!axis.values.includes(option_id)) return { code: "OPTION_NOT_OFFERED", message: `The ${axis.name.toLowerCase()} is one of ${axis.values.join(", ")}.` };
+  return {
+    study, pause: {}, steps: [], label: `${axis.name}: ${option_id}`, pauseId: input.pause_id as string, optionId: option_id, words,
+    guided: false, axis: true, readSequence: read_sequence,
+  };
+}
+
 function where(ready: Ready): string {
+  if (ready.axis) return "How the journey is taken";
   const position = object(ready.pause.position);
   const name = ready.steps.find((step) => step.step === ready.pauseId)?.name;
   return position && nonempty(name) ? `Step ${position.n}/${position.total} · ${name}` : "Current step";
@@ -228,6 +253,7 @@ function where(ready: Ready): string {
 
 // What is recorded, below the step: the value's words, marked when the guide wrote them, the person's answer and its level.
 function recordedLines(ready: Ready): string[] {
+  if (ready.axis) return [ready.label, ...(ready.words ?? []), levelLine(true)];
   const statement = ready.restatement ?? (text(object(ready.pause.value)?.words) || text(ready.pause.question));
   return [statement, ...(ready.guided ? [GUIDE_PROVENANCE] : []), ...(ready.words ?? [ready.label]),
     levelLine(ready.words !== undefined, ready.delegated)];
