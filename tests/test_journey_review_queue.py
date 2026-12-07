@@ -101,6 +101,7 @@ def test_each_default_of_the_queue_is_reviewed_from_the_pause_with_its_count_and
         assert pause["review_queue"]["count"] == remaining
         assert pause["review_queue"]["line"].startswith(f"Decisions to review ({remaining}): ")
         assert pause["review_reason"] == waiting[0]["rationale"]["texts"][0]
+        assert "no_longer_applies" not in pause  # every step still holds its default
         if pause["id"] == "final_test":
             assert "cannot be undone" in pause["change_note"]
             before = files(study)
@@ -184,3 +185,21 @@ def test_a_changed_model_choice_after_the_opening_is_redone_to_the_end_by_the_au
     assert concluded[-1]["option_id"] == "keep_baseline"
     waiting = [item["decision_id"] for item in pause_read(study)["automation"]["to_review"]]
     assert concluded[-1]["decision_id"] in waiting and replaced["conclusion"]["decision_id"] not in waiting
+    # The reference is chosen: the conclusion's review offers no verdict that adopts the model.
+    review = adopt_until(study, "conclusion")["pause"]
+    assert review["value"]["id"] == "keep_baseline"
+    assert [option["id"] for option in review["choice_options"]] == ["inconclusive"]
+
+
+def test_a_default_whose_step_a_change_reopened_is_reviewed_as_no_longer_applying_and_offers_no_value_it_cannot_read(study):
+    read = adopt_until(study, "error_metric")
+    change(study, read, "rmse", "I want the root mean squared error.", "change-measure")
+    opening = adopt_until(study, "final_test")["pause"]
+    assert "no longer applies" in (opening.get("no_longer_applies") or "")
+    conclusion = adopt_until(study, "conclusion")
+    pause = conclusion["pause"]
+    assert "no longer applies" in (pause.get("no_longer_applies") or "")
+    # The conclusion step is not done, so no other verdict can be read back: none is offered.
+    assert pause["choice_options"] == []
+    code, refusal, _ = answer(study, conclusion, "It is inconclusive.", "refused-verdict", "--value", "inconclusive")
+    assert code == 2 and refusal["error"]["code"] == "OPTION_NOT_OFFERED", refusal

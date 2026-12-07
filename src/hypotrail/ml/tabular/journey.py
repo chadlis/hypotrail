@@ -903,7 +903,9 @@ def read(
                 review_row = next(row for row in steps["list"] if row["step"] == review_step)
                 proxy = waiting[0]
                 revision_id = spec["revision"]
-                alternatives = _automatic_review_alternatives(study, spec, declaration, journal, proxy, copy)
+                alternatives = _automatic_review_alternatives(
+                    study, spec, declaration, journal, proxy, copy, step_done=review_row["state"] == "done",
+                )
                 review = {
                     "restatement": words["automatic_review"].format(decision=names.get(review_step, review_step)),
                     "review": True, "cited_ids": [proxy["decision_id"]], **alternatives,
@@ -918,6 +920,9 @@ def read(
                 pause["review_reason"] = ((proxy.get("rationale") or {}).get("texts") or [None])[0]
                 if review_step == _FINAL_TEST:
                     pause["change_note"] = FINAL_TEST_REVIEW_NOTE
+                if proxy["decision_id"] not in guide.held_decisions(steps["list"], decisions.history(study)):
+                    # Its step no longer holds it (the audit's `step_applies` false): it still waits, and the pause says so.
+                    pause["no_longer_applies"] = REVIEW_NO_LONGER_APPLIES
             elif part == "pause" and step == step_ids[0] and value is not None:
                 proxy = waiting[0]
                 if step == _MODEL_CHOICE:
@@ -1044,7 +1049,7 @@ def _review_measure(study, declaration) -> str:
     return error_measure(declaration, spoken["option_id"] if spoken is not None else None)
 
 
-def _automatic_review_alternatives(study, spec, declaration, journal, proxy, copy) -> guide.PauseContext:
+def _automatic_review_alternatives(study, spec, declaration, journal, proxy, copy, *, step_done: bool = True) -> guide.PauseContext:
     step = proxy["question_id"].removeprefix("journey:")
     selected = proxy["option_id"]
     if step == _MODEL_CHOICE:
@@ -1070,6 +1075,8 @@ def _automatic_review_alternatives(study, spec, declaration, journal, proxy, cop
             for name in (late.LINEAR, *variants, late.BASELINE) if name != selected
         ]}
     if step == _CONCLUSION:
+        if not step_done:
+            return {}  # another verdict is read back only while the conclusion step is done
         from . import comparison_steps as late
 
         # After the reference was chosen, the adopting verdict is not offered, as at the conclusion's own pause.
@@ -2401,6 +2408,11 @@ def automatic_decision_rationale() -> str:
 # The opening of the final test is reviewed in the person's words, never undone.
 FINAL_TEST_REVIEW_NOTE = ("The final test was opened once, which cannot be undone: you can adopt this decision in your own words, "
                           "not change it. A change of an earlier decision is labelled \"after the final test\".")
+
+
+# A waiting default whose step no longer holds it, because a later change reopened that step.
+REVIEW_NO_LONGER_APPLIES = ("This default no longer applies: a later change reopened its step. "
+                            "Adopting it records your words about it and does not make it apply again.")
 
 
 def review_queue_line(waiting: Sequence[Mapping]) -> str:
