@@ -972,6 +972,8 @@ def read(
                 "segments": card_fold.segments(fold_lines)}
     if delegation and pause is not None:
         pause["delegable"] = step == "current" and value is None and guide.can_delegate(pause)
+    if pause is not None and decisions.axes_in_force(study, spec)["guidance_depth"] == decisions.SENIOR:
+        pause = _senior(pause)
     return {
         "schema_version": "journey/1",
         "language": language,
@@ -1129,6 +1131,14 @@ def _discover_digest(declaration, copy) -> list[str]:
         zero["discover_prefix"] + counted, card["sealed"], target,
         card["explanation"].format(sample_rows_in_words=rows_in_words),
     ]
+
+
+def _senior(pause: dict) -> dict:
+    """The pause as the senior guidance depth serves it: without the data card fold and without "Explain first" among its options,
+    each removed whole, every other text the junior's unchanged; `guidance_depth` tells the guide to leave out its own teaching texts."""
+    kept = {key: value for key, value in pause.items() if key != "data_card_fold"}
+    kept["options"] = [option for option in pause["options"] if option["id"] != "explain"]
+    return {**kept, "guidance_depth": decisions.SENIOR}
 
 
 def _data_card_fold(spec, workload, declaration, copy, facts) -> dict:

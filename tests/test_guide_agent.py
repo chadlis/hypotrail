@@ -740,3 +740,24 @@ def test_handing_the_decisions_back_is_told_apart_from_delegating_one_pause():
     assert "Handing the decisions back changes the decision authority for the rest of the Study and runs nothing" in section
     assert "it is not a delegation of the current pause, which follows the delegation rule under \"Recording the answer\"" in section
     assert "the agent takes the decisions with the engine's defaults, the opening of the final test and the conclusion included" in section
+
+
+def test_under_the_senior_guidance_depth_the_guide_adds_no_criterion_bullets_and_shows_no_data_card_and_explains_only_when_asked():
+    """D-981 item D4: "the senior guidance depth removes teaching layers and rewords no engine text". The pause read says the
+    guidance depth with its `guidance_depth` "senior"; the three bullets are the guide's own, so the guide is the one that leaves them out."""
+    instructions = folded(guide())
+    assert (
+        'At the success criterion pause, unless the pause has `guidance_depth` "senior", after the relayed texts, add these three bullets, '
+        "in these words and without a figure:"
+    ) in instructions
+    assert (
+        'When the pause has `guidance_depth` "senior" it has no `data_card_fold`: show no data card and no summary of it, and give '
+        "that line after the digest instead."
+    ) in instructions
+    assert (
+        'A pause with `guidance_depth` "senior" offers no "Explain first": relay `explain` word for word only when the person asks '
+        "for an explanation, then show the block and ask again."
+    ) in instructions
+    first = instructions.split("On the first message of a session, offer how the journey is taken:", 1)[1].split(" - ", 1)[0]
+    assert "a change of guidance depth applies from the next read" in first
+    assert "`senior`: no data card, no \"Explain first\" offered and no added bullets" in first
