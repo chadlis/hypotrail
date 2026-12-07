@@ -17,7 +17,7 @@ The values are frozen in the file at the Write sequence it was written from, so 
 new one before it writes (`command.publish_delivery`).
 """
 
-from hypotrail.report import frames, lesson
+from hypotrail.report import decisions_chapter, frames, lesson
 from hypotrail.report.marimo import Cell, literal, markdown, source
 
 SETUP = Cell("import json\n\nimport marimo as mo", (), ("json", "mo"))
@@ -130,19 +130,33 @@ def _steps(journey: dict, copy: dict) -> dict:
     return found
 
 
-def render_notebook(journey: dict, copy: dict, data: dict | None) -> tuple[bytes, set[str]]:
+def _decisions() -> list[Cell]:
+    """The Decisions chapter: every Decision as a DataFrame, then the engine defaults waiting for review."""
+    chapter = decisions_chapter
+    return [
+        markdown(f"## {chapter.TITLE}\n\n{chapter.INTRO}"),
+        Cell('DECISIONS = pd.DataFrame(STUDY["decisions"]["rows"])\n'
+             f'DECISIONS if len(DECISIONS) else mo.md({chapter.NONE_RECORDED!r})', ("STUDY", "mo", "pd"), ("DECISIONS",)),
+        markdown(f"### {chapter.QUEUE_TITLE}\n\n{chapter.QUEUE_INTRO}"),
+        Cell('REVIEW_QUEUE = pd.DataFrame(STUDY["decisions"]["waiting"])\n'
+             f'REVIEW_QUEUE if len(REVIEW_QUEUE) else mo.md({chapter.NONE_WAITING!r})', ("STUDY", "mo", "pd"), ("REVIEW_QUEUE",)),
+    ]
+
+
+def render_notebook(journey: dict, copy: dict, data: dict | None, audit: dict | None = None) -> tuple[bytes, set[str]]:
     """The Study notebook at the read's Write sequence, and the record ids it cites.
 
     Each step the Study has reached gets its explanation and, for each of its questions, the recorded rows as a pandas
     DataFrame and an Altair chart; a chapter not reached yet says so. Written again after each step, it fills in as
-    the Journey goes."""
+    the Journey goes. With the audit read taken at the same Write sequence, the Decisions chapter follows the conclusion."""
     cited = set()
     chapters = lesson.chapters(journey, copy, cited)
     steps = _steps(journey, copy)
     title = copy["report"].get("surfaces", {}).get("notebook") or "Generated notebook"
     where = lesson.progress(journey)
     frozen = {"write_sequence": journey["write_sequence"], "values": _values(journey), "data": _data(data),
-              "progress": where, "steps": steps}
+              "progress": where, "steps": steps,
+              **({"decisions": decisions_chapter.rows(audit, journey)} if audit is not None else {})}
     cells = [
         NOTEBOOK_SETUP,
         markdown(f"# {title}\n\n{where}\n\nThe values below are frozen at Write sequence {journey['write_sequence']} "
@@ -177,6 +191,8 @@ def render_notebook(journey: dict, copy: dict, data: dict | None) -> tuple[bytes
                       for index in range(len(steps[step]["questions"]))]
     if closing := lesson.closing(journey, copy, cited):
         cells.append(Cell(f"mo.Html({closing!r})", ("mo",), hide_code=True))
+    if audit is not None:
+        cells += _decisions()
     cells += [
         markdown("## The cited values\n\nEach value the steps cite, with the record it comes from. "
                  "`VALUES` holds them as a DataFrame for your own cells."),

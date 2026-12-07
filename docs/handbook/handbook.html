@@ -2697,6 +2697,7 @@ uv run python -m hypotrail report --study runs/chinook --out runs/chinook-report
 <p>The lesson uses the Study's recorded Journey and cited evidence at the requested Write sequence. The output is a self-contained HTML page with the guided reading. Held-out evidence comes from recorded aggregates. A direct lesson report records an Exposure if the final test has opened or the lesson cites the final Comparison. The guarded run tool refuses a delivery from an opened final test.</p>
 <pre><code>uv run python -m hypotrail report --study DIR --lesson --out FILE --read-sequence N</code></pre>
 <p>Keep the output outside the Study. A successful Write records the lesson's file name and digest in its delivery receipt.</p>
+<p>The lesson page and the Study notebook (<code>--notebook</code>) end with a Decisions chapter, written from the audit read (<code>journey --part audit</code>) at the same Write sequence: for each Decision, in write order, its author and the agent its client declared, marked as declared and not authenticated; its step and option; its rationale and the rationale's origin; its decision authority and guidance depth. Each row gives the write sequence and the Decision id of its record. A value the record does not hold, as in a <code>decision/1</code> or <code>decision/2</code> record or a guidance depth the Study did not declare, reads "not recorded". The engine defaults still in the automation review queue follow in a table of their own.</p>
 </div>
 
 <p class="sub2">Handoff pack for an accompanied Journey</p>

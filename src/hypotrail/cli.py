@@ -1036,7 +1036,7 @@ def _report_command(args) -> int:
     from hypotrail.report import command
 
     if args.lesson or args.handoff or args.notebook or args.workbench:
-        from hypotrail.core import artifacts, canonical, decisions, write_journal
+        from hypotrail.core import artifacts, audit, canonical, decisions, write_journal
         from hypotrail.core import study as layout
         from hypotrail.ml.tabular import final_test, journey
         from hypotrail.report import handoff, lesson, notebook
@@ -1064,6 +1064,9 @@ def _report_command(args) -> int:
                                       "decisions": decisions.history(args.study)}
             else:
                 reads["journey"]["lesson_opened"] = opened
+            if kind in ("lesson", "notebook"):
+                # The Decisions chapter's read, checked against the Write sequence with the others.
+                reads["audit"] = audit.read(args.study)
             return reads
 
         def basis(spec):
@@ -1072,8 +1075,8 @@ def _report_command(args) -> int:
 
         renderers = {
             "handoff": handoff.render,
-            "lesson": lambda reads: lesson.render(reads["journey"], journey.lesson_catalog()),
-            "notebook": lambda reads: notebook.render_notebook(reads["journey"], journey.lesson_catalog(), reads["data"]),
+            "lesson": lambda reads: lesson.render(reads["journey"], journey.lesson_catalog(), reads["audit"]),
+            "notebook": lambda reads: notebook.render_notebook(reads["journey"], journey.lesson_catalog(), reads["data"], reads["audit"]),
             "workbench": lambda reads: notebook.render_workbench(reads["journey"], reads["whatif"].get("whatif"), journey.lesson_catalog()),
         }
         result = command.publish_delivery(
