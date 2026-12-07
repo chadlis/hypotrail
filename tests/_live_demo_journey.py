@@ -121,9 +121,11 @@ def walk(tmp_path, monkeypatch, priced, spec, authority, depth):
         assert [button for _, button in person.modals] == ["Record", "Open the final test", "Record"]
     assert guide.tool_names == GUIDE_TOOLS
     # The final test's sealed rows reach nothing the guide is shown before the final test is opened.
+    # The automatic advance opens it inside one call, so under that authority only what comes before the first one is checked.
     opening = next(
         index for index, entry in enumerate(transcript)
-        if entry.get("tool") == "hypotrail_advance" or (entry.get("tool") == "hypotrail_answer" and entry["input"].get("pause_id") == "final_test")
+        if (entry.get("tool") == "hypotrail_advance" and entry["input"].get("automatic"))
+        or (entry.get("tool") == "hypotrail_answer" and entry["input"].get("pause_id") == "final_test")
     )
     assert SEALED > 0 and not [entry["turn"] for entry in transcript[:opening] if SEALED_MARKER in json.dumps(entry)]
     return summary
