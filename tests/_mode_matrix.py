@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 import _parity_late_walk
 from _parity_branch_walk import GUIDE_SOURCE
-from _parity_late_walk import advance, late_walk_study, read_pause, walk
+from _parity_late_walk import WORDS, advance, late_walk_study, read_pause
 from _study_helpers import run_cli, run_json
 from test_report_notebook import _frozen_study
 from test_tabular_init import init_arguments
@@ -44,7 +44,7 @@ STEPS = (
 MOMENT = "When the technical characteristics are fixed, before the fuel efficiency is measured."
 THREE = 'variants:["ridge_stronger","ridge_weaker","hgb"]'
 ALTERNATIVES = {
-    "prediction_time": {"moment": MOMENT},
+    "prediction_time": {"restatement": MOMENT, "moment": MOMENT},
     "feature_availability": {"pick": 'keep:["acceleration"]', "restatement": "You keep acceleration as a model input, with the other variables."},
     "error_metric": {"pick": "rmse"},
     "success_criterion": {"pick": "0.2"},
@@ -53,6 +53,13 @@ ALTERNATIVES = {
     "model_choice": {"pick": "hgb", "restatement": "You choose gradient boosting."},
     "final_test": {"restatement": "You open the final test once, for gradient boosting and the criterion fixed in advance."},
     "conclusion": {"pick": "adopt_model", "restatement": "You adopt gradient boosting, with the limits the final test shows."},
+}
+# The replies of the default path under `accompanied`, as `_parity_late_walk.STATES` gives them: the proposal at every other pause.
+DEFAULT_MOVES = {
+    "success_criterion": {"pick": "0.1"},
+    "model_choice": {"pick": "linear", "words": WORDS["14-model_choice-pause"]},
+    "final_test": {"words": WORDS["16-final_test-pause"]},
+    "conclusion": {"pick": "adopt_model", "words": WORDS["17-conclusion-pause"]},
 }
 # The option each step records on the alternatives path.
 ALTERNATIVE_OPTIONS = {
@@ -80,41 +87,35 @@ def _created_with(*flags):
     return initialize
 
 
-def _work(study):
-    """The planned work, through `journey advance`, until a pause waits."""
-    while (read := read_pause(study))["pause"] is None:
-        code, reply = advance(study, read["write_sequence"], f"matrix-work-{read['write_sequence']}")
-        assert code == 0, reply
-
-
-def _walk_alternatives(study) -> list:
-    """Answer each pause of the alternatives path through `journey answer`, from step 1 to the end: the pause ids answered, in order."""
-    answered = []
-    for number in range(40):
-        _work(study)
-        read = read_pause(study)
-        pause = read["pause"]
-        if pause["kind"] == "complete":
-            return answered
-        move = ALTERNATIVES.get(pause["id"], {})
-        target = read_pause(study, "--value", move["pick"]) if "pick" in move else read
-        adoption = target["pause"]
-        assert adoption["id"] == pause["id"], (pause["id"], adoption)
-        arguments = [
-            "journey", "answer", "--study", study, "--pause", adoption["id"],
-            "--option", "continue" if adoption["kind"] == "action" else "adopt", "--channel", "chat_choice",
-            "--read-sequence", target["write_sequence"], "--request-id", f"matrix-alternative-{number}", "--json",
-        ]
-        if "pick" in move:
-            arguments += ["--value", move["pick"]]
-        if adoption.get("restatement_by") == "guide":
-            arguments += ["--restatement", move["restatement"]]
-        if "moment" in move:
-            arguments += ["--restatement", move["moment"], "--moment-message", move["moment"]]
-        code, raw, err = run_cli(*arguments)
-        assert code == 0 and err == "", (pause["id"], raw, err)
-        answered.append(pause["id"])
-    raise AssertionError("the alternatives path did not end within 40 pauses")
+def _walk(study, moves: dict) -> tuple:
+    """Answer each pause through `journey answer` with the reply `moves` gives for its step, and run the planned work between two pauses
+    through `journey advance`, from the current pause to the end: (the pause ids answered in order, the pause the last write served).
+    Each write's reply serves the next pause and its Write sequence, so the walk reads no pause of its own."""
+    read = read_pause(study)
+    pause, sequence, answered = read["pause"], read["write_sequence"], []
+    for number in range(60):
+        if pause is None:
+            code, reply = advance(study, sequence, f"matrix-work-{number}")
+        elif pause["kind"] == "complete":
+            return answered, pause
+        else:
+            move = moves.get(pause["id"], {})
+            arguments = [
+                "journey", "answer", "--study", study, "--pause", pause["id"], "--option", "continue" if pause["kind"] == "action" else "adopt",
+                "--channel", "chat_relayed" if "words" in move else "chat_choice", "--read-sequence", sequence,
+                "--request-id", f"matrix-answer-{number}", "--json",
+            ]
+            arguments += ["--value", move["pick"]] if "pick" in move else []
+            arguments += ["--restatement", move["restatement"]] if "restatement" in move else []
+            arguments += ["--moment-message", move["moment"]] if "moment" in move else []
+            arguments += ["--words", move["words"]] if "words" in move else []
+            code, raw, err = run_cli(*arguments)
+            assert err == "", err
+            reply = json.loads(raw)
+            answered.append(pause["id"])
+        assert code == 0, (pause and pause["id"], reply)
+        pause, sequence = reply["pause"], reply["write_sequence"]
+    raise AssertionError("the walk did not end within 60 writes")
 
 
 def walked_journey(root: Path, authority: str, depth: str, *, path: str = "default"):
@@ -129,12 +130,10 @@ def walked_journey(root: Path, authority: str, depth: str, *, path: str = "defau
             code, payload, err = run_json("journey", "automatic", "--study", study, "--read-sequence", write_journal.write_sequence(study))
             assert code == 0, (payload, err)
             assert payload["stopped"]["reason"] == "end", payload["stopped"]
-        elif path == "alternatives":
-            assert _walk_alternatives(study) == list(STEPS)
+            pause = read_pause(study)["pause"]
         else:
-            for _ in walk(study):
-                pass
-        pause = read_pause(study)["pause"]
+            answered, pause = _walk(study, ALTERNATIVES if path == "alternatives" else DEFAULT_MOVES)
+            assert answered == list(STEPS), answered
         if authority == "automatic":
             # Every step is complete; the pause the read serves is the first engine default waiting for the person's review.
             assert pause["position"]["completed"] == pause["position"]["total"] and pause["automatic_review"] is True, pause
@@ -176,7 +175,7 @@ def check_decisions(study, authority: str, depth: str, *, path: str = "default")
     if path == "alternatives":
         # The person's own moment is the option recorded; each value with no fixed old text keeps the guide's restatement as its question.
         assert by_step["prediction_time"]["option"] == MOMENT
-        restated = {step: move["restatement"] for step, move in ALTERNATIVES.items() if "restatement" in move}
+        restated = {step: move["restatement"] for step, move in ALTERNATIVES.items() if "restatement" in move and "moment" not in move}
         assert {step: (by_step[step]["source"], by_step[step]["question"].split("\n\n")[0]) for step in restated} == {
             step: (GUIDE_SOURCE, sentence) for step, sentence in restated.items()
         }
