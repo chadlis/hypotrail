@@ -216,7 +216,7 @@ for (const [how, call] of [["through prepareInvocation", invoke], ["by invoke al
       assert.equal(asked.length, 1);
       assert.equal(asked[0][0], AUTOMATIC_MODAL);
       assert.equal((asked[0][1] as { modal: boolean }).modal, true);
-      assert.match((asked[0][1] as { detail: string }).detail, /open the final test once/);
+      assert.match((asked[0][1] as { detail: string }).detail, /may open the final test once/);
       assert.match((asked[0][1] as { detail: string }).detail, /cannot be undone/);
       assert.equal(asked[0][2], CONTINUE_AUTOMATICALLY);
     }
