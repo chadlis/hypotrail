@@ -307,6 +307,13 @@ def test_the_bound_holds_only_the_opening_after_the_person_opens_the_final_test_
     assert read["pause"]["id"] == "final_test"
     code, opened = answer(study, read, option="adopt", words=("Yes, I open the final test now, because my choices are fixed.",), request_id="human-opening")
     assert code == 0, opened
+    # Opened by the person, before any fit read its rows: a hand-back no longer announces an opening.
+    code, payload, err = run_json(
+        "journey", "answer", "--study", study, "--pause", "decision_authority", "--option", "automatic", "--words", HANDED_BACK,
+        "--channel", "chat_relayed", "--read-sequence", write_journal.write_sequence(study), "--request-id", "hand-back-after-human-opening",
+    )
+    assert code == 0, (payload, err)
+    assert "final test" not in payload["recorded"]
     code, payload, err = automatic(study)
     assert code == 0, (payload, err)
     assert payload["stopped"]["reason"] == "end", payload["stopped"]

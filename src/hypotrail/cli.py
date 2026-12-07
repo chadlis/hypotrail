@@ -1754,9 +1754,9 @@ def _journey_answer(args) -> int:
 def _journey_axis_answer(args, read_sequence: int, invalid) -> int:
     """Record the person's change of the decision authority or the guidance depth (`--pause` names the axis, `--option` its new value),
     in their words relayed by the chat; a value already in force is refused under the lock."""
-    from hypotrail.core import decisions, requests, write_journal
+    from hypotrail.core import decisions, requests
     from hypotrail.core import study as layout
-    from hypotrail.ml.tabular import final_test, journey
+    from hypotrail.ml.tabular import journey
 
     axis = args.pause
     if (args.channel != decisions.CHAT_RELAYED or not any(text.strip() for text in args.words) or args.delegated
@@ -1788,7 +1788,7 @@ def _journey_axis_answer(args, read_sequence: int, invalid) -> int:
     card = (f'Recorded · {axis.replace("_", " ").capitalize()}: {record["option_id"]} · your words: "{text}" · '
             "typed in the chat, relayed, not authenticated")
     if (axis == "decision_authority" and record["option_id"] == decisions.AUTOMATIC
-            and final_test.recorded_opening(write_journal.entries(args.study)) is None):
+            and view["pills"]["final_test"]["state"] == "sealed"):
         card += " · it will also open the final test once, which cannot be undone"
     _emit(
         {"ok": True, "recorded": card, "decision": record, "replayed": replayed, "write_sequence": view["write_sequence"],
