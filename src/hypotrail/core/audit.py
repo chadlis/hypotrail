@@ -3,7 +3,8 @@
 `journey --study DIR --part audit` serves it. A write is a command's `begin` entry and the `end` entry that follows it (`hypotrail.core.write_journal`).
 The read takes no lock, so a write with no `end` entry yet is either still running or was killed before its last write: the journal cannot tell
 them apart. The read gives `automation_mode`, the mode the Study recorded at its creation (`init --automation`), or null when it recorded none,
-then `audit`, the lines. Each line holds:
+then the decision authority and the guidance depth in force when it is read (`decisions.axes_in_force`; the guidance depth null while
+the Study declares none), then `audit`, the lines. Each line holds:
 
 - `write_sequence`, the position of the write's `begin` entry (the value a Decision records as its own), and `end_sequence`, the position of its
   `end` entry, or null while it has none;
@@ -78,9 +79,11 @@ def _writes(journal: list) -> list:
 
 
 def read(study: Path, since: int | None = None) -> dict:
-    """`{write_sequence, automation_mode, audit}`: the lines of the writes whose last entry is after `since` (every write without it)."""
+    """`{write_sequence, automation_mode, decision_authority, guidance_depth, audit}`: the lines of the writes whose last entry is after `since` (every write without it)."""
     sequence, journal = write_journal.since(study, since or 0, include_previous=True)
-    mode = journey.automation_mode(study, layout.read_spec(study))
+    spec = layout.read_spec(study)
+    mode = journey.automation_mode(study, spec)
+    axes = decisions.axes_in_force(study, spec)
     history = decisions.history(study)
     waiting = {record["decision_id"] for record in journey.automation_review_queue(history)}
     by_write: dict = {}
@@ -101,7 +104,7 @@ def read(study: Path, since: int | None = None) -> dict:
             "written": end["written"] if end is not None else [],
             "decisions": by_write.get(begin_position, []),
         })
-    return {"write_sequence": sequence, "automation_mode": mode, "audit": lines}
+    return {"write_sequence": sequence, "automation_mode": mode, **axes, "audit": lines}
 
 
 def text(read_audit: dict) -> str:

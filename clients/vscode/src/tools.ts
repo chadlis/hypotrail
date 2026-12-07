@@ -317,9 +317,9 @@ function resumeResult(write_sequence: number, recap: string, changes: unknown[])
 }
 
 // The audit's lines from the first, as many as the read's byte bound holds; `next_since` names where the next page starts.
-function auditResult(write_sequence: number, automation_mode: unknown, lines: unknown[]): vscode.LanguageModelToolResult {
+function auditResult(write_sequence: number, automation_mode: unknown, lines: unknown[], axes: Record<string, unknown> = {}): vscode.LanguageModelToolResult {
   const line = "Study audit: one line per write, in write order. Each Decision's provenance (its authority, guidance, rationale and agent) is declared, not authenticated. Relay these lines; add no figure of your own.";
-  const full = renderRead(line, { write_sequence, automation_mode, audit: lines });
+  const full = renderRead(line, { write_sequence, automation_mode, ...axes, audit: lines });
   if (Buffer.byteLength(full) <= READ_LIMIT) return answer(full);
   const page: unknown[] = [];
   let last: string | undefined;
@@ -327,7 +327,7 @@ function auditResult(write_sequence: number, automation_mode: unknown, lines: un
     const row = item as Record<string, unknown> | null;
     const end = row?.end_sequence ?? row?.write_sequence;
     if (!isWriteSequence(end)) break;
-    const next = renderRead(line, { write_sequence, automation_mode, audit: [...page, item], next_since: end });
+    const next = renderRead(line, { write_sequence, automation_mode, ...axes, audit: [...page, item], next_since: end });
     if (Buffer.byteLength(next) > READ_LIMIT) break;
     page.push(item);
     last = next;
@@ -501,11 +501,12 @@ export const packReadTool: vscode.LanguageModelTool<ReadInput> = {
     if (part === "audit") {
       const read = await readJourney(ROOT, resolved.study, "audit", undefined, undefined, since as number | undefined);
       if (read.outcome !== "success") return readRefusal(read);
-      const { write_sequence, automation_mode, audit } = read.object;
+      const { write_sequence, automation_mode, decision_authority, guidance_depth, audit } = read.object;
       if (!isWriteSequence(write_sequence) || !Array.isArray(audit) || (automation_mode !== null && typeof automation_mode !== "string")) {
         return readText("The Study did not return a usable audit. Read it again.");
       }
-      return auditResult(write_sequence, automation_mode, audit);
+      // The decision authority and the guidance depth in force, as the engine read them: the chat offers them in its first message.
+      return auditResult(write_sequence, automation_mode, audit, { decision_authority, guidance_depth });
     }
     const currentStep = step ?? (part === "pause" || part === "cards" ? "current" : undefined);
     const outcome = await readJourney(ROOT, resolved.study, part, currentStep, value, undefined, delegation === true);

@@ -1238,7 +1238,7 @@ def decision_words(x: Evidence, step: str) -> dict | None:
     texts = "\n".join(words["texts"]) if words else None
     basis = decision_basis(record, proposal_value(x.study, record, x.copy["python"]["recorded_decision"])) if words else None
     return {"decision_id": record["decision_id"], "words": texts, "basis": basis,
-            # A `proxy` Decision is the automatic mode's (spec v2 §2.1): the old cards' `automatic`.
+            # A `proxy` Decision is the automatic decision authority's (spec v2 §2.1): the old cards' `automatic`.
             "who": "you" if record["author"] == "human" else "automatic"}
 
 

@@ -420,3 +420,43 @@ test("a late criterion answer reads the named choice before asking the writer", 
   assert.ok(calls[2].args.includes("--value=0.2"));
   assert.ok(calls[3].args.includes("--pause=success_criterion"));
 });
+
+const axisAnswer = {
+  recorded: 'Recorded · Decision authority: automatic · your words: "Take the decisions from here." · typed in the chat, relayed, not authenticated',
+  pause: { id: "split", kind: "decision" },
+  then: null,
+  panel_line: [{ text: "the path, Split" }],
+  write_sequence: 9,
+};
+
+for (const [axis, value] of [["decision_authority", "automatic"], ["guidance_depth", "senior"]] as const) {
+  test(`a change of the ${axis.replace("_", " ")} is relayed with the person's words alone, without a pause read`, async (t) => {
+    const { studies: [study] } = workspace(t, ["study"]);
+    const calls = recorder(t, exit(0, JSON.stringify({ ok: true, ...axisAnswer, decision: {} })));
+    const words = ["Take the decisions from here."];
+    const args = { study, pause_id: axis, option_id: value, words, read_sequence: 8 };
+    const prepared = await toolOf(TOOL).prepareInvocation!({ input: args }, {}) as { confirmationMessages: { message: string } };
+    assert.match(prepared.confirmationMessages.message, new RegExp(`${axis === "decision_authority" ? "Decision authority" : "Guidance depth"}: ${value}`));
+    assert.match(prepared.confirmationMessages.message, /Take the decisions from here\./);
+    assert.deepEqual(JSON.parse(await invokeAlone(TOOL, args)), axisAnswer);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].args.filter((word) => !word.startsWith("--request-id=")), [
+      ...FIRST, "journey", "answer", `--study=${study}`, `--pause=${axis}`, `--option=${value}`, `--words=${words[0]}`,
+      "--channel=chat_relayed", "--read-sequence=8", "--json",
+    ]);
+  });
+}
+
+for (const [name, input] of [
+  ["without the person's words", { pause_id: "decision_authority", option_id: "automatic" }],
+  ["to a value the axis does not offer", { pause_id: "guidance_depth", option_id: "automatic", words: ["Go."] }],
+  ["with a value of a pause", { pause_id: "decision_authority", option_id: "accompanied", value_id: "declared", words: ["Mine."] }],
+  ["delegated", { pause_id: "decision_authority", option_id: "accompanied", delegated: true, words: ["Mine."] }],
+] as const) {
+  test(`a change of an axis ${name} is refused before any CLI call`, async (t) => {
+    const { studies: [study] } = workspace(t, ["study"]);
+    const calls = recorder(t);
+    assert.match(await invokeAlone(TOOL, { study, read_sequence: 8, ...input }), /Refused \((ARGUMENTS_NOT_VALID|OPTION_NOT_OFFERED)\)/);
+    assert.equal(calls.length, 0);
+  });
+}

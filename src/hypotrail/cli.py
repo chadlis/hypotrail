@@ -142,6 +142,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     init.add_argument("--partition", choices=(DEV, evaluator.HELD_OUT), help="ranking Study Partition (default: dev; held_out requires the declared evaluator)")
     init.add_argument("--automation", choices=("until_final_test",), help="run a new tabular Journey automatically and stop before opening the final test")
+    init.add_argument(
+        "--decision-authority", choices=("accompanied", "automatic"),
+        help="who takes the Decisions of a new tabular Journey: the person (accompanied) or the agent (automatic, as --automation until_final_test)",
+    )
+    init.add_argument(
+        "--guidance-depth", choices=("junior", "senior"), help="how much the chat teaches along a new tabular Journey",
+    )
     _add_read_sequence(init)
     init.add_argument("--json", action="store_true", help="print one JSON object")
     init.set_defaults(handler=_init)
@@ -660,8 +667,9 @@ def _init(args) -> int:
 
     if (args.partition == evaluator.HELD_OUT) != evaluator.inside() or (args.partition is not None and args.new_revision):
         raise evaluator.refusal("study")
+    chosen = args.decision_authority is not None or args.guidance_depth is not None
     if args.new_revision:
-        if args.automation is not None:
+        if args.automation is not None or chosen:
             raise study_write.invalid_arguments("Choose automation when creating a tabular Study.", study_write.INIT)
         if args.memberships_file is not None:
             raise study_write.invalid_arguments("--memberships-file applies only when creating a tabular Study.", study_write.INIT)
@@ -682,8 +690,14 @@ def _init(args) -> int:
         )
     examples = data.resolve_examples_dir(args.examples_dir)
     track = declared_track(Path(examples) / args.workload)
-    if args.automation is not None and track != "tabular_regression":
+    if (args.automation is not None or chosen) and track != "tabular_regression":
         raise study_write.invalid_arguments("Choose automation for a tabular regression Study.", study_write.INIT)
+    if args.automation is not None and args.decision_authority == "accompanied":
+        raise study_write.invalid_arguments(
+            "--automation until_final_test is the automatic decision authority: do not give --decision-authority accompanied.", study_write.INIT,
+        )
+    if args.decision_authority == "automatic":
+        args.automation = "until_final_test"  # the automatic decision authority runs today's automation
     build = {}
     if args.partition is not None:
         if track != "ranking":
@@ -696,7 +710,10 @@ def _init(args) -> int:
     if track == "tabular_regression":
         from hypotrail.ml.tabular import study as tabular
 
-        spec = tabular.init_study(args.workload, args.study, examples, args.memberships_file, automation=args.automation)
+        axes = {
+            "decision_authority": "automatic" if args.automation is not None else "accompanied", "guidance_depth": args.guidance_depth,
+        } if chosen else None
+        spec = tabular.init_study(args.workload, args.study, examples, args.memberships_file, automation=args.automation, axes=axes)
         human = (
             f"Study created in {args.study}: Workload {spec['workload']}, "
             f"protocol {spec['protocol_digest'][:12]}..., study_id {spec['study_id']}"
@@ -1535,6 +1552,8 @@ def _journey_answer(args) -> int:
         raise invalid from None
     if read_sequence < 0:
         raise invalid
+    if args.pause in decisions.AXES:
+        return _journey_axis_answer(args, read_sequence, invalid)
     if args.delegated and (args.pause in guide.PERSON_ONLY_STEPS or args.option != "adopt"
                            or args.channel != decisions.CHAT_RELAYED or not any(text.strip() for text in args.words)
                            or args.value is not None or args.restatement is not None):
@@ -1706,6 +1725,49 @@ def _journey_answer(args) -> int:
         {"ok": True, "recorded": card, "decision": record, "replayed": replayed,
          "write_sequence": view["write_sequence"], "pause": pause,
          "then": then, "panel_line": panel_line},
+        args.json, card,
+    )
+    return EXIT_OK
+
+
+def _journey_axis_answer(args, read_sequence: int, invalid) -> int:
+    """Record the person's change of the decision authority or the guidance depth (`--pause` names the axis, `--option` its new value),
+    in their words relayed by the chat; a value already in force is refused under the lock."""
+    from hypotrail.core import decisions, requests
+    from hypotrail.core import study as layout
+    from hypotrail.ml.tabular import journey
+
+    axis = args.pause
+    if (args.channel != decisions.CHAT_RELAYED or args.delegated or args.value is not None or args.restatement is not None
+            or args.moment_message is not None):
+        raise invalid
+    if args.option not in decisions.AXES[axis]:
+        raise _advance_refusal("OPTION_NOT_OFFERED", f"The {axis.replace('_', ' ')} is one of {', '.join(decisions.AXES[axis])}.")
+
+    def prepare(recorded):
+        spec = layout.read_spec(args.study)
+        if recorded is not None:
+            if recorded.get("question_id") != decisions.AXIS_QUESTION_PREFIX + axis:
+                raise requests.conflict_between_decisions(args.request_id, recorded["decision_id"], ["question_id"])
+            return {**decisions.axis_answer(axis, args.option, args.words, spec), "cited_ids": recorded["cited_ids"]}
+        if decisions.axes_in_force(args.study, spec)[axis] == args.option:
+            raise _advance_refusal("OPTION_NOT_OFFERED", f"The {axis.replace('_', ' ')} is already {args.option}.")
+        return decisions.axis_answer(axis, args.option, args.words, spec)
+
+    record, replayed = decisions.decide(
+        args.study, author="human", request_id=args.request_id, read_sequence=read_sequence, prepare_answer=prepare,
+        agent=_declared_agent(),
+    )
+    spec = layout.read_spec(args.study)
+    view = journey.read(args.study, spec, layout.tabular_workload_ref(spec), part="pause", since=None, language="en")
+    pause = view["pause"]
+    text = "\n".join(record["words"]["texts"])
+    card = (f'Recorded · {axis.replace("_", " ").capitalize()}: {record["option_id"]} · your words: "{text}" · '
+            "typed in the chat, relayed, not authenticated")
+    _emit(
+        {"ok": True, "recorded": card, "decision": record, "replayed": replayed, "write_sequence": view["write_sequence"],
+         "pause": pause, "then": pause["then"] if pause else (view["steps"]["current"] or {}).get("work"),
+         "panel_line": pause["panel_line"] if pause else None},
         args.json, card,
     )
     return EXIT_OK
@@ -1920,7 +1982,7 @@ def _advance_journey_steps(args, *, automatic_progress=False):
     pause = view.get("pause") or {}
     current = (view.get("steps") or {}).get("current") or {}
     if automatic_progress and current.get("step") in ("final_test", "conclusion"):
-        raise _advance_refusal("NOTHING_TO_ADVANCE", "Automatic mode stops before opening the final test.")
+        raise _advance_refusal("NOTHING_TO_ADVANCE", "The automatic decision authority stops before opening the final test.")
     work = (pause.get("then") if pause else current.get("work")) or {}
     planned = work.get("commands", [])
     if pause.get("kind") in ("decision", "choice") or not planned:
@@ -1978,7 +2040,7 @@ def _advance_journey_steps(args, *, automatic_progress=False):
                 final=current.get("step") == "final_test" and (pause or {}).get("id") in (None, "final_test"),
             )
             if automatic_progress and values.get("--partition") not in (None, DEV):
-                raise _advance_refusal("PUBLIC_CHECK_REFUSED", "Automatic mode only advances Development work.")
+                raise _advance_refusal("PUBLIC_CHECK_REFUSED", "The automatic decision authority advances only Development work.")
             command = prefix[0]
             if command in ("run", "explore"):
                 request = child_requests[index] if child_requests else f"{args.request_id}-{index + 1}"
