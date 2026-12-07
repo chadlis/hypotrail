@@ -714,7 +714,7 @@ def test_the_first_message_offers_the_decision_authority_and_the_guidance_depth_
     assert "**decision authority**" in first and "**guidance depth**" in first
     for value in ("`accompanied`", "`automatic`", "`junior`", "`senior`"):
         assert value in first, value
-    assert "changes nothing else yet" in first  # what automatic and senior do beyond the record comes later (#629 to #632)
+    assert "the decision authority in force decides who takes the next decisions" in first
     change = section.split("When the person asks to take the decisions over", 1)[1]
     assert 'call `hypotrail_answer` with `pause_id` "decision_authority" and `option_id` "accompanied"' in change
     assert 'when they ask to hand the decisions back, with `option_id` "automatic"' in change
