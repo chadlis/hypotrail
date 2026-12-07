@@ -147,7 +147,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     init.add_argument(
         "--decision-authority", choices=("accompanied", "automatic"),
-        help="who takes the Decisions of a new tabular Journey: the person (accompanied) or the agent (automatic: every Decision, the opening of the final test included, through journey automatic)",
+        help="who takes the Decisions of a new tabular Journey: the person (accompanied) or the agent (automatic: every Decision, the opening of the final test included, through journey automatic; with --automation until_final_test it stops before the final test until the person hands the decisions back)",
     )
     init.add_argument(
         "--guidance-depth", choices=("junior", "senior"), help="how much the chat teaches along a new tabular Journey",
@@ -1754,9 +1754,9 @@ def _journey_answer(args) -> int:
 def _journey_axis_answer(args, read_sequence: int, invalid) -> int:
     """Record the person's change of the decision authority or the guidance depth (`--pause` names the axis, `--option` its new value),
     in their words relayed by the chat; a value already in force is refused under the lock."""
-    from hypotrail.core import decisions, requests
+    from hypotrail.core import decisions, requests, write_journal
     from hypotrail.core import study as layout
-    from hypotrail.ml.tabular import journey
+    from hypotrail.ml.tabular import final_test, journey
 
     axis = args.pause
     if (args.channel != decisions.CHAT_RELAYED or not any(text.strip() for text in args.words) or args.delegated
@@ -1771,7 +1771,9 @@ def _journey_axis_answer(args, read_sequence: int, invalid) -> int:
             if recorded.get("question_id") != decisions.AXIS_QUESTION_PREFIX + axis:
                 raise requests.conflict_between_decisions(args.request_id, recorded["decision_id"], ["question_id"])
             return {**decisions.axis_answer(axis, args.option, args.words, spec), "cited_ids": recorded["cited_ids"]}
-        if decisions.axes_in_force(args.study, spec)[axis] == args.option:
+        # In a Study created to stop before the final test, handing the decisions back lifts that bound, so it is a change.
+        lifts_the_bound = axis == "decision_authority" and args.option == decisions.AUTOMATIC and decisions.automation_bound(args.study, spec)
+        if decisions.axes_in_force(args.study, spec)[axis] == args.option and not lifts_the_bound:
             raise _advance_refusal("OPTION_NOT_OFFERED", f"The {axis.replace('_', ' ')} is already {args.option}.")
         return decisions.axis_answer(axis, args.option, args.words, spec)
 
@@ -1785,7 +1787,8 @@ def _journey_axis_answer(args, read_sequence: int, invalid) -> int:
     text = "\n".join(record["words"]["texts"])
     card = (f'Recorded · {axis.replace("_", " ").capitalize()}: {record["option_id"]} · your words: "{text}" · '
             "typed in the chat, relayed, not authenticated")
-    if axis == "decision_authority" and record["option_id"] == decisions.AUTOMATIC:
+    if (axis == "decision_authority" and record["option_id"] == decisions.AUTOMATIC
+            and final_test.recorded_opening(write_journal.entries(args.study)) is None):
         card += " · it will also open the final test once, which cannot be undone"
     _emit(
         {"ok": True, "recorded": card, "decision": record, "replayed": replayed, "write_sequence": view["write_sequence"],
@@ -2287,7 +2290,7 @@ def _automatic_steps(study: Path, *, through_final_test: bool) -> dict:
         if not through_final_test and (step in ("final_test", "conclusion") or pause.get("id") in ("final_test", "conclusion")):
             stopped = {"reason": "final_test", "step": step}
             break
-        if bound and (step in ("final_test", "conclusion") or pause.get("id") in ("final_test", "conclusion")):
+        if bound and pause.get("id") == "final_test":  # the bound holds the opening only: after the person's opening it concludes
             stopped = {"reason": "final_test_bound", "step": step}
             break
         if through_final_test and _running_attempt(study):
@@ -2341,7 +2344,7 @@ def _automatic_steps(study: Path, *, through_final_test: bool) -> dict:
 
 FINAL_TEST_BOUND_LINE = (
     "This Study was created to stop before the final test (init --automation until_final_test), so I stopped there. "
-    "To let the automation open it, take the decisions over and hand them back in your own words."
+    "To let the automation open it, hand the decisions back in your own words."
 )
 
 

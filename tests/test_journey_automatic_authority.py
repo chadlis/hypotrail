@@ -260,3 +260,62 @@ def test_the_recorded_hand_back_says_that_the_final_test_will_be_opened_once_for
         cards[value] = payload["recorded"]
     assert cards["automatic"].endswith(" · it will also open the final test once, which cannot be undone")
     assert "final test" not in cards["accompanied"]
+
+
+def test_in_a_bound_study_one_hand_back_is_accepted_and_lifts_the_bound_and_a_second_is_refused_as_in_force(tmp_path, monkeypatch):
+    study = study_created_with(tmp_path, monkeypatch, "--automation", "until_final_test")
+    code, payload, _ = automatic(study)
+    assert code == 0 and payload["stopped"]["reason"] == "final_test_bound", payload
+    assert payload["stopped"]["line"].endswith("To let the automation open it, hand the decisions back in your own words.")
+    change(study, "automatic", HANDED_BACK, "hand-back")
+    assert [r["option_id"] for r in decisions.history(study) if r["question_id"] == "interaction:decision_authority"] == ["automatic"]
+    before = files(study)
+    code, payload, _ = run_json(
+        "journey", "answer", "--study", study, "--pause", "decision_authority", "--option", "automatic", "--words", HANDED_BACK,
+        "--channel", "chat_relayed", "--read-sequence", write_journal.write_sequence(study), "--request-id", "hand-back-again",
+    )
+    assert (code, payload["error"]["code"]) == (2, "OPTION_NOT_OFFERED"), payload
+    assert files(study) == before
+    code, payload, err = automatic(study)
+    assert code == 0, (payload, err)
+    assert payload["stopped"]["reason"] == "end", payload["stopped"]
+    assert final_test.recorded_opening(write_journal.entries(study)) is not None
+
+
+def test_in_an_unbound_automatic_study_a_hand_back_is_refused_as_already_in_force(tmp_path, monkeypatch):
+    study = study_created_with(tmp_path, monkeypatch, "--decision-authority", "automatic")
+    before = files(study)
+    code, payload, _ = run_json(
+        "journey", "answer", "--study", study, "--pause", "decision_authority", "--option", "automatic", "--words", HANDED_BACK,
+        "--channel", "chat_relayed", "--read-sequence", write_journal.write_sequence(study), "--request-id", "hand-back",
+    )
+    assert (code, payload["error"]["code"]) == (2, "OPTION_NOT_OFFERED"), payload
+    assert files(study) == before
+
+
+def test_the_bound_holds_only_the_opening_after_the_person_opens_the_final_test_the_automation_concludes(tmp_path, monkeypatch):
+    study = study_created_with(tmp_path, monkeypatch, "--automation", "until_final_test")
+    code, payload, _ = automatic(study)
+    assert code == 0 and payload["stopped"]["reason"] == "final_test_bound", payload
+    # The person reviews each default in their own words, then reaches the final test's own pause.
+    for index in range(20):
+        read = read_pause(study)
+        if read["pause"]["id"] == "final_test":
+            break
+        code, reviewed = answer(study, read, option="adopt", words=("I keep this default.",), request_id=f"review-{index}")
+        assert code == 0, reviewed
+    assert read["pause"]["id"] == "final_test"
+    code, opened = answer(study, read, option="adopt", words=("Yes, I open the final test now, because my choices are fixed.",), request_id="human-opening")
+    assert code == 0, opened
+    code, payload, err = automatic(study)
+    assert code == 0, (payload, err)
+    assert payload["stopped"]["reason"] == "end", payload["stopped"]
+    assert [line["step"] for line in payload["decisions"]] == ["conclusion"]
+    # Once the final test is opened, a hand-back no longer announces its opening.
+    change(study, "accompanied", "I take the decisions back.", "take-over")
+    code, payload, err = run_json(
+        "journey", "answer", "--study", study, "--pause", "decision_authority", "--option", "automatic", "--words", HANDED_BACK,
+        "--channel", "chat_relayed", "--read-sequence", write_journal.write_sequence(study), "--request-id", "hand-back-after-opening",
+    )
+    assert code == 0, (payload, err)
+    assert "final test" not in payload["recorded"]
