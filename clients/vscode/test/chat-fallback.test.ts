@@ -12,6 +12,8 @@ import { KEPT } from "./kept";
 import { exit, recorder } from "./recorder";
 import { invoke, workspace } from "./tools-harness";
 import * as stub from "./vscode-stub";
+import { modalAnswers } from "./modal-answers";
+import { levelLine } from "../src/person-only";
 import { END_HANDOFF, END_PRESENT, END_QUESTION, personReplies, walkChat } from "./parity-chat";
 import { MARK, plainTextPause, typedReplies, type Picker } from "./chat-fallback";
 
@@ -25,7 +27,8 @@ const CRITERION = "10% less error: if the mean baseline errs by E mpg on average
 async function pauses(t: TestContext): Promise<Picker[]> {
   const { studies: [study] } = workspace(t, ["study"]);
   recorder(t, ...CALLS.map((call) => exit(call.exit, call.stdout)));
-  stub.state.warningChoice = "Open the final test";
+  // The person opens the final test and records Model choice and Conclusion in the extension's modals; any other modal fails.
+  stub.state.warningChoice = modalAnswers("Open the final test");
   const walk = await walkChat(invoke, study);
   return walk.stream.filter((item): item is Picker => item.kind === "picker");
 }
@@ -60,7 +63,8 @@ test("without the picker, every pause to the end ends with its options, the core
 test("after plain-text pauses, every reply is typed and recorded as relayed with the person's words whole, never as a picker pick", async (t) => {
   const { studies: [study] } = workspace(t, ["study"]);
   const calls = recorder(t, ...CALLS.map((call) => exit(call.exit, call.stdout)));
-  stub.state.warningChoice = "Open the final test";
+  // The person opens the final test and records Model choice and Conclusion in the extension's modals; any other modal fails.
+  stub.state.warningChoice = modalAnswers("Open the final test");
   const replies = typedReplies(personReplies());
   await walkChat(invoke, study, replies.map((reply) => ({ ...reply })));
   const answers = calls.map((call) => call.args).filter((args) => args.includes("journey") && args.includes("answer"));
@@ -69,4 +73,12 @@ test("after plain-text pauses, every reply is typed and recorded as relayed with
   assert.deepEqual(answers.map((args) => args.filter((arg) => arg.startsWith("--words="))), replies.map((reply) => [`--words=${reply.typed}`]));
   // The labels the person would have picked are among the typed words, copied exactly.
   assert.equal(replies.filter((reply) => reply.typed === ADOPT || reply.typed === CONTINUE).length, 9);
+  // The modal at Model choice and at Conclusion names what it records: one of the typed replies, as typed and relayed.
+  const recorded = stub.callsOf("showWarningMessage").map(({ args }) => args).filter(([message]) => String(message).startsWith("Record your Decision"));
+  assert.deepEqual(recorded.map(([message]) => message), ["Record your Decision at Step 12/14 · Model choice?", "Record your Decision at Step 14/14 · Conclusion?"]);
+  for (const [, options] of recorded) {
+    const lines = (options as { detail: string }).detail.split("\n");
+    assert.equal(lines.at(-1), levelLine(true));
+    assert.equal(lines.filter((line) => replies.some((reply) => reply.typed === line)).length, 1, lines.join("\n"));
+  }
 });
