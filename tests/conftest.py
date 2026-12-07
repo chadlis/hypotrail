@@ -170,11 +170,24 @@ def in_branch_walk(path) -> bool:
     return fnmatch(Path(path).name, BRANCH_WALK_FILES)
 
 
+# The matrix of modes walks five journeys of the tabular Study to the end, which would add about 20 minutes to the job `pytest` on its
+# two workers, so it runs in its own job, `mode-matrix`, the same way: its tests are marked `mode_matrix`, which `pytest` deselects.
+MODE_MATRIX = "mode_matrix"
+MODE_MATRIX_FILES = "test_mode_matrix_*.py"
+
+
+def in_mode_matrix(path) -> bool:
+    return fnmatch(Path(path).name, MODE_MATRIX_FILES)
+
+
 def pytest_configure(config):
     config.addinivalue_line("markers", f"{BRANCH_WALK}: a test of the branch walk, run by its own CI job")
+    config.addinivalue_line("markers", f"{MODE_MATRIX}: a test of the matrix of modes, run by its own CI job")
 
 
 def pytest_collection_modifyitems(items):
     for item in items:
         if in_branch_walk(item.path):
             item.add_marker(BRANCH_WALK)
+        if in_mode_matrix(item.path):
+            item.add_marker(MODE_MATRIX)
