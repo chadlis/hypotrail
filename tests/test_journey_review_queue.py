@@ -66,6 +66,12 @@ def change(study, read, value, words, request_id):
     return selected, payload
 
 
+def audit_decisions(study) -> dict:
+    code, read, err = run_json("journey", "--study", study, "--part", "audit")
+    assert code == 0, (read, err)
+    return {decision["decision_id"]: decision for line in read["audit"] for decision in line["decisions"]}
+
+
 def journal_and_decisions(study) -> tuple:
     entries = write_journal.entries(study)
     decided = {path: content for path, content in files(study).items() if path.startswith("decisions/")}
@@ -135,16 +141,12 @@ def test_a_change_names_what_no_longer_applies_and_the_automatic_redo_only_appen
     assert "redo" in gone["redo"] and "is not opened again" in gone["redo"]
     assert_only_appended(before, study)
 
-    # The earlier Decisions stay, marked as no longer applying, and leave the queue.
-    audit = run_json("journey", "--study", study, "--part", "audit")[1]["audit"]
-    audited = {d["decision_id"]: d for line in audit for d in line["decisions"]}
+    # The earlier Decisions stay, marked as no longer applying.
+    audited = audit_decisions(study)
     for step in ("error_metric", "success_criterion", "final_test", "conclusion"):
         assert audited[replaced[step]["decision_id"]]["step_applies"] is False, step
     assert audited[replaced["error_metric"]["decision_id"]]["automation_review"] == "reviewed"
-    assert audited[replaced["success_criterion"]["decision_id"]]["automation_review"] == "superseded"
     assert audited[replaced["split"]["decision_id"]]["step_applies"] is True
-    waiting = [item["step"] for item in pause_read(study)["automation"]["to_review"]]
-    assert not {"success_criterion", "final_test", "conclusion"} & set(waiting)
 
     # Under the automatic decision authority, the redo takes the engine's defaults again, up to the opened final test.
     before = journal_and_decisions(study)
@@ -156,6 +158,11 @@ def test_a_change_names_what_no_longer_applies_and_the_automatic_redo_only_appen
     assert "final_test" not in [line["step"] for line in redo["decisions"]]
     assert_only_appended(before, study)
     assert final_test.recorded_opening(write_journal.entries(study)) == opening
+    # A redone default takes the place of the earlier one, which leaves the queue; the new one waits for the person's review.
+    redone = next(line["decision_id"] for line in redo["decisions"] if line["step"] == "success_criterion")
+    assert audit_decisions(study)[replaced["success_criterion"]["decision_id"]]["automation_review"] == "superseded"
+    waiting = [item["decision_id"] for item in pause_read(study)["automation"]["to_review"]]
+    assert redone in waiting and replaced["success_criterion"]["decision_id"] not in waiting
     snapshot = files(study)
     code, again, _ = automatic(study)
     assert code == 0 and again["decisions"] == [] and files(study) == snapshot

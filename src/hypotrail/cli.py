@@ -2442,8 +2442,7 @@ def _journey_automatic(args) -> int:
     if "error" in stopped:
         said = f"{said} {stopped['error']['message']}"
     view = steps["view"]
-    history = decisions.history(args.study)
-    waiting = guide.automation_review_queue(history, guide.held_decisions(view["steps"]["list"], history))
+    waiting = guide.automation_review_queue(decisions.history(args.study))
     review = review_queue_line(waiting)
     decided = [line(record) for record in steps["decisions"]]
     payload = {

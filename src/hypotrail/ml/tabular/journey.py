@@ -892,12 +892,7 @@ def read(
         # Defaults the automation recorded after the person handed the decisions back, in a Study created without an automation.
         mode = guide.AUTOMATION_MODE
     if mode is not None:
-        history = decisions.history(study)
-        rows = steps["list"]
-        if step != "current" or value is not None:
-            # A named step or a picked value is read with a partial step view: the Decisions the steps hold come from the whole view.
-            rows = read(study, spec, workload, part="path", since=None, language=language)["steps"]["list"]
-        waiting = guide.automation_review_queue(history, guide.held_decisions(rows, history))
+        waiting = guide.automation_review_queue(decisions.history(study))
         step_ids = [record["question_id"].removeprefix("journey:") for record in waiting]
         if waiting:
             words = copy["audience"]["guide_status"]

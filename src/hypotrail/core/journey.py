@@ -53,21 +53,35 @@ def held_decisions(rows: Sequence[Mapping], history: Sequence[dict]) -> set[str]
     return held
 
 
-def automation_review_queue(history: Sequence[dict], held: Collection[str] | None = None) -> list[dict]:
-    """A default waits until a later human Decision for its step cites it; given the Decisions the steps hold (`held_decisions`), a
-    default they no longer hold waits no more either."""
-    defaults = {}
+WAITING, REVIEWED, SUPERSEDED = "waiting", "reviewed", "superseded"
+
+
+def automation_review_states(history: Sequence[dict]) -> dict[str, str]:
+    """The review state of each automation default, by its Decision id: `reviewed` once a later human Decision of its step cites it with
+    the person's words; `superseded` once a later Decision of its step that does not cite it takes its place, a redone default or the
+    person's own answer at a reopened step; `waiting` until either."""
+    states: dict[str, str] = {}
+    steps: dict[str, str] = {}
     for record in sorted(history, key=lambda item: item["write_sequence"]):
         question = record.get("question_id") or ""
         if not question.startswith("journey:"):
             continue
+        earlier = [identifier for identifier, step in steps.items() if step == question and states[identifier] == WAITING]
+        for identifier in earlier:
+            if identifier in record["cited_ids"]:
+                if record["author"] == "human" and record.get("words"):
+                    states[identifier] = REVIEWED
+            else:
+                states[identifier] = SUPERSEDED
         if record["author"] == "proxy" and record.get("source") == AUTOMATION_SOURCE:
-            defaults[record["decision_id"]] = record
-        elif record["author"] == "human" and record.get("words"):
-            for identifier in record["cited_ids"]:
-                if identifier in defaults and defaults[identifier]["question_id"] == question:
-                    del defaults[identifier]
-    return [record for record in defaults.values() if held is None or record["decision_id"] in held]
+            states[record["decision_id"]], steps[record["decision_id"]] = WAITING, question
+    return states
+
+
+def automation_review_queue(history: Sequence[dict]) -> list[dict]:
+    """The defaults still waiting for the person's review (`automation_review_states`), in the order they were recorded."""
+    states = automation_review_states(history)
+    return sorted((record for record in history if states.get(record["decision_id"]) == WAITING), key=lambda item: item["write_sequence"])
 
 
 class Step(TypedDict):

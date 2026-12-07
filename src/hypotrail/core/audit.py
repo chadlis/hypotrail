@@ -16,8 +16,9 @@ the Study declares none), then `audit`, the lines. Each line holds:
   (computed at read, as `status` computes it), `step_applies`, whether the journey's steps still hold it (`journey.held_decisions`:
   false once a later Decision of its step, or of a step it depends on, took its place; null for a Decision outside the journey's steps or
   when the read is given no steps), and `automation_review`: `waiting` for a journey default still in the automation review queue,
-  `reviewed` once a later human Decision of its step cites it with the person's words, `superseded` for a default its step no longer holds
-  that no one reviewed, else null; and its provenance as its record holds it: `authority` and `guidance`, its `decision_authority` and `guidance_depth`, then `rationale` and `agent`, the agent its client declared,
+  `reviewed` once a later human Decision of its step cites it with the person's words, `superseded` once a later Decision of its step
+  that does not cite it took its place (`journey.automation_review_states`), else null; and its provenance as its record holds it:
+  `authority` and `guidance`, its `decision_authority` and `guidance_depth`, then `rationale` and `agent`, the agent its client declared,
   never authenticated.
   Each is null for a Decision recorded before its record held them: it declares none.
 
@@ -30,18 +31,13 @@ from pathlib import Path
 from hypotrail.core import decisions, journey, write_journal
 from hypotrail.core import study as layout
 
-WAITING, REVIEWED, SUPERSEDED = "waiting", "reviewed", "superseded"
-
-
-def _review_state(record: dict, waiting: set, unreviewed: set) -> str | None:
+def _review_state(record: dict, states: dict) -> str | None:
     if record["author"] != "proxy" or record.get("source") != journey.AUTOMATION_SOURCE or not (record.get("question_id") or "").startswith("journey:"):
         return None
-    if record["decision_id"] in waiting:
-        return WAITING
-    return SUPERSEDED if record["decision_id"] in unreviewed else REVIEWED
+    return states.get(record["decision_id"])
 
 
-def _decision(record: dict, waiting: set, unreviewed: set, held) -> dict:
+def _decision(record: dict, states: dict, held) -> dict:
     words = record.get("words")
     return {
         "decision_id": record["decision_id"],
@@ -61,7 +57,7 @@ def _decision(record: dict, waiting: set, unreviewed: set, held) -> dict:
         "cited_ids": record["cited_ids"],
         "applies": record["applies"],
         "step_applies": record["decision_id"] in held if held is not None and (record.get("question_id") or "").startswith("journey:") else None,
-        "automation_review": _review_state(record, waiting, unreviewed),
+        "automation_review": _review_state(record, states),
     }
 
 
@@ -93,11 +89,10 @@ def read(study: Path, since: int | None = None, rows=None) -> dict:
     axes = decisions.axes_in_force(study, spec)
     history = decisions.history(study)
     held = journey.held_decisions(rows, history) if rows is not None else None
-    unreviewed = {record["decision_id"] for record in journey.automation_review_queue(history)}
-    waiting = {record["decision_id"] for record in journey.automation_review_queue(history, held)}
+    states = journey.automation_review_states(history)
     by_write: dict = {}
     for record in history:  # attached by its write's begin position: a Decision of a write the listing did not hold is never shown
-        by_write.setdefault(record["write_sequence"], []).append(_decision(record, waiting, unreviewed, held))
+        by_write.setdefault(record["write_sequence"], []).append(_decision(record, states, held))
     lines = []
     for begin_position, begin, end_position, end in _writes(journal):
         if (end_position or begin_position) <= (since or 0):
