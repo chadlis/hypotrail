@@ -58,8 +58,8 @@ WAITING, REVIEWED, SUPERSEDED = "waiting", "reviewed", "superseded"
 
 def automation_review_states(history: Sequence[dict]) -> dict[str, str]:
     """The review state of each automation default, by its Decision id: `reviewed` once a later human Decision of its step cites it with
-    the person's words; `superseded` once a later Decision of its step that does not cite it takes its place, a redone default or the
-    person's own answer at a reopened step; `waiting` until either."""
+    the person's words; `superseded` once a later Decision of its step takes its place without reviewing it: a redone default, or the
+    person's own answer at a reopened step that does not cite it; `waiting` until either."""
     states: dict[str, str] = {}
     steps: dict[str, str] = {}
     for record in sorted(history, key=lambda item: item["write_sequence"]):
@@ -68,10 +68,10 @@ def automation_review_states(history: Sequence[dict]) -> dict[str, str]:
             continue
         earlier = [identifier for identifier, step in steps.items() if step == question and states[identifier] == WAITING]
         for identifier in earlier:
-            if identifier in record["cited_ids"]:
-                if record["author"] == "human" and record.get("words"):
-                    states[identifier] = REVIEWED
-            else:
+            cited = identifier in record["cited_ids"]
+            if cited and record["author"] == "human" and record.get("words"):
+                states[identifier] = REVIEWED
+            elif not cited or record["author"] == "proxy":
                 states[identifier] = SUPERSEDED
         if record["author"] == "proxy" and record.get("source") == AUTOMATION_SOURCE:
             states[record["decision_id"]], steps[record["decision_id"]] = WAITING, question

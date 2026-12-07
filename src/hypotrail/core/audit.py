@@ -17,7 +17,7 @@ the Study declares none), then `audit`, the lines. Each line holds:
   false once a later Decision of its step, or of a step it depends on, took its place; null for a Decision outside the journey's steps or
   when the read is given no steps), and `automation_review`: `waiting` for a journey default still in the automation review queue,
   `reviewed` once a later human Decision of its step cites it with the person's words, `superseded` once a later Decision of its step
-  that does not cite it took its place (`journey.automation_review_states`), else null; and its provenance as its record holds it:
+  took its place without reviewing it (`journey.automation_review_states`), else null; and its provenance as its record holds it:
   `authority` and `guidance`, its `decision_authority` and `guidance_depth`, then `rationale` and `agent`, the agent its client declared,
   never authenticated.
   Each is null for a Decision recorded before its record held them: it declares none.
