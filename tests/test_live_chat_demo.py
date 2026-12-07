@@ -317,6 +317,24 @@ def test_the_judge_is_bounded_by_its_counted_prompt_with_a_margin_at_the_plain_i
         ceiling.before_judge(100_000)
 
 
+def test_a_judge_whose_counted_prompt_could_pass_the_ceiling_is_not_called_and_no_model_is_called(module, tmp_path, spec, priced, monkeypatch):
+    needs_client()
+    judged = Judge()
+    patch_models(monkeypatch, module, Spender(), Person(module), judged)
+
+    async def huge(model, system, text):
+        return 1_400_000  # USD 3.1 at the plain input rate with the margin and the output cap: more than the ceiling alone
+
+    monkeypatch.setattr(module, "count_input_tokens", huge)
+    code, out, printed = run_demo(module, tmp_path, spec, priced)
+    assert code == 0, printed
+    summary = json.loads((out / "summary.json").read_bytes())
+    assert summary["stopped"]["kind"] == "ceiling" and summary["spend_usd"]["total"] == 0
+    assert judged.configs == []
+    findings = json.loads((out / "findings.json").read_bytes())
+    assert list(findings) == ["not_judged"] and "the judge's call could cost up to USD" in findings["not_judged"]
+
+
 def test_a_budget_above_the_journey_ceiling_is_refused_before_any_model_is_built(module, tmp_path, spec, priced, monkeypatch):
     monkeypatch.setattr(module, "live_models", lambda *a: pytest.fail("a model was built"))
     monkeypatch.setenv(module.KEY_VARIABLE, KEY)
@@ -362,8 +380,8 @@ def test_a_matrix_campaign_walks_the_four_combinations_and_keeps_its_summary_in_
     assert [ceiling for _, _, ceiling in journeys.walked] == [3.0] * 4
     reported = json.loads(printed)
     record = Path(reported["record"])
-    assert record.parent == (tmp_path / "records").resolve()
-    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}-matrix-[0-9a-f]{7,}\.md", record.name), record.name
+    assert record.is_file() and record.parent == (tmp_path / "records").resolve()
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}-matrix-(?:[0-9a-f]{7,}|unknown)\.md", record.name), record.name
     text = record.read_text(encoding="utf-8")
     assert "USD 3 per journey, USD 15 for the campaign" in text and "Spend: USD 5.0000 in all" in text
     assert "guide `anthropic/claude-sonnet-5-5`" in text and "judge `anthropic/claude-opus-5-5`" in text
@@ -373,7 +391,7 @@ def test_a_matrix_campaign_walks_the_four_combinations_and_keeps_its_summary_in_
 
 def test_the_campaign_ceiling_leaves_a_later_journey_only_what_is_left_and_none_once_it_is_spent(module, tmp_path, spec, priced, monkeypatch):
     monkeypatch.setitem(module.CAMPAIGN_CEILINGS_USD, "matrix", 5.0)
-    code, out, printed, journeys = campaign_of(module, tmp_path, spec, priced, monkeypatch, [2.9, 2.0, 0.1], "--campaign", "matrix")
+    code, out, printed, journeys = campaign_of(module, tmp_path, spec, priced, monkeypatch, [2.9, 2.0, 0.1, 0.5], "--campaign", "matrix")
     assert code == 0, printed
     assert [ceiling for _, _, ceiling in journeys.walked] == pytest.approx([3.0, 2.1, 0.1])
     reported = json.loads(printed)

@@ -79,7 +79,10 @@ def walk(tmp_path, monkeypatch, priced, spec, authority, depth):
     module = demo()
     guide, person = JourneyGuide(authority), Agreeing(module)
     patch_models(monkeypatch, module, guide, person, judge)
-    code, out, printed = run_demo(module, tmp_path, spec, priced, "--decision-authority", authority, "--guidance-depth", depth)
+    # The default path needs fewer than 60 answers of the person; a walk that cannot go on stops there instead of at the default 150.
+    code, out, printed = run_demo(
+        module, tmp_path, spec, priced, "--decision-authority", authority, "--guidance-depth", depth, "--max-person-turns", "60",
+    )
     assert code == 0, printed
     summary = json.loads((out / "summary.json").read_bytes())
     assert summary["stopped"]["kind"] == "concluded", summary["stopped"]
