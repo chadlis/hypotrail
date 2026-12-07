@@ -48,11 +48,12 @@ def answer(study, read, words, request_id, *extra):
 
 def adopt_until(study, step):
     """Adopt each default of the queue in the person's words, in the queue's order, until `step`'s review is the pause."""
-    for index in range(20):
+    for _ in range(20):
         read = pause_read(study)
         if read["pause"]["id"] == step:
             return read
-        code, payload, err = answer(study, read, KEEP, f"keep-{index}")
+        # The Write sequence keeps each request ID new across calls, so no adoption replays an earlier one.
+        code, payload, err = answer(study, read, KEEP, f"keep-{read['write_sequence']}")
         assert code == 0, (payload, err)
     raise AssertionError(f"no review of {step}")
 
