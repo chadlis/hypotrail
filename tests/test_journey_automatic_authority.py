@@ -242,8 +242,8 @@ def test_a_study_created_with_the_automatic_decision_authority_goes_to_the_end(t
     assert {"final_test", "conclusion"} <= {record["question_id"].removeprefix("journey:") for record in defaults(study)}
     assert final_test.recorded_opening(write_journal.entries(study)) is not None
     # The conclusion is the automation's, with no words: the lesson page and the notebook still render.
-    for kind in ("--lesson", "--notebook"):
-        code, payload, err = run_json("report", "--study", study, kind, "--out", tmp_path / f"page{kind}.html",
+    for kind, out in (("--lesson", "lesson.html"), ("--notebook", "notebook.py")):
+        code, payload, err = run_json("report", "--study", study, kind, "--out", tmp_path / out,
                                       "--read-sequence", write_journal.write_sequence(study))
         assert code == 0, (kind, payload, err)
 
