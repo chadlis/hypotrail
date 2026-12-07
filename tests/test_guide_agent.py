@@ -739,8 +739,8 @@ def test_under_the_senior_guidance_depth_the_guide_adds_no_criterion_bullets_and
         "in these words and without a figure:"
     ) in instructions
     assert (
-        'When the pause has `guidance_depth` "senior" it has no `data_card_fold`: show no data card and no summary of it, and add the '
-        "line below after the digest."
+        'When the pause has `guidance_depth` "senior" it has no `data_card_fold`: show no data card and no summary of it, and give '
+        "that line after the digest instead."
     ) in instructions
     assert (
         'A pause with `guidance_depth` "senior" offers no "Explain first": relay `explain` word for word only when the person asks '

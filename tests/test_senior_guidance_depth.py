@@ -93,7 +93,8 @@ def test_a_junior_study_and_a_study_with_no_guidance_depth_read_the_same_pause(t
 
 
 def _walked(tmp_path: Path, depth: str) -> tuple:
-    """(the Study, the pause read at each state normalised as kept) after the shared parity walk on a Study created `depth`."""
+    """(the Study, its pause read at each state, its figures), all normalised as kept, after the shared parity walk on a
+    Study created with `depth`: the walk answers every pause the same way at both depths."""
 
     def initialize(inputs, study):
         code, payload, err = run_json(*init_arguments(inputs, study), "--memberships-file", inputs[2], "--guidance-depth", depth)
