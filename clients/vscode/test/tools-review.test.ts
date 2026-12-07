@@ -24,10 +24,10 @@ test("the review of the automation's opening is recorded in the person's modal t
   stub.state.warningChoice = "Record";
   const words = ["I keep the opening."];
   const result = await invokeAlone(TOOL, { study, pause_id: "final_test", option_id: "adopt", read_sequence: 8, words });
+  const shown = stub.callsOf("showWarningMessage").map(({ args }) => args);
+  assert.deepEqual(shown.map((args) => args[0]), ["Record your Decision at Step 13/14 · Final test?"]);
+  assert.match((shown[0][1] as { detail: string }).detail, /opens nothing\. The opening cannot be undone\./);
   assert.deepEqual(JSON.parse(result), answered);
-  const [shown] = stub.callsOf("showWarningMessage").map(({ args }) => args);
-  assert.equal(shown[0], "Record your Decision at Step 13/14 · Final test?");
-  assert.match((shown[1] as { detail: string }).detail, /opens nothing\. The opening cannot be undone\./);
   assert.equal(calls.length, 2);
   assert.ok(calls[1].args.includes("answer") && calls[1].args.includes(`--words=${words[0]}`));
 });
