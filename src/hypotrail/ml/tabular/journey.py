@@ -888,7 +888,8 @@ def read(
         # Defaults the automation recorded after the person handed the decisions back, in a Study created without an automation.
         mode = guide.AUTOMATION_MODE
     if mode is not None:
-        waiting = guide.automation_review_queue(decisions.history(study))
+        history = decisions.history(study)
+        waiting = guide.automation_review_queue(history, guide.held_decisions(steps["list"], history))
         step_ids = [record["question_id"].removeprefix("journey:") for record in waiting]
         if waiting:
             words = copy["audience"]["guide_status"]
@@ -910,6 +911,10 @@ def read(
                 templates = {"value": {"id": proxy["option_id"], "words": recorded}}
                 pause = guide.enrich(guide.pause({**steps, "current": review_row}, revision_id, review), templates, lambda *_: None)
                 pause["automatic_review"] = True
+                pause["review_queue"] = {"count": len(waiting), "line": review_queue_line(waiting)}
+                pause["review_reason"] = ((proxy.get("rationale") or {}).get("texts") or [None])[0]
+                if review_step == _FINAL_TEST:
+                    pause["change_note"] = FINAL_TEST_REVIEW_NOTE
             elif part == "pause" and step == step_ids[0] and value is not None:
                 proxy = waiting[0]
                 if step == _MODEL_CHOICE:
@@ -1060,6 +1065,17 @@ def _automatic_review_alternatives(study, spec, declaration, journal, proxy, cop
                 **({"review_restatement": restatements[name]} if name in restatements and name != late.LINEAR else {}),
             }
             for name in (late.LINEAR, *variants, late.BASELINE) if name != selected
+        ]}
+    if step == _CONCLUSION:
+        from . import comparison_steps as late
+
+        # After the reference was chosen, the adopting verdict is not offered, as at the conclusion's own pause.
+        _, applied = guide.step_decisions(decisions.history(study, question_id=f"journey:{_MODEL_CHOICE}"))
+        chosen = applied.get(_MODEL_CHOICE)
+        verdicts = _VERDICTS[1:] if chosen is not None and chosen["option_id"] == late.BASELINE else _VERDICTS
+        labels = copy["pickers"]["verdicts"]
+        return {"alternatives": [
+            {"id": verdict, "label": labels[verdict], "value": verdict} for verdict in verdicts if verdict != selected
         ]}
     if step == _SUCCESS_CRITERION:
         measure = _review_measure(study, declaration)
@@ -2377,6 +2393,19 @@ def opening_reconfirmation_fields(
 def automatic_decision_rationale() -> str:
     """The engine's reason for a value the automation records, as the ported texts give it."""
     return _catalog("texts")["python"]["automation"]["decision"]["rationale"]
+
+
+# The opening of the final test is reviewed in the person's words, never undone.
+FINAL_TEST_REVIEW_NOTE = ("The final test was opened once, which cannot be undone: you can adopt this decision in your own words, "
+                          "not change it. A change of an earlier decision is labelled \"after the final test\".")
+
+
+def review_queue_line(waiting: Sequence[Mapping]) -> str:
+    """The ported review-queue line: how many defaults wait for the person's review, and which."""
+    words = automation_words()
+    steps = [record["question_id"].removeprefix("journey:") for record in waiting]
+    names = [words["decision_names"].get(step) or step_name(step) for step in steps]
+    return words["review_queue"].format(count=len(waiting), decisions=", ".join(names) or "none")
 
 
 def automation_words() -> dict:

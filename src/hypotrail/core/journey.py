@@ -43,8 +43,19 @@ def final_test_bound(study: Path, spec: Mapping) -> bool:
     return ref is not None and canonical.loads(artifacts.read_verified(study, ref)).get("final_test") != "automatic"
 
 
-def automation_review_queue(history: Sequence[dict]) -> list[dict]:
-    """A default waits until a later human Decision for its step cites it."""
+def held_decisions(rows: Sequence[Mapping], history: Sequence[dict]) -> set[str]:
+    """The journey Decisions that the steps of a journey read hold now: each step's own Decision while the step is not reopened, and the
+    adoptions of a default that its step holds. Any other journey Decision no longer applies to the journey: a later Decision of its step
+    or of a step it depends on took its place, or its step's work no longer accepts it. Nothing is rewritten: this is computed at read."""
+    held = {row["decision"]["decision_id"] for row in rows if row.get("decision") and not row.get("reopened")}
+    held |= {record["decision_id"] for record in history
+             if record.get("source") == AUTOMATION_ADOPTION_SOURCE and held & set(record["cited_ids"])}
+    return held
+
+
+def automation_review_queue(history: Sequence[dict], held: Collection[str] | None = None) -> list[dict]:
+    """A default waits until a later human Decision for its step cites it; given the Decisions the steps hold (`held_decisions`), a
+    default they no longer hold waits no more either."""
     defaults = {}
     for record in sorted(history, key=lambda item: item["write_sequence"]):
         question = record.get("question_id") or ""
@@ -56,7 +67,7 @@ def automation_review_queue(history: Sequence[dict]) -> list[dict]:
             for identifier in record["cited_ids"]:
                 if identifier in defaults and defaults[identifier]["question_id"] == question:
                     del defaults[identifier]
-    return list(defaults.values())
+    return [record for record in defaults.values() if held is None or record["decision_id"] in held]
 
 
 class Step(TypedDict):
