@@ -2,20 +2,26 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import contract from "../contract.json";
-import { advanceJourney, checkoutRoot, newRequestId, readJourney, type AdvanceProgress, type Outcome } from "./bridge";
+import { advanceJourney, automaticJourney, checkoutRoot, newRequestId, readJourney, type AdvanceProgress, type Outcome } from "./bridge";
 import { showAdvanceProgress } from "./panel";
+import { automaticInModal, automaticUnconfirmed } from "./person-only";
 import { studyOf } from "./tools";
 
-type AdvanceInput = { study?: unknown; read_sequence?: unknown };
+type AdvanceInput = { study?: unknown; read_sequence?: unknown; automatic?: unknown };
 
 const ADVANCE = "hypotrail_advance";
+const AUTOMATIC_PLAN = "The decision authority in force is automatic: each Decision is taken with the engine's default and recorded as "
+  + "the agent's, never as yours, the opening of the final test and the conclusion included, and the planned work runs, up to the "
+  + "next stop: a refusal, an Attempt that did not finish, or the end. The final test is opened once, which cannot be undone. Each "
+  + "default waits for your review, which changes what applies after it, not the opening.";
+
 const ROOT = checkoutRoot(path.resolve(__dirname, "..", ".."));
 
 function refusal(code: string, message: string): string {
   return JSON.stringify({ ok: false, error: { code, message } });
 }
 
-async function checked(input: AdvanceInput): Promise<{ study: string; readSequence: number } | { refusal: string }> {
+async function checked(input: AdvanceInput): Promise<{ study: string; readSequence: number; automatic: boolean } | { refusal: string }> {
   if (typeof input.study !== "string" || input.study === "") {
     return { refusal: refusal("STUDY_NOT_FOUND", "Give the absolute folder of the Study found in this workspace.") };
   }
@@ -23,10 +29,11 @@ async function checked(input: AdvanceInput): Promise<{ study: string; readSequen
   if ("refusal" in resolved) return { refusal: refusal("STUDY_NOT_FOUND", resolved.refusal) };
   const sequence = input.read_sequence;
   if (typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence < 0
-      || Object.keys(input).some((key) => key !== "study" && key !== "read_sequence")) {
+      || Object.keys(input).some((key) => key !== "study" && key !== "read_sequence" && key !== "automatic")
+      || (input.automatic !== undefined && typeof input.automatic !== "boolean")) {
     return { refusal: refusal("ARGUMENTS_NOT_VALID", "Give only the Study folder and its last read Write sequence.") };
   }
-  return { ...resolved, readSequence: sequence };
+  return { ...resolved, readSequence: sequence, automatic: input.automatic === true };
 }
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -73,9 +80,13 @@ export function progressLine(progress: AdvanceProgress): string {
 
 function relay(object: Record<string, unknown>): string {
   const progress = (Array.isArray(object.ran) ? object.ran : [])
-    .map((item: unknown) => record(item)?.line)
+    .map((item: unknown) => typeof item === "string" ? item : record(item)?.line)
     .filter((line): line is string => typeof line === "string");
-  return [...progress, JSON.stringify(object)].join("\n");
+  // The automatic advance says each Decision it took with its reason first, then the work, why it stopped and the count to review.
+  const decided = (Array.isArray(object.decisions) ? object.decisions : []).map((item: unknown) => record(item)?.line);
+  const stop = [record(object.stopped)?.line, record(object.to_review)?.line];
+  return [...decided, ...progress, ...stop].filter((line): line is string => typeof line === "string")
+    .concat(JSON.stringify(object)).join("\n");
 }
 
 function response(outcome: Outcome): string {
@@ -94,6 +105,12 @@ export const advanceTool: vscode.LanguageModelTool<AdvanceInput> = {
     if (read.object.write_sequence !== input.readSequence) {
       throw new Error(refusal("STUDY_CHANGED", "Read the Study again before advancing."));
     }
+    if (input.automatic) {
+      return {
+        invocationMessage: "Taking each Decision with the engine's default…",
+        confirmationMessages: { title: "Advance the Hypotrail Study with the engine's defaults?", message: AUTOMATIC_PLAN },
+      };
+    }
     const plan = planText(read.object);
     if (plan === "") throw new Error(refusal("NOTHING_TO_ADVANCE", "No command can run before the next pause is answered."));
     const count = plannedCount(read.object);
@@ -104,10 +121,22 @@ export const advanceTool: vscode.LanguageModelTool<AdvanceInput> = {
       confirmationMessages: { title: "Advance the Hypotrail Study?", message: plan },
     };
   },
-  async invoke(options) {
+  async invoke(options, token) {
     const input = await checked(options.input);
     if ("refusal" in input) return new vscode.LanguageModelToolResult([new vscode.LanguageModelTextPart(input.refusal)]);
     const study = input.study;
+    if (input.automatic) {
+      // Whether the final test is still sealed is read from the Study, never from the model's input.
+      const read = await readJourney(ROOT, study, "pause", "current");
+      if (read.outcome !== "success") return new vscode.LanguageModelToolResult([new vscode.LanguageModelTextPart(response(read))]);
+      const opened = ["opened", "changed"].includes(String(record(record(read.object.pills)?.final_test)?.state));
+      if (!opened && !(await automaticInModal(token))) {
+        const { code, message } = automaticUnconfirmed;
+        return new vscode.LanguageModelToolResult([new vscode.LanguageModelTextPart(relay({ ok: false, error: { code, message } }))]);
+      }
+      const outcome = await automaticJourney(ROOT, study, input.readSequence);
+      return new vscode.LanguageModelToolResult([new vscode.LanguageModelTextPart(response(outcome))]);
+    }
     // Command n of N, beside the chat while it runs and in the open panel of the Study (#589).
     const outcome = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Hypotrail" }, async (shown) => {
       let done = 0;

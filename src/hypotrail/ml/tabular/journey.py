@@ -798,6 +798,9 @@ def read(
         if conclusion_text is not None:
             # The conclusion's text is recorded as the Decision's option (spec v2 §4.2), beside the restatement.
             pause["conclusion_text"] = conclusion_text
+        if automatic_progress and value is None and pause.get("id") == _CONCLUSION and pause.get("kind") == "choice":
+            # Only the automation's own read carries it; no read a person sees does.
+            pause["automatic_value"] = _automatic_verdict(study, declaration, steps, comparison["conclusion"])
         pause["evidence"] = []
     from . import step_cards
 
@@ -879,6 +882,11 @@ def read(
     automation = {}
     review_message = None
     mode = guide.automation_mode(study, spec) if not automatic_progress and part in ("pause", "path", "all") else None
+    if mode is None and not automatic_progress and part in ("pause", "path", "all") and any(
+        record["author"] == "proxy" and record.get("source") == guide.AUTOMATION_SOURCE for record in decisions.records(study)
+    ):
+        # Defaults the automation recorded after the person handed the decisions back, in a Study created without an automation.
+        mode = guide.AUTOMATION_MODE
     if mode is not None:
         waiting = guide.automation_review_queue(decisions.history(study))
         step_ids = [record["question_id"].removeprefix("journey:") for record in waiting]
@@ -1702,6 +1710,19 @@ def _conclusion_pause(study, spec, workload, declaration, steps, conclusion, val
     )
 
 
+def _automatic_verdict(study, declaration, steps, conclusion) -> str | None:
+    """The verdict the automation records at the conclusion, from the criterion fixed in advance as the final test assessed it: the
+    reference when it was chosen or the criterion is not met, the linear model when the criterion is met and the engine has its sentence,
+    inconclusive when the criterion is neither met nor not met; None, where the guide would have to restate an adoption."""
+    if conclusion["comparison"] is None:
+        return "keep_baseline"
+    state = _final_criterion(study, declaration, steps, conclusion)
+    metric = next(row for row in steps["list"] if row["step"] == _ERROR_METRIC)["decision"]["option_id"]
+    if state == "met":
+        return "adopt_model" if conclusion["configuration"] == "linear" and metric == "mae" else None
+    return "keep_baseline" if state == "not_met" else "inconclusive"
+
+
 def _finished_digest(study, declaration, steps, conclusion, copy) -> str:
     """The end: the old engine's closing sentence, then the criterion's state on the final test (state 18)."""
     done = copy["audience"]["guide_status"]["done"]
@@ -2356,6 +2377,12 @@ def opening_reconfirmation_fields(
 def automatic_decision_rationale() -> str:
     """The engine's reason for a value the automation records, as the ported texts give it."""
     return _catalog("texts")["python"]["automation"]["decision"]["rationale"]
+
+
+def automation_words() -> dict:
+    """The ported words of the automation, its stop reasons and review queue line among them, with the names of the Decisions."""
+    copy = _catalog("texts")["python"]
+    return {**copy["automation"], "decision_names": copy["audience"]["decision_words"]}
 
 
 def automatic_decision_fields(decision: str, audience: Mapping[str, Mapping[str, str]]) -> dict[str, str]:

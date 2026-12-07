@@ -34,3 +34,18 @@ export async function recordedInModal(where: string, lines: string[], token?: vs
   const choice = await vscode.window.showWarningMessage(`Record your Decision at ${where}?`, { modal: true, detail: lines.join("\n") }, RECORD);
   return choice === RECORD && !token?.isCancellationRequested;
 }
+
+// Under the automatic decision authority the automatic advance takes every remaining Decision and opens the final test, once and for
+// good: while the Study's read says the final test is sealed, the person confirms that here, in the same kind of modal.
+export const automaticUnconfirmed = { code: "AUTOMATIC_NOT_CONFIRMED", message: "The automatic advance was not confirmed; nothing was run." };
+const CONTINUE_AUTOMATICALLY = "Continue automatically";
+const AUTOMATIC_DETAIL = "The engine's defaults take every remaining Decision, recorded as the agent's, and the automatic advance may "
+  + "open the final test once, which cannot be undone. Reviewing a default later changes what applies after it; the opening stays.";
+
+export async function automaticInModal(token?: vscode.CancellationToken): Promise<boolean> {
+  if (token?.isCancellationRequested) return false;
+  const choice = await vscode.window.showWarningMessage(
+    "Let the automatic decision authority take every remaining Decision?", { modal: true, detail: AUTOMATIC_DETAIL }, CONTINUE_AUTOMATICALLY,
+  );
+  return choice === CONTINUE_AUTOMATICALLY && !token?.isCancellationRequested;
+}

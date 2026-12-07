@@ -1,8 +1,9 @@
 """The final test of a tabular Study, opened once in the walk (Parity v1 T18, OD-2 option A).
 
 A Workload that declares `final_test.opened_in_walk` lets a Study that is not protected open its `public_check`
-rows once a `human` Decision `journey:final_test` applies. That opening permits exactly these writes, each checked
-here under the Study's writer lock:
+rows once a Decision `journey:final_test` that opens it applies: a `human` one, or the `proxy` one the automation records with the
+engine's reason under the automatic decision authority (`opens`). That opening permits exactly these writes, each checked here under
+the Study's writer lock:
 
 - `run ml --partition public_check` for the Configuration the Decision names and for `mean_baseline`, each fitted
   on every development row and predicting the final-test rows;
@@ -21,6 +22,7 @@ from pathlib import Path
 
 from hypotrail.core import canonical, decisions, evaluator, exposure, study_write, write_journal
 from hypotrail.core import study as layout
+from hypotrail.core.journey import AUTOMATION_SOURCE
 from hypotrail.core.errors import InvalidInputError
 from hypotrail.ml.partitions import DEV, PUBLIC_CHECK
 
@@ -75,13 +77,13 @@ def _manifests(study: Path) -> list[dict]:
 def opening(study: Path, spec: dict, declaration: Mapping) -> Opening | None:
     """The Study's opening of its final test, or None while it is sealed.
 
-    Sealed for a protected Study, a Workload that does not declare the opening, no `human` Decision
-    `journey:final_test`, a first such Decision that no longer applies, or one that does not name exactly one
-    development Configuration other than the reference.
+    Sealed for a protected Study, a Workload that does not declare the opening, no Decision `journey:final_test` that
+    `opens`, a first such Decision that no longer applies, or one that does not name exactly one development Configuration
+    other than the reference.
     """
     if evaluator.is_protected(spec) or not declared(declaration):
         return None
-    first = next((row for row in decisions.history(study) if row.get("question_id") == QUESTION_ID and row["author"] == "human"), None)
+    first = next((row for row in decisions.history(study) if row.get("question_id") == QUESTION_ID and opens(row)), None)
     if first is None or first["applies"] is not True or first["revision"] != spec["revision"]:
         return None
     cited = set(first["cited_ids"])
@@ -92,6 +94,17 @@ def opening(study: Path, spec: dict, declaration: Mapping) -> Opening | None:
     if len(named) != 1:
         return None
     return Opening(first["decision_id"], named.pop(), first["write_sequence"])
+
+
+def opens(record: Mapping) -> bool:
+    """Whether a Decision `journey:final_test` can open the final test: the person's, or a default the automation recorded with the
+    engine's reason while the decision authority in force was automatic. `decide` refuses any other `proxy` Decision of this question."""
+    if record["author"] == "human":
+        return True
+    return (
+        record.get("source") == AUTOMATION_SOURCE and record.get("decision_authority") == decisions.AUTOMATIC
+        and (record.get("rationale") or {}).get("origin") == decisions.ENGINE
+    )
 
 
 def recorded_opening(journal: Sequence[Mapping]) -> tuple[int, Mapping] | None:
@@ -151,7 +164,10 @@ def _required(study: Path, spec: dict, declaration: Mapping) -> Opening:
         raise refusal("this Workload does not open its final test in the walk")
     found = opening(study, spec, declaration)
     if found is None:
-        raise refusal("it opens only once a human Decision journey:final_test applies and names one development Configuration")
+        raise refusal(
+            "it opens only once a Decision journey:final_test of the person, or of the automatic decision authority, applies and names one "
+            "development Configuration"
+        )
     return found
 
 

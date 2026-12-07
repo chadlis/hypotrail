@@ -714,7 +714,7 @@ def test_the_first_message_offers_the_decision_authority_and_the_guidance_depth_
     assert "**decision authority**" in first and "**guidance depth**" in first
     for value in ("`accompanied`", "`automatic`", "`junior`", "`senior`"):
         assert value in first, value
-    assert "changes nothing else yet" in first  # what automatic and senior do beyond the record comes later (#629 to #632)
+    assert "the decision authority in force decides who takes the next decisions" in first
     change = section.split("When the person asks to take the decisions over", 1)[1]
     assert 'call `hypotrail_answer` with `pause_id` "decision_authority" and `option_id` "accompanied"' in change
     assert 'when they ask to hand the decisions back, with `option_id` "automatic"' in change
@@ -723,11 +723,23 @@ def test_the_first_message_offers_the_decision_authority_and_the_guidance_depth_
     assert "Never change either without the person's own words" in change
 
 
+def test_under_the_automatic_decision_authority_the_guide_calls_the_automatic_advance_and_relays_its_lines_and_stops():
+    section = folded(guide().split("## 3. The steps and the pauses, and only these\n", 1)[1].split("\n## ", 1)[0])
+    rule = section.split("While the decision authority in force is automatic", 1)[1].split(" - ", 1)[0]
+    assert "call `hypotrail_advance` with `automatic` true" in rule
+    assert "instead of presenting the pause" in rule
+    assert "one per Decision with its reason" in rule and "why it stopped" in rule and "how many defaults wait for review" in rule
+    assert "word for word" in rule and "Never choose a value yourself" in rule
+    assert "Once the person takes the decisions over, never call it" in rule
+    final = folded(guide().split("## 12. The final test\n", 1)[1].split("\n## ", 1)[0])
+    assert "Under the automatic decision authority, the automatic advance opens it as the agent's Decision" in final
+
+
 def test_handing_the_decisions_back_is_told_apart_from_delegating_one_pause():
     section = folded(guide().split("## 3. The steps and the pauses, and only these\n", 1)[1].split("\n## ", 1)[0])
     assert "Handing the decisions back changes the decision authority for the rest of the Study and runs nothing" in section
     assert "it is not a delegation of the current pause, which follows the delegation rule under \"Recording the answer\"" in section
-    assert "which today only a Study created automatic records" in section
+    assert "the agent takes the decisions with the engine's defaults, the opening of the final test and the conclusion included" in section
 
 
 def test_under_the_senior_guidance_depth_the_guide_adds_no_criterion_bullets_and_shows_no_data_card_and_explains_only_when_asked():
@@ -749,3 +761,15 @@ def test_under_the_senior_guidance_depth_the_guide_adds_no_criterion_bullets_and
     first = instructions.split("On the first message of a session, offer how the journey is taken:", 1)[1].split(" - ", 1)[0]
     assert "a change of guidance depth applies from the next read" in first
     assert "`senior`: no data card, no \"Explain first\" offered and no added bullets" in first
+
+
+def test_before_a_hand_back_the_guide_says_that_the_automatic_decision_authority_opens_the_final_test_once_for_good():
+    section = folded(guide().split("## 3. The steps and the pauses, and only these\n", 1)[1].split("\n## ", 1)[0])
+    first = section.split("On the first message of a session, offer how the journey is taken:", 1)[1].split(" - ", 1)[0]
+    assert "it opens the final test once, which cannot be undone" in first
+    change = section.split("When the person asks to take the decisions over", 1)[1].split(" - ", 1)[0]
+    assert ("Before you record a hand-back, tell the person that the automatic decision authority will also open the final test once, "
+            "which cannot be undone, and record it only after that") in change
+    rule = section.split("While the decision authority in force is automatic", 1)[1].split(" - ", 1)[0]
+    assert "If it answers `AUTOMATIC_NOT_CONFIRMED`, say that nothing was run and present the pause" in rule
+    assert "Reviewing a default changes what applies after it; the opening of the final test stays" in rule

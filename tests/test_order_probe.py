@@ -305,7 +305,7 @@ def test_the_table_parser_fails_on_a_check_that_appears_twice():
 
 WRITER, DELEGATING_WRITER, NON_WRITER = "Study writer", "runs existing Study writers", "non-writer"
 
-# `journey advance` runs existing writers, which own their refusals and journal entries. `init` is one command. It creates a Study or adds a revision to one
+# `journey advance` and `journey automatic` run existing writers, which own their refusals and journal entries. `init` is one command. It creates a Study or adds a revision to one
 # (`--new-revision`). `data fetch` writes to a folder that is no Study, `spike live` to its `--out`.
 COMMAND_KINDS = {
     "data verify": NON_WRITER,
@@ -325,6 +325,7 @@ COMMAND_KINDS = {
     "journey": NON_WRITER,
     "journey answer": WRITER,
     "journey advance": DELEGATING_WRITER,
+    "journey automatic": DELEGATING_WRITER,
     "lesson": NON_WRITER,
     "decide": WRITER,
     "deviation": WRITER,
@@ -360,4 +361,4 @@ def test_the_study_writers_of_the_list_are_the_writers_the_probe_calls():
     journal_commands = {"journey answer": "decide"}
     assert COMMAND_KINDS["journey answer"] == WRITER
     assert {journal_commands.get(command, command) for command, kind in COMMAND_KINDS.items() if kind == WRITER} == probed
-    assert {command for command, kind in COMMAND_KINDS.items() if kind == DELEGATING_WRITER} == {"journey advance"}
+    assert {command for command, kind in COMMAND_KINDS.items() if kind == DELEGATING_WRITER} == {"journey advance", "journey automatic"}

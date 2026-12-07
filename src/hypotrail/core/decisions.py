@@ -528,7 +528,8 @@ def decide(
         spec, wanted = _decision_input(study, question, option, author, source, cited_ids, question_id, option_id, words, channel, by)
         check_new_request = None
         if question_id == FINAL_TEST_QUESTION and author != "human":
-            # OD-2: the final test is opened by the person, never delegated and never automatic.
+            # The command opens the final test only by the person's Decision; the automatic decision authority's default is recorded
+            # by `journey automatic`, never by a hand-written proxy here.
             raise _invalid("the final test is opened by a human Decision only: --author human")
         if _is_journey_question(question_id):
             evaluator.refuse_protected(spec, stage=STAGE)
@@ -569,6 +570,38 @@ def _decision_input(study, question, option, author, source, cited_ids, question
         "question": question, "option": option, "author": author, "source": source, "cited_ids": sorted(set(cited_ids)),
         "question_id": question_id, "option_id": option_id, "words": recorded_words,
     }
+
+
+def automation_not_in_force() -> InvalidInputError:
+    """The refusal of an engine default while the decision authority in force is not `automatic`; nothing is written."""
+    return InvalidInputError(
+        "AUTOMATION_NOT_IN_FORCE",
+        "The decision authority in force is not automatic: the engine records no default; nothing was written.",
+        stage=STAGE,
+        details={"decision_authority": ACCOMPANIED},
+    )
+
+
+def final_test_bound() -> InvalidInputError:
+    """The refusal of the automation's opening of the final test in a Study created to stop before it; nothing is written."""
+    return InvalidInputError(
+        "FINAL_TEST_BOUND",
+        "This Study was created to stop before the final test (init --automation until_final_test): the engine does not open it until "
+        "the person hands the decisions back in their own words; nothing was written.",
+        stage=STAGE,
+    )
+
+
+def automation_bound(study, spec) -> bool:
+    """Whether the automation stops before the final test: the Study was created so, and the person has not handed the decisions back
+    by a recorded act since."""
+    from .journey import final_test_bound as created_bound
+
+    handed_back = any(
+        record.get("question_id") == AXIS_QUESTION_PREFIX + "decision_authority" and record.get("option_id") == AUTOMATIC
+        for record in records(study)
+    )
+    return not handed_back and created_bound(study, spec)
 
 
 def _rationale_required() -> InvalidInputError:
@@ -699,6 +732,12 @@ def _decide_locked(
     if wanted["question_id"] == ranking_reviews.QUESTION_ID:
         ranking_reviews.require_confirmation(study, spec, wanted)
     axes = axes_in_force(study, spec)
+    if wanted["author"] == "proxy" and (rationale or {}).get("origin") == ENGINE and axes["decision_authority"] != AUTOMATIC:
+        # Only the automation records the engine's reason for its default, and it decides nothing once the person takes the decisions over.
+        raise automation_not_in_force()
+    if (wanted["author"] == "proxy" and (rationale or {}).get("origin") == ENGINE and wanted["question_id"] == FINAL_TEST_QUESTION
+            and automation_bound(study, spec)):
+        raise final_test_bound()
     decision_id = str(uuid.uuid4())
     five = {field: wanted[field] for field in ("question", "option", "author", "source", "cited_ids")}
     record = {

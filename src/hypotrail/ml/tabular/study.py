@@ -133,8 +133,10 @@ def _read_memberships(path: Path, pin: dict) -> bytes:
 
 def init_study(
     workload: str, study: Path, examples: Path, memberships_file: Path | None, *, automation: str | None = None, axes: dict | None = None,
+    through_final_test: bool = False,
 ) -> dict:
-    """Check the declaration and private input before creating revision one; `axes` is the decision authority and the guidance depth chosen."""
+    """Check the declaration and private input before creating revision one; `axes` is the decision authority and the guidance depth chosen.
+    `through_final_test` marks an automation that `journey automatic` may take past the final test (`init --decision-authority automatic`)."""
     if memberships_file is None:
         raise study_write.invalid_arguments("Give --memberships-file for the tabular Workload.", study_write.INIT)
     study = _outside_git(study)
@@ -199,7 +201,7 @@ def init_study(
             from ...core.journey import AUTOMATION_ROLE
 
             spec["artifacts"].append(revisions.artifact_entry(
-                study, "automation", None, "artifacts/journey-automation.json", canonical.dumps({"mode": automation}),
+                study, "automation", None, "artifacts/journey-automation.json", canonical.dumps({"mode": automation, **({"final_test": "automatic"} if through_final_test else {})}),
                 media_type="application/json", role=AUTOMATION_ROLE,
             ))
         if axes is not None:

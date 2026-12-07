@@ -230,7 +230,8 @@ def claims(study: Path, steps: Mapping, declaration: Mapping, comparison: Mappin
     metric = error_measure(declaration, (rows.get("error_metric", {}).get("decision") or {}).get("option_id"))
     conclusion = {
         "decision_id": decision["decision_id"], "verdict": decision["option_id"], "text": decision["option"],
-        "channel": decision["words"]["channel"],
+        # A default the automation recorded carries no words, so it names no channel.
+        "channel": decision["words"]["channel"] if decision["words"] else None,
     }
     if comparison["conclusion"]["comparison"] is None:
         # The reference was chosen and the final test stays sealed: development errors only, no difference to claim.

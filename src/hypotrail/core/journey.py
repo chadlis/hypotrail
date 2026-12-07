@@ -36,6 +36,13 @@ def automation_mode(study: Path, spec: Mapping) -> str | None:
     return canonical.loads(artifacts.read_verified(study, ref))["mode"] if ref is not None else None
 
 
+def final_test_bound(study: Path, spec: Mapping) -> bool:
+    """Whether the Study was created to stop before the final test: an automation setting without `final_test: automatic`, which only
+    `init --decision-authority automatic` records. A Study without an automation setting is not bound."""
+    ref = next((item["ref"] for item in spec["artifacts"] if item["ref"]["role"] == AUTOMATION_ROLE), None)
+    return ref is not None and canonical.loads(artifacts.read_verified(study, ref)).get("final_test") != "automatic"
+
+
 def automation_review_queue(history: Sequence[dict]) -> list[dict]:
     """A default waits until a later human Decision for its step cites it."""
     defaults = {}
