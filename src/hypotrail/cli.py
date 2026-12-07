@@ -141,10 +141,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="private memberships file outside Git, required for a tabular regression Study",
     )
     init.add_argument("--partition", choices=(DEV, evaluator.HELD_OUT), help="ranking Study Partition (default: dev; held_out requires the declared evaluator)")
-    init.add_argument("--automation", choices=("until_final_test",), help="run a new tabular Journey automatically and stop before opening the final test")
+    init.add_argument(
+        "--automation", choices=("until_final_test",),
+        help="run a new tabular Journey automatically and stop before opening the final test, also in journey automatic until the person hands the decisions back",
+    )
     init.add_argument(
         "--decision-authority", choices=("accompanied", "automatic"),
-        help="who takes the Decisions of a new tabular Journey: the person (accompanied) or the agent (automatic, as --automation until_final_test)",
+        help="who takes the Decisions of a new tabular Journey: the person (accompanied) or the agent (automatic: every Decision, the opening of the final test included, through journey automatic)",
     )
     init.add_argument(
         "--guidance-depth", choices=("junior", "senior"), help="how much the chat teaches along a new tabular Journey",
@@ -709,8 +712,9 @@ def _init(args) -> int:
         raise study_write.invalid_arguments(
             "--automation until_final_test is the automatic decision authority: do not give --decision-authority accompanied.", study_write.INIT,
         )
+    through_final_test = args.decision_authority == "automatic" and args.automation is None
     if args.decision_authority == "automatic":
-        args.automation = "until_final_test"  # the automatic decision authority runs today's automation
+        args.automation = "until_final_test"  # init runs the same automation; journey automatic then goes past the final test
     build = {}
     if args.partition is not None:
         if track != "ranking":
@@ -726,7 +730,8 @@ def _init(args) -> int:
         axes = {
             "decision_authority": "automatic" if args.automation is not None else "accompanied", "guidance_depth": args.guidance_depth,
         } if chosen else None
-        spec = tabular.init_study(args.workload, args.study, examples, args.memberships_file, automation=args.automation, axes=axes)
+        spec = tabular.init_study(args.workload, args.study, examples, args.memberships_file, automation=args.automation, axes=axes,
+                                  through_final_test=through_final_test)
         human = (
             f"Study created in {args.study}: Workload {spec['workload']}, "
             f"protocol {spec['protocol_digest'][:12]}..., study_id {spec['study_id']}"
@@ -2267,6 +2272,7 @@ def _automatic_steps(study: Path, *, through_final_test: bool) -> dict:
 
     spec = layout.read_spec(study)
     view = _advance_view(study, automatic_progress=True)
+    bound = through_final_test and decisions.automation_bound(study, spec)
     taken, ran = [], []
     stopped = None
     for _ in range(view["steps"]["total"] * 3):
@@ -2278,6 +2284,9 @@ def _automatic_steps(study: Path, *, through_final_test: bool) -> dict:
             break
         if not through_final_test and (step in ("final_test", "conclusion") or pause.get("id") in ("final_test", "conclusion")):
             stopped = {"reason": "final_test", "step": step}
+            break
+        if bound and (step in ("final_test", "conclusion") or pause.get("id") in ("final_test", "conclusion")):
+            stopped = {"reason": "final_test_bound", "step": step}
             break
         if through_final_test and _running_attempt(study):
             stopped = {"reason": "interrupted", "step": step}
@@ -2328,6 +2337,12 @@ def _automatic_steps(study: Path, *, through_final_test: bool) -> dict:
     return {"decisions": taken, "ran": ran, "stopped": stopped, "view": view}
 
 
+FINAL_TEST_BOUND_LINE = (
+    "This Study was created to stop before the final test (init --automation until_final_test), so I stopped there. "
+    "To let the automation open it, take the decisions over and hand them back in your own words."
+)
+
+
 def _journey_automatic(args) -> int:
     """Advance the journey with the engine's defaults while the decision authority in force is automatic, up to the next stop; say each
     Decision in one line with its reason, why it stopped, and how many defaults wait for the person's review."""
@@ -2362,7 +2377,7 @@ def _journey_automatic(args) -> int:
     # The ported stop texts, never reworded, one per reason `_automatic_steps` returns.
     said = {"end": reasons["reached_end"], "refused": reasons["refused"], "interrupted": reasons["not_promoted"],
             "no_value": reasons["no_automatic_value"], "limit": reasons["limit"],
-            "final_test": reasons["needs_junior"]}[stopped["reason"]]
+            "final_test": reasons["needs_junior"], "final_test_bound": FINAL_TEST_BOUND_LINE}[stopped["reason"]]
     if "error" in stopped:
         said = f"{said} {stopped['error']['message']}"
     waiting = guide.automation_review_queue(decisions.history(args.study))

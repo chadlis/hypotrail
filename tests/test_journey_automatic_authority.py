@@ -185,3 +185,59 @@ def test_it_stops_on_a_refusal_and_says_how_many_defaults_wait_for_review(tmp_pa
     recorded = defaults(study)
     assert payload["to_review"]["count"] == len(recorded) > 0
     assert not any(record["question_id"] == "journey:conclusion" for record in recorded)
+
+
+def study_created_with(tmp_path, monkeypatch, *flags):
+    """The late walk's Study, created by `init` with these flags."""
+    import _parity_late_walk
+    from test_tabular_init import init_arguments
+
+    def initialize(inputs, study):
+        code, payload, err = run_json(*init_arguments(inputs, study), "--memberships-file", inputs[2], *flags)
+        assert code == 0, (payload, err)
+        return payload
+
+    monkeypatch.setattr(_parity_late_walk, "initialize", initialize)
+    return late_walk_study(tmp_path, monkeypatch)
+
+
+def test_a_study_created_to_stop_before_the_final_test_stops_there_and_its_opening_is_refused_under_the_lock(tmp_path, monkeypatch):
+    study = study_created_with(tmp_path, monkeypatch, "--automation", "until_final_test")
+    code, payload, err = automatic(study)
+    assert code == 0, (payload, err)
+    assert payload["stopped"]["reason"] == "final_test_bound" and payload["stopped"]["step"] == "final_test", payload["stopped"]
+    assert "created to stop before the final test" in payload["stopped"]["line"]
+    assert "model_choice" in [line["step"] for line in payload["decisions"]]
+    assert not any(record["question_id"] in ("journey:final_test", "journey:conclusion") for record in defaults(study))
+    assert final_test.recorded_opening(write_journal.entries(study)) is None
+    spec = layout.read_spec(study)
+    answer = {
+        "author": "proxy", "source": guide.AUTOMATION_SOURCE, "words": None, "question_id": "journey:final_test", "option_id": "continue",
+        "question": "Open the final test?", "option": "I adopt this decision", "cited_ids": [spec["revision"]],
+        "rationale": {"origin": decisions.ENGINE, "texts": ["The engine's default."]},
+    }
+    before = files(study)
+    with pytest.raises(HypotrailError) as refused:
+        decisions.decide(study, author="proxy", request_id="bounded-opening", read_sequence=write_journal.write_sequence(study),
+                         prepare_answer=lambda _: answer)
+    assert refused.value.code == "FINAL_TEST_BOUND"
+    assert files(study) == before
+
+
+def test_the_person_s_hand_back_lifts_the_bound_of_a_study_created_to_stop_before_the_final_test(tmp_path, monkeypatch):
+    study = study_created_with(tmp_path, monkeypatch, "--automation", "until_final_test")
+    change(study, "accompanied", "I take the decisions back.", "take-over")
+    change(study, "automatic", HANDED_BACK, "hand-back")
+    code, payload, err = automatic(study)
+    assert code == 0, (payload, err)
+    assert payload["stopped"]["reason"] == "end", payload["stopped"]
+    assert final_test.recorded_opening(write_journal.entries(study)) is not None
+
+
+def test_a_study_created_with_the_automatic_decision_authority_goes_to_the_end(tmp_path, monkeypatch):
+    study = study_created_with(tmp_path, monkeypatch, "--decision-authority", "automatic")
+    code, payload, err = automatic(study)
+    assert code == 0, (payload, err)
+    assert payload["stopped"]["reason"] == "end", payload["stopped"]
+    assert {"final_test", "conclusion"} <= {record["question_id"].removeprefix("journey:") for record in defaults(study)}
+    assert final_test.recorded_opening(write_journal.entries(study)) is not None
