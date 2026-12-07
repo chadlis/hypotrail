@@ -60,12 +60,16 @@ sys.path.insert(0, str(ROOT / "src"))
 
 KEY_VARIABLE = "HYPOTRAIL_ANTHROPIC_API_KEY"
 PROVIDER_VARIABLES = (KEY_VARIABLE, "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
-# The Track's input variables: the children are given the synthetic Development and final-test exports `the_study` binds, and no other.
+# The Track's input variables: of these, a child is given the Development inputs only, and the demo's own tool server and CLI also the
+# synthetic final-test export `the_study` binds.
 TABULAR_PREFIX = "HYPOTRAIL_TABULAR_"
 DEVELOPMENT_VARIABLES = ("HYPOTRAIL_TABULAR_DEV_FILE", "HYPOTRAIL_TABULAR_DEV_SHA256")
 FINAL_VARIABLES = ("HYPOTRAIL_TABULAR_FINAL_FILE", "HYPOTRAIL_TABULAR_FINAL_SHA256")
 DEFAULT_MODELS = {"guide": "anthropic/claude-sonnet-5-5", "person": "anthropic/claude-sonnet-5-5", "judge": "anthropic/claude-opus-5-5"}
 MAX_TOKENS = {"guide": 8_192, "person": 2_048, "judge": 16_000}
+# The context window of each default model, 1M tokens: the most input one call can be billed for. `fresh_review.py` bounds one call of
+# its reviewers with it.
+CONTEXT_TOKENS = 1_000_000
 # Inspect's retries of a failed request. A request that fails reports no usage, though the provider may bill it: with none retried, the
 # first failure ends the demo. The provider's client is built with no retry of its own (`hypotrail.agentic.live.live_model`).
 TRANSPORT_RETRIES = 0
@@ -217,14 +221,19 @@ def parser():
     return made
 
 
-def child_environment() -> dict:
-    """The environment of the tool server and of each CLI it starts: this process's, without any provider key, and of the Track's inputs
-    only the Development and final-test exports."""
-    forwarded = (*DEVELOPMENT_VARIABLES, *FINAL_VARIABLES)
+def child_environment(forwarded=DEVELOPMENT_VARIABLES) -> dict:
+    """The environment of a child process: this process's, without any provider key, and of the Track's inputs only the Development
+    ones, or those `forwarded` names."""
     return {
         name: value for name, value in os.environ.items()
         if name not in PROVIDER_VARIABLES and (not name.startswith(TABULAR_PREFIX) or name in forwarded)
     }
+
+
+def demo_environment() -> dict:
+    """The environment of the demo's tool server and of each CLI it starts: `child_environment` with the final-test export as well,
+    which `the_study` binds to its synthetic file while the journey is walked."""
+    return child_environment((*DEVELOPMENT_VARIABLES, *FINAL_VARIABLES))
 
 
 def live_models(ids: dict, api_key: str) -> dict:
@@ -331,7 +340,7 @@ class ToolServer:
         if node is None or not SERVER.is_file():
             raise Refused("CLIENT_NOT_BUILT", f"the demo needs Node and the compiled client: run `npm ci && npm run compile` in {CLIENT}")
         self.process = subprocess.Popen(
-            [node, str(SERVER), json.dumps({"folder": str(folder)})], cwd=CLIENT, env=child_environment(),
+            [node, str(SERVER), json.dumps({"folder": str(folder)})], cwd=CLIENT, env=demo_environment(),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
         )
         self.next_id = 0
@@ -645,7 +654,7 @@ def study_decisions(study: Path) -> list:
     """The Decisions the Study recorded, read through `status --json`."""
     done = subprocess.run(
         [sys.executable, "-B", "-m", "hypotrail", "status", "--study", str(study), "--json"],
-        cwd=ROOT, env=child_environment(), capture_output=True, text=True, encoding="utf-8",
+        cwd=ROOT, env=demo_environment(), capture_output=True, text=True, encoding="utf-8",
     )
     try:
         return json.loads(done.stdout).get("decisions", [])

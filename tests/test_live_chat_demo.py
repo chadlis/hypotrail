@@ -184,7 +184,7 @@ def test_the_demo_walks_with_the_extensions_tools_and_the_persons_picks_and_writ
     assert summary["stopped"] == {"kind": "person_ended", "detail": "the step is recorded"}
     spend = summary["spend_usd"]
     assert all(spend[role] > 0 for role in ("guide", "person", "judge"))
-    assert spend["total"] == pytest.approx(spend["guide"] + spend["person"] + spend["judge"]) and spend["total"] <= 20
+    assert spend["total"] == pytest.approx(spend["guide"] + spend["person"] + spend["judge"]) and spend["total"] <= 3
     transcript = json.loads((out / "transcript.json").read_bytes())
     # Each guide message is noted before the tool call it makes, in the order of the conversation.
     assert [entry.get("tool") or entry["who"] for entry in transcript] == [
@@ -215,7 +215,7 @@ def test_the_demo_walks_with_the_extensions_tools_and_the_persons_picks_and_writ
 
 
 class Spender:
-    """A guide that reads the Study on every call and never stops of its own, each call metered at USD 0.22."""
+    """A guide that reads the Study on every call and never stops of its own, each call metered at USD 0.12."""
 
     def __init__(self):
         self.calls = 0
@@ -493,15 +493,44 @@ def plant(monkeypatch):
         monkeypatch.setenv(name, f"/planted/{name}")
 
 
+def tabular(env):
+    return [name for name in env if name.startswith("HYPOTRAIL_TABULAR_")]
+
+
 def forwarded(env):
-    return KEY not in env.values() and [name for name in env if name.startswith("HYPOTRAIL_TABULAR_")] == [*DEVELOPMENT, *FINAL]
+    """The demo's own children: no key, the Development and the final-test exports."""
+    return KEY not in env.values() and tabular(env) == [*DEVELOPMENT, *FINAL]
 
 
-def test_the_tool_server_and_the_cli_get_no_provider_key_and_only_the_development_and_final_test_exports(module, monkeypatch):
+def test_the_tool_server_and_the_cli_get_no_provider_key_and_only_the_development_inputs(module, monkeypatch):
     plant(monkeypatch)
     env = module.child_environment()
+    assert KEY not in env.values() and tabular(env) == list(DEVELOPMENT)
+    assert env["HYPOTRAIL_TABULAR_DEV_FILE"] == "/planted/HYPOTRAIL_TABULAR_DEV_FILE"
+
+
+def test_the_demos_own_children_get_no_provider_key_and_only_the_development_and_final_test_exports(module, monkeypatch):
+    plant(monkeypatch)
+    env = module.demo_environment()
     assert forwarded(env)
     assert env["HYPOTRAIL_TABULAR_FINAL_FILE"] == "/planted/HYPOTRAIL_TABULAR_FINAL_FILE"
+
+
+def test_the_fresh_reviews_github_reads_get_no_final_test_binding(module, monkeypatch):
+    plant(monkeypatch)
+    loaded = importlib.util.spec_from_file_location("fresh_review", ROOT / "scripts" / "parity" / "fresh_review.py")
+    fresh = importlib.util.module_from_spec(loaded)
+    loaded.loader.exec_module(fresh)
+    monkeypatch.setattr(fresh, "demo", module, raising=False)
+    started = []
+
+    def recorded(command, **kwargs):
+        started.append(kwargs["env"])
+        return subprocess.CompletedProcess(command, 0, stdout=b"{}", stderr=b"")
+
+    monkeypatch.setattr(fresh.subprocess, "run", recorded)
+    assert fresh.gh_api("repos/example/example/pulls/1") == b"{}"
+    assert len(started) == 1 and KEY not in started[0].values() and tabular(started[0]) == list(DEVELOPMENT)
 
 
 def test_the_tool_server_process_is_started_with_that_environment(module, tmp_path, monkeypatch):
