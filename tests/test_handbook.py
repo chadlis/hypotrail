@@ -4268,6 +4268,7 @@ RECORD_TABLES = {  # each record definition of the contract schema: where the ha
     "WriteJournalEnd": ("record", "write-journal-fields"),
     "DecisionRecord": ("record", "decision-fields"),
     "DecisionRecordV2": ("record", "decision-fields"),
+    "DecisionRecordV3": ("record", "decision-fields"),
     "DeclaredDeviationRecord": ("record", "deviation-fields"),
 }
 
@@ -4446,8 +4447,8 @@ def _decided(tmp_path, name="chapter-17"):
 def test_the_decision_record_table_equals_the_contract_schema_and_the_fields_the_code_writes(page, tmp_path):
     from hypotrail.core import contracts
 
-    definition = contracts.schema()["$defs"]["DecisionRecordV2"]  # the version `decide` writes
-    row = attrs_of(page, "decision-fields", "data-record")["DecisionRecordV2"]
+    definition = contracts.schema()["$defs"]["DecisionRecordV3"]  # the version `decide` writes
+    row = attrs_of(page, "decision-fields", "data-record")["DecisionRecordV3"]
     assert words(row["data-required"]) == set(definition["required"])
     assert words(row["data-optional"]) == set(definition["properties"]) - set(definition["required"])
     assert row["data-kind"] == "decision" == definition["properties"]["kind"]["const"]
@@ -4490,6 +4491,7 @@ def decide_refusals(tmp_path):
     call(request_id="")  # REQUEST_ID_EMPTY
     call(study=tmp_path / "none")  # STUDY_NOT_FOUND
     call(question="")  # DECISION_FIELD_EMPTY
+    call(author="proxy")  # RATIONALE_REQUIRED: a proxy with no --source
     with lock.writer_lock(study):
         call()  # STUDY_LOCKED
     call(request_id="held")  # REQUEST_CONFLICT: the request_id of the Attempt
@@ -4522,8 +4524,8 @@ def test_the_decide_refusal_table_equals_the_code_exit_stage_and_details_of_each
     assert found["CITED_ID_NOT_FOUND"] == (2, "decision", {"ids"})
     assert set(rows) == {
         "INVALID_ARGUMENTS", "REQUEST_ID_EMPTY", "DECISION_FIELD_EMPTY", "STUDY_NOT_FOUND", "STUDY_LOCKED",
-        "REQUEST_CONFLICT", "STUDY_CHANGED", "WRITE_SEQUENCE_AHEAD", "CITED_ID_NOT_FOUND", "CONTRACT_VIOLATION",
-    }  # `decide` gains no refusal: the ten codes of the table at `7db697f`
+        "REQUEST_CONFLICT", "STUDY_CHANGED", "WRITE_SEQUENCE_AHEAD", "CITED_ID_NOT_FOUND", "CONTRACT_VIOLATION", "RATIONALE_REQUIRED",
+    }  # the ten codes of the table at `7db697f`, and the refusal of a proxy Decision with no rationale (chadlis/hypotrail#624)
 
 
 def prose_of(chapter: str) -> str:
@@ -4552,6 +4554,8 @@ PROSE_MAY_NAME = {
     "--factor": THE_TWO_FLAGS_OF_TIGHTENED_M,
     "--out": THE_TWO_FLAGS_OF_TIGHTENED_M,
     "failed": "a value of outcome, in chapter 04's account of how each command ends; the item-counts table also has a `failed` key",
+    "agent": "a word of the commands `run agent` and `import agent` that chapter 04's prose names; chapter 17 lists the Decision's key `agent` "
+    "(chadlis/hypotrail#624), which no prose names",
 }
 
 
@@ -4758,8 +4762,8 @@ def test_the_decision_history_table_equals_the_keys_status_reports_for_a_decisio
 
     rows, _ = _history(tmp_path)
     keys = set(attrs_of(page, "decision-history-keys", "data-field"))
-    assert keys == set(rows[0]) == set(contracts.schema()["$defs"]["DecisionRecordV2"]["properties"]) | {"applies", "reasons", "evidence_change", "level"}
-    assert len(keys) == 19
+    assert keys == set(rows[0]) == set(contracts.schema()["$defs"]["DecisionRecordV3"]["properties"]) | {"applies", "reasons", "evidence_change", "level"}
+    assert len(keys) == 23
     assert all(set(row) == keys for row in rows)
 
 

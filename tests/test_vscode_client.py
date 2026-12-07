@@ -589,6 +589,10 @@ EXPECTED_LISTING = {
     # that runs the Marimo program itself (on Windows only a marimo.exe, never a .cmd or .bat that cmd.exe would run), with its
     # arguments as a list, and no text is typed into it.
     ("clients/vscode/src/notebook-command.ts", "createTerminal"),
+    # chadlis/hypotrail#624: "Each Decision carries [...] the declared agent (client, version, model, digest of the guide file)." The
+    # bridge reads the extension's own package.json and guide file to declare them; `readFile` is found inside `readFileSync`.
+    ("clients/vscode/src/bridge.ts", "readFile"),
+    ("clients/vscode/src/bridge.ts", "readFileSync"),
 }
 STUDY_FILE_HOLDERS = ["clients/vscode/src/studies.ts"]
 # Names each found exactly once in the client's sources, in the file given: the one call that creates a webview panel,

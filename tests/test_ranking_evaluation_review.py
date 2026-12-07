@@ -64,9 +64,11 @@ def test_review_import_operates_without_resolving_a_workload(review_study, tmp_p
 
 
 def decide(study, cited, seq, request, *, author="human", question=QUESTION, option="accepted",
-           channel="panel", words=OWNER_WORDS, typed=False, option_id="accepted"):
+           channel="panel", words=OWNER_WORDS, typed=False, option_id="accepted", source=None):
     argv = ["decide", "--study", study, "--artifact", cited, "--read-sequence", seq, "--request-id", request,
             "--question", question, "--option", option, "--author", author]
+    if source is not None:
+        argv += ["--source", source]
     if channel is not None:
         argv += ["--channel", channel, "--words", words]
     if typed:
@@ -110,7 +112,7 @@ def test_proxy_receipt_is_citable_and_only_matching_applying_panel_words_confirm
         assert (code, payload["error"]["code"]) == (2, "CITED_ID_NOT_FOUND")
 
     retries = (
-        {"author": "proxy", "channel": None},
+        {"author": "proxy", "channel": None, "source": "Synthetic test rule"},
         {"channel": "chat_relayed"},
         {"question": "Another question"},
         {"option": "keep_control"},
@@ -207,7 +209,7 @@ def test_typed_ranking_confirmation_requires_a_matching_receipt_and_panel_words(
     assert code == 0, (initial, err)
     review = initial["review"]
     for index, options in enumerate((
-        {"author": "proxy", "channel": None},
+        {"author": "proxy", "channel": None, "source": "Synthetic test rule"},
         {"channel": "chat_relayed"},
         {"words": "  "},
         {"channel": None},

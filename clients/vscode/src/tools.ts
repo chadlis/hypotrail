@@ -318,7 +318,7 @@ function resumeResult(write_sequence: number, recap: string, changes: unknown[])
 
 // The audit's lines from the first, as many as the read's byte bound holds; `next_since` names where the next page starts.
 function auditResult(write_sequence: number, automation_mode: unknown, lines: unknown[]): vscode.LanguageModelToolResult {
-  const line = "Study audit: one line per write, in write order. Relay these lines; add no figure of your own.";
+  const line = "Study audit: one line per write, in write order. Each Decision's provenance (its authority, guidance, rationale and agent) is declared, not authenticated. Relay these lines; add no figure of your own.";
   const full = renderRead(line, { write_sequence, automation_mode, audit: lines });
   if (Buffer.byteLength(full) <= READ_LIMIT) return answer(full);
   const page: unknown[] = [];

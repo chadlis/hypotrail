@@ -19,6 +19,7 @@ test("the audit part asks the engine for its audit read and relays the automatio
   })));
   const [head, body] = (await invokeAlone(READ, { study, part: "audit" })).split("\n");
   assert.match(head, /^Study audit: one line per write, in write order\./);
+  assert.match(head, /Each Decision's provenance \(its authority, guidance, rationale and agent\) is declared, not authenticated\./);
   assert.deepEqual(JSON.parse(body), { write_sequence: 4, automation_mode: "until_final_test", audit: lines });
   assert.deepEqual(calls.map(({ args }) => args), [[...FIRST, "journey", `--study=${study}`, "--part=audit", "--json"]]);
 });

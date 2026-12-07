@@ -254,6 +254,25 @@ def without_the_settings_added_after_the_kept_study(path, text):
     return json.dumps(record, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
+def without_the_provenance_added_after_the_kept_study(path, text):
+    """The text of a made Decision without the provenance chadlis/hypotrail#624 added, as `decision/2`, when that provenance is what `decide`
+    records on this Study with no declared agent: the accompanied decision authority, no guidance depth, no agent, and no rationale or a
+    proxy's own `source`."""
+    if not isinstance(text, str) or not path.startswith("decisions/"):
+        return text
+    record = json.loads(text)
+    undeclared = {"client": None, "version": None, "model": None, "guide_sha256": None, "authenticated": False}
+    if (
+        record.get("schema_version") != "decision/3" or record["decision_authority"] != "accompanied" or record["guidance_depth"] is not None
+        or record["agent"] != undeclared or record["rationale"] not in (None, {"origin": "rule", "texts": [record["source"]]})
+    ):
+        return text
+    for key in ("decision_authority", "guidance_depth", "rationale", "agent"):
+        del record[key]
+    record["schema_version"] = "decision/2"
+    return json.dumps(record, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
 @pytest.mark.parametrize("name", STUDIES)
 def test_the_files_of_a_study_made_by_the_commands_that_print_ids_equal_those_kept_from_main_but_by_their_ids_and_timestamps(name, tmp_path):
     """The kept files were made by the same commands at `main` `07197ea`, before the ids were printed (`tests/_kept_studies.py`).
@@ -264,11 +283,14 @@ def test_the_files_of_a_study_made_by_the_commands_that_print_ids_equal_those_ke
     `uv.lock`. One more exclusion, made after `07197ea`: the two limits #234 added (`cost_limit_usd` null and `parallel_tool_calls`
     false) are taken out of the limits of the `scripted_fixture` Attempt's `attempt.json` and `run.json`, where they are present. One more,
     made after #266: an Import's `settings`, unknown when its lines declare none, is taken out of its `observation_set.json` provenance and
-    unknown fields. Nothing else is excluded.
+    unknown fields. One more, made after chadlis/hypotrail#624: a Decision's provenance, when it is what `decide` records here with no
+    declared agent, is taken out and the record read as the `decision/2` it was. Nothing else is excluded.
     """
     kept = json.loads((KEPT / f"{name}.json").read_text(encoding="utf-8"))
     made = {
-        path: without_the_settings_added_after_the_kept_study(path, without_the_limits_added_after_the_kept_study(path, text))
+        path: without_the_provenance_added_after_the_kept_study(
+            path, without_the_settings_added_after_the_kept_study(path, without_the_limits_added_after_the_kept_study(path, text)),
+        )
         for path, text in kept_files(STUDIES[name](tmp_path)).items()
     }
     union = sorted(set(kept) | set(made))

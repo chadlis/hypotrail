@@ -162,6 +162,13 @@ RECORD_DEFINITIONS_AT_7DB697F = {
         "author cited_ids decision_id kind option option_id question question_id read_sequence request_id revision schema_version source words write_sequence",
         "kind schema_version decision_id request_id question option author source cited_ids revision read_sequence write_sequence question_id option_id words",
     ),
+    # The `decision/3` definition (chadlis/hypotrail#624): the fifteen keys of `decision/2` and the four keys of its provenance.
+    "DecisionRecordV3": (
+        "agent author cited_ids decision_authority decision_id guidance_depth kind option option_id question question_id rationale read_sequence request_id "
+        "revision schema_version source words write_sequence",
+        "kind schema_version decision_id request_id question option author source cited_ids revision read_sequence write_sequence question_id option_id words "
+        "decision_authority guidance_depth rationale agent",
+    ),
     "WriteJournalBegin": ("command phase recorded_at request_id", "phase command request_id"),
     "WriteJournalEnd": ("command outcome phase recorded_at request_id written", "phase command request_id outcome written"),
 }

@@ -57,7 +57,7 @@ def test_decide_with_the_ids_two_words_files_and_by_records_the_texts_byte_for_b
     assert code == 0, (payload, err)
     [file] = decision_files(study)
     record = read(file)
-    assert record["schema_version"] == "decision/2"
+    assert record["schema_version"] == "decision/3"
     assert (record["question_id"], record["option_id"]) == ("keep_after_comparison", "keep_candidate")
     assert record["words"] == {"texts": [FIRST, SECOND], "channel": "chat_relayed", "by": "the owner", "authenticated": False}
     assert [text.encode("utf-8") for text in record["words"]["texts"]] == [first.read_bytes(), second.read_bytes()]
