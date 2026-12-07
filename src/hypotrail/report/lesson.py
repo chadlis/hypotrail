@@ -4,6 +4,7 @@ from html import escape
 from math import isfinite
 
 from hypotrail.core.cite import CitedValue, Unavailable, fill
+from hypotrail.report import decisions_chapter
 
 
 # Chapter assignments in the pinned regression narrative (render_narrative.py).
@@ -303,17 +304,19 @@ def closing(journey: dict, copy: dict, cited: set[str]) -> str:
     return warning + (f"<p>{verdict}</p>" if verdict else "")
 
 
-def render(journey: dict, copy: dict) -> tuple[bytes, set[str]]:
-    """Use the English lesson narrative and the evidence available at the captured Write sequence."""
+def render(journey: dict, copy: dict, audit: dict | None = None) -> tuple[bytes, set[str]]:
+    """Use the English lesson narrative and the evidence available at the captured Write sequence; with the audit read taken at
+    that sequence, the Decisions chapter follows the conclusion."""
     title = escape(copy["lesson"]["ui"]["h1"]["en"])
     cited = set()
     content = "".join(chapter["html"] for chapter in chapters(journey, copy, cited))
     where = progress(journey)
     lead = f'<p data-progress="">{escape(where)}</p>' if where else ""
+    decided = decisions_chapter.html(decisions_chapter.rows(audit, journey)) if audit is not None else ""
     document = (
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f'<title>{title}</title><style>{STYLE}</style>'
-        f'<main><h1>{title}</h1>{lead}{content}{closing(journey, copy, cited)}</main></html>'
+        f'<main><h1>{title}</h1>{lead}{content}{closing(journey, copy, cited)}{decided}</main></html>'
     )
     return document.encode("utf-8"), cited

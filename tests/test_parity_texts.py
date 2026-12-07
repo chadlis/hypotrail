@@ -2299,6 +2299,12 @@ def test_method_diagram_and_notice_bindings_select_the_legacy_variants():
     assert copy["figures"]["whatif"] == {
         "calm": "A preview on figures already computed: nothing is recorded.",
         "open": "Open What if? in a wide tab",
+        "residualTitle": "Residual explorer",
+        "largestTitle": {"template": "The largest errors · {model}", "parameters": ["model"]},
+        "largestColumns": {"row": "row", "observed": "observed", "predicted": "predicted", "residual": "residual"},
+        "configuration": "Configuration",
+        "noDiagnostics": "No diagnostics registered yet: the residual explorer appears once the models are diagnosed.",
+        "byYearMissing": "No chart by model year: the diagnostics register no residual by that column.",
     }
     folds = copy["figures"]["diagrams"]["folds"]["title"]["variants"]
     refusal = copy["core"]["refusedTitle"]["variants"]
