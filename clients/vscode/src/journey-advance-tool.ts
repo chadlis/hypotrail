@@ -4,6 +4,7 @@ import * as vscode from "vscode";
 import contract from "../contract.json";
 import { advanceJourney, automaticJourney, checkoutRoot, newRequestId, readJourney, type AdvanceProgress, type Outcome } from "./bridge";
 import { showAdvanceProgress } from "./panel";
+import { automaticInModal, automaticUnconfirmed } from "./person-only";
 import { studyOf } from "./tools";
 
 type AdvanceInput = { study?: unknown; read_sequence?: unknown; automatic?: unknown };
@@ -11,7 +12,8 @@ type AdvanceInput = { study?: unknown; read_sequence?: unknown; automatic?: unkn
 const ADVANCE = "hypotrail_advance";
 const AUTOMATIC_PLAN = "The decision authority in force is automatic: each Decision is taken with the engine's default and recorded as "
   + "the agent's, never as yours, the opening of the final test and the conclusion included, and the planned work runs, up to the "
-  + "next stop: a refusal, an Attempt that did not finish, or the end. Each default waits for your review.";
+  + "next stop: a refusal, an Attempt that did not finish, or the end. The final test is opened once, which cannot be undone. Each "
+  + "default waits for your review, which changes what applies after it, not the opening.";
 
 const ROOT = checkoutRoot(path.resolve(__dirname, "..", ".."));
 
@@ -119,11 +121,19 @@ export const advanceTool: vscode.LanguageModelTool<AdvanceInput> = {
       confirmationMessages: { title: "Advance the Hypotrail Study?", message: plan },
     };
   },
-  async invoke(options) {
+  async invoke(options, token) {
     const input = await checked(options.input);
     if ("refusal" in input) return new vscode.LanguageModelToolResult([new vscode.LanguageModelTextPart(input.refusal)]);
     const study = input.study;
     if (input.automatic) {
+      // Whether the final test is still sealed is read from the Study, never from the model's input.
+      const read = await readJourney(ROOT, study, "pause", "current");
+      if (read.outcome !== "success") return new vscode.LanguageModelToolResult([new vscode.LanguageModelTextPart(response(read))]);
+      const opened = ["opened", "changed"].includes(String(record(record(read.object.pills)?.final_test)?.state));
+      if (!opened && !(await automaticInModal(token))) {
+        const { code, message } = automaticUnconfirmed;
+        return new vscode.LanguageModelToolResult([new vscode.LanguageModelTextPart(relay({ ok: false, error: { code, message } }))]);
+      }
       const outcome = await automaticJourney(ROOT, study, input.readSequence);
       return new vscode.LanguageModelToolResult([new vscode.LanguageModelTextPart(response(outcome))]);
     }

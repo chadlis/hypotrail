@@ -241,3 +241,22 @@ def test_a_study_created_with_the_automatic_decision_authority_goes_to_the_end(t
     assert payload["stopped"]["reason"] == "end", payload["stopped"]
     assert {"final_test", "conclusion"} <= {record["question_id"].removeprefix("journey:") for record in defaults(study)}
     assert final_test.recorded_opening(write_journal.entries(study)) is not None
+    # The conclusion is the automation's, with no words: the lesson page and the notebook still render.
+    for kind in ("--lesson", "--notebook"):
+        code, payload, err = run_json("report", "--study", study, kind, "--out", tmp_path / f"page{kind}.html",
+                                      "--read-sequence", write_journal.write_sequence(study))
+        assert code == 0, (kind, payload, err)
+
+
+def test_the_recorded_hand_back_says_that_the_final_test_will_be_opened_once_for_good(tmp_path, monkeypatch):
+    study = late_walk_study(tmp_path, monkeypatch)
+    cards = {}
+    for value, words in (("automatic", HANDED_BACK), ("accompanied", "I take the decisions back.")):
+        code, payload, err = run_json(
+            "journey", "answer", "--study", study, "--pause", "decision_authority", "--option", value, "--words", words,
+            "--channel", "chat_relayed", "--read-sequence", write_journal.write_sequence(study), "--request-id", f"card-{value}",
+        )
+        assert code == 0, (payload, err)
+        cards[value] = payload["recorded"]
+    assert cards["automatic"].endswith(" · it will also open the final test once, which cannot be undone")
+    assert "final test" not in cards["accompanied"]

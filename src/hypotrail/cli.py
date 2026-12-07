@@ -1785,6 +1785,8 @@ def _journey_axis_answer(args, read_sequence: int, invalid) -> int:
     text = "\n".join(record["words"]["texts"])
     card = (f'Recorded · {axis.replace("_", " ").capitalize()}: {record["option_id"]} · your words: "{text}" · '
             "typed in the chat, relayed, not authenticated")
+    if axis == "decision_authority" and record["option_id"] == decisions.AUTOMATIC:
+        card += " · it will also open the final test once, which cannot be undone"
     _emit(
         {"ok": True, "recorded": card, "decision": record, "replayed": replayed, "write_sequence": view["write_sequence"],
          "pause": pause, "then": pause["then"] if pause else (view["steps"]["current"] or {}).get("work"),

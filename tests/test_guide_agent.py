@@ -761,3 +761,15 @@ def test_under_the_senior_guidance_depth_the_guide_adds_no_criterion_bullets_and
     first = instructions.split("On the first message of a session, offer how the journey is taken:", 1)[1].split(" - ", 1)[0]
     assert "a change of guidance depth applies from the next read" in first
     assert "`senior`: no data card, no \"Explain first\" offered and no added bullets" in first
+
+
+def test_before_a_hand_back_the_guide_says_that_the_automatic_decision_authority_opens_the_final_test_once_for_good():
+    section = folded(guide().split("## 3. The steps and the pauses, and only these\n", 1)[1].split("\n## ", 1)[0])
+    first = section.split("On the first message of a session, offer how the journey is taken:", 1)[1].split(" - ", 1)[0]
+    assert "it opens the final test once, which cannot be undone" in first
+    change = section.split("When the person asks to take the decisions over", 1)[1].split(" - ", 1)[0]
+    assert ("Before you record a hand-back, tell the person that the automatic decision authority will also open the final test once, "
+            "which cannot be undone, and record it only after that") in change
+    rule = section.split("While the decision authority in force is automatic", 1)[1].split(" - ", 1)[0]
+    assert "If it answers `AUTOMATIC_NOT_CONFIRMED`, say that nothing was run and present the pause" in rule
+    assert "Reviewing a default changes what applies after it; the opening of the final test stays" in rule
