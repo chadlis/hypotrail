@@ -89,15 +89,17 @@ def _created_with(*flags):
 
 def _walk(study, moves: dict) -> tuple:
     """Answer each pause through `journey answer` with the reply `moves` gives for its step, and run the planned work between two pauses
-    through `journey advance`, from the current pause to the end: (the pause ids answered in order, the pause the last write served).
+    through `journey advance`, from the current pause to the end: (the pause ids answered in order, every pause served, in order).
     Each write's reply serves the next pause and its Write sequence, so the walk reads no pause of its own."""
     read = read_pause(study)
-    pause, sequence, answered = read["pause"], read["write_sequence"], []
+    pause, sequence, answered, served = read["pause"], read["write_sequence"], [], []
     for number in range(60):
+        if pause is not None:
+            served.append(pause)
         if pause is None:
             code, reply = advance(study, sequence, f"matrix-work-{number}")
         elif pause["kind"] == "complete":
-            return answered, pause
+            return answered, served
         else:
             move = moves.get(pause["id"], {})
             arguments = [
@@ -119,27 +121,48 @@ def _walk(study, moves: dict) -> tuple:
 
 
 def walked_journey(root: Path, authority: str, depth: str, *, path: str = "default"):
-    """Yield the Study of one journey of the matrix, walked to the end on a synthetic final export, while its export and its final
-    rows stay authorized and the agent stays declared."""
+    """Yield (the Study of one journey of the matrix, walked to the end on a synthetic final export, every pause the journey served to
+    the chat in order), while its export and its final rows stay authorized and the agent stays declared. Under `automatic` the chat is
+    served the pause before the automation runs and the pause after it."""
     with pytest.MonkeyPatch.context() as patch:
         for name, value in AGENT_ENVIRONMENT.items():
             patch.setenv(name, value)
         patch.setattr(_parity_late_walk, "initialize", _created_with("--decision-authority", authority, "--guidance-depth", depth))
         study = late_walk_study(root, patch)
         if authority == "automatic":
+            served = [read_pause(study)["pause"]]
             code, payload, err = run_json("journey", "automatic", "--study", study, "--read-sequence", write_journal.write_sequence(study))
             assert code == 0, (payload, err)
             assert payload["stopped"]["reason"] == "end", payload["stopped"]
-            pause = read_pause(study)["pause"]
+            served.append(read_pause(study)["pause"])
         else:
-            answered, pause = _walk(study, ALTERNATIVES if path == "alternatives" else DEFAULT_MOVES)
+            answered, served = _walk(study, ALTERNATIVES if path == "alternatives" else DEFAULT_MOVES)
             assert answered == list(STEPS), answered
+        pause = served[-1]
         if authority == "automatic":
             # Every step is complete; the pause the read serves is the first engine default waiting for the person's review.
             assert pause["position"]["completed"] == pause["position"]["total"] and pause["automatic_review"] is True, pause
         else:
             assert pause["kind"] == "complete", pause
-        yield study
+        yield study, served
+
+
+# --- the guidance depth -------------------------------------------------------------------------------------------------------------
+
+
+def check_served_pauses(served: list, authority: str, depth: str):
+    """Under `senior` no pause served carries the data card fold or offers "Explain first", and each says `guidance_depth` "senior";
+    under `junior` none says a guidance depth, some offer "Explain first" and, on a walk the person answers from step 1, one carries
+    the data card fold."""
+    pauses = [pause for pause in served if pause["kind"] != "complete"]
+    assert pauses
+    folds = sum("data_card_fold" in pause for pause in pauses)
+    explains = sum("explain" in [option["id"] for option in pause["options"]] for pause in pauses)
+    if depth == "senior":
+        assert (folds, explains) == (0, 0) and {pause.get("guidance_depth") for pause in pauses} == {"senior"}
+    else:
+        assert explains > 0 and folds == (1 if authority == "accompanied" else 0)
+        assert not any("guidance_depth" in pause for pause in pauses)
 
 
 # --- the Decisions ------------------------------------------------------------------------------------------------------------------
@@ -216,11 +239,12 @@ def check_audit(study, authority: str, depth: str):
         begin, end = journal[line["write_sequence"] - 1], journal[line["end_sequence"] - 1]
         assert (begin["phase"], end["phase"], line["command"], line["request_id"]) == ("begin", "end", begin["command"], end["request_id"])
         assert (line["outcome"], line["written"]) == (end["outcome"], end["written"])
-    records = decisions.records(study)
+    records = decisions.history(study)
     shown = [decision for line in lines for decision in line["decisions"]]
     assert [decision["decision_id"] for decision in shown] == [record["decision_id"] for record in records]
     for decision, record in zip(shown, records, strict=True):
         assert (decision["author"], decision["question_id"], decision["option_id"]) == (record["author"], record["question_id"], record["option_id"])
+        assert (decision["option"], decision["applies"]) == (record["option"], record["applies"])
         assert (decision["authority"], decision["guidance"], decision["agent"]) == (authority, depth, DECLARED_AGENT)
         assert decision["rationale"] == record["rationale"]
 
@@ -245,4 +269,3 @@ def check_notebook(study, folder: Path):
         assert (row["author"], row["option"], row["question_id"]) == (decision["author"], decision["option"], decision["question_id"])
         assert (row["decision_authority"], row["guidance_depth"]) == (decision["authority"], decision["guidance"])
         assert row["rationale_origin"] == decision["rationale"]["origin"]
-    return json.loads(json.dumps(rows))

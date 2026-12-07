@@ -3,14 +3,23 @@ once to the end on a synthetic final export without a model (`tests/_mode_matrix
 """
 
 import pytest
-from _mode_matrix import check_audit, check_decisions, check_notebook, check_provenance, walked_journey
+from _mode_matrix import check_audit, check_decisions, check_notebook, check_provenance, check_served_pauses, walked_journey
 
 AUTHORITY, DEPTH = "automatic", "junior"
 
 
 @pytest.fixture(scope="module")
-def study(tmp_path_factory):
+def walked(tmp_path_factory):
     yield from walked_journey(tmp_path_factory.mktemp("automatic-junior"), AUTHORITY, DEPTH)
+
+
+@pytest.fixture
+def study(walked):
+    return walked[0]
+
+
+def test_every_pause_served_to_the_chat_has_the_junior_form_with_explain_first_and_no_guidance_depth_key(walked):
+    check_served_pauses(walked[1], AUTHORITY, DEPTH)
 
 
 def test_the_engine_s_default_decides_every_step_of_the_default_path_and_each_decision_keeps_automatic_and_junior(study):
