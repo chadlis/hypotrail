@@ -83,7 +83,7 @@ test("the three blocking states draw the companion's items under To handle, befo
 
   const stale = cut(await renderState(t, address, outOfDate()), BLOCKS.todo);
   assert.deepEqual(texts(stale), [
-    "To handle (1)", "They date from write 3 (Write sequence); the study is at write 8 (Write sequence).", "Report out of date", "Ask for it in the chat.",
+    "To handle (1)", "They date from write 3 (Write sequence); the study is at write 10 (Write sequence).", "Report out of date", "Ask for it in the chat.",
   ]);
   assert.deepEqual(stale[3].values, { "data-anchor": "todo:deliverables" });
 
@@ -242,7 +242,7 @@ test("To handle copies the interrupted run's question without starting a CLI pro
   await until(page.evaluate, `document.querySelector('[data-notice]')`);
   assert.equal(calls.length, 2);
   assert.deepEqual(stub.callsOf("clipboard.writeText").map((call) => call.args[0]), [[
-    "Question about my Hypotrail study (study-mpg), write 8 (Write sequence).",
+    "Question about my Hypotrail study (study-mpg), write 10 (Write sequence).",
     "About: execution e1 (interrupted).",
     "My question: The split was interrupted; what should we do?",
     "This is a question, not a confirmation of anything.",

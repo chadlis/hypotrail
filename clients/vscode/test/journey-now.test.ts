@@ -135,7 +135,7 @@ test("the copy button copies the question the chat waits for, writes the clipboa
   assert.equal(calls.length, before, "no CLI process");
   const written = stub.callsOf("clipboard.writeText").map((call) => call.args[0]);
   assert.deepEqual(written, [[
-    "Question about my Hypotrail study (study-mpg), write 8 (Write sequence).",
+    "Question about my Hypotrail study (study-mpg), write 10 (Write sequence).",
     "About: step split (Split the data before exploring it, current).",
     "My question: Do you adopt this decision?",
     "This is a question, not a confirmation of anything.",

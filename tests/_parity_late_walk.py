@@ -11,8 +11,11 @@ from _study_helpers import EXAMPLES, run_cli
 from test_tabular_init import initialize
 from test_tabular_run import authorize_export
 
+from hypotrail.ml.tabular import explore
+
 FOLDS = 5
 SEALED = 40
+SAMPLE_SEED = "6f4a89106655ef82"
 
 
 def _rows(seed=3):
@@ -76,6 +79,9 @@ def late_walk_study(tmp_path, monkeypatch):
         writer.writerows(sealed)
     monkeypatch.setenv("HYPOTRAIL_TABULAR_FINAL_FILE", str(final))
     monkeypatch.setenv("HYPOTRAIL_TABULAR_FINAL_SHA256", hashlib.sha256(final.read_bytes()).hexdigest())
+    # A Study derives its step 1 sample seed from its own stamp, new at each walk: the walk pins one, so the kept
+    # reads and the parity records hold the same eight rows from one walk to the next.
+    monkeypatch.setattr(explore, "sample_seed", lambda *_: SAMPLE_SEED)
     return study
 
 
@@ -164,13 +170,27 @@ WORDS = {
 }
 
 
-def walk(study, observe=lambda state, read: None):
+def record_panel_sample(study, sequence):
+    """Step 1's sample as the panel records it when step 1 reads a Data view without one (`writeSample` in
+    clients/vscode/src/journey/handlers/writes.ts): the twin's panel had drawn it before the step 1 capture."""
+    code, raw, err = run_cli(
+        "explore", "--study", study, "--analysis", "data_card", f"--request-id=panel-data-card-{sequence}",
+        f"--read-sequence={sequence}", "--json",
+    )
+    assert code == 0 and err == "", raw
+
+
+def walk(study, observe=lambda state, read: None, *, panel=False):
     """Yield `(state, read, reply)` at each kept state, then `("after", read, None)`; every write goes through the CLI.
 
-    `observe(state, read)` runs at each state before its reply, while the Study is still in that state.
+    `observe(state, read)` runs at each state before its reply, while the Study is still in that state. With `panel`,
+    the panel's own write of step 1 runs first, as the kept reads show the Study the panel draws.
     """
     for number, (state, action) in enumerate(STATES, 1):
         read = read_pause(study)
+        if panel and state == "01-discover_data":
+            record_panel_sample(study, read["write_sequence"])
+            read = read_pause(study)
         observe(state, read)
         if action is None:  # a state read twice, or the end: nothing waits for a reply
             yield state, read, None
@@ -233,13 +253,15 @@ def kept_text(raw: str, study) -> str:
 
 
 def kept_reads(study, state) -> dict:
-    """The reads kept at a state: `status` and the whole `journey` read, as the panel reads it once the chat picked
-    the state's selected value, and at the twin's What if captures the `whatif` part the open drawer reads."""
+    """The reads kept at a state: `status`, the whole `journey` read, as the panel reads it once the chat picked the
+    state's selected value, the Data view the panel reads beside it, and at the twin's What if captures the `whatif`
+    part the open drawer reads."""
     picked = ("--step", "current", "--value", SELECTED[state]) if state in SELECTED else ()
     reads = {}
     whatif = (("whatif", ("journey", "--study", study, "--part", "whatif", "--json")),) if state in WHATIF_STATES else ()
     for name, arguments in (("status", ("status", "--study", study, "--json")),
-                            ("journey", ("journey", "--study", study, "--part", "all", *picked, "--json")), *whatif):
+                            ("journey", ("journey", "--study", study, "--part", "all", *picked, "--json")),
+                            ("data", ("journey", "--study", study, "--part", "data", "--json")), *whatif):
         code, raw, err = run_cli(*arguments)
         assert code == 0 and err == "", (state, name, raw)
         reads[f"{state}.{name}.out"] = kept_text(raw, study)
@@ -250,7 +272,7 @@ def kept_states(tmp_path, monkeypatch) -> dict:
     """Walk a fresh synthetic Study and return each kept state's reads, by file name."""
     study = late_walk_study(tmp_path, monkeypatch)
     reads = {}
-    for _ in walk(study, lambda state, read: reads.update(kept_reads(study, state)) if state in KEPT_STATES else None):
+    for _ in walk(study, lambda state, read: reads.update(kept_reads(study, state)) if state in KEPT_STATES else None, panel=True):
         pass
     return reads
 

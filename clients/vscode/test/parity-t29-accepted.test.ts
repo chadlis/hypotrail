@@ -229,27 +229,35 @@ test("the data and deliverables drawers are compared strictly, and unrecognized 
   assert.deepEqual(renamed.differences, [{ check: "text", index: 1, buildIndex: 1, anchor: "tools:data", build: "Data", reference: "The data" }]);
 });
 
-test("scoping refuses post-opening views and the final walk refuses outstanding exclusions", () => {
+test("scoping refuses post-opening views and the final walk names no region left out of the strict comparison", () => {
   assert.throws(() => observeT29ScopedDifferences("document", "14-conclusion", [], []), /sealed/);
-  assert.throws(() => assertT29FinalScope(), (error) => /T31/.test(String(error)) && !/T38|The data|Deliverables/.test(String(error)));
+  assert.throws(() => assertT29FinalScope(), (error) => /provisional product observations/.test(String(error))
+    && !/Discovery reading|T31|T38|The data|Deliverables/.test(String(error)));
 });
 
-test("the T31 scope keeps the discovery question and pending record observable", () => {
-  const name = "01-discover_data current";
+test("the step 1 Discovery reading is compared strictly, record by record, on both sides", () => {
   const evidence = { ...record("div", ""), classes: ["card", "sc-ev"] };
   const question = { ...record("span", "Q2"), classes: ["sc-qn"] };
   const heading = record("h4", "Could a split separate a row from its twin?");
-  const reading = { ...record("div", ""), classes: ["sc-readx"] };
+  const reading = { ...record("div", ""), classes: ["sc-readx"], data: ["data-reading"] };
+  const see = record("span", "Distinct values of car name: 254.");
+  const how = { ...record("details", ""), classes: ["sc-f"] };
+  const howSummary = record("summary", "How to read it");
+  const columns = record("summary", "The 9 columns and their meaning");
   const pending = { ...record("p", "Not computed yet."), classes: ["sc-pending"] };
   const limit = record("section", "", { "data-block": "limit" });
-  const reference = [evidence, question, heading, reading, record("p", "Reading."), limit];
-  const build = [evidence, question, heading, pending, limit];
-  const { differences } = observeT29ScopedDifferences("now", name, build, reference);
-  assert.equal(differences.length, 1);
-  assert.ok(differences[0].check === "structure" && differences[0].buildRecord === pending);
-  assert.throws(() => observeT29ScopedDifferences("now", name, reference, reference), /T31.*#445/);
-  const review = "01-discover_data review";
-  assert.deepEqual(observeT29ScopedDifferences("now", review, reference, reference), empty);
+  const reference = [how, columns, evidence, question, heading, reading, see, how, howSummary, limit];
+  for (const [scope, name] of [["now", "01-discover_data current"], ["document", "01-discover_data"]] as const) {
+    assert.deepEqual(observeT29ScopedDifferences(scope, name, reference, reference), empty, name);
+    const changed = observeT29ScopedDifferences(scope, name, reference.map((each) => each === see ? record("span", "Distinct values of car name: 3.") : each), reference);
+    assert.deepEqual(changed.differences.map(({ check, build, reference }) => [check, build, reference]), [["number", "3", "254"]], name);
+    const unread = observeT29ScopedDifferences(scope, name, [evidence, question, heading, pending, limit], reference);
+    assert.deepEqual(unread.differences.map(({ check, build, reference }) => [check, build, reference]), [
+      ["structure", null, "details.sc-f"], ["structure", null, "summary"],
+      ["structure", "p.sc-pending", "div.sc-readx[data-reading]"], ["structure", null, "span"], ["structure", null, "details.sc-f"],
+      ["structure", null, "summary"],
+    ], name);
+  }
 });
 
 test("document 12 uses the matched history and the Now views keep their ordinary input", () => {
@@ -361,7 +369,7 @@ test("a chart on a review view is compared strictly whatever step its Now card s
 
 test("the #555 and #561 product gaps stay on their ticket paths and out of the owner-slice list", () => {
   const all = productGaps;
-  assert.deepEqual(all.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561, 561, 574, 588, 589, 574, 609]);
+  assert.deepEqual(all.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561, 561, 574, 588, 589, 574, 609, 565, 564, 565, 588, 589]);
   // Row G-38: the records of the owner's #589 decisions are their own set, counted apart below.
   const changes = all.filter(({ ticket }) => ticket === 589);
   assert.equal((changes[0] as { ownerDecision?: string }).ownerDecision, "https://github.com/chadlis/hypotrail/issues/589#issuecomment-7441367754");
@@ -382,19 +390,20 @@ test("the #555 and #561 product gaps stay on their ticket paths and out of the o
   }
   assert.deepEqual(counts, {
     now: { "03-feature_availability review": 31, "04-split current": 31, "12-model_choice review": 40, "13-final_test current": 30,
-      "01-discover_data current": 120, "07-structural_eda review": 25, "08-preprocessing current": 25, "09-train_eda current": 54,
-      "09-train_eda review": 3, "10-models current": 3, "10-models review": 3, "11-model_variant current": 3,
-      "12-model_choice current": 13 },
-    document: { "04-split": 35, "13-final_test": 38, "01-discover_data": 121, "08-preprocessing": 30, "09-train_eda": 59,
-      "10-models": 14, "11-model_variant": 9, "12-model_choice": 19, "02-prediction_time": 4, "03-feature_availability": 4,
-      "05-error_metric": 4, "06-success_criterion": 4, "07-structural_eda": 4 },
-    path: { "01-discover_data review": 14, "02-prediction_time review": 4, "03-feature_availability review": 4, "04-split review": 13,
-      "05-error_metric review": 4, "06-success_criterion review": 4, "07-structural_eda review": 15, "08-preprocessing review": 6,
-      "09-train_eda review": 16, "10-models review": 11, "11-model_variant review": 9, "12-model_choice review": 12 },
+      "01-discover_data current": 81, "07-structural_eda review": 27, "08-preprocessing current": 27, "09-train_eda current": 57,
+      "09-train_eda review": 5, "10-models current": 5, "10-models review": 5, "11-model_variant current": 5,
+      "11-model_variant review": 1, "12-model_choice current": 16 },
+    document: { "04-split": 34, "13-final_test": 37, "01-discover_data": 81, "08-preprocessing": 31, "09-train_eda": 61,
+      "10-models": 15, "11-model_variant": 10, "12-model_choice": 21, "02-prediction_time": 3, "03-feature_availability": 3,
+      "05-error_metric": 3, "06-success_criterion": 3, "07-structural_eda": 3 },
+    path: { "01-discover_data review": 5, "02-prediction_time review": 3, "03-feature_availability review": 3, "04-split review": 12,
+      "05-error_metric review": 3, "06-success_criterion review": 3, "07-structural_eda review": 14, "08-preprocessing review": 5,
+      "09-train_eda review": 15, "10-models review": 10, "11-model_variant review": 8, "12-model_choice review": 11 },
   });
   assert.deepEqual(Object.keys(manifest.scopes).sort(), ["document", "now"]);
-  assert.throws(() => assertT29FinalScope(),
-    /outstanding exclusions or product gaps: Discovery reading: T31 \(#445\), #574: 3 provisional product observations, #609: 30 provisional product observations$/);
+  assert.throws(() => assertT29FinalScope(), new RegExp("outstanding exclusions or product gaps: #574: 3 provisional product observations, #609: 30 provisional product observations, "
+    + "#565: 152 provisional product observations, #564: 12 provisional product observations, #565: 31 provisional product observations, "
+    + "#588: 4 provisional product observations, #589: 15 provisional product observations$"));
   // #586 (the copy button names the pause's question): since G-38 moved the button with "The chat waits for", each
   // sealed view records it in #589's set as a structure pair, its build label naming the copied question.
   const moved = changes[0];
@@ -460,13 +469,16 @@ test("the path scope has no accepted list: each of its differences must be a rec
   assert.throws(() => assertT29AcceptedDifferences("path", missing), new RegExp(view));
 });
 
-test("the owner's final review (D-979) accepts every product-gap set it reviewed but the four end parts of #574 still to be served", () => {
+test("the owner's final review (D-979) accepts every product-gap set it reviewed but the four end parts of #574, and none recorded since", () => {
   const signature = "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7456217411";
   const accepted = manifest.ownerAcceptedProductGaps ?? [];
   assert.deepEqual(accepted.map(({ ticket }) => ticket), [555, 555, 561, 561, 561, 561, 561, 561, 561, 574, 588, 589]);
   for (const set of accepted) assert.equal(set.ownerSignature, signature);
-  // The #609 set, the open What if drawer's records, was recorded after that review.
-  assert.deepEqual((manifest.provisionalProductGaps ?? []).map(({ ticket }) => ticket), [574, 609]);
+  // The #609 set (the open What if drawer's records) and the step 1 Discovery reading's sets were recorded after that
+  // review: none carries a signature.
+  const provisional = manifest.provisionalProductGaps ?? [];
+  assert.deepEqual(provisional.map(({ ticket }) => ticket), [574, 609, 565, 564, 565, 588, 589]);
+  for (const set of provisional) assert.ok(!("ownerSignature" in set), `#${set.ticket}`);
   // Row G-40: of the #574 end parts, only the handoff export's button and its folder sentence are signed.
   const exported = accepted.find(({ ticket }) => ticket === 574)!;
   assert.deepEqual(Object.values(exported.observations.end ?? {}).flat().map((entry) => (entry as { referenceRecord?: { text: string } }).referenceRecord?.text),

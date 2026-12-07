@@ -1,0 +1,251 @@
+{
+ "columns": [
+  {
+   "description": "Acceleration time; not used by models in this exercise.",
+   "description_fr": "Temps d'accélération ; non utilisé par les modèles dans cet exercice.",
+   "group": "Body and performance",
+   "n_missing": 0,
+   "name": "acceleration",
+   "role": "feature",
+   "type": "numeric",
+   "unit": null
+  },
+  {
+   "description": "Car model name. The documentation states that it is unique for each instance, but some names occur in several rows.",
+   "description_fr": "Nom du modèle de voiture. La documentation indique qu'il est unique pour chaque ligne, mais certains noms apparaissent sur plusieurs lignes.",
+   "group": null,
+   "n_missing": 0,
+   "name": "car_name",
+   "role": "group_id",
+   "type": "string",
+   "unit": null
+  },
+  {
+   "description": "Number of cylinders.",
+   "description_fr": "Nombre de cylindres.",
+   "group": "Engine",
+   "n_missing": 0,
+   "name": "cylinders",
+   "role": "feature",
+   "type": "integer",
+   "unit": null
+  },
+  {
+   "description": "Engine displacement.",
+   "description_fr": "Cylindrée du moteur.",
+   "group": "Engine",
+   "n_missing": 0,
+   "name": "displacement",
+   "role": "feature",
+   "type": "numeric",
+   "unit": "cubic inches (assumed)"
+  },
+  {
+   "description": "Engine horsepower.",
+   "description_fr": "Puissance du moteur.",
+   "group": "Engine",
+   "n_missing": 0,
+   "name": "horsepower",
+   "role": "feature",
+   "type": "numeric",
+   "unit": "horsepower (assumed)"
+  },
+  {
+   "description": "Model year, coded 70 to 82 (read as 1970 to 1982).",
+   "description_fr": "Année du modèle, codée de 70 à 82 (lue comme 1970 à 1982).",
+   "group": null,
+   "n_missing": 0,
+   "name": "model_year",
+   "role": "time",
+   "type": "integer",
+   "unit": "year (19xx)"
+  },
+  {
+   "description": "Miles per gallon: higher values mean lower fuel consumption.",
+   "description_fr": "Miles par gallon : une valeur plus élevée signifie une consommation de carburant plus faible.",
+   "group": null,
+   "n_missing": null,
+   "name": "mpg",
+   "role": "target",
+   "type": "numeric",
+   "unit": null
+  },
+  {
+   "description": "Origin code 1, 2, or 3.",
+   "description_fr": "Code d'origine 1, 2 ou 3.",
+   "group": "Model",
+   "n_missing": 0,
+   "name": "origin",
+   "role": "feature",
+   "type": "category",
+   "unit": null
+  },
+  {
+   "description": "Vehicle weight.",
+   "description_fr": "Poids du véhicule.",
+   "group": "Body and performance",
+   "n_missing": 0,
+   "name": "weight",
+   "role": "feature",
+   "type": "numeric",
+   "unit": "pounds (assumed)"
+  }
+ ],
+ "development": {
+  "rows": 400
+ },
+ "language": "en",
+ "ok": true,
+ "sample": {
+  "columns": [
+   "mpg",
+   "cylinders",
+   "displacement",
+   "horsepower",
+   "weight",
+   "acceleration",
+   "model_year",
+   "origin",
+   "car_name"
+  ],
+  "items": [
+   {
+    "row_key": "synthetic-1-11",
+    "values": {
+     "acceleration": 15,
+     "car_name": "synthetic",
+     "cylinders": 6,
+     "displacement": 140,
+     "horsepower": 40.106,
+     "model_year": 73,
+     "mpg": 25.603,
+     "origin": "2",
+     "weight": 1552.58
+    }
+   },
+   {
+    "row_key": "synthetic-1-12",
+    "values": {
+     "acceleration": 15,
+     "car_name": "synthetic",
+     "cylinders": 6,
+     "displacement": 150,
+     "horsepower": 40.106,
+     "model_year": 74,
+     "mpg": 38.177,
+     "origin": "2",
+     "weight": 1557.32
+    }
+   },
+   {
+    "row_key": "synthetic-1-9",
+    "values": {
+     "acceleration": 15,
+     "car_name": "synthetic",
+     "cylinders": 6,
+     "displacement": 120,
+     "horsepower": 40.106,
+     "model_year": 71,
+     "mpg": 18.066,
+     "origin": "2",
+     "weight": 1543.11
+    }
+   },
+   {
+    "row_key": "synthetic-12-8",
+    "values": {
+     "acceleration": 15,
+     "car_name": "synthetic",
+     "cylinders": 4,
+     "displacement": 140,
+     "horsepower": 223.658,
+     "model_year": 71,
+     "mpg": 29.524,
+     "origin": "1",
+     "weight": 1543.58
+    }
+   },
+   {
+    "row_key": "synthetic-15-19",
+    "values": {
+     "acceleration": 15,
+     "car_name": "synthetic",
+     "cylinders": 4,
+     "displacement": 140,
+     "horsepower": 398.708,
+     "model_year": 75,
+     "mpg": 59.375,
+     "origin": "1",
+     "weight": 1597.11
+    }
+   },
+   {
+    "row_key": "synthetic-2-14",
+    "values": {
+     "acceleration": 15,
+     "car_name": "synthetic",
+     "cylinders": 8,
+     "displacement": 100,
+     "horsepower": 40.85,
+     "model_year": 72,
+     "mpg": 40.004,
+     "origin": "3",
+     "weight": 1567.26
+    }
+   },
+   {
+    "row_key": "synthetic-2-4",
+    "values": {
+     "acceleration": 15,
+     "car_name": "synthetic",
+     "cylinders": 8,
+     "displacement": 100,
+     "horsepower": 40.85,
+     "model_year": 72,
+     "mpg": 30.949,
+     "origin": "3",
+     "weight": 1519.89
+    }
+   },
+   {
+    "row_key": "synthetic-8-8",
+    "values": {
+     "acceleration": 15,
+     "car_name": "synthetic",
+     "cylinders": 8,
+     "displacement": 120,
+     "horsepower": 94.417,
+     "model_year": 72,
+     "mpg": 35.38,
+     "origin": "3",
+     "weight": 1541.68
+    }
+   }
+  ],
+  "n_rows": 8,
+  "result_id": "exploration-SHA256",
+  "seed": "6f4a89106655ef82",
+  "target_shown": true
+ },
+ "schema_version": "journey/1",
+ "special_rows": {
+  "columns": [
+   "cylinders",
+   "displacement",
+   "horsepower",
+   "weight",
+   "acceleration",
+   "model_year",
+   "origin",
+   "car_name"
+  ],
+  "items": [],
+  "n_rows": 0,
+  "result_id": "exploration-SHA256"
+ },
+ "target": {
+  "column": "mpg",
+  "unit": "mpg"
+ },
+ "write_sequence": 74
+}

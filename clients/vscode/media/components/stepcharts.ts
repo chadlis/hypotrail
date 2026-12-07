@@ -586,7 +586,11 @@ type StepchartsNamespace = {
         ...vars.map((v) => el("tr", { "data-dictionary": v.name }, [el("td", { text: colName(ctx, v.name) }), el("td", { text: v.name }),
           el("td", { text: (l === "fr" && v.descriptionFr) || v.description }), el("td", { className: "sc-n", text: v.nMissing === null ? "" : ctx.format.number(v.nMissing, "int") })]))])])));
     }
-    const sr = m.specialRows;
+    // A journey/1 data part serves `special_rows` as the sample's rows, each cell under its column's name.
+    const served = m.special_rows;
+    const sr = served && typeof served.result_id === "string" ? { nRows: served.n_rows, columns: arr(served.columns),
+      items: arr(served.items).map((row) => ({ rowKey: row.row_key, cells: arr(served.columns).map((name) => row.values?.[String(name)] ?? null) })) }
+      : m.specialRows;
     if (sr && sr.nRows > 0) {
       out.push(fold(`${idBase}-q`, c.questionRows(ctx.format.number(sr.nRows, "int")), () => {
         const cols = arr(sr.columns);
