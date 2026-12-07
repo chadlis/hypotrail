@@ -1564,7 +1564,7 @@
      "Let's continue"
     ]
    },
-   "read_sequence": 2,
+   "read_sequence": 4,
    "reasons": [],
    "request_id": "synthetic-parity-walk-1",
    "revision": "SHA256",
@@ -1578,7 +1578,7 @@
      "Let's continue"
     ]
    },
-   "write_sequence": 3
+   "write_sequence": 5
   },
   {
    "agent": {
@@ -1609,54 +1609,9 @@
      "I adopt this decision"
     ]
    },
-   "read_sequence": 4,
-   "reasons": [],
-   "request_id": "synthetic-parity-walk-2",
-   "revision": "SHA256",
-   "schema_version": "decision/3",
-   "source": null,
-   "words": {
-    "authenticated": false,
-    "by": null,
-    "channel": "chat_choice",
-    "texts": [
-     "I adopt this decision"
-    ]
-   },
-   "write_sequence": 5
-  },
-  {
-   "agent": {
-    "authenticated": false,
-    "client": null,
-    "guide_sha256": null,
-    "model": null,
-    "version": null
-   },
-   "applies": true,
-   "author": "human",
-   "cited_ids": [
-    "SHA256"
-   ],
-   "decision_authority": "accompanied",
-   "decision_id": "UUID",
-   "evidence_change": null,
-   "guidance_depth": null,
-   "kind": "decision",
-   "level": "relayed",
-   "option": "I adopt this decision",
-   "option_id": "keep:[]",
-   "question": "You keep cylinders, displacement, horsepower, weight and origin, known when the technical characteristics are fixed; you exclude acceleration because its availability at the prediction moment is not documented.\n\nDo you adopt this decision?",
-   "question_id": "journey:feature_availability",
-   "rationale": {
-    "origin": "person",
-    "texts": [
-     "I adopt this decision"
-    ]
-   },
    "read_sequence": 6,
    "reasons": [],
-   "request_id": "synthetic-parity-walk-3",
+   "request_id": "synthetic-parity-walk-2",
    "revision": "SHA256",
    "schema_version": "decision/3",
    "source": null,
@@ -1690,9 +1645,9 @@
    "kind": "decision",
    "level": "relayed",
    "option": "I adopt this decision",
-   "option_id": "declared",
-   "question": "You evaluate with a five-fold cross-validation on the development rows, in contiguous blocks ordered by model year; the final test stays sealed.\n\nDo you adopt this decision?",
-   "question_id": "journey:split",
+   "option_id": "keep:[]",
+   "question": "You keep cylinders, displacement, horsepower, weight and origin, known when the technical characteristics are fixed; you exclude acceleration because its availability at the prediction moment is not documented.\n\nDo you adopt this decision?",
+   "question_id": "journey:feature_availability",
    "rationale": {
     "origin": "person",
     "texts": [
@@ -1701,7 +1656,7 @@
    },
    "read_sequence": 8,
    "reasons": [],
-   "request_id": "synthetic-parity-walk-4",
+   "request_id": "synthetic-parity-walk-3",
    "revision": "SHA256",
    "schema_version": "decision/3",
    "source": null,
@@ -1735,6 +1690,51 @@
    "kind": "decision",
    "level": "relayed",
    "option": "I adopt this decision",
+   "option_id": "declared",
+   "question": "You evaluate with a five-fold cross-validation on the development rows, in contiguous blocks ordered by model year; the final test stays sealed.\n\nDo you adopt this decision?",
+   "question_id": "journey:split",
+   "rationale": {
+    "origin": "person",
+    "texts": [
+     "I adopt this decision"
+    ]
+   },
+   "read_sequence": 10,
+   "reasons": [],
+   "request_id": "synthetic-parity-walk-4",
+   "revision": "SHA256",
+   "schema_version": "decision/3",
+   "source": null,
+   "words": {
+    "authenticated": false,
+    "by": null,
+    "channel": "chat_choice",
+    "texts": [
+     "I adopt this decision"
+    ]
+   },
+   "write_sequence": 11
+  },
+  {
+   "agent": {
+    "authenticated": false,
+    "client": null,
+    "guide_sha256": null,
+    "model": null,
+    "version": null
+   },
+   "applies": true,
+   "author": "human",
+   "cited_ids": [
+    "SHA256"
+   ],
+   "decision_authority": "accompanied",
+   "decision_id": "UUID",
+   "evidence_change": null,
+   "guidance_depth": null,
+   "kind": "decision",
+   "level": "relayed",
+   "option": "I adopt this decision",
    "option_id": "mae",
    "question": "You measure the error with the mean absolute error (MAE), in mpg, the unit of the target.\n\nDo you adopt this decision?",
    "question_id": "journey:error_metric",
@@ -1744,7 +1744,7 @@
      "I adopt this decision"
     ]
    },
-   "read_sequence": 12,
+   "read_sequence": 14,
    "reasons": [],
    "request_id": "synthetic-parity-walk-5",
    "revision": "SHA256",
@@ -1758,7 +1758,7 @@
      "I adopt this decision"
     ]
    },
-   "write_sequence": 13
+   "write_sequence": 15
   },
   {
    "agent": {
@@ -1789,7 +1789,7 @@
      "I adopt this decision"
     ]
    },
-   "read_sequence": 14,
+   "read_sequence": 16,
    "reasons": [],
    "request_id": "synthetic-parity-walk-6",
    "revision": "SHA256",
@@ -1803,7 +1803,7 @@
      "I adopt this decision"
     ]
    },
-   "write_sequence": 15
+   "write_sequence": 17
   },
   {
    "agent": {
@@ -1836,7 +1836,7 @@
      "I adopt this decision"
     ]
    },
-   "read_sequence": 20,
+   "read_sequence": 22,
    "reasons": [],
    "request_id": "synthetic-parity-walk-8",
    "revision": "SHA256",
@@ -1850,7 +1850,7 @@
      "I adopt this decision"
     ]
    },
-   "write_sequence": 21
+   "write_sequence": 23
   },
   {
    "agent": {
@@ -1881,7 +1881,7 @@
      "Let's continue"
     ]
    },
-   "read_sequence": 46,
+   "read_sequence": 48,
    "reasons": [],
    "request_id": "synthetic-parity-walk-10",
    "revision": "SHA256",
@@ -1895,7 +1895,7 @@
      "Let's continue"
     ]
    },
-   "write_sequence": 47
+   "write_sequence": 49
   },
   {
    "agent": {
@@ -1928,7 +1928,7 @@
      "I adopt this decision"
     ]
    },
-   "read_sequence": 56,
+   "read_sequence": 58,
    "reasons": [],
    "request_id": "synthetic-parity-walk-12",
    "revision": "SHA256",
@@ -1942,7 +1942,7 @@
      "I adopt this decision"
     ]
    },
-   "write_sequence": 57
+   "write_sequence": 59
   },
   {
    "agent": {
@@ -1976,7 +1976,7 @@
      "Yes, I adopt the linear model, because it is the simplest within one standard error of the best."
     ]
    },
-   "read_sequence": 72,
+   "read_sequence": 74,
    "reasons": [],
    "request_id": "synthetic-parity-walk-15",
    "revision": "SHA256",
@@ -1990,7 +1990,7 @@
      "Yes, I adopt the linear model, because it is the simplest within one standard error of the best."
     ]
    },
-   "write_sequence": 73
+   "write_sequence": 75
   },
   {
    "agent": {
@@ -2022,7 +2022,7 @@
      "Yes, I open the final test now, because my choices are fixed."
     ]
    },
-   "read_sequence": 74,
+   "read_sequence": 76,
    "reasons": [],
    "request_id": "synthetic-parity-walk-17",
    "revision": "SHA256",
@@ -2036,7 +2036,7 @@
      "Yes, I open the final test now, because my choices are fixed."
     ]
    },
-   "write_sequence": 75
+   "write_sequence": 77
   }
  ],
  "declared_deviations": [],
@@ -2308,6 +2308,6 @@
   "study_id": "UUID",
   "workload": "auto_mpg"
  },
- "write_sequence": 86,
+ "write_sequence": 88,
  "writer_alive": false
 }

@@ -89,6 +89,38 @@ def _sample(source: DevelopmentView, columns: tuple[str, ...], seed: str) -> dic
     }
 
 
+def _structure(columns: Mapping, names: tuple[str, ...], rows: Sequence[tuple]) -> dict:
+    """The old card's `data_structure`: each group column's distinct values and the rows sharing theirs with another row,
+    and the duplicates counted as the Quality look counts them, on every column but the target, and on the features."""
+    features = [index for index, name in enumerate(names) if columns[name]["role"] == "feature"]
+    groups = []
+    for index, name in enumerate(names):
+        if columns[name]["role"] == "group_id":
+            counts = Counter(row[index] for row in rows if row[index] is not None)
+            groups.append({"column": name, "groups": len(counts),
+                           "rows_in_repeated_groups": sum(count for count in counts.values() if count > 1)})
+
+    def repeats(keys) -> int:
+        return sum(count - 1 for count in Counter(keys).values())
+
+    return {
+        "duplicates": {"rows": repeats(rows), "identical_feature_rows": repeats(tuple(row[i] for i in features) for row in rows)},
+        "groups": groups,
+    }
+
+
+def _special_rows(columns: Mapping, names: tuple[str, ...], ids: Sequence[str], rows: Sequence[tuple]) -> dict:
+    """The old card's rows that hold a declared special value, in source order, as its Data view held them: every
+    column but the target, the special cell empty."""
+    markers = {name for name in names if "special_missing" in columns[name]}
+    items = [
+        {"row_key": key, "values": {name: _plain(value) for name, value in zip(names, row, strict=True)}}
+        for key, row in sorted(zip(ids, rows, strict=True), key=lambda pair: _source_line(pair[0]))
+        if any(value is None and name in markers for name, value in zip(names, row, strict=True))
+    ]
+    return {"columns": list(names), "n_rows": len(items), "items": items}
+
+
 def _share(count: int, total: int) -> float | None:
     return count / total if total else None
 
@@ -366,7 +398,9 @@ def _target_values(analysis: str, declaration: Mapping, source: DevelopmentView,
 def compute(
     analysis: str, declaration: Mapping, source: DevelopmentView, *, column: str | None = None, seed: str | None = None,
 ) -> dict:
-    """Return values, count of projected rows, and whether the projection included the target."""
+    """Return values, count of projected rows, and whether the projection included the target. The data card counts
+    its sampled rows only, the rows whose target it reads: its structure and special rows project every development
+    row, without the target."""
     if column is not None and analysis not in COLUMN_ANALYSES:
         raise ValueError("Only distribution and mean_by take a column.")
     if analysis == "split":
@@ -383,7 +417,11 @@ def compute(
         if not seed:
             raise ValueError("The data card requires the declared sample seed.")
         sample = _sample(source, (target, *structural), seed)
-        return {"values": {"rows": sample}, "rows_read": sample["n_rows"], "reads_target": sample["target_shown"]}
+        rows = _project(source, source.ids, structural)
+        structure = _structure(columns, structural, rows)
+        special = _special_rows(columns, structural, source.ids, rows)
+        return {"values": {"rows": sample, "structure": structure, "special_rows": special}, "rows_read": sample["n_rows"],
+                "reads_target": sample["target_shown"]}
     if analysis == "quality":
         rows = _project(source, source.ids, structural)
         values = _quality(columns, structural, rows)

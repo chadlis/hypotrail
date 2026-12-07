@@ -354,9 +354,45 @@ def f_data_row(x: Evidence) -> Fill:
     })
 
 
+def _data_card(x: Evidence) -> tuple[str, Mapping] | None:
+    """The latest data card look, with its ID. Only a completed `explore` write records the look, as
+    `exploration_records.target_looks` counts it; the record must be of the Study's current revision and its frozen
+    memberships, on the development rows."""
+    def load():
+        found = None
+        for write in explorations.completed_writes(x.journal):
+            record = x.exploration(write.identifier) if write.identifier else None
+            if (
+                record and record["analysis"] == "data_card" and record["partition"] == DEV
+                and record["study_revision"] == x.spec["revision"]
+                and record["membership_sha256"] == x.declaration["memberships"]["sha256"]
+            ):
+                found = write.identifier, record
+        return found
+
+    return x.cached("data_card", load)
+
+
 def f_data_structure(x: Evidence) -> Fill:
-    # The old card read the development rows' structure at step 1; no record of this Track holds the repeated groups.
-    return _pending()
+    # The old card read the structure with its sample; here the data card's look records it (`explore.compute`). Its
+    # counts are served alone under that look's ID: the record also holds the sample's rows.
+    found = _data_card(x)
+    structure = found[1]["values"].get("structure") if found else None
+    if not isinstance(structure, Mapping):
+        return _pending()
+    identifier = found[0]
+    duplicates, groups = structure["duplicates"], structure["groups"]
+    chart = {"development_rows": x.dev, "duplicates": dict(duplicates), "groups": [dict(group) for group in groups]}
+    exact = _derived(x, identifier, "duplicate_rows", duplicates["rows"], "int")
+    if not groups:
+        identical = _derived(x, identifier, "identical_feature_rows", duplicates["identical_feature_rows"], "int")
+        return _fill(variant="no_groups", values={"duplicates": exact, "identical": identical}, chart_data=chart)
+    group = groups[0]
+    return _fill(variant="groups", chart_data=chart, words={"group_column": _column(group["column"])}, values={
+        "n_groups": _derived(x, identifier, "groups", group["groups"], "int"),
+        "repeated": _derived(x, identifier, "rows_in_repeated_groups", group["rows_in_repeated_groups"], "int"),
+        "duplicates": exact,
+    })
 
 
 def _availability(x: Evidence) -> tuple[list[str], list[str], list[str]]:
@@ -1893,7 +1929,8 @@ def _large(group: Mapping) -> dict:
 
 def data(x: Evidence) -> dict:
     """The old `data` view (#306 item 7), within the access boundary: the counted sample's rows only once a write has
-    recorded that look (`explore --analysis data_card`), and the declared column dictionary.
+    recorded that look (`explore --analysis data_card`), the development rows that look found holding a declared special
+    value, without the target, and the declared column dictionary.
 
     Each column carries the pinned Case's definition (`case_display.json`, from the twin's step 1 card) and its missing
     count once the structural step's Quality look holds it; without either, the field is None (#563)."""
@@ -1908,19 +1945,11 @@ def data(x: Evidence) -> dict:
                    "unit": column.get("unit"), "description": definitions.get(name, {}).get("description"),
                    "description_fr": definitions.get(name, {}).get("description_fr"), "n_missing": missing.get(name)}
                   for name, column in columns.items()]
-    sample = None
-    # Only a completed `explore` write records the look, as `exploration_records.target_looks` counts it; the record must
-    # be of the Study's current revision and its frozen memberships, on the development rows.
-    for write in explorations.completed_writes(x.journal):
-        record = x.exploration(write.identifier) if write.identifier else None
-        if (
-            record and record["analysis"] == "data_card" and record["partition"] == DEV
-            and record["study_revision"] == x.spec["revision"]
-            and record["membership_sha256"] == x.declaration["memberships"]["sha256"]
-        ):
-            sample = {"result_id": write.identifier, **record["values"]["rows"]}
+    found = _data_card(x)
+    sample = {"result_id": found[0], **found[1]["values"]["rows"]} if found else None
+    special = found[1]["values"].get("special_rows") if found else None
     return {"target": {"column": x.target, "unit": x.unit}, "development": {"rows": x.dev}, "columns": dictionary,
-            "sample": sample}
+            "sample": sample, "special_rows": {"result_id": found[0], **special} if special else None}
 
 
 # What the chat's step card (`card_fold`, chadlis/hypotrail#589 item 1) reads of the cards' own evidence.

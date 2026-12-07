@@ -8,7 +8,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { renderHtml } from "../src/journey/html";
 import { CHROME, openDocument, opened, startChrome } from "./chrome";
-import { CHARTS, IDENTITY, SCREENS as TWIN_SCREENS, compare, region, keptState, twin, type DomRecord } from "./parity-harness";
+import { CHARTS, IDENTITY, SCREENS as TWIN_SCREENS, compare, region, keptData, keptState, renderScreen, twin, type DomRecord } from "./parity-harness";
 
 // The harness's projection, applied to one drawing instead of the whole #app.
 const PROJECT = `((node) => [node, ...node.querySelectorAll("*")].map((element) => {
@@ -89,6 +89,9 @@ const sixDigits = (value: unknown): unknown => typeof value === "number" ? Numbe
   : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sixDigits(item)])) : value;
 // The sealed replay writes its own memberships: 400 development and 40 sealed rows, with no recorded strata (#561).
 const REPLAY_SPLIT = ["split.sealed", "split.folds"];
+const shapeOf = (value: unknown): unknown => Array.isArray(value) ? value.map(shapeOf)
+  : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, shapeOf(item)]))
+  : typeof value;
 
 test("the kept reads serve the twin's chart data at steps 1 to 6, the replay's own split apart", () => {
   for (const screen of SCREENS) {
@@ -97,6 +100,11 @@ test("the kept reads serve the twin's chart data at steps 1 to 6, the replay's o
     assert.deepEqual(kept.map(({ id, n, chart }) => ({ id, n, chart })), twinInputs.map(({ id, n, chart }) => ({ id, n, chart })), screen);
     kept.forEach((q, index) => {
       if (REPLAY_SPLIT.includes(q.id)) return;
+      // The twin carried the structure beside its cards; the kept read serves it in the question, from the walk's own rows.
+      if (q.id === "data.structure") {
+        assert.deepEqual(shapeOf(q.chartData), shapeOf(STRUCTURE), `${screen}: ${q.id}`);
+        return;
+      }
       assert.deepEqual(q.chartData, sixDigits(twinInputs[index].chartData ?? null), `${screen}: ${q.id}`);
     });
   }
@@ -249,6 +257,32 @@ test("the sample's folds name the dictionary and the rows with a question mark a
   ]);
 });
 
+test("the rows with a question mark that a journey/1 data part serves draw the fold the twin draws from the same rows", async (t) => {
+  const evaluate = await page(t);
+  type Special = { nRows: number; columns: string[]; items: { rowKey: string; cells: (string | null)[] }[] };
+  const old = INPUTS.screens["01-discover_data"].data as { specialRows: Special };
+  const twinRows = old.specialRows;
+  // The twin's six rows as `journey --part data` serves them: each cell under its column, the special cell empty.
+  const served = { result_id: "exploration-1", columns: twinRows.columns, n_rows: twinRows.nRows, items: twinRows.items.map((row) => ({
+    row_key: row.rowKey, values: Object.fromEntries(twinRows.columns.map((name, i) => [name, row.cells[i]])) })) };
+  const model = { ...(keptData("01-discover_data") as object), special_rows: served };
+  const drawn = (data: unknown) => evaluate(`(() => {
+    const ctx = { format: Hypotrail.format, snapshot: null, data: (view) => (view === "data" ? { model: ${JSON.stringify(data)} } : null) };
+    const folds = Hypotrail.components.stepSampleFolds(ctx, (id, summary, body) => {
+      const node = Hypotrail.el("details", {}, [Hypotrail.el("summary", { text: summary })]);
+      node.appendChild(body());
+      return node;
+    }, "sc-now-discover_data-data.row");
+    return folds.slice(1).map((fold) => [...fold.querySelectorAll("*")].map((node) => [node.tagName, node.className, node.children.length ? "" : node.textContent]));
+  })()`);
+  const [mine, theirs] = [await drawn(model), await drawn(old)];
+  assert.deepEqual(mine, theirs);
+  // The fold's summary is the twin's, and its cells are the twin's: the special cell empty, no target column.
+  const summaries = twin("01-discover_data").current.filter((e: DomRecord, i: number, list: DomRecord[]) => e.tag === "summary" && list[i - 1].classes.includes("sc-f")).map((e: DomRecord) => e.text);
+  assert.equal(mine[0]?.[0]?.[2], summaries[1]);
+  assert.equal(mine[0].filter(([tag]: string[]) => tag === "TR").length, 7);
+});
+
 test("a chart kind not drawn yet, a missing input and a failing drawing each say so in one line", async (t) => {
   const evaluate = await page(t);
   const result = await evaluate(`(() => {
@@ -311,4 +345,49 @@ test("the structure bars draw from the question's chart_data of a journey/1 read
   })()`);
   assert.deepEqual(compare(actual, expected), []);
   assert.equal(markup, GOLDEN.structure_bars.drawn);
+});
+
+// The sealed replay of step 1 as the panel draws it: the kept Data view answers the page's request (#565), and the kept read
+// answers the structure question from the data card's look (#564). Only the walk's own numbers and rows may differ from the twin.
+test("the sealed replay of step 1 draws the sample, its folds and the structure question's reading as the twin does", async (t) => {
+  const address = await startChrome(t);
+  assert.ok(address, "Chromium must start for the replay check.");
+  const screen = TWIN_SCREENS.find((entry) => entry.id === "01-discover_data")!;
+  const drawn = await renderScreen(t, address, screen, "current");
+  const shape = (records: DomRecord[]) => {
+    const card = records.slice(records.findIndex((record) => record.values["data-block"] === "answer"),
+      records.findIndex((record) => record.values["data-block"] === "limit"));
+    return {
+      rows: card.filter((record) => record.classes.includes("sc-key")).length,
+      folds: card.filter((record, index) => record.tag === "summary" && card[index - 1]?.classes.includes("sc-f")).map((record) => record.text),
+      parts: card.filter((record) => record.classes.includes("sc-rl")).map((record) => record.text),
+      pending: card.filter((record) => record.classes.includes("sc-pending") || record.classes.includes("sc-unavailable")).length,
+      structure: card.filter((record) => record.data.includes("data-structure-bars")).length,
+    };
+  };
+  const expected = shape(twin("01-discover_data").current);
+  // The walk's invented rows hold no empty horsepower cell, so its data card finds no row with "?" and draws no such fold.
+  expected.folds = expected.folds.filter((summary) => !summary.includes('"?"'));
+  assert.deepEqual(shape(drawn), expected);
+});
+
+// Spec v2 T31 lists media/css/lesson.css among the files it ports: the companion's style sheet at 4ef4925, as the English twin
+// embeds it, gives the lesson pattern's folds, readings and lead their look.
+test("the lesson pattern's folds, conclusion and lead take the old lesson style sheet", async (t) => {
+  const evaluate = await page(t);
+  const styles = await evaluate(`(() => {
+    const { fold, intro } = Hypotrail.components;
+    const lire = fold("lire", "How to read it", ["Each bar counts rows."]);
+    const more = fold("more", "Learn more", ["A fold for a chip."]);
+    const lead = intro("At this step, a lead.");
+    const conclusion = Hypotrail.el("p", { className: "ht-concl" }, ["What we conclude."]);
+    document.getElementById("app").append(lire, more, lead, conclusion);
+    const style = (node) => getComputedStyle(node);
+    return {
+      fold: style(lire).borderLeftWidth, rounded: style(lire).borderTopLeftRadius !== "0px",
+      marker: getComputedStyle(lire.querySelector("summary"), "::before").content,
+      more: style(more).borderLeftWidth, lead: style(lead).borderLeftWidth, conclusion: style(conclusion).borderLeftWidth,
+    };
+  })()`);
+  assert.deepEqual(styles, { fold: "4px", rounded: true, marker: '"▸"', more: "4px", lead: "2px", conclusion: "3px" });
 });

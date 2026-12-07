@@ -227,11 +227,11 @@ test("the More menu and a failed refresh use the last read's Write sequence (G-2
   await page.evaluate(`document.querySelector('[data-more]').click()`);
   const refresh = `document.querySelector('[data-refresh]')`;
   await until(page.evaluate, refresh);
-  assert.equal(await page.evaluate(`${refresh}.textContent`), "Refresh · read just now, write 8 (Write sequence)");
+  assert.equal(await page.evaluate(`${refresh}.textContent`), "Refresh · read just now, write 10 (Write sequence)");
   await page.evaluate(`${refresh}.click()`);
   const lastRead = `document.querySelector('[data-last-read]')`;
   await until(page.evaluate, lastRead);
-  assert.equal(await page.evaluate(`${lastRead}.textContent`), "Last read at write 8 (Write sequence); the study could not be read now.");
+  assert.equal(await page.evaluate(`${lastRead}.textContent`), "Last read at write 10 (Write sequence); the study could not be read now.");
 });
 
 test("the initial panel read keeps the defensibility checklist and the core's limit words", async (t) => {
