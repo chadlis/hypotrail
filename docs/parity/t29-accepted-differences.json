@@ -32496,6 +32496,491 @@
           ]
         }
       }
+    },
+    {
+      "ticket": 609,
+      "listRule": "https://github.com/chadlis/hypotrail/issues/589#issuecomment-7441367754",
+      "reason": "Row G-41. The open What if drawer against the twin's What if view, compared on the kept 14-model_choice-pause and 18-done reads. In each of the five rows of the largest errors the twin cites the residual (a data element with its path, result ID and value) where the build writes it as text in the cell: the residual is the observed value minus the saved prediction, and no registered record holds a per-row residual for the largest errors. The mean-residual sentence above the charts is a lead and a bulleted list under the issue 589 list rule (row G-38); the signed G-38 set holds the panel's records, not the drawer's, so these records are kept here. Provisional, owner sign-off on issue 609.",
+      "observations": {
+        "now": {},
+        "document": {},
+        "whatif": {
+          "14-model_choice-pause": [
+            {
+              "index": 34,
+              "buildIndex": 34,
+              "anchor": null,
+              "check": "structure",
+              "build": "p[data-bias][data-listed]",
+              "reference": "p[data-bias]",
+              "buildRecord": {
+                "tag": "p",
+                "classes": [],
+                "data": [
+                  "data-bias",
+                  "data-listed"
+                ],
+                "values": {},
+                "text": ""
+              },
+              "referenceRecord": {
+                "tag": "p",
+                "classes": [],
+                "data": [
+                  "data-bias"
+                ],
+                "values": {},
+                "text": "Mean residual of linear model: +0.24 mpg; above zero, the model predicts too low on average."
+              }
+            },
+            {
+              "index": null,
+              "buildIndex": 35,
+              "anchor": null,
+              "check": "structure",
+              "build": "span.ht-listlead",
+              "reference": null,
+              "buildRecord": {
+                "tag": "span",
+                "classes": [
+                  "ht-listlead"
+                ],
+                "data": [],
+                "values": {},
+                "text": "Mean residual of linear model:"
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 36,
+              "anchor": null,
+              "check": "structure",
+              "build": "ul.ht-listed",
+              "reference": null,
+              "buildRecord": {
+                "tag": "ul",
+                "classes": [
+                  "ht-listed"
+                ],
+                "data": [],
+                "values": {},
+                "text": ""
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 37,
+              "anchor": null,
+              "check": "structure",
+              "build": "li",
+              "reference": null,
+              "buildRecord": {
+                "tag": "li",
+                "classes": [],
+                "data": [],
+                "values": {},
+                "text": "-0.00 mpg"
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 38,
+              "anchor": null,
+              "check": "structure",
+              "build": "li",
+              "reference": null,
+              "buildRecord": {
+                "tag": "li",
+                "classes": [],
+                "data": [],
+                "values": {},
+                "text": "above zero, the model predicts too low on average."
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": 158,
+              "buildIndex": 162,
+              "anchor": null,
+              "check": "text",
+              "build": "+#",
+              "reference": ""
+            },
+            {
+              "index": 159,
+              "buildIndex": null,
+              "anchor": null,
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "+#"
+              }
+            },
+            {
+              "index": 169,
+              "buildIndex": 172,
+              "anchor": null,
+              "check": "text",
+              "build": "+#",
+              "reference": ""
+            },
+            {
+              "index": 170,
+              "buildIndex": null,
+              "anchor": null,
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "+#"
+              }
+            },
+            {
+              "index": 180,
+              "buildIndex": 182,
+              "anchor": null,
+              "check": "text",
+              "build": "+#",
+              "reference": ""
+            },
+            {
+              "index": 181,
+              "buildIndex": null,
+              "anchor": null,
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "+#"
+              }
+            },
+            {
+              "index": 191,
+              "buildIndex": 192,
+              "anchor": null,
+              "check": "text",
+              "build": "+#",
+              "reference": ""
+            },
+            {
+              "index": 192,
+              "buildIndex": null,
+              "anchor": null,
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "+#"
+              }
+            },
+            {
+              "index": 202,
+              "buildIndex": 202,
+              "anchor": null,
+              "check": "text",
+              "build": "+#",
+              "reference": ""
+            },
+            {
+              "index": 203,
+              "buildIndex": null,
+              "anchor": null,
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "+#"
+              }
+            }
+          ],
+          "18-done": [
+            {
+              "index": 34,
+              "buildIndex": 34,
+              "anchor": null,
+              "check": "structure",
+              "build": "p[data-bias][data-listed]",
+              "reference": "p[data-bias]",
+              "buildRecord": {
+                "tag": "p",
+                "classes": [],
+                "data": [
+                  "data-bias",
+                  "data-listed"
+                ],
+                "values": {},
+                "text": ""
+              },
+              "referenceRecord": {
+                "tag": "p",
+                "classes": [],
+                "data": [
+                  "data-bias"
+                ],
+                "values": {},
+                "text": "Mean residual of linear model: +0.24 mpg; above zero, the model predicts too low on average."
+              }
+            },
+            {
+              "index": null,
+              "buildIndex": 35,
+              "anchor": null,
+              "check": "structure",
+              "build": "span.ht-listlead",
+              "reference": null,
+              "buildRecord": {
+                "tag": "span",
+                "classes": [
+                  "ht-listlead"
+                ],
+                "data": [],
+                "values": {},
+                "text": "Mean residual of linear model:"
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 36,
+              "anchor": null,
+              "check": "structure",
+              "build": "ul.ht-listed",
+              "reference": null,
+              "buildRecord": {
+                "tag": "ul",
+                "classes": [
+                  "ht-listed"
+                ],
+                "data": [],
+                "values": {},
+                "text": ""
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 37,
+              "anchor": null,
+              "check": "structure",
+              "build": "li",
+              "reference": null,
+              "buildRecord": {
+                "tag": "li",
+                "classes": [],
+                "data": [],
+                "values": {},
+                "text": "-0.00 mpg"
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": null,
+              "buildIndex": 38,
+              "anchor": null,
+              "check": "structure",
+              "build": "li",
+              "reference": null,
+              "buildRecord": {
+                "tag": "li",
+                "classes": [],
+                "data": [],
+                "values": {},
+                "text": "above zero, the model predicts too low on average."
+              },
+              "referenceRecord": null
+            },
+            {
+              "index": 158,
+              "buildIndex": 162,
+              "anchor": null,
+              "check": "text",
+              "build": "+#",
+              "reference": ""
+            },
+            {
+              "index": 159,
+              "buildIndex": null,
+              "anchor": null,
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "+#"
+              }
+            },
+            {
+              "index": 169,
+              "buildIndex": 172,
+              "anchor": null,
+              "check": "text",
+              "build": "+#",
+              "reference": ""
+            },
+            {
+              "index": 170,
+              "buildIndex": null,
+              "anchor": null,
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "+#"
+              }
+            },
+            {
+              "index": 180,
+              "buildIndex": 182,
+              "anchor": null,
+              "check": "text",
+              "build": "+#",
+              "reference": ""
+            },
+            {
+              "index": 181,
+              "buildIndex": null,
+              "anchor": null,
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "+#"
+              }
+            },
+            {
+              "index": 191,
+              "buildIndex": 192,
+              "anchor": null,
+              "check": "text",
+              "build": "+#",
+              "reference": ""
+            },
+            {
+              "index": 192,
+              "buildIndex": null,
+              "anchor": null,
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "+#"
+              }
+            },
+            {
+              "index": 202,
+              "buildIndex": 202,
+              "anchor": null,
+              "check": "text",
+              "build": "+#",
+              "reference": ""
+            },
+            {
+              "index": 203,
+              "buildIndex": null,
+              "anchor": null,
+              "check": "structure",
+              "build": null,
+              "reference": "data[data-path][data-result-id][data-value]",
+              "buildRecord": null,
+              "referenceRecord": {
+                "tag": "data",
+                "classes": [],
+                "data": [
+                  "data-path",
+                  "data-result-id",
+                  "data-value"
+                ],
+                "values": {},
+                "text": "+#"
+              }
+            }
+          ]
+        }
+      }
     }
   ]
 }
