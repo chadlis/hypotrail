@@ -571,6 +571,16 @@ def _decision_input(study, question, option, author, source, cited_ids, question
     }
 
 
+def automation_not_in_force() -> InvalidInputError:
+    """The refusal of an engine default while the decision authority in force is not `automatic`; nothing is written."""
+    return InvalidInputError(
+        "AUTOMATION_NOT_IN_FORCE",
+        "The decision authority in force is not automatic: the engine records no default; nothing was written.",
+        stage=STAGE,
+        details={"decision_authority": ACCOMPANIED},
+    )
+
+
 def _rationale_required() -> InvalidInputError:
     return InvalidInputError(
         "RATIONALE_REQUIRED",
@@ -699,6 +709,9 @@ def _decide_locked(
     if wanted["question_id"] == ranking_reviews.QUESTION_ID:
         ranking_reviews.require_confirmation(study, spec, wanted)
     axes = axes_in_force(study, spec)
+    if wanted["author"] == "proxy" and (rationale or {}).get("origin") == ENGINE and axes["decision_authority"] != AUTOMATIC:
+        # Only the automation records the engine's reason for its default, and it decides nothing once the person takes the decisions over.
+        raise automation_not_in_force()
     decision_id = str(uuid.uuid4())
     five = {field: wanted[field] for field in ("question", "option", "author", "source", "cited_ids")}
     record = {

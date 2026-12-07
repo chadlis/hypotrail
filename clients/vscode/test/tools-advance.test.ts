@@ -33,7 +33,8 @@ test("advance contributes only a Study and its Write sequence, without command i
   assert.ok(entry);
   assert.equal(entry.toolReferenceName, "hypotrailAdvance");
   assert.equal(entry.inputSchema.additionalProperties, false);
-  assert.deepEqual(Object.keys(entry.inputSchema.properties).sort(), ["read_sequence", "study"]);
+  assert.deepEqual(Object.keys(entry.inputSchema.properties).sort(), ["automatic", "read_sequence", "study"]);
+  assert.equal(entry.inputSchema.properties.automatic.type, "boolean");
   assert.deepEqual([...entry.inputSchema.required].sort(), ["read_sequence", "study"]);
   assert.ok(toolOf(ADVANCE).prepareInvocation);
 });
@@ -150,4 +151,32 @@ test("advance does not retry an unusable writer response and tells the caller to
   const calls = recorder(t, exit(0, "not JSON"));
   assert.match(await invokeAlone(ADVANCE, { study: studies[0], read_sequence: 8 }), /no_json.*Read the Study again/);
   assert.equal(calls.length, 1);
+});
+
+test("advance with automatic starts the CLI's automatic advance, at a waiting Decision too, and relays each Decision, the stop and the count to review", async (t) => {
+  const { studies } = workspace(t, ["auto-mpg"]);
+  withEvaluatorEnvironment(t);
+  const decision = "the model choice: You choose the linear model. · Reason: The engine's default.";
+  const output = {
+    ok: true,
+    decisions: [{ step: "model_choice", decision_id: "synthetic-decision", line: decision }],
+    ran: [PROGRESS],
+    stopped: { reason: "end", step: null, line: "I stopped where the automatic mode ends, as planned." },
+    to_review: { count: 1, line: "Decisions to review (1): the model choice." },
+    write_sequence: 12,
+    pause: { kind: "complete" },
+  };
+  const waiting = { ok: true, write_sequence: 8, pause: { kind: "decision", id: "model_choice", then: null } };
+  const calls = recorder(t, response(waiting), response(output));
+  const prepared = await toolOf(ADVANCE).prepareInvocation!({ input: { study: studies[0], read_sequence: 8, automatic: true } }, {});
+  const confirmation = (prepared as { confirmationMessages: { title: string; message: string } }).confirmationMessages;
+  assert.match(confirmation.message, /engine's default/);
+  assert.match(confirmation.message, /final test/);
+  const text = await invokeAlone(ADVANCE, { study: studies[0], read_sequence: 8, automatic: true });
+  assert.deepEqual(text.split("\n").slice(0, -1), [decision, PROGRESS, output.stopped.line, output.to_review.line]);
+  assert.deepEqual(lastObject(text), output);
+  const automatic = calls.at(-1)!;
+  assert.deepEqual(automatic.args.slice(FIRST.length), ["journey", "automatic", `--study=${studies[0]}`, "--read-sequence=8", "--json"]);
+  assert.equal((automatic.options.env as NodeJS.ProcessEnv).HYPOTRAIL_RUN_TOOL, "1");
+  assert.match(await invokeAlone(ADVANCE, { study: studies[0], read_sequence: 8, automatic: "yes" }), /ARGUMENTS_NOT_VALID/);
 });

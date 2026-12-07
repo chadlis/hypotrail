@@ -430,6 +430,15 @@ def build_parser() -> argparse.ArgumentParser:
     journey_advance.add_argument("--json", action="store_true", help="print one JSON object")
     journey_advance.set_defaults(handler=_journey_advance)
 
+    journey_automatic = journey_commands.add_parser(
+        "automatic",
+        help="take the journey's Decisions with the engine's defaults, up to the next stop, while the decision authority in force is automatic",
+    )
+    journey_automatic.add_argument("--study", required=True, type=Path, metavar="DIR")
+    _add_read_sequence(journey_automatic, required=True)
+    journey_automatic.add_argument("--json", action="store_true", help="print one JSON object")
+    journey_automatic.set_defaults(handler=_journey_automatic)
+
     lesson = commands.add_parser(
         "lesson",
         help="show the cards the Study's Track serves, one per kind of step the Study holds a record of: what the step is and how to read it (read only)",
@@ -1978,7 +1987,7 @@ def _journey_advance(args) -> int:
     return exit_code
 
 
-def _advance_journey_steps(args, *, automatic_progress=False):
+def _advance_journey_steps(args, *, automatic_progress=False, through_final_test=False):
     from hypotrail.core import study as layout, write_journal
     from hypotrail.ml.partitions import DEV
     from hypotrail.ml.tabular.development import PIN_ENV
@@ -1988,7 +1997,7 @@ def _advance_journey_steps(args, *, automatic_progress=False):
     view = read_view(args.study)
     pause = view.get("pause") or {}
     current = (view.get("steps") or {}).get("current") or {}
-    if automatic_progress and current.get("step") in ("final_test", "conclusion"):
+    if automatic_progress and not through_final_test and current.get("step") in ("final_test", "conclusion"):
         raise _advance_refusal("NOTHING_TO_ADVANCE", "The automatic decision authority stops before opening the final test.")
     work = (pause.get("then") if pause else current.get("work")) or {}
     planned = work.get("commands", [])
@@ -2042,11 +2051,12 @@ def _advance_journey_steps(args, *, automatic_progress=False):
     for index, plan in enumerate(not_run, start):
         started = False
         try:
+            final = current.get("step") == "final_test" and (pause or {}).get("id") in (None, "final_test")
             prefix, values = _advance_options(
-                plan, exploration=exploration[index] if exploration is not None else None,
-                final=current.get("step") == "final_test" and (pause or {}).get("id") in (None, "final_test"),
+                plan, exploration=exploration[index] if exploration is not None else None, final=final,
             )
-            if automatic_progress and values.get("--partition") not in (None, DEV):
+            # The final test's own fits, which the run command checks against the recorded opening, are the only other work.
+            if automatic_progress and values.get("--partition") not in (None, DEV) and not (through_final_test and final):
                 raise _advance_refusal("PUBLIC_CHECK_REFUSED", "The automatic decision authority advances only Development work.")
             command = prefix[0]
             if command in ("run", "explore"):
@@ -2162,6 +2172,8 @@ def _automatic_choice(study, spec, pause):
         selected = comparison.selection(study, comparisons, metric=metric)
         recommended = (selected.get("one_se") or {}).get("pick", "linear")
         choice = next((item for item in choices if item["id"] == recommended), None)
+    elif step == "conclusion":
+        choice = next((item for item in choices if item["id"] == pause.get("automatic_value")), None)
     else:
         choice = next((item for item in choices if item.get("recommended")), None)
     if choice is None:
@@ -2225,30 +2237,68 @@ def _automatic_review_answer(args, read_pause, proxy, recorded=None, *, review_p
 
 
 def _automatic_journey(study: Path) -> dict:
-    """Advance only Development work, then return the pause for human review."""
+    """`init`'s automation: advance only Development work, then return the pause for human review."""
+    from hypotrail.core import journey as guide
+
+    steps = _automatic_steps(study, through_final_test=False)
+    status = {"mode": guide.AUTOMATION_MODE, "stopped_at": steps["stopped"]["step"]}
+    if "error" in steps["stopped"]:
+        status["error"] = steps["stopped"]["error"]
+    return {"automation": status}
+
+
+def _running_attempt(study: Path) -> bool:
+    from hypotrail.core import study as layout
+
+    return any(layout.read_manifest(study, attempt)["technical_status"] == "running" for attempt in layout.attempt_ids(study))
+
+
+def _automatic_steps(study: Path, *, through_final_test: bool) -> dict:
+    """Take the journey's Decisions with the engine's defaults and run its planned work, in the order of the plan.
+
+    Without `through_final_test` it stops before the final test. With it, it goes on to the end, the opening of the final test and the
+    conclusion included, and stops earlier on a refusal, on an Attempt that did not finish, or where the engine has no default; a take-over by
+    the person is a refusal of the next Decision under the writer lock. Returns the Decisions recorded, the lines of the work run and
+    `stopped`: `{reason, step}`, with `error` for a refusal.
+    """
     from hypotrail.core import decisions, journey as guide
     from hypotrail.core import study as layout
     from hypotrail.ml.tabular.journey import automatic_decision_rationale
 
     spec = layout.read_spec(study)
     view = _advance_view(study, automatic_progress=True)
+    taken, ran = [], []
+    stopped = None
     for _ in range(view["steps"]["total"] * 3):
         current = view["steps"]["current"] or {}
         pause = view.get("pause") or {}
         step = current.get("step")
-        if step in (None, "final_test", "conclusion") or pause.get("id") in ("final_test", "conclusion"):
+        if step is None:
+            stopped = {"reason": "end", "step": None}
+            break
+        if not through_final_test and (step in ("final_test", "conclusion") or pause.get("id") in ("final_test", "conclusion")):
+            stopped = {"reason": "final_test", "step": step}
+            break
+        if through_final_test and _running_attempt(study):
+            stopped = {"reason": "interrupted", "step": step}
+            break
+        if through_final_test and decisions.axes_in_force(study, spec)["decision_authority"] != decisions.AUTOMATIC:
+            stopped = {"reason": "refused", "step": step, "error": decisions.automation_not_in_force().to_dict()}
             break
         sequence = view["write_sequence"]
         request_id = f"journey-default-{spec['study_id']}-{sequence}"
         work = (pause.get("then") if pause else current.get("work")) or {}
         if pause.get("kind") not in ("choice", "decision") and work.get("commands"):
             args = argparse.Namespace(study=study, read_sequence=sequence, request_id=request_id)
-            exit_code, payload, _ = _advance_journey_steps(args, automatic_progress=True)
+            exit_code, payload, _ = _advance_journey_steps(args, automatic_progress=True, through_final_test=through_final_test)
+            ran.extend(item["line"].strip() for item in payload["ran"] if item["line"].strip())
             if exit_code:
-                return {"automation": {"mode": guide.AUTOMATION_MODE, "stopped_at": step, "error": payload["error"]}}
+                stopped = {"reason": "refused", "step": step, "error": payload["error"]}
+                break
         else:
             selection = _automatic_choice(study, spec, pause) if pause else None
             if selection is None:
+                stopped = {"reason": "no_value", "step": step}
                 break
             question = selection["question"]
             if isinstance(question, list):
@@ -2259,12 +2309,72 @@ def _automatic_journey(study: Path) -> dict:
                 "question": question, "option": selection["option"], "cited_ids": sorted(set(selection["cited_ids"])),
                 "rationale": {"origin": decisions.ENGINE, "texts": [automatic_decision_rationale()]},
             }
-            decisions.decide(study, author="proxy", request_id=request_id, read_sequence=sequence,
-                             prepare_answer=lambda _: answer, agent=_declared_agent())
+            try:
+                record, replayed = decisions.decide(study, author="proxy", request_id=request_id, read_sequence=sequence,
+                                                    prepare_answer=lambda _: answer, agent=_declared_agent())
+            except HypotrailError as refusal:
+                if not through_final_test:
+                    raise
+                stopped = {"reason": "refused", "step": step, "error": refusal.to_dict()}
+                break
+            if not replayed:
+                taken.append(record)
         view = _advance_view(study, automatic_progress=True)
         if view["write_sequence"] <= sequence:
+            stopped = {"reason": "no_value", "step": step}
             break
-    return {"automation": {"mode": guide.AUTOMATION_MODE, "stopped_at": (view["steps"]["current"] or {}).get("step")}}
+    if stopped is None:
+        stopped = {"reason": "limit", "step": (view["steps"]["current"] or {}).get("step")}
+    return {"decisions": taken, "ran": ran, "stopped": stopped, "view": view}
+
+
+def _journey_automatic(args) -> int:
+    """Advance the journey with the engine's defaults while the decision authority in force is automatic, up to the next stop; say each
+    Decision in one line with its reason, why it stopped, and how many defaults wait for the person's review."""
+    from hypotrail.core import decisions, journey as guide, write_journal
+    from hypotrail.core import study as layout
+    from hypotrail.ml.tabular.journey import automation_words, step_name
+
+    spec = layout.read_spec(args.study)
+    evaluator.refuse_protected(spec, stage="journey")
+    if layout.tabular_workload_ref(spec) is None:
+        raise _advance_refusal("NO_JOURNEY", "This Study's Track does not serve a journey.")
+    write_journal.require_current(args.study, args.read_sequence)
+    if decisions.axes_in_force(args.study, spec)["decision_authority"] != decisions.AUTOMATIC:
+        raise decisions.automation_not_in_force()
+    steps = _automatic_steps(args.study, through_final_test=True)
+    words = automation_words()
+    names = words["decision_names"]
+
+    def name(step: str) -> str:
+        return names.get(step) or step_name(step)
+
+    def line(record: dict) -> dict:
+        step = record["question_id"].removeprefix("journey:")
+        value = record["option"] if record["option"] != guide.adoption_label() else record["question"].rsplit("\n\n", 1)[0]
+        text = f"{name(step)}: {value} · Reason: {record['rationale']['texts'][0]}"
+        return {"step": step, "decision_id": record["decision_id"], "line": " ".join(text.split())}
+
+    stopped = steps["stopped"]
+    reasons = words["stop_reasons"]
+    # The ported stop texts, never reworded, one per reason `_automatic_steps` returns.
+    said = {"end": reasons["reached_end"], "refused": reasons["refused"], "interrupted": reasons["not_promoted"],
+            "no_value": reasons["no_automatic_value"], "limit": reasons["limit"],
+            "final_test": reasons["needs_junior"]}[stopped["reason"]]
+    if "error" in stopped:
+        said = f"{said} {stopped['error']['message']}"
+    waiting = guide.automation_review_queue(decisions.history(args.study))
+    waiting_names = [name(step) for step in (record["question_id"].removeprefix("journey:") for record in waiting)]
+    review = words["review_queue"].format(count=len(waiting), decisions=", ".join(waiting_names) or "none")
+    view = steps["view"]
+    decided = [line(record) for record in steps["decisions"]]
+    payload = {
+        "ok": True, "decisions": decided, "ran": steps["ran"],
+        "stopped": {**stopped, "line": said}, "to_review": {"count": len(waiting), "line": review},
+        "write_sequence": view["write_sequence"], "pause": view.get("pause"),
+    }
+    _emit(payload, args.json, "\n".join([*(item["line"] for item in decided), *steps["ran"], said, review]))
+    return EXIT_OK
 
 
 def _lesson_track(domain: str):

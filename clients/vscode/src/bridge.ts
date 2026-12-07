@@ -285,6 +285,12 @@ export function advanceJourney(root: string, study: string, readSequence: number
   return start(root, args, contract.write_timeout_ms, { HYPOTRAIL_RUN_TOOL: "1", ...(onProgress ? { HYPOTRAIL_PROGRESS: "1" } : {}) }, undefined, true, onProgress);
 }
 
+// The automatic decision authority's advance: the CLI takes each Decision with the engine's default, up to the next stop.
+export function automaticJourney(root: string, study: string, readSequence: number): Promise<Outcome> {
+  const args = ["journey", "automatic", `--study=${study}`, `--read-sequence=${readSequence}`, "--json"];
+  return start(root, args, contract.write_timeout_ms, { HYPOTRAIL_RUN_TOOL: "1" }, undefined, true);
+}
+
 // Native report buttons can publish recorded evidence with an Exposure. Give this
 // process only the fixed delivery command and no binding to the final partition.
 export async function publishJourneyDelivery(

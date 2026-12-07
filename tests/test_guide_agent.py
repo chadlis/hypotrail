@@ -723,8 +723,20 @@ def test_the_first_message_offers_the_decision_authority_and_the_guidance_depth_
     assert "Never change either without the person's own words" in change
 
 
+def test_under_the_automatic_decision_authority_the_guide_calls_the_automatic_advance_and_relays_its_lines_and_stops():
+    section = folded(guide().split("## 3. The steps and the pauses, and only these\n", 1)[1].split("\n## ", 1)[0])
+    rule = section.split("While the decision authority in force is automatic", 1)[1].split(" - ", 1)[0]
+    assert "call `hypotrail_advance` with `automatic` true" in rule
+    assert "instead of presenting the pause" in rule
+    assert "one per Decision with its reason" in rule and "why it stopped" in rule and "how many defaults wait for review" in rule
+    assert "word for word" in rule and "Never choose a value yourself" in rule
+    assert "Once the person takes the decisions over, never call it" in rule
+    final = folded(guide().split("## 12. The final test\n", 1)[1].split("\n## ", 1)[0])
+    assert "Under the automatic decision authority, the automatic advance opens it as the agent's Decision" in final
+
+
 def test_handing_the_decisions_back_is_told_apart_from_delegating_one_pause():
     section = folded(guide().split("## 3. The steps and the pauses, and only these\n", 1)[1].split("\n## ", 1)[0])
     assert "Handing the decisions back changes the decision authority for the rest of the Study and runs nothing" in section
     assert "it is not a delegation of the current pause, which follows the delegation rule under \"Recording the answer\"" in section
-    assert "which today only a Study created automatic records" in section
+    assert "the agent takes the decisions with the engine's defaults, the opening of the final test and the conclusion included" in section

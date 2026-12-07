@@ -231,7 +231,7 @@
         "toolReferenceName": "hypotrailAdvance",
         "displayName": "Advance the Hypotrail Study",
         "userDescription": "Runs the work planned between two pauses of the Hypotrail Study.",
-        "modelDescription": "Starts the Hypotrail Study's planned work and stops at the next pause or the first refusal. Give only the absolute Study folder and its last read Write sequence. The CLI supplies the commands and their arguments.",
+        "modelDescription": "Starts the Hypotrail Study's planned work and stops at the next pause or the first refusal. Give only the absolute Study folder and its last read Write sequence. The CLI supplies the commands and their arguments. With automatic true, only while the Study's decision authority in force is automatic, the CLI takes each Decision with the engine's default instead, the opening of the final test and the conclusion included, runs the planned work, and stops on a refusal, an Attempt that did not finish, or the end: it returns one line per Decision with its reason, why it stopped and how many defaults wait for the person's review.",
         "canBeReferencedInPrompt": true,
         "inputSchema": {
           "type": "object",
@@ -245,6 +245,10 @@
               "type": "integer",
               "minimum": 0,
               "description": "The Write sequence of the latest read of this Study."
+            },
+            "automatic": {
+              "type": "boolean",
+              "description": "True to take each Decision with the engine's default up to the next stop, only while the decision authority in force is automatic."
             }
           },
           "required": ["study", "read_sequence"]

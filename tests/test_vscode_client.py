@@ -1042,6 +1042,7 @@ TOOLS = {
         "properties": {
             "study": {"type": "string"},
             "read_sequence": {"type": "integer", "minimum": 0},
+            "automatic": {"type": "boolean"},
         },
         "required": ["study", "read_sequence"],
     },

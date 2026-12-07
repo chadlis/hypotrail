@@ -47,7 +47,7 @@ test("a success of decide gives back the CLI's object, decision and replayed inc
 });
 
 // Each export of the bridge, marked true when calling it starts a process.
-const EXPORTS: Record<string, boolean> = { checkoutRoot: false, readStudy: true, readJourney: true, readJourneyFold: true, readDeliveryFile: true, checkNumbers: true, advanceJourney: true, answerJourney: true, readFigures: true, readProfile: true, readLesson: true, readTrackLesson: true, isLessonTrack: false, recordDecision: true, publishJourneyDelivery: true, recordInterruption: true, newRequestId: false, missingInputs: false };
+const EXPORTS: Record<string, boolean> = { checkoutRoot: false, readStudy: true, readJourney: true, readJourneyFold: true, readDeliveryFile: true, checkNumbers: true, advanceJourney: true, automaticJourney: true, answerJourney: true, readFigures: true, readProfile: true, readLesson: true, readTrackLesson: true, isLessonTrack: false, recordDecision: true, publishJourneyDelivery: true, recordInterruption: true, newRequestId: false, missingInputs: false };
 // The starter of the run tool, which starts the arguments the tool built: its commands are those of the tool's own contract.
 const RUN_STARTER = "runCommand";
 
@@ -65,6 +65,12 @@ test("the bridge's exports are the test's list and the run tool's starter, both 
       assert.deepEqual(calls[before].args, [
         ...FIRST, "journey", "advance", `--study=${STUDY}`, "--read-sequence=12", "--request-id=advance-request", "--json",
       ]);
+    } else if (name === "automaticJourney") {
+      await exported[name](ROOT, STUDY, 12);
+      assert.deepEqual(calls[before].args, [
+        ...FIRST, "journey", "automatic", `--study=${STUDY}`, "--read-sequence=12", "--json",
+      ]);
+      assert.equal((calls[before].options.env as NodeJS.ProcessEnv).HYPOTRAIL_RUN_TOOL, "1");
     } else if (name === "publishJourneyDelivery") {
       await exported[name](ROOT, STUDY, "lesson", "/tmp/lesson.html", 8);
       assert.deepEqual(calls[before].args, [
