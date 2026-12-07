@@ -594,11 +594,15 @@ def read(
             pause = guide.enrich(guide.pause(review, spec["revision"], {"question": question}), {}, lambda *_: None)
             pause["id"] = _TRAIN_EDA
     elif step == _CONCLUSION:
-        if current and current["step"] == _CONCLUSION and comparison and comparison["conclusion"]:
+        row = next(item for item in steps["list"] if item["step"] == _CONCLUSION)
+        # A recorded conclusion is read with another verdict for its review, which may come after the end of the journey.
+        reviewed = value is not None and row["state"] == "done"
+        if (current and current["step"] == _CONCLUSION or reviewed) and comparison and comparison["conclusion"]:
             context, templates, values, conclusion_text = _conclusion_pause(
                 study, spec, workload, declaration, steps, comparison["conclusion"], value, copy, glossary, content,
             )
-            pause = guide.enrich(guide.pause(steps, spec["revision"], context), templates, lambda *_: None, values=values)
+            view = steps if current and current["step"] == _CONCLUSION else {**steps, "current": {"step": _CONCLUSION, "n": row["n"]}}
+            pause = guide.enrich(guide.pause(view, spec["revision"], context), templates, lambda *_: None, values=values)
             if conclusion_text is not None:
                 pause["conclusion_text"] = conclusion_text
             pause["evidence"] = []
@@ -889,7 +893,11 @@ def read(
         mode = guide.AUTOMATION_MODE
     if mode is not None:
         history = decisions.history(study)
-        waiting = guide.automation_review_queue(history, guide.held_decisions(steps["list"], history))
+        rows = steps["list"]
+        if step != "current" or value is not None:
+            # A named step or a picked value is read with a partial step view: the Decisions the steps hold come from the whole view.
+            rows = read(study, spec, workload, part="path", since=None, language=language)["steps"]["list"]
+        waiting = guide.automation_review_queue(history, guide.held_decisions(rows, history))
         step_ids = [record["question_id"].removeprefix("journey:") for record in waiting]
         if waiting:
             words = copy["audience"]["guide_status"]

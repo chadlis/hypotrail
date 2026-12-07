@@ -1313,8 +1313,12 @@ def _journey(args) -> int:
             value is not None for value in (args.receipt, args.file_name, args.quality_part, args.at_sequence)
         ):
             args.journey_parser.error("Read the audit with --part audit, and --since to start after a write.")
-        # The steps of the journey say which Decisions still apply to it (`step_applies`).
-        steps = journey.read(args.study, spec, workload, part="pause", since=None, language="en")["steps"]["list"]
+        # The steps of the journey say which Decisions still apply to it (`step_applies`). The audit reads the journal and the Decisions
+        # only: where the steps cannot be read, it says null rather than refusing.
+        try:
+            steps = journey.read(args.study, spec, workload, part="pause", since=None, language="en")["steps"]["list"]
+        except HypotrailError:
+            steps = None
         read = audit.read(args.study, args.since, steps)
         _emit({"ok": True, "schema_version": "journey/1", "language": args.lang, **read}, args.json, audit.text(read))
         return EXIT_OK

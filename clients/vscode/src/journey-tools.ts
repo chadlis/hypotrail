@@ -23,6 +23,7 @@ type RecordValue = Record<string, unknown>;
 const ROOT = checkoutRoot(path.resolve(__dirname, "..", ".."));
 const READ_AGAIN = "Read the Study again.";
 const OPEN_FINAL_TEST = "Open the final test";
+const OPENING_REVIEWED = "The final test is already open: this review records your words and opens nothing. The opening cannot be undone.";
 
 const object = (value: unknown): RecordValue | undefined =>
   typeof value === "object" && value !== null && !Array.isArray(value) ? value as RecordValue : undefined;
@@ -274,7 +275,11 @@ export const answerTool: vscode.LanguageModelTool<AnswerInput> = {
     const ready = await check(options.input);
     if ("code" in ready) return reply(refusalText(ready));
     const position = object(ready.pause.position);
-    if (ready.pauseId === "final_test" || position?.step_id === "final_test" || position?.n === 13) {
+    if (ready.pauseId === "final_test" && ready.pause.automatic_review === true) {
+      // The review of the automation's opening records the person's words and opens nothing: the opening cannot be undone.
+      const [statement, ...rest] = recordedLines(ready);
+      if (!(await recordedInModal(where(ready), [statement, OPENING_REVIEWED, ...rest], token))) return reply(refusalText(decisionUnconfirmed));
+    } else if (ready.pauseId === "final_test" || position?.step_id === "final_test" || position?.n === 13) {
       // The pause read lists only its own step: the chosen Configuration is read from the path when it is not there.
       let choice = ready.steps.find((step) => step.step === "model_choice");
       if (choice === undefined) {
@@ -303,7 +308,8 @@ export const answerTool: vscode.LanguageModelTool<AnswerInput> = {
       return reply(`The CLI gave no usable answer (${outcome.cause}): ${contract.write_no_answer_words}. The Decision may have been recorded. ${READ_AGAIN}`);
     }
     if (outcome.outcome !== "success") return reply(refusalText(fromCli(outcome, true)));
-    const { recorded, pause, then, panel_line, write_sequence } = outcome.object;
-    return reply(JSON.stringify({ recorded, pause, then, panel_line, write_sequence }));
+    const { recorded, pause, then, panel_line, write_sequence, no_longer_apply } = outcome.object;
+    // After a change of a default: the steps that no longer apply and the offer to redo them, which the guide relays.
+    return reply(JSON.stringify({ recorded, pause, then, panel_line, write_sequence, ...(no_longer_apply ? { no_longer_apply } : {}) }));
   },
 };

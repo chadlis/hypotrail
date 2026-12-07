@@ -22,7 +22,7 @@ SEALED = ("sealed-a", "sealed-b")
 LINE_KEYS = {"write_sequence", "end_sequence", "recorded_at", "command", "request_id", "outcome", "written", "decisions"}
 DECISION_KEYS = {
     "decision_id", "question_id", "option", "option_id", "author", "source", "level", "channel", "words", "by",
-    "authority", "guidance", "rationale", "agent", "cited_ids", "applies", "automation_review",
+    "authority", "guidance", "rationale", "agent", "cited_ids", "applies", "step_applies", "automation_review",
 }
 ENGINE_REASON = (
     "Recorded by the automatic mode with the value the engine drafts or recommends, or by its fixed rule where it recommends nothing; "

@@ -141,7 +141,7 @@ def test_a_change_names_what_no_longer_applies_and_the_automatic_redo_only_appen
         assert audited[replaced[step]["decision_id"]]["step_applies"] is False, step
     assert audited[replaced["error_metric"]["decision_id"]]["automation_review"] == "reviewed"
     assert audited[replaced["success_criterion"]["decision_id"]]["automation_review"] == "superseded"
-    assert audited[replaced["preprocessing"]["decision_id"]]["step_applies"] is True
+    assert audited[replaced["split"]["decision_id"]]["step_applies"] is True
     waiting = [item["step"] for item in pause_read(study)["automation"]["to_review"]]
     assert not {"success_criterion", "final_test", "conclusion"} & set(waiting)
 
