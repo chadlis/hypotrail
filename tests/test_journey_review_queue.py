@@ -125,7 +125,8 @@ def test_a_change_names_what_no_longer_applies_and_the_automatic_redo_only_appen
     before = journal_and_decisions(study)
     _, payload = change(study, read, "rmse", "I want the root mean squared error.", "change-measure")
 
-    gone = payload["no_longer_apply"]
+    gone = payload.get("no_longer_apply")
+    assert gone is not None, sorted(payload)
     named = [item["step"] for item in gone["steps"]]
     assert {"success_criterion", "model_choice", "final_test", "conclusion"} <= set(named)
     by_step = {item["step"]: item for item in gone["steps"]}
