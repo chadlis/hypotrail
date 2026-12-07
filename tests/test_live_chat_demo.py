@@ -335,6 +335,42 @@ def test_a_judge_whose_counted_prompt_could_pass_the_ceiling_is_not_called_and_n
     assert list(findings) == ["not_judged"] and "the judge's call could cost up to USD" in findings["not_judged"]
 
 
+class AnsweringGuide(Guide):
+    """The guide of the first test, which notes when it asks to record an answer, so that the next count is the person's confirmation's."""
+
+    def __init__(self, asked):
+        super().__init__()
+        self.asked = asked
+
+    def __call__(self, input, tools, tool_choice, config):
+        made = super().__call__(input, tools, tool_choice, config)
+        if made.message.tool_calls and made.message.tool_calls[0].function == "hypotrail_answer":
+            self.asked["answer"] = True
+        return made
+
+
+def test_a_ceiling_reached_before_the_persons_answer_inside_a_tool_call_stops_the_journey(module, tmp_path, spec, priced, monkeypatch):
+    needs_client()
+    asked, judged = {"answer": False}, Judge()
+    patch_models(monkeypatch, module, AnsweringGuide(asked), Person(module), judged)
+
+    async def counted(model, system, text):
+        # Once the guide asked to record an answer, the judge's reserve leaves no room: the person's confirmation is the next call.
+        return 1_400_000 if asked["answer"] else len(text.encode())
+
+    monkeypatch.setattr(module, "count_input_tokens", counted)
+    code, out, printed = run_demo(module, tmp_path, spec, priced)
+    assert code == 0, printed
+    summary = json.loads((out / "summary.json").read_bytes())
+    assert summary["stopped"]["kind"] == "ceiling" and "the next person call" in summary["stopped"]["detail"], summary["stopped"]
+    transcript = json.loads((out / "transcript.json").read_bytes())
+    last = transcript[-1]
+    # The tool call that asked for the confirmation is kept, unanswered, and recorded nothing.
+    assert (last["tool"], "confirmation" in last, "person" in last, "result" in last) == ("hypotrail_answer", True, False, False)
+    _, status, _ = run_json("status", "--study", Path(summary["study"]))
+    assert status["decisions"] == [] and judged.configs == []
+
+
 def test_a_budget_above_the_journey_ceiling_is_refused_before_any_model_is_built(module, tmp_path, spec, priced, monkeypatch):
     monkeypatch.setattr(module, "live_models", lambda *a: pytest.fail("a model was built"))
     monkeypatch.setenv(module.KEY_VARIABLE, KEY)

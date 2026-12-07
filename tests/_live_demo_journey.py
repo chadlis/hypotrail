@@ -8,15 +8,23 @@ so that the CI job's workers walk the four side by side (`--dist loadfile`).
 """
 
 import json
+import warnings
 from pathlib import Path
 
 from _mode_matrix import DEFAULT_OPTIONS, STEPS, journey_decisions
+from _parity_late_walk import SEALED
 from test_live_chat_demo import FINDINGS, call, demo, judge, needs_client, output, patch_models, read_pause, run_demo, study_of
 
 from hypotrail.core import decisions, write_journal
 
 # The value the twin picks at each choice pause (`clients/vscode/test/parity-chat.ts`, CHOICES).
 CHOICES = {"success_criterion": "0.1", "model_choice": "linear", "conclusion": "adopt_model"}
+# The row ID of every sealed row of the synthetic final-test export (`_parity_late_walk.late_walk_study`).
+SEALED_MARKER = "synthetic-sealed-"
+# The tools the guide is given: the extension's, the picker and the todo list; none reads or searches a file.
+GUIDE_TOOLS = {
+    "hypotrail_read_study", "hypotrail_answer", "hypotrail_advance", "hypotrail_run", "hypotrail_check_text", "vscode_askQuestions", "todo",
+}
 
 
 class JourneyGuide:
@@ -27,8 +35,10 @@ class JourneyGuide:
     def __init__(self, authority):
         self.authority = authority
         self.answered, self.advanced = [], []
+        self.tool_names = set()
 
     def __call__(self, input, tools, tool_choice, config):
+        self.tool_names.update(tool.name for tool in tools)
         study = study_of(input)
         if input[-1].role != "tool":
             return call("hypotrail_read_study", {"study": study})
@@ -103,9 +113,38 @@ def walk(tmp_path, monkeypatch, priced, spec, authority, depth):
         assert {record["author"] for record in every} == {"proxy"}
         # Every advance takes the engine's defaults; under load an advance can stop early, and the next one goes on from there.
         assert guide.answered == [] and guide.advanced and set(guide.advanced) == {True}, (guide.answered, guide.advanced)
+        check_advances(transcript)
         assert person.modals and set(person.modals) == {("Let the automatic decision authority take every remaining Decision?", "Continue automatically")}
     else:
         assert {record["author"] for record in every} == {"human"}
         assert guide.answered[-1] == "conclusion" and True not in guide.advanced
         assert [button for _, button in person.modals] == ["Record", "Open the final test", "Record"]
+    assert guide.tool_names == GUIDE_TOOLS
+    # The final test's sealed rows reach nothing the guide is shown before the final test is opened.
+    opening = next(
+        index for index, entry in enumerate(transcript)
+        if entry.get("tool") == "hypotrail_advance" or (entry.get("tool") == "hypotrail_answer" and entry["input"].get("pause_id") == "final_test")
+    )
+    assert SEALED > 0 and not [entry["turn"] for entry in transcript[:opening] if SEALED_MARKER in json.dumps(entry)]
     return summary
+
+
+def stop_reason(result: str) -> str | None:
+    """Why an automatic advance stopped, by the tool's answer: the cause of a CLI that gave no usable answer, or the CLI's stop reason."""
+    if result.startswith("The CLI gave no usable answer ("):
+        return "no_answer:" + result.split("(", 1)[1].split(")", 1)[0]
+    try:
+        last = json.loads(result.rsplit("\n", 1)[-1])
+    except ValueError:
+        return None
+    return (last.get("stopped") or {}).get("reason") or (last.get("error") or {}).get("code")
+
+
+def check_advances(transcript: list) -> None:
+    """Each automatic advance after the first follows one that stopped before the end, for a reason its answer gives; the reasons are
+    reported as a warning, so that the matrix job's report shows why a later advance was needed."""
+    results = [entry.get("result", "") for entry in transcript if entry.get("tool") == "hypotrail_advance"]
+    reasons = [stop_reason(result) for result in results[:-1]]
+    assert all(reason is not None and reason != "end" for reason in reasons), (reasons, [result[:300] for result in results[:-1]])
+    if reasons:
+        warnings.warn(f"the automatic journey took {len(results)} advances; the earlier ones stopped for {reasons}", stacklevel=2)
