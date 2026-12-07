@@ -233,7 +233,7 @@ function axisChange(study: string, input: AnswerInput): Ready | Refusal {
   const axis = AXES[input.pause_id as string];
   const { option_id, words, read_sequence } = input;
   if (input.value_id !== undefined || input.restatement !== undefined || input.moment_message !== undefined || input.delegated !== undefined
-      || words === undefined || !validWords(words) || !nonempty(option_id)
+      || words === undefined || !validWords(words) || !words.some((word) => stripSpaces(word) !== "") || !nonempty(option_id)
       || typeof read_sequence !== "number" || !Number.isSafeInteger(read_sequence) || read_sequence < 0) {
     return { code: "ARGUMENTS_NOT_VALID", message: "Give the new value and the person's words, whole and unchanged." };
   }

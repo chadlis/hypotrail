@@ -449,6 +449,7 @@ for (const [axis, value] of [["decision_authority", "automatic"], ["guidance_dep
 
 for (const [name, input] of [
   ["without the person's words", { pause_id: "decision_authority", option_id: "automatic" }],
+  ["with only blank words", { pause_id: "decision_authority", option_id: "automatic", words: ["   "] }],
   ["to a value the axis does not offer", { pause_id: "guidance_depth", option_id: "automatic", words: ["Go."] }],
   ["with a value of a pause", { pause_id: "decision_authority", option_id: "accompanied", value_id: "declared", words: ["Mine."] }],
   ["delegated", { pause_id: "decision_authority", option_id: "accompanied", delegated: true, words: ["Mine."] }],

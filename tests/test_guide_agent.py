@@ -721,3 +721,10 @@ def test_the_first_message_offers_the_decision_authority_and_the_guidance_depth_
     assert '`pause_id` "guidance_depth"' in change
     assert "`words`, the person's message whole and unchanged" in change
     assert "Never change either without the person's own words" in change
+
+
+def test_handing_the_decisions_back_is_told_apart_from_delegating_one_pause():
+    section = folded(guide().split("## 3. The steps and the pauses, and only these\n", 1)[1].split("\n## ", 1)[0])
+    assert "Handing the decisions back changes the decision authority for the rest of the Study and runs nothing" in section
+    assert "it is not a delegation of the current pause, which follows the delegation rule under \"Recording the answer\"" in section
+    assert "which today only a Study created automatic records" in section

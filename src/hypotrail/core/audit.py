@@ -108,8 +108,12 @@ def read(study: Path, since: int | None = None) -> dict:
 
 
 def text(read_audit: dict) -> str:
-    """The audit as lines for a person: the Study's automation mode, then one line per write, each Decision indented under its write."""
-    rows = [f"Automation mode: {read_audit['automation_mode'] or 'none recorded'}"]
+    """The audit as lines for a person: the Study's automation mode and, indented under it, the decision authority and the guidance depth
+    in force, then one line per write, each Decision indented under its write."""
+    rows = [
+        f"Automation mode: {read_audit['automation_mode'] or 'none recorded'}",
+        f"  In force: decision authority {read_audit['decision_authority']}, guidance depth {read_audit['guidance_depth'] or 'not declared'}",
+    ]
     for line in read_audit["audit"]:
         time = line["recorded_at"] or "time not recorded"
         outcome = line["outcome"] or "no end entry yet (still running, or killed)"
@@ -123,4 +127,4 @@ def text(read_audit: dict) -> str:
             provenance = {"decision_authority": decision["authority"], "guidance_depth": decision["guidance"],
                           "rationale": decision["rationale"], "agent": decision["agent"]}
             rows.append(f"    Provenance: {decisions.provenance_text(provenance)}")
-    return "\n".join(rows if len(rows) > 1 else [*rows, "No write recorded."])
+    return "\n".join(rows if read_audit["audit"] else [*rows, "No write recorded."])

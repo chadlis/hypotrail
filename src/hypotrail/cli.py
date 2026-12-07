@@ -668,9 +668,13 @@ def _init(args) -> int:
     if (args.partition == evaluator.HELD_OUT) != evaluator.inside() or (args.partition is not None and args.new_revision):
         raise evaluator.refusal("study")
     chosen = args.decision_authority is not None or args.guidance_depth is not None
+    # The flags given that only a new tabular Study takes, named in their refusal.
+    given = " and ".join(flag for flag, value in (
+        ("--automation", args.automation), ("--decision-authority", args.decision_authority), ("--guidance-depth", args.guidance_depth),
+    ) if value is not None)
     if args.new_revision:
-        if args.automation is not None or chosen:
-            raise study_write.invalid_arguments("Choose automation when creating a tabular Study.", study_write.INIT)
+        if given:
+            raise study_write.invalid_arguments(f"Give {given} when creating a tabular Study.", study_write.INIT)
         if args.memberships_file is not None:
             raise study_write.invalid_arguments("--memberships-file applies only when creating a tabular Study.", study_write.INIT)
         return _new_revision(args)
@@ -690,8 +694,8 @@ def _init(args) -> int:
         )
     examples = data.resolve_examples_dir(args.examples_dir)
     track = declared_track(Path(examples) / args.workload)
-    if (args.automation is not None or chosen) and track != "tabular_regression":
-        raise study_write.invalid_arguments("Choose automation for a tabular regression Study.", study_write.INIT)
+    if given and track != "tabular_regression":
+        raise study_write.invalid_arguments(f"Give {given} for a tabular regression Study.", study_write.INIT)
     if args.automation is not None and args.decision_authority == "accompanied":
         raise study_write.invalid_arguments(
             "--automation until_final_test is the automatic decision authority: do not give --decision-authority accompanied.", study_write.INIT,
@@ -1738,8 +1742,8 @@ def _journey_axis_answer(args, read_sequence: int, invalid) -> int:
     from hypotrail.ml.tabular import journey
 
     axis = args.pause
-    if (args.channel != decisions.CHAT_RELAYED or args.delegated or args.value is not None or args.restatement is not None
-            or args.moment_message is not None):
+    if (args.channel != decisions.CHAT_RELAYED or not any(text.strip() for text in args.words) or args.delegated
+            or args.value is not None or args.restatement is not None or args.moment_message is not None):
         raise invalid
     if args.option not in decisions.AXES[axis]:
         raise _advance_refusal("OPTION_NOT_OFFERED", f"The {axis.replace('_', ' ')} is one of {', '.join(decisions.AXES[axis])}.")

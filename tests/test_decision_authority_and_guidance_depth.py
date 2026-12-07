@@ -117,10 +117,12 @@ def test_init_refuses_an_automation_that_contradicts_the_decision_authority_and_
 def test_init_refuses_both_axes_for_a_track_without_a_journey_and_for_a_new_revision(tmp_path):
     code, payload, _ = run_json("init", "--workload", "bike_day", "--study", tmp_path / "bike", "--guidance-depth", "junior")
     assert (code, payload.get("error", {}).get("code")) == (2, "INVALID_ARGUMENTS"), payload
+    assert "--guidance-depth" in payload["error"]["message"] and "--automation" not in payload["error"]["message"]
     assert not (tmp_path / "bike" / "study.json").exists()
     bike, _ = init_study(tmp_path / "other")
     code, payload, _ = run_json("init", "--study", bike, "--new-revision", "--decision-authority", "accompanied", "--read-sequence", 1)
     assert (code, payload.get("error", {}).get("code")) == (2, "INVALID_ARGUMENTS"), payload
+    assert "--decision-authority" in payload["error"]["message"] and "--automation" not in payload["error"]["message"]
 
 
 def test_the_journey_takes_over_and_hands_back_by_recorded_acts_in_the_person_s_words_shown_in_the_audit_in_write_order(tmp_path):
@@ -201,3 +203,21 @@ def test_a_kept_study_without_either_reads_as_before_accompanied_with_no_guidanc
     assert decisions.axes_in_force(study, layout.read_spec(study)) == {"decision_authority": "accompanied", "guidance_depth": None}
     [record] = decisions.records(study)
     assert record["schema_version"] == "decision/1" and json.loads(next((study / "decisions").glob("*.json")).read_bytes()) == record
+
+
+def test_an_act_whose_words_are_only_blank_is_refused_and_nothing_is_written(tmp_path):
+    study, _ = create(tmp_path, "--guidance-depth", "junior")
+    before = files(study)
+    code, payload, _ = change(study, "guidance_depth", "senior", "   ", request_id="blank")
+    assert (code, payload.get("error", {}).get("code")) == (2, "ARGUMENTS_NOT_VALID"), payload
+    assert files(study) == before
+
+
+def test_the_audit_text_gives_the_decision_authority_and_the_guidance_depth_in_force_under_its_first_line(tmp_path):
+    study, _ = create(tmp_path, "--guidance-depth", "senior")
+    code, out, err = run_cli("journey", "--study", study, "--part", "audit")
+    assert code == 0, err
+    assert out.splitlines()[:2] == ["Automation mode: none recorded", "  In force: decision authority accompanied, guidance depth senior"]
+    plain, _ = create(tmp_path / "plain")
+    code, out, err = run_cli("journey", "--study", plain, "--part", "audit")
+    assert out.splitlines()[1] == "  In force: decision authority accompanied, guidance depth not declared"
