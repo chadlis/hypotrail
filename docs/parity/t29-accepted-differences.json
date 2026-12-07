@@ -27671,11 +27671,10 @@
           ]
         }
       }
-    }
-  ],
-  "provisionalProductGaps": [
+    },
     {
       "ticket": 574,
+      "ownerSignature": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7476192201",
       "reason": "T38 draws the end screen from the read's claims. Since the core serves the criterion's words, the Write sequence of each look and of the opening, the bootstrap level and \"And after\" once every step is done (D-979, row G-36), the four parts compare strictly. Three figures they draw come from the synthetic walk, where the twin shows the pinned Case's: the criterion line's bound and value, 8.09 and 5.80 mpg (the twin's 5.97 and 2.88), and the timeline's current write, 90 (the twin's revision 71). Provisional, owner sign-off at final review.",
       "observations": {
         "now": {},
@@ -27715,6 +27714,7 @@
     },
     {
       "ticket": 609,
+      "ownerSignature": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7476192201",
       "listRule": "https://github.com/chadlis/hypotrail/issues/589#issuecomment-7441367754",
       "reason": "Row G-41. The open What if drawer against the twin's What if view, compared on the kept 14-model_choice-pause and 18-done reads. In each of the five rows of the largest errors the twin cites the residual (a data element with its path, result ID and value) where the build writes it as text in the cell: the residual is the observed value minus the saved prediction, and no registered record holds a per-row residual for the largest errors. The mean-residual sentence above the charts is a lead and a bulleted list under the issue 589 list rule (row G-38); the signed G-38 set holds the panel's records, not the drawer's, so these records are kept here. Provisional, owner sign-off on issue 609.",
       "observations": {
@@ -28200,6 +28200,7 @@
     },
     {
       "ticket": 565,
+      "ownerSignature": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7476192201",
       "reason": "The owner's D23 (D-979) brings the step 1 Discovery reading into the strict scope. The walk records the step 1 sample as the panel does, and the sealed replay answers the panel's Data view with the kept one (#565), so the build draws the sample and its columns fold. They differ from the twin only by the synthetic walk's rows: the eight sampled rows' keys and cells (invented values, every car name \"synthetic\") and the 400 development rows of the sample's caption where the twin has 318. The same look lists the development rows that hold a declared special value, without the target; the walk's rows have no empty horsepower cell, so the build draws no fold of rows with \"?\" where the twin shows 6. Recorded after the owner's final review, these records are in none of the issue 561 sets the owner signed (D-979): provisional, awaiting the owner's sign-off.",
       "observations": {
         "now": {
@@ -29594,6 +29595,7 @@
     },
     {
       "ticket": 564,
+      "ownerSignature": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7476192201",
       "reason": "The data card's look now counts the repeated groups and duplicates of every development row, without the target (#564), so the structure question at step 1 has its reading, its bars and its folds. On the sealed replay they differ from the twin only by the synthetic walk's rows: 400 development rows where the twin has 318, and one car name shared by all 400 rows where the twin has 254 names and 107 rows sharing theirs, in the bars, the reading and the step 1 review form. Recorded after the owner's final review, these records are in none of the issue 561 sets the owner signed (D-979): provisional, awaiting the owner's sign-off.",
       "observations": {
         "now": {
@@ -29720,6 +29722,7 @@
     },
     {
       "ticket": 565,
+      "ownerSignature": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7476192201",
       "replacesAccepted": "G-34",
       "reason": "The walk now records the step 1 sample as the panel does (#565): one more write and one more look at the target, as the twin's panel counted them. Thirty-four records of the accepted list (row G-34, option C) changed with it. Three now compare equal, the looks counts of the step 8 review and of the step 9 frame line, and left the list. The other 31 are the same differences with the build's value moved: each cited result's Write sequence is two later, and the looks count one higher, still under the twin's (#571 item 3). A moved record is not the one the owner signed, so they are listed here, provisional, awaiting the owner's sign-off; the accepted list keeps its other records unchanged.",
       "observations": {
@@ -30038,6 +30041,7 @@
     },
     {
       "ticket": 588,
+      "ownerSignature": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7476192201",
       "reason": "The rule of the signed issue 588 set, on the step 1 Discovery reading drawn since #564 and #565: the sample's and the structure question's readings cite figures with no single recorded result, so the build shows \"numbers of the study \u00b7 hover a cited figure for its source\" where the twin shows \"made-up example: no number of the study\". Two of these four records were step 1 records of the signed set; with the sample drawn, the build pairs them at another position, so they left it. Provisional, awaiting the owner's sign-off.",
       "observations": {
         "now": {
@@ -30084,6 +30088,7 @@
     },
     {
       "ticket": 589,
+      "ownerSignature": "https://github.com/chadlis/hypotrail/issues/75#issuecomment-7476192201",
       "reason": "The rule of row G-38 (point 7, facts that run on with \";\" are a bulleted list), on the step 1 Discovery reading drawn since #564 and #565: the structure question's reading and the step 1 review form now hold such lists. These records are in none of the sets the owner signed (D-979). Provisional, awaiting the owner's sign-off.",
       "observations": {
         "now": {
@@ -30379,5 +30384,6 @@
         }
       }
     }
-  ]
+  ],
+  "provisionalProductGaps": []
 }
